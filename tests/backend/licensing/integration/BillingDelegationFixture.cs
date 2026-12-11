@@ -99,9 +99,14 @@ internal sealed class BillingDelegationFixture(
         // membership: false keeps the #846 "no adapter" case: an unavailable authority must fail closed.
         // BillingAccountsFixture covers the production membership adapter.
         if (membership)
+        {
             services.AddScoped<IBillingAccountDelegationAuthority, FixtureBillingAuthority>();
+        }
         else
+        {
             services.AddScoped<IBillingAccountDelegationAuthority, UnavailableBillingAuthority>();
+        }
+
         configure?.Invoke(services);
     }, settings: settings ?? LicensingSettings());
 
@@ -157,40 +162,58 @@ internal sealed class BillingDelegationFixture(
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
             return;
+        }
 
         Key.Dispose();
         try
         {
             if (ownsDatabase)
+            {
                 await database.DropDatabaseAsync(name);
+            }
+
             if (ownsSlot && slot?.NestedMerchantDatabaseName is { } nestedMerchant)
+            {
                 await database.DropDatabaseAsync(nestedMerchant);
+            }
         }
         finally
         {
             if (ownsSlot)
+            {
                 slot?.Dispose();
+            }
         }
     }
 
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
             return;
+        }
 
         Key.Dispose();
         try
         {
             if (ownsDatabase)
+            {
                 database.DropDatabaseAsync(name).GetAwaiter().GetResult();
+            }
+
             if (ownsSlot && slot?.NestedMerchantDatabaseName is { } nestedMerchant)
+            {
                 database.DropDatabaseAsync(nestedMerchant).GetAwaiter().GetResult();
+            }
         }
         finally
         {
             if (ownsSlot)
+            {
                 slot?.Dispose();
+            }
         }
     }
 
@@ -221,10 +244,15 @@ internal sealed class BillingDelegationFixture(
                 FOR SHARE
                 """).ToListAsync(cancellationToken);
             if (members is not [true])
+            {
                 return Errors.Billing.AccountAccessDenied;
+            }
 
             if (gate is not null)
+            {
                 await gate.ArriveAsync(cancellationToken);
+            }
+
             return Result.Success;
         }
     }

@@ -9,7 +9,9 @@ internal static class PartyGstValidation
     internal static void AddFailures<T>(ValidationContext<T> context, IReadOnlyList<Error> errors)
     {
         foreach (var error in errors)
+        {
             context.AddFailure(new ValidationFailure(Property(error.Code), error.Description) { ErrorCode = error.Code });
+        }
     }
 
     private static string Property(string code) => code[(code.IndexOf('.') + 1)..] switch

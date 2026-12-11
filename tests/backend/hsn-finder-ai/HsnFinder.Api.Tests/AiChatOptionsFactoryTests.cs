@@ -92,7 +92,7 @@ public sealed class AiChatOptionsFactoryTests
         settings.ReasoningEffort = "low";
         settings.Verbosity = "low";
         settings.WebSearch = new AiWebSearchSettings { Enabled = true, Country = "IN", ContextSize = "low" };
-        var handler = new StubResponsesHandler();
+        using var handler = new StubResponsesHandler();
         using var chatClient = handler.CreateResponsesChatClient();
 
         var response = await chatClient.GetResponseAsync("Find HSN for rice", AiChatOptionsFactory.Create(settings));
@@ -114,7 +114,7 @@ public sealed class AiChatOptionsFactoryTests
     [Fact]
     public async Task Create_ResponsesApi_ByDefault_AsksTheProviderNotToStoreTheRequest()
     {
-        var handler = new StubResponsesHandler();
+        using var handler = new StubResponsesHandler();
         using var chatClient = handler.CreateResponsesChatClient();
 
         await chatClient.GetResponseAsync("Find HSN for rice", AiChatOptionsFactory.Create(CreateSettings()));
@@ -129,7 +129,7 @@ public sealed class AiChatOptionsFactoryTests
     {
         var settings = CreateSettings();
         settings.Store = true;
-        var handler = new StubResponsesHandler();
+        using var handler = new StubResponsesHandler();
         using var chatClient = handler.CreateResponsesChatClient();
 
         await chatClient.GetResponseAsync("Find HSN for rice", AiChatOptionsFactory.Create(settings));

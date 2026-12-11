@@ -13,13 +13,17 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : GstReturnTestBase(fixture)
+#pragma warning restore CA1506
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 18, 8, 0, 0, TimeSpan.Zero);
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ClaimEvidence_UsesAvailablePortalLinesAndEligibleBookTax()
+#pragma warning restore CA1506
     {
         using var shop = await OpenShopAsync();
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -40,7 +44,7 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
         var mismatch = AddBill(db, key, supplier, "INV-6", october, ItcEligibility.Eligible);
         var suppressed = AddBill(db, key, supplier, "INV-7", october, ItcEligibility.Eligible);
         var ineligible = Gstr2bMatchCase.Open(key, "old-case-key", Gstr2bMatchOutcome.OnlyInBooks,
-            null, suppressed.Id, suppressed.SupplierGstin, Guid.NewGuid(), Now);
+            (null, suppressed.Id), suppressed.SupplierGstin, (Guid.NewGuid(), Now));
         var resolution = ineligible.MarkIneligible(
             Gstr2bIneligibilityReason.DuplicateClaim, "Already claimed", ineligible.OpenedBy, Now);
         Assert.False(resolution.IsError);
@@ -93,14 +97,17 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
 
         var key = new Gstr2bPeriodKey(shop.ShopId, TestTaxProfile.NewGstin(), new GstReturnMonth(202610));
         var monthly = key with { ReturnPeriod = new GstReturnMonth(202611) };
-        var statement = JsonSerializer.Serialize(new { data = new
+        var statement = JsonSerializer.Serialize(new
         {
-            docdata = new { },
-            itcsumm = new Dictionary<string, object>
+            data = new
             {
-                [summaryGroup] = new { nonrevsup = new { b2ba = new { igst = "-20.00", cgst = 0, sgst = 0, cess = 0 } } },
-            },
-        } });
+                docdata = new { },
+                itcsumm = new Dictionary<string, object>
+                {
+                    [summaryGroup] = new { nonrevsup = new { b2ba = new { igst = "-20.00", cgst = 0, sgst = 0, cess = 0 } } },
+                },
+            }
+        });
         var supplierGstin = TestTaxProfile.NewGstin();
         AddAmendment(repository, key, supplierGstin, statement, availability: availability);
         AddAmendment(repository, monthly, supplierGstin, "{}");
@@ -143,14 +150,21 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
         Assert.Equal(20m, bucket.Amounts.Igst);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static void AddAmendment(
         IGstr2bRepository repository, Gstr2bPeriodKey key, string supplierGstin, string statement,
         Gstr2bSection section = Gstr2bSection.B2ba, Gstr2bDocumentKind[]? kinds = null,
         Gstr2bItcAvailability availability = Gstr2bItcAvailability.Available)
+#pragma warning restore IB1004
     {
         var documentKinds = kinds ?? [Gstr2bDocumentKind.Invoice];
-        var import = Gstr2bImport.Create(key, 1, Gstr2bSourceFormat.Json, null, null, new string('a', 64), statement, documentKinds.Length,
-            default, Guid.NewGuid(), Now);
+        var import = Gstr2bImport.Create(
+            key,
+            1,
+            (Gstr2bSourceFormat.Json, null, null),
+            (new string('a', 64), statement),
+            (documentKinds.Length, default),
+            (Guid.NewGuid(), Now));
         var lines = documentKinds.Select(kind => Gstr2bLine.Create(import, new Gstr2bDocumentData(section, kind,
             supplierGstin, null, null, null, "INV-1", new DateOnly(2026, 9, 8), "INV-1", new DateOnly(2026, 9, 8),
             580m, "29", false, availability, null, new Gstr2bAmounts(500m, 80m, 0m, 0m, 0m), null, null)))
@@ -158,8 +172,10 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
         repository.AddImport(import, lines);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task CandidateBooks_KeepOlderUnclaimedAndOmitPriorQuarterClaimsAndOtherRegistrations()
+#pragma warning restore CA1506
     {
         using var shop = await OpenShopAsync();
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -197,10 +213,12 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
         Assert.False((await claimModel.GetStatusAsync(otherRegistration, ct)).Imported);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task EarliestMonthlyEvidenceOwnsAQuarterlyClaimEvenBeforePreparation(bool quarterly)
+#pragma warning restore CA1506
     {
         using var shop = await OpenShopAsync();
         if (quarterly)
@@ -246,10 +264,12 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
         Assert.Empty(await repository.ListBookCandidatesAsync(november, 100, ct));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task LaterPreparedWorksheetReservesOnlyTheCreditSupportedInThatPeriod(bool partial)
+#pragma warning restore CA1506
     {
         using var shop = await OpenShopAsync();
         var gstin = await ScalarAsync<string>("SELECT gst_number FROM shops WHERE id = @id", ("id", shop.ShopId));
@@ -289,8 +309,10 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
         Assert.Equal(partial ? 1 : 0, earlier.InwardComparison.ClaimedCredits?.Count ?? 0);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task CombinedQuarterStatementCanMatchABillInAnOldInterimImport()
+#pragma warning restore CA1506
     {
         using var shop = await OpenShopAsync();
         Clock.Set(Utc(2026, 9, 29, 8, 0));
@@ -323,8 +345,10 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
         Assert.Equal(9m, combined.InwardComparison.EligibleClaims.Cgst);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task BillVoidedAfterAFiledClaim_IsTakenBackOnceInTheVoidMonthsTable4B2()
+#pragma warning restore CA1506
     {
         using var shop = await OpenShopAsync();
         var gstin = await ScalarAsync<string>("SELECT gst_number FROM shops WHERE id = @id", ("id", shop.ShopId));
@@ -386,6 +410,7 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
         return supplier;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static SupplierBill AddBill(
         ApplicationDbContext db,
         Gstr2bPeriodKey key,
@@ -394,6 +419,7 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
         DateOnly documentDate,
         ItcEligibility eligibility,
         bool reverseCharge = false)
+#pragma warning restore IB1004
     {
         var input = new SupplierBillInput(SupplierBillDocumentType.Invoice, SupplierBillSource.Standalone,
             number, documentDate, documentDate, GstReturnMonth.Of(documentDate), TaxRegime.Regular, key.RecipientGstin, "29", "29",
@@ -410,8 +436,13 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
     private static async Task<Gstr2bImport> AddMatchesAsync(
         IGstr2bRepository repository, Gstr2bPeriodKey key, IReadOnlyList<PortalMatch> inputs)
     {
-        var import = Gstr2bImport.Create(key, 1, Gstr2bSourceFormat.Json, null, null, new string('a', 64), "{}", inputs.Count,
-            default, Guid.NewGuid(), Now);
+        var import = Gstr2bImport.Create(
+            key,
+            1,
+            (Gstr2bSourceFormat.Json, null, null),
+            (new string('a', 64), "{}"),
+            (inputs.Count, default),
+            (Guid.NewGuid(), Now));
         var lines = new List<Gstr2bLine>();
         var matches = new List<Gstr2bMatch>();
         foreach (var input in inputs)
@@ -425,7 +456,7 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
             if (input.IsReportable)
             {
                 matches.Add(Gstr2bMatch.Create(import, Assert.IsType<string>(line.MatchKey), input.Outcome,
-                    line.Id, bill.Id, Gstr2bDifference.None, default, false));
+                    (line.Id, bill.Id), (Gstr2bDifference.None, default), false));
             }
         }
 

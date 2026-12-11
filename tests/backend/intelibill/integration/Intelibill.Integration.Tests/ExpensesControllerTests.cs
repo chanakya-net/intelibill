@@ -132,7 +132,8 @@ public sealed partial class ExpensesControllerTests(PostgreSqlTestFixture fixtur
                 var actual = new List<Guid>();
                 for (var page = 1; page <= Math.Max(1, (expected.Length + 6) / 7); page++)
                 {
-                    var body = await client.GetFromJsonAsync<JsonElement>($"/api/expenses?search=needle&status={status}&page={page}&pageSize=7");
+                    var body = await client.GetFromJsonAsync<JsonElement>(
+                        $"/api/expenses?search=needle&status={status}&page={page}&pageSize=7");
                     Assert.Equal(expected.Length, body.GetProperty("totalCount").GetInt32());
                     actual.AddRange(body.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("id").GetGuid()));
                 }
@@ -188,12 +189,20 @@ public sealed partial class ExpensesControllerTests(PostgreSqlTestFixture fixtur
                 100m, i % 3 == 0 && i < 26 ? "needle payee" : "Vendor",
                 i % 3 == 1 && i < 26 ? "needle description" : null,
                 olderVoided && i == 25 ? new DateOnly(2026, 5, 1) : new DateOnly(2026, 6, 1), Guid.Parse(actorId));
-            if (i == 25) expense.MarkVoided();
+            if (i == 25)
+            {
+                expense.MarkVoided();
+            }
+
             db.Expenses.Add(expense);
-            if (i < 26) ids.Add(expense.Id);
+            if (i < 26)
+            {
+                ids.Add(expense.Id);
+            }
         }
         await db.SaveChangesAsync();
-        await db.Database.ExecuteSqlAsync($"UPDATE expenses SET created_at = {new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero)} WHERE shop_id = {shopId}");
+        await db.Database.ExecuteSqlAsync(
+            $"UPDATE expenses SET created_at = {new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero)} WHERE shop_id = {shopId}");
         return ids;
     }
 
@@ -209,7 +218,8 @@ public sealed partial class ExpensesControllerTests(PostgreSqlTestFixture fixtur
         var token = await CreateShopAsync(client, await RegisterAsync(client));
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/expenses");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = JsonContent.Create(new { categoryName = "Rent", amount = 20, paidTo = "Landlord", expenseDate = "2026-06-01", treatment });
+        request.Content = JsonContent.Create(
+            new { categoryName = "Rent", amount = 20, paidTo = "Landlord", expenseDate = "2026-06-01", treatment });
         var response = await client.SendAsync(request);
         Assert.Equal(expected, response.StatusCode);
         if (expected == HttpStatusCode.Created)
@@ -269,10 +279,10 @@ public sealed partial class ExpensesControllerTests(PostgreSqlTestFixture fixtur
 
         var listBody = await listResponse.Content.ReadFromJsonAsync<JsonElement>();
         var items = listBody.GetProperty("items").EnumerateArray().ToList();
-        Assert.Single(items);
-        Assert.Equal(expenseId, items[0].GetProperty("id").GetGuid());
-        Assert.Equal("Rent", items[0].GetProperty("categoryName").GetString());
-        Assert.Equal(5000m, items[0].GetProperty("amount").GetDecimal());
+        var reportedExpense = Assert.Single(items);
+        Assert.Equal(expenseId, reportedExpense.GetProperty("id").GetGuid());
+        Assert.Equal("Rent", reportedExpense.GetProperty("categoryName").GetString());
+        Assert.Equal(5000m, reportedExpense.GetProperty("amount").GetDecimal());
     }
 
     [Fact]
@@ -363,8 +373,8 @@ public sealed partial class ExpensesControllerTests(PostgreSqlTestFixture fixtur
 
         var categoriesBody = await categoriesResponse.Content.ReadFromJsonAsync<JsonElement>();
         var categories = categoriesBody.EnumerateArray().ToList();
-        Assert.Single(categories);
-        Assert.Equal("Rent", categories[0].GetProperty("name").GetString());
+        var category = Assert.Single(categories);
+        Assert.Equal("Rent", category.GetProperty("name").GetString());
     }
 
     [Fact]
@@ -414,7 +424,7 @@ public sealed partial class ExpensesControllerTests(PostgreSqlTestFixture fixtur
             confirmPassword = staffPassword,
             role = "Staff",
         });
-        var addUserResponse = await client.SeedVerifiedStaffAsync(addUserRequest);
+        using var addUserResponse = await client.SeedVerifiedStaffAsync(addUserRequest);
         addUserResponse.EnsureSuccessStatusCode();
 
         // Login as staff to get staff-scoped token

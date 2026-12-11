@@ -22,6 +22,7 @@ public static class AuditTableQueryFilter
         return string.Create(CultureInfo.InvariantCulture, $"{invertedTicks:D19}_~");
     }
 
+#pragma warning disable CA1062 // An explicit null guard on filter would change exception behavior.
     public static string BuildODataFilter(
         Guid shopId,
         AuditEventFilter filter,
@@ -60,9 +61,12 @@ public static class AuditTableQueryFilter
 
         return builder.ToString();
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on value would change exception behavior.
     public static string EscapeODataString(string value) =>
         value.Replace("'", "''", StringComparison.Ordinal);
+#pragma warning restore CA1062
 
     private static void AppendOptionalEquals(StringBuilder builder, string column, string? value)
     {

@@ -41,7 +41,10 @@ public sealed class AdminSignInHttp(IAdminInvitationStore provider, IHostEnviron
         if (!string.Equals(context.Request.Headers.Origin.ToString(), origin, StringComparison.Ordinal)
             || context.Request.Cookies[CookieName(origin, CsrfSuffix)] is not { Length: 43 } nonce
             || context.Request.Headers[CsrfHeader].ToString() is not { Length: > 0 and <= 512 } proof)
+        {
             return false;
+        }
+
         try
         {
             return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(nonce), Encoding.UTF8.GetBytes(_csrf.Unprotect(proof)));

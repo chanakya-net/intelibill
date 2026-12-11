@@ -11,7 +11,16 @@ namespace Intelibill.Integration.Tests;
 [Collection("Integration Tests")]
 public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
 {
-    private static readonly string[] Tables = ["tills", "till_sessions", "till_source_records", "till_movements", "till_closes", "till_close_reviews", "till_late_postings", "shop_till_settings", "shop_till_setting_events"];
+    private static readonly string[] Tables = [
+        "tills",
+        "till_sessions",
+        "till_source_records",
+        "till_movements",
+        "till_closes",
+        "till_close_reviews",
+        "till_late_postings",
+        "shop_till_settings",
+        "shop_till_setting_events"];
     private MerchantDatabaseLease? _database;
 
     public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
@@ -25,7 +34,11 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
         await owner.OpenAsync();
         foreach (var table in Tables)
         {
-            await using var command = new NpgsqlCommand("SELECT count(*) FROM pg_class c JOIN pg_policy p ON p.polrelid=c.oid WHERE c.relname=@table AND c.relrowsecurity AND c.relforcerowsecurity AND p.polqual IS NOT NULL AND p.polwithcheck IS NOT NULL", owner);
+            await using var command = new NpgsqlCommand(
+                "SELECT count(*) FROM pg_class c JOIN pg_policy p ON p.polrelid=c.oid WHERE c.relname=@table AND " +
+                "c.relrowsecurity AND c.relforcerowsecurity AND p.polqual IS NOT NULL AND p.polwithcheck IS NOT " +
+                "NULL",
+                owner);
             command.Parameters.AddWithValue("table", table);
             Assert.Equal(1L, (long)(await command.ExecuteScalarAsync())!);
             await using var foreignKeys = new NpgsqlCommand("""
@@ -33,8 +46,10 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
                 JOIN pg_class child ON child.oid=fk.conrelid
                 JOIN pg_class parent ON parent.oid=fk.confrelid
                 WHERE fk.contype='f' AND child.relname=@table AND parent.relname<>'shops'
-                AND (NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid=fk.conrelid AND a.attnum=ANY(fk.conkey) AND a.attname='shop_id')
-                  OR NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid=fk.confrelid AND a.attnum=ANY(fk.confkey) AND a.attname='shop_id'))
+                AND (NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid=fk.conrelid AND a.attnum=ANY(fk.conkey)
+                    AND a.attname='shop_id')
+                  OR NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid=fk.confrelid AND a.attnum=ANY(fk.confkey)
+                      AND a.attname='shop_id'))
                 """, owner);
             foreignKeys.Parameters.AddWithValue("table", table);
             Assert.Equal(0L, (long)(await foreignKeys.ExecuteScalarAsync())!);
@@ -42,6 +57,7 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
         }
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Persistence_FreezesCloseAndUsesXminAndTenantIsolation()
     {
@@ -56,16 +72,38 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
         context.AddRange(shop, user, membership, setting, settingEvent);
         await context.SaveChangesAsync();
         var till = Till.Create(shop.Id, "Front", user.Id, now).Value;
-        var session = TillSession.Open(shop.Id, till.Id, user.Id, till.Name, "Till Cashier", user.Id, now, today, "Asia/Kolkata", 1000m, null).Value;
+        var session = TillSession.Open(
+            shop.Id,
+            till.Id,
+            user.Id,
+            till.Name,
+            "Till Cashier",
+            user.Id,
+            now,
+            today,
+            "Asia/Kolkata",
+            1000m,
+            null).Value;
         context.AddRange(till, session);
         await context.SaveChangesAsync();
         var version = session.Version;
-        var source = TillSourceRecord.Record(session, TillMovementSource.OnlineSale, Guid.NewGuid(), "sale", "op", user.Id, now, now, null, null, new(0, 0, 20m)).Value;
-        var movement = TillMovement.Record(session, source, 1, new(ReceiptTenderMethod.Cash, 300m, 500m, 200m, null, null), 1m, user.Id, now, null).Value;
-        context.AddRange(source, movement);
+        var source = TillSourceRecord.Record(
+            session,
+            (TillMovementSource.OnlineSale, Guid.NewGuid(), "sale"),
+            ("op", user.Id),
+            (now, now),
+            (null, null),
+            new(0, 0, 20m)).Value;
+        RecordTillMovement(context, now, user, session, source);
         await context.SaveChangesAsync();
         Assert.NotEqual(version, session.Version);
-        var duplicate = TillSourceRecord.Record(session, TillMovementSource.OnlineSale, source.SourceId, "sale", "other-operation", user.Id, now, now, null, null, new()).Value;
+        var duplicate = TillSourceRecord.Record(
+            session,
+            (TillMovementSource.OnlineSale, source.SourceId, "sale"),
+            ("other-operation", user.Id),
+            (now, now),
+            (null, null),
+            new()).Value;
         context.Add(duplicate);
         var replayFailure = await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
         Assert.Equal(PostgresErrorCodes.UniqueViolation, ((PostgresException)replayFailure.InnerException!).SqlState);
@@ -88,6 +126,33 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
         context.AddRange(submission, sale, issue, late);
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
+        await VerifyFrozenCloseAsync(shop, session, repository, close);
+    }
+#pragma warning restore CA1506
+
+    private static void RecordTillMovement(
+        ApplicationDbContext context,
+        DateTimeOffset now,
+        User user,
+        TillSession session,
+        TillSourceRecord source)
+    {
+        var movement = TillMovement.Record(
+            session,
+            source,
+            1,
+            (new(ReceiptTenderMethod.Cash, 300m, 500m, 200m, null, null), 1m),
+            (user.Id, now),
+            null).Value;
+        context.AddRange(source, movement);
+    }
+
+    private async Task VerifyFrozenCloseAsync(
+        Shop shop,
+        TillSession session,
+        TillRepository repository,
+        TillClose close)
+    {
         var stored = await repository.GetCloseAsync(shop.Id, session.Id);
         Assert.Equal(1300m, stored!.ExpectedCash);
         Assert.Equal(-10m, stored.Variance);
@@ -121,15 +186,20 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
             read.Parameters.AddWithValue("shop", shop.Id);
             var row = (string)(await read.ExecuteScalarAsync())!;
             var forged = System.Text.Json.Nodes.JsonNode.Parse(row)!.AsObject();
-            forged["id"] = Guid.NewGuid(); forged["shop_id"] = Guid.NewGuid();
-            await using var write = new NpgsqlCommand($"INSERT INTO {table} SELECT (json_populate_record(NULL::{table}, @row::json)).*", runtime);
+            forged["id"] = Guid.NewGuid();
+            forged["shop_id"] = Guid.NewGuid();
+            await using var write = new NpgsqlCommand(
+                $"INSERT INTO {table} SELECT (json_populate_record(NULL::{table}, @row::json)).*",
+                runtime);
             write.Parameters.AddWithValue("row", forged.ToJsonString());
             var refused = await Assert.ThrowsAsync<PostgresException>(() => write.ExecuteNonQueryAsync());
             Assert.True(refused.SqlState == PostgresErrorCodes.InsufficientPrivilege, $"{table}: got {refused.SqlState}");
         }
         await using var mutation = new NpgsqlCommand("UPDATE till_closes SET counted_cash = 1 WHERE id=@id", runtime);
         mutation.Parameters.AddWithValue("id", close.Id);
-        Assert.Equal(PostgresErrorCodes.CheckViolation, (await Assert.ThrowsAsync<PostgresException>(() => mutation.ExecuteNonQueryAsync())).SqlState);
+        Assert.Equal(
+            PostgresErrorCodes.CheckViolation,
+            (await Assert.ThrowsAsync<PostgresException>(() => mutation.ExecuteNonQueryAsync())).SqlState);
     }
 
     [Fact]
@@ -168,8 +238,8 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
         await Assert.ThrowsAsync<InvalidOperationException>(() => firstRepository.LockSessionAsync(shop.Id, stale.Id));
         await using var second = CreateContext();
         var secondSession = (await new TillRepository(second).GetSessionAsync(shop.Id, stale.Id))!;
-        var source = TillSourceRecord.Record(secondSession, TillMovementSource.OnlineSale, Guid.NewGuid(), "credit-only", "op", user.Id,
-            stale.OpenedAt, stale.OpenedAt, null, null, new(0m, 0m, 50m)).Value;
+        var source = TillSourceRecord.Record(secondSession, (TillMovementSource.OnlineSale, Guid.NewGuid(), "credit-only"), ("op", user.Id),
+            (stale.OpenedAt, stale.OpenedAt), (null, null), new(0m, 0m, 50m)).Value;
         second.Add(source);
         await second.SaveChangesAsync();
         await using var transaction = await first.Database.BeginTransactionAsync();

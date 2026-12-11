@@ -15,7 +15,9 @@ internal sealed partial class MerchantBillingClient
         var reason = request.Reason?.Trim();
         if (memberId == Guid.Empty || request.OperationKey == Guid.Empty || request.ExpectedVersion < 1 ||
             reason is not { Length: > 0 and <= BillingInvitationsV1.MaximumRemovalReasonLength } || reason.Any(char.IsControl))
+        {
             return Task.FromResult<ErrorOr<BillingManagerRemovalV1>>(InvalidRemoval());
+        }
 
         var body = JsonSerializer.SerializeToUtf8Bytes(request with { Reason = reason }, Json);
         return ReadInvitationAsync<BillingManagerRemovalV1>(caller,
@@ -30,7 +32,9 @@ internal sealed partial class MerchantBillingClient
         EditBillingMemberNameV1 request, CancellationToken ct)
     {
         if (!BillingInvitationsV1.TryNormalizeDisplayName(request.DisplayName, out var name))
+        {
             return Task.FromResult<ErrorOr<BillingMemberV1>>(Errors.Billing.MemberDisplayNameInvalid);
+        }
 
         var body = JsonSerializer.SerializeToUtf8Bytes(request with { DisplayName = name }, Json);
         return ReadInvitationAsync<BillingMemberV1>(caller,
@@ -42,17 +46,28 @@ internal sealed partial class MerchantBillingClient
         MerchantBillingMemberLookup request, CancellationToken ct)
     {
         if (NormalizeRecipient(request.RecipientKind, request.Recipient) is not { } recipient)
+        {
             return MerchantBillingInvitationErrors.InvalidRecipient;
+        }
 
         var owner = await ReadInvitationAsync<BillingOwnerRevisionV1>(caller,
-            new(BillingInvitationsV1.OwnerCheck, HttpMethod.Get, BillingInvitationsV1.AccountInvitations(accountId) + "/owner", accountId, []),
+            new(
+                BillingInvitationsV1.OwnerCheck,
+                HttpMethod.Get,
+                BillingInvitationsV1.AccountInvitations(accountId) + "/owner",
+                accountId,
+                []),
             result => result.OwnerRevision > 0, ct);
         if (owner.IsError)
+        {
             return owner.Errors;
+        }
 
         var actor = await ResolveVerifiedRecipientAsync(request.RecipientKind, recipient, ct);
         if (actor.IsError)
+        {
             return actor.Errors;
+        }
 
         var body = JsonSerializer.SerializeToUtf8Bytes(new LookupBillingMemberV1(actor.Value), Json);
         return await ReadInvitationAsync<BillingMemberLookupV1>(caller,

@@ -27,7 +27,9 @@ public sealed class SupplierBillPoster(
         {
             var linked = lot.LinkBill(bill.Id);
             if (linked.IsError)
+            {
                 return linked.Errors;
+            }
         }
 
         await costUpdater.ApplyAsync(bill, lots, bill.CreatedBy, bill.CreatedAt, ct);
@@ -39,14 +41,17 @@ public sealed class SupplierBillPoster(
     internal async Task<ErrorOr<Success>> StageReversalAsync(
         SupplierBill bill,
         IReadOnlyList<PurchaseReceiptValue> lots,
-        DateOnly date,
-        GstReturnMonth returnMonth,
+        (DateOnly Date, GstReturnMonth ReturnMonth) period,
         Guid actor,
         DateTimeOffset now,
         CancellationToken ct)
     {
+        var (date, returnMonth) = period;
+
         foreach (var lot in lots)
+        {
             lot.UnlinkBill();
+        }
 
         await costUpdater.ApplyAsync(bill, lots, actor, now, ct);
         var originals = await inward.GetOriginalsAsync(bill.ShopId, bill.Id, ct);
@@ -60,11 +65,15 @@ public sealed class SupplierBillPoster(
         SupplierBill bill, SupplierLedgerEntryType type, decimal amount, DateOnly date, Guid actor, CancellationToken ct)
     {
         if (bill.PayableEffect != SupplierBillPayableEffect.Posted || amount == 0m)
+        {
             return new SupplierBillPosting(null);
+        }
 
-        var entry = SupplierLedgerEntry.CreateForBill(bill.ShopId, bill.SupplierId, bill.Id, type, amount, date, actor);
+        var entry = SupplierLedgerEntry.CreateForBill((bill.ShopId, bill.SupplierId, bill.Id), type, amount, date, actor);
         if (entry.IsError)
+        {
             return entry.Errors;
+        }
 
         await ledger.AddAsync(entry.Value, ct);
         return new SupplierBillPosting(entry.Value.Id);

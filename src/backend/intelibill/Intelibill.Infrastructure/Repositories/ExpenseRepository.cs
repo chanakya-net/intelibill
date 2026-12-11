@@ -14,9 +14,15 @@ public sealed class ExpenseRepository(ApplicationDbContext context) : IExpenseRe
     public async Task<RowLockOutcome> LockForCorrectionAsync(Guid shopId, Guid expenseId, CancellationToken ct = default)
     {
         if (!context.Database.IsNpgsql())
+        {
             return RowLockOutcome.Acquired;
+        }
+
         if (context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Expense lock requires a transaction.");
+        }
+
         var previous = await context.ReadLockTimeoutAsync(ct);
         await context.SetLockTimeoutAsync(LockWait.Standard, ct);
         try
@@ -29,14 +35,18 @@ public sealed class ExpenseRepository(ApplicationDbContext context) : IExpenseRe
                 .ToListAsync(ct);
             await context.SetLocalConfigAsync("lock_timeout", previous, ct);
             if (ids.Count == 0)
+            {
                 return RowLockOutcome.NotFound;
+            }
+
             var expense = await context.Expenses
                 .SingleAsync(e => e.Id == expenseId
                     && e.ShopId == shopId, ct);
             await context.Entry(expense).ReloadAsync(ct);
             return RowLockOutcome.Acquired;
         }
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             return RowLockOutcome.TimedOut;
         }
@@ -100,17 +110,28 @@ public sealed class ExpenseRepository(ApplicationDbContext context) : IExpenseRe
     public void Update(Expense expense) =>
         context.Expenses.Update(expense);
 
-    public async Task<IReadOnlyList<Expense>> GetByShopAndDateAsync(Guid shopId, DateOnly reportingDay, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<Expense>> GetByShopAndDateAsync(
+        Guid shopId,
+        DateOnly reportingDay,
+        CancellationToken cancellationToken = default) =>
         await context.Expenses
             .Where(e => e.ShopId == shopId && e.ExpenseDate == reportingDay && !e.IsVoided)
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<Expense>> GetByShopAndDateRangeAsync(Guid shopId, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<Expense>> GetByShopAndDateRangeAsync(
+        Guid shopId,
+        DateOnly startDate,
+        DateOnly endDate,
+        CancellationToken cancellationToken = default) =>
         await context.Expenses
             .Where(e => e.ShopId == shopId && e.ExpenseDate >= startDate && e.ExpenseDate <= endDate && !e.IsVoided)
             .ToListAsync(cancellationToken);
 
-    public async Task<decimal> GetSumByShopAndDateRangeAsync(Guid shopId, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken = default) =>
+    public async Task<decimal> GetSumByShopAndDateRangeAsync(
+        Guid shopId,
+        DateOnly startDate,
+        DateOnly endDate,
+        CancellationToken cancellationToken = default) =>
         await context.Expenses
             .Where(e => e.ShopId == shopId && e.ExpenseDate >= startDate && e.ExpenseDate <= endDate && !e.IsVoided)
             .SumAsync(e => e.Amount, cancellationToken);

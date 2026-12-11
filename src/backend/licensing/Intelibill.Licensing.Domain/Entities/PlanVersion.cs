@@ -65,7 +65,10 @@ public sealed class PlanVersion
     public PlanVersion Successor(Guid id, int versionNumber, PlanDraftFacts facts, Guid adminId, DateTimeOffset now)
     {
         if (Status == CatalogueVersionStatus.Draft || versionNumber <= VersionNumber)
+        {
             throw new InvalidOperationException("A successor retains its published source.");
+        }
+
         var version = new PlanVersion(id, PlanId, versionNumber, now, adminId)
         {
             Source = Source,
@@ -76,11 +79,15 @@ public sealed class PlanVersion
         return version;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     /// <summary>Replace every fact of this draft (a full replacement) and advance its revision.</summary>
     public void Revise(PlanDraftFacts facts, Guid adminId, DateTimeOffset now)
     {
         if (Status != CatalogueVersionStatus.Draft)
+        {
             throw new InvalidOperationException("Only a draft plan version can be revised.");
+        }
+
         Name = facts.Name;
         MonthlyPricePaise = facts.MonthlyPricePaise;
         AnnualPricePaise = facts.AnnualPricePaise;
@@ -94,7 +101,9 @@ public sealed class PlanVersion
         NegotiationReason = facts.NegotiationReason;
         Touch(adminId, now);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on prepared and trial would change exception behavior.
     /// <summary>
     /// Publish the draft confirmed by <paramref name="prepared"/> with the published trial policy it names, and
     /// return the confirmation evidence (same administrator, same instant) to store with it.
@@ -104,19 +113,28 @@ public sealed class PlanVersion
         if (Source == CatalogueSource.Unknown || prepared.VersionId != Id || prepared.PlanId != PlanId
             || prepared.ExpectedVersion != Revision || prepared.TrialPolicyVersionId != trial.Id
             || trial.Status != CatalogueVersionStatus.Published || trial.Source != Source)
+        {
             throw new InvalidOperationException("Publication requires matching confirmation evidence.");
+        }
+
         Transition(CatalogueVersionStatus.Draft, CatalogueVersionStatus.Published, prepared.AdminId, now);
         return new CataloguePublication(Id, prepared.AdminId, prepared.OperationKey, now);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on successor would change exception behavior.
     /// <summary>Retire this published version because <paramref name="successor"/> is published in its place.</summary>
     public void RetireFor(PlanVersion successor, Guid adminId, DateTimeOffset now)
     {
         if (successor.PlanId != PlanId || successor.VersionNumber <= VersionNumber
             || successor.Status != CatalogueVersionStatus.Draft)
+        {
             throw new InvalidOperationException("A plan retirement needs evidence or a published successor.");
+        }
+
         Transition(CatalogueVersionStatus.Published, CatalogueVersionStatus.Retired, adminId, now);
     }
+#pragma warning restore CA1062
 
     /// <summary>Retire this published version on an administrator's request and return the retirement evidence.</summary>
     public CatalogueRetirement Retire(Guid adminId, Guid operationKey, string reason, DateTimeOffset now)
@@ -128,14 +146,22 @@ public sealed class PlanVersion
 
     private void Transition(CatalogueVersionStatus from, CatalogueVersionStatus to, Guid adminId, DateTimeOffset now)
     {
-        if (Status != from) throw new InvalidOperationException("Invalid catalogue lifecycle transition.");
+        if (Status != from)
+        {
+            throw new InvalidOperationException("Invalid catalogue lifecycle transition.");
+        }
+
         Status = to;
         Touch(adminId, now);
     }
 
     private void Touch(Guid adminId, DateTimeOffset now)
     {
-        if (now < UpdatedAt) throw new InvalidOperationException("A catalogue version is never updated in the past.");
+        if (now < UpdatedAt)
+        {
+            throw new InvalidOperationException("A catalogue version is never updated in the past.");
+        }
+
         Revision++;
         UpdatedAt = now;
         UpdatedByAdminId = adminId;

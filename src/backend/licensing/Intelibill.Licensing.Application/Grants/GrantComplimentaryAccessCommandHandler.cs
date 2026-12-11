@@ -30,9 +30,16 @@ public sealed class GrantComplimentaryAccessCommandHandler(IComplimentaryGrantSt
             caller,
             recentMfa: true,
             token) is { } denied)
+        {
             return denied;
+        }
+
         var facts = Validate(account, request);
-        if (facts is null) return Errors.Grant.Invalid;
+        if (facts is null)
+        {
+            return Errors.Grant.Invalid;
+        }
+
         var digest = ComplimentaryGrantSource.Digest(account, request!.OperationKey, facts, request.ExpectedVersion, request.SourceHash!);
 
         await store.EnterAsync(caller.AdminId, account, token);
@@ -44,20 +51,39 @@ public sealed class GrantComplimentaryAccessCommandHandler(IComplimentaryGrantSt
             caller,
             recentMfa: true,
             token) is { } expired)
+        {
             return expired;
+        }
+
         if (await store.ReadAsync(account, request.OperationKey, token) is { } previous)
+        {
             return previous.AdminId == caller.AdminId && previous.PayloadDigest == digest
                 ? new ComplimentaryGrantOutcome(ComplimentaryGrantSource.Result(previous), Created: false)
                 : Errors.Grant.PayloadMismatch;
+        }
 
         // A preview made before any later grant is stale, whatever else changed since.
-        if (await store.ReadRevisionAsync(account, token) != request.ExpectedVersion) return Errors.Grant.VersionConflict;
-        var source = await ComplimentaryGrantSource.ReadAsync(store, reader, account, facts, Instant(), token);
-        if (source.IsError) return source.Errors;
-        if (source.Value.Revision != request.ExpectedVersion || source.Value.Hash != request.SourceHash)
+        if (await store.ReadRevisionAsync(account, token) != request.ExpectedVersion)
+        {
             return Errors.Grant.VersionConflict;
+        }
+
+        var source = await ComplimentaryGrantSource.ReadAsync(store, reader, account, facts, Instant(), token);
+        if (source.IsError)
+        {
+            return source.Errors;
+        }
+
+        if (source.Value.Revision != request.ExpectedVersion || source.Value.Hash != request.SourceHash)
+        {
+            return Errors.Grant.VersionConflict;
+        }
+
         var coverage = await store.ReadShopCoverageAsync(account, source.Value.Shops, facts.StartsAt, facts.EndsAt, null, token);
-        if (ComplimentaryGrantShopPolicy.Check(coverage, facts.ShopIds.Length) is { } refused) return refused;
+        if (ComplimentaryGrantShopPolicy.Check(coverage, facts.ShopIds.Length) is { } refused)
+        {
+            return refused;
+        }
 
         var grant = new StoredComplimentaryGrant(Guid.NewGuid(), Guid.NewGuid(), account, request.OperationKey, caller.AdminId,
             caller.SessionId, facts, request.ExpectedVersion, request.SourceHash!, digest, source.Value.At, source.Value.Shops,
@@ -69,7 +95,10 @@ public sealed class GrantComplimentaryAccessCommandHandler(IComplimentaryGrantSt
             caller,
             recentMfa: true,
             token) is { } lost)
+        {
             return lost;
+        }
+
         return new ComplimentaryGrantOutcome(ComplimentaryGrantSource.Result(grant), Created: true);
     }
 

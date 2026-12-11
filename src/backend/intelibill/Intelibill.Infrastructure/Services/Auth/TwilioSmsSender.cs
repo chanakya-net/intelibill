@@ -32,9 +32,13 @@ internal sealed class TwilioSmsSender(IHttpClientFactory clients, IOptions<Phone
         };
 
         if (!string.IsNullOrWhiteSpace(settings.MessagingServiceSid))
+        {
             fields.Add(new KeyValuePair<string, string>("MessagingServiceSid", settings.MessagingServiceSid));
+        }
         else
+        {
             fields.Add(new KeyValuePair<string, string>("From", settings.FromNumber));
+        }
 
         if (!string.IsNullOrWhiteSpace(settings.DltEntityId))
         {
@@ -61,7 +65,9 @@ internal sealed class TwilioSmsSender(IHttpClientFactory clients, IOptions<Phone
             // The status alone. A provider error body echoes the message, and the message is the
             // code.
             throw new HttpRequestException(
-                string.Create(CultureInfo.InvariantCulture, $"The SMS provider rejected the request with status {(int)response.StatusCode}."),
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The SMS provider rejected the request with status {(int)response.StatusCode}."),
                 inner: null,
                 response.StatusCode);
         }

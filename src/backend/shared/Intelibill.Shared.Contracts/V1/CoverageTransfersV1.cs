@@ -46,7 +46,8 @@ public static class CoverageTransfersV1
     public const string ProofHeader = "X-Intelibill-Coverage-Transfer-Proof";
 
     public const string DisconnectedQueuesNotice =
-        "Disconnected device queues are unknown. Observed permissions reflect only permits and uploads already reported to the server; existing permits cannot be remotely revoked.";
+        "Disconnected device queues are unknown. Observed permissions reflect only permits and uploads "
+            + "already reported to the server; existing permits cannot be remotely revoked.";
 
     public const int PageSize = 20;
     public const int MaxReasonLength = 500;
@@ -104,10 +105,12 @@ public static class CoverageTransfersV1
     public static string OwnerPath(Guid source, Guid shop, Guid transfer) =>
         $"{Account(source)}/coverage-transfer-shops/{shop:D}/{transfer:D}/owner";
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     /// <summary>Everything every consenting party agrees to. A change to any input is a different proposal.</summary>
     public static string TermsDigest(Guid transferId, long proposalRevision, Guid sourceAccountId, Guid destinationAccountId,
         Guid shopId, Guid sourceAffiliationId, Guid sourceTermId, string treatment, DateTimeOffset? cutoverAt,
         DateTimeOffset sourcePaidThroughAt, string evidenceDigest, string permitDigest, DateTimeOffset expiresAt) =>
+#pragma warning restore IB1004
         CheckoutOrdersV1.Digest(PolicyVersion, new
         {
             transferId,

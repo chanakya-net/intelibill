@@ -30,8 +30,12 @@ internal sealed class ComplimentaryGrantMerchantFixture(
             await LicensingPostgreSqlFixture.ExecuteAsync(
                 database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, leasedSlot),
                 "TRUNCATE public.rate_limit_buckets");
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             provider = await ComplimentaryGrantFixture.StartAsync(database, slot: leasedSlot);
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var signing = new BillingDelegationFixture(database, provider.Provider.Runtime.Database!, leasedSlot);
+#pragma warning restore CA2000
             signing.Clock.Now = BillingAccountsFixture.WholeSecondNow();
             if (leasedSlot.CanUseHostPool)
             {
@@ -43,20 +47,15 @@ internal sealed class ComplimentaryGrantMerchantFixture(
                     settings,
                     signing.Clock,
                     provider.Lifecycle,
-                    checkoutClock: null,
-                    useDelivery: false,
-                    publishEntitlements: true,
-                    transport: null,
-                    traffic: null);
+                    new LicensingHostOptions(PublishEntitlements: true));
                 var pooledMerchant = hostPool.AcquireMerchantHost(
                     signing,
-                    new Dictionary<string, string?>(),
+                    [],
                     signing.Clock,
                     provider.Lifecycle,
                     pooledLicensing.Api.Server.CreateHandler(),
-                    useDelivery: false,
-                    transport: null,
-                    traffic: null);
+                    new MerchantHostDelivery());
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
                 hosts = new AccessStatusFixture.Hosts(
                     signing,
                     pooledLicensing.Api,
@@ -72,27 +71,51 @@ internal sealed class ComplimentaryGrantMerchantFixture(
                         LicensingClassHostPool.ReleaseMerchantHost(pooledMerchant);
                         await hostPool.ReleaseLicensingHostAsync(pooledLicensing);
                     });
+#pragma warning restore CA2000
                 return new(provider, hosts, leasedSlot, ownsSlot);
             }
 
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var licensing = BillingAccountsFixture.LicensingApi(
                 signing,
                 configure: services => services.AddKeyedSingleton<TimeProvider>(AccessStatusFixture.StatusClockKey, provider.Lifecycle));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var merchant = signing.MerchantApi(
                 handler: () => licensing.Server.CreateHandler(),
                 configure: services => services.AddSingleton<TimeProvider>(signing.Clock));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
             hosts = new AccessStatusFixture.Hosts(signing, licensing, merchant, provider.Lifecycle, database, Slot: leasedSlot);
+#pragma warning restore CA2000
             return new(provider, hosts, leasedSlot, ownsSlot);
         }
         catch
         {
-            if (hosts is not null)
-                await hosts.DisposeAsync();
-            if (provider is not null)
-                await provider.DisposeAsync();
-            if (ownsSlot)
-                leasedSlot.Dispose();
+            await DisposeFailedStartupAsync(ownsSlot, leasedSlot, provider, hosts);
             throw;
+        }
+    }
+
+    private static async Task DisposeFailedStartupAsync(
+        bool ownsSlot,
+        LicensingSlotLease leasedSlot,
+        ComplimentaryGrantFixture? provider,
+        AccessStatusFixture.Hosts? hosts)
+    {
+        if (hosts is not null)
+        {
+            await hosts.DisposeAsync();
+        }
+
+        if (provider is not null)
+        {
+            await provider.DisposeAsync();
+        }
+
+        if (ownsSlot)
+        {
+            leasedSlot.Dispose();
         }
     }
 
@@ -106,7 +129,9 @@ internal sealed class ComplimentaryGrantMerchantFixture(
         finally
         {
             if (ownsSlot)
+            {
                 slot.Dispose();
+            }
         }
     }
 }

@@ -40,23 +40,40 @@ internal sealed class ProviderSwitchApiRelay : IAsyncDisposable
         using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method),
             new Uri(Volatile.Read(ref upstream), context.Request.Path + context.Request.QueryString));
         if (context.Request.ContentLength > 0 || context.Request.Headers.ContainsKey("Transfer-Encoding"))
+        {
             request.Content = new StreamContent(context.Request.Body);
+        }
+
         foreach (var header in context.Request.Headers)
         {
-            if (HopHeader(header.Key)) continue;
+            if (HopHeader(header.Key))
+            {
+                continue;
+            }
+
             if (!request.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray()))
+            {
                 request.Content?.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray());
+            }
         }
         request.Headers.Host = context.Request.Host.Value;
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
         context.Response.StatusCode = (int)response.StatusCode;
         foreach (var header in response.Headers.Concat(response.Content.Headers))
-            if (!HopHeader(header.Key)) context.Response.Headers[header.Key] = header.Value.ToArray();
+        {
+            if (!HopHeader(header.Key))
+            {
+                context.Response.Headers[header.Key] = header.Value.ToArray();
+            }
+        }
+
         await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
     }
 
     private static bool HopHeader(string name) => name.Equals("Host", StringComparison.OrdinalIgnoreCase) ||
-        name.Equals("Connection", StringComparison.OrdinalIgnoreCase) || name.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase);
+        name.Equals(
+            "Connection",
+            StringComparison.OrdinalIgnoreCase) || name.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase);
 
     public async ValueTask DisposeAsync()
     {
@@ -65,7 +82,10 @@ internal sealed class ProviderSwitchApiRelay : IAsyncDisposable
     }
 }
 
-internal sealed class ProviderSwitchLicensingTransport(Uri origin) : DelegatingHandler(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+internal sealed class ProviderSwitchLicensingTransport(
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
+    Uri origin) : DelegatingHandler(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+#pragma warning restore CA2000
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {

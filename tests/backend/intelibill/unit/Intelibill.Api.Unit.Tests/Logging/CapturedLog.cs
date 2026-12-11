@@ -46,7 +46,10 @@ internal sealed class CapturedLog : IDisposable
     {
         using var writer = new StringWriter();
         foreach (var logEvent in _sink.Events)
+        {
             formatter.Format(logEvent, writer);
+        }
+
         return writer.ToString();
     }
 

@@ -26,20 +26,31 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
     {
         var prior = await ByKeyAsync(account, actor, command.OperationKey, ct);
         if (prior is not null)
+        {
             return prior.TermId == term
                     && prior.ShopId == command.ShopId
                     && prior.Capacity == command.ObservedCapacity
                     && prior.CoverageEndsAt == command.ObservedPaidThrough ? prior : Errors.Billing.OperationPayloadMismatch;
+        }
+
         var now = Now;
         var source = await SourceAsync(account, term, now, ct);
         if (source is null)
+        {
             return Errors.Coverage.SlotTermUnsupported;
+        }
+
         if (source.Capacity != command.ObservedCapacity
                 || source.EndsAt != command.ObservedPaidThrough)
+        {
             return Errors.Coverage.SlotSourceChanged;
+        }
+
         if (!source.Available
                 || await ClosureStore.AccountClosedAsync(db, account, ct))
+        {
             return Errors.Coverage.SlotUnavailable;
+        }
         // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
         await db.Database.ExecuteSqlAsync(
                 $"""
@@ -51,7 +62,10 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
             .Select(persistedRow => (bool)persistedRow.Value!)
             .SingleAsync(ct);
         if (!eligible)
+        {
             return Errors.Coverage.SlotShopIneligible;
+        }
+
         var id = Guid.NewGuid();
         await ExpireStalePendingAsync(account, command.ShopId, now, ct);
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
@@ -75,11 +89,18 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
     public async Task<ErrorOr<CoverageSlotTermV1>> ReadAsync(Guid account, Guid term, int page, CancellationToken ct)
     {
         const int size = CoverageSlotsV1.PageSize;
-        if (page is < 1 or > int.MaxValue / size) return Errors.Coverage.SlotInvalid;
+        if (page is < 1 or > int.MaxValue / size)
+        {
+            return Errors.Coverage.SlotInvalid;
+        }
+
         var offset = (page - 1) * size;
         var now = Now;
         var source = await SourceAsync(account, term, now, ct);
-        if (source is null) return Errors.Coverage.SlotNotFound;
+        if (source is null)
+        {
+            return Errors.Coverage.SlotNotFound;
+        }
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var shops = await db.Database.SqlQuery<SlotShopV1>($"""
             SELECT shop_id,shop_name FROM public.current_shop_affiliations a WHERE account_id={account}

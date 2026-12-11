@@ -4,6 +4,7 @@ namespace Intelibill.Application.Features.Inventory.Services;
 
 public static class InboundInventoryLineInputMapper
 {
+#pragma warning disable CA1062 // An explicit null guard on row would change exception behavior.
     public static InboundInventoryLineInput ToInboundInput(this AddInventoryBatchRowCommand row) =>
         new(
             null,
@@ -26,4 +27,5 @@ public static class InboundInventoryLineInputMapper
             row.Notes,
             row.PerformedAt,
             row.HsnCode);
+#pragma warning restore CA1062
 }

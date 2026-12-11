@@ -85,7 +85,9 @@ public class CustomersControllerTests
     {
         SetUserClaims();
 
-        var result = await _controller.AddCustomer(new AddCustomerRequest("A", "+9198", null, true, CreditPolicyMode.NoCredit), CancellationToken.None);
+        var result = await _controller.AddCustomer(
+            new AddCustomerRequest("A", "+9198", null, true, CreditPolicyMode.NoCredit),
+            CancellationToken.None);
 
         Assert.IsType<ObjectResult>(result);
     }
@@ -95,7 +97,9 @@ public class CustomersControllerTests
     {
         ArrangeBusResponse<CustomerDto>(Error.Validation("Customer.NameRequired", "Name is required"));
 
-        var result = await _controller.AddCustomer(new AddCustomerRequest("", "+9198", null, true, CreditPolicyMode.NoCredit), CancellationToken.None);
+        var result = await _controller.AddCustomer(
+            new AddCustomerRequest("", "+9198", null, true, CreditPolicyMode.NoCredit),
+            CancellationToken.None);
 
         var objectResult = Assert.IsType<ObjectResult>(result);
         Assert.Equal(StatusCodes.Status400BadRequest, objectResult.StatusCode);
@@ -121,7 +125,10 @@ public class CustomersControllerTests
     {
         SetUserClaims();
 
-        var result = await _controller.EditCustomer(Guid.NewGuid(), new EditCustomerRequest("A", "+9198", null, true, 0m, CreditPolicyMode.NoCredit), CancellationToken.None);
+        var result = await _controller.EditCustomer(
+            Guid.NewGuid(),
+            new EditCustomerRequest("A", "+9198", null, true, 0m, CreditPolicyMode.NoCredit),
+            CancellationToken.None);
 
         Assert.IsType<ObjectResult>(result);
     }
@@ -131,7 +138,10 @@ public class CustomersControllerTests
     {
         ArrangeBusResponse<CustomerDto>(Error.NotFound("Customer.NotFound", "Customer not found"));
 
-        var result = await _controller.EditCustomer(Guid.NewGuid(), new EditCustomerRequest("A", "+9198", null, true, 0m, CreditPolicyMode.NoCredit), CancellationToken.None);
+        var result = await _controller.EditCustomer(
+            Guid.NewGuid(),
+            new EditCustomerRequest("A", "+9198", null, true, 0m, CreditPolicyMode.NoCredit),
+            CancellationToken.None);
 
         var objectResult = Assert.IsType<ObjectResult>(result);
         Assert.Equal(StatusCodes.Status404NotFound, objectResult.StatusCode);

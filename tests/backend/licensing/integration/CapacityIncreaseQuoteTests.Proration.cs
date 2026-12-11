@@ -21,7 +21,9 @@ public sealed partial class CapacityIncreaseQuoteTests
         var vectors = root.GetProperty("vectors").EnumerateArray().ToArray();
         Assert.True(vectors.Length >= 19, "The corpus must keep every boundary vector.");
         foreach (var vector in vectors)
+        {
             AssertVector(vector);
+        }
     }
 
     private static void AssertVector(JsonElement vector)

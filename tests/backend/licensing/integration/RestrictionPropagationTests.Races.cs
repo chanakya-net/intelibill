@@ -27,7 +27,9 @@ public sealed partial class RestrictionPropagationTests
         fixture.Hosts.Fixture.Clock.Now = effectiveAt;
         var snapshot = await fixture.LatestSnapshotAsync(shop.ShopId);
         using (var unacknowledged = await ReadAuthorityAsync(shop))
+        {
             Assert.True(unacknowledged.StatusCode == HttpStatusCode.OK, await unacknowledged.Content.ReadAsStringAsync());
+        }
 
         await using var holder = new NpgsqlConnection(fixture.MerchantDb.ConnectionString);
         await holder.OpenAsync();
@@ -67,7 +69,11 @@ public sealed partial class RestrictionPropagationTests
         await fixture.DrainAsync(source: true);
         await fixture.DrainAsync(source: false);
         await OpenTillAsync(fixture, shop);
-        if (enrolled) await EnrollAsync(fixture, shop);
+        if (enrolled)
+        {
+            await EnrollAsync(fixture, shop);
+        }
+
         using var security = await SignInSecurityAsync(fixture);
         await ApplySuspensionAsync(security, account, scope, scope == "Shop" ? shop.ShopId : null, "Trading");
         var snapshot = await fixture.LatestSnapshotAsync(shop.ShopId);
@@ -98,7 +104,11 @@ public sealed partial class RestrictionPropagationTests
         using var outcome = await write;
         var refused = enrolled && deliveryFirst;
         Assert.Equal(refused ? HttpStatusCode.Forbidden : HttpStatusCode.OK, outcome.StatusCode);
-        if (refused) Assert.Equal("Licence.TradingRestricted", await CatalogueAdminFixture.CodeAsync(outcome));
+        if (refused)
+        {
+            Assert.Equal("Licence.TradingRestricted", await CatalogueAdminFixture.CodeAsync(outcome));
+        }
+
         Assert.Equal(refused ? 0L : 1L, await fixture.MerchantScalarAsync($"""
             SELECT count(*) FROM tills WHERE shop_id = '{shop.ShopId:D}' AND name = 'Queued till'
             """));
@@ -169,7 +179,10 @@ public sealed partial class RestrictionPropagationTests
             blocked = (long)(await fixture.MerchantScalarAsync($"""
                 SELECT count(*) FROM pg_stat_activity WHERE {holder} = ANY(pg_blocking_pids(pid))
                 """))!;
-            if (blocked < expected) await Task.Delay(TimeSpan.FromMilliseconds(25));
+            if (blocked < expected)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(25));
+            }
         }
         Assert.Equal(expected, blocked);
     }

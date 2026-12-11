@@ -28,7 +28,9 @@ internal sealed partial class MerchantNoticeRecipientAuthorityClient(
         CancellationToken ct)
     {
         if (!request.IsValid() || !Enabled)
+        {
             return null;
+        }
 
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
         budget.CancelAfter(TimeSpan.FromSeconds(4));
@@ -53,7 +55,9 @@ internal sealed partial class MerchantNoticeRecipientAuthorityClient(
         const string path = LicenseNoticesV1.RecipientAuthorityPath;
         var body = JsonSerializer.SerializeToUtf8Bytes(payload, EntitlementSnapshotsV1.Json);
         if (transport.Origin is not { } origin || await transport.SignAsync(body, ct, path) is not { } signature)
+        {
             return null;
+        }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(origin, path))
         {
@@ -82,7 +86,10 @@ internal sealed partial class MerchantNoticeRecipientAuthorityClient(
 
         var answer = JsonSerializer.Deserialize<NoticeRecipientAuthorityResponseV1>(bytes, EntitlementSnapshotsV1.Json);
         if (answer is not null && answer.IsValid(payload))
+        {
             return answer;
+        }
+
         LogAuthorityUnavailable(logger, "Contract", (int)response.StatusCode);
         return null;
     }

@@ -7,7 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class SupplierCreationGateLicensingTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData("Expired")]
@@ -29,8 +31,10 @@ public sealed partial class SupplierCreationGateLicensingTests
         var returnSource = await ReceiveStockAsync(owner, supplier, 1000m);
         var payment = new
         {
-            amount = 500m, paymentDate = BusinessCalendar.DateOf(_clock.Now),
-            operationKey = $"supplier-test-{Guid.NewGuid():N}", method = "BankTransfer",
+            amount = 500m,
+            paymentDate = BusinessCalendar.DateOf(_clock.Now),
+            operationKey = $"supplier-test-{Guid.NewGuid():N}",
+            method = "BankTransfer",
             allocations = new[] { new { targetId = payable, amount = 500m } },
         };
 
@@ -60,16 +64,22 @@ public sealed partial class SupplierCreationGateLicensingTests
         await AssertSettledFactsAsync(shop, supplier, payable, receipt);
 
         if (phase == "Trading")
+        {
             await AssertSecurityScopeAsync(owner, foreign, binding, supplier, payment);
+        }
     }
 
     private async Task RestrictAsync(Binding binding, string phase)
     {
         if (phase == "Expired")
+        {
             _clock.Now = _clock.Now.AddDays(1);
+        }
         else
+        {
             await ApplyAsync(binding, _clock.Now.AddDays(1), 2, restriction: phase == "Trading" ? phase : "Unrestricted",
                 state: phase == "Trading" ? "Active" : phase);
+        }
     }
 
     private static async Task AssertSupplierReadsAsync(HttpClient client, Guid supplier)
@@ -118,8 +128,11 @@ public sealed partial class SupplierCreationGateLicensingTests
         var source = await ReadSuccessAsync(detail);
         using var response = await client.PostAsJsonAsync("/api/supplier-returns", new
         {
-            supplierId = supplier, operationKey = Guid.NewGuid().ToString(), reason = "Damaged packaging",
-            creditAccepted = false, lines = new[] { new
+            supplierId = supplier,
+            operationKey = Guid.NewGuid().ToString(),
+            reason = "Damaged packaging",
+            creditAccepted = false,
+            lines = new[] { new
             {
                 receiptValueId = receipt, expectedReceiptVersion = source.GetProperty("receiptVersion").GetUInt32(),
                 expectedBatchVersion = source.GetProperty("batchVersion").GetUInt32(), quantity = 3m, proposedCreditAmount = 300m,
@@ -151,8 +164,14 @@ public sealed partial class SupplierCreationGateLicensingTests
         seed.Headers.Authorization = owner.DefaultRequestHeaders.Authorization;
         seed.Content = JsonContent.Create(new
         {
-            shopIds = new[] { shop }, email, password, firstName = "Test", lastName = "Staff",
-            confirmPassword = password, phoneNumber = "+919876543211", role = "Staff",
+            shopIds = new[] { shop },
+            email,
+            password,
+            firstName = "Test",
+            lastName = "Staff",
+            confirmPassword = password,
+            phoneNumber = "+919876543211",
+            role = "Staff",
         });
         using var seeded = await owner.SeedVerifiedStaffAsync(seed);
         seeded.EnsureSuccessStatusCode();

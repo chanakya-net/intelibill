@@ -37,10 +37,16 @@ internal sealed partial class TrialActivationConsentStore(ApplicationDbContext d
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             await db.SetLockTimeoutAsync(LockWait.Brief, ct);
             if (await authority.LockOwnerAsync(caller, shop, ct) is not { } owner)
+            {
                 return Errors.Trial.OwnerRequired;
+            }
+
             var result = await action(owner, ct);
             if (!result.IsError)
+            {
                 await tx.CommitAsync(ct);
+            }
+
             return result;
         }
         catch (Exception error) when (error is NpgsqlException or TimeoutException)
@@ -57,12 +63,21 @@ internal sealed partial class TrialActivationConsentStore(ApplicationDbContext d
         CancellationToken ct)
     {
         if (!ShopTrialsV1.Valid(request))
+        {
             return Errors.Trial.AcceptanceRequired;
+        }
+
         var accepted = request!;
         if (await FindAsync(shop, owner.ActorId, accepted.OperationKey, ct) is { } existing)
+        {
             return Consent(existing).Acceptance == accepted ? ToResult(existing) : MerchantBillingErrors.PayloadMismatch;
+        }
+
         if (await HasPendingAsync(shop, ct))
+        {
             return Errors.Trial.OperationPending;
+        }
+
         var now = clock.GetUtcNow();
         var at = new DateTimeOffset(now.UtcTicks - now.UtcTicks % 10, TimeSpan.Zero);
         var members = await CountAsync(shop, ct);

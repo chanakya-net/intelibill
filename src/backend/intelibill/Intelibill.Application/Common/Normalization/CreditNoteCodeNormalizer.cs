@@ -2,6 +2,7 @@ namespace Intelibill.Application.Common.Normalization;
 
 public static class CreditNoteCodeNormalizer
 {
+#pragma warning disable CA1062 // An explicit null guard on code would change exception behavior.
     public static string Normalize(string code)
     {
         var trimmed = code.Trim();
@@ -17,4 +18,5 @@ public static class CreditNoteCodeNormalizer
 
         return compact;
     }
+#pragma warning restore CA1062
 }

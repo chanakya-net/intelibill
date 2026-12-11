@@ -13,20 +13,42 @@ namespace Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 public sealed class OfflineTillReconciliationEligibility(
     ITillSessionPolicy policy, ITillRepository tills, IShopRepository shops, IBusinessClock clock)
 {
+#pragma warning disable CA1062 // An explicit null guard on sale would change exception behavior.
     public async Task<bool> CanReconcileAsync(Guid shopId, OfflineSaleSyncCommand sale, Guid issuer,
         DateTimeOffset now, CancellationToken ct)
     {
-        if (!await policy.IsEnabledAsync(shopId, ct) || issuer == Guid.Empty || sale.SoldAt > now) return false;
+        if (!await policy.IsEnabledAsync(shopId, ct) || issuer == Guid.Empty || sale.SoldAt > now)
+        {
+            return false;
+        }
+
         var shop = await shops.GetByIdAsync(shopId, ct);
-        if (shop is null) return false;
-        if (sale.Till is not { } claimed) return true; // Reasoned legacy settlement can be recorded separately.
+        if (shop is null)
+        {
+            return false;
+        }
+
+        if (sale.Till is not { } claimed)
+        {
+            return true; // Reasoned legacy settlement can be recorded separately.
+        }
+
         var date = clock.GetBusinessDate(sale.SoldAt, shop.BusinessTimeZoneId);
         var candidate = await tills.GetSessionAsync(shopId, claimed.SessionId, ct);
-        if (candidate is null || !MatchesHistorical(shopId, sale, candidate, issuer, date, now)) return true;
+        if (candidate is null || !MatchesHistorical(shopId, sale, candidate, issuer, date, now))
+        {
+            return true;
+        }
+
         var close = await tills.GetCloseAsync(shopId, candidate.Id, ct);
-        if (close is not null && sale.SoldAt > close.ClosedAt) return true;
+        if (close is not null && sale.SoldAt > close.ClosedAt)
+        {
+            return true;
+        }
+
         return !IsCurrentOpen(candidate, clock, now);
     }
+#pragma warning restore CA1062
 
     internal static bool MatchesHistorical(Guid shopId, OfflineSaleSyncCommand sale, TillSession session,
         Guid issuer, DateOnly businessDate, DateTimeOffset now) =>

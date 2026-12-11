@@ -69,7 +69,9 @@ public sealed partial class PermitLeaseBindingLicensingTests
         _clock.Now = At("2026-11-22T11:59:59Z");
         var secondStream = await StreamSnapshotHttpAsync(client, BoundStreamUrl(leaseId, grantId, Device));
         var second = secondStream.RequirePermitImmediatelyBeforeComplete();
-        Assert.NotEqual(firstStream.Metadata.GetProperty("snapshotId").GetGuid(), secondStream.Metadata.GetProperty("snapshotId").GetGuid());
+        Assert.NotEqual(
+            firstStream.Metadata.GetProperty("snapshotId").GetGuid(),
+            secondStream.Metadata.GetProperty("snapshotId").GetGuid());
         Assert.Equal(("issued", _clock.Now, deadline),
             (second.GetProperty("status").GetString(), second.GetProperty("notBefore").GetDateTimeOffset(),
              second.GetProperty("validUntil").GetDateTimeOffset()));
@@ -81,7 +83,9 @@ public sealed partial class PermitLeaseBindingLicensingTests
         Assert.Equal(("issued", deadline), (third.GetProperty("status").GetString(), third.GetProperty("validUntil").GetDateTimeOffset()));
         var kept = Issued(await VerifyAsync(host, actor, third.GetProperty("signedPermit").GetString(),
             ScopeOf(actor, leaseId), _clock.Now));
-        Assert.Equal((1L, 2L, verified, deadline), (kept.ShopRevision, kept.CurrentShopRevision, kept.AuthorityVerifiedAt, kept.ValidUntil));
+        Assert.Equal(
+            (1L, 2L, verified, deadline),
+            (kept.ShopRevision, kept.CurrentShopRevision, kept.AuthorityVerifiedAt, kept.ValidUntil));
 
         // At the deadline the old lease's bound snapshot refuses the permit and writes nothing while still completing stock.
         _clock.Now = deadline;

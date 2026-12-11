@@ -31,7 +31,10 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
             host, owner, vectors, verifiedAt, verifiedAt.AddDays(-1), At("2027-01-20T12:20:00Z"), verifiedAt, verifiedAt);
 
         _clock.Now = At("2027-01-20T13:00:00Z");
-        var imported = await SubmitRawRecoveryBundleAsync(owner, "legacy-queue-recovery-tamper-import", v6.GetProperty("exportedBundleText").GetString()!);
+        var imported = await SubmitRawRecoveryBundleAsync(
+            owner,
+            "legacy-queue-recovery-tamper-import",
+            v6.GetProperty("exportedBundleText").GetString()!);
         var caseId = imported.GetProperty("results")[0].GetProperty("caseId").GetGuid();
         var opened = await GetCaseDetailAsync(owner, caseId);
         Assert.Equal("RecoveryReview", opened.GetProperty("issueType").GetString());
@@ -39,16 +42,22 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
 
         // The stored envelope stays parseable but no longer agrees with the hash saved at first receipt.
         await using (var db = Open(Migrator))
+        {
             Assert.Equal(1, await db.Database.ExecuteSqlRawAsync(
-                "UPDATE offline_submissions SET payload_json = jsonb_set(payload_json, '{{customerName}}', '\"Tampered Legacy Customer\"') WHERE shop_id = {0}",
+                "UPDATE offline_submissions SET payload_json = jsonb_set(payload_json, '{{customerName}}', " +
+                "'\"Tampered Legacy Customer\"') WHERE shop_id = {0}",
                 [actor.Shop], Ct));
+        }
+
         var before = await ReadEconomicFactsAsync(actor.Shop);
 
         await AssertProblemAsync(
             await owner.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
             {
-                operationId = "legacy-queue-recovery-tamper-approve", expectedVersion = opened.GetProperty("version").GetUInt32(),
-                action = "RetryHistoricalLease", reason = "Approve a changed envelope",
+                operationId = "legacy-queue-recovery-tamper-approve",
+                expectedVersion = opened.GetProperty("version").GetUInt32(),
+                action = "RetryHistoricalLease",
+                reason = "Approve a changed envelope",
             }, Ct),
             HttpStatusCode.Conflict, "Reconciliation.ReplayRejected");
 
@@ -73,16 +82,22 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
 
         var serviceJson = setServiceId ? $"\"{serviceId:D}\"" : "null";
         await using (var db = Open(Migrator))
+        {
             Assert.Equal(1, await db.Database.ExecuteSqlRawAsync(
-                "UPDATE offline_submissions SET payload_json = jsonb_set(jsonb_set(payload_json, '{{items,0,lineType}}', {1}::jsonb), '{{items,0,serviceId}}', {2}::jsonb) WHERE shop_id = {0}",
+                "UPDATE offline_submissions SET payload_json = jsonb_set(jsonb_set(payload_json, " +
+                "'{{items,0,lineType}}', {1}::jsonb), '{{items,0,serviceId}}', {2}::jsonb) WHERE shop_id = {0}",
                 [actor.Shop, JsonSerializer.Serialize(mutatedLineType), serviceJson], Ct));
+        }
+
         var before = await ReadEconomicFactsAsync(actor.Shop);
 
         await AssertProblemAsync(
             await owner.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
             {
-                operationId = $"legacy-queue-recovery-line-sem-{mutatedLineType}-{setServiceId}", expectedVersion = version,
-                action = "RetryHistoricalLease", reason = "Approve envelope with mutated omitted line fields",
+                operationId = $"legacy-queue-recovery-line-sem-{mutatedLineType}-{setServiceId}",
+                expectedVersion = version,
+                action = "RetryHistoricalLease",
+                reason = "Approve envelope with mutated omitted line fields",
             }, Ct),
             HttpStatusCode.Conflict, "Reconciliation.ReplayRejected");
 
@@ -103,9 +118,13 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         var (actor, caseId, version, savedHash, _) = await OpenLegacyGoodsRecoveryCaseAsync(host, owner);
 
         await using (var db = Open(Migrator))
+        {
             Assert.Equal(1, await db.Database.ExecuteSqlRawAsync(
-                "UPDATE offline_submissions SET payload_json = (payload_json #- '{{items,0,lineType}}') #- '{{items,0,serviceId}}' WHERE shop_id = {0}",
+                "UPDATE offline_submissions SET payload_json = (payload_json #- '{{items,0,lineType}}') #- " +
+                "'{{items,0,serviceId}}' WHERE shop_id = {0}",
                 [actor.Shop], Ct));
+        }
+
         var before = await ReadEconomicFactsAsync(actor.Shop);
 
         var resolved = await ResolveCaseAsync(owner, caseId, version,
@@ -170,7 +189,18 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
             1, "INV-2026-27-", withReserver: true);
 
         await using var db = Open(Migrator);
-        var service = Service.Create(actor.Shop, "SVC-001", "Repair Service", null, 500m, "9987", 0m, false, true, actor.User, GstSupplyClass.Exempt);
+        var service = Service.Create(
+            actor.Shop,
+            "SVC-001",
+            "Repair Service",
+            null,
+            500m,
+            "9987",
+            0m,
+            false,
+            true,
+            actor.User,
+            GstSupplyClass.Exempt);
         db.Services.Add(service);
         var batchId = vectors.GetProperty("unversionedPreDocument").GetProperty("inventoryBatchId").GetGuid();
         var item = await db.Items.SingleAsync(i => i.ShopId == actor.Shop && i.Barcode == "LEG-7FF1", Ct);
@@ -228,7 +258,8 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         }
 
         _clock.Now = At("2027-01-20T13:00:00Z");
-        var legacyNode = JsonNode.Parse(vectors.GetProperty("unversionedPreDocument").GetProperty("expectedSyncRequestJson").GetString()!)!.AsObject();
+        var legacyNode = JsonNode.Parse(
+            vectors.GetProperty("unversionedPreDocument").GetProperty("expectedSyncRequestJson").GetString()!)!.AsObject();
         legacyNode["issuedByUserId"] = actor.User.ToString("D");
         legacyNode["calculationVersion"] = 1;
         var imported = await SubmitRawRecoveryBundleAsync(owner, "legacy-queue-recovery-legacy-goods-import",
@@ -317,7 +348,8 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         var owner = await db.ShopMemberships.Where(x => x.ShopId == shopId).Select(x => x.UserId).FirstAsync(Ct);
         Assert.False(shop.DeclareTaxProfile(LiveLegalName, "27", TaxRegime.Regular, LiveGstin, "B",
             EInvoiceStatus.BelowThreshold, owner, _clock.Now).IsError);
-        Assert.False(shop.UpdateDetails("Live Changed Shop Name", "99 New Street", "Mumbai", "Maharashtra", "400001", null, null, null).IsError);
+        Assert.False(
+            shop.UpdateDetails("Live Changed Shop Name", "99 New Street", "Mumbai", "Maharashtra", "400001", null, null, null).IsError);
         await db.SaveChangesAsync(Ct);
     }
 
@@ -326,10 +358,12 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         var archived = ArchivedV1Document();
         var seller = archived.GetProperty("seller");
         Assert.Equal(
-            (archived.GetProperty("number").GetString(), archived.GetProperty("seriesCode").GetString(), archived.GetProperty("fiscalYearStart").GetInt32()),
+            (archived.GetProperty(
+                "number").GetString(), archived.GetProperty("seriesCode").GetString(), archived.GetProperty("fiscalYearStart").GetInt32()),
             (posted.Number, posted.SeriesCode, posted.FiscalYearStart));
         Assert.Equal(
-            (seller.GetProperty("legalName").GetString(), seller.GetProperty("tradeName").GetString(), seller.GetProperty("gstin").GetString(),
+            (seller.GetProperty(
+                "legalName").GetString(), seller.GetProperty("tradeName").GetString(), seller.GetProperty("gstin").GetString(),
                 seller.GetProperty("address").GetString(), seller.GetProperty("stateCode").GetString()),
             (posted.Seller.LegalName, posted.Seller.TradeName, posted.Seller.Gstin, posted.Seller.Address, posted.Seller.StateCode));
         Assert.NotEqual(LiveLegalName, posted.Seller.LegalName);

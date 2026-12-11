@@ -7,7 +7,9 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class BillingDelegationTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task InvalidAssertion_IsRejectedBeforeMembershipOrReplay()
@@ -42,7 +44,9 @@ public sealed partial class BillingDelegationTests
             claims => claims["email"] = Email,
         ];
         foreach (var change in invalidClaims)
+        {
             await AssertInvalidAsync(client, CreateAssertion(fixture, account, actor, change));
+        }
 
         Action<JsonObject>[] invalidHeaders =
         [
@@ -53,7 +57,9 @@ public sealed partial class BillingDelegationTests
             header => header["jku"] = "https://never-contact.test/key",
         ];
         foreach (var change in invalidHeaders)
+        {
             await AssertInvalidAsync(client, CreateAssertion(fixture, account, actor, mutateHeader: change));
+        }
 
         using var otherKey = RSA.Create(2048);
         await AssertInvalidAsync(client, CreateAssertion(fixture, account, actor, key: otherKey));
@@ -61,7 +67,10 @@ public sealed partial class BillingDelegationTests
 
         var valid = CreateAssertion(fixture, account, actor);
         await AssertInvalidAsync(client, valid with { Request = Guid.NewGuid() });
-        await AssertInvalidAsync(client, valid, new Uri(BillingDelegationFixture.InternalPath(account) + "?request=other", UriKind.Relative));
+        await AssertInvalidAsync(
+            client,
+            valid,
+            new Uri(BillingDelegationFixture.InternalPath(account) + "?request=other", UriKind.Relative));
         using var positive = await BillingDelegationFixture.SendAssertionAsync(client, account, valid.Request, valid.Token);
         await AssertProblemAsync(positive, HttpStatusCode.ServiceUnavailable, "Billing.MembershipUnavailable");
 
@@ -110,9 +119,11 @@ public sealed partial class BillingDelegationTests
         await AssertProblemAsync(response, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static LocalAssertion CreateAssertion(BillingDelegationFixture fixture, Guid account, Guid actor,
         Action<JsonObject>? mutateClaims = null, Action<JsonObject>? mutateHeader = null,
         RSA? key = null, bool duplicateAudience = false)
+#pragma warning restore IB1004
     {
         var now = fixture.Clock.Now.ToUnixTimeSeconds();
         var request = Guid.NewGuid();
@@ -124,11 +135,19 @@ public sealed partial class BillingDelegationTests
         };
         var claims = new JsonObject
         {
-            ["v"] = 1, ["sub"] = actor, ["iss"] = "InteliBill.Merchant.Billing",
-            ["aud"] = "InteliBill.Licensing.Customer", ["verified_identity"] = true,
-            ["account_id"] = account, ["action"] = "billing.account.read",
-            ["request_id"] = request, ["jti"] = Guid.NewGuid(),
-            ["iat"] = now, ["nbf"] = now, ["exp"] = now + 60, ["method"] = "GET",
+            ["v"] = 1,
+            ["sub"] = actor,
+            ["iss"] = "InteliBill.Merchant.Billing",
+            ["aud"] = "InteliBill.Licensing.Customer",
+            ["verified_identity"] = true,
+            ["account_id"] = account,
+            ["action"] = "billing.account.read",
+            ["request_id"] = request,
+            ["jti"] = Guid.NewGuid(),
+            ["iat"] = now,
+            ["nbf"] = now,
+            ["exp"] = now + 60,
+            ["method"] = "GET",
             ["path"] = BillingDelegationFixture.InternalPath(account).OriginalString,
             ["body_sha256"] = Convert.ToHexStringLower(SHA256.HashData([])),
         };
@@ -136,7 +155,9 @@ public sealed partial class BillingDelegationTests
         mutateHeader?.Invoke(header);
         var payload = claims.ToJsonString();
         if (duplicateAudience)
+        {
             payload = payload[..^1] + ",\"aud\":\"InteliBill.Licensing.Customer\"}";
+        }
 
         var input = Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(header)) + "." +
             Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(payload));

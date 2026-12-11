@@ -18,6 +18,8 @@ public sealed class UnitOfWorkUniqueViolationTests
         var postgres = new PostgresException("Test error", "ERROR", "ERROR", sqlState, constraintName: index);
 
         Assert.Equal(expected, unitOfWork.IsUniqueViolation(postgres, SupplierConstraints.GstinUnique));
-        Assert.Equal(expected, unitOfWork.IsUniqueViolation(new DbUpdateException("Test error", postgres), SupplierConstraints.GstinUnique));
+        Assert.Equal(
+            expected,
+            unitOfWork.IsUniqueViolation(new DbUpdateException("Test error", postgres), SupplierConstraints.GstinUnique));
     }
 }

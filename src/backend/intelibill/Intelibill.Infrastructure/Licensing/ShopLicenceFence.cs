@@ -28,7 +28,9 @@ public sealed class ShopLicenceFence(
     {
         // The second binding read must see a projection that committed while we waited for the lock.
         if (Transaction.GetDbTransaction().IsolationLevel != IsolationLevel.ReadCommitted)
+        {
             throw new InvalidOperationException("The shop licence fence requires a read-committed source transaction.");
+        }
 
         return WithinBudgetAsync(() => ReadUnderFenceAsync(shopId, action, cancellationToken), cancellationToken);
     }
@@ -44,7 +46,10 @@ public sealed class ShopLicenceFence(
         WithinBudgetAsync<Success>(async () =>
         {
             foreach (var shopId in new[] { firstShopId, secondShopId }.Distinct().Order())
+            {
                 await LockAsync(accountId, shopId, shared: false, ct);
+            }
+
             return Result.Success;
         }, ct);
 
@@ -52,7 +57,10 @@ public sealed class ShopLicenceFence(
         WithinBudgetAsync<Success>(async () =>
         {
             foreach (var shopId in shopIds.Order())
+            {
                 await LockAsync(accountId, shopId, shared: true, ct);
+            }
+
             return Result.Success;
         }, ct);
 
@@ -62,7 +70,9 @@ public sealed class ShopLicenceFence(
         var scope = await db.Database.SqlQuery<Guid?>(
             $"SELECT nullif(current_setting('app.active_shop_id', true), '')::uuid AS \"Value\"").SingleAsync(ct);
         if (scope != shopId)
+        {
             return LicenceErrors.ScopeMismatch;
+        }
 
         // Discover the account before taking either lock. An initial projection can appear between
         // this read and the shop lock. Retry if the binding changed, so we never lock shop then account.
@@ -72,10 +82,14 @@ public sealed class ShopLicenceFence(
 
         var shop = await shops.SingleOrDefaultAsync(ct);
         if (shop?.AccountId != accountId)
+        {
             return LicenceErrors.Busy;
+        }
 
         if (shop is { Basis: "Paid", TermId: { } paidTerm })
+        {
             await ApplyExceptionCutoffAsync(shop, paidTerm, ct);
+        }
 
         var account = accountId is { } id
             ? await db.Set<AccountLicenseRestriction>().AsNoTracking().SingleOrDefaultAsync(row => row.AccountId == id, ct)
@@ -99,19 +113,30 @@ public sealed class ShopLicenceFence(
             EffectiveSuspension = LicenseProjectionPolicy.EffectiveSuspension(shop, account, now),
             ReleasedAccountRestriction = account?.ReleasedRevision ?? account?.PreviousReleaseRevision,
             ReleasedShopRestriction = Math.Max(shop?.ReleasedRevision ?? 0, shop?.ReopenedRevision ?? 0),
-            UndatedTradingRestriction = shop?.State == "Closed" ||
-                (shop?.State == "Suspended" && shop.SuspensionEffectiveAt is null) ||
-                (account?.Restriction == "Trading" && account.SuspensionEffectiveAt is null),
-            MemberAllowance = shop is { TermId: { } term }
-                && (shop.EnforcementActivatedAt is not null || enforcementEnabled)
-                && action == LicenceAction.OperationalCapacity
-                ? await AppliedAllowanceAsync(shop, term, now, ct) ?? shop.MemberAllowance
-                : shop?.MemberAllowance,
+            UndatedTradingRestriction = HasUndatedTradingRestriction(shop, account),
+            MemberAllowance = await ReadMemberAllowanceAsync(shop, action, enforcementEnabled, now, ct),
             AffiliationRequestId = shop?.AffiliationRequestId,
             AccountEvidenceId = account?.EvidenceId,
             ShopEvidenceId = shop?.EvidenceId,
         };
     }
+
+    private static bool HasUndatedTradingRestriction(ShopLicenseState? shop, AccountLicenseRestriction? account) =>
+        shop?.State == "Closed" ||
+            (shop?.State == "Suspended" && shop.SuspensionEffectiveAt is null) ||
+            (account?.Restriction == "Trading" && account.SuspensionEffectiveAt is null);
+
+    private async Task<int?> ReadMemberAllowanceAsync(
+        ShopLicenseState? shop,
+        LicenceAction action,
+        bool enforcementEnabled,
+        DateTimeOffset now,
+        CancellationToken ct) =>
+        shop is { TermId: { } term }
+            && (shop.EnforcementActivatedAt is not null || enforcementEnabled)
+            && action == LicenceAction.OperationalCapacity
+            ? await AppliedAllowanceAsync(shop, term, now, ct) ?? shop.MemberAllowance
+            : shop?.MemberAllowance;
 
     private async Task ApplyExceptionCutoffAsync(ShopLicenseState shop, Guid termId, CancellationToken ct)
     {
@@ -122,7 +147,11 @@ public sealed class ShopLicenceFence(
             WHERE shop_id = {shop.ShopId} AND account_id = {shop.AccountId}
                 AND affiliation_request_id = {shop.AffiliationRequestId} AND term_id = {termId}
             """).SingleAsync(ct);
-        if (cutoff is not { } end) return;
+        if (cutoff is not { } end)
+        {
+            return;
+        }
+
         var nextEnd = shop.AccessEndsAt is { } current && current < end ? current : end;
         var nextBoundary = shop.NextBoundary is { } bound && bound < end ? bound : end;
         shop.Apply(shop.Revision, shop.UpstreamVerifiedAt, shop.State, shop.TermId, shop.Basis, shop.StartsAt,
@@ -146,7 +175,10 @@ public sealed class ShopLicenceFence(
             .Select(persistedRow => (int?)persistedRow.Members)
             .SingleOrDefaultAsync(ct);
         if (reduced is not null)
+        {
             return reduced;
+        }
+
         var increased = await db.Set<AppliedShopCapacityRecord>()
             .AsNoTracking()
             .Where(
@@ -160,7 +192,10 @@ public sealed class ShopLicenceFence(
             .Select(persistedRow => (int?)persistedRow.Members)
             .SingleOrDefaultAsync(ct);
         if (increased is not null)
+        {
             return increased;
+        }
+
         return await db.Set<AppliedShopReductionRecord>()
             .AsNoTracking()
             .Where(
@@ -199,7 +234,9 @@ public sealed class ShopLicenceFence(
             await SetTimeoutAsync(DatabaseLockTimeouts.Value(db, LockWait.Brief), ct);
             result = await acquire();
             if (!result.IsError)
+            {
                 await SetTimeoutAsync(previous, ct);
+            }
         }
         catch (Exception error) when (error.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.LockNotAvailable })
         {
@@ -214,9 +251,14 @@ public sealed class ShopLicenceFence(
         // PostgreSQL aborts a transaction on a lock timeout. Rollback also restores lock_timeout
         // and releases any partial locks; successful locks survive savepoint release until commit.
         if (result.IsError)
+        {
             await UndoAsync(transaction);
+        }
         else
+        {
             await transaction.ReleaseSavepointAsync(Savepoint, CancellationToken.None);
+        }
+
         return result;
     }
 

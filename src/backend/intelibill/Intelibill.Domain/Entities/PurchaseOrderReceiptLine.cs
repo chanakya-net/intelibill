@@ -22,6 +22,7 @@ public sealed class PurchaseOrderReceiptLine : BaseEntity
 
     private PurchaseOrderReceiptLine() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static PurchaseOrderReceiptLine Create(
         Guid purchaseOrderReceiptId,
         Guid purchaseOrderLineId,
@@ -36,18 +37,27 @@ public sealed class PurchaseOrderReceiptLine : BaseEntity
         bool taxIncluded,
         bool purchaseTaxIncluded,
         Guid? clientLineId = null)
+#pragma warning restore IB1004
     {
         if (quantity <= 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(quantity), "Receipt quantity must be positive.");
+        }
 
         if (totalPurchaseCost < 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(totalPurchaseCost), "Total purchase cost cannot be negative.");
+        }
 
         if (taxRatePercent < 0 || taxRatePercent > 100)
+        {
             throw new ArgumentOutOfRangeException(nameof(taxRatePercent), "Tax rate must be between 0 and 100.");
+        }
 
         if (salesPrice > mrp)
+        {
             throw new ArgumentOutOfRangeException(nameof(salesPrice), "Sales price cannot exceed MRP.");
+        }
 
         var line = new PurchaseOrderReceiptLine
         {

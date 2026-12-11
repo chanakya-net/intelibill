@@ -24,13 +24,17 @@ namespace Intelibill.Api.Controllers;
 [Authorize]
 public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedControllerBase(bus)
 {
-    /// <param name="fiscalYear">The year the fiscal year starts in (2026 is April 2026 to March 2027); the current one when omitted.</param>
+    /// <param name="fiscalYear">The year the fiscal year starts in (2026 is April 2026 to March 2027); the current one when
+    /// omitted.</param>
     [HttpGet]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> Get([FromQuery] int? fiscalYear, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PostingPeriodListDto>>(
             new GetPostingPeriodsQuery(ActiveShopId!.Value, UserId!.Value, fiscalYear ?? 0),
@@ -39,6 +43,7 @@ public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedCon
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on period and request.
     /// <param name="period">The month, written <c>yyyy-MM</c>.</param>
     [HttpPost("{period}/close")]
     [LicenceAction(LicenceAction.SourceCorrection)]
@@ -48,9 +53,15 @@ public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedCon
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         if (!TryParseMonth(period, out var start))
+        {
             return new List<Error> { Errors.PostingPeriod.PeriodInvalid }.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PostingPeriodDto>>(
             new ClosePostingPeriodCommand(
@@ -63,7 +74,9 @@ public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedCon
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on period and request.
     /// <param name="period">The month, written <c>yyyy-MM</c>.</param>
     [HttpPost("{period}/reopen")]
     [LicenceAction(LicenceAction.SourceCorrection)]
@@ -73,9 +86,15 @@ public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedCon
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         if (!TryParseMonth(period, out var start))
+        {
             return new List<Error> { Errors.PostingPeriod.PeriodInvalid }.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PostingPeriodDto>>(
             new ReopenPostingPeriodCommand(
@@ -90,12 +109,15 @@ public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedCon
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     private static bool TryParseMonth(string value, out DateOnly start)
     {
         start = default;
         if (value.Length != 7 || value[4] != '-')
+        {
             return false;
+        }
 
         return DateOnly.TryParseExact($"{value}-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out start);
     }

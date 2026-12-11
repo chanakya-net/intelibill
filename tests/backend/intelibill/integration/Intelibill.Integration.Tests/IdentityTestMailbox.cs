@@ -11,8 +11,13 @@ namespace Intelibill.Integration.Tests;
 
 internal static class IdentityTestMailbox
 {
-    internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<HttpClient, WebApplicationFactory<Program>> Factories = new();
-    internal static Task<HttpResponseMessage> EnrollAsync<T>(this HttpClient client, T request) => Factories.GetValue(client, _ => throw new InvalidOperationException("Test client is not registered.")).EnrollAsync(client, request);
+    internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<HttpClient, WebApplicationFactory<Program>> Factories =
+        [];
+    internal static Task<HttpResponseMessage> EnrollAsync<T>(
+        this HttpClient client,
+        T request) => Factories.GetValue(
+            client,
+            _ => throw new InvalidOperationException("Test client is not registered.")).EnrollAsync(client, request);
     internal static async Task<HttpResponseMessage> SeedVerifiedStaffAsync(this HttpClient client, HttpRequestMessage request)
     {
         // Fixture-only persisted identity/membership, representing existing verified staff. Staff
@@ -21,21 +26,34 @@ internal static class IdentityTestMailbox
         using var scope = Factories.GetValue(client, _ => throw new InvalidOperationException()).Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var email = values.GetProperty("email").GetString()!;
-        var user = User.CreateWithEmail(email, scope.ServiceProvider.GetRequiredService<Intelibill.Application.Common.Interfaces.IPasswordHasher>().Hash(values.GetProperty("password").GetString()!),
-            values.GetProperty("firstName").GetString()!, values.GetProperty("lastName").GetString()!, values.GetProperty("phoneNumber").GetString());
+        var user = User.CreateWithEmail(
+            email,
+            scope.ServiceProvider.GetRequiredService<Intelibill.Application.Common.Interfaces.IPasswordHasher>().Hash(
+                values.GetProperty("password").GetString()!),
+            values.GetProperty(
+                "firstName").GetString()!, values.GetProperty("lastName").GetString()!, values.GetProperty("phoneNumber").GetString());
         user.VerifyEmail(email);
         var role = Enum.Parse<Intelibill.Domain.Enums.ShopRole>(values.GetProperty("role").GetString()!);
-        foreach (var shop in values.GetProperty("shopIds").EnumerateArray()) user.AddShopMembership(ShopMembership.Create(shop.GetGuid(), user.Id, role, false));
-        db.Users.Add(user); await db.SaveChangesAsync();
+        foreach (var shop in values.GetProperty("shopIds").EnumerateArray())
+        {
+            user.AddShopMembership(ShopMembership.Create(shop.GetGuid(), user.Id, role, false));
+        }
+
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
         return new HttpResponseMessage(System.Net.HttpStatusCode.Created) { Content = JsonContent.Create(new { userId = user.Id, email }) };
     }
     // Public fixture key only; not a deployment secret.
     internal const string Key = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
-    internal static async Task<(Guid Id, string Token)> ReadAsync(WebApplicationFactory<Program> factory, string email, string purpose = "enrollment")
+    internal static async Task<(Guid Id, string Token)> ReadAsync(
+        WebApplicationFactory<Program> factory,
+        string email,
+        string purpose = "enrollment")
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var challenge = await db.Set<EmailOwnershipChallenge>().Where(x => x.Destination == email && x.Purpose == purpose).OrderByDescending(x => x.CreatedAt).FirstAsync();
+        var challenge = await db.Set<EmailOwnershipChallenge>().Where(
+            x => x.Destination == email && x.Purpose == purpose).OrderByDescending(x => x.CreatedAt).FirstAsync();
         var mail = await db.Set<IdentityMail>().SingleAsync(x => x.ChallengeId == challenge.Id);
         return (challenge.Id, ReadToken(mail, email));
     }
@@ -67,7 +85,11 @@ internal static class IdentityTestMailbox
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var mail = await db.Set<IdentityMail>().Where(x => x.PasswordResetTokenId != null && x.Destination == email)
             .OrderByDescending(x => x.CreatedAt).FirstOrDefaultAsync();
-        if (mail is null) return null;
+        if (mail is null)
+        {
+            return null;
+        }
+
         var body = ReadBody(mail, email);
         return body.Split('\n').Single(line => line.Contains("/reset-password?", StringComparison.Ordinal)).Trim();
     }
@@ -81,13 +103,17 @@ internal static class IdentityTestMailbox
 
     internal static string ReadBody(IdentityMail mail, string destination)
     {
-        var data = Convert.FromBase64String(mail.EncryptedContent); var plain = new byte[data.Length - 28];
+        var data = Convert.FromBase64String(mail.EncryptedContent);
+        var plain = new byte[data.Length - 28];
         using var aes = new AesGcm(Convert.FromBase64String(Key), 16);
         aes.Decrypt(data.AsSpan(0, 12), data.AsSpan(28), data.AsSpan(12, 16), plain, Encoding.UTF8.GetBytes(destination));
         using var json = JsonDocument.Parse(plain);
         return json.RootElement.GetProperty("Body").GetString()!;
     }
-    internal static async Task<HttpResponseMessage> EnrollAsync<T>(this WebApplicationFactory<Program> factory, HttpClient client, T request)
+    internal static async Task<HttpResponseMessage> EnrollAsync<T>(
+        this WebApplicationFactory<Program> factory,
+        HttpClient client,
+        T request)
     {
         var json = JsonSerializer.SerializeToElement(request);
         var email = json.GetProperty("email").GetString()!;
@@ -96,8 +122,11 @@ internal static class IdentityTestMailbox
         var (id, token) = await ReadAsync(factory, email);
         return await client.PostAsJsonAsync("/api/auth/enrollment/email/confirm", new
         {
-            challengeId = id, token, password = json.GetProperty("password").GetString(),
-            firstName = json.GetProperty("firstName").GetString(), lastName = json.GetProperty("lastName").GetString()
+            challengeId = id,
+            token,
+            password = json.GetProperty("password").GetString(),
+            firstName = json.GetProperty("firstName").GetString(),
+            lastName = json.GetProperty("lastName").GetString()
         });
     }
 }

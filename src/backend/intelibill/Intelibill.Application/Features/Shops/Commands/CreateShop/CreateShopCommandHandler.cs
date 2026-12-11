@@ -25,21 +25,30 @@ public sealed class CreateShopCommandHandler(
     ShopSetupAccess access,
     IShopGstLookupDrafts gstLookups)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<AccessScopeResult>> HandleAsync(CreateShopCommand command, CancellationToken ct)
     {
         if (command.Session?.SessionId != command.SessionId || !await access.IsLiveAsync(command.Session, command.UserId, ct))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         var created = await CreateAsync(command, ct);
-        if (created.IsError) return created.Errors;
+        if (created.IsError)
+        {
+            return created.Errors;
+        }
 
         if (command.GstLookupId is { } lookupId)
+        {
             gstLookups.Remove(lookupId);
+        }
 
         // The shop remains switchable if the requesting device loses its session after commit.
         return await sessions.RescopeAsync(command.UserId, command.SessionId, created.Value, ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Guid>> CreateAsync(CreateShopCommand command, CancellationToken ct)
     {
@@ -48,7 +57,11 @@ public sealed class CreateShopCommandHandler(
         try
         {
             var authorized = await AuthorizeCreationAsync(command, ct);
-            if (authorized.IsError) return authorized.Errors;
+            if (authorized.IsError)
+            {
+                return authorized.Errors;
+            }
+
             var (user, source) = authorized.Value;
             var first = command.Session!.ActiveShopId is null;
             var shop = Shop.Create(command.Name, command.Address, command.City, command.State, command.Pincode,
@@ -57,7 +70,10 @@ public sealed class CreateShopCommandHandler(
             if (command.TaxProfile is { } profile)
             {
                 var declared = DeclareShopTaxProfileCommandHandler.Declare(shop, profile, command.GstNumber, user.Id, now);
-                if (declared.IsError) return declared.Errors;
+                if (declared.IsError)
+                {
+                    return declared.Errors;
+                }
             }
 
             if (command.GstLookupId is { } lookupId)
@@ -77,7 +93,10 @@ public sealed class CreateShopCommandHandler(
             using var actorScope = access.UseOwnerActor(user.Id);
             await SeedAsync(shop, user, first, now, ct);
             if (source is { } lease && ShopSetupAccess.Denial(lease.CurrentDecision()) is { } denied)
+            {
                 return denied;
+            }
+
             await unitOfWork.SaveChangesAsync(ct);
             await shopRepository.PublishRegistrationAsync(shop, ct);
             await unitOfWork.CommitTransactionAsync(ct);
@@ -94,25 +113,42 @@ public sealed class CreateShopCommandHandler(
         }
     }
 
-    private async Task<ErrorOr<(User User, ShopLicenceLease? Source)>> AuthorizeCreationAsync(CreateShopCommand command, CancellationToken ct)
+    private async Task<ErrorOr<(User User, ShopLicenceLease? Source)>> AuthorizeCreationAsync(
+        CreateShopCommand command,
+        CancellationToken ct)
     {
         var session = command.Session!;
         ShopLicenceLease? source = null;
         if (session.ActiveShopId is { } sourceShop)
         {
             var licence = await access.EnterAsync(sourceShop, LicenceAction.OperationalCapacity, ct);
-            if (licence.IsError) return licence.Errors;
+            if (licence.IsError)
+            {
+                return licence.Errors;
+            }
+
             source = licence.Value;
         }
 
-        if (await access.LockActorAsync(command.UserId, forShare: false, ct) is { } busy) return busy;
-        if (!await access.IsLiveAsync(session, command.UserId, ct)) return Errors.Auth.SessionInvalidated;
+        if (await access.LockActorAsync(command.UserId, forShare: false, ct) is { } busy)
+        {
+            return busy;
+        }
+
+        if (!await access.IsLiveAsync(session, command.UserId, ct))
+        {
+            return Errors.Auth.SessionInvalidated;
+        }
+
         if (source is { } lease)
         {
             if (lease.Decision.Enforced)
             {
                 var owner = await access.LockOwnerShopAsync(session, lease.ShopId, ct);
-                if (owner.IsError) return owner.Errors;
+                if (owner.IsError)
+                {
+                    return owner.Errors;
+                }
             }
         }
         else if (await shopRepository.HasMembershipHistoryAsync(command.UserId, ct))
@@ -121,10 +157,21 @@ public sealed class CreateShopCommandHandler(
         }
 
         var user = await userRepository.GetByIdWithDetailsAsync(command.UserId, ct);
-        if (user is null) return Errors.Shop.UserNotFound;
-        if (source is null && user.RequiresOperatorRecovery) return Errors.Shop.SelectExistingShop;
+        if (user is null)
+        {
+            return Errors.Shop.UserNotFound;
+        }
+
+        if (source is null && user.RequiresOperatorRecovery)
+        {
+            return Errors.Shop.SelectExistingShop;
+        }
+
         if (source is { } current && ShopSetupAccess.Denial(current.CurrentDecision()) is { } denial)
+        {
             return denial;
+        }
+
         return (user, source);
     }
 

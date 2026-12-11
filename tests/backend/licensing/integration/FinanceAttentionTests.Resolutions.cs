@@ -137,6 +137,49 @@ public sealed partial class FinanceAttentionTests
             Assert.Equal(HttpStatusCode.OK, timeout.StatusCode);
         }
 
+        await VerifyRefundRoutingAsync(fixture, reservedId, dispatchedPkg, billing, dispatchedPath, failedPath);
+
+        await RefundReconciliationTests.PumpRefundsAsync(fixture);
+        await RefundReconciliationTests.PumpRefundsAsync(fixture);
+
+        var unresolved = Items(await ReadAttentionAsync(billing, $"{Route}?kind=RefundAttention"), "RefundAttention");
+        Assert.Equal(3, unresolved.Length);
+        AssertRefundRow(SingleItem(unresolved, preObsId), preObsPkg.Account, preObsId, "Unknown", "DispatchStarted");
+        AssertRefundRow(SingleItem(unresolved, dispatchedId), dispatchedPkg.Account, dispatchedId, "Unknown", null);
+        AssertRefundRow(SingleItem(unresolved, failedId), failedPkg.Account, failedId, "Failed", "OriginalProviderRead");
+        Assert.DoesNotContain(unresolved, row => row.GetProperty("itemId").GetGuid() == requestedId);
+        Assert.DoesNotContain(unresolved, row => row.GetProperty("itemId").GetGuid() == reservedId);
+
+        // Confirmed provider outcome removes dispatchedId after commit, preserves Failed and keeps all history rows.
+        fixture.At(Instant.AddMinutes(3));
+        using (var processed = await ComplimentaryGrantFixture.PostAsync(
+            billing,
+            dispatchedPath + "/simulator",
+            new { outcome = "Processed" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, processed.StatusCode);
+        }
+
+        await RefundReconciliationTests.PumpRefundsAsync(fixture);
+
+        var afterConfirm = Items(await ReadAttentionAsync(billing, $"{Route}?kind=RefundAttention"), "RefundAttention");
+        Assert.Equal(2, afterConfirm.Length);
+        AssertRefundRow(SingleItem(afterConfirm, preObsId), preObsPkg.Account, preObsId, "Unknown", "DispatchStarted");
+        AssertRefundRow(SingleItem(afterConfirm, failedId), failedPkg.Account, failedId, "Failed", "OriginalProviderRead");
+        Assert.Equal(5L, await fixture.CountAsync("refund_requests"));
+        Assert.Equal(4L, await fixture.CountAsync("refund_approvals"));
+        Assert.Equal(1L, await fixture.CountAsync("refund_observations", "outcome = 'Confirmed'"));
+        Assert.True(await fixture.CountAsync("refund_observations", "outcome = 'Failed'") >= 1);
+    }
+
+    private static async Task VerifyRefundRoutingAsync(
+        SubscriptionRenewalFixture fixture,
+        Guid reservedId,
+        Package dispatchedPkg,
+        SessionRefreshCookieBrowser billing,
+        string dispatchedPath,
+        string failedPath)
+    {
         using (var fail = await ComplimentaryGrantFixture.PostAsync(billing, failedPath + "/simulator", new { outcome = "Failed" }))
         {
             Assert.Equal(HttpStatusCode.OK, fail.StatusCode);
@@ -153,7 +196,10 @@ public sealed partial class FinanceAttentionTests
         await RefundReconciliationTests.PumpRefundsAsync(fixture);
 
         // Repeated inconclusive observations (Mismatch), requeue and lookup cannot falsely clear Unknown or Failed.
-        using (var mismatch = await ComplimentaryGrantFixture.PostAsync(billing, dispatchedPath + "/simulator", new { outcome = "Mismatch" }))
+        using (var mismatch = await ComplimentaryGrantFixture.PostAsync(
+            billing,
+            dispatchedPath + "/simulator",
+            new { outcome = "Mismatch" }))
         {
             Assert.Equal(HttpStatusCode.OK, mismatch.StatusCode);
         }
@@ -173,35 +219,6 @@ public sealed partial class FinanceAttentionTests
         {
             Assert.Equal(HttpStatusCode.OK, lookup.StatusCode);
         }
-
-        await RefundReconciliationTests.PumpRefundsAsync(fixture);
-        await RefundReconciliationTests.PumpRefundsAsync(fixture);
-
-        var unresolved = Items(await ReadAttentionAsync(billing, $"{Route}?kind=RefundAttention"), "RefundAttention");
-        Assert.Equal(3, unresolved.Length);
-        AssertRefundRow(SingleItem(unresolved, preObsId), preObsPkg.Account, preObsId, "Unknown", "DispatchStarted");
-        AssertRefundRow(SingleItem(unresolved, dispatchedId), dispatchedPkg.Account, dispatchedId, "Unknown", null);
-        AssertRefundRow(SingleItem(unresolved, failedId), failedPkg.Account, failedId, "Failed", "OriginalProviderRead");
-        Assert.DoesNotContain(unresolved, row => row.GetProperty("itemId").GetGuid() == requestedId);
-        Assert.DoesNotContain(unresolved, row => row.GetProperty("itemId").GetGuid() == reservedId);
-
-        // Confirmed provider outcome removes dispatchedId after commit, preserves Failed and keeps all history rows.
-        fixture.At(Instant.AddMinutes(3));
-        using (var processed = await ComplimentaryGrantFixture.PostAsync(billing, dispatchedPath + "/simulator", new { outcome = "Processed" }))
-        {
-            Assert.Equal(HttpStatusCode.OK, processed.StatusCode);
-        }
-
-        await RefundReconciliationTests.PumpRefundsAsync(fixture);
-
-        var afterConfirm = Items(await ReadAttentionAsync(billing, $"{Route}?kind=RefundAttention"), "RefundAttention");
-        Assert.Equal(2, afterConfirm.Length);
-        AssertRefundRow(SingleItem(afterConfirm, preObsId), preObsPkg.Account, preObsId, "Unknown", "DispatchStarted");
-        AssertRefundRow(SingleItem(afterConfirm, failedId), failedPkg.Account, failedId, "Failed", "OriginalProviderRead");
-        Assert.Equal(5L, await fixture.CountAsync("refund_requests"));
-        Assert.Equal(4L, await fixture.CountAsync("refund_approvals"));
-        Assert.Equal(1L, await fixture.CountAsync("refund_observations", "outcome = 'Confirmed'"));
-        Assert.True(await fixture.CountAsync("refund_observations", "outcome = 'Failed'") >= 1);
     }
 
     private static async Task ApproveRefundAsync(SessionRefreshCookieBrowser billing, Guid accountId, Guid requestId, long amountPaise)
@@ -252,7 +269,10 @@ public sealed partial class FinanceAttentionTests
         Assert.Equal(1L, await fixture.CountAsync("unmatched_payments"));
     }
 
-    private static async Task<Guid> InsertDistinctCaptureCaseAsync(SubscriptionRenewalFixture fixture, Guid attemptId, string classification)
+    private static async Task<Guid> InsertDistinctCaptureCaseAsync(
+        SubscriptionRenewalFixture fixture,
+        Guid attemptId,
+        string classification)
     {
         var caseId = Guid.NewGuid();
         await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, $"""
@@ -348,6 +368,7 @@ public sealed partial class FinanceAttentionTests
 
         await RefundReconciliationTests.PumpRefundsAsync(fixture);
         Assert.Equal(1L, await fixture.CountAsync("refund_work",
-            $"state = 'Confirmed' AND reservation_id = (SELECT reservation_id FROM public.refund_attempts WHERE refund_request_id = '{requestId:D}')"));
+            $"state = 'Confirmed' AND reservation_id = (SELECT reservation_id FROM public.refund_attempts WHERE " +
+            $"refund_request_id = '{requestId:D}')"));
     }
 }

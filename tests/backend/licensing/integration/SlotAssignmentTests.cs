@@ -14,8 +14,12 @@ public sealed partial class SlotAssignmentTests(LicensingPostgreSqlFixture datab
 
     internal static object Request(Guid shop, Guid key) => new
     {
-        operationKey = key, shopId = shop, observedCapacity = 3, observedPaidThrough = February29,
-        acknowledgedSharedEnd = true, acknowledgedNoNewFee = true,
+        operationKey = key,
+        shopId = shop,
+        observedCapacity = 3,
+        observedPaidThrough = February29,
+        acknowledgedSharedEnd = true,
+        acknowledgedNoNewFee = true,
     };
 
     internal static async Task<(Package Package, Guid Term)> PrepareAsync(SubscriptionRenewalFixture fixture)
@@ -58,7 +62,9 @@ public sealed partial class SlotAssignmentTests(LicensingPostgreSqlFixture datab
         Assert.Empty(empty!.EligibleShops);
         var command = Request(target.ShopId, Guid.NewGuid());
         using var posted = await package.Payer.Client.PostAsJsonAsync(path, command);
-        Assert.True(posted.IsSuccessStatusCode, $"Slot request returned {(int)posted.StatusCode}: {await posted.Content.ReadAsStringAsync()}");
+        Assert.True(
+            posted.IsSuccessStatusCode,
+            $"Slot request returned {(int)posted.StatusCode}: {await posted.Content.ReadAsStringAsync()}");
         var assignment = await posted.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("AwaitingConsent", assignment.GetProperty("state").GetString());
         Assert.Equal(target.ShopId, assignment.GetProperty("shopId").GetGuid());

@@ -17,37 +17,80 @@ public sealed class SavePlanDraftCommandHandler(ICatalogueDraftStore store, Appl
         var (caller, planId, request) = command;
         return store.InTransactionAsync<PlanDraftSaved>(async ct =>
         {
-            if (await CatalogueAuthority.EnterAsync(store, caller, clock, ct) is { } denied) return denied;
+            if (await CatalogueAuthority.EnterAsync(store, caller, clock, ct) is { } denied)
+            {
+                return denied;
+            }
+
             var parsed = Parse(planId, request);
-            if (parsed.IsError) return parsed.Errors;
+            if (parsed.IsError)
+            {
+                return parsed.Errors;
+            }
+
             var (kind, facts, expected) = parsed.Value;
             var (plan, draft) = await store.LockPlanAsync(planId, ct);
-            if (await CatalogueAuthority.EnterAsync(store, caller, clock, ct) is { } expired) return expired;
+            if (await CatalogueAuthority.EnterAsync(store, caller, clock, ct) is { } expired)
+            {
+                return expired;
+            }
+
             var now = clock.GetUtcNow();
             if (expected == 0)
             {
                 if (plan is null && request!.SourceVersionId is null)
+                {
                     return Create(planId, kind, facts, caller.AdminId, now);
+                }
+
                 if (plan is null || draft is not null || request!.SourceVersionId is not { } sourceId)
+                {
                     return Errors.Catalogue.DraftVersionConflict;
-                return await CreateSuccessorAsync(plan, kind, facts, sourceId, request.SourceExpectedVersion, caller, ct);
+                }
+
+                return await CreateSuccessorAsync(plan, kind, facts, (sourceId, request.SourceExpectedVersion), caller, ct);
             }
-            if (plan is null || draft is null) return Errors.Catalogue.DraftNotFound;
-            if (plan.Kind != kind) return Errors.Catalogue.PlanKindFixed;
+            if (plan is null || draft is null)
+            {
+                return Errors.Catalogue.DraftNotFound;
+            }
+
+            if (plan.Kind != kind)
+            {
+                return Errors.Catalogue.PlanKindFixed;
+            }
+
             if (!CatalogueAuthority.Targets(draft.Id, draft.Revision, request!.ExpectedDraftVersionId, expected))
+            {
                 return Errors.Catalogue.DraftVersionConflict;
+            }
+
             draft.Revise(facts, caller.AdminId, now);
             store.Add(CatalogueDraftChange.For(draft));
             return new PlanDraftSaved(CatalogueDraftViews.ToItem(plan, draft), Created: false);
         }, token);
     }
 
-    private async Task<ErrorOr<PlanDraftSaved>> CreateSuccessorAsync(Plan plan, PlanKind kind, PlanDraftFacts facts,
-        Guid sourceId, int? sourceExpectedVersion, AdminSessionCaller caller, CancellationToken token)
+    private async Task<ErrorOr<PlanDraftSaved>> CreateSuccessorAsync(
+        Plan plan,
+        PlanKind kind,
+        PlanDraftFacts facts,
+        (Guid SourceId, int? SourceExpectedVersion) predecessor,
+        AdminSessionCaller caller,
+        CancellationToken token)
     {
-        if (plan.Kind != kind) return Errors.Catalogue.PlanKindFixed;
+        var (sourceId, sourceExpectedVersion) = predecessor;
+        if (plan.Kind != kind)
+        {
+            return Errors.Catalogue.PlanKindFixed;
+        }
+
         var source = await store.ReadPlanSourceAsync(plan.Id, sourceId, token);
-        if (source is null || source.Revision != sourceExpectedVersion) return Errors.Catalogue.DraftVersionConflict;
+        if (source is null || source.Revision != sourceExpectedVersion)
+        {
+            return Errors.Catalogue.DraftVersionConflict;
+        }
+
         var number = await store.NextPlanVersionNumberAsync(plan.Id, token);
         var now = clock.GetUtcNow();
         var draft = source.Successor(Guid.CreateVersion7(now), number, facts, caller.AdminId, now);
@@ -73,12 +116,19 @@ public sealed class SavePlanDraftCommandHandler(ICatalogueDraftStore store, Appl
             || CatalogueDraftViews.ParseKind(request.Kind) is not { } kind
             || !CatalogueAuthority.ValidSource(expected, request.SourceVersionId, request.SourceExpectedVersion)
             || !CatalogueAuthority.ValidTarget(expected, request.ExpectedDraftVersionId))
+        {
             return Errors.Catalogue.DraftInvalid;
+        }
+
         var facts = new PlanDraftFacts(request.Name ?? string.Empty, request.MonthlyPricePaise,
             request.AnnualPricePaise, request.IncludedShops, request.MembersPerShop, request.ExtraShopsOffered,
             request.ExtraShopMonthlyPricePaise, request.ExtraShopAnnualPricePaise, request.CustomerTermsVersion,
             request.RefundPolicyVersion, request.Reason);
-        if (CatalogueAuthority.ToError(CatalogueDraftRules.Check(kind, facts)) is { } invalid) return invalid;
+        if (CatalogueAuthority.ToError(CatalogueDraftRules.Check(kind, facts)) is { } invalid)
+        {
+            return invalid;
+        }
+
         return (kind, CatalogueDraftRules.Normalize(kind, facts), expected);
     }
 }

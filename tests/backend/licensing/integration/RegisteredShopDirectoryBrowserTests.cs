@@ -6,9 +6,11 @@ namespace Intelibill.Licensing.Integration.Tests;
 public sealed class RegisteredShopDirectoryBrowserTests(LicensingPostgreSqlFixture database, ITestOutputHelper output)
     : IClassFixture<LicensingPostgreSqlFixture>
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [RegisteredShopBrowserFact]
     [Trait("Category", "Browser")]
     public async Task MerchantCreatesShopAndOnboardingReaderSelectsIt()
+#pragma warning restore CA1506
     {
         var evidence = Environment.GetEnvironmentVariable("SHOP_REGISTRATION_EVIDENCE_DIR")!;
         Directory.CreateDirectory(evidence);
@@ -23,12 +25,17 @@ public sealed class RegisteredShopDirectoryBrowserTests(LicensingPostgreSqlFixtu
         fixture.Transport.BeforeSend = request =>
         {
             if (request.RequestUri!.AbsolutePath == ShopRegistrationV1.Path)
+            {
                 request.RequestUri = new Uri(replica.BaseAddress!, ShopRegistrationV1.Path);
+            }
         };
         fixture.Transport.AfterCommit = (request, response, _) =>
         {
             if (request.RequestUri!.AbsolutePath == ShopRegistrationV1.Path)
+            {
                 output.WriteLine($"Registration delivery HTTP {(int)response.StatusCode}");
+            }
+
             return Task.CompletedTask;
         };
         var person = await AccessStatusFixture.SignInAsync(fixture.Hosts);
@@ -59,6 +66,8 @@ internal sealed class RegisteredShopBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SHOP_REGISTRATION_EVIDENCE_DIR")))
+        {
             Skip = "Set SHOP_REGISTRATION_EVIDENCE_DIR after building both web applications.";
+        }
     }
 }

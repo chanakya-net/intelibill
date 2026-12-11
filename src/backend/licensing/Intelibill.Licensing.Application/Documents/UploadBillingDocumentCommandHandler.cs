@@ -17,31 +17,65 @@ public sealed class UploadBillingDocumentCommandHandler(IManualPaymentStore auth
     public Task<ErrorOr<BillingDocumentUpload>> Handle(UploadBillingDocumentCommand message, CancellationToken ct)
     {
         var (caller, account, order, command, partFileName, bytes) = message;
-        return authority.InManualScopeAsync<BillingDocumentUpload>(caller, account, order, true, true, (mfa, token) =>
-            SaveAsync(caller, account, order, command, partFileName, bytes, mfa, token), ct);
+        return authority.InManualScopeAsync<BillingDocumentUpload>(caller, (account, order), true, true, (mfa, token) =>
+            SaveAsync(caller, (account, order), command, (partFileName, bytes), mfa, token), ct);
     }
 
-    private async Task<ErrorOr<BillingDocumentUpload>> SaveAsync(AdminSessionCaller caller, Guid account, Guid order,
-        UploadBillingDocument command, string? partFileName, byte[] bytes, DateTimeOffset mfa, CancellationToken ct)
+    private async Task<ErrorOr<BillingDocumentUpload>> SaveAsync(
+        AdminSessionCaller caller,
+        (Guid Account, Guid Order) target,
+        UploadBillingDocument command,
+        (string? PartFileName, byte[] Bytes) upload,
+        DateTimeOffset mfa,
+        CancellationToken ct)
     {
+        var (account, order) = target;
+        var (partFileName, bytes) = upload;
         var now = clock.Time.GetUtcNow();
-        if (BillingDocumentRules.MetadataRefusal(command, now) is { } refusal) return refusal;
-        if (!uploadValidator.Validate(command).IsValid) return Errors.BillingDocument.Invalid;
-        if (!PdfStructure.HasEnvelope(bytes)) return Errors.BillingDocument.ContentInvalid;
+        if (BillingDocumentRules.MetadataRefusal(command, now) is { } refusal)
+        {
+            return refusal;
+        }
+
+        if (!uploadValidator.Validate(command).IsValid)
+        {
+            return Errors.BillingDocument.Invalid;
+        }
+
+        if (!PdfStructure.HasEnvelope(bytes))
+        {
+            return Errors.BillingDocument.ContentInvalid;
+        }
+
         if (bytes.Length != command.ByteLength || command.FileName != partFileName
             || Convert.ToHexStringLower(SHA256.HashData(bytes)) != command.Sha256)
+        {
             return Errors.BillingDocument.ContentMismatch;
+        }
 
         var hash = CheckoutOrdersV1.Digest(BillingDocumentRules.UploadPolicy, "upload", account, order, command.OperationKey,
             command.PreviewDigest, command.Confirmed, BillingDocumentRules.MetadataDigest(command));
         var existing = await documents.FindOperationAsync(account, command.OperationKey, ct);
-        if (existing is not null) return Replay(existing, caller, order, hash);
+        if (existing is not null)
+        {
+            return Replay(existing, caller, order, hash);
+        }
 
         var accepted = await BillingDocumentRules.AcceptedOrderAsync(orders, account, order, ct);
-        if (accepted is null) return Errors.BillingDocument.OrderNotFound;
-        if (await documents.FindLatestAsync(account, order, ct) is not null) return Errors.BillingDocument.AlreadyAttached;
+        if (accepted is null)
+        {
+            return Errors.BillingDocument.OrderNotFound;
+        }
+
+        if (await documents.FindLatestAsync(account, order, ct) is not null)
+        {
+            return Errors.BillingDocument.AlreadyAttached;
+        }
+
         if (command.PreviewDigest != BillingDocumentRules.UploadPreviewDigest(account, order, accepted, command))
+        {
             return Errors.BillingDocument.PreviewStale;
+        }
 
         var view = new BillingDocumentVersionView(account, order, Guid.NewGuid(), Guid.NewGuid(), 1, null, command.Kind,
             command.FileName, command.MediaType, command.ByteLength, command.Sha256, command.IssuerName, command.IssuerReference,

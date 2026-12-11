@@ -57,8 +57,13 @@ internal sealed class FakeDocumentStore(StoredBillingDocumentContent? stored) : 
 
 internal sealed class UnusedOrderStore : ICheckoutOrderStore
 {
-    public Task<CoverageReplacementOrderV1?> ReplacementAsync(Guid account, Guid term, int capacity, int allowance,
-        DateTimeOffset boundary, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
+    public Task<CoverageReplacementOrderV1?> ReplacementAsync(
+        Guid account,
+        Guid term,
+        (int Capacity, int Allowance) package,
+        DateTimeOffset boundary,
+        DateTimeOffset now,
+        CancellationToken ct) => throw new NotSupportedException();
     public Task<bool> IncreaseStillCurrentAsync(CheckoutQuoteV1 quote, DateTimeOffset now, CancellationToken ct) =>
         throw new NotSupportedException();
     public Task<CheckoutSource?> BindPlanSwitchAsync(Guid account, Guid term, CheckoutSource source, DateTimeOffset at,
@@ -78,8 +83,11 @@ internal sealed class UnusedOrderStore : ICheckoutOrderStore
         Task.FromResult<StoredCheckoutQuote?>(null);
     public Task<CheckoutSource?> SourceAsync(Guid account, Guid? term, Guid[] requested, CancellationToken ct) =>
         throw new NotSupportedException();
-    public Task<bool> SaveAsync(CheckoutQuoteV1 quote, CheckoutSource source, Guid actor, Guid key, string requestHash,
-        Guid replay, CancellationToken ct) => throw new NotSupportedException();
+    public Task<bool> SaveAsync(
+        CheckoutQuoteV1 quote,
+        CheckoutSource source,
+        (Guid Actor, Guid Key, string RequestHash, Guid Replay) operation,
+        CancellationToken ct) => throw new NotSupportedException();
     public Task<CheckoutShopPageV1> PageAsync(Guid account, Guid? order, Guid? after, CancellationToken ct) =>
         throw new NotSupportedException();
     public Task<ReviewSourceShop[]> ReviewShopsAsync(Guid account, Guid order, CancellationToken ct) =>
@@ -90,7 +98,11 @@ internal sealed class UnusedOrderStore : ICheckoutOrderStore
         throw new NotSupportedException();
     public Task<StoredCheckoutAcceptance?> FindAcceptanceAsync(Guid account, Guid key, CancellationToken ct) =>
         throw new NotSupportedException();
-    public Task<int> AcceptAsync(CheckoutQuoteV1 quote, CheckoutAcceptanceV1 acceptance, Guid actor, Guid request,
-        Guid replay, string requestHash, CancellationToken ct) => throw new NotSupportedException();
+    public Task<int> AcceptAsync(
+        CheckoutQuoteV1 quote,
+        CheckoutAcceptanceV1 acceptance,
+        (Guid Actor, Guid Request, Guid Replay) delegation,
+        string requestHash,
+        CancellationToken ct) => throw new NotSupportedException();
 }
 

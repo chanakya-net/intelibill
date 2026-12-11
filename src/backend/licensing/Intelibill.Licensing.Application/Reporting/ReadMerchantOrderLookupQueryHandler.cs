@@ -20,9 +20,16 @@ public sealed class ReadMerchantOrderLookupQueryHandler(IBillingDelegationAccess
         {
             if (input.SessionId == Guid.Empty || input.Request is not { Purpose: null or "history" } ||
                 proof.AccountId is not { } account)
+            {
                 return Errors.Billing.CheckoutInvalid;
+            }
+
             var membership = await accounts.FindAsync(account, proof.ActorId, token);
-            if (membership is null) return Errors.Billing.CheckoutNotFound;
+            if (membership is null)
+            {
+                return Errors.Billing.CheckoutNotFound;
+            }
+
             var scope = new BillingLookupScope("orders", "history", account, proof.ActorId, input.SessionId, false,
                 (int)membership.Role);
             return await BillingLookupPages.ReadAsync(reader, cursors.Protector, clock, scope, input.Request, token);

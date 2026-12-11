@@ -34,7 +34,11 @@ public sealed partial class CoverageExceptionTests
 
         // Separate auditable courtesy grant created and linked; original paid order history untouched.
         Assert.Equal(1L, await f.CountAsync("paid_slot_handoffs", $"exception_id='{id}' AND courtesy_grant_id IS NOT NULL"));
-        Assert.Equal(1L, await f.CountAsync("complimentary_grants", $"account_id='{p.Account}' AND starts_at='{EarlyStart:O}' AND ends_at='{cutover:O}'"));
+        Assert.Equal(
+            1L,
+            await f.CountAsync(
+                "complimentary_grants",
+                $"account_id='{p.Account}' AND starts_at='{EarlyStart:O}' AND ends_at='{cutover:O}'"));
         Assert.Equal(1L, await f.CountAsync("complimentary_grant_receipts", $"account_id='{p.Account}'"));
         Assert.Equal(originalHistory, await CoverageReplacementTests.OriginalHistoryDigestAsync(f, p, term));
 
@@ -74,6 +78,16 @@ public sealed partial class CoverageExceptionTests
         Assert.Equal("Acknowledged", approvalAtB.GetProperty("incomingActivation").GetString());
         Assert.Equal("TermEnded", approvalAtB.GetProperty("courtesyActivation").GetString());
 
+        await VerifySqlConservationAsync(f, p, term, originalHistory, cutover);
+    }
+
+    private static async Task VerifySqlConservationAsync(
+        SubscriptionRenewalFixture f,
+        Package p,
+        Guid term,
+        string originalHistory,
+        DateTimeOffset cutover)
+    {
         // Independent SQL interval conservation oracle: disjoint, adjacent, exact total paid duration, holders <= capacity (3).
         await AssertSlotConservationOracleAsync(f, p.Account, term, capacity: 3, expectedStart: January31, expectedEnd: February29);
 

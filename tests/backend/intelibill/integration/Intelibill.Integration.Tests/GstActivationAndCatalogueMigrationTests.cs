@@ -25,30 +25,7 @@ public sealed partial class GstActivationAndCatalogueMigrationTests(PostgreSqlTe
 
         var (itemId, batchId, barcode) = await SeedPricedGoodAsync(client, "Basmati Rice 1kg", 100m, null, 0m);
 
-        // Preview at initial revision returns Unregistered mode and taxProfileRevision.
-        using var previewRes = await client.PostAsJsonAsync("/api/sales/preview", new
-        {
-            saleDiscount = new { type = 0, value = 0m },
-            items = new[]
-            {
-                new
-                {
-                    inventoryBatchId = batchId,
-                    barcode,
-                    batchNumber = "LOT-1",
-                    itemName = "Basmati Rice 1kg",
-                    quantity = 1m,
-                    costPrice = 50m,
-                    salesPrice = 100m,
-                    mrp = 100m,
-                    taxRatePercent = 0m,
-                    isPriceIncludingTax = true,
-                    itemDiscount = new { type = 0, value = 0m },
-                    clientLineKey = "line-1",
-                    lineType = "Goods",
-                },
-            },
-        }, Ct);
+        using var previewRes = await PreviewUnregisteredSaleAsync(client, batchId, barcode);
         var preview = await ReadSuccessAsync(previewRes);
         var initialRevision = preview.GetProperty("taxProfileRevision").GetInt32();
         Assert.True(initialRevision >= 0);
@@ -86,8 +63,113 @@ public sealed partial class GstActivationAndCatalogueMigrationTests(PostgreSqlTe
         var firstInvoice = firstSale.GetProperty("invoiceNumber").GetString()!;
         Assert.StartsWith("A/", firstInvoice, StringComparison.Ordinal);
 
+        using var conflictPut = await TryActivateClaimedSeriesAsync(client, actor);
+        await AssertProblemAsync(conflictPut, HttpStatusCode.Conflict, "Invoice.SeriesRegistrationChanged");
+
+        using var activatePut = await ActivateUnclaimedSeriesAsync(client, actor);
+        await VerifyActivatedShopAsync(actor, initialRevision, activatePut);
+
+        using var filingGet = await client.GetAsync($"/api/shops/{actor.Shop}/gst-filing-profile", Ct);
+        var filing = await ReadSuccessAsync(filingGet);
+        Assert.Equal("2027-01-10", filing.GetProperty("registrationDate").GetString());
+
+        using var staleSaleRes = await SubmitStaleCartAsync(client, initialRevision, saleItem);
+        await AssertProblemAsync(staleSaleRes, HttpStatusCode.Conflict, "Sale.TaxProfileChanged");
+
+        using var missingRevRes = await SubmitCartWithoutRevisionAsync(client, saleItem);
+        await VerifyMissingRevisionConflictAsync(actor, batchId, missingRevRes);
+
+        // Replaying the committed pre-change checkout returns the original unregistered receipt intact.
+        using var replayRes = await client.PostAsJsonAsync("/api/sales", legacyPayload, Ct);
+        var replayed = await ReadSuccessAsync(replayRes);
+        Assert.Equal(firstInvoice, replayed.GetProperty("invoiceNumber").GetString());
+        Assert.Equal(firstSale.GetProperty("saleId").GetGuid(), replayed.GetProperty("saleId").GetGuid());
+
+        await VerifyParallelBranchActivationAsync(host, start, itemId);
+    }
+
+    private static async Task<HttpResponseMessage> SubmitCartWithoutRevisionAsync<T>(HttpClient client, T saleItem)
+    {
+        // Legacy client omitting revision on a converted shop is also fenced with Sale.TaxProfileChanged.
+        var missingRevRes = await client.PostAsJsonAsync("/api/sales", new
+        {
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 100m,
+            dueAmount = 0m,
+            idempotencyKey = $"missing-rev-{Guid.NewGuid():N}",
+            saleDiscount = new { type = 0, value = 0m },
+            items = new[] { saleItem },
+        }, Ct);
+        return missingRevRes;
+    }
+
+    private static async Task<HttpResponseMessage> SubmitStaleCartAsync<T>(HttpClient client, int initialRevision, T saleItem)
+    {
+        // Pre-change cart submitted with stale initialRevision fails with Sale.TaxProfileChanged and zero side effects.
+        var staleSaleRes = await client.PostAsJsonAsync("/api/sales", new
+        {
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 100m,
+            dueAmount = 0m,
+            expectedTaxProfileRevision = initialRevision,
+            idempotencyKey = $"stale-{Guid.NewGuid():N}",
+            saleDiscount = new { type = 0, value = 0m },
+            items = new[] { saleItem },
+        }, Ct);
+        return staleSaleRes;
+    }
+
+    private static async Task<HttpResponseMessage> PreviewUnregisteredSaleAsync(
+        HttpClient client,
+        Guid batchId,
+        string barcode)
+    {
+        // Preview at initial revision returns Unregistered mode and taxProfileRevision.
+        var previewRes = await client.PostAsJsonAsync("/api/sales/preview", new
+        {
+            saleDiscount = new { type = 0, value = 0m },
+            items = new[]
+            {
+                new
+                {
+                    inventoryBatchId = batchId,
+                    barcode,
+                    batchNumber = "LOT-1",
+                    itemName = "Basmati Rice 1kg",
+                    quantity = 1m,
+                    costPrice = 50m,
+                    salesPrice = 100m,
+                    mrp = 100m,
+                    taxRatePercent = 0m,
+                    isPriceIncludingTax = true,
+                    itemDiscount = new { type = 0, value = 0m },
+                    clientLineKey = "line-1",
+                    lineType = "Goods",
+                },
+            },
+        }, Ct);
+        return previewRes;
+    }
+
+    private static async Task<HttpResponseMessage> RequestRegularGstActivationAsync(HttpClient client, Actor actor)
+    {
+        // Activate Regular GST -> existing sellables require GST review.
+        var activatePut = await client.PutAsJsonAsync($"/api/shops/{actor.Shop}/tax-profile", new
+        {
+            legalName = "Approval Test Mart",
+            gstNumber = ValidKarnatakaGstin,
+            stateCode = "29",
+            taxRegime = "Regular",
+            invoiceSeriesCode = "G",
+            eInvoiceStatus = "BelowThreshold",
+        }, Ct);
+        return activatePut;
+    }
+
+    private static async Task<HttpResponseMessage> TryActivateClaimedSeriesAsync(HttpClient client, Actor actor)
+    {
         // Reusing series A for Regular GST activation is refused with zero partial update.
-        using var conflictPut = await client.PutAsJsonAsync($"/api/shops/{actor.Shop}/tax-profile", new
+        var conflictPut = await client.PutAsJsonAsync($"/api/shops/{actor.Shop}/tax-profile", new
         {
             legalName = "Migration Test Traders",
             gstNumber = ValidKarnatakaGstin,
@@ -96,11 +178,14 @@ public sealed partial class GstActivationAndCatalogueMigrationTests(PostgreSqlTe
             invoiceSeriesCode = "A",
             eInvoiceStatus = "BelowThreshold",
         }, Ct);
-        await AssertProblemAsync(conflictPut, HttpStatusCode.Conflict, "Invoice.SeriesRegistrationChanged");
+        return conflictPut;
+    }
 
+    private static async Task<HttpResponseMessage> ActivateUnclaimedSeriesAsync(HttpClient client, Actor actor)
+    {
         // Activate Regular GST with free series G and a valid statutory registration date.
         var regDate = new DateOnly(2027, 1, 10);
-        using var activatePut = await client.PutAsJsonAsync($"/api/shops/{actor.Shop}/tax-profile", new
+        var activatePut = await client.PutAsJsonAsync($"/api/shops/{actor.Shop}/tax-profile", new
         {
             legalName = "Migration Test Traders",
             gstNumber = ValidKarnatakaGstin,
@@ -110,6 +195,11 @@ public sealed partial class GstActivationAndCatalogueMigrationTests(PostgreSqlTe
             eInvoiceStatus = "BelowThreshold",
             gstRegistrationDate = regDate,
         }, Ct);
+        return activatePut;
+    }
+
+    private async Task VerifyActivatedShopAsync(Actor actor, int initialRevision, HttpResponseMessage activatePut)
+    {
         var activatedShop = await ReadSuccessAsync(activatePut);
         var activatedRevision = activatedShop.GetProperty("taxProfileRevision").GetInt32();
         Assert.Equal(initialRevision + 1, activatedRevision);
@@ -122,34 +212,13 @@ public sealed partial class GstActivationAndCatalogueMigrationTests(PostgreSqlTe
             var seqG = await db.InvoiceSequences.SingleAsync(s => s.ShopId == actor.Shop && s.SeriesCode == "G", Ct);
             Assert.Equal(1, seqG.NextNumber);
         }
+    }
 
-        using var filingGet = await client.GetAsync($"/api/shops/{actor.Shop}/gst-filing-profile", Ct);
-        var filing = await ReadSuccessAsync(filingGet);
-        Assert.Equal("2027-01-10", filing.GetProperty("registrationDate").GetString());
-
-        // Pre-change cart submitted with stale initialRevision fails with Sale.TaxProfileChanged and zero side effects.
-        using var staleSaleRes = await client.PostAsJsonAsync("/api/sales", new
-        {
-            paymentMethod = (int)PaymentMethod.Cash,
-            paidAmount = 100m,
-            dueAmount = 0m,
-            expectedTaxProfileRevision = initialRevision,
-            idempotencyKey = $"stale-{Guid.NewGuid():N}",
-            saleDiscount = new { type = 0, value = 0m },
-            items = new[] { saleItem },
-        }, Ct);
-        await AssertProblemAsync(staleSaleRes, HttpStatusCode.Conflict, "Sale.TaxProfileChanged");
-
-        // Legacy client omitting revision on a converted shop is also fenced with Sale.TaxProfileChanged.
-        using var missingRevRes = await client.PostAsJsonAsync("/api/sales", new
-        {
-            paymentMethod = (int)PaymentMethod.Cash,
-            paidAmount = 100m,
-            dueAmount = 0m,
-            idempotencyKey = $"missing-rev-{Guid.NewGuid():N}",
-            saleDiscount = new { type = 0, value = 0m },
-            items = new[] { saleItem },
-        }, Ct);
+    private async Task VerifyMissingRevisionConflictAsync(
+        Actor actor,
+        Guid batchId,
+        HttpResponseMessage missingRevRes)
+    {
         await AssertProblemAsync(missingRevRes, HttpStatusCode.Conflict, "Sale.TaxProfileChanged");
 
         await using (var db = Open(Migrator))
@@ -160,13 +229,13 @@ public sealed partial class GstActivationAndCatalogueMigrationTests(PostgreSqlTe
             var batch = await db.InventoryBatches.SingleAsync(b => b.Id == batchId, Ct);
             Assert.Equal(9m, batch.Quantity);
         }
+    }
 
-        // Replaying the committed pre-change checkout returns the original unregistered receipt intact.
-        using var replayRes = await client.PostAsJsonAsync("/api/sales", legacyPayload, Ct);
-        var replayed = await ReadSuccessAsync(replayRes);
-        Assert.Equal(firstInvoice, replayed.GetProperty("invoiceNumber").GetString());
-        Assert.Equal(firstSale.GetProperty("saleId").GetGuid(), replayed.GetProperty("saleId").GetGuid());
-
+    private async Task VerifyParallelBranchActivationAsync(
+        ApiWebApplicationFactory host,
+        DateTimeOffset start,
+        Guid itemId)
+    {
         // A second branch under the same GSTIN cannot claim series G.
         using var branchClient = CreateClient(host);
         var branch = await OpenShopAsync(branchClient, start, start.AddDays(30), goods: false, licensed: false);
@@ -220,7 +289,10 @@ public sealed partial class GstActivationAndCatalogueMigrationTests(PostgreSqlTe
         var draining = await ReadSuccessAsync(startDrainRes);
         Assert.True(draining.GetProperty("draining").GetBoolean());
 
-        using var fencedLeaseRes = await client.PostAsJsonAsync("/api/sales/invoice-leases/reserve", new { deviceId = "second-device" }, Ct);
+        using var fencedLeaseRes = await client.PostAsJsonAsync(
+            "/api/sales/invoice-leases/reserve",
+            new { deviceId = "second-device" },
+            Ct);
         await AssertProblemAsync(fencedLeaseRes, HttpStatusCode.Conflict, "TaxProfile.OfflineCutoverDraining");
 
         // Cancel drain and restart safely (idempotent).
@@ -246,6 +318,14 @@ public sealed partial class GstActivationAndCatalogueMigrationTests(PostgreSqlTe
         }, Ct);
         await AssertProblemAsync(futureDatePut, HttpStatusCode.BadRequest, "GstFilingProfile.RegistrationDateInFuture");
 
+        await VerifyCatalogueCutoverAsync(client, actor, preExpiryReceipt);
+    }
+
+    private async Task VerifyCatalogueCutoverAsync(
+        HttpClient client,
+        Actor actor,
+        System.Text.Json.Nodes.JsonNode preExpiryReceipt)
+    {
         // Now activate Regular GST atomically; stale cancel afterwards cannot undo activation.
         using var activatePut = await client.PutAsJsonAsync($"/api/shops/{actor.Shop}/tax-profile", new
         {

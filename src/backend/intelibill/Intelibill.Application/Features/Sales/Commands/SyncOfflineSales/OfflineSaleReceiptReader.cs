@@ -20,12 +20,12 @@ public sealed class OfflineSaleReceiptReader(
     internal async Task<(OfflineSubmission Candidate, InvoiceLease? IncomingLease)> ReadCandidateAsync(
         SyncOfflineSalesCommand command,
         OfflineSaleSyncCommand sale,
-        string deviceId,
-        string normalizedId,
-        string invNum,
+        (string DeviceId, string NormalizedId, string InvNum) identity,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        var (deviceId, normalizedId, invNum) = identity;
+
         var hash = OfflineSaleSyncIdempotencyHasher.ComputeHash(command.ShopId, deviceId, sale);
         var incomingLease = await invoiceLeaseRepository.FindReservedRangeAsync(command.ShopId, deviceId, invNum, cancellationToken);
         var (assertedIssuer, verifiedIssuer) = await ResolveIssuerAsync(command, deviceId, sale.IssuedByUserId, cancellationToken);
@@ -47,10 +47,15 @@ public sealed class OfflineSaleReceiptReader(
         if (submission.OriginalLeaseId is { } leaseId)
         {
             if (incomingLease is not null && incomingLease.Id == leaseId)
+            {
                 return incomingLease;
+            }
+
             var original = await invoiceLeaseRepository.GetByIdAsync(leaseId, cancellationToken);
             if (original is not null && original.ShopId == shopId)
+            {
                 return original;
+            }
         }
 
         return incomingLease ?? await invoiceLeaseRepository.FindReservedRangeAsync(
@@ -67,10 +72,14 @@ public sealed class OfflineSaleReceiptReader(
         CancellationToken cancellationToken)
     {
         if (issuedByUserId is not { } asserted)
+        {
             return (null, null);
+        }
 
         if (asserted == command.ActorUserId)
+        {
             return (asserted, asserted);
+        }
 
         var standing = await OfflineIssuerVerification.AssessAsync(
             shopRepository, offlineSubmissionRepository, command.ShopId, deviceId, asserted, cancellationToken);

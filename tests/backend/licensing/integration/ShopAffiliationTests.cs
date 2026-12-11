@@ -49,7 +49,9 @@ public sealed partial class ShopAffiliationTests(LicensingPostgreSqlFixture data
             await LicensingPostgreSqlFixture.ExecuteAsync(
                 database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, leasedSlot),
                 "TRUNCATE public.rate_limit_buckets");
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             fixture = await BillingDelegationFixture.CreateAsync(database, leasedSlot);
+#pragma warning restore CA2000
             fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
             using var generatedKey = deliveryKey is null ? TestRsaKeys.Create(TestRsaKeyPurpose.ShopAffiliation) : null;
             var delivery = deliveryKey ?? generatedKey!;
@@ -65,11 +67,7 @@ public sealed partial class ShopAffiliationTests(LicensingPostgreSqlFixture data
                     settings,
                     fixture.Clock,
                     fixture.Clock,
-                    checkoutClock: null,
-                    useDelivery: false,
-                    publishEntitlements: true,
-                    transport: null,
-                    traffic: null);
+                    new LicensingHostOptions(PublishEntitlements: true));
                 var delegationHandler = transport?.Invoke(pooledLicensing.Api.Server.CreateHandler())
                     ?? pooledLicensing.Api.Server.CreateHandler();
                 var pooledMerchant = hostPool.AcquireMerchantHost(
@@ -78,9 +76,7 @@ public sealed partial class ShopAffiliationTests(LicensingPostgreSqlFixture data
                     fixture.Clock,
                     fixture.Clock,
                     delegationHandler,
-                    useDelivery: false,
-                    transport: null,
-                    traffic: null);
+                    new MerchantHostDelivery());
                 return new Hosts(
                     fixture,
                     pooledLicensing.Api,
@@ -97,20 +93,37 @@ public sealed partial class ShopAffiliationTests(LicensingPostgreSqlFixture data
                     });
             }
 
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var licensing = BillingAccountsFixture.LicensingApi(fixture, settings: settings);
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var merchant = fixture.MerchantApi(
                 handler: () => transport?.Invoke(licensing.Server.CreateHandler()) ?? licensing.Server.CreateHandler(),
                 configure: services => services.AddSingleton<TimeProvider>(fixture.Clock),
                 settings: MerchantSettings(delivery));
+#pragma warning restore CA2000
             return new Hosts(fixture, licensing, merchant, database, leasedSlot, ownsSlot);
         }
         catch
         {
-            if (fixture is not null)
-                await fixture.DisposeAsync();
-            if (ownsSlot)
-                leasedSlot.Dispose();
+            await DisposeFailedStartupAsync(ownsSlot, leasedSlot, fixture);
             throw;
+        }
+    }
+
+    private static async Task DisposeFailedStartupAsync(
+        bool ownsSlot,
+        LicensingSlotLease leasedSlot,
+        BillingDelegationFixture? fixture)
+    {
+        if (fixture is not null)
+        {
+            await fixture.DisposeAsync();
+        }
+
+        if (ownsSlot)
+        {
+            leasedSlot.Dispose();
         }
     }
 
@@ -193,17 +206,28 @@ public sealed partial class ShopAffiliationTests(LicensingPostgreSqlFixture data
             try
             {
                 if (OnDispose is not null)
+                {
                     await OnDispose();
+                }
+
                 if (OwnsMerchant)
+                {
                     await Merchant.DisposeAsync();
+                }
+
                 if (OwnsLicensing)
+                {
                     await Licensing.DisposeAsync();
+                }
+
                 await Fixture.DisposeAsync();
             }
             finally
             {
                 if (OwnsSlot)
+                {
                     Slot.Dispose();
+                }
             }
         }
     }

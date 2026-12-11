@@ -59,22 +59,35 @@ public sealed partial class FullPaymentAcceptanceTests
         var term = (await StatusAsync(purchase.Payer.Client, quote)).GetProperty("termId").GetGuid();
         Assert.Equal(1L, await fixture.CountAsync("payment_fulfilments", order));
         Assert.Equal(1L, await fixture.CountAsync("subscription_term_facts",
-            $"term_id = '{term:D}' AND basis = 'Paid' AND price_paise = {quote.AmountPaise} AND plan_version_id = '{quote.PlanVersionId:D}'"));
+            $"term_id = '{term:D}' AND basis = 'Paid' AND price_paise = {quote.AmountPaise} AND plan_version_id = " +
+            $"'{quote.PlanVersionId:D}'"));
         Assert.Equal((long)purchase.Shops.Length, await fixture.CountAsync("payment_fulfilment_shops", order));
         Assert.Equal((long)purchase.Shops.Length, await fixture.CountAsync("payment_fulfilment_deliveries", order));
         foreach (var shop in purchase.Shops)
-            Assert.Equal(1L, await fixture.CountAsync("payment_fulfilment_shops", $"{order} AND shop_id = '{shop.ShopId:D}' AND term_id = '{term:D}'"));
+        {
+            Assert.Equal(
+                1L,
+                await fixture.CountAsync("payment_fulfilment_shops", $"{order} AND shop_id = '{shop.ShopId:D}' AND term_id = '{term:D}'"));
+        }
+
         Assert.Equal(1L, await fixture.CountAsync("payment_attempts", order));
         Assert.Equal(1L, await fixture.CountAsync("development_gateway_sessions",
             $"attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order})"));
-        Assert.Equal(1L, await fixture.CountAsync("verified_payments", $"{order} AND amount_paise = {quote.AmountPaise} AND currency = '{quote.Currency}'"));
+        Assert.Equal(
+            1L,
+            await fixture.CountAsync(
+                "verified_payments",
+                $"{order} AND amount_paise = {quote.AmountPaise} AND currency = '{quote.Currency}'"));
     }
 
     private static async Task<EntitlementSnapshotV1[]> SnapshotsAsync(SimulatorPurchaseFixture fixture, Purchase purchase)
     {
         var snapshots = new List<EntitlementSnapshotV1>();
         foreach (var shop in purchase.Shops)
+        {
             snapshots.Add(await fixture.Delivery.LatestSnapshotAsync(shop.ShopId));
+        }
+
         return [.. snapshots];
     }
 
@@ -95,7 +108,11 @@ public sealed partial class FullPaymentAcceptanceTests
                 SELECT convert_from(payload, 'UTF8') FROM entitlement_merchant_inbox
                 WHERE event_id = '{snapshot.EventId:D}' AND kind = 'Acknowledgement'
                 """);
-            if (payload is not string json) continue;
+            if (payload is not string json)
+            {
+                continue;
+            }
+
             var ack = JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(json, EntitlementSnapshotsV1.Json)!;
             Assert.Equal("Applied", ack.Outcome);
             Assert.Equal(snapshot.EventId, ack.EventId);
@@ -113,25 +130,70 @@ public sealed partial class FullPaymentAcceptanceTests
         var order = $"order_id = '{purchase.Quote.OrderId:D}'";
         var counts = new Dictionary<string, long>();
         foreach (var table in new[] { "payment_attempts", "verified_payments", "manual_payment_receipts",
-            "payment_fulfilments", "payment_fulfilment_shops", "payment_fulfilment_deliveries", "payment_confirmations", "unmatched_payments" })
+            "payment_fulfilments",
+            "payment_fulfilment_shops",
+            "payment_fulfilment_deliveries",
+            "payment_confirmations",
+            "unmatched_payments" })
+        {
             counts[table] = await fixture.CountAsync(table, order);
-        counts["providerSessions"] = await fixture.CountAsync("development_gateway_sessions", $"attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order})");
-        counts["providerCaptures"] = await fixture.CountAsync("development_gateway_payments", $"provider_order_reference IN (SELECT provider_order_reference FROM development_gateway_sessions WHERE attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order}))");
+        }
+
+        counts[
+            "providerSessions"] = await fixture.CountAsync(
+                "development_gateway_sessions",
+                $"attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order})");
+        counts[
+            "providerCaptures"] = await fixture.CountAsync(
+                "development_gateway_payments",
+                $"provider_order_reference IN (SELECT provider_order_reference FROM development_gateway_sessions " +
+                $"WHERE attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order}))");
         var confirmations = await ConfirmationsAsync(purchase);
         var receipts = new List<object>();
         foreach (var row in confirmations)
-            receipts.Add(new { facts = await FactsAsync(fixture, row.Receipt.ConfirmationId), sha256 = Convert.ToHexStringLower(SHA256.HashData(row.Bytes)) });
+        {
+            receipts.Add(
+                new
+                {
+                    facts = await FactsAsync(
+                    fixture,
+                    row.Receipt.ConfirmationId),
+                    sha256 = Convert.ToHexStringLower(SHA256.HashData(row.Bytes))
+                });
+        }
+
         var delivery = new List<object>();
         foreach (var snapshot in await SnapshotsAsync(fixture, purchase))
-            delivery.Add(new { snapshot.EventId, snapshot.ShopId, snapshot.Shop,
-                merchantRevision = await fixture.Delivery.MerchantScalarAsync($"SELECT revision FROM shop_license_states WHERE shop_id = '{snapshot.ShopId:D}'"),
-                signedAcknowledgement = await fixture.Delivery.SourceScalarAsync($"SELECT convert_from(payload, 'UTF8') FROM entitlement_merchant_inbox WHERE event_id = '{snapshot.EventId:D}' AND kind = 'Acknowledgement'") });
-        if (Environment.GetEnvironmentVariable("FULL_PAYMENT_ACCEPTANCE_EVIDENCE_DIR") is not { Length: > 0 } directory) return;
+        {
+            delivery.Add(new
+            {
+                snapshot.EventId,
+                snapshot.ShopId,
+                snapshot.Shop,
+                merchantRevision = await fixture.Delivery.MerchantScalarAsync(
+                    $"SELECT revision FROM shop_license_states WHERE shop_id = '{snapshot.ShopId:D}'"),
+                signedAcknowledgement = await fixture.Delivery.SourceScalarAsync(
+                    $"SELECT convert_from(payload, 'UTF8') FROM entitlement_merchant_inbox WHERE event_id = " +
+                    $"'{snapshot.EventId:D}' AND kind = 'Acknowledgement'")
+            });
+        }
+
+        if (Environment.GetEnvironmentVariable("FULL_PAYMENT_ACCEPTANCE_EVIDENCE_DIR") is not { Length: > 0 } directory)
+        {
+            return;
+        }
+
         await File.WriteAllTextAsync(Path.Combine(directory, checkpoint + ".json"), JsonSerializer.Serialize(new
         {
-            checkpoint, provenance = "development simulator; real licensing/merchant PostgreSQL; signed transport",
-            sourceSha = Environment.GetEnvironmentVariable("FULL_PAYMENT_ACCEPTANCE_SOURCE_SHA"), purchase.Quote, counts, receipts, delivery,
-            status = await StatusAsync(purchase.Payer.Client, purchase.Quote), detail,
+            checkpoint,
+            provenance = "development simulator; real licensing/merchant PostgreSQL; signed transport",
+            sourceSha = Environment.GetEnvironmentVariable("FULL_PAYMENT_ACCEPTANCE_SOURCE_SHA"),
+            purchase.Quote,
+            counts,
+            receipts,
+            delivery,
+            status = await StatusAsync(purchase.Payer.Client, purchase.Quote),
+            detail,
         }, JsonSerializerOptions.Web));
     }
 }

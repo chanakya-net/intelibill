@@ -45,13 +45,19 @@ public sealed class PostingPeriod : BaseEntity
     {
         var trimmed = NormalizeReason(reason);
         if (trimmed is null)
+        {
             return Errors.PostingPeriod.ReasonRequired;
+        }
 
         if (State == PostingPeriodState.Closed)
+        {
             return Errors.PostingPeriod.AlreadyClosed;
+        }
 
         if (EndDate >= today)
+        {
             return Errors.PostingPeriod.NotEnded;
+        }
 
         State = PostingPeriodState.Closed;
         ClosedAt = now;
@@ -69,10 +75,14 @@ public sealed class PostingPeriod : BaseEntity
     {
         var trimmed = NormalizeReason(reason);
         if (trimmed is null)
+        {
             return Errors.PostingPeriod.ReasonRequired;
+        }
 
         if (State == PostingPeriodState.Open)
+        {
             return Errors.PostingPeriod.AlreadyOpen;
+        }
 
         State = PostingPeriodState.Open;
         ClosedAt = null;

@@ -89,7 +89,10 @@ public sealed class ItemQuantityPrecisionUpgradeTests(PostgreSqlTestFixture fixt
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
         foreach (var (name, value) in parameters)
+        {
             command.Parameters.AddWithValue(name, value);
+        }
+
         await command.ExecuteNonQueryAsync();
     }
 

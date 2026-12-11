@@ -35,7 +35,11 @@ public sealed class AdminSignInController(
     public async Task<IResult> ReadContextAsync()
     {
         var origin = await http.ReadOriginAsync(HttpContext);
-        if (origin is null || !tokens.IsConfigured) return SignInUnavailable(HttpContext);
+        if (origin is null || !tokens.IsConfigured)
+        {
+            return SignInUnavailable(HttpContext);
+        }
+
         return Results.Ok(new { requestToken = http.IssueCsrf(HttpContext, origin) });
     }
 
@@ -44,23 +48,42 @@ public sealed class AdminSignInController(
     public async Task<IResult> SignInAsync()
     {
         var origin = await http.ReadOriginAsync(HttpContext);
-        if (origin is null || !tokens.IsConfigured) return SignInUnavailable(HttpContext);
-        if (!http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
+        if (origin is null || !tokens.IsConfigured)
+        {
+            return SignInUnavailable(HttpContext);
+        }
+
+        if (!http.AcceptsMutation(HttpContext, origin))
+        {
+            return InvitationRequestGate.Refused(HttpContext);
+        }
+
         if (Request.ContentLength > MaxRequestBytes)
+        {
             return LicensingProblems.Problem(HttpContext, 413, Errors.Admin.RequestTooLarge);
+        }
+
         if (HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
+        {
             size.MaxRequestBodySize = MaxRequestBytes;
+        }
 
         var request = await ReadRequestAsync(HttpContext);
         var subject = BootstrapValidation.NormalizeEmail(request?.Email) ?? "";
         var now = clock.GetUtcNow();
         var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(subject)));
         if (await budget.TakeAsync(digest, now, HttpContext.RequestAborted) is { } retryAt)
+        {
             return BootstrapHttp.Throttled(HttpContext, retryAt, now, Errors.Admin.Throttled);
+        }
 
         var command = new SignInAdminCommand(request?.Email, request?.Password, request?.Otp);
         var result = await bus.InvokeAsync<ErrorOr<AdminSessionGrant>>(command, HttpContext.RequestAborted);
-        if (result.IsError) return Problem(HttpContext, result.FirstError, clock.GetUtcNow());
+        if (result.IsError)
+        {
+            return Problem(HttpContext, result.FirstError, clock.GetUtcNow());
+        }
+
         var grant = result.Value;
         AdminSignInHttp.WriteSession(HttpContext, origin, tokens.Create(grant.Session, grant.AccessIssuedAt), grant);
         return Results.Ok(new { accessExpiresAt = grant.AccessIssuedAt + AdminSession.AccessLifetime });
@@ -71,7 +94,11 @@ public sealed class AdminSignInController(
     public IResult ReadSession()
     {
         var identity = User.Identities.FirstOrDefault(item => item.AuthenticationType == ProviderSessions.Scheme);
-        if (identity is null) return Results.Unauthorized();
+        if (identity is null)
+        {
+            return Results.Unauthorized();
+        }
+
         return Results.Ok(new
         {
             capabilities = identity.FindAll(ProviderSessions.CapabilityClaim).Select(claim => claim.Value)
@@ -84,7 +111,11 @@ public sealed class AdminSignInController(
 
     private static async Task<SignInRequest?> ReadRequestAsync(HttpContext context)
     {
-        if (!context.Request.HasJsonContentType()) return null;
+        if (!context.Request.HasJsonContentType())
+        {
+            return null;
+        }
+
         try
         {
             return await context.Request.ReadFromJsonAsync<SignInRequest>(context.RequestAborted);
@@ -104,7 +135,10 @@ public sealed class AdminSignInController(
         DateTimeOffset now)
     {
         if (error.Metadata?.TryGetValue("retryAt", out var retryAt) == true && retryAt is DateTimeOffset instant)
+        {
             return BootstrapHttp.Throttled(context, instant, now, Errors.Admin.Throttled);
+        }
+
         return LicensingProblems.Problem(context, error.Type == ErrorType.Failure ? 503 : 401, error.Code, error.Description);
     }
 

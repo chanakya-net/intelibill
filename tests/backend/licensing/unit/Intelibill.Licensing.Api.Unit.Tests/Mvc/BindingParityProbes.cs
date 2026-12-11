@@ -69,18 +69,24 @@ public sealed class BindingParityProbeController : ControllerBase
     [HttpGet("authorized")]
     public IResult Authorized([FromQuery] Guid? value) => BindingParityProbes.Echo(value);
 
+#pragma warning disable CA1062 // An explicit null guard on body would change exception behavior.
     [HttpPost("body")]
     [Consumes("application/json")]
     public IResult Body([FromBody] ProbeBody body) => BindingParityProbes.Echo($"{body.Name}/{body.Count}");
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on body would change exception behavior.
     [Authorize]
     [HttpPost("authorized-body")]
     [Consumes("application/json")]
     public IResult AuthorizedBody([FromBody] ProbeBody body) => BindingParityProbes.Echo($"{body.Name}/{body.Count}");
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on body would change exception behavior.
     [HttpPost("nested-body")]
     [Consumes("application/json")]
     public IResult NestedBody([FromBody] NestedProbeBody body) => BindingParityProbes.Echo(body.Depth);
+#pragma warning restore CA1062
 }
 #pragma warning restore CA1720, CA1822
 

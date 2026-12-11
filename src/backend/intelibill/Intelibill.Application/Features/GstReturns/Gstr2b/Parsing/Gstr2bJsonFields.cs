@@ -36,7 +36,9 @@ internal static class Gstr2bJsonFields
             var text = value.GetString()!;
             // Stored document text fields cannot contain NUL characters.
             if (text.Contains('\0', StringComparison.Ordinal))
+            {
                 throw new Gstr2bJsonFieldException(name);
+            }
 
             return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
         }
@@ -74,7 +76,9 @@ internal static class Gstr2bJsonFields
     {
         var value = Text(owner, name, alias);
         if (value is null)
+        {
             return null;
+        }
 
         return DateOnly.TryParseExact(value, "dd-MM-yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
             ? date
@@ -97,7 +101,9 @@ internal static class Gstr2bJsonFields
     {
         var value = WithAlias(owner, name, alias);
         if (value.ValueKind == JsonValueKind.Undefined)
+        {
             return null;
+        }
 
         var valid = value.ValueKind switch
         {
@@ -120,14 +126,20 @@ internal static class Gstr2bJsonFields
     {
         var value = Field(owner, name);
         if (alias is null)
+        {
             return value;
+        }
 
         var alternative = Field(owner, alias);
         if (alternative.ValueKind == JsonValueKind.Undefined)
+        {
             return value;
+        }
 
         if (value.ValueKind != JsonValueKind.Undefined && !JsonElement.DeepEquals(value, alternative))
+        {
             throw new Gstr2bJsonFieldException(name);
+        }
 
         return alternative;
     }

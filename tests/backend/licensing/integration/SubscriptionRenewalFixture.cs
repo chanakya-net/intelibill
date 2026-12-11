@@ -18,10 +18,13 @@ internal sealed class SubscriptionRenewalFixture(SimulatorPurchaseFixture checko
     internal SimulatorPurchaseFixture Checkout { get; } = checkout;
     internal AccessStatusFixture.Hosts Hosts => Checkout.Hosts;
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task<SubscriptionRenewalFixture> StartAsync(LicensingPostgreSqlFixture database, DateTimeOffset at,
         IReadOnlyDictionary<string, string?>? settings = null, bool browser = false, Action<IServiceCollection>? services = null,
         HttpMessageHandler? razorpayHandler = null, bool observeDelegation = false)
+#pragma warning restore IB1004
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var checkout = await SimulatorPurchaseFixture.StartAsync(
             database,
             new BillingDelegationClock { Now = at },
@@ -30,6 +33,7 @@ internal sealed class SubscriptionRenewalFixture(SimulatorPurchaseFixture checko
             browser,
             razorpayHandler: razorpayHandler,
             observeDelegation: observeDelegation);
+#pragma warning restore CA2000
         var fixture = new SubscriptionRenewalFixture(checkout);
         fixture.At(at);
         return fixture;
@@ -47,12 +51,18 @@ internal sealed class SubscriptionRenewalFixture(SimulatorPurchaseFixture checko
         var account = await CreateAccountAsync(payer.Client, "Renewal Fixture");
         var shops = new List<Merchant> { payer };
         for (var index = 1; index < count; index++)
+        {
             shops.Add(index == tradingIndex ? await CreateTradingShopAsync(Hosts) : await SignInAsync(Hosts, ShopRole.Owner));
+        }
+
         foreach (var (shop, index) in shops.Select((shop, index) => (shop, index)))
         {
             if (names is not null)
+            {
                 await LicensingPostgreSqlFixture.ExecuteAsync(Checkout.Delivery.MerchantDb,
                     $"UPDATE shops SET name = '{names[index]}' WHERE id = '{shop.ShopId:D}'");
+            }
+
             await EntitlementDeliveryFixture.LinkAsync(account, payer, shop);
         }
         await Checkout.Delivery.DrainAsync(source: true);
@@ -75,7 +85,9 @@ internal sealed class SubscriptionRenewalFixture(SimulatorPurchaseFixture checko
 
     internal static async Task<CheckoutQuoteV1> AcceptAsync(Package package, CheckoutQuoteV1 quote)
     {
-        using var accepted = await package.Payer.Client.PostAsJsonAsync(CheckoutQuoteTests.AcceptPath(quote), CheckoutQuoteTests.Accept(quote));
+        using var accepted = await package.Payer.Client.PostAsJsonAsync(
+            CheckoutQuoteTests.AcceptPath(quote),
+            CheckoutQuoteTests.Accept(quote));
         Assert.True(accepted.StatusCode == HttpStatusCode.OK, await accepted.Content.ReadAsStringAsync());
         return (await accepted.Content.ReadFromJsonAsync<CheckoutQuoteV1>())!;
     }
@@ -105,7 +117,9 @@ internal sealed class SubscriptionRenewalFixture(SimulatorPurchaseFixture checko
         return (quote, await PayAsync(package, quote));
     }
 
+#pragma warning disable IDE0060 // Retain the parameter for caller and signature compatibility.
     internal static async Task<JsonElement> ShopTermAsync(Package package, Merchant shop) =>
+#pragma warning restore IDE0060
         (await ReadAsync(await ShopStatusAsync(shop.Client, shop.ShopId))).GetProperty("term");
 
     internal async Task<object?> ScalarAsync(string sql) =>

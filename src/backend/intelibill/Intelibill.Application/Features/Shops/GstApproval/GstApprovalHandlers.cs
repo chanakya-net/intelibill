@@ -43,6 +43,7 @@ public sealed class GetPendingGstApprovalQueryHandler(
     IGstFilingProfileReader filingProfileReader,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public Task<ErrorOr<PendingGstApprovalSummaryDto>> HandleAsync(
         GetPendingGstApprovalQuery query,
@@ -56,11 +57,15 @@ public sealed class GetPendingGstApprovalQueryHandler(
             async (role, token) =>
             {
                 if (role != ShopRole.Owner)
+                {
                     return (ErrorOr<PendingGstApprovalSummaryDto>)Errors.Shop.UserIsNotOwner;
+                }
 
                 var shop = await shops.GetByIdAsync(query.ShopId, token);
                 if (shop is null)
+                {
                     return Errors.Shop.ShopNotFound;
+                }
 
                 var minHsnDigits = await GstGapRules.ResolveMinimumHsnDigitsAsync(
                     shop,
@@ -108,6 +113,7 @@ public sealed class GetPendingGstApprovalQueryHandler(
             (summary, _) => summary,
             ct);
     }
+#pragma warning restore CA1062
 
     private async Task<List<PendingGstItemDto>> BuildPendingItemsAsync(
         Guid shopId,
@@ -144,6 +150,7 @@ public sealed class ApproveItemSalesGstCommandHandler(
     TimeProvider clock,
     IShopUpdatesNotifier updates)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<ApproveSellableResultDto>> HandleAsync(
         ApproveItemSalesGstCommand command,
@@ -158,11 +165,15 @@ public sealed class ApproveItemSalesGstCommandHandler(
             async (shop, lease, token) =>
             {
                 if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denied)
+                {
                     return denied;
+                }
 
                 var staged = await approvalService.StageItemApprovalAsync(shop, command.UserId, command.Request, now, token);
                 if (staged.IsError)
+                {
                     return staged.Errors;
+                }
 
                 try
                 {
@@ -178,10 +189,13 @@ public sealed class ApproveItemSalesGstCommandHandler(
             ct);
 
         if (!result.IsError)
+        {
             await updates.NotifyShopUpdateAsync("ShopTaxProfileChanged", command.ShopId, [], now, CancellationToken.None);
+        }
 
         return result;
     }
+#pragma warning restore CA1062
 }
 
 public sealed class ApproveServiceSalesGstCommandHandler(
@@ -191,6 +205,7 @@ public sealed class ApproveServiceSalesGstCommandHandler(
     TimeProvider clock,
     IShopUpdatesNotifier updates)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<ApproveSellableResultDto>> HandleAsync(
         ApproveServiceSalesGstCommand command,
@@ -205,11 +220,15 @@ public sealed class ApproveServiceSalesGstCommandHandler(
             async (shop, lease, token) =>
             {
                 if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denied)
+                {
                     return denied;
+                }
 
                 var staged = await approvalService.StageServiceApprovalAsync(shop, command.UserId, command.Request, now, token);
                 if (staged.IsError)
+                {
                     return staged.Errors;
+                }
 
                 try
                 {
@@ -225,8 +244,11 @@ public sealed class ApproveServiceSalesGstCommandHandler(
             ct);
 
         if (!result.IsError)
+        {
             await updates.NotifyShopUpdateAsync("ShopTaxProfileChanged", command.ShopId, [], now, CancellationToken.None);
+        }
 
         return result;
     }
+#pragma warning restore CA1062
 }

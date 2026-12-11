@@ -18,6 +18,7 @@ public sealed class GetReconciliationCasesQueryHandler(
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 100;
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.Recovery)]
     public async Task<ErrorOr<ReconciliationCasePageDto>> HandleAsync(
         GetReconciliationCasesQuery query,
@@ -25,17 +26,27 @@ public sealed class GetReconciliationCasesQueryHandler(
     {
         var filter = ParseStatus(query.Status);
         if (filter is null)
+        {
             return Errors.Reconciliation.InvalidStatusFilter;
+        }
 
         var role = await ReconciliationActor.ResolveRoleAsync(userRepository, query.ActorUserId, query.ShopId, cancellationToken);
         if (role.IsError)
+        {
             return role.Errors;
+        }
 
         var page = Math.Max(query.Page, 1);
         var pageSize = query.PageSize < 1 ? DefaultPageSize : Math.Min(query.PageSize, MaxPageSize);
         var creator = ReconciliationActor.VisibleCreator(role.Value, query.ActorUserId);
 
-        var (items, totalCount) = await issueRepository.GetPageAsync(query.ShopId, filter.Value, creator, page, pageSize, cancellationToken);
+        var (items, totalCount) = await issueRepository.GetPageAsync(
+            query.ShopId,
+            filter.Value,
+            creator,
+            page,
+            pageSize,
+            cancellationToken);
         var unresolved = await issueRepository.CountUnresolvedAsync(query.ShopId, creator, cancellationToken);
 
         return new ReconciliationCasePageDto(
@@ -45,6 +56,7 @@ public sealed class GetReconciliationCasesQueryHandler(
             totalCount,
             unresolved);
     }
+#pragma warning restore CA1062
 
     private static ReconciliationCaseFilter? ParseStatus(string? status) =>
         status?.Trim().ToLowerInvariant() switch

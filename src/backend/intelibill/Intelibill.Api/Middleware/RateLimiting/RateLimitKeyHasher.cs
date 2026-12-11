@@ -34,6 +34,7 @@ public sealed partial class RateLimitKeyHasher
     // An empty entry stands for unkeyed hashing.
     private readonly byte[][] _keys;
 
+#pragma warning disable CA1062 // An explicit null guard on options would change exception behavior.
     public RateLimitKeyHasher(
         IOptions<RateLimitingOptions> options,
         IHostEnvironment? environment = null,
@@ -44,15 +45,23 @@ public sealed partial class RateLimitKeyHasher
         {
             _keys = [[]];
             if (logger is not null && environment is not null && !environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
+            {
                 LogUnkeyed(logger);
+            }
+
             return;
         }
 
         if (IsUnkeyedSentinel(value.PreviousBucketKey))
+        {
             _keys = [current, []];
+        }
         else
+        {
             _keys = TryParseKey(value.PreviousBucketKey, out var previous) ? [current, previous] : [current];
+        }
     }
+#pragma warning restore CA1062
 
     /// <summary>One key per configured secret, the current secret first.</summary>
     public IReadOnlyList<string> Hash(string material)
@@ -76,7 +85,9 @@ public sealed partial class RateLimitKeyHasher
     {
         key = [];
         if (string.IsNullOrWhiteSpace(value))
+        {
             return false;
+        }
 
         try
         {
@@ -91,6 +102,9 @@ public sealed partial class RateLimitKeyHasher
 
     // Error, not Warning: deployed environments log Error and above, and this is a protection
     // running below its intended strength rather than a passing condition.
-    [LoggerMessage(Level = LogLevel.Error, Message = "RateLimiting:BucketKey is not configured; rate-limit buckets are hashed without a key. Limits still hold across replicas, but supply a base64 32-byte key from the secret store.")]
+    [LoggerMessage(Level = LogLevel
+        .Error, Message =
+            "RateLimiting:BucketKey is not configured; rate-limit buckets are hashed without a key. "
+                + "Limits still hold across replicas, but supply a base64 32-byte key from the secret store.")]
     private static partial void LogUnkeyed(ILogger logger);
 }

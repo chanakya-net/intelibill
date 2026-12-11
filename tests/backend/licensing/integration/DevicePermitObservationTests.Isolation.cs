@@ -32,11 +32,21 @@ public sealed partial class DevicePermitObservationTests
             Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         }
         var body = JsonSerializer.SerializeToUtf8Bytes(forged, EntitlementSnapshotsV1.Json);
-        using var unsigned = await run.Fixture.LicensingApi.SendAsync(EntitlementDeliveryTransport.Request(body, OfflineDeviceObservationsV1.Path, null));
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
+        using var unsigned = await run.Fixture.LicensingApi.SendAsync(
+            EntitlementDeliveryTransport.Request(body, OfflineDeviceObservationsV1.Path, null));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         using var wrongPurpose = await run.Fixture.LicensingApi.SendAsync(await run.Fixture.Transport.SignedAsync(body,
-            run.Fixture.AuthClock, merchant: true, path: OfflineDeviceObservationsV1.Path, purpose: SignedServiceAssertion.LicensingDelivery));
+            run.Fixture.AuthClock,
+            merchant: true,
+            path: OfflineDeviceObservationsV1.Path,
+            purpose: SignedServiceAssertion.LicensingDelivery));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         using var wrongKey = await run.Fixture.LicensingApi.SendAsync(await run.Fixture.Transport.SignedAsync(body,
             run.Fixture.AuthClock, merchant: false, path: OfflineDeviceObservationsV1.Path));
+#pragma warning restore CA2000
         Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized),
             (unsigned.StatusCode, wrongPurpose.StatusCode, wrongKey.StatusCode));
         Assert.Equal(2L, await run.SourceCountAsync("offline_device_observations"));
@@ -50,7 +60,9 @@ public sealed partial class DevicePermitObservationTests
         Assert.NotEqual(own.GetProperty("deviceRef").GetString(), theirs.GetProperty("deviceRef").GetString());
         Assert.Single((await ReadAsync(support, run.Account, run.Owner.ShopId)).GetProperty("devices").EnumerateArray());
         using var foreignShop = await support.SendAsync(HttpMethod.Get, Route(run.Account, other.ShopId));
-        Assert.Equal((HttpStatusCode.NotFound, "Status.ShopNotFound"), (foreignShop.StatusCode, await CatalogueAdminFixture.CodeAsync(foreignShop)));
+        Assert.Equal(
+            (HttpStatusCode.NotFound, "Status.ShopNotFound"),
+            (foreignShop.StatusCode, await CatalogueAdminFixture.CodeAsync(foreignShop)));
         Assert.Empty((await ReadAsync(support, Guid.NewGuid())).GetProperty("devices").EnumerateArray());
 
         await AssertCapabilitiesAsync(run);
@@ -64,12 +76,16 @@ public sealed partial class DevicePermitObservationTests
         foreach (var denied in new[] { billing, platform })
         {
             using var response = await denied.SendAsync(HttpMethod.Get, Route(run.Account));
-            Assert.Equal((HttpStatusCode.Forbidden, "Status.AccessDenied"), (response.StatusCode, await CatalogueAdminFixture.CodeAsync(response)));
+            Assert.Equal(
+                (HttpStatusCode.Forbidden, "Status.AccessDenied"),
+                (response.StatusCode, await CatalogueAdminFixture.CodeAsync(response)));
             Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
         }
         foreach (var capability in new[] { "licensing-manager", "security-administrator" })
         {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             using var allowed = await ReviewedShopReopeningTests.SignInAsync(run.Fixture, capability, platform);
+#pragma warning restore CA2000
             Assert.Single((await ReadAsync(allowed, run.Account)).GetProperty("devices").EnumerateArray());
             if (capability == "security-administrator")
             {

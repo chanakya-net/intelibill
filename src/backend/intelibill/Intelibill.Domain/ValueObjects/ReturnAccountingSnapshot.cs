@@ -52,39 +52,55 @@ public sealed class ReturnAccountingSnapshot
     public decimal FinancialAdjustment => Lines.Sum(l => l.Total);
     public decimal SettledAmount => Settlements.Sum(s => s.Amount);
 
+#pragma warning disable CA1062 // An explicit null guard on lines and settlements would change exception behavior.
     public static ErrorOr<ReturnAccountingSnapshot> Create(
         string policyVersion,
         IReadOnlyList<ReturnLineAccounting> lines,
         IReadOnlyList<ReturnSettlementInput> settlements)
     {
         if (string.IsNullOrWhiteSpace(policyVersion) || policyVersion.Trim().Length > MaxPolicyVersionLength)
+        {
             return Errors.Sale.ReturnAccountingPolicyRequired;
+        }
 
         if (lines.Count == 0 || lines.Select(l => l.SaleItemId).Distinct().Count() != lines.Count)
+        {
             return Errors.Sale.ReturnAccountingLineMismatch;
+        }
 
         if (lines.Any(l => !IsMoney(l.TaxableAmount) || !IsMoney(l.TaxAmount) || !IsMoney(l.NonTaxAmount)))
+        {
             return Errors.Sale.ReturnAccountingAmountInvalid;
+        }
 
         foreach (var settlement in settlements)
         {
             if (!IsMoney(settlement.Amount) || settlement.Amount == 0m || !Enum.IsDefined(settlement.Kind))
+            {
                 return Errors.Sale.ReturnAccountingSettlementInvalid;
+            }
 
             var referencesCreditNote = settlement.CreditNoteId.HasValue;
             if (referencesCreditNote != (settlement.Kind == ReturnSettlementKind.StoreCreditIssued))
+            {
                 return Errors.Sale.ReturnAccountingSettlementInvalid;
+            }
 
             if (settlement.CustomerLedgerEntryId.HasValue && settlement.Kind != ReturnSettlementKind.ReceivableReduction)
+            {
                 return Errors.Sale.ReturnAccountingSettlementInvalid;
+            }
         }
 
         var snapshot = new ReturnAccountingSnapshot(policyVersion.Trim(), lines.ToList(), settlements.ToList());
         if (snapshot.SettledAmount != snapshot.FinancialAdjustment)
+        {
             return Errors.Sale.ReturnAccountingSettlementMismatch;
+        }
 
         return snapshot;
     }
+#pragma warning restore CA1062
 
     private static bool IsMoney(decimal value) =>
         value >= 0m && decimal.Round(value, 2) == value;

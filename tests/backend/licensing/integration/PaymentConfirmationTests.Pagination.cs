@@ -66,7 +66,10 @@ public sealed partial class PaymentConfirmationTests
             var rows = JsonSerializer.Deserialize<PaymentConfirmationV1[]>(bytes, JsonSerializerOptions.Web)!;
             Assert.InRange(rows.Length, 0, 25);
             all.AddRange(rows);
-            if (rows.Length < 25) return all.ToArray();
+            if (rows.Length < 25)
+            {
+                return all.ToArray();
+            }
         }
         Assert.Fail("Pagination did not terminate within the expected five pages.");
         return [];

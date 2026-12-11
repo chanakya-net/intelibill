@@ -24,7 +24,8 @@ internal sealed partial class ShopRegistrationWorker(IServiceScopeFactory scopes
             {
                 await using var scope = scopes.CreateAsyncScope();
                 var delivery = scope.ServiceProvider.GetRequiredService<Licensing.ShopRegistrationDelivery>();
-                for (var i = 0; i < 25 && await delivery.DeliverOneAsync(stoppingToken); i++) { }
+                for (var i = 0; i < 25 && await delivery.DeliverOneAsync(stoppingToken); i++)
+                { }
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested &&
                 exception is NpgsqlException or HttpRequestException or TimeoutException or OperationCanceledException

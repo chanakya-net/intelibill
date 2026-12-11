@@ -22,13 +22,21 @@ internal static class PdfTokens
 
     public static ReadOnlySpan<byte> TrimStart(ReadOnlySpan<byte> bytes)
     {
-        while (!bytes.IsEmpty && IsWhite(bytes[0])) bytes = bytes[1..];
+        while (!bytes.IsEmpty && IsWhite(bytes[0]))
+        {
+            bytes = bytes[1..];
+        }
+
         return bytes;
     }
 
     public static ReadOnlySpan<byte> TrimEnd(ReadOnlySpan<byte> bytes)
     {
-        while (!bytes.IsEmpty && IsWhite(bytes[^1])) bytes = bytes[..^1];
+        while (!bytes.IsEmpty && IsWhite(bytes[^1]))
+        {
+            bytes = bytes[..^1];
+        }
+
         return bytes;
     }
 
@@ -36,18 +44,33 @@ internal static class PdfTokens
     {
         while (pos < content.Length)
         {
-            if (IsWhite(content[pos])) { pos++; continue; }
-            if (content[pos] != (byte)'%') break;
-            while (pos < content.Length && !IsLineBreak(content[pos])) pos++;
+            if (IsWhite(content[pos]))
+            { pos++; continue; }
+            if (content[pos] != (byte)'%')
+            {
+                break;
+            }
+
+            while (pos < content.Length && !IsLineBreak(content[pos]))
+            {
+                pos++;
+            }
         }
     }
 
     public static bool TryConsumeKeyword(ReadOnlySpan<byte> content, ref int pos, ReadOnlySpan<byte> keyword)
     {
         if (pos + keyword.Length > content.Length || !content.Slice(pos, keyword.Length).SequenceEqual(keyword))
+        {
             return false;
+        }
+
         var after = pos + keyword.Length;
-        if (after < content.Length && !IsDelimiter(content[after])) return false;
+        if (after < content.Length && !IsDelimiter(content[after]))
+        {
+            return false;
+        }
+
         pos = after;
         return true;
     }
@@ -56,7 +79,11 @@ internal static class PdfTokens
     {
         SkipSpaceAndComments(content, ref pos);
         var start = pos;
-        while (pos < content.Length && !IsDelimiter(content[pos])) pos++;
+        while (pos < content.Length && !IsDelimiter(content[pos]))
+        {
+            pos++;
+        }
+
         token = content[start..pos];
         return !token.IsEmpty;
     }
@@ -64,23 +91,44 @@ internal static class PdfTokens
     public static bool TryReadObjectHeader(ReadOnlySpan<byte> content, int offset, out int number, out int generation, out int afterObj)
     {
         number = generation = afterObj = 0;
-        if (offset < 9 || offset >= content.Length || !IsDelimiter(content[offset - 1])) return false;
+        if (offset < 9 || offset >= content.Length || !IsDelimiter(content[offset - 1]))
+        {
+            return false;
+        }
+
         var pos = offset;
         var skipped = 0;
-        while (pos < content.Length && IsWhite(content[pos]) && skipped < 4) { pos++; skipped++; }
-        if (!TryReadToken(content, ref pos, out var numToken) || !TryNumber(numToken, out number) || number < 1) return false;
-        if (!TryReadToken(content, ref pos, out var genToken) || !TryNumber(genToken, out generation) || generation > 65535) return false;
+        while (pos < content.Length && IsWhite(content[pos]) && skipped < 4)
+        { pos++; skipped++; }
+        if (!TryReadToken(content, ref pos, out var numToken) || !TryNumber(numToken, out number) || number < 1)
+        {
+            return false;
+        }
+
+        if (!TryReadToken(content, ref pos, out var genToken) || !TryNumber(genToken, out generation) || generation > 65535)
+        {
+            return false;
+        }
+
         SkipSpaceAndComments(content, ref pos);
-        if (!TryConsumeKeyword(content, ref pos, "obj"u8)) return false;
+        if (!TryConsumeKeyword(content, ref pos, "obj"u8))
+        {
+            return false;
+        }
+
         afterObj = pos;
         return true;
     }
 
     public static bool TryParseDictionary(ReadOnlySpan<byte> content, ref int pos, out Dictionary<string, PdfRange> entries)
     {
-        entries = new Dictionary<string, PdfRange>(StringComparer.Ordinal);
+        entries = [with(StringComparer.Ordinal)];
         SkipSpaceAndComments(content, ref pos);
-        if (pos + 2 > content.Length || content[pos] != (byte)'<' || content[pos + 1] != (byte)'<') return false;
+        if (pos + 2 > content.Length || content[pos] != (byte)'<' || content[pos + 1] != (byte)'<')
+        {
+            return false;
+        }
+
         pos += 2;
         while (entries.Count <= MaxDictEntries)
         {
@@ -90,10 +138,18 @@ internal static class PdfTokens
                 pos += 2;
                 return true;
             }
-            if (!TryReadName(content, ref pos, out var key)) return false;
+            if (!TryReadName(content, ref pos, out var key))
+            {
+                return false;
+            }
+
             SkipSpaceAndComments(content, ref pos);
             var valueStart = pos;
-            if (!TrySkipValue(content, ref pos, 0)) return false;
+            if (!TrySkipValue(content, ref pos, 0))
+            {
+                return false;
+            }
+
             entries[Encoding.Latin1.GetString(key)] = new PdfRange(valueStart, pos - valueStart);
         }
         return false;
@@ -102,9 +158,17 @@ internal static class PdfTokens
     public static bool TryReadName(ReadOnlySpan<byte> content, ref int pos, out ReadOnlySpan<byte> name)
     {
         name = default;
-        if (pos >= content.Length || content[pos] != (byte)'/') return false;
+        if (pos >= content.Length || content[pos] != (byte)'/')
+        {
+            return false;
+        }
+
         var start = pos++;
-        while (pos < content.Length && !IsDelimiter(content[pos])) pos++;
+        while (pos < content.Length && !IsDelimiter(content[pos]))
+        {
+            pos++;
+        }
+
         name = content[start..pos];
         return name.Length > 1;
     }
@@ -116,12 +180,28 @@ internal static class PdfTokens
     {
         reference = default;
         var pos = 0;
-        if (!TryReadToken(value, ref pos, out var numToken) || !TryNumber(numToken, out var number) || number < 1) return false;
-        if (!TryReadToken(value, ref pos, out var genToken) || !TryNumber(genToken, out var gen) || gen > 65535) return false;
+        if (!TryReadToken(value, ref pos, out var numToken) || !TryNumber(numToken, out var number) || number < 1)
+        {
+            return false;
+        }
+
+        if (!TryReadToken(value, ref pos, out var genToken) || !TryNumber(genToken, out var gen) || gen > 65535)
+        {
+            return false;
+        }
+
         SkipSpaceAndComments(value, ref pos);
-        if (!TryConsumeKeyword(value, ref pos, "R"u8)) return false;
+        if (!TryConsumeKeyword(value, ref pos, "R"u8))
+        {
+            return false;
+        }
+
         SkipSpaceAndComments(value, ref pos);
-        if (pos != value.Length) return false;
+        if (pos != value.Length)
+        {
+            return false;
+        }
+
         reference = new PdfRef(number, gen);
         return true;
     }
@@ -131,13 +211,22 @@ internal static class PdfTokens
         items = [];
         var pos = 0;
         SkipSpaceAndComments(value, ref pos);
-        if (pos >= value.Length || value[pos] != (byte)'[') return false;
+        if (pos >= value.Length || value[pos] != (byte)'[')
+        {
+            return false;
+        }
+
         pos++;
         while (items.Count <= maxItems)
         {
             SkipSpaceAndComments(value, ref pos);
-            if (pos < value.Length && value[pos] == (byte)']') { pos++; SkipSpaceAndComments(value, ref pos); return pos == value.Length; }
-            if (!TryReadToken(value, ref pos, out var token) || !TryNumber(token, out var number)) return false;
+            if (pos < value.Length && value[pos] == (byte)']')
+            { pos++; SkipSpaceAndComments(value, ref pos); return pos == value.Length; }
+            if (!TryReadToken(value, ref pos, out var token) || !TryNumber(token, out var number))
+            {
+                return false;
+            }
+
             items.Add(number);
         }
         return false;
@@ -147,10 +236,18 @@ internal static class PdfTokens
     public static bool TryParseIndirectRefArray(ReadOnlySpan<byte> value, int maxItems, out List<PdfRef> refs)
     {
         refs = [];
-        if (!TryParseArrayItems(value, maxItems, out var items)) return false;
+        if (!TryParseArrayItems(value, maxItems, out var items))
+        {
+            return false;
+        }
+
         foreach (var item in items)
         {
-            if (!TryParseIndirectRef(item.Slice(value), out var reference)) return false;
+            if (!TryParseIndirectRef(item.Slice(value), out var reference))
+            {
+                return false;
+            }
+
             refs.Add(reference);
         }
         return true;
@@ -161,7 +258,11 @@ internal static class PdfTokens
         items = [];
         var pos = 0;
         SkipSpaceAndComments(value, ref pos);
-        if (pos >= value.Length || value[pos] != (byte)'[') return false;
+        if (pos >= value.Length || value[pos] != (byte)'[')
+        {
+            return false;
+        }
+
         pos++;
         while (items.Count <= maxItems)
         {
@@ -172,7 +273,11 @@ internal static class PdfTokens
                 SkipSpaceAndComments(value, ref pos);
                 return pos == value.Length;
             }
-            if (items.Count == maxItems || !TryReadValue(value, ref pos, out var item)) return false;
+            if (items.Count == maxItems || !TryReadValue(value, ref pos, out var item))
+            {
+                return false;
+            }
+
             items.Add(item);
         }
         return false;
@@ -192,24 +297,59 @@ internal static class PdfTokens
     {
         streamBytes = default;
         afterEndObj = 0;
-        if (length < 0) return false;
+        if (length < 0)
+        {
+            return false;
+        }
+
         var pos = afterDict;
         SkipSpaceAndComments(content, ref pos);
-        if (pos + 6 >= content.Length || !content.Slice(pos, 6).SequenceEqual("stream"u8)) return false;
-        pos += 6;
-        if (content[pos] == (byte)'\r' && pos + 1 < content.Length && content[pos + 1] == (byte)'\n') pos += 2;
-        else if (content[pos] == (byte)'\n') pos += 1;
-        else return false;
+        if (pos + 6 >= content.Length || !content.Slice(pos, 6).SequenceEqual("stream"u8))
+        {
+            return false;
+        }
 
-        if (length > content.Length - pos) return false;
+        pos += 6;
+        if (content[pos] == (byte)'\r' && pos + 1 < content.Length && content[pos + 1] == (byte)'\n')
+        {
+            pos += 2;
+        }
+        else if (content[pos] == (byte)'\n')
+        {
+            pos += 1;
+        }
+        else
+        {
+            return false;
+        }
+
+        if (length > content.Length - pos)
+        {
+            return false;
+        }
+
         streamBytes = content.Slice(pos, length);
         pos += length;
-        if (pos < content.Length && content[pos] == (byte)'\r') pos += (pos + 1 < content.Length && content[pos + 1] == (byte)'\n') ? 2 : 1;
-        else if (pos < content.Length && content[pos] == (byte)'\n') pos += 1;
+        if (pos < content.Length && content[pos] == (byte)'\r')
+        {
+            pos += (pos + 1 < content.Length && content[pos + 1] == (byte)'\n') ? 2 : 1;
+        }
+        else if (pos < content.Length && content[pos] == (byte)'\n')
+        {
+            pos += 1;
+        }
 
-        if (!TryConsumeKeyword(content, ref pos, "endstream"u8)) return false;
+        if (!TryConsumeKeyword(content, ref pos, "endstream"u8))
+        {
+            return false;
+        }
+
         SkipSpaceAndComments(content, ref pos);
-        if (!TryConsumeKeyword(content, ref pos, "endobj"u8)) return false;
+        if (!TryConsumeKeyword(content, ref pos, "endobj"u8))
+        {
+            return false;
+        }
+
         afterEndObj = pos;
         return true;
     }
@@ -219,10 +359,15 @@ internal static class PdfTokens
 
     private static bool TrySkipValue(ReadOnlySpan<byte> content, ref int pos, int depth)
     {
-        if (depth > MaxNesting || pos >= content.Length) return false;
+        if (depth > MaxNesting || pos >= content.Length)
+        {
+            return false;
+        }
+
         return content[pos] switch
         {
-            (byte)'<' when pos + 1 < content.Length && content[pos + 1] == (byte)'<' => TrySkipComposite(content, ref pos, depth, isDict: true),
+            (byte)'<' when pos + 1 < content.Length
+                && content[pos + 1] == (byte)'<' => TrySkipComposite(content, ref pos, depth, isDict: true),
             (byte)'<' => TrySkipHexString(content, ref pos),
             (byte)'(' => TrySkipLiteralString(content, ref pos),
             (byte)'[' => TrySkipComposite(content, ref pos, depth, isDict: false),
@@ -237,9 +382,14 @@ internal static class PdfTokens
         while (pos < content.Length)
         {
             SkipSpaceAndComments(content, ref pos);
-            if (isDict && pos + 2 <= content.Length && content[pos] == (byte)'>' && content[pos + 1] == (byte)'>') { pos += 2; return true; }
-            if (!isDict && pos < content.Length && content[pos] == (byte)']') { pos++; return true; }
-            if (!TrySkipValue(content, ref pos, depth + 1)) return false;
+            if (isDict && pos + 2 <= content.Length && content[pos] == (byte)'>' && content[pos + 1] == (byte)'>')
+            { pos += 2; return true; }
+            if (!isDict && pos < content.Length && content[pos] == (byte)']')
+            { pos++; return true; }
+            if (!TrySkipValue(content, ref pos, depth + 1))
+            {
+                return false;
+            }
         }
         return false;
     }
@@ -247,8 +397,16 @@ internal static class PdfTokens
     private static bool TrySkipHexString(ReadOnlySpan<byte> content, ref int pos)
     {
         pos++;
-        while (pos < content.Length && content[pos] != (byte)'>') pos++;
-        if (pos >= content.Length) return false;
+        while (pos < content.Length && content[pos] != (byte)'>')
+        {
+            pos++;
+        }
+
+        if (pos >= content.Length)
+        {
+            return false;
+        }
+
         pos++;
         return true;
     }
@@ -260,22 +418,40 @@ internal static class PdfTokens
         while (pos < content.Length && depth > 0)
         {
             var current = content[pos++];
-            if (current == (byte)'\\' && pos < content.Length) { pos++; continue; }
-            if (current == (byte)'(') depth++;
-            else if (current == (byte)')') depth--;
+            if (current == (byte)'\\' && pos < content.Length)
+            { pos++; continue; }
+            if (current == (byte)'(')
+            {
+                depth++;
+            }
+            else if (current == (byte)')')
+            {
+                depth--;
+            }
         }
         return depth == 0;
     }
 
     private static bool TrySkipScalarOrRef(ReadOnlySpan<byte> content, ref int pos)
     {
-        if (!TryReadToken(content, ref pos, out var first)) return false;
-        if (!TryNumber(first, out _)) return true;
+        if (!TryReadToken(content, ref pos, out var first))
+        {
+            return false;
+        }
+
+        if (!TryNumber(first, out _))
+        {
+            return true;
+        }
+
         var saved = pos;
         if (TryReadToken(content, ref pos, out var second) && TryNumber(second, out _))
         {
             SkipSpaceAndComments(content, ref pos);
-            if (TryConsumeKeyword(content, ref pos, "R"u8)) return true;
+            if (TryConsumeKeyword(content, ref pos, "R"u8))
+            {
+                return true;
+            }
         }
         pos = saved;
         return true;

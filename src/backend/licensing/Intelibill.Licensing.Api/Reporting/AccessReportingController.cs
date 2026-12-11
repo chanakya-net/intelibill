@@ -27,7 +27,10 @@ public sealed class AccessReportingController(IMessageBus bus) : ControllerBase
     {
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new ReadAccessOverviewQuery(caller, account, shop, limit ?? ReportingPartitions.DefaultPageSize, after);
         return Respond(await bus.InvokeAsync<ErrorOr<AccessOverviewV1>>(query, HttpContext.RequestAborted));
     }
@@ -42,7 +45,10 @@ public sealed class AccessReportingController(IMessageBus bus) : ControllerBase
     {
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new ReadAccountTimelineQuery(caller, account, shop, limit ?? ReportingPartitions.DefaultPageSize, after);
         return Respond(await bus.InvokeAsync<ErrorOr<AccountTimelineV1>>(query, HttpContext.RequestAborted));
     }
@@ -60,7 +66,10 @@ public sealed class AccessReportingController(IMessageBus bus) : ControllerBase
     {
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new ReadMoneyReportQuery(caller, new(from, to, currency, accountId, limit, after));
         return Respond(await bus.InvokeAsync<ErrorOr<BillingMoneyReportV1>>(query, HttpContext.RequestAborted));
     }
@@ -76,11 +85,15 @@ public sealed class AccessReportingController(IMessageBus bus) : ControllerBase
     {
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new ReadFinanceAttentionQuery(caller, new(accountId, kind, limit, after));
         return Respond(await bus.InvokeAsync<ErrorOr<FinanceAttentionV1>>(query, HttpContext.RequestAborted));
     }
 
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     /// <summary>Every filter arrives as text so malformed inputs are judged only after live provider authority.</summary>
     [HttpGet("attention/access")]
     public async Task<IResult> ReadAccessAttentionAsync(
@@ -92,10 +105,14 @@ public sealed class AccessReportingController(IMessageBus bus) : ControllerBase
         [FromQuery] string? ackAgeMinutes,
         [FromQuery] string? limit,
         [FromQuery] string? after)
+#pragma warning restore IB1004
     {
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var request = new AccessAttentionRequest(accountId, kind, itemId, endingWithinMinutes, ackAgeMinutes, limit, after);
         var query = new ReadAccessAttentionQuery(caller, request);
         return Respond(await bus.InvokeAsync<ErrorOr<AccessAttentionV1>>(query, HttpContext.RequestAborted));

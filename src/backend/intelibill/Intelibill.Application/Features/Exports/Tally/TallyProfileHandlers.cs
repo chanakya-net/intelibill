@@ -20,6 +20,7 @@ public sealed class GetTallyProfileQueryHandler(
     IShopTallySettingsRepository settings,
     ITallyProfileStore store)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<TallyProfileDto>> HandleAsync(GetTallyProfileQuery query, CancellationToken ct)
     {
@@ -37,6 +38,7 @@ public sealed class GetTallyProfileQueryHandler(
         var mappings = await store.GetMappingsAsync(query.ShopId, ct);
         return TallyProfileProjection.Project(profile, mappings);
     }
+#pragma warning restore CA1062
 }
 
 public sealed class UpdateTallyProfileCommandHandler(
@@ -45,6 +47,7 @@ public sealed class UpdateTallyProfileCommandHandler(
     ITallyProfileStore store,
     TimeProvider clock)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<TallyProfileDto>> HandleAsync(UpdateTallyProfileCommand command, CancellationToken ct)
     {
@@ -67,6 +70,7 @@ public sealed class UpdateTallyProfileCommandHandler(
             (_, _, token) => UpdateAsync(command, token),
             ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<TallyProfileDto>> UpdateAsync(UpdateTallyProfileCommand command, CancellationToken ct)
     {
@@ -105,6 +109,7 @@ public sealed class SetTallyLedgerMappingsCommandHandler(
     ITallyProfileStore store,
     TimeProvider clock)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<TallyProfileDto>> HandleAsync(SetTallyLedgerMappingsCommand command, CancellationToken ct)
     {
@@ -127,6 +132,7 @@ public sealed class SetTallyLedgerMappingsCommandHandler(
             (_, _, token) => UpdateAsync(command, mappings.Value, token),
             ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<TallyProfileDto>> UpdateAsync(
         SetTallyLedgerMappingsCommand command,

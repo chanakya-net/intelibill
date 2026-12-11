@@ -17,8 +17,8 @@ public static class ErrorOrExtensions
     }
 
     /// <summary>
-    /// The 503 a switched-off or closed identity route answers with. Built directly rather than
-    /// through <see cref="ControllerBase.Problem(string, string, int?, string, string, System.Collections.Generic.IDictionary{string, object})"/>
+    /// The 503 a switched-off or closed identity route answers with. Built directly rather than via
+    /// <see cref="ControllerBase.Problem(string, string, int?, string, string, System.Collections.Generic.IDictionary{string, object})"/>
     /// so the shape is one decision in one place, and so a controller can be unit-tested without
     /// the whole MVC service graph behind it.
     /// </summary>
@@ -33,10 +33,13 @@ public static class ErrorOrExtensions
             StatusCode = StatusCodes.Status503ServiceUnavailable,
         };
 
+#pragma warning disable CA1062 // An explicit null guard on errors would change exception behavior.
     public static IActionResult ToProblemResult(this List<Error> errors)
     {
         if (errors.Count == 0)
+        {
             return new StatusCodeResult(StatusCodes.Status500InternalServerError);
+        }
 
         var first = errors[0];
 
@@ -62,10 +65,14 @@ public static class ErrorOrExtensions
         problemDetails.Extensions["errors"] = errors.Select(e => new { e.Code, e.Description });
 
         if (first.Code.StartsWith("Licence.", StringComparison.Ordinal))
+        {
             problemDetails.Extensions["code"] = first.Code;
+        }
 
         if (MemberCapacity(first) is { } capacity)
+        {
             problemDetails.Extensions["memberCapacity"] = capacity;
+        }
 
         if (first.Metadata?.GetValueOrDefault(ErrorLineMetadata.Key) is IReadOnlyList<AffectedSaleLine> affected
             && affected.Count > 0)
@@ -99,6 +106,7 @@ public static class ErrorOrExtensions
 
         return new ObjectResult(problemDetails) { StatusCode = statusCode };
     }
+#pragma warning restore CA1062
 
     private static bool IsDataFreeDenial(Error error) => error.Metadata is null &&
         (error == Errors.Shop.MembershipNotFound || error == Errors.Auth.SessionInvalidated || error == Errors.Expiry.OwnerRequired ||

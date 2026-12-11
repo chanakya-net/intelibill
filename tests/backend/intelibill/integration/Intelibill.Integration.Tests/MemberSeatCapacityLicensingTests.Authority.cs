@@ -7,11 +7,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 /// <summary>
 /// The seat decision is made at its own instant and under the caller's live authority, not the
 /// state observed when the request arrived and then queued behind the authority locks.
 /// </summary>
 public sealed partial class MemberSeatCapacityLicensingTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData(false)]

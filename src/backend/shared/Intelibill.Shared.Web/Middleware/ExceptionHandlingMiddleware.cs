@@ -16,6 +16,7 @@ public sealed class ExceptionHandlingMiddleware(
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
+#pragma warning disable CA1062 // An explicit null guard on context would change exception behavior.
     public async Task InvokeAsync(HttpContext context)
     {
         try
@@ -27,9 +28,13 @@ public sealed class ExceptionHandlingMiddleware(
             // The caller went away. Nothing failed here and nobody is left to read a body, so
             // this is neither an incident nor a response.
             if (!context.Response.HasStarted)
+            {
                 context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+            }
         }
+#pragma warning disable CA1031 // Map unexpected failures to a safe response.
         catch (Exception exception)
+#pragma warning restore CA1031
         {
             var traceId = SafeTraceId.Resolve(context);
             var error = errorFactory.Create(exception, traceId);
@@ -37,9 +42,13 @@ public sealed class ExceptionHandlingMiddleware(
             var diagnostic = SafeDiagnosticContext.For(context, traceId, error.Code, error.Status, started);
 
             if (error.Status >= StatusCodes.Status500InternalServerError)
+            {
                 diagnostics.Unexpected(exception, diagnostic);
+            }
             else
+            {
                 diagnostics.Rejected(exception, diagnostic);
+            }
 
             if (started)
             {
@@ -53,6 +62,7 @@ public sealed class ExceptionHandlingMiddleware(
             await WriteProblemAsync(context, error);
         }
     }
+#pragma warning restore CA1062
 
     private static Task WriteProblemAsync(HttpContext context, PublicError error)
     {

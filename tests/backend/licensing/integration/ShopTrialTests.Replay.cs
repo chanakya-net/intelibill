@@ -13,7 +13,7 @@ public sealed partial class ShopTrialTests
     [Fact]
     public async Task ReplayAndIdentityChangesKeepTheOriginalTrial()
     {
-        var transport = new LoseFirstDeliveryResponse();
+        using var transport = new LoseFirstDeliveryResponse();
         await using var fixture = await ShopTrialFixture.StartAsync(database, transport: inner =>
         {
             transport.InnerHandler = inner;
@@ -30,7 +30,9 @@ public sealed partial class ShopTrialTests
         Assert.Equal(2L, await fixture.CountAsync("shop_trial_delivery_uses"));
         using var replay = await owner.Client.PostAsJsonAsync(Path(owner.ShopId), operation);
         Assert.Equal(applied, await replay.Content.ReadFromJsonAsync<ShopTrialOperationV1>());
-        using var changed = await owner.Client.PostAsJsonAsync(Path(owner.ShopId), operation with { PolicyRevision = operation.PolicyRevision + 1 });
+        using var changed = await owner.Client.PostAsJsonAsync(
+            Path(owner.ShopId),
+            operation with { PolicyRevision = operation.PolicyRevision + 1 });
         Assert.Equal(HttpStatusCode.Conflict, changed.StatusCode);
 
         var successor = await SignInAsync(fixture.Hosts, ShopRole.Owner, owner.ShopId);

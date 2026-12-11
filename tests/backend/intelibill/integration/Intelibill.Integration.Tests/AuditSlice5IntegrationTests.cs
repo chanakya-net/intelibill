@@ -26,8 +26,10 @@ using Npgsql;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed class AuditSlice5IntegrationTests(PostgreSqlTestFixture fixture)
+#pragma warning restore CA1506
 {
     private const string AzuriteImage = "mcr.microsoft.com/azure-storage/azurite:3.34.0";
     private const string AzuriteAccountKey =
@@ -168,23 +170,38 @@ public sealed class AuditSlice5IntegrationTests(PostgreSqlTestFixture fixture)
         // Verify Report.Viewed in shop audit_outbox (via migrator or scoped query).
         await using (var ownerConn = new NpgsqlConnection(factory.MigratorConnectionString))
         {
-            await ownerConn.OpenAsync();
-            await using var cmd = new NpgsqlCommand(
-                "SELECT payload FROM public.audit_outbox WHERE shop_id = @shop ORDER BY id;",
-                ownerConn);
-            cmd.Parameters.AddWithValue("shop", shopId);
-            var shopPayloads = new List<string>();
-            await using var reader = await cmd.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
-            {
-                shopPayloads.Add(reader.GetString(0));
-            }
-
-            var reportEvent = Assert.Single(shopPayloads, p => p.Contains(AuditActions.ReportViewed, StringComparison.Ordinal));
-            Assert.Contains("\"report\":\"ProfitLoss\"", reportEvent, StringComparison.Ordinal);
-            Assert.DoesNotContain("SecretCustomerPhone", reportEvent, StringComparison.Ordinal);
+            await VerifyOwnerAuditRowsAsync(shopId, ownerConn);
         }
 
+        await VerifyIdentityOutboxAsync(connectionString, userId, db);
+    }
+
+    private static async Task VerifyOwnerAuditRowsAsync(Guid shopId, NpgsqlConnection ownerConn)
+    {
+        await ownerConn.OpenAsync();
+        await using var cmd = new NpgsqlCommand(
+            "SELECT payload FROM public.audit_outbox WHERE shop_id = @shop ORDER BY id;",
+            ownerConn);
+        cmd.Parameters.AddWithValue("shop", shopId);
+        var shopPayloads = new List<string>();
+        await using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            shopPayloads.Add(reader.GetString(0));
+        }
+
+        var reportEvent = Assert.Single(shopPayloads, p => p.Contains(AuditActions.ReportViewed, StringComparison.Ordinal));
+        Assert.Contains("\"report\":\"ProfitLoss\"", reportEvent, StringComparison.Ordinal);
+        Assert.DoesNotContain("SecretCustomerPhone", reportEvent, StringComparison.Ordinal);
+    }
+
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
+    private static async Task VerifyIdentityOutboxAsync(
+        string connectionString,
+        Guid userId,
+        ApplicationDbContext db)
+#pragma warning restore CA1506
+    {
         // Verify identity_audit_outbox rows exist before shipping.
         var pendingIdentity = await db.IdentityAuditOutboxEntries
             .AsNoTracking()
@@ -266,8 +283,10 @@ public sealed class AuditSlice5IntegrationTests(PostgreSqlTestFixture fixture)
         Assert.DoesNotContain("simulated-identity-outbox-failure", body, StringComparison.Ordinal);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task AuthLifecycle_RecordsSignInSignOutPasswordChangeAndSessionRevocationWithoutPii()
+#pragma warning restore CA1506
     {
         await using var factory = new ApiWebApplicationFactory(fixture);
         await factory.InitializeAsync();

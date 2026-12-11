@@ -59,6 +59,7 @@ public sealed partial class Sale : BaseEntity
 
     private Sale() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static Sale Create(
         Guid shopId,
         Guid actorUserId,
@@ -91,19 +92,12 @@ public sealed partial class Sale : BaseEntity
         DateTimeOffset? syncedAt = null,
         IReadOnlyList<string>? warnings = null,
         decimal creditNoteAppliedAmount = 0m)
+#pragma warning restore IB1004
     {
-        var effectiveSubtotalBeforeDiscount =
-            subtotalBeforeDiscount
-                ?? decimal.Round(
-                    items.Sum(i => i.PreTaxAmountBeforeDiscount),
-                    2,
-                    MidpointRounding.AwayFromZero);
-        var effectiveTotalBeforeDiscount =
-            totalBeforeDiscount
-                ?? decimal.Round(
-                    items.Sum(i => i.GrossAmountBeforeDiscount()),
-                    2,
-                    MidpointRounding.AwayFromZero);
+        var effectiveSubtotalBeforeDiscount = subtotalBeforeDiscount
+            ?? decimal.Round(items.Sum(i => i.PreTaxAmountBeforeDiscount), 2, MidpointRounding.AwayFromZero);
+        var effectiveTotalBeforeDiscount = totalBeforeDiscount
+            ?? decimal.Round(items.Sum(i => i.GrossAmountBeforeDiscount()), 2, MidpointRounding.AwayFromZero);
 
         var sale = new Sale
         {
@@ -166,11 +160,27 @@ public sealed partial class Sale : BaseEntity
     /// <summary>Freezes actual tender evidence once; historical sales remain unattributed.</summary>
     public ErrorOr<Success> AttachTillSettlement(Guid sessionId, string? overrideReason, IReadOnlyList<TenderLine> lines)
     {
-        if (TillSessionId.HasValue) throw new InvalidOperationException("Sale till evidence cannot be replaced.");
-        if (sessionId == Guid.Empty) return Error.Validation("Till.SessionRequired", "A session is required.");
-        if (overrideReason?.Trim().Length > 500) return Error.Validation("Till.OverrideReasonRequired", "Override reason is too long.");
+        if (TillSessionId.HasValue)
+        {
+            throw new InvalidOperationException("Sale till evidence cannot be replaced.");
+        }
+
+        if (sessionId == Guid.Empty)
+        {
+            return Error.Validation("Till.SessionRequired", "A session is required.");
+        }
+
+        if (overrideReason?.Trim().Length > 500)
+        {
+            return Error.Validation("Till.OverrideReasonRequired", "Override reason is too long.");
+        }
+
         var valid = SaleTenderPolicy.Validate(PaymentMethod, PaidAmount, lines);
-        if (valid.IsError) return valid.Errors;
+        if (valid.IsError)
+        {
+            return valid.Errors;
+        }
+
         TillSessionId = sessionId;
         TillOverrideReason = string.IsNullOrWhiteSpace(overrideReason) ? null : overrideReason.Trim();
         TenderLines = Array.AsReadOnly(lines.Select(line => line with

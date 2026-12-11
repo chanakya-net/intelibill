@@ -24,9 +24,9 @@ internal sealed partial class ReductionReservationAcknowledgements(
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    internal async Task<bool> ApplyAsync(ReductionReceiptV1 ack, CancellationToken ct)
+    private Task<SourceRow?> ReadSourceAsync(ReductionReceiptV1 ack, CancellationToken ct)
     {
-        var row = await (
+        return (
             from s in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.ScheduledCapacityReductionRecord>()
             .AsNoTracking()
             from m in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.EntitlementMessageRecord>()
@@ -60,37 +60,62 @@ internal sealed partial class ReductionReservationAcknowledgements(
                 (long)s.AmountPaise,
                 s.TargetPlanVersionId))
             .SingleOrDefaultAsync(ct);
+    }
+
+    internal async Task<bool> ApplyAsync(ReductionReceiptV1 ack, CancellationToken ct)
+    {
+        var row = await ReadSourceAsync(ack, ct);
         if (row is null
                 || row.Digest != ack.CommandDigest)
+        {
             return false;
+        }
+
         var c = JsonSerializer.Deserialize<ReductionReservationV1>(row.Payload, EntitlementSnapshotsV1.Json)!;
         var now = EntitlementSnapshotsV1.Instant(clock);
         var source = await quotes.SourceAsync(c.AccountId, c.TermId, now, ct);
         if (ack.Outcome == "NeedsReview")
+        {
             await SetReviewAsync(c, ack.Reason ?? "SourceChanged", now, ct);
+        }
         else if (ack.Outcome == "NeedsResolution")
         {
             if (ack.Reason == "SourceChanged"
                     || !SourceStillMatches(source, row, c))
+            {
                 await SetReviewAsync(c, "SourceChanged", now, ct);
+            }
             else
+            {
                 await SetResolutionAsync(c, ack.Reason ?? "MemberCapacityExceeded", ack.Conflicts, ct);
+            }
         }
         else if (ack.Outcome == "Applied")
         {
             // Authoritative merchant consume receipt, even if acknowledgement arrives after reserve expiry.
             // A successor its retained shops or payment evidence cannot support rolls the receipt back.
             if (!await ApplySuccessorAsync(c, row, now, ct))
+            {
                 return false;
+            }
         }
         else if (now >= c.SuccessorEndsAt)
+        {
             await SetReviewAsync(c, "ReservationExpired", now, ct);
+        }
         else if (now >= c.ExpiresAt)
+        {
             await SetResolutionAsync(c, "ReservationExpired", null, ct);
+        }
         else if (!SourceStillMatches(source, row, c))
+        {
             await SetReviewAsync(c, "SourceChanged", now, ct);
+        }
         else
+        {
             await QueueConsumeAsync(c, row.Digest, ct);
+        }
+
         var outboxStatus = ack.Outcome is "NeedsReview" or "NeedsResolution" ? "NeedsReview" : "Applied";
         return await db.Set<EntitlementOutboxRecord>()
             .Where(
@@ -120,8 +145,7 @@ internal sealed partial class ReductionReservationAcknowledgements(
         };
         await reductions.AppendMessageAsync(
                 next.EventId,
-                c.AccountId,
-                c.RoutingShopId,
+                (c.AccountId, c.RoutingShopId),
                 ReductionTransportV1.ConsumeKind,
                 next,
                 reductions.TransportNow,
@@ -207,24 +231,8 @@ internal sealed partial class ReductionReservationAcknowledgements(
         CancellationToken ct)
     {
         var snap = JsonSerializer.Deserialize<ScheduledCapacityReductionV1>(row.Snapshot, Json)!;
-        // Only a schedule whose consume command and successor term were queued can be applied.
-        var from = ScheduledReductionLifecycle.From(ScheduledReductionLifecycle.Applying, ScheduledReductionLifecycle.Applied);
-        var updated = await db.Set<ScheduledCapacityReductionRecord>()
-            .Where(
-                persistedRow => ((((persistedRow.AccountId == c.AccountId
-                && persistedRow.ScheduleId == c.ScheduleId)
-                && persistedRow.State == from)
-                && persistedRow.ConsumeEvent != null)
-                && persistedRow.SuccessorTermId != null))
-            .ExecuteUpdateAsync(
-                setters => setters
-            .SetProperty(persistedRow => persistedRow.State, ScheduledReductionLifecycle.Applied)
-            .SetProperty(persistedRow => persistedRow.Reason, (string?)null)
-            .SetProperty(persistedRow => persistedRow.Conflicts, (string?)null)
-            .SetProperty(persistedRow => persistedRow.AppliedAt, now),
-                ct);
-        if (updated != 1)
-            throw new InvalidOperationException("Reduction schedule could not transition to Applied.");
+        await MarkScheduleAppliedAsync(c, now, ct);
+
         {
             var statementRow = CreatePaymentFulfilmentRecordForApplySuccessor(c, row, now);
             await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
@@ -259,7 +267,10 @@ internal sealed partial class ReductionReservationAcknowledgements(
                             """,
                 ct);
         if (!await LinkRetainedShopsAsync(c, ct))
+        {
             return false;
+        }
+
         if (row.AttemptId is { } attemptId)
         {
             var statementRow = CreatePaymentEventRecordForApplySuccessor(c, attemptId, now);
@@ -274,9 +285,36 @@ internal sealed partial class ReductionReservationAcknowledgements(
         var evidence = await PaymentFulfilmentEvidenceReader.ReadAsync(db, c.AccountId, c.OrderId, ct);
         if (evidence is null
                 || !PaymentFulfilmentCompletenessPolicy.Complete(evidence))
+        {
             return false;
+        }
+
         await PublishSuccessorAsync(c, now, ct);
         return true;
+    }
+
+    private async Task MarkScheduleAppliedAsync(ReductionReservationV1 c, DateTimeOffset now, CancellationToken ct)
+    {
+        // Only a schedule whose consume command and successor term were queued can be applied.
+        var from = ScheduledReductionLifecycle.From(ScheduledReductionLifecycle.Applying, ScheduledReductionLifecycle.Applied);
+        var updated = await db.Set<ScheduledCapacityReductionRecord>()
+            .Where(
+                persistedRow => ((((persistedRow.AccountId == c.AccountId
+                && persistedRow.ScheduleId == c.ScheduleId)
+                && persistedRow.State == from)
+                && persistedRow.ConsumeEvent != null)
+                && persistedRow.SuccessorTermId != null))
+            .ExecuteUpdateAsync(
+                setters => setters
+            .SetProperty(persistedRow => persistedRow.State, ScheduledReductionLifecycle.Applied)
+            .SetProperty(persistedRow => persistedRow.Reason, (string?)null)
+            .SetProperty(persistedRow => persistedRow.Conflicts, (string?)null)
+            .SetProperty(persistedRow => persistedRow.AppliedAt, now),
+                ct);
+        if (updated != 1)
+        {
+            throw new InvalidOperationException("Reduction schedule could not transition to Applied.");
+        }
     }
 
     private async Task<bool> LinkRetainedShopsAsync(ReductionReservationV1 c, CancellationToken ct)
@@ -299,7 +337,9 @@ internal sealed partial class ReductionReservationAcknowledgements(
     {
         var allShops = await reductions.ScheduleShopsAsync(c.AccountId, c.ScheduleId, ct);
         foreach (var shop in allShops.OrderBy(s => s.ShopId))
+        {
             await publisher.PublishAsync(c.AccountId, shop.ShopId, ct, evaluatedAt: now);
+        }
 
         var retainedIds = allShops.Where(s => s.Retained).Select(s => s.ShopId).ToArray();
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.

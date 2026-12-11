@@ -33,7 +33,9 @@ internal static class ProjectBoundaryAssertions
 
         var closure = new HashSet<string>(StringComparer.Ordinal);
         foreach (var project in licensingProjects.Values)
+        {
             VerifyProjectClosure(project, licensing, shared, pins, closure);
+        }
 
         var unitTests = UnitTestProjects();
         Assert.All(unitTests, project => VerifyCentralPackages(project, pins));
@@ -71,7 +73,9 @@ internal static class ProjectBoundaryAssertions
     {
         Assert.True(IsUnder(project, licensing) || IsUnder(project, shared), $"Unexpected production dependency: {project}");
         if (!seen.Add(project))
+        {
             return;
+        }
 
         VerifyCentralPackages(project, pins);
         var document = Load(project);
@@ -82,13 +86,18 @@ internal static class ProjectBoundaryAssertions
         foreach (var item in document.Descendants("Compile"))
         {
             foreach (var property in new[] { "Include", "Update" })
+            {
                 Assert.All(ResolveItems(directory, Attribute(item, property)), path => Assert.True(IsUnder(path, directory)));
+            }
         }
 
         foreach (var reference in ProjectReferences(project))
         {
             if (IsUnder(project, shared))
+            {
                 Assert.True(IsUnder(reference, shared), $"Shared project depends on application code: {reference}");
+            }
+
             VerifyProjectClosure(reference, licensing, shared, pins, seen);
         }
     }
@@ -148,7 +157,9 @@ internal static class ProjectBoundaryAssertions
             .SelectMany(root =>
             {
                 var manifest = Path.Combine(root, "Directory.Packages.props");
-                Assert.True(File.Exists(manifest), $"Missing isolating package manifest: {Path.GetRelativePath(ProjectPaths.Root, manifest)}");
+                Assert.True(
+                    File.Exists(manifest),
+                    $"Missing isolating package manifest: {Path.GetRelativePath(ProjectPaths.Root, manifest)}");
                 Assert.Equal("false", (string?)Load(manifest).Descendants("ManagePackageVersionsCentrally").SingleOrDefault());
                 return Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories)
                     .Where(path => !path.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"));

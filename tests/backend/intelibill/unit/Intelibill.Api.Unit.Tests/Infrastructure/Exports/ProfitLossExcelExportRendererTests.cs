@@ -11,10 +11,37 @@ public sealed class ProfitLossExcelExportRendererTests
     [Fact]
     public async Task RenderAsync_CancellationOnlyPeriod_ExportsNegativeExactEconomicsAndSeparateCount()
     {
-        var economics = new ProfitLossEconomicsDto(2, "recorded-sale-cost/1", -66.6m, -.68m, 0m, 0m, -65.92m, 0m, -65.92m, null, null, 0, 0m, "Complete", []);
-        var dataset = new ProfitLossExportDatasetDto(new("Shop", null, "Owner", DateTimeOffset.UtcNow, new(2026, 11, 9), new(2026, 11, 9), "all", null, "xlsx"),
+        var economics = new ProfitLossEconomicsDto(
+            2,
+            "recorded-sale-cost/1",
+            -66.6m,
+            -.68m,
+            0m,
+            0m,
+            -65.92m,
+            0m,
+            -65.92m,
+            null,
+            null,
+            0,
+            0m,
+            "Complete",
+            []);
+        var dataset = new ProfitLossExportDatasetDto(
+            new("Shop", null, "Owner", DateTimeOffset.UtcNow, new(2026, 11, 9), new(2026, 11, 9), "all", null, "xlsx"),
             new(-65.92734m, -66.6m, -.67266m, null, 0, 0, 0, economics, 66.6m, 1),
-            [new("ORIGINAL / SC-1", new(2026, 11, 9, 10, 0, 0, TimeSpan.Zero), "saleCancellation", "Frozen buyer", -.67266m, 0m, -66.6m, -66.6m, -65.92734m, -65.92734m, null,
+            [new(
+                "ORIGINAL / SC-1",
+                new(2026, 11, 9, 10, 0, 0, TimeSpan.Zero),
+                "saleCancellation",
+                "Frozen buyer",
+                -.67266m,
+                0m,
+                -66.6m,
+                -66.6m,
+                -65.92734m,
+                -65.92734m,
+                null,
                 new(2, -66.6m, -.68m, 0m, 0m, -65.92m, null, null, false))]);
         var result = await new ProfitLossExcelExportRenderer().RenderAsync(dataset, CancellationToken.None);
         using var workbook = new XLWorkbook(new MemoryStream(result.Content));
@@ -36,7 +63,8 @@ public sealed class ProfitLossExcelExportRendererTests
         var economics = new ProfitLossEconomicsDto(2, "recorded-sale-cost/1", 200m, 100m, 0m, 0m, 100m,
             20m, unavailable ? null : 80m, 50m, 100m, unavailable ? 1 : 0, unavailable ? 20m : 0m,
             unavailable ? "UnclassifiedExpenses" : "Complete", ["purchase-tax-recoverability-unmodeled"]);
-        var dataset = new ProfitLossExportDatasetDto(new("Shop", null, "Owner", DateTimeOffset.UtcNow, new(2026, 6, 1), new(2026, 6, 30), "all", null, "xlsx"),
+        var dataset = new ProfitLossExportDatasetDto(
+            new("Shop", null, "Owner", DateTimeOffset.UtcNow, new(2026, 6, 1), new(2026, 6, 30), "all", null, "xlsx"),
             new(100m, 200m, 100m, 100m, 1, 0, 0, economics),
             [new("=Literal", DateTimeOffset.UtcNow, "Sale", "Name", 100m, 0m, 200m, 200m, 100m, 100m, 100m,
                 new(2, 200m, 100m, 0m, 0m, 100m, 50m, 100m, false))]);
@@ -49,8 +77,15 @@ public sealed class ProfitLossExcelExportRendererTests
         Assert.Equal(100m, Value("Gross trading profit"));
         Assert.Equal(20m, Value("Operating expenses"));
         var operating = sheet.RowsUsed().Single(r => r.Cell(1).GetString() == "Operating profit").Cell(2);
-        if (unavailable) Assert.Equal("Not available", operating.GetString());
-        else Assert.Equal(80m, operating.GetValue<decimal>());
+        if (unavailable)
+        {
+            Assert.Equal("Not available", operating.GetString());
+        }
+        else
+        {
+            Assert.Equal(80m, operating.GetValue<decimal>());
+        }
+
         Assert.Equal(50m, Value("Gross margin %"));
         Assert.Equal(100m, Value("Markup %"));
         Assert.DoesNotContain(sheet.CellsUsed(), c => c.GetString() == "Net Profit After Tax");
@@ -71,7 +106,22 @@ public sealed class ProfitLossExcelExportRendererTests
             "customer",
             "xlsx");
 
-        var economics = new ProfitLossEconomicsDto(2, "recorded-sale-cost/1", 100m, 80m, 0m, 0m, 20m, 0m, 20m, 20m, 25m, 0, 0m, "Complete", []);
+        var economics = new ProfitLossEconomicsDto(
+            2,
+            "recorded-sale-cost/1",
+            100m,
+            80m,
+            0m,
+            0m,
+            20m,
+            0m,
+            20m,
+            20m,
+            25m,
+            0,
+            0m,
+            "Complete",
+            []);
         var summary = new ProfitLossExportSummaryDto(120m, 220m, 100m, 12.5m, 2, 0, 0, economics);
         var rows = new List<ProfitLossExportRowDto>
         {

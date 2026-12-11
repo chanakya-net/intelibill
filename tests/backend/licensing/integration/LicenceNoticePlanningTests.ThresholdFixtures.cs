@@ -80,7 +80,15 @@ public sealed partial class LicenceNoticePlanningTests
         using var prevResp = await ComplimentaryGrantFixture.PostAsync(
             compManager,
             compBase + "/preview",
-            new { shopIds = new[] { shopId }, startsAt = startsAt.ToString("O"), endsAt = endsAt.ToString("O"), memberAllowance = 3, reason = "Pilot courtesy" });
+            new
+            {
+                shopIds = new[] { shopId },
+                startsAt = startsAt.ToString(
+                "O"),
+                endsAt = endsAt.ToString("O"),
+                memberAllowance = 3,
+                reason = "Pilot courtesy"
+            });
         Assert.Equal(HttpStatusCode.OK, prevResp.StatusCode);
         var prev = await CatalogueAdminFixture.BodyAsync(prevResp);
         using var saved = await ComplimentaryGrantFixture.PostAsync(

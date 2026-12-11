@@ -14,7 +14,9 @@ public sealed partial class PaymentReviewTests
     {
         await using var fixture = await SubscriptionRenewalFixture.StartAsync(database, March31, ManualPaymentTests.Settings);
         var package = await fixture.PackageAsync(1);
-        var quote = await SubscriptionRenewalFixture.AcceptAsync(package, await SubscriptionRenewalFixture.FirstQuoteAsync(package, "Month"));
+        var quote = await SubscriptionRenewalFixture.AcceptAsync(
+            package,
+            await SubscriptionRenewalFixture.FirstQuoteAsync(package, "Month"));
         await SetRestrictionAsync(fixture, package.Account, released: false);
         using var finance = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
         var command = ManualPaymentTests.Receipt(quote, March31);
@@ -40,7 +42,9 @@ public sealed partial class PaymentReviewTests
         fixture.At(March31.AddDays(3));
         await SetRestrictionAsync(fixture, package.Account, released: true);
         if (attempt is { } id)
+        {
             await VerifyAsync(package.Payer.Client, quote, id);
+        }
         else
         {
             using var replay = await ComplimentaryGrantFixture.PostAsync(finance, ManualPaymentTests.Path(quote), command);

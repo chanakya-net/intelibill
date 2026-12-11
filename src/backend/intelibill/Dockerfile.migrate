@@ -5,6 +5,8 @@ FROM --platform=$BUILDPLATFORM \
 WORKDIR /src
 
 COPY ["global.json", "./"]
+COPY [".editorconfig", "Directory.Build.targets", "./"]
+COPY ["scripts/quality/SourceSizeAnalyzer.cs", "scripts/quality/"]
 COPY ["Directory.Build.props", "./"]
 COPY ["Directory.Packages.props", "./"]
 COPY ["src/backend/intelibill/Intelibill.Api/Intelibill.Api.csproj", "src/backend/intelibill/Intelibill.Api/"]

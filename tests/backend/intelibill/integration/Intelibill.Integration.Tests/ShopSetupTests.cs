@@ -129,7 +129,12 @@ public sealed partial class ShopSetupTests(PostgreSqlTestFixture fixture) : IAsy
     private static void SetToken(HttpClient client, JsonElement scope) =>
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", scope.GetProperty("accessToken").GetString());
 
-    private static Task<HttpResponseMessage> SaveAsync(HttpClient client, Guid shopId, int expectedVersion, bool showOnStartup, bool acknowledgeSample = false) =>
+    private static Task<HttpResponseMessage> SaveAsync(
+        HttpClient client,
+        Guid shopId,
+        int expectedVersion,
+        bool showOnStartup,
+        bool acknowledgeSample = false) =>
         client.PutAsJsonAsync($"/api/shops/{shopId}/setup/preferences", new { expectedVersion, showOnStartup, acknowledgeSample });
 
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)

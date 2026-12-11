@@ -16,8 +16,12 @@ public sealed partial class TrialExtensionTests
         var path = Path(account, owner.ShopId);
 
         using var previewed = await ComplimentaryGrantFixture.PostAsync(manager, path + "/preview",
-            new { endsAt = End.ToString("O", System.Globalization.CultureInfo.InvariantCulture), reason = Reason,
-                reviewReference = Review });
+            new
+            {
+                endsAt = End.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                reason = Reason,
+                reviewReference = Review
+            });
         await AdministrationAnswers.MatchAsync(goldens, "preview", previewed);
         var preview = await PreviewAsync(manager, path);
         var key = Guid.NewGuid();

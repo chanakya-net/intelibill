@@ -12,7 +12,9 @@ internal sealed partial class GatewayInboxWorker(IServiceScopeFactory scopes, IO
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!options.Value.ReconcileInBackground)
+        {
             return;
+        }
 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
         while (await timer.WaitForNextTickAsync(stoppingToken))
@@ -38,10 +40,15 @@ internal sealed partial class GatewayInboxWorker(IServiceScopeFactory scopes, IO
             var clock = services.GetRequiredKeyedService<TimeProvider>(PendingPaymentAttemptWorker.ClockKey);
             var store = services.GetRequiredService<IGatewayInboxStore>();
             if (await store.ClaimAsync(clock.GetUtcNow(), ct) is not { } lease)
+            {
                 return;
+            }
+
             var result = await services.GetRequiredService<ProcessGatewayInboxOperation>().RunAsync(lease, ct);
             if (result?.Failure is { } failure && (result.DeadLetter || lease.Attempts == 12))
+            {
                 DeadLettered(logger, lease.InboxId, failure);
+            }
         }
     }
 

@@ -31,7 +31,10 @@ public sealed partial class CommercialAcceptanceTests
 
         var (financeSeed, managerSeed) = await EnrollStageOperatorsAsync(s);
         using (var manager = await s.F.Checkout.Trial.Catalogue.SignInOperatorAsync(managerSeed, TransferManager))
+        {
             await CoverageTransferApprovalTests.ApplyTransferAsync(s, manager);
+        }
+
         Assert.Equal(s.Destination.Account, await s.F.Checkout.Delivery.MerchantScalarAsync(
             $"SELECT account_id FROM public.shop_license_states WHERE shop_id='{s.North.ShopId:D}'"));
         Assert.Equal(1L, await s.F.CountAsync("coverage_transfer_bindings"));
@@ -74,7 +77,9 @@ public sealed partial class CommercialAcceptanceTests
         var preview = await RefundApprovalTests.PreviewAsync(finance, account, request, TransferRefund, "Preserve");
         await RefundApprovalTests.ReadAsync(await RefundApprovalTests.ApproveAsync(finance, account, request,
             RefundApprovalTests.Command(preview, TransferRefund, "Preserve")), HttpStatusCode.Created);
-        using var processed = await ComplimentaryGrantFixture.PostAsync(finance, RefundApprovalTests.RequestPath(account, request) + "/simulator",
+        using var processed = await ComplimentaryGrantFixture.PostAsync(
+            finance,
+            RefundApprovalTests.RequestPath(account, request) + "/simulator",
             new { outcome = "Processed" });
         Assert.Equal(HttpStatusCode.OK, processed.StatusCode);
         await RefundReconciliationTests.PumpRefundsAsync(s.F);
@@ -82,7 +87,11 @@ public sealed partial class CommercialAcceptanceTests
 
         var adminPath = $"/api/admin/accounts/{account:D}/orders/{doc.Order:D}/billing-documents";
         var pdf = InvoiceCorrectionTests.DistinctPdf("CommercialAcceptance post-transfer correction v2");
-        var meta = InvoiceCorrectionTests.SupersedeMetadata(pdf, "commercial-acceptance-v2.pdf", InvoiceCorrectionTests.SecondIssuer, InvoiceCorrectionTests.SecondReference,
+        var meta = InvoiceCorrectionTests.SupersedeMetadata(
+            pdf,
+            "commercial-acceptance-v2.pdf",
+            InvoiceCorrectionTests.SecondIssuer,
+            InvoiceCorrectionTests.SecondReference,
             InvoiceAttachmentTests.IssueDate, InvoiceCorrectionTests.SecondReason);
         var saved = await InvoiceCorrectionTests.SupersedeAsync(finance, adminPath, doc.Version, meta,
             InvoiceCorrectionTests.Digest(await InvoiceCorrectionTests.PreviewSupersedeAsync(finance, adminPath, doc.Version, meta)), pdf);
@@ -125,11 +134,17 @@ public sealed partial class CommercialAcceptanceTests
         Assert.DoesNotContain(own.GetProperty("items").EnumerateArray(),
             item => item.GetProperty("refundRequestId").GetGuid() == request);
         using (var foreignRefunds = await client.GetAsync(RefundRequestTests.RefundsPath(s.Source.Account)))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, foreignRefunds.StatusCode);
+        }
+
         await CoverageTransferApprovalTests.VerifyDocumentsAsync(s, doc);
         var v2Content = $"{doc.List}/{v2:D}/content";
         using (var foreign = await client.GetAsync(v2Content))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
+        }
+
         using var guessed = await client.GetAsync(v2Content.Replace(
             s.Source.Account.ToString("D"), s.Destination.Account.ToString("D"), StringComparison.Ordinal));
         Assert.Equal(HttpStatusCode.NotFound, guessed.StatusCode);

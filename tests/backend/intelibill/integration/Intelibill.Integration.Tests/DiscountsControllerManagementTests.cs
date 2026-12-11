@@ -164,8 +164,20 @@ public sealed class DiscountsControllerManagementTests(PostgreSqlTestFixture fix
         var activeId = await CreateSaleRuleAsync(client, ownerToken, "Alpha", 5m);
         var disabledId = await CreateSaleRuleAsync(client, ownerToken, "Beta", 7m);
         await DisableRuleAsync(client, ownerToken, disabledId, "End");
-        var upcomingId = await CreateSaleRuleAsync(client, ownerToken, "Gamma", 9m, startsAt: DateTimeOffset.UtcNow.AddDays(2), endsAt: null);
-        var expiredId = await CreateSaleRuleAsync(client, ownerToken, "Delta", 11m, startsAt: DateTimeOffset.UtcNow.AddDays(-5), endsAt: DateTimeOffset.UtcNow.AddDays(-1));
+        var upcomingId = await CreateSaleRuleAsync(
+            client,
+            ownerToken,
+            "Gamma",
+            9m,
+            startsAt: DateTimeOffset.UtcNow.AddDays(2),
+            endsAt: null);
+        var expiredId = await CreateSaleRuleAsync(
+            client,
+            ownerToken,
+            "Delta",
+            11m,
+            startsAt: DateTimeOffset.UtcNow.AddDays(-5),
+            endsAt: DateTimeOffset.UtcNow.AddDays(-1));
 
         var disabled = await ListAsync(client, ownerToken, "/api/discounts?status=disabled&page=1&pageSize=50");
         Assert.Contains(disabled.Items, i => i.Id == disabledId);
@@ -185,8 +197,8 @@ public sealed class DiscountsControllerManagementTests(PostgreSqlTestFixture fix
         Assert.DoesNotContain(expired.Items, i => i.Id == disabledId);
 
         var search = await ListAsync(client, ownerToken, "/api/discounts?search=Alpha&sort=name_asc&page=1&pageSize=50");
-        Assert.Single(search.Items);
-        Assert.Equal(activeId, search.Items[0].Id);
+        var searchHit = Assert.Single(search.Items);
+        Assert.Equal(activeId, searchHit.Id);
 
         var sorted = await ListAsync(client, ownerToken, "/api/discounts?sort=name_asc&page=1&pageSize=50");
         var names = sorted.Items.Select(i => i.Name).ToList();

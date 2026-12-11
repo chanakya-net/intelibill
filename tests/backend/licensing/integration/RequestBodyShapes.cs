@@ -30,7 +30,10 @@ internal static class RequestBodyShapes
     {
         if (EndpointMethods.Get(endpoint) is not { } handler
             || RequestType(handler) is not { } type)
+        {
             yield break;
+        }
+
         var properties = Properties(type).ToArray();
         var first = properties[0];
 
@@ -40,7 +43,9 @@ internal static class RequestBodyShapes
         yield return ("duplicate-property", $"{{\"{first.Name}\":{sample},\"{first.Name}\":{sample}}}");
         yield return ("wrong-type-property", $"{{\"{first.Name}\":{(sample == "[]" ? "\"fixture\"" : "[]")}}}");
         foreach (var number in properties.Where(item => IsNumber(item.PropertyType)).Take(1))
+        {
             yield return ("quoted-number", $"{{\"{number.Name}\":\"1\"}}");
+        }
     }
 
     private static Type? RequestType(MethodInfo handler) =>
@@ -61,13 +66,21 @@ internal static class RequestBodyShapes
             {
                 if (il[offset] is not (Call or CallVirtual) || Resolve(body.Module, BitConverter.ToInt32(il, offset + 1))
                         is not MethodInfo called)
+                {
                     continue;
+                }
+
                 if (called.IsGenericMethod)
+                {
                     yield return called;
+                }
+
                 if (depth > 0 && called.DeclaringType?.Assembly == method.DeclaringType?.Assembly && !called.IsGenericMethod)
                 {
                     foreach (var nested in CalledGenericMethods(called, depth - 1))
+                    {
                         yield return nested;
+                    }
                 }
             }
         }
@@ -78,14 +91,19 @@ internal static class RequestBodyShapes
         yield return method;
         if (method.GetCustomAttribute<AsyncStateMachineAttribute>()?.StateMachineType is { } machine
             && machine.GetMethod("MoveNext", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public) is { } next)
+        {
             yield return next;
+        }
     }
 
     private static MethodBase? Resolve(Module module, int token)
     {
         var table = (token >> 24) & 0xFF;
         if (table is not (0x06 or 0x0A or 0x2B))
+        {
             return null;
+        }
+
         try
         {
             return module.ResolveMethod(token);

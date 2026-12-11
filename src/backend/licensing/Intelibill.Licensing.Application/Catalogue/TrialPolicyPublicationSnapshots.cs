@@ -14,10 +14,25 @@ internal static class TrialPolicyPublicationSnapshots
         CataloguePreparation prepared)
     {
         if (draft is null || draft.Id != prepared.VersionId || draft.Revision != prepared.ExpectedVersion)
+        {
             return Errors.Catalogue.PublicationConflict;
-        if (!approval.Allows(draft.Source)) return Errors.Catalogue.PublicationNotApproved;
-        if (CatalogueAuthority.ToError(CatalogueDraftRules.Check(draft.Facts)) is { } invalid) return invalid;
-        if (CatalogueDraftRules.Missing(draft.Facts).Length != 0) return Errors.Catalogue.Incomplete;
+        }
+
+        if (!approval.Allows(draft.Source))
+        {
+            return Errors.Catalogue.PublicationNotApproved;
+        }
+
+        if (CatalogueAuthority.ToError(CatalogueDraftRules.Check(draft.Facts)) is { } invalid)
+        {
+            return invalid;
+        }
+
+        if (CatalogueDraftRules.Missing(draft.Facts).Length != 0)
+        {
+            return Errors.Catalogue.Incomplete;
+        }
+
         var facts = ToSnapshot(draft);
         var json = JsonSerializer.Serialize(facts, CataloguePublicationOperation.Json);
         return approval.Approves(CataloguePublicationOperation.Hash(json), draft.Id, facts.TrialTermsVersion)

@@ -17,7 +17,9 @@ namespace Intelibill.Licensing.Infrastructure.Subscriptions;
 /// SQL-owned capacity-change quote evidence. Every read runs inside the delegation transaction, so row-level security
 /// limits it to the delegated account and the live owner; the term facts come from fulfilment, never the catalogue.
 /// </summary>
-internal sealed partial class CapacityChangeQuoteStore(LicensingDbContext db, SubscriptionAccessFactsReader reader) : ICapacityChangeQuoteStore
+internal sealed partial class CapacityChangeQuoteStore(
+    LicensingDbContext db,
+    SubscriptionAccessFactsReader reader) : ICapacityChangeQuoteStore
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -63,7 +65,9 @@ internal sealed partial class CapacityChangeQuoteStore(LicensingDbContext db, Su
     {
         var row = await reader.ReadTermAsync(account, term, ct);
         if (row is null)
+        {
             return null;
+        }
 
         var facts = SubscriptionStatusProjection.ToFacts(row);
         var trial = row.Trial;
@@ -162,24 +166,27 @@ internal sealed partial class CapacityChangeQuoteStore(LicensingDbContext db, Su
         CapacityChangeSource source,
         PaymentProviderPin? pin,
         long? routingRevision,
-        Guid actor,
-        Guid key,
-        string requestHash,
-        Guid replay,
+        (Guid Actor, Guid Key, string RequestHash, Guid Replay) operation,
         CancellationToken ct)
     {
+        var (actor, key, requestHash, replay) = operation;
         if (!CapacityChangeQuoteEvidence.IsComplete(q, source))
+        {
             return false;
+        }
         // Children first, header last: the deferred key on (account_id, quote_id, replay_id) ties every shop row to the
         // header written with the same delegation use, which only this transaction consumed.
         if (await SaveShopsAsync(q, source.Shops, replay, ct) != source.Shops.Length)
+        {
             return false;
+        }
+
         await ReferenceInsert.RunAsync(
                 db,
                 "capacity_change_quotes",
                 async () =>
         {
-            var statementRow = CreateCapacityChangeQuoteRecordForSave(q, actor, key, requestHash, replay, pin, routingRevision);
+            var statementRow = CreateCapacityChangeQuoteRecordForSave(q, (actor, key, requestHash, replay), pin, routingRevision);
             await using var statementWrite = await db.CreateStatementWriteAsync(ct);
             statementWrite.Add(statementRow);
             return await statementWrite.SaveChangesAsync(ct);
@@ -197,16 +204,13 @@ internal sealed partial class CapacityChangeQuoteStore(LicensingDbContext db, Su
         CancellationToken ct) =>
         db.Database.ExecuteSqlAsync(
             $"""
-                            INSERT INTO public.capacity_change_quote_shops (account_id, quote_id, shop_id, shop_name, affiliation_request_id, replay_id)
-                            SELECT a.account_id, {q.QuoteId}, a.shop_id, a.shop_name, a.request_id, {replay}
-                            FROM unnest({shops
-        .Select(s => s.ShopId).ToArray()}, {shops
-        .Select(s => s.Name).ToArray()},
-                                {shops
-        .Select(s => s.RequestId).ToArray()}) AS s(shop_id, shop_name, request_id)
-                            JOIN public.current_shop_affiliations a ON a.account_id = {q.AccountId} AND a.shop_id = s.shop_id
-                                AND a.request_id = s.request_id AND a.shop_name = s.shop_name
-                            """,
+            INSERT INTO public.capacity_change_quote_shops (account_id, quote_id, shop_id, shop_name, affiliation_request_id, replay_id)
+            SELECT a.account_id, {q.QuoteId}, a.shop_id, a.shop_name, a.request_id, {replay}
+            FROM unnest({shops.Select(s => s.ShopId).ToArray()}, {shops.Select(s => s.Name).ToArray()},
+                {shops.Select(s => s.RequestId).ToArray()}) AS s(shop_id, shop_name, request_id)
+            JOIN public.current_shop_affiliations a ON a.account_id = {q.AccountId} AND a.shop_id = s.shop_id
+                AND a.request_id = s.request_id AND a.shop_name = s.shop_name
+            """,
             ct);
 
     public async Task<CapacityChangeShopPageV1?> PageAsync(Guid account, Guid term, Guid quote, Guid? after, CancellationToken ct)
@@ -219,7 +223,10 @@ internal sealed partial class CapacityChangeQuoteStore(LicensingDbContext db, Su
                 && persistedRow.QuoteId == quote))
             .AnyAsync(ct);
         if (!exists)
+        {
             return null;
+        }
+
         var rows = await db.Set<CapacityChangeQuoteShopRecord>()
             .AsNoTracking()
             .Where(

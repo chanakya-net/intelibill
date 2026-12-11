@@ -25,12 +25,16 @@ public interface IMerchantCoverageTransfers
     Task<ErrorOr<CoverageTransferV1>> CoverageTransferAsync(MerchantBillingCaller caller, Guid account, Guid transfer,
         CancellationToken ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     Task<ErrorOr<CoverageTransferV1>> DecideCoverageTransferAsync(MerchantBillingCaller caller, Guid account, Guid transfer,
         string purpose, string kind, CoverageTransferDecisionV1 decision, CancellationToken ct);
+#pragma warning restore IB1004
 
     Task<ErrorOr<CoverageTransferV1>> RecoverCoverageTransferDecisionAsync(MerchantBillingCaller caller, Guid account,
         Guid transfer, string purpose, Guid key, CancellationToken ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     Task<ErrorOr<CoverageTransferShopOwnerV1>> CoverageTransferShopConsentAsync(MerchantBillingCaller caller, Guid account,
         Guid shop, Guid transfer, CoverageTransferShopAction action, CoverageTransferDecisionV1? decision, CancellationToken ct);
+#pragma warning restore IB1004
 }

@@ -26,23 +26,45 @@ public sealed class ReceiptCostSourceReader(
         var receipt = (await purchaseReceiptValueRepository.FindAsync(
             r => r.Id == command.ReceiptValueId && r.ShopId == command.ActiveShopId, ct)).SingleOrDefault();
         if (lease.CurrentDecision().EnforcedDenial() is { } readDenial)
+        {
             return readDenial;
+        }
+
         if (receipt is null)
+        {
             return Errors.PurchaseReceipt.NotFound;
+        }
+
         if (ValidateReceipt(receipt) is { } invalid)
+        {
             return invalid;
+        }
+
         if (receipt.Version != command.ExpectedVersion)
+        {
             return Errors.PurchaseReceipt.VersionConflict;
+        }
+
         if (receipt.SupplierId is not { } supplierId)
+        {
             return Errors.PurchaseReceipt.SupplierMissing;
+        }
+
         if (CheckCompletion(lease, receipt, performedAt) is { } ineligible)
+        {
             return ineligible;
+        }
 
         var batch = await ReadBatchAsync(receipt, ct);
         if (CheckCompletion(lease, receipt, performedAt) is { } batchDenial)
+        {
             return batchDenial;
+        }
+
         if (batch.IsError)
+        {
             return batch.Errors;
+        }
 
         return supplierId;
     }
@@ -54,19 +76,36 @@ public sealed class ReceiptCostSourceReader(
         var receipt = (await supplierReturns.GetReceiptsAsync(command.ActiveShopId, [command.ReceiptValueId], ct))
             .SingleOrDefault();
         if (lease.CurrentDecision().EnforcedDenial() is { } reloadDenial)
+        {
             return reloadDenial;
+        }
+
         if (receipt is null)
+        {
             return Errors.PurchaseReceipt.NotFound;
+        }
+
         if (receipt.SupplierId != supplierId || receipt.Version != command.ExpectedVersion)
+        {
             return Errors.PurchaseReceipt.VersionConflict;
+        }
+
         if (ValidateReceipt(receipt) is { } invalid)
+        {
             return invalid;
+        }
+
         if (CheckCompletion(lease, receipt, performedAt) is { } ineligible)
+        {
             return ineligible;
+        }
 
         var batch = await ReadBatchAsync(receipt, ct);
         if (CheckCompletion(lease, receipt, performedAt) is { } batchDenial)
+        {
             return batchDenial;
+        }
+
         return batch.IsError ? batch.Errors : new LockedReceipt(receipt, batch.Value, supplierId);
     }
 
@@ -74,9 +113,14 @@ public sealed class ReceiptCostSourceReader(
     {
         var decision = lease.CurrentDecision();
         if (decision.EnforcedDenial() is { } denied)
+        {
             return denied;
+        }
+
         if (decision is not { Enforced: true, Outcome: LicenceOutcome.RequiresProvenSource })
+        {
             return null;
+        }
 
         return receipt.ReceivedAt == default || receipt.ReceivedAt > performedAt ||
             receipt.ReceivedAt > businessClock.UtcNow || receipt.ReceivedQuantity <= 0
@@ -89,16 +133,25 @@ public sealed class ReceiptCostSourceReader(
             b => b.Id == receipt.InventoryBatchId && b.ShopId == receipt.ShopId && b.ItemId == receipt.ItemId, ct))
             .SingleOrDefault();
         if (batch is null)
+        {
             return Errors.Inventory.BatchNotFound;
+        }
+
         if (batch.IsVoided)
+        {
             return Errors.PurchaseReceipt.BatchVoided;
+        }
+
         return batch;
     }
 
     private static Error? ValidateReceipt(PurchaseReceiptValue receipt)
     {
         if (receipt.HasSupplierReturns)
+        {
             return Error.Conflict("PurchaseReceipt.HasSupplierReturns", "This receipt has supplier shipments; its cost cannot change.");
+        }
+
         return null;
     }
 }

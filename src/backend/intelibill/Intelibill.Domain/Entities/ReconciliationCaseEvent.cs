@@ -19,6 +19,8 @@ public sealed class ReconciliationCaseEvent : BaseEntity
 
     private ReconciliationCaseEvent() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on reason would change exception behavior.
     public static ReconciliationCaseEvent Record(
         Guid shopId,
         Guid caseId,
@@ -45,4 +47,6 @@ public sealed class ReconciliationCaseEvent : BaseEntity
             OccurredAt = occurredAt,
         };
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 }

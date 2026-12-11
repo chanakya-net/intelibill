@@ -12,6 +12,7 @@ namespace Intelibill.Api.Controllers;
 /// </summary>
 public sealed partial class BillingController
 {
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on notices.
     [HttpGet("/api/licensing/shops/{shopId:guid}/notices")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> ShopNotices(
@@ -21,12 +22,16 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await notices.ReadShopNoticesAsync(caller, shopId, after, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on notices.
     [HttpGet("{accountId:guid}/notices")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> AccountNotices(
@@ -36,12 +41,16 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await notices.ReadAccountNoticesAsync(caller, accountId, after, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on notices.
     [HttpGet("{accountId:guid}/notice-contacts")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> ListNoticeContacts(
@@ -51,12 +60,16 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await notices.ListContactsAsync(caller, accountId, after, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on notices.
     [HttpPost("{accountId:guid}/notice-contacts")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> ApproveNoticeContact(
@@ -66,14 +79,18 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await notices.ApproveContactAsync(caller, accountId, request, ct);
         return result.IsError
             ? Failure(result.FirstError)
             : StatusCode(StatusCodes.Status201Created, result.Value);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on notices.
     [HttpPost("{accountId:guid}/notice-contacts/{contactId:guid}/revoke")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> RevokeNoticeContactByOwner(
@@ -84,12 +101,16 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await notices.RevokeContactByOwnerAsync(caller, accountId, contactId, request, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on notices.
     [HttpPost("/api/billing/notice-contacts/{contactId:guid}/consent")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> ConfirmNoticeContactConsent(
@@ -99,12 +120,16 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await notices.ConfirmSelfConsentAsync(caller, contactId, request, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on notices.
     [HttpPost("/api/billing/notice-contacts/{contactId:guid}/revoke")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> RevokeNoticeContactByHolder(
@@ -114,9 +139,12 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await notices.RevokeContactByHolderAsync(caller, contactId, request, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
+#pragma warning restore CA1062
 }

@@ -14,7 +14,9 @@ public sealed class BillingContactVerificationPage
     internal BillingContactVerificationPage(BillingEmailOptions options, AdminMailOptions smtp, IHostEnvironment environment)
     {
         if (options.CanCapture(smtp, environment))
+        {
             _origin = BillingEmailOptions.LocalOrigin(options.VerificationOrigin);
+        }
     }
 
     public bool Permits(string origin) => _origin is not null

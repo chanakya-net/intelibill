@@ -19,7 +19,8 @@ internal sealed class ShopTillSettingEventConfiguration : IEntityTypeConfigurati
 {
     public void Configure(EntityTypeBuilder<ShopTillSettingEvent> b)
     {
-        b.ToTable("shop_till_setting_events", t => {
+        b.ToTable("shop_till_setting_events", t =>
+        {
             t.HasCheckConstraint("ck_shop_till_setting_events_version", "version > 0 AND previous_enabled <> enabled");
             t.HasCheckConstraint("ck_shop_till_setting_events_reason", "length(btrim(reason)) BETWEEN 1 AND 500");
         });

@@ -99,17 +99,29 @@ public sealed record ComplimentaryGrantFacts(Guid[] ShopIds, DateTimeOffset Star
 
     public string CoverageMode => ComplimentaryAccessPolicy.CoverageMode(ShopIds.Length);
 
-    public static ComplimentaryGrantFacts? From(Guid[]? shops, string? startsAt, string? endsAt, int memberAllowance, string? reason, Guid? paymentOrderId = null)
+#pragma warning disable CA1062 // An explicit null guard on shops would change exception behavior.
+    public static ComplimentaryGrantFacts? From(
+        Guid[]? shops,
+        string? startsAt,
+        string? endsAt,
+        int memberAllowance,
+        string? reason,
+        Guid? paymentOrderId = null)
     {
         var trimmed = reason?.Trim();
-        if (paymentOrderId == Guid.Empty || shops is not { Length: > 0 and <= ComplimentaryAccessPolicy.MaximumShops } || shops.Contains(Guid.Empty)
+        if (paymentOrderId == Guid.Empty
+            || shops is not { Length: > 0 and <= ComplimentaryAccessPolicy.MaximumShops } || shops.Contains(Guid.Empty)
             || shops.Distinct().Count() != shops.Length || ParseInstant(startsAt) is not { } start
             || ParseInstant(endsAt) is not { } end || !ComplimentaryAccessPolicy.ValidInterval(start, end)
             || !ComplimentaryAccessPolicy.ValidCapacity(shops.Length, memberAllowance)
             || trimmed is not { Length: > 0 and <= ComplimentaryAccessPolicy.MaximumReasonLength } || trimmed.Any(char.IsControl))
+        {
             return null;
+        }
+
         return new([.. shops.Order()], start, end, memberAllowance, trimmed, paymentOrderId);
     }
+#pragma warning restore CA1062
 
     public static DateTimeOffset? ParseInstant(string? value) =>
         value is { Length: <= 40 } && Instant.IsMatch(value)

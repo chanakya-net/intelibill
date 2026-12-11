@@ -35,24 +35,25 @@ internal sealed class PostingPeriodTransitionRunner(
         bool AcknowledgeFiledReturn);
 
     public async Task<ErrorOr<PostingPeriodDto>> RunAsync(
-        FinancialOperationType type,
-        Guid shopId,
-        Guid actorUserId,
-        DateOnly periodStart,
-        string reason,
-        string operationKey,
+        PeriodChange periodChange,
         SessionClaims? session,
         Transition transition,
         CancellationToken cancellationToken,
         bool acknowledgeFiledReturn = false)
     {
+        var (type, shopId, actorUserId, periodStart, reason, operationKey) = periodChange;
+
         // Authority is read live, not from the token, before anything is reserved or replayed.
         if (await AuthorizeAsync(shopId, actorUserId, session, cancellationToken) is { } denial)
+        {
             return denial;
+        }
 
         var shop = await shopRepository.GetByIdAsync(shopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var key = FinancialOperationHasher.NormalizeKey(operationKey)
             ?? throw new InvalidOperationException("The validator requires an operation key.");
@@ -70,24 +71,26 @@ internal sealed class PostingPeriodTransitionRunner(
             actorUserId,
             shopId,
             hash,
-            ct => TransitionAsync(shop.BusinessTimeZoneId, shopId, actorUserId, periodStart, trimmedReason, session, transition, ct),
+            ct => TransitionAsync((shop.BusinessTimeZoneId, shopId), actorUserId, periodStart, session, transition, ct),
             cancellationToken);
     }
 
     private async Task<ErrorOr<PostingPeriodDto>> TransitionAsync(
-        string timeZoneId,
-        Guid shopId,
+        (string TimeZoneId, Guid ShopId) shop,
         Guid actorUserId,
         DateOnly periodStart,
-        string reason,
         SessionClaims? session,
         Transition transition,
         CancellationToken cancellationToken)
     {
+        var (timeZoneId, shopId) = shop;
+
         var (start, _) = PostingPeriod.MonthOf(periodStart);
         var locked = await periodRepository.LockForTransitionAsync(shopId, start, cancellationToken);
         if (locked.Outcome == RowLockOutcome.TimedOut)
+        {
             return Errors.PostingPeriod.Busy;
+        }
 
         var period = locked.Period
             ?? throw new InvalidOperationException("The posting period row was not visible after it was ensured.");
@@ -95,11 +98,15 @@ internal sealed class PostingPeriodTransitionRunner(
         // The period lock is held, so no posting commits meanwhile; authority is judged again against
         // the live membership because it may have changed since the first check.
         if (await AuthorizeAsync(shopId, actorUserId, session, cancellationToken) is { } denial)
+        {
             return denial;
+        }
 
         var applied = await transition(period, businessClock.UtcNow, businessClock.Today(timeZoneId), cancellationToken);
         if (applied.IsError)
+        {
             return applied.Errors;
+        }
 
         await periodRepository.AddEventAsync(applied.Value, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -111,9 +118,20 @@ internal sealed class PostingPeriodTransitionRunner(
     private async Task<Error?> AuthorizeAsync(Guid shopId, Guid userId, SessionClaims? session, CancellationToken ct)
     {
         if (await authority.SessionDenialAsync(session, userId, shopId, ct) is { } denied)
+        {
             return denied;
+        }
+
         return await shopRepository.GetActiveRoleAsync(userId, shopId, ct) == ShopRole.Owner
             ? null
             : Errors.PostingPeriod.OwnerRequired;
     }
 }
+
+public readonly record struct PeriodChange(
+    FinancialOperationType Type,
+    Guid ShopId,
+    Guid ActorUserId,
+    DateOnly PeriodStart,
+    string Reason,
+    string OperationKey);

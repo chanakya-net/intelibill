@@ -54,7 +54,11 @@ public sealed class RegisteredShopLiteralSearchTests(LicensingPostgreSqlFixture 
     {
         using var response = await client.PostAsJsonAsync("/api/shops", new
         {
-            name, address = "Test road", city = "Bengaluru", state = "Karnataka", pincode = "560001"
+            name,
+            address = "Test road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001"
         });
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         var scope = await response.Content.ReadFromJsonAsync<JsonElement>();

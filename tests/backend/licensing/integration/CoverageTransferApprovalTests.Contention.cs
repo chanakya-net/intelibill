@@ -28,11 +28,15 @@ public sealed partial class CoverageTransferApprovalTests
         delivery.Transport.LeaseClock.Now = s.Permit.ValidUntil.AddSeconds(1);
         await delivery.ScanAsync(true);
         await delivery.DrainAsync(true);
-        Assert.Equal(1L, await delivery.MerchantScalarAsync($"SELECT count(*) FROM merchant_transfer_decisions WHERE transfer_id='{id}' AND outcome='Consumed'"));
+        Assert.Equal(
+            1L,
+            await delivery.MerchantScalarAsync(
+                $"SELECT count(*) FROM merchant_transfer_decisions WHERE transfer_id='{id}' AND outcome='Consumed'"));
         // Isolate this signed receipt from unrelated verification traffic at the same clock boundary.
         await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb, $"""
             UPDATE entitlement_outbox o SET next_attempt_at='2030-01-01' FROM entitlement_messages m
-            WHERE m.event_id=o.event_id AND m.kind='Acknowledgement' AND m.account_id IN ('{s.Source.Account}','{s.Destination.Account}') AND o.status='Pending'
+            WHERE m.event_id=o.event_id AND m.kind='Acknowledgement' AND m.account_id IN ('{s.Source.Account}',
+                '{s.Destination.Account}') AND o.status='Pending'
             """);
         await RaceFinalReceiptAsync(s, applyFirst);
         await DrainAsync(s);
@@ -159,6 +163,8 @@ public sealed partial class CoverageTransferApprovalTests
             SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()
                 AND wait_event='advisory' AND cardinality(pg_blocking_pids(pid))>0
             """))! < count)
+        {
             await Task.Delay(10, timeout.Token);
+        }
     }
 }

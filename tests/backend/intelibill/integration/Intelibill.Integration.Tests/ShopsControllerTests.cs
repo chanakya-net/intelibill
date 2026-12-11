@@ -135,7 +135,11 @@ public sealed class ShopsControllerTests(PostgreSqlTestFixture fixture) : IAsync
 
         var response = await client.PostAsJsonAsync("/api/shops", new
         {
-            name = "Test Shop", address = "Address", city = "City", state = "State", pincode = "560001"
+            name = "Test Shop",
+            address = "Address",
+            city = "City",
+            state = "State",
+            pincode = "560001"
         });
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -344,7 +348,11 @@ public sealed class ShopsControllerTests(PostgreSqlTestFixture fixture) : IAsync
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", noShopToken);
         request.Content = JsonContent.Create(new
         {
-            name = "Updated", address = "Addr", city = "City", state = "State", pincode = "560001"
+            name = "Updated",
+            address = "Addr",
+            city = "City",
+            state = "State",
+            pincode = "560001"
         });
         var response = await client.SendAsync(request);
 
@@ -392,7 +400,11 @@ public sealed class ShopsControllerTests(PostgreSqlTestFixture fixture) : IAsync
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
         request.Content = JsonContent.Create(new
         {
-            name = "Updated", address = "Addr", city = "City", state = "State", pincode = "560001"
+            name = "Updated",
+            address = "Addr",
+            city = "City",
+            state = "State",
+            pincode = "560001"
         });
         var response = await client.SendAsync(request);
 

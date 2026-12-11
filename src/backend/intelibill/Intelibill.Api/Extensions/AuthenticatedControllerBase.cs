@@ -41,7 +41,10 @@ public abstract class AuthenticatedControllerBase : ControllerBase
     protected IActionResult? CheckAuth()
     {
         if (UserId is null)
+        {
             return Unauthorized();
+        }
+
         return null;
     }
 
@@ -49,7 +52,10 @@ public abstract class AuthenticatedControllerBase : ControllerBase
     protected IActionResult? CheckShop()
     {
         if (ActiveShopId is null)
+        {
             return new List<Error> { Errors.Shop.ActiveShopNotSelected }.ToProblemResult();
+        }
+
         return null;
     }
 
@@ -61,7 +67,10 @@ public abstract class AuthenticatedControllerBase : ControllerBase
     protected IActionResult? CheckSession()
     {
         if (SessionId is null)
+        {
             return Unauthorized();
+        }
+
         return null;
     }
 
@@ -69,7 +78,11 @@ public abstract class AuthenticatedControllerBase : ControllerBase
     protected IActionResult? CheckAuthAndShop()
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         return CheckShop();
     }
 

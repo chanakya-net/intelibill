@@ -27,14 +27,23 @@ public sealed partial class ShopAccountClosureTests
         var destination = ShopClosuresV1.ConfirmPath(account, id);
         string? receipt = null;
         if (committed)
+        {
             fixture.Transport.AfterCommit = async (request, response, ct) =>
             {
-                if (request.RequestUri?.AbsolutePath != destination || !response.IsSuccessStatusCode) return;
+                if (request.RequestUri?.AbsolutePath != destination || !response.IsSuccessStatusCode)
+                {
+                    return;
+                }
+
                 receipt = await response.Content.ReadAsStringAsync(ct);
                 throw new HttpRequestException("Fixture lost the committed reply.");
             };
+        }
         else
+        {
             InterruptDelivery(fixture, destination);
+        }
+
         using var lost = await owner.Client.PostAsJsonAsync(path, command);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, lost.StatusCode);
         Assert.Equal(committed, receipt is not null);
@@ -56,7 +65,10 @@ public sealed partial class ShopAccountClosureTests
             Assert.Equal(receipt, await replay.Content.ReadAsStringAsync());
         }
         else
+        {
             Assert.Equal(ShopClosuresV1.ReviewChangedCode, await CatalogueAdminFixture.CodeAsync(replay));
+        }
+
         Assert.Equal(committed ? 1L : 0L, await fixture.Trial.CountAsync("operational_closures"));
         Assert.Equal(committed ? 1L : 0L, await fixture.Trial.CountAsync("operational_closure_targets"));
     }

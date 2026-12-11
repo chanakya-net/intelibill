@@ -65,7 +65,11 @@ public sealed partial class EnforcementAcceptanceTests
         fixture.Hosts.Fixture.Clock.Now = end;
 
         var (http, acknowledgement) = await fixture.SendAsync(snapshot);
-        using (http) Assert.True(http.IsSuccessStatusCode, await http.Content.ReadAsStringAsync());
+        using (http)
+        {
+            Assert.True(http.IsSuccessStatusCode, await http.Content.ReadAsStringAsync());
+        }
+
         Assert.Equal("Applied", acknowledgement?.Outcome);
         using var stale = await client.PostAsJsonAsync("/api/sales", SaleRequest(service, "enforcement-acceptance-stale"));
         Assert.Equal(HttpStatusCode.ServiceUnavailable, stale.StatusCode);
@@ -75,7 +79,9 @@ public sealed partial class EnforcementAcceptanceTests
 
     private sealed class MerchantHttpCounter : IHttpMessageHandlerBuilderFilter
     {
+#pragma warning disable IDE0032 // Interlocked and Volatile require addressable backing storage.
         private int _calls;
+#pragma warning restore IDE0032
         internal int Calls => Volatile.Read(ref _calls);
 
         public Action<HttpMessageHandlerBuilder> Configure(Action<HttpMessageHandlerBuilder> next) => builder =>

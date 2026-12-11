@@ -37,7 +37,8 @@ public class RealtimeRevocationWorkerTests
         _authority.LiveSessions.Add(connection.SessionId);
         Held(connection);
 
-        var closed = await CreateWorker().SweepAsync(CancellationToken.None);
+        using var worker = CreateWorker();
+        var closed = await worker.SweepAsync(CancellationToken.None);
 
         Assert.Equal(1, closed);
         Assert.False(_tracker.TryGet("connection-1", out _));
@@ -51,7 +52,8 @@ public class RealtimeRevocationWorkerTests
         _authority.LiveMemberships.Add((connection.UserId, connection.ShopId, connection.ShopRole!));
         Held(connection);
 
-        var closed = await CreateWorker().SweepAsync(CancellationToken.None);
+        using var worker = CreateWorker();
+        var closed = await worker.SweepAsync(CancellationToken.None);
 
         Assert.Equal(1, closed);
         await _registry.Received(1).RemoveAsync("connection-1", Arg.Any<CancellationToken>());
@@ -66,7 +68,8 @@ public class RealtimeRevocationWorkerTests
         MakeLive(connection);
         Held(connection);
 
-        var closed = await CreateWorker().SweepAsync(CancellationToken.None);
+        using var worker = CreateWorker();
+        var closed = await worker.SweepAsync(CancellationToken.None);
 
         Assert.Equal(1, closed);
     }
@@ -78,7 +81,8 @@ public class RealtimeRevocationWorkerTests
         MakeLive(connection);
         Held(connection);
 
-        var closed = await CreateWorker().SweepAsync(CancellationToken.None);
+        using var worker = CreateWorker();
+        var closed = await worker.SweepAsync(CancellationToken.None);
 
         Assert.Equal(0, closed);
         Assert.True(_tracker.TryGet("connection-1", out _));
@@ -90,7 +94,8 @@ public class RealtimeRevocationWorkerTests
     {
         // The purge is not instance-scoped, so without the grace a replica would delete the lease a
         // peer still needs in order to find and close its own just-expired socket.
-        await CreateWorker().SweepAsync(CancellationToken.None);
+        using var worker = CreateWorker();
+        await worker.SweepAsync(CancellationToken.None);
 
         await _registry.Received(1).RemoveExpiredAsync(
             Now - (RealtimeRevocationWorker.SweepInterval * 2),
@@ -113,7 +118,8 @@ public class RealtimeRevocationWorkerTests
             .When(r => r.RemoveExpiredAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()))
             .Do(_ => order.Add("purge"));
 
-        var closed = await CreateWorker().SweepAsync(CancellationToken.None);
+        using var worker = CreateWorker();
+        var closed = await worker.SweepAsync(CancellationToken.None);
 
         Assert.Equal(1, closed);
         Assert.Equal(["list", "purge"], order);
@@ -124,7 +130,8 @@ public class RealtimeRevocationWorkerTests
     {
         // Another replica's socket cannot be closed from here. Claiming its lease would delete the
         // row the replica that owns it needs in order to find and close it.
-        await CreateWorker().SweepAsync(CancellationToken.None);
+        using var worker = CreateWorker();
+        await worker.SweepAsync(CancellationToken.None);
 
         await _registry.Received(1).ListInstanceConnectionsAsync(
             RealtimeTestHarness.InstanceId,
@@ -141,7 +148,8 @@ public class RealtimeRevocationWorkerTests
         Held(connection);
         _authority.Failure = new InvalidOperationException("authority store unavailable");
 
-        var closed = await CreateWorker().SweepAsync(CancellationToken.None);
+        using var worker = CreateWorker();
+        var closed = await worker.SweepAsync(CancellationToken.None);
 
         Assert.Equal(0, closed);
         Assert.True(_tracker.TryGet("connection-1", out _));
@@ -160,7 +168,8 @@ public class RealtimeRevocationWorkerTests
             .RemoveExpiredAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("registry unavailable"));
 
-        var closed = await CreateWorker().SweepAsync(CancellationToken.None);
+        using var worker = CreateWorker();
+        var closed = await worker.SweepAsync(CancellationToken.None);
 
         Assert.Equal(1, closed);
         await _registry.Received(1).RemoveAsync("connection-1", Arg.Any<CancellationToken>());
@@ -189,7 +198,8 @@ public class RealtimeRevocationWorkerTests
             .ListInstanceConnectionsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<IReadOnlyList<RealtimeConnection>>([connection]));
 
-        var closed = await CreateWorker().SweepAsync(CancellationToken.None);
+        using var worker = CreateWorker();
+        var closed = await worker.SweepAsync(CancellationToken.None);
 
         Assert.Equal(0, closed);
         await _registry.Received(1).RemoveAsync("connection-1", Arg.Any<CancellationToken>());

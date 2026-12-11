@@ -38,13 +38,27 @@ internal sealed partial class AdminSessionStore(LicensingDbContext context, Admi
         DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (!matches || admin?.MfaEnrolledAt is null || admin.DeactivatedAt is not null)
+        {
             return Errors.Admin.InvalidSignIn;
+        }
+
         var totp = await mfa.ReadTotpAsync(admin.Id, cancellationToken);
-        if (totp?.LastAcceptedStep is null) return Errors.Admin.InvalidSignIn;
-        if (AdminMfaVerifier.CheckBudget(totp, now) is { } limited) return limited;
+        if (totp?.LastAcceptedStep is null)
+        {
+            return Errors.Admin.InvalidSignIn;
+        }
+
+        if (AdminMfaVerifier.CheckBudget(totp, now) is { } limited)
+        {
+            return limited;
+        }
+
         var proof = AdminMfaVerifier.ConsumeStep(keys, totp, otp, now);
         if (proof.IsError)
+        {
             return proof.FirstError.Type == ErrorType.Failure ? proof.FirstError : Errors.Admin.InvalidSignIn;
+        }
+
         var session = new AdminSession(Guid.NewGuid(), admin.Id, now);
         context.Add(session);
         return new AdminSessionGrant(session, refresh.IssueRoot(session), now);
@@ -54,7 +68,10 @@ internal sealed partial class AdminSessionStore(LicensingDbContext context, Admi
         CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        if (now >= accessExpiresAt) return null;
+        if (now >= accessExpiresAt)
+        {
+            return null;
+        }
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var active = await context.Database.SqlQuery<LiveAccess>($"""
             UPDATE public.admin_sessions AS session

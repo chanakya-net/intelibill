@@ -18,7 +18,7 @@ public sealed class SecretContractTextTests
         [nameof(ReviewPaymentCommand)] = () => CanaryBodies.Create<ReviewPaymentCommand>(Secret),
     };
 
-    public static TheoryData<string> Cases => new(Payloads.Keys);
+    public static TheoryData<string> Cases => [with(Payloads.Keys)];
 
     [Theory]
     [MemberData(nameof(Cases))]

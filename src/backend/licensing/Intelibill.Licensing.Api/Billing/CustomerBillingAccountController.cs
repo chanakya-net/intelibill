@@ -37,11 +37,16 @@ public sealed class CustomerBillingAccountController(IMessageBus bus) : Controll
             proof,
             MerchantBillingDelegationV1.MaximumCreateBodyBytes,
             ct) is not { } body)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var result = await bus.InvokeAsync<ErrorOr<CreatedBillingAccount>>(new CreateBillingAccountCommand(proof, body), ct);
         if (result.IsError)
+        {
             return LicensingProblems.MerchantFailure(HttpContext, result.FirstError);
+        }
+
         return Results.Json(
             result.Value.Account,
             statusCode: result.Value.Created ? StatusCodes.Status201Created : StatusCodes.Status200OK);
@@ -56,7 +61,9 @@ public sealed class CustomerBillingAccountController(IMessageBus bus) : Controll
             HttpMethods.Get,
             MerchantBillingDelegationV1.AccountListPath(after));
         if (proof is null)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var result = await bus.InvokeAsync<ErrorOr<BillingAccountListV1>>(
 

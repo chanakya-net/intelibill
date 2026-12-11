@@ -32,7 +32,10 @@ public sealed partial class EntitlementProjectionStore
     internal async Task<bool> ConsumeAsync(VerifiedServiceAssertion proof, CancellationToken ct)
     {
         if (clock.GetUtcNow() >= proof.ExpiresAt)
+        {
             return false;
+        }
+
         await db.SetLocalConfigAsync("app.entitlement_replay_id", proof.ReplayId.ToString("D"), ct);
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var count = await db.Database.ExecuteSqlAsync(
@@ -50,7 +53,9 @@ public sealed partial class EntitlementProjectionStore
         if (prior is not null
                 && (prior.AccountId != snapshot.AccountId
                 || prior.AffiliationRequestId != snapshot.AffiliationRequestId))
+        {
             return false;
+        }
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var original = await db.Database.SqlQuery<bool>(
                 $"""
@@ -63,7 +68,10 @@ public sealed partial class EntitlementProjectionStore
             .SingleAsync(ct);
         if (original
                 || prior is null)
+        {
             return original;
+        }
+
         return await db.Set<MerchantTransferDecisionRecord>()
             .AsNoTracking()
             .Where(

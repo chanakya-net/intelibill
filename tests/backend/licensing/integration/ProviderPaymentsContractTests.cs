@@ -94,8 +94,11 @@ public sealed partial class ProviderPaymentsContractTests(
         await MatchAsync(goldens, "review detail", await billing.SendAsync(HttpMethod.Get, $"{path}/{review:D}"));
         var command = new
         {
-            operationKey = Guid.NewGuid(), expectedVersion = 0L, action = "ReferForRefundReview",
-            reason = "Duplicate fixture statement credit", evidence = "STATEMENT-REFERENCE",
+            operationKey = Guid.NewGuid(),
+            expectedVersion = 0L,
+            action = "ReferForRefundReview",
+            reason = "Duplicate fixture statement credit",
+            evidence = "STATEMENT-REFERENCE",
         };
         var decisions = $"{path}/{review:D}/decisions";
         await MatchAsync(goldens, "review decided", await ComplimentaryGrantFixture.PostAsync(billing, decisions, command));
@@ -135,11 +138,17 @@ public sealed partial class ProviderPaymentsContractTests(
         {
             case JsonObject obj:
                 foreach (var (name, value) in obj.ToArray())
+                {
                     obj[name] = Scrub(value?.DeepClone());
+                }
+
                 return obj;
             case JsonArray array:
                 for (var index = 0; index < array.Count; index++)
+                {
                     array[index] = Scrub(array[index]?.DeepClone());
+                }
+
                 return array;
             case JsonValue value when value.TryGetValue<string>(out var text):
                 return JsonValue.Create(ScrubText(text));

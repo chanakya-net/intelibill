@@ -13,9 +13,9 @@ namespace Intelibill.Licensing.Infrastructure.Entitlements;
 internal sealed partial class CoverageExceptionAcknowledgements
 {
 
-    internal async Task<bool> ApplyReceiptAsync(CoverageExceptionReceiptV1 ack, CancellationToken ct)
+    private Task<ApprovalContext?> ReadApprovalAsync(CoverageExceptionReceiptV1 ack, CancellationToken ct)
     {
-        var row = await (
+        return (
             from a in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageReplacementExceptionApprovalRecord>()
             .AsNoTracking()
             from e in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageReplacementExceptionRecord>()
@@ -73,18 +73,33 @@ internal sealed partial class CoverageExceptionAcknowledgements
                 m.Payload,
                 m.Digest))
             .SingleOrDefaultAsync(ct);
+    }
+
+    internal async Task<bool> ApplyReceiptAsync(CoverageExceptionReceiptV1 ack, CancellationToken ct)
+    {
+        var row = await ReadApprovalAsync(ack, ct);
         if (row is null
                 || row.Digest != ack.CommandDigest)
+        {
             return false;
+        }
+
         var command = JsonSerializer.Deserialize<CoverageExceptionCommandV1>(row.Payload, EntitlementSnapshotsV1.Json)!;
         var now = EntitlementSnapshotsV1.Instant(businessClock);
         if (ack.Phase == CoverageReplacementExceptionsV1.PrepareKind)
+        {
             await HandlePrepareReceiptAsync(row, command, ack, now, ct);
+        }
         else if (ack.Phase == CoverageReplacementExceptionsV1.AbortKind)
+        {
             await HandleAbortReceiptAsync(row, ack, ct);
+        }
         else if (ack.Phase == CoverageReplacementExceptionsV1.ConsumeKind
                 && !await HandleConsumeReceiptAsync(row, ack, now, ct))
+        {
             return false;
+        }
+
         return await db.Set<EntitlementOutboxRecord>()
             .Where(
                 persistedRow => (persistedRow.EventId == ack.EventId
@@ -100,6 +115,48 @@ internal sealed partial class CoverageExceptionAcknowledgements
                 ct) == 1;
     }
 
+    private async Task QueueAbortAsync(
+        ApprovalContext row,
+        CoverageExceptionCommandV1 command,
+        CoverageExceptionReceiptV1 ack,
+        string abortReason,
+        CancellationToken ct)
+    {
+        var abortId = await QueueCommandAsync(
+                command with
+                {
+                    EventId = Guid.NewGuid(),
+                    Phase = CoverageReplacementExceptionsV1.AbortKind,
+                    PrepareDigest = null,
+                    ExpectedMerchantPermitDigest = null,
+                },
+                ct);
+        await db.Set<CoverageReplacementExceptionApprovalRecord>()
+            .Where(
+                persistedRow => ((persistedRow.AccountId == row.AccountId
+                && persistedRow.ApprovalId == row.ApprovalId)
+                && persistedRow.State == "Preparing"))
+            .ExecuteUpdateAsync(
+                setters => setters
+            .SetProperty(persistedRow => persistedRow.State, "Aborting")
+            .SetProperty(persistedRow => persistedRow.OutcomeReason, abortReason)
+            .SetProperty(persistedRow => persistedRow.AbortEvent, abortId)
+            .SetProperty(persistedRow => persistedRow.MerchantPermitCount, ack.OutgoingPermitCount)
+            .SetProperty(persistedRow => persistedRow.MerchantMaxPermitEnd, ack.MaxPermitValidUntil)
+            .SetProperty(persistedRow => persistedRow.MerchantPermitDigest, ack.PermitEvidenceDigest),
+                ct);
+        await db.Set<CoverageReplacementExceptionRecord>()
+            .Where(
+                persistedRow => ((persistedRow.AccountId == row.AccountId
+                && persistedRow.ExceptionId == row.ExceptionId)
+                && persistedRow.State == "Preparing"))
+            .ExecuteUpdateAsync(
+                setters => setters
+            .SetProperty(persistedRow => persistedRow.State, "Aborting")
+            .SetProperty(persistedRow => persistedRow.Reason, abortReason),
+                ct);
+    }
+
     private async Task HandlePrepareReceiptAsync(
         ApprovalContext row,
         CoverageExceptionCommandV1 command,
@@ -108,7 +165,10 @@ internal sealed partial class CoverageExceptionAcknowledgements
         CancellationToken ct)
     {
         if (row.ApprovalState != "Preparing")
+        {
             return;
+        }
+
         if (ack.Outcome == "Refused")
         {
             await MarkApprovalAndExceptionRefusedAsync(row, ack, "Refused", "Blocked", ack.Reason ?? "MerchantRefused", ct);
@@ -118,38 +178,18 @@ internal sealed partial class CoverageExceptionAcknowledgements
         var abortReason = await CheckPreparedStillValidAsync(row, ack, now, ct);
         if (abortReason is not null)
         {
-            var abortId = await QueueCommandAsync(
-                    command with { EventId = Guid.NewGuid(), Phase = CoverageReplacementExceptionsV1.AbortKind, PrepareDigest = null, ExpectedMerchantPermitDigest = null, },
-                    ct);
-            await db.Set<CoverageReplacementExceptionApprovalRecord>()
-                .Where(
-                    persistedRow => ((persistedRow.AccountId == row.AccountId
-                    && persistedRow.ApprovalId == row.ApprovalId)
-                    && persistedRow.State == "Preparing"))
-                .ExecuteUpdateAsync(
-                    setters => setters
-                .SetProperty(persistedRow => persistedRow.State, "Aborting")
-                .SetProperty(persistedRow => persistedRow.OutcomeReason, abortReason)
-                .SetProperty(persistedRow => persistedRow.AbortEvent, abortId)
-                .SetProperty(persistedRow => persistedRow.MerchantPermitCount, ack.OutgoingPermitCount)
-                .SetProperty(persistedRow => persistedRow.MerchantMaxPermitEnd, ack.MaxPermitValidUntil)
-                .SetProperty(persistedRow => persistedRow.MerchantPermitDigest, ack.PermitEvidenceDigest),
-                    ct);
-            await db.Set<CoverageReplacementExceptionRecord>()
-                .Where(
-                    persistedRow => ((persistedRow.AccountId == row.AccountId
-                    && persistedRow.ExceptionId == row.ExceptionId)
-                    && persistedRow.State == "Preparing"))
-                .ExecuteUpdateAsync(
-                    setters => setters
-                .SetProperty(persistedRow => persistedRow.State, "Aborting")
-                .SetProperty(persistedRow => persistedRow.Reason, abortReason),
-                    ct);
+            await QueueAbortAsync(row, command, ack, abortReason, ct);
             return;
         }
 
         var consumeId = await QueueCommandAsync(
-                command with { EventId = Guid.NewGuid(), Phase = CoverageReplacementExceptionsV1.ConsumeKind, PrepareDigest = row.Digest, ExpectedMerchantPermitDigest = ack.PermitEvidenceDigest, },
+                command with
+                {
+                    EventId = Guid.NewGuid(),
+                    Phase = CoverageReplacementExceptionsV1.ConsumeKind,
+                    PrepareDigest = row.Digest,
+                    ExpectedMerchantPermitDigest = ack.PermitEvidenceDigest,
+                },
                 ct);
         await db.Set<CoverageReplacementExceptionApprovalRecord>()
             .Where(
@@ -178,7 +218,10 @@ internal sealed partial class CoverageExceptionAcknowledgements
     private async Task HandleAbortReceiptAsync(ApprovalContext row, CoverageExceptionReceiptV1 ack, CancellationToken ct)
     {
         if (row.ApprovalState != "Aborting")
+        {
             return;
+        }
+
         var approvalState = ack.Outcome == "Aborted" ? "Aborted" : "Refused";
         var reason = ack.Reason ?? "Aborted";
         await db.Set<CoverageReplacementExceptionApprovalRecord>()
@@ -215,7 +258,10 @@ internal sealed partial class CoverageExceptionAcknowledgements
         CancellationToken ct)
     {
         if (row.ApprovalState != "Consuming")
+        {
             return true;
+        }
+
         if (ack.Outcome == "Refused")
         {
             await MarkApprovalAndExceptionRefusedAsync(row, ack, "Refused", "Blocked", ack.Reason ?? "ConsumeRefused", ct);
@@ -232,7 +278,10 @@ internal sealed partial class CoverageExceptionAcknowledgements
                 && effectiveCourtesyStart < row.PaidCutoverAt)
         {
             if (await CreateLinkedCourtesyGrantAsync(row, effectiveCourtesyStart, now, ct) is not { } courtesy)
+            {
                 return false;
+            }
+
             (courtesyGrantId, courtesyTermId) = courtesy;
             courtesyStartsAt = effectiveCourtesyStart;
         }
@@ -241,15 +290,21 @@ internal sealed partial class CoverageExceptionAcknowledgements
         // Judged after the approval and its courtesy grant are written, so a refusal rolls them back with the receipt.
         var slot = await ReadSlotHandoffAsync(row, ct);
         if (!PaidSlotHandoffPolicy.Admits(slot, row.NormalRenewalAt))
+        {
             return false;
-        await RecordSlotHandoffAsync(row, ack, slot, courtesyGrantId, courtesyTermId, courtesyStartsAt, now, ct);
+        }
+
+        await RecordSlotHandoffAsync(row, ack, slot, (courtesyGrantId, courtesyTermId, courtesyStartsAt), now, ct);
         await db.CheckDeferredConstraintsAsync(ct);
         foreach (var shopId in new[]
         {
             row.OutgoingShopId,
             row.IncomingShopId
         }.Order())
+        {
             await publisher.PublishAsync(row.AccountId, shopId, ct);
+        }
+
         return true;
     }
 
@@ -293,21 +348,18 @@ internal sealed partial class CoverageExceptionAcknowledgements
         ApprovalContext row,
         CoverageExceptionReceiptV1 ack,
         PaidSlotHandoffFacts slot,
-        Guid? courtesyGrantId,
-        Guid? courtesyTermId,
-        DateTimeOffset? courtesyStartsAt,
+        (Guid? CourtesyGrantId, Guid? CourtesyTermId, DateTimeOffset? CourtesyStartsAt) courtesy,
         DateTimeOffset now,
         CancellationToken ct)
     {
+        var (courtesyGrantId, courtesyTermId, courtesyStartsAt) = courtesy;
         var handoffId = Guid.NewGuid();
         {
             var statementRow = CreatePaidSlotHandoffRecordForRecordSlotHandoff(
                     handoffId,
                     row,
                     slot,
-                    courtesyGrantId,
-                    courtesyTermId,
-                    courtesyStartsAt,
+                    (courtesyGrantId, courtesyTermId, courtesyStartsAt),
                     ack,
                     now);
             await using var statementWrite = await db.CreateStatementWriteAsync(ct);
@@ -326,14 +378,20 @@ internal sealed partial class CoverageExceptionAcknowledgements
         GrantShopSource incoming = new(row.IncomingShopId, row.IncomingShopName, row.IncomingAffiliationId);
         var coverage = await grants.ReadShopCoverageAsync(row.AccountId, [incoming], startsAt, row.PaidCutoverAt, row.ExceptionId, ct);
         if (ComplimentaryGrantShopPolicy.Check(coverage, 1) is not null)
+        {
             return null;
+        }
+
         await db.SetLocalConfigAsync(LicensingSessionSetting.GrantAdminId, row.AdminId.ToString("D"), ct);
         var currentVersion = await grants.ReadRevisionAsync(row.AccountId, ct);
         var grantId = Guid.NewGuid();
         var termId = Guid.NewGuid();
         var reasonText = $"Early replacement courtesy bridge ({row.ExceptionId:D}): {row.ApprovalReason}";
         if (reasonText.Length > ComplimentaryAccessPolicy.MaximumReasonLength)
+        {
             reasonText = reasonText[..ComplimentaryAccessPolicy.MaximumReasonLength];
+        }
+
         var facts = new ComplimentaryGrantFacts(
                 [row.IncomingShopId],
                 startsAt,

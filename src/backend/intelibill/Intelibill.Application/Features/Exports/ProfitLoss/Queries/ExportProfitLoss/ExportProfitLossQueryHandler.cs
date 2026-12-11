@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Sales.DTOs;
 using Intelibill.Application.Common.Licensing;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
@@ -18,6 +19,7 @@ public sealed class ExportProfitLossQueryHandler(
     IProfitLossExcelExportRenderer excelRenderer,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<ProfitLossExportResult>> Handle(
         ExportProfitLossQuery query,
@@ -54,16 +56,25 @@ public sealed class ExportProfitLossQueryHandler(
         }
 
         var report = await reportBuilder.BuildAsync(
-            query.ShopId,
-            shop.BusinessTimeZoneId,
-            from,
-            to,
+            (query.ShopId, shop.BusinessTimeZoneId),
+            (from, to),
             query.Type,
             query.Search,
             shop.InventoryCostBasisSince,
             cancellationToken);
 
-        var dataset = new ProfitLossExportDatasetDto(
+        var dataset = BuildDataset(query, shop, user, report);
+        return await excelRenderer.RenderAsync(dataset, cancellationToken);
+    }
+#pragma warning restore CA1062
+
+    private static ProfitLossExportDatasetDto BuildDataset(
+        ExportProfitLossQuery query,
+        Domain.Entities.Shop shop,
+        Domain.Entities.User user,
+        ProfitLossReportBuildResult report)
+    {
+        return new ProfitLossExportDatasetDto(
             new ProfitLossExportMetadataDto(
                 shop.Name,
                 shop.Address,
@@ -81,20 +92,24 @@ public sealed class ExportProfitLossQueryHandler(
                 report.Summary.AverageMarginPercent,
                 report.Summary.InvoiceCount,
                 report.Summary.ReturnCount,
-                report.Summary.AdjustmentCount, report.Summary.Economics, report.Summary.CancellationAmount, report.Summary.CancellationCount),
-            report.Items.Select(row => new ProfitLossExportRowDto(
-                row.ReferenceNumber,
-                row.OccurredAt,
-                row.RowType,
-                row.PartyName,
-                row.TotalCost,
-                row.WastageCost,
-                row.RevenueBeforeTax,
-                row.RevenueAfterTax,
-                row.ProfitBeforeTax,
-                row.ProfitAfterTax,
-                row.MarginPercent, row.Economics, row.IsReversal)).ToList());
-
-        return await excelRenderer.RenderAsync(dataset, cancellationToken);
+                report.Summary.AdjustmentCount,
+                report.Summary.Economics,
+                report.Summary.CancellationAmount,
+                report.Summary.CancellationCount),
+            report.Items.Select(ToExportRow).ToList());
     }
+
+    private static ProfitLossExportRowDto ToExportRow(ProfitLossReportItemDto row) =>
+        new ProfitLossExportRowDto(
+            row.ReferenceNumber,
+            row.OccurredAt,
+            row.RowType,
+            row.PartyName,
+            row.TotalCost,
+            row.WastageCost,
+            row.RevenueBeforeTax,
+            row.RevenueAfterTax,
+            row.ProfitBeforeTax,
+            row.ProfitAfterTax,
+            row.MarginPercent, row.Economics, row.IsReversal);
 }

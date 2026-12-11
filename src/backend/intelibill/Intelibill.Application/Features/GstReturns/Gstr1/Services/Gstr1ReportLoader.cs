@@ -98,15 +98,13 @@ public sealed class Gstr1ReportLoader(
             : await readStore.OpenSnapshotAsync(cancellationToken);
         return await AssembleFromSnapshotAsync(
             snapshot,
-            key,
-            frequency,
-            today,
-            minHsnDigits,
+            new ReportScope(key, frequency, today, minHsnDigits),
             period,
             formatLabel,
             cancellationToken);
     }
 
+#pragma warning disable CA1062 // An explicit null guard on key would change exception behavior.
     public async Task<ErrorOr<LoadedGstr1Report>> LoadInCurrentTransactionAsync(
         GstReturnPeriodKey key,
         CancellationToken cancellationToken)
@@ -125,25 +123,28 @@ public sealed class Gstr1ReportLoader(
         await using var snapshot = readStore.UseCurrentTransaction();
         return await AssembleFromSnapshotAsync(
             snapshot,
-            key,
-            frequency,
-            today,
-            minHsnDigits,
+            new ReportScope(key, frequency, today, minHsnDigits),
             period: null,
             formatLabel: "json",
             cancellationToken);
     }
+#pragma warning restore CA1062
+
+    private readonly record struct ReportScope(
+        GstReturnPeriodKey Key,
+        GstFilingFrequency Frequency,
+        DateOnly Today,
+        int MinHsnDigits);
 
     private async Task<ErrorOr<LoadedGstr1Report>> AssembleFromSnapshotAsync(
         IGstReturnReadSnapshot snapshot,
-        GstReturnPeriodKey key,
-        GstFilingFrequency frequency,
-        DateOnly today,
-        int minHsnDigits,
+        ReportScope reportScope,
         GstReturnPeriod? period,
         string formatLabel,
         CancellationToken cancellationToken)
     {
+        var (key, frequency, today, minHsnDigits) = reportScope;
+
         var coveredMonths = GstReturnPeriodRules
             .CoveredMonths(key.PeriodKind, key.PeriodStart)
             .Select(m => GstReturnMonth.Of(m).Value)

@@ -18,17 +18,24 @@ public sealed partial class ReviewedShopReopeningTests
             JsonSerializer.SerializeToUtf8Bytes(previous, EntitlementSnapshotsV1.Json)));
         var shop = previous.Shop! with
         {
-            Revision = proof.GetProperty("revision").GetInt64(), ReopenedRevision = proof.GetProperty("reopenedRevision").GetInt64(),
-            Basis = "Paid", ClosureRevision = proof.GetProperty("closureRevision").GetInt64(),
+            Revision = proof.GetProperty("revision").GetInt64(),
+            ReopenedRevision = proof.GetProperty("reopenedRevision").GetInt64(),
+            Basis = "Paid",
+            ClosureRevision = proof.GetProperty("closureRevision").GetInt64(),
         };
         var snapshot = previous with { Shop = shop };
         Assert.True(shop.IsValid());
         Assert.Equal(snapshot, JsonSerializer.Deserialize<EntitlementSnapshotV1>(
             JsonSerializer.SerializeToUtf8Bytes(snapshot, EntitlementSnapshotsV1.Json), EntitlementSnapshotsV1.Json));
         foreach (var invalid in proof.GetProperty("invalidCutoffs").EnumerateArray())
+        {
             Assert.False((shop with { ReopenedRevision = invalid.GetInt64() }).IsValid());
+        }
+
         foreach (var invalid in new[] { 0, 1, shop.ReopenedRevision!.Value, shop.Revision + 1 })
+        {
             Assert.False((shop with { ClosureRevision = invalid }).IsValid());
+        }
     }
 
     [Fact]

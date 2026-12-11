@@ -23,7 +23,9 @@ public sealed class ApplicationDbContextFactory : IDesignTimeDbContextFactory<Ap
         // Through the same factory the runtime uses, so `dotnet ef` and the
         // migration bundle authenticate exactly the way the application does —
         // including with Entra tokens, which no connection string can express.
+#pragma warning disable CA2000 // EF needs this data source throughout the returned context lifetime.
         var dataSource = NpgsqlDataSourceFactory.Create(databaseOptions);
+#pragma warning restore CA2000
 
         var optionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>();
         optionsBuilder

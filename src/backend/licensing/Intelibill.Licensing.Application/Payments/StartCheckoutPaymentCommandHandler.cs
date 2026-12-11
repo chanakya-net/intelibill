@@ -28,10 +28,16 @@ public sealed class StartCheckoutPaymentCommandHandler(
         var begun = await access.ExecuteAsync<(StoredPaymentAttempt Attempt, bool Created)>(proof,
             (_, token) => BeginAsync(proof, account, order, request, token), ct);
         if (begun.IsError)
+        {
             return begun.Errors;
+        }
+
         var (attempt, created) = begun.Value;
         if (created)
+        {
             await DispatchAsync(attempt, ct);
+        }
+
         var read = await store.InAttemptScopeAsync(account, attempt.AttemptId, false,
             token => status.ReadAsync(account, order, token), ct);
         return read.IsError ? read.Errors : new CheckoutPaymentStart(read.Value, created);
@@ -41,31 +47,56 @@ public sealed class StartCheckoutPaymentCommandHandler(
         Guid order, StartCheckoutPaymentV1 request, CancellationToken ct)
     {
         if (!request.IsValid())
+        {
             return Errors.Billing.CheckoutPaymentRequestInvalid;
+        }
+
         if (await orders.FindAsync(account, order, false, ct) is not { Quote: var quote })
+        {
             return Errors.Billing.CheckoutNotFound;
+        }
+
         if (!await orders.MayAccessQuoteAsync(quote, proof.ActorId, ct))
+        {
             return Errors.Billing.AccountAccessDenied;
+        }
+
         var hash = CheckoutPaymentsV1.StartHash(order, request);
         if (await store.FindAttemptAsync(account, request.OperationKey, true, ct) is { } prior)
+        {
             return prior.ActorId == proof.ActorId && prior.RequestHash == hash && prior.OrderId == order
                 ? (prior, false) : Errors.Billing.OperationPayloadMismatch;
+        }
+
         var refusal = await RefuseAsync(account, quote, request, ct);
         if (refusal is { } error)
+        {
             return error;
+        }
+
         var selected = await selection.SelectedAsync(true, ct);
         if (selected.Pin is not { } pin || gateways.ForPin(pin) is not { } gateway || gateway.Pin != pin)
+        {
             return Errors.Billing.PaymentUnavailable;
+        }
+
         if (quote.Increase is { } change && (change.RoutingRevision != selected.Revision ||
             change.PinHash != Subscriptions.CapacityChangeQuoteFactory.PinHash(pin)))
+        {
             return Errors.Billing.CheckoutSourceChanged;
+        }
         // An amount the provider cannot take is refused before an attempt row would make the quote unrecoverable.
         if (!gateway.SupportsAmount(quote.AmountPaise, quote.Currency))
+        {
             return Errors.Billing.PaymentUnsupported;
+        }
 
         var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
         if (now >= quote.ExpiresAt || !CheckoutRenewalPolicy.WindowOpen(quote, now))
+        {
             return Errors.Billing.CheckoutExpired;
+        }
+
         var attempt = new NewPaymentAttempt(Guid.NewGuid(), account, order, request.OperationKey, hash, proof.ReplayId,
             gateway.Pin, quote.AmountPaise, quote.Currency, quote.SnapshotHash, now, selected.Revision > 0 ? selected.Revision : null);
         await store.InsertAttemptAsync(attempt, ct);
@@ -79,18 +110,33 @@ public sealed class StartCheckoutPaymentCommandHandler(
         CancellationToken ct)
     {
         if (quote.Acceptance is null)
+        {
             return Errors.Billing.PaymentNotAccepted;
+        }
+
         if (quote.Revision != request.ExpectedRevision || quote.SnapshotHash != request.SnapshotHash)
+        {
             return Errors.Billing.CheckoutSourceChanged;
+        }
+
         if (await store.ManualVerifiedAtAsync(account, quote.OrderId, ct) is not null ||
             await store.FindOrderAttemptAsync(account, quote.OrderId, ct) is not null ||
             await store.HasOverlappingPaymentAsync(account, quote.OrderId, ct))
+        {
             return Errors.Billing.PaymentAlreadyStarted;
+        }
+
         if (!CheckoutPaymentStatusReader.Startable(quote))
+        {
             return Errors.Billing.PaymentUnsupported;
+        }
+
         var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
         if (!await CheckoutRenewalPolicy.SourceIsCurrentAsync(orders, quote, now, ct))
+        {
             return Errors.Billing.CheckoutSourceChanged;
+        }
+
         return null;
     }
 
@@ -110,12 +156,18 @@ public sealed class StartCheckoutPaymentCommandHandler(
             ReconcilePaymentOperation.Request(attempt), token), ct);
         if (session is not { Outcome: GatewayOutcome.Succeeded, Value: { } value } ||
             !ReconcilePaymentOperation.ValidSession(value))
+        {
             return;
+        }
+
         await store.InAttemptScopeAsync<Success>(attempt.AccountId, attempt.AttemptId, true, async token =>
         {
             var at = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             if (await store.RecordSessionAsync(attempt, value, at, token))
+            {
                 await store.AppendEventAsync(attempt, PaymentEventKinds.SessionRecorded, null, at, token);
+            }
+
             return Result.Success;
         }, ct);
     }

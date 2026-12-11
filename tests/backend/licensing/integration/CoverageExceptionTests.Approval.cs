@@ -5,7 +5,9 @@ using static Intelibill.Licensing.Integration.Tests.CapacityIncreaseQuoteTests;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class CoverageExceptionTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task ApprovalAndRecoveryAuthorizeBeforeReplayingOneIntent()
@@ -49,17 +51,7 @@ public sealed partial class CoverageExceptionTests
         Assert.Equal(HttpStatusCode.Conflict, staleRev.StatusCode);
         Assert.Equal(0L, await f.CountAsync("coverage_replacement_exception_approvals"));
 
-        // Concurrent same-key approves converge on exactly one approval row.
-        var opKey = Guid.NewGuid();
-        const string reason = "Verified lease transfer and explicit owner consents";
-        var results = await Task.WhenAll(
-            AdminApproveAsync(mgr1, p.Account, id, opKey, preview, reason),
-            AdminApproveAsync(mgr1, p.Account, id, opKey, preview, reason));
-        Assert.All(results, r => Assert.True(r.StatusCode is HttpStatusCode.Created or HttpStatusCode.OK, r.StatusCode.ToString()));
-        var bodies = await Task.WhenAll(results.Select(CatalogueAdminFixture.BodyAsync));
-        Assert.Equal(bodies[0].GetProperty("approvalId").GetGuid(), bodies[1].GetProperty("approvalId").GetGuid());
-        Assert.Equal(1L, await f.CountAsync("coverage_replacement_exception_approvals"));
-        var approvalId = bodies[0].GetProperty("approvalId").GetGuid();
+        var (opKey, reason, approvalId) = await ApproveConcurrentlyAsync(f, p, id, mgr1, preview);
 
         // Exact replay with same key succeeds even though exception is now Preparing; different payload returns 409.
         using var replay = await AdminApproveAsync(mgr1, p.Account, id, opKey, preview, reason);
@@ -83,12 +75,35 @@ public sealed partial class CoverageExceptionTests
         using var staleMfaRecover = await mgr1.SendAsync(HttpMethod.Get, AdminRecoverPath(p.Account, id, opKey));
         Assert.Equal(HttpStatusCode.Forbidden, staleMfaReplay.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, staleMfaRecover.StatusCode);
-        Assert.Equal("Coverage.ExceptionRecentMfaRequired", (await CatalogueAdminFixture.BodyAsync(staleMfaReplay)).GetProperty("code").GetString());
+        Assert.Equal(
+            "Coverage.ExceptionRecentMfaRequired",
+            (await CatalogueAdminFixture.BodyAsync(staleMfaReplay)).GetProperty("code").GetString());
 
         // Fresh MFA sign-in restores access to recover the original key.
         using var freshMgr1 = await catalogue.SignInOperatorAsync(seed1, mgr1Email);
         using var recoveredAgain = await freshMgr1.SendAsync(HttpMethod.Get, AdminRecoverPath(p.Account, id, opKey));
         Assert.Equal(HttpStatusCode.OK, recoveredAgain.StatusCode);
         Assert.Equal(approvalId, (await CatalogueAdminFixture.BodyAsync(recoveredAgain)).GetProperty("approvalId").GetGuid());
+    }
+
+    private static async Task<(Guid opKey, string reason, Guid approvalId)> ApproveConcurrentlyAsync(
+        SubscriptionRenewalFixture f,
+        SubscriptionRenewalFixture.Package p,
+        Guid id,
+        SessionRefreshCookieBrowser mgr1,
+        JsonElement preview)
+    {
+        // Concurrent same-key approves converge on exactly one approval row.
+        var opKey = Guid.NewGuid();
+        const string reason = "Verified lease transfer and explicit owner consents";
+        var results = await Task.WhenAll(
+            AdminApproveAsync(mgr1, p.Account, id, opKey, preview, reason),
+            AdminApproveAsync(mgr1, p.Account, id, opKey, preview, reason));
+        Assert.All(results, r => Assert.True(r.StatusCode is HttpStatusCode.Created or HttpStatusCode.OK, r.StatusCode.ToString()));
+        var bodies = await Task.WhenAll(results.Select(CatalogueAdminFixture.BodyAsync));
+        Assert.Equal(bodies[0].GetProperty("approvalId").GetGuid(), bodies[1].GetProperty("approvalId").GetGuid());
+        Assert.Equal(1L, await f.CountAsync("coverage_replacement_exception_approvals"));
+        var approvalId = bodies[0].GetProperty("approvalId").GetGuid();
+        return (opKey, reason, approvalId);
     }
 }

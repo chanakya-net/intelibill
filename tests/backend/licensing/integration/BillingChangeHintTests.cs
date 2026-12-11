@@ -72,7 +72,10 @@ public sealed class BillingChangeHintTests(LicensingPostgreSqlFixture database) 
     {
         var elapsed = Stopwatch.StartNew();
         while (!condition() && elapsed.Elapsed < TimeSpan.FromSeconds(30))
+        {
             await Task.Delay(100);
+        }
+
         Assert.True(condition(), because);
     }
 
@@ -91,7 +94,10 @@ public sealed class BillingChangeHintTests(LicensingPostgreSqlFixture database) 
     {
         var elapsed = Stopwatch.StartNew();
         while (!signals.Connected && elapsed.Elapsed < TimeSpan.FromSeconds(30))
+        {
             await Task.Delay(100);
+        }
+
         Assert.True(signals.Connected, "The merchant never connected to the Licensing billing change hints.");
     }
 

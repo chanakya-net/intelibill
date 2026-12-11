@@ -41,16 +41,18 @@ public sealed class Gstr2bMatchCase : BaseEntity
 
     public Gstr2bPeriodKey Key => new(ShopId, RecipientGstin, ReturnPeriod);
 
+#pragma warning disable CA1062 // An explicit null guard on key would change exception behavior.
     public static Gstr2bMatchCase Open(
         Gstr2bPeriodKey key,
         string matchKey,
         Gstr2bMatchOutcome outcome,
-        Guid? lineId,
-        Guid? billId,
+        (Guid? LineId, Guid? BillId) pair,
         string? supplierGstin,
-        Guid actor,
-        DateTimeOffset at) =>
-        new()
+        (Guid Actor, DateTimeOffset At) audit)
+    {
+        var (lineId, billId) = pair;
+        var (actor, at) = audit;
+        return new()
         {
             ShopId = key.ShopId,
             RecipientGstin = key.RecipientGstin,
@@ -66,9 +68,11 @@ public sealed class Gstr2bMatchCase : BaseEntity
             OpenedBy = actor,
             CreatedAt = at,
         };
+    }
+#pragma warning restore CA1062
 
     public ErrorOr<Success> LinkToBill(Guid lineId, Guid billId, string evidenceHash, string reason, Guid actor, DateTimeOffset at) =>
-        ConfirmPair(Gstr2bCaseAction.LinkToBill, lineId, billId, evidenceHash, reason, actor, at);
+        ConfirmPair(Gstr2bCaseAction.LinkToBill, (lineId, billId), evidenceHash, reason, actor, at);
 
     public ErrorOr<Success> RecordBookedBill(
         Guid lineId,
@@ -77,23 +81,27 @@ public sealed class Gstr2bMatchCase : BaseEntity
         string reason,
         Guid actor,
         DateTimeOffset at) =>
-        ConfirmPair(Gstr2bCaseAction.BookNewBill, lineId, billId, evidenceHash, reason, actor, at);
+        ConfirmPair(Gstr2bCaseAction.BookNewBill, (lineId, billId), evidenceHash, reason, actor, at);
 
     private ErrorOr<Success> ConfirmPair(
         Gstr2bCaseAction action,
-        Guid lineId,
-        Guid billId,
+        (Guid LineId, Guid BillId) pair,
         string evidenceHash,
         string reason,
         Guid actor,
         DateTimeOffset at)
     {
+        var (lineId, billId) = pair;
         var validation = ValidateOpenAction(reason);
         if (validation.IsError)
+        {
             return validation.Errors;
+        }
 
         if (lineId == Guid.Empty || billId == Guid.Empty || evidenceHash is not { Length: EvidenceHashLength })
+        {
             return Errors.Gstr2bCase.ActionNotAllowed;
+        }
 
         LinkedGstr2bLineId = lineId;
         LinkedSupplierBillId = billId;
@@ -106,10 +114,14 @@ public sealed class Gstr2bMatchCase : BaseEntity
     {
         var validation = ValidateOpenAction(text);
         if (validation.IsError)
+        {
             return validation.Errors;
+        }
 
         if (!Enum.IsDefined(reason))
+        {
             return Errors.Gstr2bCase.IneligibilityReasonRequired;
+        }
 
         IneligibilityReason = reason;
         Resolve(Gstr2bCaseAction.MarkIneligible, validation.Value, actor, at);
@@ -120,10 +132,14 @@ public sealed class Gstr2bMatchCase : BaseEntity
     {
         var validation = ValidateOpenAction(reason);
         if (validation.IsError)
+        {
             return validation.Errors;
+        }
 
         if (!next.IsValidGstPeriod || next <= ReturnPeriod)
+        {
             return Errors.Gstr2bCase.ActionNotAllowed;
+        }
 
         DeferredToPeriod = next;
         Resolve(Gstr2bCaseAction.Defer, validation.Value, actor, at);
@@ -134,10 +150,14 @@ public sealed class Gstr2bMatchCase : BaseEntity
     {
         var validation = ValidateOpenAction(reason);
         if (validation.IsError)
+        {
             return validation.Errors;
+        }
 
         if (SupplierFlagged || actor == Guid.Empty)
+        {
             return Errors.Gstr2bCase.ActionNotAllowed;
+        }
 
         SupplierFlagged = true;
         UpdatedAt = at;
@@ -155,10 +175,14 @@ public sealed class Gstr2bMatchCase : BaseEntity
     public ErrorOr<Success> AutoResolve(Gstr2bMatchOutcome now, Guid actor, DateTimeOffset at)
     {
         if (Status is not Gstr2bCaseStatus.Open)
+        {
             return Errors.Gstr2bCase.CaseAlreadyResolved;
+        }
 
         if (now is not Gstr2bMatchOutcome.Matched)
+        {
             return Errors.Gstr2bCase.ActionNotAllowed;
+        }
 
         CurrentOutcome = now;
         Resolve(Gstr2bCaseAction.AutoResolved, null, actor, at);
@@ -168,7 +192,9 @@ public sealed class Gstr2bMatchCase : BaseEntity
     public ErrorOr<Success> Reopen(Gstr2bMatchOutcome now, DateTimeOffset at)
     {
         if (Status is not Gstr2bCaseStatus.Resolved)
+        {
             return Errors.Gstr2bCase.ActionNotAllowed;
+        }
 
         var priorResolution = Resolution;
         Status = Gstr2bCaseStatus.Open;
@@ -213,14 +239,20 @@ public sealed class Gstr2bMatchCase : BaseEntity
     private ErrorOr<string> ValidateOpenAction(string reason)
     {
         if (Status is not Gstr2bCaseStatus.Open)
+        {
             return Errors.Gstr2bCase.CaseAlreadyResolved;
+        }
 
         if (!IsCurrent)
+        {
             return Errors.Gstr2bCase.ActionNotAllowed;
+        }
 
         var text = reason?.Trim();
         if (text is not { Length: > 0 and <= MaxReasonLength })
+        {
             return Errors.Gstr2bCase.ReasonRequired;
+        }
 
         return text;
     }

@@ -25,11 +25,18 @@ internal sealed class MinimalApiValueBinder : IModelBinder
         var text = ReadText(bindingContext.HttpContext.Request, bindingContext.BindingSource, key);
         var (optional, fallback) = Shapes.GetOrAdd(parameter, Shape);
         if (text is null && optional)
+        {
             bindingContext.Result = ModelBindingResult.Success(fallback);
+        }
         else if (text is not null && MinimalApiValueParser.TryParse(parameter.ParameterType, text, out var value))
+        {
             bindingContext.Result = ModelBindingResult.Success(value);
+        }
         else
+        {
             Refuse(bindingContext, key);
+        }
+
         return Task.CompletedTask;
     }
 
@@ -43,14 +50,20 @@ internal sealed class MinimalApiValueBinder : IModelBinder
     private static string? ReadText(HttpRequest request, BindingSource? source, string key)
     {
         if (source == BindingSource.Path)
+        {
             return request.RouteValues[key]?.ToString();
+        }
+
         return source == BindingSource.Query ? (string?)request.Query[key] : (string?)request.Headers[key];
     }
 
     private static (bool Optional, object? Default) Shape(ParameterInfo parameter)
     {
         if (parameter.HasDefaultValue)
+        {
             return (true, parameter.DefaultValue ?? DefaultOf(parameter.ParameterType));
+        }
+
         var nullability = new NullabilityInfoContext().Create(parameter);
         return (nullability.ReadState != NullabilityState.NotNull, null);
     }

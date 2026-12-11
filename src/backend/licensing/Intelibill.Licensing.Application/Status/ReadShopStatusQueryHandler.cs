@@ -17,12 +17,24 @@ public sealed class ReadShopStatusQueryHandler(ISubscriptionStatusStore store, I
         var (statusClock, sessionClock) = clocks;
         return store.InProviderTransactionAsync<ShopSubscriptionStatusV1>(async token =>
         {
-            if (account == Guid.Empty || shop == Guid.Empty) return Errors.Status.ShopNotFound;
+            if (account == Guid.Empty || shop == Guid.Empty)
+            {
+                return Errors.Status.ShopNotFound;
+            }
+
             var grant = await ProviderStatusAuthority.LockAndAuthorizeAsync(store, sessionClock, caller, token);
-            if (grant.IsError) return grant.Errors;
+            if (grant.IsError)
+            {
+                return grant.Errors;
+            }
+
             await store.UseAccountAsync(account, token);
             var coverage = await reader.ReadShopAsync(shop, token);
-            if (coverage is null || coverage.AccountId != account) return Errors.Status.ShopNotFound;
+            if (coverage is null || coverage.AccountId != account)
+            {
+                return Errors.Status.ShopNotFound;
+            }
+
             var sync = await synchronization.ReadAsync(account, [shop], token);
             return SubscriptionStatusProjection.Shop(shop, SubscriptionStatusProjection.EvaluationInstant(statusClock),
                 coverage, grant.Value, sync.GetValueOrDefault(shop));

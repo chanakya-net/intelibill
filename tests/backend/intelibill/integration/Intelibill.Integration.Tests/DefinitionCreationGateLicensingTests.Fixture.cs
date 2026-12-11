@@ -68,8 +68,18 @@ public sealed partial class DefinitionCreationGateLicensingTests(PostgreSqlTestF
         await RegisterAsync(client);
         using var created = await client.PostAsJsonAsync("/api/shops", new
         {
-            name = "DefinitionCreationGate merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
-            taxProfile = hasTaxProfile ? new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" } : null,
+            name = "DefinitionCreationGate merchant",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
+            taxProfile = hasTaxProfile ? new
+            {
+                stateCode = "29",
+                taxRegime = "Unregistered",
+                eInvoiceStatus = "BelowThreshold",
+                invoiceSeriesCode = "A"
+            } : null,
         }, Ct);
         var token = (await ReadSuccessAsync(created)).GetProperty("accessToken").GetString()!;
         client.DefaultRequestHeaders.Authorization = new("Bearer", token);
@@ -78,8 +88,13 @@ public sealed partial class DefinitionCreationGateLicensingTests(PostgreSqlTestF
 
     private static async Task RegisterAsync(HttpClient client)
     {
-        using var enroll = await client.EnrollAsync(new { email = $"definition-creation-gate-{Guid.NewGuid():N}@fixture.test",
-            password = "Pass123!Aa", firstName = "Test", lastName = "Owner" });
+        using var enroll = await client.EnrollAsync(new
+        {
+            email = $"definition-creation-gate-{Guid.NewGuid():N}@fixture.test",
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "Owner"
+        });
         client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString());
     }
 
@@ -90,6 +105,7 @@ public sealed partial class DefinitionCreationGateLicensingTests(PostgreSqlTestF
         var binding = new Binding(shop, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -98,6 +114,8 @@ public sealed partial class DefinitionCreationGateLicensingTests(PostgreSqlTestF
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {binding.Term}, {"DefinitionCreationGate merchant"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
+        }
+
         return binding;
     }
 
@@ -110,9 +128,11 @@ public sealed partial class DefinitionCreationGateLicensingTests(PostgreSqlTestF
             """, Ct));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task ApplyAsync(Binding binding, DateTimeOffset end, long revision = 1,
         string restriction = "Unrestricted", string state = "Active", DateTimeOffset? verified = null,
         ApplicationDbContext? connection = null, long? releasedRevision = null, string basis = "Paid")
+#pragma warning restore IB1004
     {
         await using var owned = connection is null ? Open(RestrictedRuntimeRole.ConnectionStringFor(Migrator)) : null;
         var db = connection ?? owned!;

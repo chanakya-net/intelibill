@@ -47,24 +47,42 @@ internal sealed partial class PaymentStore
     public async Task<ErrorOr<Success>> FulfilAsync(PaymentFulfilment f, CancellationToken ct)
     {
         if (f.Fresh is not null)
+        {
             await RecordFreshStartAsync(f, ct);
+        }
+
         await SavePaidTermAsync(f, ct);
         if (f.PlanSwitch is { } plan
                 && !await RecordSwitchCreditsAsync(f, plan.CreditPaise, ct))
+        {
             return Errors.Payment.FulfilmentEvidenceIncomplete;
+        }
+
         if (f.Fresh?.Kind == "TrialConversion"
                 && !await RecordTrialConversionsAsync(f, ct))
+        {
             return Errors.Payment.FulfilmentTrialChanged;
+        }
+
         var replacement = f.Replacement is { } change ? await ApplyReplacementAsync(f, change.ReplacementId, ct) : null;
         if (!await LinkShopsAsync(f, replacement, ct))
+        {
             return Errors.Payment.FulfilmentCoverageInvalid;
+        }
+
         if (f.Attempt is { } attempt)
+        {
             await AppendEventAsync(attempt, PaymentEventKinds.OrderFulfilled, null, f.At, ct);
+        }
+
         await db.CheckDeferredConstraintsAsync(ct);
         var evidence = await PaymentFulfilmentEvidenceReader.ReadAsync(db, f.AccountId, f.OrderId, ct);
         if (evidence is null
                 || !PaymentFulfilmentCompletenessPolicy.Complete(evidence))
+        {
             return Errors.Payment.FulfilmentEvidenceIncomplete;
+        }
+
         await PublishAsync(f, ct);
         return Result.Success;
     }
@@ -111,14 +129,14 @@ internal sealed partial class PaymentStore
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync(
                 $"""
-                            INSERT INTO public.subscription_term_facts (term_id, account_id, basis, billing_period, anchor_local, time_zone,
-                                period_ordinal, calendar_version, access_policy_version, member_allowance, price_paise, currency,
-                                plan_version_id, source_reference, development_fixture, recorded_at)
-                            VALUES ({term.TermId}, {f.AccountId}, 'Paid', {term.Period}, {anchor}::timestamp,
-                                {BillingCalendar.Zone}, {term.Ordinal}, {BillingCalendar.Version}, {GracePolicy.Version}, {f.MemberAllowance},
-                                {f.PlanSwitch?.NewPricePaise ?? f.AmountPaise}, {f.Currency}, {f.PlanVersionId}, {PaymentFulfilmentPolicy.Version},
-                                {f.DevelopmentFixture}, {f.At})
-                            """,
+                INSERT INTO public.subscription_term_facts (term_id, account_id, basis, billing_period, anchor_local, time_zone,
+                    period_ordinal, calendar_version, access_policy_version, member_allowance, price_paise, currency,
+                    plan_version_id, source_reference, development_fixture, recorded_at)
+                VALUES ({term.TermId}, {f.AccountId}, 'Paid', {term.Period}, {anchor}::timestamp,
+                    {BillingCalendar.Zone}, {term.Ordinal}, {BillingCalendar.Version}, {GracePolicy.Version}, {f.MemberAllowance},
+                    {f.PlanSwitch?.NewPricePaise ?? f.AmountPaise}, {f.Currency}, {f.PlanVersionId}, {PaymentFulfilmentPolicy.Version},
+                    {f.DevelopmentFixture}, {f.At})
+                """,
                 ct);
     }
 
@@ -152,11 +170,19 @@ internal sealed partial class PaymentStore
     private async Task PublishAsync(PaymentFulfilment f, CancellationToken ct)
     {
         if (f.Fresh is not null)
+        {
             await RefreshRestorationHeadAsync(f, ct);
+        }
+
         if (f.Replacement is { } change)
+        {
             await publisher.PublishAsync(f.AccountId, change.OutgoingShopId, ct, evaluatedAt: f.At);
+        }
+
         foreach (var shop in f.ShopIds.Order())
+        {
             await publisher.PublishAsync(f.AccountId, shop, ct, evaluatedAt: f.At);
+        }
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_fulfilment_deliveries (account_id, order_id, shop_id, shop_revision)

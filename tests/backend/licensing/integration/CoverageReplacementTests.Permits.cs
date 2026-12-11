@@ -13,14 +13,16 @@ public sealed partial class CoverageReplacementTests
     {
         var shop = p.Shops[2].ShopId;
         var affiliation = (Guid)(await f.ScalarAsync($"SELECT request_id FROM shop_affiliations WHERE shop_id='{shop}'"))!;
-        var accountRevision = (long)(await f.ScalarAsync($"SELECT max(account_revision) FROM entitlement_snapshots WHERE shop_id='{shop}'"))!;
+        var accountRevision = (long)(await f.ScalarAsync(
+            $"SELECT max(account_revision) FROM entitlement_snapshots WHERE shop_id='{shop}'"))!;
         var shopRevision = (long)(await f.ScalarAsync($"SELECT max(shop_revision) FROM entitlement_snapshots WHERE shop_id='{shop}'"))!;
         var window = new OfflineDevicePermitWindowV1(Guid.NewGuid(), start, end, OfflineDeviceObservationsV1.VerificationFreshness,
             accountRevision, shopRevision, start);
         var observation = new OfflineDeviceObservationV1(1, Guid.NewGuid(), p.Account, shop, affiliation,
             OfflineDeviceObservationsV1.DeviceRef(shop, "North till"), OfflineDeviceObservationsV1.PermitIssued, start, window);
         var delivery = f.Checkout.Delivery;
-        using var signed = await delivery.Transport.SignedAsync(JsonSerializer.SerializeToUtf8Bytes(observation, EntitlementSnapshotsV1.Json),
+        using var signed = await delivery.Transport.SignedAsync(
+            JsonSerializer.SerializeToUtf8Bytes(observation, EntitlementSnapshotsV1.Json),
             delivery.AuthClock, merchant: true, path: OfflineDeviceObservationsV1.Path);
         using var response = await delivery.LicensingApi.SendAsync(signed);
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -55,11 +57,17 @@ public sealed partial class CoverageReplacementTests
         await f.Checkout.Delivery.DrainAsync(false);
         var row = await p.Payer.Client.GetFromJsonAsync<JsonElement>(PathFor(p, term));
         Assert.Equal("Waiting", Assert.Single(row.GetProperty("replacements").EnumerateArray()).GetProperty("activation").GetString());
-        Assert.Equal(0L, await f.Checkout.Delivery.MerchantScalarAsync($"SELECT count(*) FROM coverage_replacement_activations WHERE replacement_id='{id}'"));
+        Assert.Equal(
+            0L,
+            await f.Checkout.Delivery.MerchantScalarAsync(
+                $"SELECT count(*) FROM coverage_replacement_activations WHERE replacement_id='{id}'"));
         f.At(end);
         await f.Checkout.Delivery.ScanAsync(true);
         await f.Checkout.Delivery.DrainAsync(true);
         await f.Checkout.Delivery.DrainAsync(false);
-        Assert.Equal(1L, await f.Checkout.Delivery.MerchantScalarAsync($"SELECT count(*) FROM coverage_replacement_activations WHERE replacement_id='{id}'"));
+        Assert.Equal(
+            1L,
+            await f.Checkout.Delivery.MerchantScalarAsync(
+                $"SELECT count(*) FROM coverage_replacement_activations WHERE replacement_id='{id}'"));
     }
 }

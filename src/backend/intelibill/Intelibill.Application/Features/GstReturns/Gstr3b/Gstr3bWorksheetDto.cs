@@ -42,8 +42,10 @@ public sealed record Gstr3bAdjustmentDto(
     Guid Id, string Row, string Basis, Gstr3bAmounts Amounts, string Reason, Guid CreatedBy,
     DateTimeOffset CreatedAt, Guid? ReversesAdjustmentId, Guid? RcmDocumentId = null, string? OffsetReference = null)
 {
+#pragma warning disable CA1062 // An explicit null guard on adjustment would change exception behavior.
     public static Gstr3bAdjustmentDto From(Gstr3bAdjustment adjustment) =>
         new(adjustment.Id, adjustment.Row.ToString(), adjustment.Basis.ToString(), adjustment.Amounts,
             adjustment.Reason, adjustment.CreatedBy, adjustment.CreatedAt, adjustment.ReversesAdjustmentId,
             adjustment.RcmDocumentId, adjustment.OffsetReference);
+#pragma warning restore CA1062
 }

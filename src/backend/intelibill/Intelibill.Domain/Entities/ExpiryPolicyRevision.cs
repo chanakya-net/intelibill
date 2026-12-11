@@ -18,21 +18,50 @@ public sealed class ExpiryPolicyRevision
     public string Reason { get; private set; } = string.Empty;
     public DateTimeOffset EffectiveAt { get; private set; }
     public bool PreFeatureBaseline { get; private set; }
-    public ExpiryPolicy? Policy => Mode.HasValue && ExpiryRequired.HasValue && SellThroughExpiryDate.HasValue && WarningDays.HasValue && OverrideAllowed.HasValue
-        ? new(CatalogVersion, Mode.Value, ExpiryRequired.Value, SellThroughExpiryDate.Value, WarningDays.Value, OverrideAllowed.Value) : null;
+    public ExpiryPolicy? Policy => Mode.HasValue
+        && ExpiryRequired.HasValue && SellThroughExpiryDate.HasValue && WarningDays.HasValue && OverrideAllowed.HasValue
+        ? new(
+            CatalogVersion,
+            Mode.Value,
+            ExpiryRequired.Value,
+            SellThroughExpiryDate.Value,
+            WarningDays.Value,
+            OverrideAllowed.Value) : null;
     private ExpiryPolicyRevision() { }
-    public static ExpiryPolicyRevision Create(Guid shopId, Guid? itemId, long version, ExpiryPolicy? policy, Guid actor, string reason, DateTimeOffset now)
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+    public static ExpiryPolicyRevision Create(
+        Guid shopId,
+        Guid? itemId,
+        long version,
+        ExpiryPolicy? policy,
+        Guid actor,
+        string reason,
+        DateTimeOffset now)
+#pragma warning restore IB1004
     {
         if (version <= 0 || (policy is null && itemId is null) || (policy is not null && !policy.IsValid()))
+        {
             throw new ArgumentException("A valid policy or item inheritance event is required.", nameof(policy));
+        }
+
         if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500)
+        {
             throw new ArgumentException("A reason of 1 to 500 characters is required.", nameof(reason));
+        }
+
         return new()
         {
-            ShopId = shopId, ItemId = itemId, CatalogVersion = version, Mode = policy?.Mode,
-            ExpiryRequired = policy?.ExpiryRequired, SellThroughExpiryDate = policy?.SellThroughExpiryDate,
-            WarningDays = policy?.WarningDays, OverrideAllowed = policy?.OverrideAllowed,
-            ActorUserId = actor, Reason = reason.Trim(), EffectiveAt = now,
+            ShopId = shopId,
+            ItemId = itemId,
+            CatalogVersion = version,
+            Mode = policy?.Mode,
+            ExpiryRequired = policy?.ExpiryRequired,
+            SellThroughExpiryDate = policy?.SellThroughExpiryDate,
+            WarningDays = policy?.WarningDays,
+            OverrideAllowed = policy?.OverrideAllowed,
+            ActorUserId = actor,
+            Reason = reason.Trim(),
+            EffectiveAt = now,
         };
     }
 }

@@ -19,6 +19,9 @@ public interface IMerchantBillingOwnershipTransfers
     Task<ErrorOr<BillingOwnershipProposalV1>> TransferPreviewAsync(MerchantBillingCaller caller, Guid transfer, CancellationToken ct);
     Task<ErrorOr<BillingOwnershipOutcomeV1>> AcceptTransferAsync(MerchantBillingCaller caller, Guid transfer,
         AcceptBillingOwnershipTransferV1 request, CancellationToken ct);
-    Task<ErrorOr<BillingOwnershipAcknowledgementV1>> RecoverTransferIssueAsync(MerchantBillingCaller caller, Guid key, CancellationToken ct);
+    Task<ErrorOr<BillingOwnershipAcknowledgementV1>> RecoverTransferIssueAsync(
+        MerchantBillingCaller caller,
+        Guid key,
+        CancellationToken ct);
     Task<ErrorOr<BillingOwnershipOutcomeV1>> RecoverTransferAcceptAsync(MerchantBillingCaller caller, Guid key, CancellationToken ct);
 }

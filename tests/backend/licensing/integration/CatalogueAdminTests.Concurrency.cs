@@ -61,7 +61,10 @@ public sealed partial class CatalogueAdminTests
         {
             await using (var lockRow = new NpgsqlCommand(
                              $"SELECT 1 FROM plan_versions WHERE plan_id = '{planId}' FOR UPDATE", gate, hold))
+            {
                 await lockRow.ExecuteNonQueryAsync();
+            }
+
             saves.Add(StatusAsync(first.SendAsync(HttpMethod.Put, $"{Plans}/{planId}/draft",
                 MultiShop(1, ("membersPerShop", 7), (DraftId, draftId)), proofs.Item1)));
             saves.Add(StatusAsync(second.SendAsync(HttpMethod.Put, $"{Plans}/{planId}/draft",
@@ -93,7 +96,11 @@ public sealed partial class CatalogueAdminTests
                   AND usename = 'licensing_runtime' AND wait_event_type = 'Lock'
                   AND (query LIKE '%plan_versions%FOR UPDATE%' OR wait_event = 'advisory')
                 """);
-            if ((long)waiting! >= expected) return;
+            if ((long)waiting! >= expected)
+            {
+                return;
+            }
+
             await Task.Delay(10);
         }
         Assert.Fail($"Expected {expected} saves waiting on the draft row or plan advisory lock.");

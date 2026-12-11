@@ -69,7 +69,10 @@ public sealed partial class RazorpayCheckoutTestsProviderContract
         var calls = run.Fake?.Calls.Count;
 
         foreach (var outcome in new[] { null, "Success" })
+        {
             Assert.NotEqual("Fulfilled", (await run.VerifyAsync(outcome, null)).GetProperty("fulfilment").GetString());
+        }
+
         Assert.Equal(calls, run.Fake?.Calls.Count);
         Assert.Equal(0L, await run.Fixture.CountAsync("verified_payments"));
         Assert.Equal(0L, await run.Fixture.CountAsync("payment_fulfilments"));
@@ -99,7 +102,11 @@ public sealed partial class RazorpayCheckoutTestsProviderContract
         var gateway = scope.ServiceProvider.GetRequiredService<IPaymentGatewayResolver>().ForPin(attempt.Pin)!;
         var request = new CheckoutRequest(attempt.AccountId, attempt.OrderId, attempt.AttemptId, attempt.AmountPaise, attempt.Currency);
         var observed = await gateway.VerifyCheckoutAsync(
-            new CheckoutVerification(attempt.ProviderOrderReference!, attempt.AmountPaise, attempt.Currency, request), CancellationToken.None);
+            new CheckoutVerification(
+                attempt.ProviderOrderReference!,
+                attempt.AmountPaise,
+                attempt.Currency,
+                request), CancellationToken.None);
         Assert.Equal(GatewayOutcome.Succeeded, observed.Outcome);
         Assert.Equal(ObservedPaymentState.Captured, observed.Value!.State);
         return new(services, attempt, observed.Value);

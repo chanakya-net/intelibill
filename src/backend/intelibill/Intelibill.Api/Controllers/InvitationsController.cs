@@ -26,6 +26,7 @@ public sealed class InvitationsController : AuthenticatedControllerBase
     {
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{invitationId:guid}/accept")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
@@ -35,7 +36,10 @@ public sealed class InvitationsController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<MembershipDto>>(
             new AcceptShopInvitationCommand(UserId!.Value, invitationId, request.Token)
@@ -46,7 +50,9 @@ public sealed class InvitationsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [AllowAnonymous]
     [HttpPost("{invitationId:guid}/onboarding/context")]
     [RateLimit(Limit = 10, PeriodInMinutes = 15, BackoffMinutes = 15, FailClosed = true)]
@@ -64,7 +70,9 @@ public sealed class InvitationsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [AllowAnonymous]
     [HttpPost("{invitationId:guid}/onboarding/complete")]
     [RateLimit(Limit = 10, PeriodInMinutes = 15, BackoffMinutes = 15, FailClosed = true)]
@@ -83,6 +91,7 @@ public sealed class InvitationsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     private void ApplyNoStoreHeaders()
     {

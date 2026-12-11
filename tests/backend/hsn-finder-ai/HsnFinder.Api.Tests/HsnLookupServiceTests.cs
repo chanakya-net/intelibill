@@ -14,6 +14,7 @@ namespace HsnFinder.Api.Tests;
 
 public sealed class HsnLookupServiceTests : IDisposable
 {
+    private static readonly string[] RiceCodes = ["10063020"];
     private const string RiceJson =
         """[{"hsn_number":"10063020","gst_rate":"5%"},{"hsn_number":"10063020","gst_rate":"0%"}]""";
 
@@ -24,7 +25,8 @@ public sealed class HsnLookupServiceTests : IDisposable
     [Fact]
     public async Task Lookup_JsonArrayReply_ReturnsThePairsMostLikelyFirst()
     {
-        var sut = CreateService(FakeChatClient.Returning(RiceJson));
+        using var chatClient = FakeChatClient.Returning(RiceJson);
+        var sut = CreateService(chatClient);
 
         var result = await sut.LookupAsync("Basmati rice");
 
@@ -39,7 +41,7 @@ public sealed class HsnLookupServiceTests : IDisposable
     [InlineData("asdfgh")]
     public async Task Lookup_EmptyArrayReply_ReturnsNoPairsAndCachesTheAnswer(string productName)
     {
-        var chatClient = FakeChatClient.Returning("[]");
+        using var chatClient = FakeChatClient.Returning("[]");
         var sut = CreateService(chatClient);
 
         var first = await sut.LookupAsync(productName);
@@ -62,7 +64,8 @@ public sealed class HsnLookupServiceTests : IDisposable
               {"hsn_number":"8517","gst_rate":"18%"}
             ]
             """;
-        var sut = CreateService(FakeChatClient.Returning(reply));
+        using var chatClient = FakeChatClient.Returning(reply);
+        var sut = CreateService(chatClient);
 
         var result = await sut.LookupAsync("mobile phone");
 
@@ -73,8 +76,8 @@ public sealed class HsnLookupServiceTests : IDisposable
     [Fact]
     public async Task Lookup_OldShapeEntryUnderTheUnversionedCacheKey_IsNotReadBack()
     {
-        _cache.Set("hsn:rice", new { Name = "Rice", Hsn = new[] { "10063020" } }, TimeSpan.FromDays(30));
-        var chatClient = FakeChatClient.Returning(RiceJson);
+        _cache.Set("hsn:rice", new { Name = "Rice", Hsn = RiceCodes }, TimeSpan.FromDays(30));
+        using var chatClient = FakeChatClient.Returning(RiceJson);
         var sut = CreateService(chatClient);
 
         var result = await sut.LookupAsync("Rice");
@@ -87,7 +90,7 @@ public sealed class HsnLookupServiceTests : IDisposable
     [Fact]
     public async Task Lookup_SecondCallSameProductDifferentCase_UsesCache()
     {
-        var chatClient = FakeChatClient.Returning(RiceJson);
+        using var chatClient = FakeChatClient.Returning(RiceJson);
         var sut = CreateService(chatClient);
 
         var first = await sut.LookupAsync("Rice");
@@ -101,7 +104,7 @@ public sealed class HsnLookupServiceTests : IDisposable
     [Fact]
     public async Task Lookup_SendsProductNameAndConfiguredOptions()
     {
-        var chatClient = FakeChatClient.Returning(RiceJson);
+        using var chatClient = FakeChatClient.Returning(RiceJson);
         var settings = CreateAiSettings();
         settings.WebSearch.Enabled = true;
         var sut = CreateService(chatClient, settings);
@@ -116,7 +119,7 @@ public sealed class HsnLookupServiceTests : IDisposable
     [Fact]
     public async Task Lookup_SendsInstructionsAsSystemMessageAndProductNameAsUserMessage()
     {
-        var chatClient = FakeChatClient.Returning(RiceJson);
+        using var chatClient = FakeChatClient.Returning(RiceJson);
         var sut = CreateService(chatClient);
 
         await sut.LookupAsync("  toor dal ");
@@ -135,7 +138,7 @@ public sealed class HsnLookupServiceTests : IDisposable
     public async Task Lookup_ProductNameWithBraces_IsSentVerbatim()
     {
         const string productName = """{0} "x" {{y}}""";
-        var chatClient = FakeChatClient.Returning(RiceJson);
+        using var chatClient = FakeChatClient.Returning(RiceJson);
         var sut = CreateService(chatClient);
 
         var result = await sut.LookupAsync(productName);
@@ -147,7 +150,7 @@ public sealed class HsnLookupServiceTests : IDisposable
     [Fact]
     public async Task Lookup_ResponsesApi_SendsInstructionsAsSystemItemAndProductNameAsUserItem()
     {
-        var handler = new StubResponsesHandler(RiceJson);
+        using var handler = new StubResponsesHandler(RiceJson);
         using var chatClient = handler.CreateResponsesChatClient();
         var sut = CreateService(chatClient);
 
@@ -172,7 +175,7 @@ public sealed class HsnLookupServiceTests : IDisposable
     [InlineData("")]
     public async Task Lookup_ReplyThatIsNotAJsonArray_ReturnsNoPairsWithoutCaching(string reply)
     {
-        var chatClient = FakeChatClient.Returning(reply);
+        using var chatClient = FakeChatClient.Returning(reply);
         var sut = CreateService(chatClient);
 
         var first = await sut.LookupAsync("Unknown thing");
@@ -189,7 +192,8 @@ public sealed class HsnLookupServiceTests : IDisposable
     {
         const string reply = "SECRET-MODEL-TEXT is not json";
         var logger = new RecordingLogger<HsnLookupService>();
-        var sut = CreateService(FakeChatClient.Returning(reply), logger: logger);
+        using var chatClient = FakeChatClient.Returning(reply);
+        var sut = CreateService(chatClient, logger: logger);
 
         await sut.LookupAsync("Unknown thing");
 
@@ -200,7 +204,7 @@ public sealed class HsnLookupServiceTests : IDisposable
     [Fact]
     public async Task Lookup_ProviderAlwaysThrows_RetriesThenReturnsUnavailable()
     {
-        var chatClient = new FakeChatClient((_, _, _) => throw new HttpRequestException("boom"));
+        using var chatClient = new FakeChatClient((_, _, _) => throw new HttpRequestException("boom"));
         var pipeline = new ResiliencePipelineBuilder()
             .AddRetry(new RetryStrategyOptions { MaxRetryAttempts = 2, Delay = TimeSpan.Zero })
             .Build();
@@ -224,7 +228,7 @@ public sealed class HsnLookupServiceTests : IDisposable
     {
         using var cts = new CancellationTokenSource();
         var calls = 0;
-        var chatClient = new FakeChatClient(async (_, _, _) =>
+        using var chatClient = new FakeChatClient(async (_, _, _) =>
         {
             if (Interlocked.Increment(ref calls) == 1)
             {
@@ -251,7 +255,7 @@ public sealed class HsnLookupServiceTests : IDisposable
     [Fact]
     public async Task Lookup_ChatCompletionsApi_WithoutWebSearch_SendsNoToolsOrResponsesFields()
     {
-        var handler = new StubResponsesHandler(RiceJson);
+        using var handler = new StubResponsesHandler(RiceJson);
         using var chatClient = handler.CreateChatCompletionsChatClient();
         var settings = CreateAiSettings();
         settings.Api = AiApi.ChatCompletions;
@@ -272,7 +276,7 @@ public sealed class HsnLookupServiceTests : IDisposable
     [Fact]
     public async Task Lookup_ChatCompletionsApi_WithWebSearch_SendsWebSearchOptionsOnly()
     {
-        var handler = new StubResponsesHandler(RiceJson);
+        using var handler = new StubResponsesHandler(RiceJson);
         using var chatClient = handler.CreateChatCompletionsChatClient();
         var settings = CreateAiSettings();
         settings.Api = AiApi.ChatCompletions;

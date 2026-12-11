@@ -77,7 +77,11 @@ public sealed partial class OwnershipTransferTests
 
         Assert.Equal(before, await LicensingPostgreSqlFixture.ReadScalarAsync(bootstrap, coverage));
         Assert.Equal(original, await LicensingPostgreSqlFixture.ReadScalarAsync(bootstrap, evidenceQuery));
-        Assert.Equal(1L, await CountAsync(host, $"SELECT count(*) FROM billing_account_members WHERE role = 1 AND merchant_user_id = '{first.Actor:D}' AND revision = 3"));
+        Assert.Equal(
+            1L,
+            await CountAsync(
+                host,
+                $"SELECT count(*) FROM billing_account_members WHERE role = 1 AND merchant_user_id = '{first.Actor:D}' AND revision = 3"));
         Assert.Equal(2L, await CountAsync(host, "SELECT count(*) FROM billing_ownership_acceptances"));
     }
 

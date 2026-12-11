@@ -87,9 +87,8 @@ public class CreditNoteTests
 
         Assert.False(redeemResult.IsError);
         Assert.Equal(700m, creditNote.AvailableBalance);
-        Assert.Single(creditNote.Redemptions);
+        var redemption = Assert.Single(creditNote.Redemptions);
 
-        var redemption = creditNote.Redemptions[0];
         Assert.Equal(300m, redemption.Amount);
         Assert.Equal(shopId, redemption.ShopId);
         Assert.Equal(redemptionSaleId, redemption.SaleId);

@@ -159,7 +159,9 @@ public class GenerateItemBarcodeCommandHandlerTests
 
         var result = await Record.ExceptionAsync(() => handler.HandleAsync(command, cts.Token));
 
+#pragma warning disable xUnit2032 // Keep the original assertion and its failure diagnostics.
         Assert.IsAssignableFrom<OperationCanceledException>(result);
+#pragma warning restore xUnit2032
     }
 
     private static GenerateItemBarcodeCommand CreateCommand(Guid actorId, Guid activeShopId) =>

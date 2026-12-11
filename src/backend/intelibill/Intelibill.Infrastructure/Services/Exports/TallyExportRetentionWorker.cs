@@ -30,7 +30,9 @@ internal sealed partial class TallyExportRetentionWorker(
             {
                 break;
             }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception exception)
+#pragma warning restore CA1031
             {
                 LogCleanupFailure(logger, exception.GetType().Name);
             }

@@ -28,11 +28,15 @@ public sealed class OfflineSaleIssuingContextReader(
     {
         var shop = await shopRepository.GetByIdAsync(request.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var businessDay = businessClock.GetBusinessDay(request.Sale.SoldAt, shop.BusinessTimeZoneId);
         if (request.Lease?.SellerProfile is not null || shop.TaxRegime != TaxRegime.Regular)
+        {
             return new OfflineSaleIssuingContext(shop, businessDay, TurnoverBand: null);
+        }
 
         var filingProfile = await filingProfileReader.InForceOnAsync(shop.Id, businessDay.Date, cancellationToken);
         return new OfflineSaleIssuingContext(shop, businessDay, filingProfile?.TurnoverBand);

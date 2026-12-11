@@ -4,6 +4,7 @@ namespace Intelibill.Application.Features.Sales.DTOs;
 
 public sealed record SaleItemDto
 {
+#pragma warning disable IB1004 // Keep constructor binding and parameter order intact.
     public SaleItemDto(
         Guid saleItemId,
         SaleLineType lineType,
@@ -20,6 +21,7 @@ public sealed record SaleItemDto
         decimal returnedQuantity = 0m,
         decimal? returnableQuantity = null,
         string returnStatus = "NotReturned")
+#pragma warning restore IB1004
     {
         SaleItemId = saleItemId;
         LineType = lineType;

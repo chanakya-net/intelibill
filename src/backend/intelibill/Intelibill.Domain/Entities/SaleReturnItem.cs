@@ -38,11 +38,20 @@ public sealed class SaleReturnItem : BaseEntity, IQuarantineSource
     public void FreezeDisposition(BatchDispositionChange? root)
     {
         if (QuarantineChangeId.HasValue || QuarantinedQuantity != 0 || DispositionReasonCode is not null)
+        {
             throw new InvalidOperationException("The original disposition is already recorded.");
+        }
+
         if (root is null)
+        {
             return;
+        }
+
         if (!root.IsRootOf(this, Quantity))
+        {
             throw new InvalidOperationException("Held goods must name their own exact quarantine root.");
+        }
+
         QuarantineChangeId = root.Id;
         QuarantinedQuantity = root.Quantity;
         DispositionReasonCode = root.ReasonCode;
@@ -58,6 +67,7 @@ public sealed class SaleReturnItem : BaseEntity, IQuarantineSource
         AdjustmentNonTaxAmount = line.NonTaxAmount;
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static ErrorOr<SaleReturnItem> Create(
         Guid shopId,
         Guid saleId,
@@ -73,6 +83,7 @@ public sealed class SaleReturnItem : BaseEntity, IQuarantineSource
         decimal taxableAmount,
         decimal taxAmount,
         string? notes)
+#pragma warning restore IB1004
     {
         if (quantity <= 0)
         {
@@ -84,7 +95,8 @@ public sealed class SaleReturnItem : BaseEntity, IQuarantineSource
             return Error.Validation("SaleReturnItem.TaxRateOutOfRange", "Tax rate must be between 0 and 100.");
         }
 
-        if (originalCostPrice < 0 || originalSalesPrice < 0 || maxRefundAmount < 0 || approvedRefundAmount < 0 || taxableAmount < 0 || taxAmount < 0)
+        if (originalCostPrice < 0
+            || originalSalesPrice < 0 || maxRefundAmount < 0 || approvedRefundAmount < 0 || taxableAmount < 0 || taxAmount < 0)
         {
             return Error.Validation("SaleReturnItem.AmountNegative", "Return line amounts cannot be negative.");
         }

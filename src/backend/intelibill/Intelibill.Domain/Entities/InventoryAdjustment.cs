@@ -39,6 +39,7 @@ public sealed class InventoryAdjustment : BaseEntity
     public void LinkDisposition(Guid changeId) => DispositionChangeId = changeId;
     private InventoryAdjustment() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<InventoryAdjustment> Create(
         Guid shopId,
         Guid itemId,
@@ -57,18 +58,19 @@ public sealed class InventoryAdjustment : BaseEntity
         Guid performedBy,
         string? notes,
         Guid createdBy)
+#pragma warning restore IB1004
     {
         var validation = ValidateAdjustment(
             adjustmentNumber,
             direction,
             reason,
-            quantity,
+            (quantity,
             unitCost,
-            costImpact,
-            batchQuantityBefore,
+            costImpact),
+            (batchQuantityBefore,
             batchQuantityAfter,
             inventoryQuantityBefore,
-            inventoryQuantityAfter,
+            inventoryQuantityAfter),
             notes);
         if (validation.IsError)
         {
@@ -114,7 +116,11 @@ public sealed class InventoryAdjustment : BaseEntity
 
     public ErrorOr<Success> Void(DateTimeOffset voidedAt, Guid voidedBy, string reason, Guid reversalStockTransactionId)
     {
-        if (DispositionChangeId.HasValue) return Error.Conflict("Expiry.DisposalCannotBeVoided", "Disposed quarantine cannot be resurrected.");
+        if (DispositionChangeId.HasValue)
+        {
+            return Error.Conflict("Expiry.DisposalCannotBeVoided", "Disposed quarantine cannot be resurrected.");
+        }
+
         if (IsVoided)
         {
             return Error.Validation("InventoryAdjustment.AlreadyVoided", "Inventory adjustment is already voided.");
@@ -164,15 +170,16 @@ public sealed class InventoryAdjustment : BaseEntity
         string adjustmentNumber,
         InventoryAdjustmentDirection direction,
         InventoryAdjustmentReason reason,
-        decimal quantity,
-        decimal unitCost,
-        decimal costImpact,
-        decimal batchQuantityBefore,
-        decimal batchQuantityAfter,
-        decimal inventoryQuantityBefore,
-        decimal inventoryQuantityAfter,
+        (decimal Quantity, decimal UnitCost, decimal CostImpact) movement,
+        (
+            decimal BatchQuantityBefore,
+            decimal BatchQuantityAfter,
+            decimal InventoryQuantityBefore,
+            decimal InventoryQuantityAfter) balances,
         string? notes)
     {
+        var (quantity, unitCost, costImpact) = movement;
+        var (batchQuantityBefore, batchQuantityAfter, inventoryQuantityBefore, inventoryQuantityAfter) = balances;
         if (string.IsNullOrWhiteSpace(adjustmentNumber))
         {
             return Error.Validation("InventoryAdjustment.AdjustmentNumberRequired", "Adjustment number is required.");
@@ -186,7 +193,9 @@ public sealed class InventoryAdjustment : BaseEntity
         // Stock is held to three places (kg, litres); costs stay at two.
         if (HasMoreThanThreeDecimalPlaces(quantity))
         {
-            return Error.Validation("InventoryAdjustment.QuantityScaleInvalid", "Adjustment quantity cannot have more than three decimal places.");
+            return Error.Validation(
+                "InventoryAdjustment.QuantityScaleInvalid",
+                "Adjustment quantity cannot have more than three decimal places.");
         }
 
         if (unitCost < 0)
@@ -218,13 +227,17 @@ public sealed class InventoryAdjustment : BaseEntity
         if (direction == InventoryAdjustmentDirection.Decrease
             && (batchQuantityBefore - quantity != batchQuantityAfter || inventoryQuantityBefore - quantity != inventoryQuantityAfter))
         {
-            return Error.Validation("InventoryAdjustment.QuantitySnapshotMismatch", "Decrease adjustment snapshots must subtract the adjustment quantity.");
+            return Error.Validation(
+                "InventoryAdjustment.QuantitySnapshotMismatch",
+                "Decrease adjustment snapshots must subtract the adjustment quantity.");
         }
 
         if (direction == InventoryAdjustmentDirection.Increase
             && (batchQuantityBefore + quantity != batchQuantityAfter || inventoryQuantityBefore + quantity != inventoryQuantityAfter))
         {
-            return Error.Validation("InventoryAdjustment.QuantitySnapshotMismatch", "Increase adjustment snapshots must add the adjustment quantity.");
+            return Error.Validation(
+                "InventoryAdjustment.QuantitySnapshotMismatch",
+                "Increase adjustment snapshots must add the adjustment quantity.");
         }
 
         return Result.Success;

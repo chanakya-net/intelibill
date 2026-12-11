@@ -34,7 +34,7 @@ public sealed partial class SignedWireBytesTests(LicensingPostgreSqlFixture data
     private const string SourceKeyId = "fixture-snapshot";
     private const string MerchantKeyId = "fixture-merchant";
     private const string FixedBody = """{"schemaVersion":1}""";
-    private static readonly HashSet<string> TransportHeaders = new(StringComparer.OrdinalIgnoreCase) { "Date", "Server" };
+    private static readonly HashSet<string> TransportHeaders = [with(StringComparer.OrdinalIgnoreCase), "Date", "Server"];
 
     // Literal paths: these are the bytes on the wire, so a renamed constant must not move them.
     private static readonly string[] MerchantReceivers =
@@ -106,16 +106,24 @@ public sealed partial class SignedWireBytesTests(LicensingPostgreSqlFixture data
         using var signing = await BillingDelegationFixture.CreateAsync(database);
         var settings = signing.LicensingSettings();
         foreach (var (key, value) in Settings(source, merchantKey, licensing: true))
+        {
             settings[key] = value;
+        }
+
         await using var licensing = signing.LicensingApi(settings: settings);
         using var client = licensing.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         foreach (var path in LicensingEventReceivers)
+        {
             await MatchSignedAsync(client, path, SignedServiceAssertion.MerchantEvents, merchantKey, signing.Clock);
+        }
+
         await MatchSignedAsync(client, "/internal/licensing/v1/shop-registrations", SignedServiceAssertion.ShopRegistrations,
             merchantKey, signing.Clock);
         foreach (var path in LicensingDelegatedReceivers)
+        {
             await MatchAsync(goldens.Licensing, client, path, "unsigned", token: null);
+        }
     }
 
     private async Task MatchSignedAsync(HttpClient client, string path, ServiceAssertionPurpose purpose, RSA key,
@@ -136,7 +144,10 @@ public sealed partial class SignedWireBytesTests(LicensingPostgreSqlFixture data
         };
         request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse("application/json");
         if (token is not null)
+        {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
         using var response = await client.SendAsync(request);
         var answer = await response.Content.ReadAsByteArrayAsync();
         // A problem body carries the request's trace ID; it is the only part of an answer that changes per call.
@@ -186,7 +197,9 @@ public sealed partial class SignedWireBytesTests(LicensingPostgreSqlFixture data
         foreach (var name in new[] { "jti", "iat", "nbf", "exp" })
         {
             if (claims.ContainsKey(name))
+            {
                 claims[name] = "{" + name + "}";
+            }
         }
 
         return new JsonObject { ["header"] = header, ["claims"] = claims };

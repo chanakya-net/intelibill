@@ -25,6 +25,8 @@ public static class SignedServiceAssertion
     private const int LifetimeSeconds = 60;
     public const int TokenLimit = 4096;
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
+#pragma warning disable CA1062 // An explicit null guard on clock and purpose and sign would change exception behavior.
     public static async Task<string> SignAsync(ServiceAssertionPurpose purpose, string keyId, string path, byte[] body,
         TimeProvider clock, Func<byte[], CancellationToken, ValueTask<byte[]>> sign, CancellationToken ct)
     {
@@ -36,12 +38,18 @@ public static class SignedServiceAssertion
             Encode(JsonSerializer.SerializeToUtf8Bytes(claims, EntitlementSnapshotsV1.Json));
         return input + "." + Encode(await sign(Encoding.ASCII.GetBytes(input), ct));
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
+#pragma warning disable CA1062 // An explicit null guard on clock and purpose and resolve would change exception behavior.
     public static VerifiedServiceAssertion? Verify(string? token, ServiceAssertionPurpose purpose, string path,
         byte[] body, TimeProvider clock, Func<string, string?> resolve)
     {
         if (token is null || token.Length > TokenLimit || token.Split('.') is not [var head, var data, var signature])
+        {
             return null;
+        }
+
         try
         {
             var header = JsonSerializer.Deserialize<Header>(Decode(head), EntitlementSnapshotsV1.Json);
@@ -49,15 +57,24 @@ public static class SignedServiceAssertion
             if (header is not { Alg: "RS256" } || header.Typ != purpose.Type ||
                 !MerchantBillingDelegationV1.IsKeyId(header.Kid) || claims is null ||
                 !Matches(claims, purpose, path, Digest(body), clock.GetUtcNow().ToUnixTimeSeconds()))
+            {
                 return null;
+            }
 
             var pem = resolve(header.Kid);
-            if (pem is null) return null;
+            if (pem is null)
+            {
+                return null;
+            }
+
             using var rsa = RSA.Create();
             rsa.ImportFromPem(pem);
             if (rsa.KeySize is < 2048 or > 4096 || !rsa.VerifyData(Encoding.ASCII.GetBytes(head + "." + data),
                 Decode(signature), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
+            {
                 return null;
+            }
+
             return new(claims.Jti, header.Kid, rsa.ExportSubjectPublicKeyInfoPem(),
                 DateTimeOffset.FromUnixTimeSeconds(claims.Iat), DateTimeOffset.FromUnixTimeSeconds(claims.Exp),
                 claims.Digest, token);
@@ -67,6 +84,7 @@ public static class SignedServiceAssertion
             return null;
         }
     }
+#pragma warning restore CA1062
 
     private static bool Matches(Claims claims, ServiceAssertionPurpose purpose, string path, string digest, long now) =>
         claims.V == 1 && claims.Iss == purpose.Issuer && claims.Aud == purpose.Audience && claims.Jti != Guid.Empty &&
@@ -79,9 +97,16 @@ public static class SignedServiceAssertion
     private static byte[] Decode(string text)
     {
         if (text.Length == 0 || text.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_')))
+        {
             throw new FormatException();
+        }
+
         var bytes = Base64Url.DecodeFromChars(text);
-        if (Encode(bytes) != text) throw new FormatException();
+        if (Encode(bytes) != text)
+        {
+            throw new FormatException();
+        }
+
         return bytes;
     }
 

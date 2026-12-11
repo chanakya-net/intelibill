@@ -9,8 +9,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class BillingDelegationTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task DelegationPayload_ContainsOnlyApprovedFacts()
+#pragma warning restore CA1506
     {
         await using var fixture = await BillingDelegationFixture.CreateAsync(database);
         await database.PrepareMerchantAsync(fixture.Slot!);
@@ -70,11 +72,13 @@ public sealed partial class BillingDelegationTests
         var status = HttpStatusCode.Redirect;
         var content = "{";
         var logs = new AdminInvitationTests.CapturedLogs();
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var transport = new LocalTransport(_ => new HttpResponseMessage(status)
         {
             Content = new StringContent(content, System.Text.Encoding.UTF8, "application/json"),
             Headers = { Location = new Uri("https://never-contact.test/") },
         });
+#pragma warning restore CA2000
         await using var merchant = fixture.MerchantApi(handler: () => transport,
             configure: services => services.AddSingleton<ILogEventSink>(logs));
         using var client = merchant.CreateClient();

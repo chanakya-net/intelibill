@@ -51,9 +51,14 @@ public sealed class SubscriptionRenewalBrowserTests(LicensingPostgreSqlFixture d
 
     private async Task RunAsync(Run run, string origin, string phase, CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration, "--grep", "@" + phase })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(run.Frontend, "node_modules");
         start.Environment["SUBSCRIPTION_RENEWAL_MERCHANT_WEB"] = origin;
         start.Environment["SUBSCRIPTION_RENEWAL_OWNER"] = run.Owner;
@@ -61,7 +66,8 @@ public sealed class SubscriptionRenewalBrowserTests(LicensingPostgreSqlFixture d
         start.Environment["SUBSCRIPTION_RENEWAL_EVIDENCE_DIR"] = run.Evidence;
         start.Environment["SUBSCRIPTION_RENEWAL_ACCOUNT"] = run.Account.ToString("D");
         start.Environment["SUBSCRIPTION_RENEWAL_TERM"] = run.Term.ToString("D");
-        start.Environment["SUBSCRIPTION_RENEWAL_TOTAL"] = "₹" + (run.AmountPaise / 100m).ToString("N2", CultureInfo.GetCultureInfo("en-IN"));
+        start.Environment[
+            "SUBSCRIPTION_RENEWAL_TOTAL"] = "₹" + (run.AmountPaise / 100m).ToString("N2", CultureInfo.GetCultureInfo("en-IN"));
         await using var browser = new OwnedProcess(start);
         var stdout = browser.Process.StandardOutput.ReadToEndAsync(ct);
         var stderr = browser.Process.StandardError.ReadToEndAsync(ct);
@@ -69,7 +75,11 @@ public sealed class SubscriptionRenewalBrowserTests(LicensingPostgreSqlFixture d
         var report = await stdout;
         output.WriteLine(report);
         var raw = Path.Combine(run.Evidence, "playwright");
-        if (Directory.Exists(raw)) Directory.Delete(raw, recursive: true);
+        if (Directory.Exists(raw))
+        {
+            Directory.Delete(raw, recursive: true);
+        }
+
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, phase + "-playwright.log"), report, ct);
         Assert.True(browser.Process.ExitCode == 0 && report.Contains("1 passed", StringComparison.Ordinal)
             && !report.Contains("skipped", StringComparison.OrdinalIgnoreCase), report + await stderr);
@@ -90,8 +100,11 @@ public sealed class SubscriptionRenewalBrowserTests(LicensingPostgreSqlFixture d
             $"SELECT term_id FROM payment_fulfilments WHERE predecessor_term_id = '{run.Term:D}'"))!;
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "build-and-postgres.json"), JsonSerializer.Serialize(new
         {
-            sha, buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
-            renewalOrder = order, predecessorTerm = run.Term, successorTerm = successor,
+            sha,
+            buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
+            renewalOrder = order,
+            predecessorTerm = run.Term,
+            successorTerm = successor,
             predecessor = await SubscriptionRenewalTests.TermRowAsync(fixture, run.Term),
             successor = await SubscriptionRenewalTests.TermRowAsync(fixture, successor),
             provenance = await fixture.ScalarAsync($"""
@@ -104,8 +117,11 @@ public sealed class SubscriptionRenewalBrowserTests(LicensingPostgreSqlFixture d
             paidShopLinks = await fixture.CountAsync("payment_fulfilment_shops"),
             pendingSnapshotsAfterFulfilment = pendingSnapshots,
             appliedOutbox = await fixture.CountAsync("entitlement_outbox", "status = 'Applied'"),
-            command = "bun x playwright test --config " + Configuration, phases = Phases,
-            passed = Phases.Length, skipped = 0, boundary = "Development simulator only; no real payment provider was contacted.",
+            command = "bun x playwright test --config " + Configuration,
+            phases = Phases,
+            passed = Phases.Length,
+            skipped = 0,
+            boundary = "Development simulator only; no real payment provider was contacted.",
         }), ct);
     }
 
@@ -120,6 +136,8 @@ internal sealed class SubscriptionRenewalBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("SUBSCRIPTION_RENEWAL_RUN_BROWSER") != "1")
+        {
             Skip = "Set SUBSCRIPTION_RENEWAL_RUN_BROWSER=1 after building the shipping merchant application.";
+        }
     }
 }

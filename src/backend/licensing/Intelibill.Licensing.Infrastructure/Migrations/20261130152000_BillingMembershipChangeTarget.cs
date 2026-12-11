@@ -8,6 +8,7 @@ namespace Intelibill.Licensing.Infrastructure.Migrations;
 [Migration("20261130152000_BillingMembershipChangeTarget")]
 public sealed class BillingMembershipChangeTarget : Migration
 {
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         CREATE FUNCTION public.billing_removed_member_actor(operation uuid) RETURNS uuid
         LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
@@ -20,7 +21,10 @@ public sealed class BillingMembershipChangeTarget : Migration
                 AND has_table_privilege(session_user,'public.billing_member_removals','SELECT')
         $$;
         """);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Down(MigrationBuilder migrationBuilder) =>
         migrationBuilder.Sql("DROP FUNCTION public.billing_removed_member_actor(uuid);");
+#pragma warning restore CA1062
 }

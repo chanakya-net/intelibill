@@ -20,8 +20,11 @@ public sealed partial class SubscriptionRenewalTests
         var imported = await AccessStatusFixture.SeedTermAsync(fixture.Hosts, account, new(importedStart, importedEnd,
             AnchorLocal: "2027-01-31 10:00:00", Grouped: true, Capacity: 3));
         foreach (var shop in new[] { payer, second })
+        {
             await AccessStatusFixture.AffiliateAsync(fixture.Hosts, account, payer.UserId, shop.ShopId, shop.UserId,
                 imported, importedStart, importedEnd);
+        }
+
         var plan = await CheckoutQuoteTests.PublishPlanAsync(fixture.Checkout.Trial);
         var package = new Package(payer, account, [payer, second], plan);
 
@@ -39,7 +42,9 @@ public sealed partial class SubscriptionRenewalTests
         var successor = paid.GetProperty("termId").GetGuid();
         using var stale = await payer.Client.PostAsJsonAsync(originalPath, ScheduledCancellationTests.Accept(stalePreview, Guid.NewGuid()));
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
-        Assert.Equal("Billing.CancellationConflict", (await stale.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+        Assert.Equal(
+            "Billing.CancellationConflict",
+            (await stale.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
         Assert.Equal(original.GetRawText(), (await PostCancellationAsync(package, originalPath, oldSchedule)).GetRawText());
         Assert.Equal(withdrawn.GetRawText(), (await PostCancellationAsync(package, originalWithdrawalPath, oldWithdrawal)).GetRawText());
 

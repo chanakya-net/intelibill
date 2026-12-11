@@ -22,8 +22,10 @@ internal sealed partial class RazorpayGateway(HttpClient http, RazorpayConfigura
     public IReadOnlyDictionary<string, string> LauncherParameters(string providerOrderReference, long amountPaise, string currency) =>
         new Dictionary<string, string>
         {
-            ["keyId"] = config.KeyId, ["orderId"] = providerOrderReference,
-            ["amount"] = amountPaise.ToString(System.Globalization.CultureInfo.InvariantCulture), ["currency"] = currency,
+            ["keyId"] = config.KeyId,
+            ["orderId"] = providerOrderReference,
+            ["amount"] = amountPaise.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["currency"] = currency,
             // The pinned allowlist, applied by the launcher's documented display configuration before collection.
             ["methods"] = string.Join(',', RazorpayConfiguration.Supported.Where(config.Methods.Contains)),
         };
@@ -36,10 +38,15 @@ internal sealed partial class RazorpayGateway(HttpClient http, RazorpayConfigura
     public async Task<GatewayResult<CheckoutSession>> CreateCheckoutAsync(CheckoutRequest request, CancellationToken ct)
     {
         if (!SupportsAmount(request.AmountPaise, request.Currency))
+        {
             return GatewayResult.Unsupported<CheckoutSession>();
+        }
+
         var body = JsonSerializer.Serialize(new
         {
-            amount = request.AmountPaise, currency = request.Currency, receipt = RazorpayWire.Receipt(request.AttemptId),
+            amount = request.AmountPaise,
+            currency = request.Currency,
+            receipt = RazorpayWire.Receipt(request.AttemptId),
             partial_payment = false,
             notes = new { account_id = request.AccountId, order_id = request.OrderId, attempt_id = request.AttemptId },
         });
@@ -47,7 +54,10 @@ internal sealed partial class RazorpayGateway(HttpClient http, RazorpayConfigura
         { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         var read = await SendAsync(message, ct);
         if (read.Failure is { } failure)
+        {
             return new(failure, null);
+        }
+
         return RazorpayWire.Order(read.Root) is { } order && Owned(order, request) && order.Status == "created" && !order.PartialPayment
             ? GatewayResult.Success(Session(order.Id)) : GatewayResult.Rejected<CheckoutSession>();
     }
@@ -58,14 +68,27 @@ internal sealed partial class RazorpayGateway(HttpClient http, RazorpayConfigura
         using var message = new HttpRequestMessage(HttpMethod.Get, $"v1/orders?receipt={RazorpayWire.Receipt(request.AttemptId)}&count=2");
         var read = await SendAsync(message, ct);
         if (read.Failure is { } failure)
+        {
             return new(failure, null);
+        }
+
         if (RazorpayWire.Items(read.Root) is not { } items)
+        {
             return GatewayResult.Rejected<CheckoutLookup>();
+        }
+
         if (items.Count == 0)
+        {
             return new(GatewayOutcome.NotFound, null);
-        if (items is not [var only] || RazorpayWire.Order(only) is not { } order || order.Receipt != RazorpayWire.Receipt(request.AttemptId) ||
+        }
+
+        if (items is not [var only]
+            || RazorpayWire.Order(only) is not { } order || order.Receipt != RazorpayWire.Receipt(request.AttemptId) ||
             !Owned(order, request with { AmountPaise = order.Amount, Currency = order.Currency }) || order.PartialPayment)
+        {
             return GatewayResult.Rejected<CheckoutLookup>();
+        }
+
         return GatewayResult.Success(new CheckoutLookup(Pin, request with { AmountPaise = order.Amount, Currency = order.Currency },
             Session(order.Id)));
     }
@@ -74,26 +97,46 @@ internal sealed partial class RazorpayGateway(HttpClient http, RazorpayConfigura
     {
         // Razorpay signs every successful checkout callback: a reported success without a valid signature is refused.
         if (request.LauncherProof is { } proof ? !ProofMatches(proof, request.ProviderOrderReference) : request.SuccessClaimed)
+        {
             return GatewayResult.Rejected<PaymentObservation>();
+        }
+
         var order = await ReadOrderAsync(request, ct);
         if (order.Failure is { } failure)
+        {
             return new(failure, null);
+        }
+
         var payments = await ReadOrderPaymentsAsync(request.ProviderOrderReference, ct);
         if (payments.Outcome != GatewayOutcome.Succeeded)
+        {
             return new(payments.Outcome, null);
+        }
+
         var candidates = payments.Value!.Where(p => p.Captured || p.Status is "captured" or "refunded").ToList();
         var autoRefunded = candidates.Where(RazorpayWire.AutoRefundedAuthorization).ToList();
         var captured = candidates.Except(autoRefunded).ToList();
         if (captured.Count == 0)
+        {
             return Uncaptured(request, order.Order!, payments.Value!);
+        }
+
         if (captured is not [var entry])
+        {
             return GatewayResult.Rejected<PaymentObservation>();
+        }
+
         if (await ConfirmAutoRefundsAsync(autoRefunded, ct) is { } refundsUnproven)
+        {
             return new(refundsUnproven, null);
+        }
         // The independent read of the payment itself must agree with the collection entry before funds are trusted.
         var single = await ReadPaymentAsync(entry.Id, ct);
         if (single.Failure is { } unavailable)
+        {
             return new(unavailable, null);
+        }
+
         return single.Payment is { } entity && entity.OrderId == request.ProviderOrderReference &&
             RazorpayWire.FullCapture(entity, entry, order.Order!) && config.Methods.Contains(entity.Method ?? "")
             ? GatewayResult.Success(RazorpayWire.Observe(Pin, entity)) : GatewayResult.Rejected<PaymentObservation>();
@@ -107,9 +150,15 @@ internal sealed partial class RazorpayGateway(HttpClient http, RazorpayConfigura
         IReadOnlyList<WirePayment> payments)
     {
         if (RazorpayWire.ClaimsFunds(order))
+        {
             return GatewayResult.Rejected<PaymentObservation>();
+        }
+
         if (payments.FirstOrDefault(p => p.Status == "authorized") is { } authorized)
+        {
             return GatewayResult.Success(RazorpayWire.Observe(Pin, authorized));
+        }
+
         var unpaid = RazorpayWire.ConfirmedUnpaid(order, payments, clock.GetUtcNow());
         return GatewayResult.Success(new PaymentObservation(Pin, request.ProviderOrderReference, null, ObservedPaymentState.Pending,
             request.ExpectedAmountPaise, request.ExpectedCurrency, null, ConfirmedUnpaid: unpaid, FundingAmbiguous: !unpaid));
@@ -125,9 +174,14 @@ internal sealed partial class RazorpayGateway(HttpClient http, RazorpayConfigura
         {
             var read = await ReadPaymentAsync(entry.Id, ct);
             if (read.Failure is { } failure)
+            {
                 return failure;
+            }
+
             if (read.Payment is not { } entity || entity != entry || !RazorpayWire.AutoRefundedAuthorization(entity))
+            {
                 return GatewayOutcome.Rejected;
+            }
         }
         return null;
     }
@@ -143,11 +197,17 @@ internal sealed partial class RazorpayGateway(HttpClient http, RazorpayConfigura
     private async Task<(GatewayOutcome? Failure, WirePayment? Payment)> ReadPaymentAsync(string reference, CancellationToken ct)
     {
         if (!SafeReference(reference, "pay_"))
+        {
             return (GatewayOutcome.Rejected, null);
+        }
+
         using var message = new HttpRequestMessage(HttpMethod.Get, $"v1/payments/{reference}");
         var read = await SendAsync(message, ct);
         if (read.Failure is { } failure)
+        {
             return (failure, null);
+        }
+
         return RazorpayWire.Payment(read.Root) is { } payment && payment.Id == reference
             ? (null, payment) : (GatewayOutcome.Rejected, null);
     }
@@ -167,11 +227,17 @@ internal sealed partial class RazorpayGateway(HttpClient http, RazorpayConfigura
     private async Task<(GatewayOutcome? Failure, WireOrder? Order)> ReadOrderAsync(CheckoutVerification request, CancellationToken ct)
     {
         if (!SafeReference(request.ProviderOrderReference, "order_"))
+        {
             return (GatewayOutcome.Rejected, null);
+        }
+
         using var message = new HttpRequestMessage(HttpMethod.Get, $"v1/orders/{request.ProviderOrderReference}");
         var read = await SendAsync(message, ct);
         if (read.Failure is { } failure)
+        {
             return (failure, null);
+        }
+
         var context = request.Context;
         return RazorpayWire.Order(read.Root) is { } order && order.Id == request.ProviderOrderReference &&
             order.Amount == request.ExpectedAmountPaise && order.Currency == request.ExpectedCurrency &&
@@ -182,13 +248,22 @@ internal sealed partial class RazorpayGateway(HttpClient http, RazorpayConfigura
     private async Task<GatewayResult<IReadOnlyList<WirePayment>>> ReadOrderPaymentsAsync(string orderReference, CancellationToken ct)
     {
         if (!SafeReference(orderReference, "order_"))
+        {
             return GatewayResult.Rejected<IReadOnlyList<WirePayment>>();
+        }
+
         using var message = new HttpRequestMessage(HttpMethod.Get, $"v1/orders/{orderReference}/payments");
         var read = await SendAsync(message, ct);
         if (read.Failure is { } failure)
+        {
             return new(failure, null);
+        }
+
         if (RazorpayWire.Items(read.Root) is not { } items)
+        {
             return GatewayResult.Rejected<IReadOnlyList<WirePayment>>();
+        }
+
         var parsed = items.Select(RazorpayWire.Payment).ToList();
         return parsed.Any(p => p is null || p.OrderId != orderReference)
             ? GatewayResult.Rejected<IReadOnlyList<WirePayment>>()
@@ -200,8 +275,13 @@ internal sealed partial class RazorpayGateway(HttpClient http, RazorpayConfigura
         if (!proof.TryGetValue("razorpay_payment_id", out var payment) || !proof.TryGetValue("razorpay_order_id", out var order) ||
             !proof.TryGetValue("razorpay_signature", out var signature) || order != serverOrderReference ||
             !SafeReference(payment, "pay_"))
+        {
             return false;
-        var expected = HMACSHA256.HashData(Encoding.UTF8.GetBytes(config.KeySecret), Encoding.UTF8.GetBytes($"{serverOrderReference}|{payment}"));
+        }
+
+        var expected = HMACSHA256.HashData(
+            Encoding.UTF8.GetBytes(config.KeySecret),
+            Encoding.UTF8.GetBytes($"{serverOrderReference}|{payment}"));
         return signature.Length == 64 && CryptographicOperations.FixedTimeEquals(
             Encoding.ASCII.GetBytes(Convert.ToHexStringLower(expected)), Encoding.ASCII.GetBytes(signature.ToLowerInvariant()));
     }

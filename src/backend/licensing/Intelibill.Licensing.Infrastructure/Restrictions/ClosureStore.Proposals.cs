@@ -31,7 +31,8 @@ internal sealed partial class ClosureStore
                 persistedRow => (((persistedRow.AccountId == account
                 && persistedRow.MerchantUserId == actor)
                 && persistedRow.Role == (Intelibill.Licensing.Domain.Entities.BillingAccountRole)((int)BillingAccountRole.Owner))
-                && persistedRow.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus.Active)))
+                && persistedRow.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus
+                    .Active)))
             .ForShare()
             .Select(persistedRow => (int)persistedRow.Revision)
             .ToListAsync(ct);

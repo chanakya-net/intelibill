@@ -160,13 +160,19 @@ public sealed partial class ReminderSuppressionTests
                     AND objid = (hashtextextended('b{package.Account:D}', 0) & 4294967295)::oid)
                 """);
             if (waiting is true)
+            {
                 return true;
+            }
+
             await Task.Delay(10);
         }
         return false;
     }
 
-    private async Task<SubscriptionRenewalFixture> StartPeerFixtureAsync(NoticeEmailDeliverySmtpPeer peer, BillingDelegationClock leaseClock, int poolSize = 4)
+    private async Task<SubscriptionRenewalFixture> StartPeerFixtureAsync(
+        NoticeEmailDeliverySmtpPeer peer,
+        BillingDelegationClock leaseClock,
+        int poolSize = 4)
     {
         var settings = Settings(mailpit);
         settings["AdminMail:Host"] = "127.0.0.1";

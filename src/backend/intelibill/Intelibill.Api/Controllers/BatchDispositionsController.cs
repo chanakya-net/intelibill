@@ -17,14 +17,30 @@ public sealed class BatchDispositionsController(IMessageBus bus, BatchDispositio
     [SuspensionAtSource]
     public async Task<IActionResult> Post(Guid id, [FromBody] BatchDispositionRequest request, CancellationToken ct)
     {
-        var auth = CheckAuthAndShop(); if (auth is not null) return auth;
-        return (await dispositions.PostAsync(ActiveShopId!.Value, UserId!.Value, id, request, SessionClaims.TryRead(User), ct)).ToActionResult(Ok);
+        var auth = CheckAuthAndShop();
+        if (auth is not null)
+        {
+            return auth;
+        }
+
+        return (await dispositions.PostAsync(
+            ActiveShopId!.Value,
+            UserId!.Value,
+            id,
+            request,
+            SessionClaims.TryRead(User),
+            ct)).ToActionResult(Ok);
     }
     [HttpGet]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
-        var auth = CheckAuthAndShop(); if (auth is not null) return auth;
+        var auth = CheckAuthAndShop();
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         return (await dispositions.HistoryAsync(ActiveShopId!.Value, UserId!.Value, id, ct)).ToActionResult(Ok);
     }
 }

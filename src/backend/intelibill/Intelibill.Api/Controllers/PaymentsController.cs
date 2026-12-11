@@ -35,7 +35,10 @@ public sealed class PaymentsController(IMessageBus bus) : AuthenticatedControlle
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PartyBalancesDto>>(
             new GetPartyBalancesQuery(UserId!.Value, ActiveShopId!.Value, partyType, partyId, paymentDate),
@@ -50,7 +53,10 @@ public sealed class PaymentsController(IMessageBus bus) : AuthenticatedControlle
     public async Task<IActionResult> GetReceipt(Guid receiptId, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PaymentReceiptDto>>(
             new GetPaymentReceiptQuery(UserId!.Value, ActiveShopId!.Value, receiptId),
@@ -59,6 +65,7 @@ public sealed class PaymentsController(IMessageBus bus) : AuthenticatedControlle
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{receiptId:guid}/allocations")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.ExistingPayment)]
@@ -68,7 +75,10 @@ public sealed class PaymentsController(IMessageBus bus) : AuthenticatedControlle
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PaymentReceiptDto>>(
             new AllocatePaymentCommand(
@@ -81,7 +91,9 @@ public sealed class PaymentsController(IMessageBus bus) : AuthenticatedControlle
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{receiptId:guid}/reversal")]
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.ExistingPayment)]
@@ -91,7 +103,10 @@ public sealed class PaymentsController(IMessageBus bus) : AuthenticatedControlle
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PaymentReceiptDto>>(
             new ReversePaymentCommand(
@@ -104,6 +119,7 @@ public sealed class PaymentsController(IMessageBus bus) : AuthenticatedControlle
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 }
 
 /// <param name="OperationKey">Durable identity of this allocation; a retry with the same key replays it.</param>
@@ -112,4 +128,8 @@ public sealed record AllocatePaymentRequest(
     string? OperationKey = null);
 
 /// <param name="OperationKey">Required: a retry with the same key replays the committed reversal.</param>
-public sealed record ReversePaymentRequest(string? Reason, string? OperationKey, TillPostingContext? Till = null, TillSettlementEvidence? SettlementEvidence = null);
+public sealed record ReversePaymentRequest(
+    string? Reason,
+    string? OperationKey,
+    TillPostingContext? Till = null,
+    TillSettlementEvidence? SettlementEvidence = null);

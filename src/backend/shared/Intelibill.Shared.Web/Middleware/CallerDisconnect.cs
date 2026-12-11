@@ -7,7 +7,9 @@ namespace Intelibill.Shared.Web.Middleware;
 /// </summary>
 public static class CallerDisconnect
 {
+#pragma warning disable CA1062 // An explicit null guard on context would change exception behavior.
     public static bool Explains(HttpContext context, Exception exception) =>
         context.RequestAborted.IsCancellationRequested
         && exception is OperationCanceledException or IOException;
+#pragma warning restore CA1062
 }

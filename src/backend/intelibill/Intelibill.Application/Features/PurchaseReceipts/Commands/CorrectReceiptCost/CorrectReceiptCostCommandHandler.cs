@@ -50,6 +50,7 @@ public sealed class CorrectReceiptCostCommandHandler(
 {
     private static readonly CorrectReceiptCostCommandValidator Validator = new();
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<ReceiptCostCorrectionResultDto>> HandleAsync(
         CorrectReceiptCostCommand command,
@@ -64,11 +65,15 @@ public sealed class CorrectReceiptCostCommandHandler(
         }
 
         if (await CheckAuthorityAsync(command, cancellationToken) is { } denied)
+        {
             return denied;
+        }
 
         var operationKey = FinancialOperationHasher.NormalizeKey(command.OperationKey);
         if (operationKey is null)
+        {
             return await PostingTransaction.RunAsync(unitOfWork, ct => CorrectAsync(command, ct), cancellationToken);
+        }
 
         var requestHash = FinancialOperationHasher.Compute(new ReceiptCostCorrectionPayload(
             command.ReceiptValueId,
@@ -87,12 +92,16 @@ public sealed class CorrectReceiptCostCommandHandler(
             ct => CorrectAsync(command, ct),
             cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<Error?> CheckAuthorityAsync(CorrectReceiptCostCommand command, CancellationToken ct)
     {
         if (command.Session is not { } session || session.UserId != command.ActorUserId ||
             session.ActiveShopId != command.ActiveShopId || !await sessions.IsValidAsync(session, ct))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
+
         return session.ActiveShopRole == nameof(ShopRole.Owner) ? null : Errors.Inventory.UserIsNotOwner;
     }
 
@@ -101,27 +110,44 @@ public sealed class CorrectReceiptCostCommandHandler(
     {
         var lease = await licenceFence.EnterAsync(command.ActiveShopId, LicenceAction.SourceCorrection, ct);
         if (lease.IsError)
+        {
             return lease.Errors;
+        }
+
         if (lease.Value.CurrentDecision().EnforcedDenial() is { } denied)
+        {
             return denied;
+        }
+
         if (await CheckAuthorityAsync(command, ct) is { } authorityDenied)
+        {
             return authorityDenied;
+        }
 
         var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, ct);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var performedAt = businessClock.UtcNow;
         var date = businessClock.GetBusinessDate(performedAt, shop.BusinessTimeZoneId);
         var period = await postingPeriodPolicy.AuthorizeForWriteAsync(command.ActiveShopId, date, ct);
         if (lease.Value.CurrentDecision().EnforcedDenial() is { } periodDenial)
+        {
             return periodDenial;
+        }
+
         if (period.IsError)
+        {
             return period.Errors;
+        }
 
         var source = await LockSourceAsync(command, lease.Value, performedAt, ct);
         if (source.IsError)
+        {
             return source.Errors;
+        }
 
         return await PostDeltaAsync(command, source.Value, lease.Value, performedAt, date, ct);
     }
@@ -131,16 +157,27 @@ public sealed class CorrectReceiptCostCommandHandler(
     {
         var supplierRead = await sourceReader.ReadSourceSupplierAsync(command, lease, performedAt, ct);
         if (supplierRead.IsError)
+        {
             return supplierRead.Errors;
+        }
+
         var supplierId = supplierRead.Value;
         var supplierLock = await supplierReturnLock.TakeBeforeReceiptWriteAsync(
             command.ActiveShopId, supplierId, Errors.PurchaseReceipt.SupplierMissing, ct);
         if (lease.CurrentDecision().EnforcedDenial() is { } lockDenial)
+        {
             return lockDenial;
+        }
+
         if (await CheckAuthorityAsync(command, ct) is { } authorityDenied)
+        {
             return authorityDenied;
+        }
+
         if (supplierLock.IsError)
+        {
             return supplierLock.Errors;
+        }
 
         return await sourceReader.ReloadSourceAsync(command, supplierId, lease, performedAt, ct);
     }
@@ -151,7 +188,10 @@ public sealed class CorrectReceiptCostCommandHandler(
     {
         var (receipt, batch, supplierId) = source;
         if (receipt.SupplierBillId.HasValue)
+        {
             return Errors.SupplierBill.LotOnBill;
+        }
+
         var priorTotal = receipt.EffectiveTotalCost;
         // Payments already allocated to this receipt settled part of its payable; the payable cannot
         // fall below them, or the supplier would show as overpaid on a receipt that was settled.
@@ -161,13 +201,20 @@ public sealed class CorrectReceiptCostCommandHandler(
             [receipt.Id],
             cancellationToken)).GetValueOrDefault(receipt.Id);
         if (sourceReader.CheckCompletion(lease, receipt, performedAt) is { } allocationDenial)
+        {
             return allocationDenial;
+        }
+
         if (command.RevisedTotalCost < allocated)
+        {
             return Errors.Payment.CorrectionBelowAllocated(allocated);
+        }
 
         var applied = receipt.ApplyCostCorrection(command.RevisedTotalCost);
         if (applied.IsError)
+        {
             return applied.Errors;
+        }
 
         var delta = applied.Value;
         var reason = command.Reason.Trim();
@@ -185,22 +232,24 @@ public sealed class CorrectReceiptCostCommandHandler(
                 Truncate($"Receipt cost corrected for batch {batch.BatchNumber}: {reason}", 255),
                 command.ActorUserId);
             if (entry.IsError)
+            {
                 return Errors.Inventory.SupplierLedgerEntryInvalid;
+            }
+
             ledgerEntry = entry.Value;
         }
 
         var adjustment = PurchaseReceiptCostAdjustment.Create(
             command.ActiveShopId,
-            receipt.Id,
-            batch.Id,
-            priorTotal,
-            command.RevisedTotalCost,
+            (receipt.Id, batch.Id),
+            (priorTotal, command.RevisedTotalCost),
             reason,
             ledgerEntry?.Id,
-            performedAt,
-            command.ActorUserId);
+            (performedAt, command.ActorUserId));
         if (adjustment.IsError)
+        {
             return adjustment.Errors;
+        }
 
         return await SaveAsync(command, source, lease, ledgerEntry, adjustment.Value, cancellationToken);
     }
@@ -213,9 +262,14 @@ public sealed class CorrectReceiptCostCommandHandler(
         await writer.StageCorrectionAsync(command, receipt, batch, ledgerEntry, adjustment, cancellationToken);
 
         if (await CheckAuthorityAsync(command, cancellationToken) is { } authorityDenied)
+        {
             return authorityDenied;
+        }
+
         if (sourceReader.CheckCompletion(lease, receipt, adjustment.PerformedAt) is { } denied)
+        {
             return denied;
+        }
 
         try
         {
@@ -227,9 +281,14 @@ public sealed class CorrectReceiptCostCommandHandler(
         }
 
         if (await CheckAuthorityAsync(command, cancellationToken) is { } postingAuthorityDenied)
+        {
             return postingAuthorityDenied;
+        }
+
         if (sourceReader.CheckCompletion(lease, receipt, adjustment.PerformedAt) is { } postingDenial)
+        {
             return postingDenial;
+        }
 
         return new ReceiptCostCorrectionResultDto(
             adjustment.Id,
@@ -246,7 +305,9 @@ public sealed class CorrectReceiptCostCommandHandler(
     private static string Truncate(string value, int maxLength)
     {
         if (value.Length <= maxLength)
+        {
             return value;
+        }
 
         // Never split a surrogate pair: half an emoji cannot be stored as text.
         var length = char.IsHighSurrogate(value[maxLength - 1]) ? maxLength - 1 : maxLength;

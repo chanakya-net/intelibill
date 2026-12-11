@@ -108,9 +108,13 @@ public sealed partial class ShopSetupGateLicensingTests
         {
             await using var hold = await blocker.Database.BeginTransactionAsync(Ct);
             if (held == "actor")
+            {
                 await blocker.Database.ExecuteSqlAsync($"SELECT 1 FROM users WHERE id = {actor} FOR UPDATE", Ct);
+            }
             else
+            {
                 await blocker.Database.ExecuteSqlAsync($"SELECT 1 FROM shops WHERE id = {shop} FOR UPDATE", Ct);
+            }
 
             await AssertProblemAsync(await send().WaitAsync(BeyondLockBudget, Ct), HttpStatusCode.Conflict, "Licence.Busy");
             await AssertFenceFreeAsync(binding);
@@ -145,9 +149,14 @@ public sealed partial class ShopSetupGateLicensingTests
         {
             await using var hold = await blocker.Database.BeginTransactionAsync(Ct);
             if (table == "users")
+            {
                 await blocker.Database.ExecuteSqlAsync($"SELECT 1 FROM users WHERE id = {actor} FOR UPDATE", Ct);
+            }
             else
+            {
                 await blocker.Database.ExecuteSqlAsync($"SELECT 1 FROM shops WHERE id = {shop} FOR UPDATE", Ct);
+            }
+
             Assert.Equal(RowLockOutcome.TimedOut, await Lock());
             Assert.Equal("7s", await LockTimeoutAsync(db));
         }
@@ -156,17 +165,40 @@ public sealed partial class ShopSetupGateLicensingTests
         Assert.Equal("7s", await LockTimeoutAsync(db));
     }
 
-    private async Task<(ApiWebApplicationFactory Host, HttpClient Client, Guid Shop, Binding Binding, DateTimeOffset End)> OpenStockedShopAsync(string? email = null)
+    private async Task<(
+        ApiWebApplicationFactory Host,
+        HttpClient Client,
+        Guid Shop,
+        Binding Binding,
+        DateTimeOffset End)> OpenStockedShopAsync(
+        string? email = null)
     {
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         var host = CreateHost();
+#pragma warning restore CA2000
         await host.InitializeAsync();
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
         var client = CreateClient(host);
-        if (email is not null) await RegisterAsync(client, email);
+#pragma warning restore CA2000
+        if (email is not null)
+        {
+            await RegisterAsync(client, email);
+        }
+
         var shop = await CreateShopAsync(client, register: email is null);
         using var received = await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = "Setup goods", barcode = $"setup-{Guid.NewGuid():N}"[..20], uom = "pcs", batchNumber = "setup-lot", quantity = 5m,
-            totalPurchaseCost = 50m, mrp = 20m, salesPrice = 20m, taxRatePercent = 0m, taxIncluded = false, purchaseTaxIncluded = false,
+            itemName = "Setup goods",
+            barcode = $"setup-{Guid.NewGuid():N}"[..20],
+            uom = "pcs",
+            batchNumber = "setup-lot",
+            quantity = 5m,
+            totalPurchaseCost = 50m,
+            mrp = 20m,
+            salesPrice = 20m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
+            purchaseTaxIncluded = false,
         }, Ct);
         await ReadSuccessAsync(received);
         var binding = await BindAsync(shop);
@@ -186,7 +218,11 @@ public sealed partial class ShopSetupGateLicensingTests
                 SELECT pid AS "Value" FROM pg_stat_activity
                 WHERE wait_event_type = 'Lock' AND {blocker} = ANY(pg_blocking_pids(pid)) LIMIT 1
                 """).SingleOrDefaultAsync(deadline.Token);
-            if (pid != 0) return pid;
+            if (pid != 0)
+            {
+                return pid;
+            }
+
             await Task.Delay(10, deadline.Token);
         }
         Assert.Fail("The read completed before reaching its expected database wait.");

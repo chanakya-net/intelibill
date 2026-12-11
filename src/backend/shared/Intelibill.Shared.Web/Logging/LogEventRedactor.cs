@@ -27,25 +27,27 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
 
     // Normalized names (letters and digits, lower case) whose value is a credential wherever it
     // appears. "code" is exact only: StatusCode and ErrorCode are not secrets.
-    private static readonly HashSet<string> CredentialNames = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> CredentialNames =
+    [
+        with(StringComparer.Ordinal),
         "authorization", "proxyauthorization", "cookie", "setcookie", "querystring",
         "code", "verificationcode", "confirmationcode", "otp", "otpcode", "pin",
         "totpcode", "recoverycode", "recoverycodes",
         "token", "accesstoken", "refreshtoken", "idtoken", "rawtoken", "bearer",
         "password", "secret", "clientsecret", "apikey", "xapikey", "privatekey",
         "signature", "connectionstring", "credential", "credentials", "link", "resetlink",
-    };
+    ];
 
     private static readonly string[] CredentialSuffixes =
     [
         "password", "token", "secret", "apikey", "privatekey", "connectionstring", "cookie", "link", "otp", "credential", "credentials",
     ];
 
-    private static readonly HashSet<string> PersonalNames = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> PersonalNames =
+    [
+        with(StringComparer.Ordinal),
         "email", "phone", "phonenumber", "mobile", "cardnumber", "aadhaar", "pan",
-    };
+    ];
 
     private static readonly string[] PersonalSuffixes = ["email", "emailaddress", "phone", "phonenumber"];
 
@@ -57,10 +59,14 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
 
         var properties = new List<LogEventProperty>(logEvent.Properties.Count + 4);
         foreach (var (name, value) in logEvent.Properties)
+        {
             properties.Add(new LogEventProperty(name, IsSensitive(name) ? new ScalarValue(Masked) : Redact(value, 0)));
+        }
 
         if (logEvent.Exception is { } exception)
+        {
             AddExceptionDescription(properties, logEvent.Properties, exception);
+        }
 
         return new LogEvent(
             logEvent.Timestamp,
@@ -75,7 +81,9 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
     private LogEventPropertyValue Redact(LogEventPropertyValue value, int depth)
     {
         if (depth >= MaxDepth)
+        {
             return new ScalarValue(Truncated);
+        }
 
         switch (value)
         {
@@ -99,13 +107,17 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
                 return new StructureValue(
                     [.. structure.Properties
                         .Take(MaxElements)
-                        .Select(p => new LogEventProperty(p.Name, IsSensitive(p.Name) ? new ScalarValue(Masked) : Redact(p.Value, depth + 1)))],
+                        .Select(
+                            p => new LogEventProperty(p.Name, IsSensitive(p.Name) ? new ScalarValue(Masked) : Redact(p.Value, depth + 1)))],
                     structure.TypeTag);
 
             case SequenceValue sequence:
                 var elements = sequence.Elements.Take(MaxElements).Select(e => Redact(e, depth + 1)).ToList();
                 if (sequence.Elements.Count > MaxElements)
+                {
                     elements.Add(new ScalarValue(Truncated));
+                }
+
                 return new SequenceValue(elements);
 
             case DictionaryValue dictionary:
@@ -145,11 +157,15 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
         // Serilog captures an exception passed as an ordinary value as its ToString() text,
         // which is the message, the inner exceptions and the stack. Keep only its type.
         if (ExceptionText().Match(text) is { Success: true } exceptionText)
+        {
             return new ScalarValue($"{exceptionText.Groups["type"].Value} {DetailsRedacted}");
+        }
 
         // A KeyValuePair captured without destructuring renders as "[Key, Value]".
         if (PairText().Match(text) is { Success: true } pairText && IsSensitive(pairText.Groups["key"].Value))
+        {
             return new ScalarValue($"[{pairText.Groups["key"].Value}, {Masked}]");
+        }
 
         var scrubbed = Scrub(text);
         return original.Value is string && ReferenceEquals(scrubbed, text) ? original : new ScalarValue(scrubbed);
@@ -161,14 +177,21 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
 
         if (result.AsSpan().IndexOfAny('=', ':') >= 0)
         {
-            result = NamedSecret().Replace(result, match => $"{match.Groups["name"].Value}{match.Groups["sep"].Value}{match.Groups["quote"].Value}{Masked}");
+            result = NamedSecret().Replace(
+                result,
+                match => $"{match.Groups["name"].Value}{match.Groups["sep"].Value}{match.Groups["quote"].Value}{Masked}");
             result = QueryCode().Replace(result, match => string.Concat(match.ValueSpan[..5], Masked));
         }
 
         if (result.Contains("Bearer", StringComparison.OrdinalIgnoreCase) || result.Contains("Basic", StringComparison.OrdinalIgnoreCase))
+        {
             result = AuthorizationScheme().Replace(result, match => $"{match.Groups["scheme"].Value} {Masked}");
+        }
+
         if (_maskPersonalData && result.Contains('@', StringComparison.Ordinal))
+        {
             result = EmailAddress().Replace(result, Masked);
+        }
 
         return result == text ? text : result;
     }
@@ -178,7 +201,9 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
         // Text passed where a template belongs ($"..." or ex.ToString() into a logger) is the
         // template itself.
         if (ExceptionText().Match(template.Text) is { Success: true } exceptionText)
+        {
             return new MessageTemplateParser().Parse($"{exceptionText.Groups["type"].Value} {DetailsRedacted}");
+        }
 
         var text = Scrub(template.Text);
         return ReferenceEquals(text, template.Text) ? template : new MessageTemplateParser().Parse(text);
@@ -192,15 +217,22 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
         void Add(string name, LogEventPropertyValue value)
         {
             if (!existing.ContainsKey(name))
+            {
                 properties.Add(new LogEventProperty(name, value));
+            }
         }
 
         Add("ExceptionTypes", new SequenceValue(SafeExceptionDescription.Types(exception).Select(t => new ScalarValue(t))));
         Add("ExceptionFrames", new SequenceValue(SafeExceptionDescription.Frames(exception).Select(f => new ScalarValue(f))));
         if (SafeExceptionDescription.SqlState(exception) is { } sqlState)
+        {
             Add("SqlState", new ScalarValue(sqlState));
+        }
+
         if (SafeExceptionDescription.ProviderStatus(exception) is { } providerStatus)
+        {
             Add("ProviderStatus", new ScalarValue(providerStatus));
+        }
     }
 
     /// <summary>
@@ -232,7 +264,9 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
         foreach (var c in name)
         {
             if (char.IsAsciiLetterOrDigit(c))
+            {
                 buffer[length++] = char.ToLowerInvariant(c);
+            }
         }
 
         return new string(buffer[..length]);
@@ -242,7 +276,9 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
     // they appear in query strings, fragments, connection strings, headers, JSON (this app's own
     // camelCase included) and record ToString() output. A quoted value runs to its closing quote.
     [GeneratedRegex(
-        """(?<![A-Za-z0-9_])(?<name>[A-Za-z0-9_-]*?(?:token|password|passwd|secret|api[_-]?key)|pwd|otp|signature|sig|(?:verification|confirmation|otp|reset|sms)[_-]?code)(?<sep>["']?\s*[=:]\s*)(?:(?<quote>["'])(?!\*\*\*)[^"']*|(?!\*\*\*)[^&\s#;,'"{}\]]+)""",
+        """(?<![A-Za-z0-9_])(?<name>[A-Za-z0-9_-]*?(?:token|password|passwd|secret|api[_-]?key)"""
+            + """|pwd|otp|signature|sig|(?:verification|confirmation|otp|reset|sms)[_-]?code)"""
+            + """(?<sep>["']?\s*[=:]\s*)(?:(?<quote>["'])(?!\*\*\*)[^"']*|(?!\*\*\*)[^&\s#;,'"{}\]]+)""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NamedSecret();
 

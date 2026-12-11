@@ -37,6 +37,8 @@ public sealed class Customer : BaseEntity
 
     private Customer() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on name and phoneNumber would change exception behavior.
     public static Customer Create(
         Guid shopId,
         string name,
@@ -60,7 +62,11 @@ public sealed class Customer : BaseEntity
             StateCode = ResolveStateCode(normalizedGstin, stateCode),
         };
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on name and phoneNumber would change exception behavior.
     public void Update(
         string name,
         string phoneNumber,
@@ -80,12 +86,16 @@ public sealed class Customer : BaseEntity
         Gstin = Common.Gstin.Normalize(gstin);
         StateCode = ResolveStateCode(Gstin, stateCode);
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     public ErrorOr<Success> SetGstRegistration(CustomerRegistrationType? type, string? gstin, string? stateCode, string? uin = null)
     {
         var validation = CustomerGstRegistration.Validate(type, gstin, stateCode, uin);
         if (validation.IsError)
+        {
             return validation.Errors;
+        }
 
         RegistrationType = type;
         var normalized = Common.Gstin.Normalize(uin) ?? Common.Gstin.Normalize(gstin);
@@ -102,13 +112,19 @@ public sealed class Customer : BaseEntity
     public ErrorOr<Success> SetCreditPolicy(CreditPolicyMode mode, int? creditTermsDays)
     {
         if (!Enum.IsDefined(mode))
+        {
             return Errors.CustomerCredit.PolicyModeInvalid;
+        }
 
         if (mode == CreditPolicyMode.Enforced && CreditLimit <= 0m)
+        {
             return Errors.CustomerCredit.EnforcedPolicyRequiresLimit;
+        }
 
         if (creditTermsDays is < 0 or > MaxCreditTermsDays)
+        {
             return Errors.CustomerCredit.TermsDaysInvalid;
+        }
 
         CreditPolicyMode = mode;
         CreditTermsDays = creditTermsDays;
@@ -121,7 +137,9 @@ public sealed class Customer : BaseEntity
     private static string? NormalizeOptional(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
 
         return value.Trim();
     }

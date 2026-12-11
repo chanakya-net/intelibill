@@ -21,7 +21,9 @@ public sealed class SafeSpanProcessor : BaseProcessor<Activity>
         ArgumentNullException.ThrowIfNull(data);
 
         if (data.Status == ActivityStatusCode.Error && data.StatusDescription is not null)
+        {
             data.SetStatus(ActivityStatusCode.Error);
+        }
 
         data.SetTag("db.statement", null);
         data.SetTag("db.query.text", null);
@@ -31,7 +33,9 @@ public sealed class SafeSpanProcessor : BaseProcessor<Activity>
             .Select(tag => tag.Key)
             .ToArray();
         foreach (var name in parameterNames)
+        {
             data.SetTag(name, null);
+        }
 
         data.SetTag("exception.message", null);
         data.SetTag("exception.stacktrace", null);

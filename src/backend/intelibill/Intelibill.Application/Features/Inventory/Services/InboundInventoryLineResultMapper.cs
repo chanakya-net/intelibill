@@ -4,6 +4,7 @@ namespace Intelibill.Application.Features.Inventory.Services;
 
 public static class InboundInventoryLineResultMapper
 {
+#pragma warning disable CA1062 // An explicit null guard on result would change exception behavior.
     public static AddInventoryResultDto ToResultDto(this InboundInventoryLineResult result) =>
         new(
             result.Item.Id,
@@ -16,4 +17,5 @@ public static class InboundInventoryLineResultMapper
             result.Batch.SupplierId,
             result.StockTransaction.Id,
             result.StockTransaction.PerformedAt);
+#pragma warning restore CA1062
 }

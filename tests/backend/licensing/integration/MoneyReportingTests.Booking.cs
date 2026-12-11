@@ -37,7 +37,10 @@ public sealed partial class MoneyReportingTests
         await AssertBookingKeepsAppendOrderAsync(fixture, billing, paid);
     }
 
-    private static async Task AssertFenceFollowsSelectedFactsAsync(SubscriptionRenewalFixture fixture, SessionRefreshCookieBrowser billing, Package late)
+    private static async Task AssertFenceFollowsSelectedFactsAsync(
+        SubscriptionRenewalFixture fixture,
+        SessionRefreshCookieBrowser billing,
+        Package late)
     {
         var historical = Window(Instant.AddDays(-1), Instant.AddMinutes(4));
         fixture.At(Instant.AddMinutes(5));
@@ -58,7 +61,10 @@ public sealed partial class MoneyReportingTests
     }
 
     /// <summary>A second confirmation appended later but dated earlier neither moves nor duplicates the booking.</summary>
-    private static async Task AssertBookingKeepsAppendOrderAsync(SubscriptionRenewalFixture fixture, SessionRefreshCookieBrowser billing, long paid)
+    private static async Task AssertBookingKeepsAppendOrderAsync(
+        SubscriptionRenewalFixture fixture,
+        SessionRefreshCookieBrowser billing,
+        long paid)
     {
         await RecordConfirmationAsync(fixture, Instant.AddSeconds(30));
         Assert.Equal(2L, await fixture.CountAsync("refund_observations", "outcome = 'Confirmed'"));

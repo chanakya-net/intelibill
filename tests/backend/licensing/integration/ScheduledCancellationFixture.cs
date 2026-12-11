@@ -28,7 +28,10 @@ internal static class ScheduledCancellationFixture
     {
         using var response = await payer.Client.PostAsJsonAsync($"/api/billing/accounts/{account:D}/affiliations", new
         {
-            operationKey = Guid.NewGuid(), shopId = shop.ShopId, termId = term, withoutCoverage = false,
+            operationKey = Guid.NewGuid(),
+            shopId = shop.ShopId,
+            termId = term,
+            withoutCoverage = false,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var id = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("requestId").GetGuid();

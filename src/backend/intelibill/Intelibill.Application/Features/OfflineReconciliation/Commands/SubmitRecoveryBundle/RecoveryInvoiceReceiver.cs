@@ -36,15 +36,25 @@ public sealed class RecoveryInvoiceReceiver(
         CancellationToken cancellationToken)
     {
         if (OfflineSaleSyncHelpers.CheckIdentity(sale, out var clientSaleId, out var invoiceNumber) is { } identityError)
+        {
             return (null, Rejected(clientSaleId, invoiceNumber, identityError));
+        }
 
         var structure = salePoster.CheckStructure(sale);
         if (structure.IsError)
+        {
             return (null, Rejected(clientSaleId, invoiceNumber, structure.FirstError));
+        }
 
-        var incomingLease = await invoiceLeaseRepository.FindReservedRangeAsync(context.ShopId, context.DeviceId, invoiceNumber, cancellationToken);
+        var incomingLease = await invoiceLeaseRepository.FindReservedRangeAsync(
+            context.ShopId,
+            context.DeviceId,
+            invoiceNumber,
+            cancellationToken);
         if (incomingLease is null)
+        {
             return (null, Rejected(clientSaleId, invoiceNumber, Errors.Recovery.LeaseNotOwned));
+        }
 
         Guid? verifiedIssuer = null;
         if (sale.IssuedByUserId is { } asserted)
@@ -52,9 +62,14 @@ public sealed class RecoveryInvoiceReceiver(
             var standing = await OfflineIssuerVerification.AssessAsync(
                 shopRepository, submissionRepository, context.ShopId, context.DeviceId, asserted, cancellationToken);
             if (standing == OfflineIssuerStanding.NeverMember)
+            {
                 return (null, Rejected(clientSaleId, invoiceNumber, Errors.Recovery.IssuerMismatch));
+            }
+
             if (standing == OfflineIssuerStanding.Verified)
+            {
                 verifiedIssuer = asserted;
+            }
         }
 
         var hash = OfflineSaleSyncIdempotencyHasher.ComputeHash(context.ShopId, context.DeviceId, sale);
@@ -78,11 +93,19 @@ public sealed class RecoveryInvoiceReceiver(
         {
             var original = await invoiceLeaseRepository.GetByIdAsync(leaseId, cancellationToken);
             if (original is not null && original.ShopId == shopId)
+            {
                 return original;
+            }
         }
         return incomingLease;
     }
 
     private static RecoveryInvoiceResultDto Rejected(string clientSaleId, string invoiceNumber, Error error) =>
-        new(clientSaleId, invoiceNumber, RecoveryInvoiceStatus.Rejected, null, null, [new OfflineSaleSyncErrorDto(error.Code, error.Description)]);
+        new(
+            clientSaleId,
+            invoiceNumber,
+            RecoveryInvoiceStatus.Rejected,
+            null,
+            null,
+            [new OfflineSaleSyncErrorDto(error.Code, error.Description)]);
 }

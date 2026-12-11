@@ -36,18 +36,20 @@ public sealed class PartyGstLookupSnapshot
         Guid shopId,
         Guid customerId,
         string gstin,
-        string provider,
-        DateTimeOffset retrievedAt,
-        string responseJson) =>
-        new(lookupId, shopId, gstin, provider, retrievedAt, responseJson) { CustomerId = customerId };
+        (string Provider, DateTimeOffset RetrievedAt, string ResponseJson) evidence)
+    {
+        var (provider, retrievedAt, responseJson) = evidence;
+        return new(lookupId, shopId, gstin, provider, retrievedAt, responseJson) { CustomerId = customerId };
+    }
 
     public static PartyGstLookupSnapshot ForSupplier(
         Guid lookupId,
         Guid shopId,
         Guid supplierId,
         string gstin,
-        string provider,
-        DateTimeOffset retrievedAt,
-        string responseJson) =>
-        new(lookupId, shopId, gstin, provider, retrievedAt, responseJson) { SupplierId = supplierId };
+        (string Provider, DateTimeOffset RetrievedAt, string ResponseJson) evidence)
+    {
+        var (provider, retrievedAt, responseJson) = evidence;
+        return new(lookupId, shopId, gstin, provider, retrievedAt, responseJson) { SupplierId = supplierId };
+    }
 }

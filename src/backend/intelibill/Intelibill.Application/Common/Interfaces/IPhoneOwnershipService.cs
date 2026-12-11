@@ -20,7 +20,12 @@ public interface IPhoneOwnershipService
     /// <summary>Starts a sign-in on a number its holder proved earlier.</summary>
     Task<ErrorOr<PhoneChallengeReceipt>> RequestLoginAsync(string phone, CancellationToken ct);
 
-    Task<ErrorOr<AuthResult>> ConfirmEnrollmentAsync(Guid challengeId, string code, string firstName, string lastName, CancellationToken ct);
+    Task<ErrorOr<AuthResult>> ConfirmEnrollmentAsync(
+        Guid challengeId,
+        string code,
+        string firstName,
+        string lastName,
+        CancellationToken ct);
 
     Task<ErrorOr<AuthResult>> ConfirmLoginAsync(Guid challengeId, string code, CancellationToken ct);
 
@@ -29,7 +34,12 @@ public interface IPhoneOwnershipService
     /// on, and a reauthentication proof as well where the account has a password to check. The new
     /// number is not touched until it has been proved.
     /// </summary>
-    Task<ErrorOr<PhoneChallengeReceipt>> RequestPhoneChangeAsync(Guid actor, long version, string phone, string? reauthProof, CancellationToken ct);
+    Task<ErrorOr<PhoneChallengeReceipt>> RequestPhoneChangeAsync(
+        Guid actor,
+        long version,
+        string phone,
+        string? reauthProof,
+        CancellationToken ct);
 
     /// <summary>
     /// Completes the move. Every device is signed out, because the factor that reaches the account

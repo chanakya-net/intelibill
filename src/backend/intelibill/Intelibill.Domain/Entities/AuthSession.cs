@@ -38,6 +38,8 @@ public sealed class AuthSession : BaseEntity
 
     private AuthSession() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on device would change exception behavior.
     public static AuthSession Start(
         Guid userId,
         long securityVersion,
@@ -58,6 +60,8 @@ public sealed class AuthSession : BaseEntity
             LastSeenAt = now,
             ExpiresAt = expiresAt,
         };
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     public bool IsActive(DateTimeOffset now) => RevokedAt is null && now < ExpiresAt;
 
@@ -72,7 +76,9 @@ public sealed class AuthSession : BaseEntity
         Touch(now);
 
         if (ActiveShopId == activeShopId)
+        {
             return;
+        }
 
         ActiveShopId = activeShopId;
         ScopeVersion++;
@@ -81,7 +87,9 @@ public sealed class AuthSession : BaseEntity
     public void Touch(DateTimeOffset now)
     {
         if (now > LastSeenAt)
+        {
             LastSeenAt = now;
+        }
     }
 
     /// <summary>
@@ -92,7 +100,9 @@ public sealed class AuthSession : BaseEntity
     public void ExtendTo(DateTimeOffset expiresAt)
     {
         if (RevokedAt is not null || expiresAt <= ExpiresAt)
+        {
             return;
+        }
 
         ExpiresAt = expiresAt;
     }
@@ -104,7 +114,9 @@ public sealed class AuthSession : BaseEntity
     public void Revoke(string reason, DateTimeOffset now)
     {
         if (RevokedAt is not null)
+        {
             return;
+        }
 
         RevokedAt = now;
         RevocationReason = reason;

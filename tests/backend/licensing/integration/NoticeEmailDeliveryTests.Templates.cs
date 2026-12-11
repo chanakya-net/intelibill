@@ -20,9 +20,14 @@ public sealed partial class NoticeEmailDeliveryTests
             var notices = merchant.RootElement.GetProperty("billing").GetProperty("notices");
             foreach (var name in new[] { "effectiveDeadline", "purposes", "thresholds", "guidance", "operationalGuidance",
                          "evidencedTermPrice", "renewalQuoteNote" })
+            {
                 Assert.True(JsonElement.DeepEquals(notices.GetProperty(name), email.RootElement.GetProperty(name)), locale + " " + name);
+            }
+
             foreach (var field in email.RootElement.GetProperty("proof").EnumerateObject())
+            {
                 Assert.False(string.IsNullOrWhiteSpace(field.Value.GetString()));
+            }
         }
     }
 

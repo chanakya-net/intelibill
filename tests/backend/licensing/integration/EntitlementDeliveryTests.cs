@@ -75,17 +75,20 @@ public sealed partial class EntitlementDeliveryTests(LicensingPostgreSqlFixture 
         var now = ShopTrialFixture.Start;
         var higherAccount = initial with
         {
-            EventId = Guid.NewGuid(), Account = initial.Account! with { Revision = 9, Restriction = "Security" },
+            EventId = Guid.NewGuid(),
+            Account = initial.Account! with { Revision = 9, Restriction = "Security" },
         };
         await ExpectAppliedAsync(fixture, higherAccount);
         var accidentalRelease = higherAccount with
         {
-            EventId = Guid.NewGuid(), Account = higherAccount.Account! with { Revision = 10, Restriction = "Unrestricted" },
+            EventId = Guid.NewGuid(),
+            Account = higherAccount.Account! with { Revision = 10, Restriction = "Unrestricted" },
         };
         Assert.Equal("ConflictingAccountScope", (await SendReceiptAsync(fixture, accidentalRelease)).Disposition);
         var release = accidentalRelease with
         {
-            EventId = Guid.NewGuid(), Account = accidentalRelease.Account! with { ReleasedRevision = 9 },
+            EventId = Guid.NewGuid(),
+            Account = accidentalRelease.Account! with { ReleasedRevision = 9 },
         };
         await ExpectAppliedAsync(fixture, release);
         var replays = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => SendReceiptAsync(fixture, release)));
@@ -105,13 +108,17 @@ public sealed partial class EntitlementDeliveryTests(LicensingPostgreSqlFixture 
         Assert.Equal(LicenseProjectionDecision.Expired, Evaluate(shop, account, now.AddDays(1).AddTicks(10)));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static EntitlementSnapshotV1 Snapshot(Guid account, Guid shop, Guid request, long accountRevision,
         string restriction, long shopRevision, DateTimeOffset now) =>
+#pragma warning restore IB1004
         new(1, EntitlementSnapshotsV1.PolicyVersion, Guid.NewGuid(), account, shop, request,
             new(accountRevision, now, restriction, null),
             new(shopRevision, now, "Active", Guid.NewGuid(), "Trial", now, now.AddDays(1), null, 1, 5));
 
-    internal static async Task<EntitlementAcknowledgementV1> SendReceiptAsync(EntitlementDeliveryFixture fixture, EntitlementSnapshotV1 snapshot)
+    internal static async Task<EntitlementAcknowledgementV1> SendReceiptAsync(
+        EntitlementDeliveryFixture fixture,
+        EntitlementSnapshotV1 snapshot)
     {
         var (response, ack) = await fixture.SendAsync(snapshot);
         using (response)

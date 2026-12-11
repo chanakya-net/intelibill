@@ -11,7 +11,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ProtectedHistoryAccessLicensingTests
+#pragma warning restore CA1506
 {
     [Fact]
     public Task Prepared_history_is_withheld_after_applied_security() =>
@@ -68,7 +70,10 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         Assert.Null(response.Content.Headers.ContentDisposition);
         var raw = await response.Content.ReadAsStringAsync(Ct);
         if (storedId is { } id)
+        {
             Assert.DoesNotContain(id.ToString("D"), raw, StringComparison.OrdinalIgnoreCase);
+        }
+
         var body = JsonSerializer.Deserialize<JsonElement>(raw);
         Assert.Equal("Licence.SecuritySuspended", body.GetProperty("code").GetString());
         Assert.False(body.TryGetProperty("document", out _));
@@ -121,7 +126,9 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         {
             detailPath, "/api/sales", "/api/sales/profit-loss", "/api/exports/sales", tallyPath, "/api/exports/profit-loss",
         })
+        {
             await AssertSecurityDenialAsync(merchant, path);
+        }
 
         using var selector = await merchant.GetAsync("/api/shops/me", Ct);
         Assert.Equal(HttpStatusCode.OK, selector.StatusCode);
@@ -164,7 +171,14 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         var restriction = firstGrant with
         {
             EventId = Guid.NewGuid(),
-            Shop = firstGrant.Shop! with { Revision = 2, Suspension = new CustomerSuspensionV1("Security", effective, "Fixture restriction") },
+            Shop = firstGrant.Shop! with
+            {
+                Revision = 2,
+                Suspension = new CustomerSuspensionV1(
+                "Security",
+                effective,
+                "Fixture restriction")
+            },
         };
         await DeliverAsync(delivery, key, restriction);
         _clock.Now = effective;
@@ -222,10 +236,14 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         {
             var executed = await next();
             if (context.ActionDescriptor.RouteValues["action"] != action || executed.Exception is not null)
+            {
                 return;
+            }
 
             if (result is not null)
+            {
                 executed.Result = result;
+            }
 
             Ready.TrySetResult();
             await Resume.Task.WaitAsync(context.HttpContext.RequestAborted);

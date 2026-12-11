@@ -20,7 +20,9 @@ public sealed class Gstr2bAccess(
     internal async Task<Error?> CheckActorAsync(Guid shop, Guid actor, SessionClaims? session, CancellationToken ct)
     {
         if (await sessions.SessionDenialAsync(session, actor, shop, ct) is { } denial)
+        {
             return denial;
+        }
 
         return await shops.GetActiveRoleAsync(actor, shop, ct) is ShopRole.Owner or ShopRole.Manager
             ? null
@@ -31,11 +33,15 @@ public sealed class Gstr2bAccess(
     {
         var shop = await shops.GetCurrentForSetupAsync(shopId, ct);
         if (shop is null)
+        {
             return AppErrors.Shop.ShopNotFound;
+        }
 
         var gstin = shop.TaxRegime == TaxRegime.Regular ? Gstin.Normalize(shop.GstNumber) : null;
         if (gstin is null || !Gstin.IsValid(gstin))
+        {
             return AppErrors.Gstr2b.ShopNotRegistered;
+        }
 
         return new Gstr2bShop(shop.Id, gstin, shop.BusinessTimeZoneId);
     }

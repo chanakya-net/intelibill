@@ -138,17 +138,49 @@ public sealed class GstSupplyClassAndHsnTests(PostgreSqlTestFixture fixture)
         var tokenA = await RegisterAsync(client);
         var shopAToken = await CreateShopAsync(client, tokenA);
 
-        await AddInventoryAsync(client, shopAToken, UniqueBarcode(), "B-NOHSN", 5m, hsnCode: null, taxRatePercent: 18m, itemName: "Item No Hsn");
-        await AddInventoryAsync(client, shopAToken, UniqueBarcode(), "B-ZERO", 5m, hsnCode: "1006", taxRatePercent: 0m, itemName: "Item Zero Rate");
+        await AddInventoryAsync(
+            client,
+            shopAToken,
+            UniqueBarcode(),
+            "B-NOHSN",
+            5m,
+            hsnCode: null,
+            taxRatePercent: 18m,
+            itemName: "Item No Hsn");
+        await AddInventoryAsync(
+            client,
+            shopAToken,
+            UniqueBarcode(),
+            "B-ZERO",
+            5m,
+            hsnCode: "1006",
+            taxRatePercent: 0m,
+            itemName: "Item Zero Rate");
         var exemptBar = UniqueBarcode();
         var exemptInbound = await AddInventoryAsync(
             client, shopAToken, exemptBar, "B-EXEMPT", 5m, hsnCode: "1006", taxRatePercent: 0m, itemName: "Item Exempt");
         var exemptId = exemptInbound.GetProperty("itemId").GetGuid();
-        await PatchItemAsync(client, shopAToken, exemptId, exemptBar, hsnCode: "1006", supplyClass: "Exempt", taxRate: 0m, name: "Item Exempt");
+        await PatchItemAsync(
+            client,
+            shopAToken,
+            exemptId,
+            exemptBar,
+            hsnCode: "1006",
+            supplyClass: "Exempt",
+            taxRate: 0m,
+            name: "Item Exempt");
 
         var tokenB = await RegisterAsync(client);
         var shopBToken = await CreateShopAsync(client, tokenB);
-        await AddInventoryAsync(client, shopBToken, UniqueBarcode(), "B-OTHER", 5m, hsnCode: null, taxRatePercent: 0m, itemName: "Shop B Item");
+        await AddInventoryAsync(
+            client,
+            shopBToken,
+            UniqueBarcode(),
+            "B-OTHER",
+            5m,
+            hsnCode: null,
+            taxRatePercent: 0m,
+            itemName: "Shop B Item");
 
         var classRequired = await GetItemsAsync(client, shopAToken, "ClassRequired");
         var gaps = classRequired.GetProperty("gstGaps");
@@ -156,8 +188,8 @@ public sealed class GstSupplyClassAndHsnTests(PostgreSqlTestFixture fixture)
         Assert.Equal(0, gaps.GetProperty("shortHsn").GetInt32());
         Assert.Equal(1, gaps.GetProperty("classRequired").GetInt32());
         var listed = classRequired.GetProperty("items").EnumerateArray().ToList();
-        Assert.Single(listed);
-        Assert.Equal("1006", listed[0].GetProperty("hsnCode").GetString());
+        var listedItem = Assert.Single(listed);
+        Assert.Equal("1006", listedItem.GetProperty("hsnCode").GetString());
         Assert.DoesNotContain(listed, i => i.GetProperty("id").GetGuid() == exemptId);
 
         var missing = await GetItemsAsync(client, shopAToken, "MissingHsn");
@@ -168,10 +200,10 @@ public sealed class GstSupplyClassAndHsnTests(PostgreSqlTestFixture fixture)
         Assert.Equal(1, shopBAll.GetProperty("gstGaps").GetProperty("classRequired").GetInt32());
     }
 
-    private static Task<HttpResponseMessage> RecordSaleAsync(
+    private static async Task<HttpResponseMessage> RecordSaleAsync(
         HttpClient client, string token, string barcode, Guid batchId, string? clientHsn)
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/sales");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/sales");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Content = JsonContent.Create(new
         {
@@ -197,9 +229,10 @@ public sealed class GstSupplyClassAndHsnTests(PostgreSqlTestFixture fixture)
                 },
             },
         });
-        return client.SendAsync(request);
+        return await client.SendAsync(request);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task PatchItemAsync(
         HttpClient client,
         string token,
@@ -209,6 +242,7 @@ public sealed class GstSupplyClassAndHsnTests(PostgreSqlTestFixture fixture)
         string supplyClass,
         decimal taxRate,
         string name = "Test Item")
+#pragma warning restore IB1004
     {
         using var req = new HttpRequestMessage(HttpMethod.Patch, $"/api/items/{itemId}");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -226,7 +260,8 @@ public sealed class GstSupplyClassAndHsnTests(PostgreSqlTestFixture fixture)
         resp.EnsureSuccessStatusCode();
     }
 
-    private static Task<HttpResponseMessage> PostOfflineSyncAsync(
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+    private static async Task<HttpResponseMessage> PostOfflineSyncAsync(
         HttpClient client,
         string token,
         string deviceId,
@@ -235,8 +270,9 @@ public sealed class GstSupplyClassAndHsnTests(PostgreSqlTestFixture fixture)
         string barcode,
         Guid batchId,
         string? deviceHsn)
+#pragma warning restore IB1004
     {
-        var req = new HttpRequestMessage(HttpMethod.Post, "/api/sales/offline-sync");
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/sales/offline-sync");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         req.Content = JsonContent.Create(new
         {
@@ -288,7 +324,7 @@ public sealed class GstSupplyClassAndHsnTests(PostgreSqlTestFixture fixture)
                 },
             },
         });
-        return client.SendAsync(req);
+        return await client.SendAsync(req);
     }
 
     private static async Task<JsonElement> GetSaleDetailAsync(HttpClient client, string token, Guid saleId)

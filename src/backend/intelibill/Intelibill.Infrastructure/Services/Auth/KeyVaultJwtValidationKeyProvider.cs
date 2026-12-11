@@ -19,10 +19,12 @@ public sealed class KeyVaultJwtValidationKeyProvider
     private DateTimeOffset _refreshAt;
     private DateTimeOffset _retryMissAt;
 
+#pragma warning disable CA1062 // An explicit null guard on options would change exception behavior.
     public KeyVaultJwtValidationKeyProvider(IOptions<JwtOptions> options, TimeProvider clock)
         : this(options.Value, clock, CreateClient(options.Value))
     {
     }
+#pragma warning restore CA1062
 
     internal KeyVaultJwtValidationKeyProvider(JwtOptions options, TimeProvider clock, KeyClient client)
     {
@@ -32,11 +34,15 @@ public sealed class KeyVaultJwtValidationKeyProvider
         _keyName = new Uri(options.KeyVaultKeyId!).AbsolutePath.Trim('/').Split('/')[1];
     }
 
+#pragma warning disable CA1062 // An explicit null guard on securityToken would change exception behavior.
+#pragma warning disable IDE0060 // Retain the parameter for caller and signature compatibility.
     public IEnumerable<SecurityKey> Resolve(string token, SecurityToken securityToken, string? kid, TokenValidationParameters parameters)
     {
         // An unverified issuer may rule a key out. Signature, issuer, audience and lifetime validation still govern acceptance.
         if (!string.Equals(securityToken.Issuer, _options.Issuer, StringComparison.Ordinal))
+        {
             return [];
+        }
 
         lock (_gate)
         {
@@ -50,11 +56,15 @@ public sealed class KeyVaultJwtValidationKeyProvider
             }
 
             if (kid is null)
+            {
                 return _enabled.Values;
+            }
 
             return _enabled.TryGetValue(kid, out var key) ? [key] : [];
         }
     }
+#pragma warning restore IDE0060
+#pragma warning restore CA1062
 
     private Dictionary<string, SecurityKey> ReadEnabledKeys()
     {
@@ -76,7 +86,9 @@ public sealed class KeyVaultJwtValidationKeyProvider
         {
             var fields = PemEncoding.Find(pem);
             if (!pem.AsSpan(fields.Label).SequenceEqual("PUBLIC KEY"))
+            {
                 throw new CryptographicException("JWT verification requires a public key PEM.");
+            }
 
             using var rsa = RSA.Create();
             rsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(pem[fields.Base64Data]), out _);

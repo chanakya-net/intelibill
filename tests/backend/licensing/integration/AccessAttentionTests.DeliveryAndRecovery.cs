@@ -21,31 +21,9 @@ public sealed partial class AccessAttentionTests
         var delivery = fixture.Checkout.Delivery;
         var ownerDb = fixture.Hosts.LicensingOwner;
 
-        // 1. Seed a pending capacity increase whose CapacityReserve command is DeadLetter (12 attempts, Unavailable)
-        //    and a second shop whose Snapshot is DeadLetter, plus a Leased and a Pending control outbox job.
-        var (capPkg, capTerm) = await SlotAssignmentTests.PrepareAsync(fixture);
-        await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb, "TRUNCATE public.rate_limit_buckets");
-        var (snapPkg, _) = await SlotAssignmentTests.PrepareAsync(fixture);
-        await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb, "TRUNCATE public.rate_limit_buckets");
-        var (leasedPkg, _) = await SlotAssignmentTests.PrepareAsync(fixture);
+        var (capPkg, capTerm, snapPkg, leasedPkg) = await PrepareDeliveryPackagesAsync(fixture, delivery);
 
-        var paidThrough = await UtcScalarAsync(
-            fixture,
-            $"SELECT ends_at FROM public.subscription_coverage_terms WHERE term_id = '{capTerm:D}'");
-        var incQuote = await PaidCapacityIncreaseTests.IncreaseSeatsAsync(fixture, capPkg, capTerm, paidThrough, capacity: 4);
-        var incAttempt = await StartPaymentAsync(capPkg, incQuote);
-        await PostAsync(capPkg.Payer.Client, CapturePath(incQuote, incAttempt), new { outcome = "Captured" });
-        AssertStatus(await VerifyAsync(capPkg.Payer.Client, incQuote, incAttempt), "Verified", "Pending", "NotApplicable");
-
-        var capEventId = (Guid)(await fixture.ScalarAsync(
-            $"SELECT reserve_event FROM public.capacity_increases WHERE order_id = '{incQuote.OrderId:D}'"))!;
-        var bogusNextAttempt = CapacityIncreaseQuoteTests.January31.AddDays(45);
-        await LicensingPostgreSqlFixture.ExecuteAsync(ownerDb, $"""
-            UPDATE public.entitlement_outbox
-            SET status = 'DeadLetter', attempts = 12, last_failure = 'Unavailable',
-                lease_token = NULL, lease_expires_at = NULL, next_attempt_at = '{bogusNextAttempt:O}'::timestamptz
-            WHERE event_id = '{capEventId:D}';
-            """);
+        var (capEventId, bogusNextAttempt) = await SeedCapacityRetryAsync(fixture, ownerDb, capPkg, capTerm);
 
         // Create a fresh shop-scoped restriction on snapPkg -> mark its delivery DeadLetter.
         using var platform = await AccessTimelineTests.SignInPlatformAsync(delivery);
@@ -54,6 +32,167 @@ public sealed partial class AccessAttentionTests
             platform,
             "security-administrator",
             "access-attention-s3-security@example.test");
+        var (restrEventId, leasedEventId) = await SeedRestrictionAndLeasedEventsAsync(
+            fixture,
+            ownerDb,
+            snapPkg,
+            leasedPkg,
+            bogusNextAttempt,
+            security);
+
+        // 2. Seed all five distinct roles + a combined role (PlatformOwner + SecurityAdministrator) and a AdminRecovery
+        //    open ReviewedReset plus redeemed, retired/superseded and self-service RecoveryCode controls.
+        using var support = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "support",
+            "access-attention-s3-support@example.test");
+        using var billing = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "billing",
+            "access-attention-s3-billing@example.test");
+        using var manager = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "licensing-manager",
+            "access-attention-s3-manager@example.test");
+        const string targetEmail = "access-attention-s3-target@example.test";
+        _ = await InvoiceAttachmentTests.EnrollAsync(fixture.Checkout, platform, targetEmail, "support");
+
+        // Issue a real reviewed reset via POST /api/admin/recovery/resets (PlatformOwner with recent MFA).
+        using var freshPlatform = await fixture.Checkout.Trial.Catalogue.SignInOwnerAsync();
+        using var resetResponse = await RequestReviewedResetAsync(targetEmail, freshPlatform);
+        var (openRecoveryId, resetToken, resetExpiresAt) = await ReadReviewedResetAsync(resetResponse);
+
+        var (redeemedId, retiredId, selfServiceId, digestA) = await SeedRecoveryControlsAsync(fixture, ownerDb, targetEmail);
+
+        var billingDead = await VerifyBillingDeliveryAsync(capPkg, capTerm, capEventId, bogusNextAttempt, restrEventId, billing);
+
+        var securityDead = await VerifySecurityDeliveryAsync(snapPkg, capEventId, bogusNextAttempt, security, restrEventId, leasedEventId);
+
+        // Support sees restriction dead letters too, and NOT capacity commands.
+        var supportDead = await ReadAttentionAsync(support, $"{Route}?kind=DeliveryDeadLetter");
+        Assert.Contains(Items(supportDead, "DeliveryDeadLetter"), r => r.GetProperty("itemId").GetGuid() == restrEventId);
+        Assert.DoesNotContain(Items(supportDead, "DeliveryDeadLetter"), r => r.GetProperty("itemId").GetGuid() == capEventId);
+
+        var ownerRead = await ReadReviewedRecoveryAsync(freshPlatform, openRecoveryId, resetExpiresAt);
+
+        await VerifyRecoveryRevalidationAsync(capPkg, freshPlatform, openRecoveryId, redeemedId, retiredId, selfServiceId);
+
+        await VerifyExpiryAndCombinedRoleAsync(
+            fixture, delivery, (capPkg, snapPkg), resetExpiresAt,
+            (ownerRead, billingDead, securityDead), (targetEmail, resetToken, digestA));
+    }
+
+    private static async Task VerifyExpiryAndCombinedRoleAsync(
+        SubscriptionRenewalFixture fixture,
+        EntitlementDeliveryFixture delivery,
+        (Package Capacity, Package Snapshot) packages,
+        DateTimeOffset resetExpiresAt,
+        (JsonElement Owner, JsonElement Billing, JsonElement Security) responses,
+        (string Email, string Token, string Digest) sensitiveValues)
+    {
+        var (capPkg, snapPkg) = packages;
+        var (ownerRead, billingDead, securityDead) = responses;
+        var (targetEmail, resetToken, digestA) = sensitiveValues;
+        // Exact credential-time expiry boundary: grant_expires_at - 1 us (open) and grant_expires_at (closed).
+        var clock = fixture.Checkout.Trial.Catalogue.Clock;
+        clock.Advance(resetExpiresAt - clock.GetUtcNow() - TimeSpan.FromMinutes(1));
+        using var expiryPlatform = await fixture.Checkout.Trial.Catalogue.SignInOwnerAsync();
+        await VerifyRecoveryExpiryAsync(resetExpiresAt, clock, expiryPlatform);
+        using var freshSupport = await AccessTimelineTests.SignInRoleAsync(
+            delivery, expiryPlatform, "support", "access-attention-s3-support2@example.test");
+        using var freshBilling = await AccessTimelineTests.SignInRoleAsync(
+            delivery, expiryPlatform, "billing", "access-attention-s3-billing2@example.test");
+        using var freshManager = await AccessTimelineTests.SignInRoleAsync(
+            delivery, expiryPlatform, "licensing-manager", "access-attention-s3-manager2@example.test");
+        using var freshSecurity = await AccessTimelineTests.SignInRoleAsync(
+            delivery, expiryPlatform, "security-administrator", "access-attention-s3-security2@example.test");
+        await VerifyRecoveryPermissionsAsync(capPkg, snapPkg, freshSupport, freshBilling, freshManager, freshSecurity);
+
+        // Combined role (PlatformOwner + SecurityAdministrator) gets union of both allowed sets.
+        const string comboEmail = "access-attention-s3-combo@example.test";
+        var catalogue = fixture.Checkout.Trial.Catalogue;
+        using var comboGrantor = await catalogue.SignInOwnerAsync();
+        var comboSeed = await catalogue.EnrollOperatorAsync(comboGrantor, comboEmail);
+        await CatalogueAdminFixture.GrantAsync(comboGrantor, comboEmail, "platform-owner", "security-administrator");
+        using var combo = await catalogue.SignInOperatorAsync(comboSeed, comboEmail);
+        var comboRead = await ReadAttentionAsync(combo, Route);
+        var comboKinds = comboRead.GetProperty("allowedKinds").EnumerateArray().Select(e => e.GetString()!).ToArray();
+        Assert.Equal<string>(["StaleAcknowledgement", "DeliveryDeadLetter", "ReviewedRecovery"], comboKinds);
+
+        // Zero secrets, PII, grant digests, reset tokens, investigation text, device refs or financial amounts!
+        foreach (var raw in new[] { ownerRead.GetRawText(), billingDead.GetRawText(), securityDead.GetRawText(), comboRead.GetRawText() })
+        {
+            VerifyRecoveryDetailsHidden(targetEmail, resetToken, digestA, raw);
+        }
+    }
+
+    private static async Task<(Guid Redeemed, Guid Retired, Guid SelfService, string Digest)> SeedRecoveryControlsAsync(
+        SubscriptionRenewalFixture fixture, Npgsql.NpgsqlConnectionStringBuilder ownerDb, string targetEmail)
+    {
+        // Add self-service RecoveryCode (kind = 1), redeemed ReviewedReset, and retired ReviewedReset controls.
+        var targetAdminId = (Guid)(await fixture.ScalarAsync(
+            $"SELECT id FROM public.admin_identities WHERE email = '{targetEmail.ToUpperInvariant()}'"))!;
+        var reviewerId = (Guid)(await fixture.ScalarAsync(
+            $"SELECT id FROM public.admin_identities WHERE email = '{AdminRecoveryTests.OwnerEmail.ToUpperInvariant()}'"))!;
+        var credNow = fixture.Checkout.Trial.Catalogue.Clock.GetUtcNow();
+        var digestA = new string('A', 64);
+        var (redeemedId, retiredId, selfServiceId) = await SeedRecoveryHistoryAsync(ownerDb, targetAdminId, reviewerId, credNow, digestA);
+        return (redeemedId, retiredId, selfServiceId, digestA);
+    }
+
+    private static async Task<(Guid Id, string Token, DateTimeOffset ExpiresAt)> ReadReviewedResetAsync(
+        HttpResponseMessage resetResponse)
+    {
+        var resetBody = await resetResponse.Content.ReadAsStringAsync();
+        Assert.True(resetResponse.StatusCode == HttpStatusCode.Created, resetBody);
+        var resetJson = JsonElement.Parse(resetBody);
+        var openRecoveryId = resetJson.GetProperty("recoveryId").GetGuid();
+        var resetToken = resetJson.GetProperty("resetToken").GetString()!;
+        var resetExpiresAt = resetJson.GetProperty("expiresAt").GetDateTimeOffset();
+        return (openRecoveryId, resetToken, resetExpiresAt);
+    }
+
+    private static async Task<(Package, Guid, Package, Package)> PrepareDeliveryPackagesAsync(
+        SubscriptionRenewalFixture fixture, EntitlementDeliveryFixture delivery)
+    {
+        // 1. Seed a pending capacity increase whose CapacityReserve command is DeadLetter (12 attempts, Unavailable)
+        //    and a second shop whose Snapshot is DeadLetter, plus a Leased and a Pending control outbox job.
+        var (capPkg, capTerm) = await SlotAssignmentTests.PrepareAsync(fixture);
+        await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb, "TRUNCATE public.rate_limit_buckets");
+        var (snapPkg, _) = await SlotAssignmentTests.PrepareAsync(fixture);
+        await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb, "TRUNCATE public.rate_limit_buckets");
+        var (leasedPkg, _) = await SlotAssignmentTests.PrepareAsync(fixture);
+        return (capPkg, capTerm, snapPkg, leasedPkg);
+    }
+
+    private static async Task<(Guid capEventId, DateTimeOffset bogusNextAttempt)> SeedCapacityRetryAsync(
+        SubscriptionRenewalFixture fixture,
+        Npgsql.NpgsqlConnectionStringBuilder ownerDb,
+        Package capPkg,
+        Guid capTerm)
+    {
+        var capEventId = await ReadCapacityEventAsync(fixture, capPkg, capTerm);
+        var bogusNextAttempt = CapacityIncreaseQuoteTests.January31.AddDays(45);
+        await LicensingPostgreSqlFixture.ExecuteAsync(ownerDb, $"""
+            UPDATE public.entitlement_outbox
+            SET status = 'DeadLetter', attempts = 12, last_failure = 'Unavailable',
+                lease_token = NULL, lease_expires_at = NULL, next_attempt_at = '{bogusNextAttempt:O}'::timestamptz
+            WHERE event_id = '{capEventId:D}';
+            """);
+        return (capEventId, bogusNextAttempt);
+    }
+
+    private static async Task<(Guid restrEventId, Guid leasedEventId)> SeedRestrictionAndLeasedEventsAsync(
+        SubscriptionRenewalFixture fixture,
+        Npgsql.NpgsqlConnectionStringBuilder ownerDb,
+        Package snapPkg,
+        Package leasedPkg,
+        DateTimeOffset bogusNextAttempt,
+        SessionRefreshCookieBrowser security)
+    {
         var restrId = await RestrictionReleaseTests.SuspendAsync(
             security,
             $"/api/admin/accounts/{snapPkg.Account:D}/restrictions",
@@ -61,39 +200,15 @@ public sealed partial class AccessAttentionTests
             snapPkg.Shops[0].ShopId);
         var restrEventId = (Guid)(await fixture.ScalarAsync(
             $"SELECT event_id FROM public.operational_restriction_deliveries WHERE restriction_id = '{restrId:D}'"))!;
-        await LicensingPostgreSqlFixture.ExecuteAsync(ownerDb, $"""
-            UPDATE public.entitlement_outbox
-            SET status = 'DeadLetter', attempts = 12, last_failure = 'Rejected',
-                lease_token = NULL, lease_expires_at = NULL, next_attempt_at = '{bogusNextAttempt:O}'::timestamptz
-            WHERE event_id = '{restrEventId:D}';
-            """);
+        var leasedEventId = await SeedLeasedEventAsync(fixture, ownerDb, leasedPkg, bogusNextAttempt, security, restrEventId);
+        return (restrEventId, leasedEventId);
+    }
 
-        // Put leasedPkg's restriction delivery into Leased (must NOT appear in DeliveryDeadLetter).
-        var leasedRestr = await RestrictionReleaseTests.SuspendAsync(
-            security,
-            $"/api/admin/accounts/{leasedPkg.Account:D}/restrictions",
-            "Shop",
-            leasedPkg.Shops[0].ShopId);
-        var leasedEventId = (Guid)(await fixture.ScalarAsync(
-            $"SELECT event_id FROM public.operational_restriction_deliveries WHERE restriction_id = '{leasedRestr:D}'"))!;
-        await LicensingPostgreSqlFixture.ExecuteAsync(ownerDb, $"""
-            UPDATE public.entitlement_outbox
-            SET status = 'Leased', attempts = 2, last_failure = 'Unavailable',
-                lease_token = gen_random_uuid(), lease_expires_at = '{CapacityIncreaseQuoteTests.January31.AddMinutes(30):O}'::timestamptz
-            WHERE event_id = '{leasedEventId:D}';
-            """);
-
-        // 2. Seed all five distinct roles + a combined role (PlatformOwner + SecurityAdministrator) and a AdminRecovery
-        //    open ReviewedReset plus redeemed, retired/superseded and self-service RecoveryCode controls.
-        using var support = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "support", "access-attention-s3-support@example.test");
-        using var billing = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "billing", "access-attention-s3-billing@example.test");
-        using var manager = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "licensing-manager", "access-attention-s3-manager@example.test");
-        const string targetEmail = "access-attention-s3-target@example.test";
-        _ = await InvoiceAttachmentTests.EnrollAsync(fixture.Checkout, platform, targetEmail, "support");
-
-        // Issue a real reviewed reset via POST /api/admin/recovery/resets (PlatformOwner with recent MFA).
-        var freshPlatform = await fixture.Checkout.Trial.Catalogue.SignInOwnerAsync();
-        using var resetResponse = await ComplimentaryGrantFixture.PostAsync(
+    private static async Task<HttpResponseMessage> RequestReviewedResetAsync(
+        string targetEmail,
+        SessionRefreshCookieBrowser freshPlatform)
+    {
+        var resetResponse = await ComplimentaryGrantFixture.PostAsync(
             freshPlatform,
             "/api/admin/recovery/resets",
             new
@@ -104,20 +219,16 @@ public sealed partial class AccessAttentionTests
                 evidenceReference = "SEC-2028-9301",
                 confirmed = true,
             });
-        var resetBody = await resetResponse.Content.ReadAsStringAsync();
-        Assert.True(resetResponse.StatusCode == HttpStatusCode.Created, resetBody);
-        var resetJson = JsonElement.Parse(resetBody);
-        var openRecoveryId = resetJson.GetProperty("recoveryId").GetGuid();
-        var resetToken = resetJson.GetProperty("resetToken").GetString()!;
-        var resetExpiresAt = resetJson.GetProperty("expiresAt").GetDateTimeOffset();
+        return resetResponse;
+    }
 
-        // Add self-service RecoveryCode (kind = 1), redeemed ReviewedReset, and retired ReviewedReset controls.
-        var targetAdminId = (Guid)(await fixture.ScalarAsync(
-            $"SELECT id FROM public.admin_identities WHERE email = '{targetEmail.ToUpperInvariant()}'"))!;
-        var reviewerId = (Guid)(await fixture.ScalarAsync(
-            $"SELECT id FROM public.admin_identities WHERE email = '{AdminRecoveryTests.OwnerEmail.ToUpperInvariant()}'"))!;
-        var credNow = fixture.Checkout.Trial.Catalogue.Clock.GetUtcNow();
-        var digestA = new string('A', 64);
+    private static async Task<(Guid redeemedId, Guid retiredId, Guid selfServiceId)> SeedRecoveryHistoryAsync(
+        Npgsql.NpgsqlConnectionStringBuilder ownerDb,
+        Guid targetAdminId,
+        Guid reviewerId,
+        DateTimeOffset credNow,
+        string digestA)
+    {
         var digestB = new string('B', 64);
         var redeemedId = Guid.NewGuid();
         var retiredId = Guid.NewGuid();
@@ -143,7 +254,98 @@ public sealed partial class AccessAttentionTests
                 '{reviewerId:D}', 2, 2, 'SEC-RETIRED', '{digestB}',
                 '{credNow.AddHours(20):O}'::timestamptz, '{credNow.AddMinutes(-15):O}'::timestamptz);
             """);
+        return (redeemedId, retiredId, selfServiceId);
+    }
 
+    private static async Task VerifyRecoveryExpiryAsync(
+        DateTimeOffset resetExpiresAt,
+        OwnerBootstrapTests.TestClock clock,
+        SessionRefreshCookieBrowser expiryPlatform)
+    {
+        clock.Advance(resetExpiresAt - clock.GetUtcNow() - Microsecond);
+        Assert.Single(Items(await ReadAttentionAsync(expiryPlatform, $"{Route}?kind=ReviewedRecovery"), "ReviewedRecovery"));
+        clock.Advance(Microsecond);
+        Assert.Empty(Items(await ReadAttentionAsync(expiryPlatform, $"{Route}?kind=ReviewedRecovery"), "ReviewedRecovery"));
+
+        // 5. All five roles individually + denied backing APIs + zero sensitive/financial disclosure!
+        await AssertRefusedAsync(expiryPlatform, $"{Route}?kind=StaleAcknowledgement", HttpStatusCode.Forbidden, "Reporting.AccessDenied");
+    }
+
+    private static void VerifyRecoveryDetailsHidden(
+        string targetEmail,
+        string resetToken,
+        string digestA,
+        string raw)
+    {
+        Assert.DoesNotContain(targetEmail, raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(resetToken, raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("SEC-2028-9301", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain(digestA, raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("pricePaise", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("amountPaise", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("deviceRef", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("grantDigest", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("nextAttemptAt", raw, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static async Task<Guid> ReadCapacityEventAsync(
+        SubscriptionRenewalFixture fixture,
+        Package capPkg,
+        Guid capTerm)
+    {
+        var paidThrough = await UtcScalarAsync(
+            fixture,
+            $"SELECT ends_at FROM public.subscription_coverage_terms WHERE term_id = '{capTerm:D}'");
+        var incQuote = await PaidCapacityIncreaseTests.IncreaseSeatsAsync(fixture, capPkg, capTerm, paidThrough, capacity: 4);
+        var incAttempt = await StartPaymentAsync(capPkg, incQuote);
+        await PostAsync(capPkg.Payer.Client, CapturePath(incQuote, incAttempt), new { outcome = "Captured" });
+        AssertStatus(await VerifyAsync(capPkg.Payer.Client, incQuote, incAttempt), "Verified", "Pending", "NotApplicable");
+
+        var capEventId = (Guid)(await fixture.ScalarAsync(
+            $"SELECT reserve_event FROM public.capacity_increases WHERE order_id = '{incQuote.OrderId:D}'"))!;
+        return capEventId;
+    }
+
+    private static async Task<Guid> SeedLeasedEventAsync(
+        SubscriptionRenewalFixture fixture,
+        Npgsql.NpgsqlConnectionStringBuilder ownerDb,
+        Package leasedPkg,
+        DateTimeOffset bogusNextAttempt,
+        SessionRefreshCookieBrowser security,
+        Guid restrEventId)
+    {
+        await LicensingPostgreSqlFixture.ExecuteAsync(ownerDb, $"""
+            UPDATE public.entitlement_outbox
+            SET status = 'DeadLetter', attempts = 12, last_failure = 'Rejected',
+                lease_token = NULL, lease_expires_at = NULL, next_attempt_at = '{bogusNextAttempt:O}'::timestamptz
+            WHERE event_id = '{restrEventId:D}';
+            """);
+
+        // Put leasedPkg's restriction delivery into Leased (must NOT appear in DeliveryDeadLetter).
+        var leasedRestr = await RestrictionReleaseTests.SuspendAsync(
+            security,
+            $"/api/admin/accounts/{leasedPkg.Account:D}/restrictions",
+            "Shop",
+            leasedPkg.Shops[0].ShopId);
+        var leasedEventId = (Guid)(await fixture.ScalarAsync(
+            $"SELECT event_id FROM public.operational_restriction_deliveries WHERE restriction_id = '{leasedRestr:D}'"))!;
+        await LicensingPostgreSqlFixture.ExecuteAsync(ownerDb, $"""
+            UPDATE public.entitlement_outbox
+            SET status = 'Leased', attempts = 2, last_failure = 'Unavailable',
+                lease_token = gen_random_uuid(), lease_expires_at = '{CapacityIncreaseQuoteTests.January31.AddMinutes(30):O}'::timestamptz
+            WHERE event_id = '{leasedEventId:D}';
+            """);
+        return leasedEventId;
+    }
+
+    private static async Task<JsonElement> VerifyBillingDeliveryAsync(
+        Package capPkg,
+        Guid capTerm,
+        Guid capEventId,
+        DateTimeOffset bogusNextAttempt,
+        Guid restrEventId,
+        SessionRefreshCookieBrowser billing)
+    {
         // 3. Verify DeliveryDeadLetter semantics and role scoping.
         var billingDead = await ReadAttentionAsync(billing, $"{Route}?kind=DeliveryDeadLetter");
         var capDeadRow = Assert.Single(Items(billingDead, "DeliveryDeadLetter"), r => r.GetProperty("itemId").GetGuid() == capEventId);
@@ -159,7 +361,17 @@ public sealed partial class AccessAttentionTests
         AssertAction(capDeadRow, "InspectCapacity", accountId: capPkg.Account, termId: capTerm, focus: "capacity");
         // Billing cannot see restriction dead letters!
         Assert.DoesNotContain(Items(billingDead, "DeliveryDeadLetter"), r => r.GetProperty("itemId").GetGuid() == restrEventId);
+        return billingDead;
+    }
 
+    private static async Task<JsonElement> VerifySecurityDeliveryAsync(
+        Package snapPkg,
+        Guid capEventId,
+        DateTimeOffset bogusNextAttempt,
+        SessionRefreshCookieBrowser security,
+        Guid restrEventId,
+        Guid leasedEventId)
+    {
         // Security sees the shop-scoped restriction dead letter (with shopId on action!) and NOT capacity or leased rows.
         var securityDead = await ReadAttentionAsync(security, $"{Route}?kind=DeliveryDeadLetter");
         var restrDeadRow = Assert.Single(Items(securityDead, "DeliveryDeadLetter"), r => r.GetProperty("itemId").GetGuid() == restrEventId);
@@ -170,12 +382,14 @@ public sealed partial class AccessAttentionTests
         AssertAction(restrDeadRow, "InspectRestriction", accountId: snapPkg.Account, shopId: snapPkg.Shops[0].ShopId);
         Assert.DoesNotContain(Items(securityDead, "DeliveryDeadLetter"), r => r.GetProperty("itemId").GetGuid() == capEventId);
         Assert.DoesNotContain(Items(securityDead, "DeliveryDeadLetter"), r => r.GetProperty("itemId").GetGuid() == leasedEventId);
+        return securityDead;
+    }
 
-        // Support sees restriction dead letters too, and NOT capacity commands.
-        var supportDead = await ReadAttentionAsync(support, $"{Route}?kind=DeliveryDeadLetter");
-        Assert.Contains(Items(supportDead, "DeliveryDeadLetter"), r => r.GetProperty("itemId").GetGuid() == restrEventId);
-        Assert.DoesNotContain(Items(supportDead, "DeliveryDeadLetter"), r => r.GetProperty("itemId").GetGuid() == capEventId);
-
+    private static async Task<JsonElement> ReadReviewedRecoveryAsync(
+        SessionRefreshCookieBrowser freshPlatform,
+        Guid openRecoveryId,
+        DateTimeOffset resetExpiresAt)
+    {
         // 4. Verify ReviewedRecovery visibility, exact credential-time expiry, account filter exclusion & item re-read.
         var ownerRead = await ReadAttentionAsync(freshPlatform, Route);
         var ownerKinds = ownerRead.GetProperty("allowedKinds").EnumerateArray().Select(e => e.GetString()!).ToArray();
@@ -187,7 +401,17 @@ public sealed partial class AccessAttentionTests
         Assert.Equal("VideoCall", recoveryRow.GetProperty("recovery").GetProperty("verification").GetString());
         Assert.Equal(resetExpiresAt, recoveryRow.GetProperty("expiresAt").GetDateTimeOffset());
         AssertAction(recoveryRow, "ReviewAdminRecovery", recoveryId: openRecoveryId);
+        return ownerRead;
+    }
 
+    private static async Task VerifyRecoveryRevalidationAsync(
+        Package capPkg,
+        SessionRefreshCookieBrowser freshPlatform,
+        Guid openRecoveryId,
+        Guid redeemedId,
+        Guid retiredId,
+        Guid selfServiceId)
+    {
         // Item revalidation endpoint works for PlatformOwner and excludes redeemed/retired/self-service.
         var reread = await ReadAttentionAsync(freshPlatform, $"{Route}?kind=ReviewedRecovery&itemId={openRecoveryId:D}");
         Assert.Single(Items(reread, "ReviewedRecovery"));
@@ -201,26 +425,16 @@ public sealed partial class AccessAttentionTests
         // Account filter excludes provider-identity recoveries.
         var ownerAccountScoped = await ReadAttentionAsync(freshPlatform, $"{Route}?accountId={capPkg.Account:D}");
         Assert.Empty(Items(ownerAccountScoped, "ReviewedRecovery"));
+    }
 
-        // Exact credential-time expiry boundary: grant_expires_at - 1 us (open) and grant_expires_at (closed).
-        var clock = fixture.Checkout.Trial.Catalogue.Clock;
-        clock.Advance(resetExpiresAt - clock.GetUtcNow() - TimeSpan.FromMinutes(1));
-        using var expiryPlatform = await fixture.Checkout.Trial.Catalogue.SignInOwnerAsync();
-        clock.Advance(resetExpiresAt - clock.GetUtcNow() - Microsecond);
-        Assert.Single(Items(await ReadAttentionAsync(expiryPlatform, $"{Route}?kind=ReviewedRecovery"), "ReviewedRecovery"));
-        clock.Advance(Microsecond);
-        Assert.Empty(Items(await ReadAttentionAsync(expiryPlatform, $"{Route}?kind=ReviewedRecovery"), "ReviewedRecovery"));
-
-        // 5. All five roles individually + denied backing APIs + zero sensitive/financial disclosure!
-        await AssertRefusedAsync(expiryPlatform, $"{Route}?kind=StaleAcknowledgement", HttpStatusCode.Forbidden, "Reporting.AccessDenied");
-        using var freshSupport = await AccessTimelineTests.SignInRoleAsync(
-            delivery, expiryPlatform, "support", "access-attention-s3-support2@example.test");
-        using var freshBilling = await AccessTimelineTests.SignInRoleAsync(
-            delivery, expiryPlatform, "billing", "access-attention-s3-billing2@example.test");
-        using var freshManager = await AccessTimelineTests.SignInRoleAsync(
-            delivery, expiryPlatform, "licensing-manager", "access-attention-s3-manager2@example.test");
-        using var freshSecurity = await AccessTimelineTests.SignInRoleAsync(
-            delivery, expiryPlatform, "security-administrator", "access-attention-s3-security2@example.test");
+    private static async Task VerifyRecoveryPermissionsAsync(
+        Package capPkg,
+        Package snapPkg,
+        SessionRefreshCookieBrowser freshSupport,
+        SessionRefreshCookieBrowser freshBilling,
+        SessionRefreshCookieBrowser freshManager,
+        SessionRefreshCookieBrowser freshSecurity)
+    {
         await AssertRefusedAsync(freshSupport, $"{Route}?kind=ReviewedRecovery", HttpStatusCode.Forbidden, "Reporting.AccessDenied");
         await AssertRefusedAsync(freshSupport, $"{Route}?kind=EndingException", HttpStatusCode.Forbidden, "Reporting.AccessDenied");
         await AssertRefusedAsync(freshSupport, $"{Route}?kind=PendingCapacity", HttpStatusCode.Forbidden, "Reporting.AccessDenied");
@@ -246,31 +460,6 @@ public sealed partial class AccessAttentionTests
         using (var deniedRestr = await freshManager.SendAsync(HttpMethod.Get, $"/api/admin/accounts/{snapPkg.Account:D}/restrictions"))
         {
             Assert.Equal(HttpStatusCode.Forbidden, deniedRestr.StatusCode);
-        }
-
-        // Combined role (PlatformOwner + SecurityAdministrator) gets union of both allowed sets.
-        const string comboEmail = "access-attention-s3-combo@example.test";
-        var catalogue = fixture.Checkout.Trial.Catalogue;
-        using var comboGrantor = await catalogue.SignInOwnerAsync();
-        var comboSeed = await catalogue.EnrollOperatorAsync(comboGrantor, comboEmail);
-        await CatalogueAdminFixture.GrantAsync(comboGrantor, comboEmail, "platform-owner", "security-administrator");
-        using var combo = await catalogue.SignInOperatorAsync(comboSeed, comboEmail);
-        var comboRead = await ReadAttentionAsync(combo, Route);
-        var comboKinds = comboRead.GetProperty("allowedKinds").EnumerateArray().Select(e => e.GetString()!).ToArray();
-        Assert.Equal<string>(["StaleAcknowledgement", "DeliveryDeadLetter", "ReviewedRecovery"], comboKinds);
-
-        // Zero secrets, PII, grant digests, reset tokens, investigation text, device refs or financial amounts!
-        foreach (var raw in new[] { ownerRead.GetRawText(), billingDead.GetRawText(), securityDead.GetRawText(), comboRead.GetRawText() })
-        {
-            Assert.DoesNotContain(targetEmail, raw, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain(resetToken, raw, StringComparison.Ordinal);
-            Assert.DoesNotContain("SEC-2028-9301", raw, StringComparison.Ordinal);
-            Assert.DoesNotContain(digestA, raw, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("pricePaise", raw, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("amountPaise", raw, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("deviceRef", raw, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("grantDigest", raw, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("nextAttemptAt", raw, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

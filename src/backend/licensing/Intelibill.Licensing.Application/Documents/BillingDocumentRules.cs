@@ -15,8 +15,16 @@ internal static class BillingDocumentRules
 
     internal static Error? MetadataRefusal(BillingDocumentMetadata value, DateTimeOffset now)
     {
-        if (value.ByteLength > BillingDocumentMetadataValidator.MaxBytes) return Errors.BillingDocument.TooLarge;
-        if (value.MediaType != BillingDocumentMetadataValidator.PdfMediaType) return Errors.BillingDocument.MediaTypeUnsupported;
+        if (value.ByteLength > BillingDocumentMetadataValidator.MaxBytes)
+        {
+            return Errors.BillingDocument.TooLarge;
+        }
+
+        if (value.MediaType != BillingDocumentMetadataValidator.PdfMediaType)
+        {
+            return Errors.BillingDocument.MediaTypeUnsupported;
+        }
+
         return value.IssuedOn > DateOnly.FromDateTime(BillingCalendar.LocalStart(now))
             ? Errors.BillingDocument.Invalid : null;
     }

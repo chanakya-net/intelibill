@@ -183,9 +183,14 @@ public sealed partial class DefinitionCreationGateLicensingTests
 
         using var response = await lookup;
         if (refusal is null)
+        {
             Assert.Equal("catalogue-race", (await ReadSuccessAsync(response)).GetProperty("name").GetString());
+        }
         else
+        {
             await AssertProblemAsync(response, HttpStatusCode.Forbidden, refusal);
+        }
+
         await AssertDefinitionCountAsync(binding.Shop, "import", createWhileWaiting ? 1 : 0);
     }
 

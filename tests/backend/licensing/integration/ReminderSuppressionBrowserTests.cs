@@ -33,7 +33,11 @@ public sealed class ReminderSuppressionBrowserTests(LicensingPostgreSqlFixture d
     {
         Directory.CreateDirectory(evidence);
         var root = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
-        await using var paid = await SubscriptionRenewalFixture.StartAsync(database, ReminderSuppressionTests.Start, ReminderSuppressionTests.Settings(mailpit), browser: true);
+        await using var paid = await SubscriptionRenewalFixture.StartAsync(
+            database,
+            ReminderSuppressionTests.Start,
+            ReminderSuppressionTests.Settings(mailpit),
+            browser: true);
         var queued = await SeedAsync(paid);
         await WriteCredentialsAsync(paid, queued, scratch, ct);
         await using var relay = await ProviderSwitchApiRelay.StartAsync(paid.Checkout.Delivery.LicensingApi.BaseAddress!, ct);
@@ -87,12 +91,18 @@ public sealed class ReminderSuppressionBrowserTests(LicensingPostgreSqlFixture d
         catalogue.Clock.Advance(TimeSpan.FromSeconds(30));
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows())
+        {
             options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, "fixture.json"), options);
         await JsonSerializer.SerializeAsync(file, new
         {
-            operators, password = AuditHistoryTests.InviteePassword, step = paid.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds() / 30,
-            account = queued.Target.Account, job = queued.Job,
+            operators,
+            password = AuditHistoryTests.InviteePassword,
+            step = paid.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds() / 30,
+            account = queued.Target.Account,
+            job = queued.Job,
         }, cancellationToken: ct);
     }
 
@@ -115,9 +125,15 @@ public sealed class ReminderSuppressionBrowserTests(LicensingPostgreSqlFixture d
         CancellationToken ct)
     {
         while (!process.HasExited && !File.Exists(Path.Combine(scratch, "renew.req")))
+        {
             await Task.Delay(30, ct);
+        }
+
         if (process.HasExited)
+        {
             return;
+        }
+
         var (_, status) = await RenewAsync(queued.Target, queued.Term, "Month");
         SimulatorPurchaseFixture.AssertStatus(status, "Verified", "Fulfilled", "Applying");
         await ReminderSuppressionTests.DrainMailAsync(paid);
@@ -138,12 +154,25 @@ public sealed class ReminderSuppressionBrowserTests(LicensingPostgreSqlFixture d
         Assert.Equal("Leased/Leased,Suppressed/SourceNoLongerCurrent", events);
         var observation = new
         {
-            job = queued.Job, delivery = queued.Delivery, decisionAt = ReminderSuppressionTests.Due, events,
-            staleCaptures = stale.Length, controlCaptures = 1, controlDelivery = queued.ControlDelivery,
-            browser = "Chromium, 1 passed, zero skips", languages = new[] { "en-IN", "hi-IN" },
-            billing = "Localized reason after refresh", licensingManager = "SourceNoLongerCurrent",
-            support = "Redacted", security = 403, viewport = 390, transport = "Local Mailpit and simulator",
+            job = queued.Job,
+            delivery = queued.Delivery,
+            decisionAt = ReminderSuppressionTests.Due,
+            events,
+            staleCaptures = stale.Length,
+            controlCaptures = 1,
+            controlDelivery = queued.ControlDelivery,
+            browser = "Chromium, 1 passed, zero skips",
+            languages = new[] { "en-IN", "hi-IN" },
+            billing = "Localized reason after refresh",
+            licensingManager = "SourceNoLongerCurrent",
+            support = "Redacted",
+            security = 403,
+            viewport = 390,
+            transport = "Local Mailpit and simulator",
         };
-        await File.WriteAllTextAsync(Path.Combine(evidence, "reminder-suppression-browser.json"), JsonSerializer.Serialize(observation), ct);
+        await File.WriteAllTextAsync(
+            Path.Combine(evidence, "reminder-suppression-browser.json"),
+            JsonSerializer.Serialize(observation),
+            ct);
     }
 }

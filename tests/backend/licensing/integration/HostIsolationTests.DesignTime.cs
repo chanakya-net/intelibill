@@ -24,7 +24,9 @@ public sealed partial class HostIsolationTests
         {
             SetEnvironment(runtimeSettings);
             foreach (var key in migratorSettings.Keys)
+            {
                 Environment.SetEnvironmentVariable(EnvironmentKey(key), null);
+            }
 
             var factory = new LicensingDbContextFactory();
             var error = Assert.Throws<InvalidOperationException>(() => factory.CreateDbContext([]));
@@ -32,13 +34,16 @@ public sealed partial class HostIsolationTests
             SetEnvironment(migratorSettings);
             await AssertMigratorIdentityAsync(factory, ProjectPaths.Root);
             await AssertMigratorIdentityAsync(factory, Path.Combine(ProjectPaths.Root, "src/backend/licensing/Intelibill.Licensing.Api"));
-            output.WriteLine("Design-time factory selected licensing:licensing_migrator from both directories and refused runtime-only settings.");
+            output.WriteLine(
+                "Design-time factory selected licensing:licensing_migrator from both directories and refused runtime-only settings.");
         }
         finally
         {
             Directory.SetCurrentDirectory(originalDirectory);
             foreach (var (key, value) in saved)
+            {
                 Environment.SetEnvironmentVariable(key, value);
+            }
         }
     }
 
@@ -91,7 +96,9 @@ public sealed partial class HostIsolationTests
         finally
         {
             foreach (var (key, value) in saved)
+            {
                 Environment.SetEnvironmentVariable(key, value);
+            }
         }
     }
 
@@ -117,7 +124,9 @@ public sealed partial class HostIsolationTests
     private static void SetEnvironment(Dictionary<string, string?> settings)
     {
         foreach (var (key, value) in settings)
+        {
             Environment.SetEnvironmentVariable(EnvironmentKey(key), value);
+        }
     }
 
     private static string EnvironmentKey(string key) => key.Replace(":", "__", StringComparison.Ordinal);

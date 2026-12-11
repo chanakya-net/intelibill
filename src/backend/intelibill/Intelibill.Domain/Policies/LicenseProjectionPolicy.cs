@@ -33,7 +33,11 @@ public static class LicenseProjectionPolicy
         var shopMode = shop?.SuspensionEffectiveAt <= now ? shop.SuspensionMode : null;
         var accountMode = account is not null && (account.SuspensionEffectiveAt is null || account.SuspensionEffectiveAt <= now)
             ? account.Restriction : null;
-        if (shopMode == "Security" || accountMode == "Security") return "Security";
+        if (shopMode == "Security" || accountMode == "Security")
+        {
+            return "Security";
+        }
+
         return shopMode == "Trading" || accountMode == "Trading" ? "Trading" : null;
     }
 
@@ -42,39 +46,66 @@ public static class LicenseProjectionPolicy
     {
         if (shop is null || account is null || shop.AccountId != account.AccountId ||
             now < shop.UpstreamVerifiedAt || now < account.UpstreamVerifiedAt)
+        {
             return LicenseProjectionDecision.Incomplete;
+        }
+
         if (EffectiveSuspension(shop, account, now) is not null)
+        {
             return LicenseProjectionDecision.Restricted;
+        }
+
         if (shop.State == "Expired")
+        {
             return LicenseProjectionDecision.Expired;
+        }
 
         var cutoff = ValidUntil(shop, account, freshness);
         if (now >= cutoff)
         {
             // An earlier cutoff leaves the later commercial state unknown until a new proof arrives.
             if (shop.AccessEndsAt == cutoff)
+            {
                 return LicenseProjectionDecision.Expired;
+            }
+
             return shop.NextBoundary == cutoff
                 ? LicenseProjectionDecision.VerificationRequired
                 : LicenseProjectionDecision.Stale;
         }
         if (shop.State is "Active" or "Grace" && shop.StartsAt <= now && shop.AccessEndsAt > now)
+        {
             return LicenseProjectionDecision.VerifiedPermission;
+        }
+
         return LicenseProjectionDecision.Incomplete;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on account and shop would change exception behavior.
     public static DateTimeOffset VerifiedAt(ShopLicenseState shop, AccountLicenseRestriction account) =>
         shop.UpstreamVerifiedAt < account.UpstreamVerifiedAt ? shop.UpstreamVerifiedAt : account.UpstreamVerifiedAt;
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on account and shop would change exception behavior.
     public static DateTimeOffset ValidUntil(ShopLicenseState shop, AccountLicenseRestriction account, TimeSpan freshness)
     {
         var deadline = VerifiedAt(shop, account) + freshness;
         if (shop.AccessEndsAt is { } end && end < deadline)
+        {
             deadline = end;
+        }
+
         if (shop.NextBoundary is { } boundary && boundary < deadline)
+        {
             deadline = boundary;
+        }
+
         if (shop.SuspensionEffectiveAt is { } shopSuspends && shopSuspends < deadline)
+        {
             deadline = shopSuspends;
+        }
+
         return account.SuspensionEffectiveAt is { } accountSuspends && accountSuspends < deadline ? accountSuspends : deadline;
     }
+#pragma warning restore CA1062
 }

@@ -76,18 +76,42 @@ public sealed partial class InvoiceAttachmentTests(LicensingPostgreSqlFixture da
             _ => valid,
         };
         var command = Command(metadata, new string('a', 64));
-        if (invalid == "hash") command["sha256"] = new string('b', 64);
-        if (invalid == "length") command["byteLength"] = valid.Length + 1;
-        if (invalid == "filename") command["fileName"] = "../invoice.pdf";
-        if (invalid == "issuer") command["issuerName"] = "Fixture\nIssuer";
-        if (invalid == "unconfirmed") command["confirmed"] = false;
+        if (invalid == "hash")
+        {
+            command["sha256"] = new string('b', 64);
+        }
+
+        if (invalid == "length")
+        {
+            command["byteLength"] = valid.Length + 1;
+        }
+
+        if (invalid == "filename")
+        {
+            command["fileName"] = "../invoice.pdf";
+        }
+
+        if (invalid == "issuer")
+        {
+            command["issuerName"] = "Fixture\nIssuer";
+        }
+
+        if (invalid == "unconfirmed")
+        {
+            command["confirmed"] = false;
+        }
+
         using var response = await UploadAsync(billing, path, command, bytes, invalid == "media" ? "text/html" : "application/pdf");
         Assert.Equal(code, (await ReadAsync(response, (HttpStatusCode)status)).GetProperty("code").GetString());
         Assert.Equal(0L, await fixture.CountAsync("billing_document_versions"));
     }
 
     internal static Task<SimulatorPurchaseFixture> StartAsync(LicensingPostgreSqlFixture database, bool browser = false) =>
-        SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = Instant }, ManualPaymentTests.Settings, browser: browser);
+        SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = Instant },
+            ManualPaymentTests.Settings,
+            browser: browser);
 
     internal static async Task<SessionRefreshCookieBrowser> SignInBillingAsync(SimulatorPurchaseFixture fixture)
     {
@@ -96,7 +120,11 @@ public sealed partial class InvoiceAttachmentTests(LicensingPostgreSqlFixture da
         return await fixture.Trial.Catalogue.SignInOperatorAsync(seed, ManualPaymentTests.BillingEmail);
     }
 
-    internal static async Task<string> EnrollAsync(SimulatorPurchaseFixture fixture, SessionRefreshCookieBrowser owner, string email, string capability)
+    internal static async Task<string> EnrollAsync(
+        SimulatorPurchaseFixture fixture,
+        SessionRefreshCookieBrowser owner,
+        string email,
+        string capability)
     {
         var seed = await fixture.Trial.Catalogue.EnrollOperatorAsync(owner, email);
         await CatalogueAdminFixture.GrantAsync(owner, email, capability);
@@ -108,9 +136,14 @@ public sealed partial class InvoiceAttachmentTests(LicensingPostgreSqlFixture da
 
     internal static Dictionary<string, object> Metadata(byte[] bytes) => new()
     {
-        ["kind"] = "AccountingInvoice", ["fileName"] = "fixture-invoice.pdf", ["mediaType"] = "application/pdf",
-        ["byteLength"] = bytes.Length, ["sha256"] = Hash(bytes), ["issuerName"] = Issuer,
-        ["issuerReference"] = Reference, ["issuedOn"] = IssueDate,
+        ["kind"] = "AccountingInvoice",
+        ["fileName"] = "fixture-invoice.pdf",
+        ["mediaType"] = "application/pdf",
+        ["byteLength"] = bytes.Length,
+        ["sha256"] = Hash(bytes),
+        ["issuerName"] = Issuer,
+        ["issuerReference"] = Reference,
+        ["issuedOn"] = IssueDate,
     };
 
     private static Dictionary<string, object> Command(Dictionary<string, object> metadata, string digest) =>
@@ -124,13 +157,19 @@ public sealed partial class InvoiceAttachmentTests(LicensingPostgreSqlFixture da
         return await ReadAsync(response, HttpStatusCode.OK);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<HttpResponseMessage> UploadAsync(SessionRefreshCookieBrowser billing, string path,
         object command, byte[]? bytes = null, string mediaType = "application/pdf", string? proof = null,
         string origin = SessionRefreshCookieBrowser.Origin)
+#pragma warning restore IB1004
     {
         using var form = new MultipartFormDataContent();
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         form.Add(JsonContent.Create(command), "command");
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         var content = new ByteArrayContent(bytes ?? Pdf());
+#pragma warning restore CA2000
         content.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
         form.Add(content, "content", "fixture-invoice.pdf");
         return await billing.SendAsync(HttpMethod.Post, path, form,
@@ -177,7 +216,11 @@ public sealed partial class InvoiceAttachmentTests(LicensingPostgreSqlFixture da
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 240 160] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>", $"<< /Length {drawing.Length} >>\nstream\n{drawing}\nendstream"];
         var pdf = new StringBuilder("%PDF-1.7\n");
-        if (length is { } size) pdf.Append('%').Append(' ', PaddingForSize(size)).Append('\n');
+        if (length is { } size)
+        {
+            pdf.Append('%').Append(' ', PaddingForSize(size)).Append('\n');
+        }
+
         List<int> offsets = [];
         foreach (var body in bodies)
         {
@@ -186,7 +229,11 @@ public sealed partial class InvoiceAttachmentTests(LicensingPostgreSqlFixture da
         }
         var start = pdf.Length;
         pdf.Append("xref\n0 6\n0000000000 65535 f \n");
-        foreach (var offset in offsets) pdf.Append(System.Globalization.CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n");
+        foreach (var offset in offsets)
+        {
+            pdf.Append(System.Globalization.CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n");
+        }
+
         pdf.Append(System.Globalization.CultureInfo.InvariantCulture,
             $"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n");
         return Encoding.ASCII.GetBytes(pdf.ToString());

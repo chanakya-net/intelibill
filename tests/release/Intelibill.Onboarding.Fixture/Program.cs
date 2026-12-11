@@ -27,7 +27,10 @@ try
                 Reply(await OnboardingBrowserProbe.ReadEnrollmentAsync(factory, request.GetProperty("email").GetString()!));
                 break;
             case "snapshot":
-                Reply(await OnboardingBrowserProbe.ReadSnapshotAsync(factory.MigratorConnectionString, request.GetProperty("shopId").GetGuid()));
+                Reply(
+                    await OnboardingBrowserProbe.ReadSnapshotAsync(
+                        factory.MigratorConnectionString,
+                        request.GetProperty("shopId").GetGuid()));
                 break;
             case "seed-legacy-batch-rate":
                 await SeedLegacyBatchRateAsync(factory.MigratorConnectionString,
@@ -64,5 +67,7 @@ static async Task SeedLegacyBatchRateAsync(string connectionString, Guid shopId,
     command.Parameters.AddWithValue("shop", shopId);
     command.Parameters.AddWithValue("batch", batchId);
     if (await command.ExecuteNonQueryAsync() != 1)
+    {
         throw new InvalidOperationException("The browser lot was not found.");
+    }
 }

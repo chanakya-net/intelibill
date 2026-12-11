@@ -78,7 +78,10 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
             configure?.Invoke(services);
         }, runtimeIdentityOutsideRequests: true, databaseName: databaseName);
         if (databaseName is null)
+        {
             _migratorConnection = () => host.MigratorConnectionString;
+        }
+
         return host;
     }
 
@@ -93,12 +96,21 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
         Guid? account = null, bool licensed = true)
     {
         _clock.Now = EntitlementSnapshotsV1.Instant(TimeProvider.System);
-        using var enroll = await client.EnrollAsync(new { email = $"offline-permit-issuance-{Guid.NewGuid():N}@fixture.test",
-            password = "Pass123!Aa", firstName = "Test", lastName = "Owner" });
+        using var enroll = await client.EnrollAsync(new
+        {
+            email = $"offline-permit-issuance-{Guid.NewGuid():N}@fixture.test",
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "Owner"
+        });
         client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString());
         using var created = await client.PostAsJsonAsync("/api/shops", new
         {
-            name = "OfflinePermitIssuance merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name = "OfflinePermitIssuance merchant",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         }, Ct);
         var token = (await ReadSuccessAsync(created)).GetProperty("accessToken").GetString()!;
@@ -107,7 +119,10 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
         var shop = Guid.Parse(jwt.Claims.Single(x => x.Type == "active_shop_id").Value);
         var user = Guid.Parse(jwt.Claims.Single(x => x.Type == "sub").Value);
         var session = Guid.Parse(jwt.Claims.Single(x => x.Type == "sid").Value);
-        if (goods) await SeedGoodsAsync(client);
+        if (goods)
+        {
+            await SeedGoodsAsync(client);
+        }
 
         await PinAuthEndAsync(session, verified.AddDays(400));
         _clock.Now = verified;
@@ -131,9 +146,17 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
     {
         using var response = await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = "Fixture stock", barcode = Guid.NewGuid().ToString("N"), uom = "pcs", batchNumber = "LOT",
-            quantity = 10m, totalPurchaseCost = 10m, mrp = 2m, salesPrice = 2m, taxRatePercent = 0m,
-            taxIncluded = false, purchaseTaxIncluded = false,
+            itemName = "Fixture stock",
+            barcode = Guid.NewGuid().ToString("N"),
+            uom = "pcs",
+            batchNumber = "LOT",
+            quantity = 10m,
+            totalPurchaseCost = 10m,
+            mrp = 2m,
+            salesPrice = 2m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
+            purchaseTaxIncluded = false,
         }, Ct);
         return (await ReadSuccessAsync(response)).GetProperty("inventoryBatchId").GetGuid();
     }
@@ -154,6 +177,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
         var binding = new Binding(shop, account ?? Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -162,9 +186,12 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {binding.Term}, {"OfflinePermitIssuance merchant"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
+        }
+
         return binding;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     /// <summary>
     /// Applies a synthetic, already-verified entitlement assertion through the production projection store.
     /// Entitlement HTTP signature verification is exercised separately by VerifiedTradingAuthorityLicensingTests.
@@ -172,6 +199,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
     private async Task ApplyAsync(Binding binding, DateTimeOffset end, long revision = 1, string restriction = "Unrestricted",
         string state = "Active", DateTimeOffset? boundary = null, DateTimeOffset? suspensionEffectiveAt = null,
         long? accountRevision = null)
+#pragma warning restore IB1004
     {
         await using var db = Open(RestrictedRuntimeRole.ConnectionStringFor(Migrator));
         var now = _clock.Now;
@@ -191,6 +219,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
         Assert.True(acknowledgement?.Outcome == "Applied", acknowledgement?.Disposition);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     /// <summary>
     /// What a reservation does, through the same production services, with the issuer taking part
     /// before the lease is saved. By default a refused capture rolls the reservation back; callers
@@ -199,6 +228,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
     private async Task<(Guid Lease, ErrorOr<OfflineGrantEvidence> Grant)> ReserveAsync(ApiWebApplicationFactory host, Actor actor,
         string device = Device, SessionClaims? claims = null, bool useClaims = true, DateTimeOffset? leaseExpiresAt = null,
         bool commitLegacyOnRefusal = false)
+#pragma warning restore IB1004
     {
         using var ambient = AmbientSessionContext.Enter(actor.User, actor.Shop);
         await using var scope = host.Services.CreateAsyncScope();
@@ -211,7 +241,12 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
         var work = services.GetRequiredService<IUnitOfWork>();
         await work.BeginTransactionAsync(Ct);
         var range = await services.GetRequiredService<IInvoiceNumberAllocator>().ReserveRangeAsync(
-            new InvoiceSeriesKey(shop.Id, shop.SellerRegistrationKey, profile.SeriesCode, year, Domain.Enums.DocumentNature.Invoice), 25, Ct);
+            new InvoiceSeriesKey(
+                shop.Id,
+                shop.SellerRegistrationKey,
+                profile.SeriesCode,
+                year,
+                Domain.Enums.DocumentNature.Invoice), 25, Ct);
         Assert.False(range.IsError, range.IsError ? range.FirstError.Code : null);
         var lease = InvoiceLease.Create(shop.Id, range.Value.SequenceId, device, year.StartYear, range.Value.Prefix,
             range.Value.Start, range.Value.End, InvoiceNumberFormat.CounterPadding, reservedAt,
@@ -244,8 +279,10 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
         return capture.Completion!;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<ErrorOr<OfflinePermitEvidence>> IssueAsync(ApiWebApplicationFactory host, Actor actor, Guid grant,
         OfflineSnapshotCompletion? completion, Guid? till = null, SessionClaims? claims = null, bool useClaims = true)
+#pragma warning restore IB1004
     {
         using var ambient = AmbientSessionContext.Enter(actor.User, actor.Shop);
         await using var scope = host.Services.CreateAsyncScope();
@@ -305,7 +342,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
     {
         private readonly MerchantBillingDelegationOptions _permit = key is null ? new() : new()
         {
-            LocalKeyId = key.Id, LocalPrivateKeyPem = key.Rsa.ExportPkcs8PrivateKeyPem(),
+            LocalKeyId = key.Id,
+            LocalPrivateKeyPem = key.Rsa.ExportPkcs8PrivateKeyPem(),
         };
 
         public MerchantBillingDelegationOptions CurrentValue => Get(null);

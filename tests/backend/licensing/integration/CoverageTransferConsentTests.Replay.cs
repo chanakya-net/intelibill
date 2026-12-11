@@ -113,7 +113,9 @@ public sealed partial class CoverageTransferConsentTests
         Assert.Equal("North", item.GetProperty("shopName").GetString());
         var order = (Guid)(await s.F.ScalarAsync($"SELECT order_id FROM payment_fulfilments WHERE term_id='{s.Term}'"))!;
         foreach (var hidden in new[] { s.Term.ToString(), order.ToString(), "Central", "East", "Branch sold", "paise", "price" })
+        {
             Assert.DoesNotContain(hidden, raw, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     private static async Task AssertBillsStayWithTheSourceAsync(Scenario s)
@@ -135,7 +137,9 @@ public sealed partial class CoverageTransferConsentTests
     // One private evidence row per independent subscription on each side, readable only in its own account scope.
     private static async Task AssertEvidenceIsPrivateAsync(Scenario s, Guid id)
     {
-        Assert.Equal(1L, await s.F.CountAsync("coverage_transfer_evidence", $"transfer_id='{id}' AND side='Source' AND term_id='{s.Term}'"));
+        Assert.Equal(
+            1L,
+            await s.F.CountAsync("coverage_transfer_evidence", $"transfer_id='{id}' AND side='Source' AND term_id='{s.Term}'"));
         Assert.Equal(1L, await s.F.CountAsync("coverage_transfer_evidence",
             $"transfer_id='{id}' AND side='Destination' AND term_id='{s.DestinationTerm}'"));
         Assert.Equal(1L, await RuntimeCountAsync(s, s.Source.Account, "coverage_transfer_evidence", "side='Source'"));

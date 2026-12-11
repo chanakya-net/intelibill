@@ -7,29 +7,18 @@ namespace Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 public interface IOfflineSaleVarianceAnalyzer
 {
     Task<Guid> AddReviewIssueAsync(
-        Guid shopId,
-        Guid? saleId,
-        string clientSaleId,
-        string deviceId,
-        ReconciliationIssueType issueType,
-        string code,
-        string message,
+        OfflineSaleReference offlineSaleReference,
+        (ReconciliationIssueType IssueType, string Code, string Message) issueDetails,
         Guid actorUserId,
         CancellationToken cancellationToken,
         string? invoiceNumber = null,
         Guid? offlineSubmissionId = null);
 
     Task<ReconciliationIssue> OpenOrAttachLicenceHistoryAsync(
-        Guid shopId,
-        Guid? saleId,
-        string clientSaleId,
-        string deviceId,
-        string invoiceNumber,
-        Guid offlineSubmissionId,
+        OfflineSaleReference offlineSaleReference,
+        (string InvoiceNumber, Guid OfflineSubmissionId) submission,
         Guid createdBy,
-        Error reason,
-        OfflineLicenceObservationFact? observation,
-        DateTimeOffset observedAt,
+        (Error Reason, OfflineLicenceObservationFact? Observation, DateTimeOffset ObservedAt) observationDetails,
         CancellationToken cancellationToken);
 
     Task AttachLicenceObservationAsync(
@@ -45,3 +34,9 @@ public interface IOfflineSaleVarianceAnalyzer
         IEnumerable<ReconciliationIssue> issues,
         CancellationToken cancellationToken);
 }
+
+public readonly record struct OfflineSaleReference(
+    Guid ShopId,
+    Guid? SaleId,
+    string ClientSaleId,
+    string DeviceId);

@@ -8,7 +8,9 @@ using static Intelibill.Licensing.Integration.Tests.CapacityIncreaseQuoteTests;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class SlotAssignmentTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData("future-shop-suspension")]
@@ -27,7 +29,9 @@ public sealed partial class SlotAssignmentTests
         // Admit 5 staff while snapshot is in flight -> 6 active members (> allowance 5).
         var addedStaff = new List<Guid>();
         for (var i = 0; i < 5; i++)
+        {
             addedStaff.Add((await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, shop.ShopId)).UserId);
+        }
 
         var initialEventId = (Guid)(await fixture.ScalarAsync(
             $"SELECT event_id FROM coverage_slot_assignment_deliveries WHERE assignment_id='{assignment}'"))!;
@@ -48,17 +52,7 @@ public sealed partial class SlotAssignmentTests
         }
         else
         {
-            // Early renewal creates successor term T2 and queues a higher-revision snapshot BEFORE T1 delivers.
-            await RenewAsync(p, term, "Month");
-            // Deliver ONLY the newest (early-renewal T2) snapshot first, skipping the original T1 snapshot!
-            var latestId = (Guid)(await fixture.ScalarAsync($"""
-                SELECT event_id FROM entitlement_snapshots WHERE shop_id='{shop.ShopId}' ORDER BY shop_revision DESC LIMIT 1
-                """))!;
-            Assert.NotEqual(initialEventId, latestId);
-            await DeliverSingleSnapshotAsync(fixture, latestId, expectOutcome: "NeedsReview");
-            // Exact redelivery of the rejected out-of-order snapshot replays NeedsReview idempotently.
-            await DeliverSingleSnapshotAsync(fixture, latestId, expectOutcome: "NeedsReview");
-            await AssertNoUsablePermissionAsync(fixture, p, shop, term);
+            await VerifyEarlyRenewalProjectionAsync(fixture, p, term, shop, initialEventId);
 
             // Reduce active seats to 5, reconcile and verify clean recovery + exact redelivery.
             await SuspendOneStaffAsync(shop, addedStaff[0]);
@@ -87,6 +81,36 @@ public sealed partial class SlotAssignmentTests
         var blocked = await p.Payer.Client.GetFromJsonAsync<CoverageSlotTermV1>(Slots(p, term));
         Assert.Equal("NeedsReview", Assert.Single(blocked!.Assignments, a => a.AssignmentId == assignment).Activation);
 
+        await VerifyReducedSeatProjectionAsync(scenario, fixture, shop, delivery, addedStaff);
+    }
+
+    private static async Task VerifyEarlyRenewalProjectionAsync(
+        SubscriptionRenewalFixture fixture,
+        Package p,
+        Guid term,
+        AccessStatusFixture.Merchant shop,
+        Guid initialEventId)
+    {
+        // Early renewal creates successor term T2 and queues a higher-revision snapshot BEFORE T1 delivers.
+        await RenewAsync(p, term, "Month");
+        // Deliver ONLY the newest (early-renewal T2) snapshot first, skipping the original T1 snapshot!
+        var latestId = (Guid)(await fixture.ScalarAsync($"""
+            SELECT event_id FROM entitlement_snapshots WHERE shop_id='{shop.ShopId}' ORDER BY shop_revision DESC LIMIT 1
+            """))!;
+        Assert.NotEqual(initialEventId, latestId);
+        await DeliverSingleSnapshotAsync(fixture, latestId, expectOutcome: "NeedsReview");
+        // Exact redelivery of the rejected out-of-order snapshot replays NeedsReview idempotently.
+        await DeliverSingleSnapshotAsync(fixture, latestId, expectOutcome: "NeedsReview");
+        await AssertNoUsablePermissionAsync(fixture, p, shop, term);
+    }
+
+    private static async Task VerifyReducedSeatProjectionAsync(
+        string scenario,
+        SubscriptionRenewalFixture fixture,
+        AccessStatusFixture.Merchant shop,
+        EntitlementDeliveryFixture delivery,
+        List<Guid> addedStaff)
+    {
         // Reduce seats to 5, trigger a fresh snapshot, verify recovery AND exact redelivery.
         await SuspendOneStaffAsync(shop, addedStaff[0]);
         await RestrictionPropagationTests.QueueReconciliationAsync(delivery, shop.ShopId);
@@ -113,10 +137,18 @@ public sealed partial class SlotAssignmentTests
         await delivery.DrainAsync(false);
 
         for (var i = 0; i < 5; i++)
+        {
             await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, shop.ShopId);
+        }
 
         using var security = await RestrictionPropagationTests.SignInSecurityAsync(delivery);
-        var restrictionId = await RestrictionPropagationTests.ApplySuspensionAsync(security, p.Account, "Shop", shop.ShopId, "Trading", February14);
+        var restrictionId = await RestrictionPropagationTests.ApplySuspensionAsync(
+            security,
+            p.Account,
+            "Shop",
+            shop.ShopId,
+            "Trading",
+            February14);
         var targetEventId = (Guid)(await fixture.ScalarAsync($"""
             SELECT event_id FROM entitlement_snapshots WHERE shop_id='{shop.ShopId}' ORDER BY shop_revision DESC LIMIT 1
             """))!;
@@ -149,7 +181,13 @@ public sealed partial class SlotAssignmentTests
         Assert.Equal(expectOutcome, ack!.Outcome);
     }
 
-    private static async Task AssertNoUsablePermissionAsync(SubscriptionRenewalFixture fixture, Package p, AccessStatusFixture.Merchant shop, Guid term)
+#pragma warning disable IDE0060 // Retain the parameter for caller and signature compatibility.
+    private static async Task AssertNoUsablePermissionAsync(
+        SubscriptionRenewalFixture fixture,
+        Package p,
+        AccessStatusFixture.Merchant shop,
+        Guid term)
+#pragma warning restore IDE0060
     {
         var savedTerm = await fixture.Checkout.Delivery.MerchantScalarAsync(
             $"SELECT term_id FROM shop_license_states WHERE shop_id='{shop.ShopId}'");

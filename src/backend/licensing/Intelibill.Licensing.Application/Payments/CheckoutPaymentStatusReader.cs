@@ -23,7 +23,10 @@ public sealed class CheckoutPaymentStatusReader(ICheckoutOrderStore orders, IPay
     public async Task<ErrorOr<CheckoutPaymentV1>> ReadAsync(Guid account, Guid order, CancellationToken ct)
     {
         if (await orders.FindAsync(account, order, false, ct) is not { Quote: var quote })
+        {
             return Errors.Billing.CheckoutNotFound;
+        }
+
         var row = await store.ReadStatusAsync(account, order, ct);
         var shops = row.Deliveries.Select(delivery => delivery.ShopId).ToArray();
         var synced = shops.Length == 0 ? new Dictionary<Guid, EntitlementSynchronizationV1>()
@@ -34,14 +37,29 @@ public sealed class CheckoutPaymentStatusReader(ICheckoutOrderStore orders, IPay
         var closureStatus = shops.Length == 0 ? [] : await closures.ReadCheckoutClosuresAsync(account, shops, ct);
         var status = Project(quote, row, synced, closureStatus.ToDictionary(s => s.ShopId), canStart, gateway);
         if (quote.Reduction is not null && row.TermId is null && await reductions.OrderStateAsync(account, order, ct) is { } rState)
+        {
             return rState is "Funded" or "Applying"
                 ? status with { Fulfilment = "Pending", CanStart = false, Launch = null }
                 : status with { Fulfilment = "NeedsReview", CanStart = false, Launch = null };
+        }
+
         if (quote.Increase is null || await increases.StateAsync(account, order, ct) is not { } state)
+        {
             return status;
+        }
+
         return state == "Applied"
-            ? status with { Fulfilment = "Fulfilled", Access = "Applied", TermId = quote.TermId, TermStartsAt = quote.PreviewStartsAt,
-                TermEndsAt = quote.PreviewEndsAt, ShopsApplied = quote.ShopCount, CanStart = false, Launch = null }
+            ? status with
+            {
+                Fulfilment = "Fulfilled",
+                Access = "Applied",
+                TermId = quote.TermId,
+                TermStartsAt = quote.PreviewStartsAt,
+                TermEndsAt = quote.PreviewEndsAt,
+                ShopsApplied = quote.ShopCount,
+                CanStart = false,
+                Launch = null
+            }
             : status with { Fulfilment = state, CanStart = false, Launch = null };
     }
 
@@ -50,9 +68,17 @@ public sealed class CheckoutPaymentStatusReader(ICheckoutOrderStore orders, IPay
         var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
         var selected = await selection.SelectedAsync(false, ct);
         if (selected.Pin is not { } pin || gateways.ForPin(pin) is not { } gateway ||
-            !gateway.SupportsAmount(quote.AmountPaise, quote.Currency)) return false;
+            !gateway.SupportsAmount(quote.AmountPaise, quote.Currency))
+        {
+            return false;
+        }
+
         if (quote.Increase is { } change && (change.RoutingRevision != selected.Revision ||
-            change.PinHash != Subscriptions.CapacityChangeQuoteFactory.PinHash(pin))) return false;
+            change.PinHash != Subscriptions.CapacityChangeQuoteFactory.PinHash(pin)))
+        {
+            return false;
+        }
+
         return Startable(quote) && now < quote.ExpiresAt && CheckoutRenewalPolicy.WindowOpen(quote, now) &&
             await CheckoutRenewalPolicy.SourceIsCurrentAsync(orders, quote, now, ct);
     }
@@ -65,24 +91,45 @@ public sealed class CheckoutPaymentStatusReader(ICheckoutOrderStore orders, IPay
     {
         var attempt = row.Attempt;
         var payment = attempt is null ? (row.ManualVerifiedAt is null ? "NotStarted" : "Verified") : row.VerifiedAt is not null ? "Verified"
-            : row.DefinitivelyFailed ? "Failed" : attempt.ProviderOrderReference is null || row.VerificationRequested ? "PendingVerification" : "AwaitingPayment";
-        var routingReview = attempt is not null && gateway is null && row.VerifiedAt is null && row.ManualVerifiedAt is null && !row.DefinitivelyFailed;
-        if (routingReview) payment = "PendingVerification";
+            : row.DefinitivelyFailed ? "Failed" : attempt.ProviderOrderReference is null
+                || row.VerificationRequested ? "PendingVerification" : "AwaitingPayment";
+        var routingReview = attempt is not null
+            && gateway is null && row.VerifiedAt is null && row.ManualVerifiedAt is null && !row.DefinitivelyFailed;
+        if (routingReview)
+        {
+            payment = "PendingVerification";
+        }
+
         var fulfilment = row.TermId is not null ? "Fulfilled" : (row.NeedsReview || routingReview) ? "NeedsReview" : "NotFulfilled";
+        var (applied, access) = DeliveryStatus(quote, row, closures, synced);
+        // A persisted launcher is offered only while the runtime still permits the attempt's pinned adapter.
+        var launch = payment == "AwaitingPayment" && row.ManualVerifiedAt is null && gateway is not null &&
+            attempt is { LauncherFlow: { } flow, ProviderOrderReference: { } reference }
+            ? new CheckoutLaunchV1(flow, gateway.LauncherParameters(reference, attempt.AmountPaise, attempt.Currency)) : null;
+        return new(quote.AccountId, quote.OrderId, attempt?.AttemptId, payment, fulfilment, access, quote.AmountPaise,
+            quote.Currency,
+            attempt?.CreatedAt,
+            attempt is null ? row.ManualVerifiedAt : row.VerifiedAt,
+            row.TermId,
+            row.TermStartsAt,
+            row.TermEndsAt,
+            quote.ShopCount, applied, canStart, launch, row.ManualVerifiedAt is { } verified ? new("Verified", verified) : null,
+            row.RestorationHeld, row.ServiceRestoration);
+    }
+
+    private static (int AppliedCount, string Access) DeliveryStatus(
+        CheckoutQuoteV1 quote,
+        PaymentStatusRow row,
+        IReadOnlyDictionary<Guid, CheckoutClosureStatus> closures,
+        IReadOnlyDictionary<Guid, EntitlementSynchronizationV1> synced)
+    {
         var applied = row.Deliveries.Count(d => closures.GetValueOrDefault(d.ShopId)?.Closed != true &&
             synced.TryGetValue(d.ShopId, out var s) && Applied(d, s, closures.GetValueOrDefault(d.ShopId)));
         var review = closures.Values.Any(s => s.Closed) || row.Deliveries.Any(d => d.ShopRevision is not null &&
             synced.TryGetValue(d.ShopId, out var s) && s.State == "NeedsReview" && !Applied(d, s, closures.GetValueOrDefault(d.ShopId)));
         var access = row.TermId is null ? "NotApplicable"
             : applied == quote.ShopCount ? "Applied" : review ? "NeedsReview" : "Applying";
-        // A persisted launcher is offered only while the runtime still permits the attempt's pinned adapter.
-        var launch = payment == "AwaitingPayment" && row.ManualVerifiedAt is null && gateway is not null &&
-            attempt is { LauncherFlow: { } flow, ProviderOrderReference: { } reference }
-            ? new CheckoutLaunchV1(flow, gateway.LauncherParameters(reference, attempt.AmountPaise, attempt.Currency)) : null;
-        return new(quote.AccountId, quote.OrderId, attempt?.AttemptId, payment, fulfilment, access, quote.AmountPaise,
-            quote.Currency, attempt?.CreatedAt, attempt is null ? row.ManualVerifiedAt : row.VerifiedAt, row.TermId, row.TermStartsAt, row.TermEndsAt,
-            quote.ShopCount, applied, canStart, launch, row.ManualVerifiedAt is { } verified ? new("Verified", verified) : null,
-            row.RestorationHeld, row.ServiceRestoration);
+        return (applied, access);
     }
 
     private static bool Applied(PaymentShopDelivery delivery, EntitlementSynchronizationV1 synchronization,

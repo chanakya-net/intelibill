@@ -27,7 +27,8 @@ public static class ReductionTransportV1
         Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(
             string.Join(',', shops.OrderBy(s => s.ShopId).Select(s => $"{s.ShopId:D}/{s.AffiliationRequestId:D}")))));
 
-    public static string ObservationDigest(IEnumerable<(Guid ShopId, Guid AffiliationRequestId, int ActiveMembers, string SeatHash)> shops) =>
+    public static string ObservationDigest(
+        IEnumerable<(Guid ShopId, Guid AffiliationRequestId, int ActiveMembers, string SeatHash)> shops) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(
             string.Join(',', shops.OrderBy(s => s.ShopId)
                 .Select(s => $"{s.ShopId:D}/{s.AffiliationRequestId:D}/{s.ActiveMembers}/{s.SeatHash}")))));
@@ -88,18 +89,24 @@ public sealed record ReductionReservationV1(
         ScheduleId != Guid.Empty && OrderId != Guid.Empty && AccountId != Guid.Empty && TermId != Guid.Empty &&
         RoutingShopId != Guid.Empty && SuccessorTermId != Guid.Empty && Generation > 0 && PageCount > 0 &&
         SourceRevision is >= 0 and < long.MaxValue && TotalSourceShops is > 0 and <= CheckoutOrdersV1.MaxShops &&
-        RetainedShopCount is > 0 && RetainedShopCount <= TargetCapacity && RetainedShopCount <= TotalSourceShops &&
-        PriorCapacity is > 0 and <= CheckoutOrdersV1.MaxShops && TargetCapacity is > 0 && TargetCapacity <= PriorCapacity &&
-        PriorMembers is > 0 and <= CheckoutOrdersV1.MaxShops && TargetMembers is > 0 && TargetMembers <= PriorMembers &&
-        (TargetCapacity < PriorCapacity || TargetMembers < PriorMembers) &&
+        HasValidCapacityReduction() &&
         EntitlementSnapshotsV1.IsDigest(SourceBindingDigest) && EntitlementSnapshotsV1.IsDigest(RetainedBindingDigest) &&
-        EntitlementSnapshotsV1.IsDigest(SourceHash) && EntitlementSnapshotsV1.IsInstant(PriorStartsAt) &&
-        EntitlementSnapshotsV1.IsInstant(PriorPaidThrough) && EntitlementSnapshotsV1.IsInstant(SuccessorEndsAt) &&
-        EntitlementSnapshotsV1.IsInstant(ExpiresAt) && PriorStartsAt < PriorPaidThrough &&
-        PriorPaidThrough < SuccessorEndsAt && PriorPaidThrough < ExpiresAt &&
+        EntitlementSnapshotsV1.IsDigest(SourceHash) && HasValidTermWindow() &&
         (phase == ReductionTransportV1.ReserveKind
             ? ReservationDigest is null
             : phase == ReductionTransportV1.ConsumeKind && EntitlementSnapshotsV1.IsDigest(ReservationDigest));
+
+    private bool HasValidCapacityReduction() =>
+        RetainedShopCount is > 0 && RetainedShopCount <= TargetCapacity && RetainedShopCount <= TotalSourceShops &&
+        PriorCapacity is > 0 and <= CheckoutOrdersV1.MaxShops && TargetCapacity is > 0 && TargetCapacity <= PriorCapacity &&
+        PriorMembers is > 0 and <= CheckoutOrdersV1.MaxShops && TargetMembers is > 0 && TargetMembers <= PriorMembers &&
+        (TargetCapacity < PriorCapacity || TargetMembers < PriorMembers);
+
+    private bool HasValidTermWindow() =>
+        EntitlementSnapshotsV1.IsInstant(PriorStartsAt) &&
+        EntitlementSnapshotsV1.IsInstant(PriorPaidThrough) && EntitlementSnapshotsV1.IsInstant(SuccessorEndsAt) &&
+        EntitlementSnapshotsV1.IsInstant(ExpiresAt) && PriorStartsAt < PriorPaidThrough &&
+        PriorPaidThrough < SuccessorEndsAt && PriorPaidThrough < ExpiresAt;
 }
 
 public sealed record ReductionReceiptConflictV1(Guid ShopId, string Reason, int ActiveMembers, int TargetAllowance);

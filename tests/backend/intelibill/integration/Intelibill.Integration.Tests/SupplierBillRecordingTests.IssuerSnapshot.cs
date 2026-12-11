@@ -126,16 +126,16 @@ public sealed partial class SupplierBillRecordingTests
         string number,
         Guid? original = null,
         string? placeOfSupply = null) => new
-    {
-        supplierId = supplier,
-        documentType = type,
-        supplierDocumentNumber = number,
-        supplierDocumentDate = BusinessDates.Today,
-        originalBillId = original,
-        placeOfSupplyStateCode = placeOfSupply,
-        documentTotal = 118m,
-        operationKey = Guid.NewGuid().ToString(),
-        lines = new[]
+        {
+            supplierId = supplier,
+            documentType = type,
+            supplierDocumentNumber = number,
+            supplierDocumentDate = BusinessDates.Today,
+            originalBillId = original,
+            placeOfSupplyStateCode = placeOfSupply,
+            documentTotal = 118m,
+            operationKey = Guid.NewGuid().ToString(),
+            lines = new[]
         {
             new
             {
@@ -150,7 +150,7 @@ public sealed partial class SupplierBillRecordingTests
                 itcNature = "Inputs",
             },
         },
-    };
+        };
 
     private static async Task ChangeSupplierRegistrationAsync(HttpClient client, Guid supplier, string registrationType)
     {

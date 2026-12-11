@@ -26,10 +26,9 @@ public sealed class ShopGstFilingProfileRevision : BaseEntity
         DateOnly effectiveFrom,
         GstFilingFrequency filingFrequency,
         AggregateTurnoverBand turnoverBand,
-        Guid declaredByUserId,
-        DateTimeOffset declaredAt,
-        string reason)
+        (Guid DeclaredByUserId, DateTimeOffset DeclaredAt, string Reason) declaration)
     {
+        var (declaredByUserId, declaredAt, reason) = declaration;
         var entity = new ShopGstFilingProfileRevision
         {
             ShopId = shopId,

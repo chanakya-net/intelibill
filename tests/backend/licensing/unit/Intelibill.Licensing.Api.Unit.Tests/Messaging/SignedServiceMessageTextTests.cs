@@ -53,7 +53,7 @@ public sealed class SignedServiceMessageTextTests
             new RegisteredShopRequest(Secret, Secret)),
     };
 
-    public static TheoryData<string> Cases => new(Messages.Keys);
+    public static TheoryData<string> Cases => [with(Messages.Keys)];
 
     [Theory]
     [MemberData(nameof(Cases))]

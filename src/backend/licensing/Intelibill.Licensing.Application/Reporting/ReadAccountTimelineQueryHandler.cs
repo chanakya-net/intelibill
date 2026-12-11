@@ -23,18 +23,40 @@ public sealed class ReadAccountTimelineQueryHandler(ISubscriptionStatusStore sto
         return store.InReportingTransactionAsync<AccountTimelineV1>(async token =>
         {
             var partitions = await ReportingReadScope.AuthorizeAsync(store, clocks.Session, caller, token);
-            if (partitions.IsError) return partitions.Errors;
+            if (partitions.IsError)
+            {
+                return partitions.Errors;
+            }
+
             var cursor = ReportingCursor.Decode(cursors.Protector, after, Kind, account, shop);
             if (!ReportingReadScope.ValidPage(account, shop, limit) || cursor.IsError ||
                 cursor.Value is { FenceAt: null } or { FenceKey: null } or { FenceCount: null } or { LastAt: null } or { LastKey: null })
+            {
                 return Errors.Reporting.InvalidPage;
-            if (cursor.Value is { } prior && !prior.SameView(partitions.Value)) return Errors.Reporting.Restart;
+            }
+
+            if (cursor.Value is { } prior && !prior.SameView(partitions.Value))
+            {
+                return Errors.Reporting.Restart;
+            }
+
             await store.UseAccountAsync(account, token);
-            if (!await reader.AccountExistsAsync(account, token)) return Errors.Reporting.NotFound;
-            if (shop is { } named && await reader.ReadRosterAsync(account, named, null, 1, token) is null)
+            if (!await reader.AccountExistsAsync(account, token))
+            {
                 return Errors.Reporting.NotFound;
+            }
+
+            if (shop is { } named && await reader.ReadRosterAsync(account, named, null, 1, token) is null)
+            {
+                return Errors.Reporting.NotFound;
+            }
+
             var read = await reader.ReadTimelineAsync(Query(account, shop, partitions.Value, cursor.Value, limit), token);
-            if (cursor.Value is { } seen && seen.FenceCount != read.FenceCount) return Errors.Reporting.Restart;
+            if (cursor.Value is { } seen && seen.FenceCount != read.FenceCount)
+            {
+                return Errors.Reporting.Restart;
+            }
+
             return Build(account, shop, partitions.Value, limit, cursor.Value, read);
         }, ct);
     }
@@ -42,9 +64,21 @@ public sealed class ReadAccountTimelineQueryHandler(ISubscriptionStatusStore sto
     private static TimelineQuery Query(Guid account, Guid? shop, string[] partitions, ReportingCursor? cursor, int limit)
     {
         var families = new List<string>();
-        if (partitions.Contains(ReportingPartitions.Access)) families.Add(CommercialFamily);
-        if (partitions.Contains(ReportingPartitions.Restrictions)) families.Add(RestrictionFamily);
-        if (partitions.Contains(ReportingPartitions.Closures)) families.Add(ClosureFamily);
+        if (partitions.Contains(ReportingPartitions.Access))
+        {
+            families.Add(CommercialFamily);
+        }
+
+        if (partitions.Contains(ReportingPartitions.Restrictions))
+        {
+            families.Add(RestrictionFamily);
+        }
+
+        if (partitions.Contains(ReportingPartitions.Closures))
+        {
+            families.Add(ClosureFamily);
+        }
+
         return new(account, shop, [.. families], partitions, cursor is null ? null : (cursor.FenceAt!.Value, cursor.FenceKey!),
             cursor is null ? null : (cursor.LastAt!.Value, cursor.LastKey!), limit + 1);
     }

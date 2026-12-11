@@ -4,7 +4,9 @@ using static Intelibill.Licensing.Integration.Tests.CoverageTransferConsentTests
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class CoverageTransferApprovalTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task AgreedIntervalsConserveOneFundedSlot()
@@ -63,7 +65,9 @@ public sealed partial class CoverageTransferApprovalTests
             WHERE b.shop_id='{s.North.ShopId}'
             """));
         Assert.Equal("Allowed", await CoverageExceptionTests.FencedTradingAtAsync(s.F, s.Source.Shops[1].ShopId, s.Permit.ValidUntil));
-        Assert.NotEqual("Allowed", await CoverageExceptionTests.FencedTradingAtAsync(s.F, s.North.ShopId, CapacityIncreaseQuoteTests.February29));
+        Assert.NotEqual(
+            "Allowed",
+            await CoverageExceptionTests.FencedTradingAtAsync(s.F, s.North.ShopId, CapacityIncreaseQuoteTests.February29));
     }
 
     private static Task<object?> BindingAsync(Scenario s) => s.F.Checkout.Delivery.MerchantScalarAsync(

@@ -32,7 +32,9 @@ public sealed class BuildBoundaryTests
         Assert.Empty(References(merchantDomain));
         Assert.Empty(References(licensingDomain));
         foreach (var project in new[] { merchantDomain, licensingDomain, security, contracts })
+        {
             Assert.Empty(Items(project, "FrameworkReference"));
+        }
 
         AssertFrameworkNeutral(typeof(Intelibill.Domain.Entities.User).Assembly);
         AssertFrameworkNeutral(Assembly.Load("Intelibill.Licensing.Domain"));

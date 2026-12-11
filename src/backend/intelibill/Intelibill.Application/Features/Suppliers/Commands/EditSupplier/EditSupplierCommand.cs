@@ -1,7 +1,8 @@
-namespace Intelibill.Application.Features.Suppliers.Commands.EditSupplier;
 
 using Intelibill.Application.Common.Security;
 using Intelibill.Domain.Enums;
+
+namespace Intelibill.Application.Features.Suppliers.Commands.EditSupplier;
 
 public sealed record EditSupplierCommand(
     SessionClaims Session,

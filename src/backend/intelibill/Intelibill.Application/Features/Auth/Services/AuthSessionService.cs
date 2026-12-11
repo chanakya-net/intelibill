@@ -43,24 +43,32 @@ internal sealed partial class AuthSessionService(
         // unrelated read — and anything the decision rests on is re-read under the lock below.
         var user = await users.GetByIdWithDetailsAsync(proof.UserId, ct);
         if (user is null)
+        {
             return Errors.Auth.InvalidCredentials;
+        }
 
         await using var transaction = await sessions.BeginAsync(ct);
 
         var authority = await sessions.LockUserAuthorityAsync(proof.UserId, ct);
         if (authority is null || !authority.CanHoldSession)
+        {
             return Errors.Auth.InvalidCredentials;
+        }
 
         // A registration proof belongs to an account created inside this transaction, so there is
         // no earlier version to compare; every other proof names the version it was checked
         // against and is refused if the account has moved on since.
         if (proof.Credential != CredentialKind.Registration &&
             authority.SecurityVersion != proof.VerifiedSecurityVersion)
+        {
             return Errors.Auth.InvalidCredentials;
+        }
 
         var result = await IssueAsync(user, authority.SecurityVersion, proof.Credential, preferredShopId, ct);
         if (!await sessions.CommitAsync(ct))
+        {
             return Errors.Auth.InvalidCredentials;
+        }
 
         return result;
     }
@@ -71,11 +79,15 @@ internal sealed partial class AuthSessionService(
 
         var presented = await LockPresentedAsync(refreshToken, ct);
         if (presented is null)
+        {
             return Errors.Auth.InvalidRefreshToken;
+        }
 
         var (authority, session, credential, now) = presented;
         if (credential.IsConsumed)
+        {
             return await EndForReuseAsync(presented);
+        }
 
         if (!credential.IsUsableAt(now) ||
             authority is null ||
@@ -84,13 +96,17 @@ internal sealed partial class AuthSessionService(
             !session.IsActive(now) ||
             session.SecurityVersion != authority.SecurityVersion ||
             !string.Equals(session.RecoveryEpoch, await recoveryEpochs.GetCurrentAsync(ct), StringComparison.Ordinal))
+        {
             return Errors.Auth.InvalidRefreshToken;
+        }
 
         // Read under the account lock, so the memberships shop selection rests on are the current
         // ones rather than whatever a pre-lock read saw.
         var user = await users.GetByIdWithDetailsAsync(authority.UserId, ct);
         if (user is null)
+        {
             return Errors.Auth.InvalidRefreshToken;
+        }
 
         var secret = tokens.CreateRefreshSecret();
         var successor = credential.Rotate(secret.TokenHash, secret.ExpiresAt, now);
@@ -112,9 +128,11 @@ internal sealed partial class AuthSessionService(
         var (accessToken, accessTokenExpiry) = await tokens.GenerateAccessTokenAsync(user, session, activeShopRole, ct);
 
         if (!await sessions.CommitAsync(ct))
+        {
             return Errors.Auth.InvalidRefreshToken;
+        }
 
-        return Compose(user, session, accessToken, accessTokenExpiry, secret.Token, successor.ExpiresAt, activeShopId, shops);
+        return Compose((user, session), accessToken, accessTokenExpiry, secret.Token, successor.ExpiresAt, (activeShopId, shops));
     }
 
     public async Task<ErrorOr<Success>> SignOutAsync(string refreshToken, CancellationToken ct)
@@ -123,15 +141,21 @@ internal sealed partial class AuthSessionService(
 
         var presented = await LockPresentedAsync(refreshToken, ct);
         if (presented is null)
+        {
             return Errors.Auth.InvalidRefreshToken;
+        }
 
         // Signing out with a credential that was already exchanged is the same signal as renewing
         // with one, and gets the same answer.
         if (presented.Credential.IsConsumed)
+        {
             return await EndForReuseAsync(presented);
+        }
 
         if (!presented.Credential.IsUsableAt(presented.Now))
+        {
             return Errors.Auth.InvalidRefreshToken;
+        }
 
         await sessions.RevokeAsync(presented.Session, "signed-out", presented.Now, ct);
         StageSignedOut(presented.Session.UserId, presented.Session.Id);
@@ -145,19 +169,25 @@ internal sealed partial class AuthSessionService(
         // for the decision and the writes that follow it.
         var user = await users.GetByIdWithDetailsAsync(userId, ct);
         if (user is null)
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         // Any active member may select a shop they are assigned to; a regional manager works across
         // several stores. Role still governs what they may do once inside it.
         var membership = user.ShopMemberships.FirstOrDefault(sm => sm.ShopId == shopId && sm.IsActive);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         await using var transaction = await sessions.BeginAsync(ct);
 
         var authority = await sessions.LockUserAuthorityAsync(userId, ct);
         if (authority is null || !authority.CanHoldSession)
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         var session = await sessions.FindAsync(userId, sessionId, ct);
         var now = clock.GetUtcNow();
@@ -165,7 +195,9 @@ internal sealed partial class AuthSessionService(
             !session.IsActive(now) ||
             session.SecurityVersion != authority.SecurityVersion ||
             !string.Equals(session.RecoveryEpoch, await recoveryEpochs.GetCurrentAsync(ct), StringComparison.Ordinal))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         membership.MarkUsed();
 
@@ -177,7 +209,9 @@ internal sealed partial class AuthSessionService(
         StageShopSwitched(userId, session.Id, previousShopId, activeShopId, activeShopRole, session.ScopeVersion);
 
         if (!await sessions.CommitAsync(ct))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         return new AccessScopeResult(accessToken, accessTokenExpiry, activeShopId, session.ScopeVersion, shops);
     }
@@ -210,17 +244,21 @@ internal sealed partial class AuthSessionService(
         // The account lock first, then the session: the order a renewal takes. Otherwise a renewal
         // committing in between could mint a credential this revocation never sees.
         if (await sessions.LockUserAuthorityAsync(userId, ct) is null)
+        {
             return Errors.Auth.SessionNotFound;
+        }
 
         // Scoped to the caller: another user's session is not theirs to see, so it is reported
         // missing rather than refused, which would confirm that it exists.
         var session = await sessions.LockAsync(userId, sessionId, ct);
         var now = clock.GetUtcNow();
         if (session is null || !session.IsActive(now))
+        {
             return Errors.Auth.SessionNotFound;
+        }
 
         await sessions.RevokeAsync(session, "user-revoked", now, ct);
-        StageSessionRevoked(userId, "AuthSession", session.Id, "single", "user-revoked");
+        StageSessionRevoked(userId, ("AuthSession", session.Id), "single", "user-revoked");
 
         return await sessions.CommitAsync(ct) ? Result.Success : Errors.Auth.SessionNotFound;
     }
@@ -231,10 +269,12 @@ internal sealed partial class AuthSessionService(
 
         var authority = await sessions.LockUserAuthorityAsync(userId, ct);
         if (authority is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var revokedCount = await sessions.RevokeAllAsync(userId, exceptSessionId: null, "user-revoked-all", clock.GetUtcNow(), ct);
-        StageSessionRevoked(userId, "User", userId, "all", "user-revoked-all", revokedCount);
+        StageSessionRevoked(userId, ("User", userId), "all", "user-revoked-all", revokedCount);
 
         return await sessions.CommitAsync(ct) ? Result.Success : Errors.Auth.SessionNotFound;
     }
@@ -251,7 +291,9 @@ internal sealed partial class AuthSessionService(
         // The proof must be about this account. There is no lock to catch a mismatch here, so a
         // caller that pairs the wrong proof with the wrong user is a bug, not a refusal.
         if (proof.UserId != user.Id)
+        {
             throw new ArgumentException("The proof names a different account.", nameof(proof));
+        }
 
         return IssueAsync(user, user.SecurityVersion, proof.Credential, preferredShopId, ct);
     }
@@ -287,7 +329,7 @@ internal sealed partial class AuthSessionService(
         var (accessToken, accessTokenExpiry) = await tokens.GenerateAccessTokenAsync(user, session, activeShopRole, ct);
         StageSignedIn(user.Id, session.Id, credential, activeShopId, activeShopRole);
 
-        return Compose(user, session, accessToken, accessTokenExpiry, secret.Token, secret.ExpiresAt, activeShopId, shops);
+        return Compose((user, session), accessToken, accessTokenExpiry, secret.Token, secret.ExpiresAt, (activeShopId, shops));
     }
 
     /// <summary>
@@ -300,7 +342,9 @@ internal sealed partial class AuthSessionService(
     {
         var owner = await refreshTokens.FindOwnerByHashAsync(RefreshTokenSecrets.Hash(refreshToken), ct);
         if (owner is null)
+        {
             return null;
+        }
 
         var authority = await sessions.LockUserAuthorityAsync(owner.UserId, ct);
         var session = await sessions.LockAsync(owner.UserId, owner.AuthSessionId, ct);
@@ -309,7 +353,9 @@ internal sealed partial class AuthSessionService(
         // Gone between the lookup and the lock: the account or session was deleted, taking its
         // credentials with it.
         if (session is null || credential is null)
+        {
             return null;
+        }
 
         return new PresentedCredential(authority, session, credential, clock.GetUtcNow());
     }
@@ -330,8 +376,7 @@ internal sealed partial class AuthSessionService(
         await sessions.RevokeAsync(presented.Session, RefreshReuse, presented.Now, CancellationToken.None);
         StageSessionRevoked(
             presented.Session.UserId,
-            "AuthSession",
-            presented.Session.Id,
+            ("AuthSession", presented.Session.Id),
             "single",
             RefreshReuse,
             actorOverride: new AuditActor(AuditActorKind.System, presented.Session.UserId, "AuthSessionService", null));
@@ -344,21 +389,24 @@ internal sealed partial class AuthSessionService(
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Consumed refresh credential {CredentialId} presented again; session {SessionId} of user {UserId} ended (committed: {Committed}).")]
+        Message =
+            "Consumed refresh credential {CredentialId} presented again; session {SessionId} of "
+            + "user {UserId} ended (committed: {Committed}).")]
     private partial void LogRefreshReuse(Guid userId, Guid sessionId, Guid credentialId, bool committed);
 
     private sealed record PresentedCredential(UserAuthority? Authority, AuthSession Session, RefreshToken Credential, DateTimeOffset Now);
 
     private static AuthResult Compose(
-        User user,
-        AuthSession session,
+        (User User, AuthSession Session) identity,
         string accessToken,
         DateTimeOffset accessTokenExpiry,
         string refreshToken,
         DateTimeOffset refreshTokenExpiry,
-        Guid? activeShopId,
-        IReadOnlyList<UserShopDto> shops) =>
-        new(
+        (Guid? ActiveShopId, IReadOnlyList<UserShopDto> Shops) membership)
+    {
+        var (user, session) = identity;
+        var (activeShopId, shops) = membership;
+        return new(
             accessToken,
             refreshToken,
             accessTokenExpiry,
@@ -367,4 +415,5 @@ internal sealed partial class AuthSessionService(
             activeShopId,
             shops,
             session.Id);
+    }
 }

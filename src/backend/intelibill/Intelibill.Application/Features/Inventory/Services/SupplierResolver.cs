@@ -13,14 +13,18 @@ internal sealed class SupplierResolver(ISupplierRepository supplierRepository) :
         {
             var supplier = await supplierRepository.GetByIdAsync(supplierId, cancellationToken);
             if (supplier is null || supplier.ShopId != shopId)
+            {
                 return Errors.Supplier.SupplierNotFound;
+            }
 
             return supplier;
         }
 
         var systemSupplier = await supplierRepository.GetSystemByShopIdAsync(shopId, cancellationToken);
         if (systemSupplier is null)
+        {
             return Errors.Supplier.SystemSupplierNotFound;
+        }
 
         return systemSupplier;
     }

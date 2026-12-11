@@ -16,21 +16,34 @@ public sealed class PurchaseOrderTrading(StockIntakeAccess access, IUnitOfWork u
         Func<CancellationToken, Task<ErrorOr<PurchaseOrder>>> stage, CancellationToken ct)
     {
         if (await access.CheckAuthorityAsync(actor, shop, session, ct, roleRefusal) is { } denied)
+        {
             return denied;
+        }
 
         return await PostingTransaction.RunAsync<PurchaseOrderDetailDto>(unitOfWork, async token =>
         {
             var lease = await access.EnterAsync(actor, shop, session, token, roleRefusal);
-            if (lease.IsError) return lease.Errors;
+            if (lease.IsError)
+            {
+                return lease.Errors;
+            }
 
             var order = await stage(token);
-            if (order.IsError) return order.Errors;
+            if (order.IsError)
+            {
+                return order.Errors;
+            }
+
             if (await access.CheckWriteAsync(actor, shop, session, lease.Value, token, roleRefusal) is { } beforeSave)
+            {
                 return beforeSave;
+            }
 
             await unitOfWork.SaveChangesAsync(token);
             if (await access.CheckWriteAsync(actor, shop, session, lease.Value, token, roleRefusal) is { } afterSave)
+            {
                 return afterSave;
+            }
 
             return PurchaseOrderDtoMapper.ToDetail(order.Value);
         }, ct);

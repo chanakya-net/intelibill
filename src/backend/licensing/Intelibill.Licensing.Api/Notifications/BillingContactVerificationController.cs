@@ -38,7 +38,10 @@ public sealed class BillingContactVerificationController(
     {
         ProtectResponse();
         if (!page.Permits($"{Request.Scheme}://{Request.Host}"))
+        {
             return Results.NotFound();
+        }
+
         var (html, nonce) = BillingContactVerificationPage.Render(lang);
         Response.Headers.ContentSecurityPolicy =
             $"default-src 'none'; script-src 'nonce-{nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'; " +
@@ -59,13 +62,22 @@ public sealed class BillingContactVerificationController(
             return Results.StatusCode(StatusCodes.Status429TooManyRequests);
         }
         if (!page.Permits($"{Request.Scheme}://{Request.Host}") || !page.Permits(Request.Headers.Origin.ToString()))
+        {
             return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
         if (!Request.HasJsonContentType() || Request.ContentLength is > 2048)
+        {
             return Results.BadRequest();
+        }
+
         var buffer = new byte[2049];
         var count = await Request.Body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct);
         if (count == buffer.Length)
+        {
             return Results.BadRequest();
+        }
+
         Submission? input;
         try
         {
@@ -76,7 +88,10 @@ public sealed class BillingContactVerificationController(
             return Results.BadRequest();
         }
         if (input is null || input.ProofToken is not { Length: > 0 and <= 256 })
+        {
             return Results.BadRequest();
+        }
+
         var consent = new ConfirmBillingContactConsentRequestV1(
 
             input.OperationKey,

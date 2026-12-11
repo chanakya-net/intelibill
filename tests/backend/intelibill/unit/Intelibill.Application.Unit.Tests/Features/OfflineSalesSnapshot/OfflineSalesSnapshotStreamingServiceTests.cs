@@ -26,21 +26,33 @@ public class OfflineSalesSnapshotStreamingServiceTests
     private OfflineSalesSnapshotStreamingService CreateService()
     {
         var shops = Substitute.For<IShopRepository>();
-        shops.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Shop.Create("Shop", "address", "city", "state", "560001", null, null, null));
+        shops.GetByIdAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<CancellationToken>()).Returns(Shop.Create("Shop", "address", "city", "state", "560001", null, null, null));
         var fence = Substitute.For<IExpiryPolicyFence>();
-        fence.AcquireAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<ErrorOr<Success>>(Result.Success));
-        _expiryPolicies.GetStateAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(x => ShopExpiryState.Create(x.Arg<Guid>(), DateTimeOffset.UtcNow));
+        fence.AcquireAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<bool>(),
+            Arg.Any<CancellationToken>()).Returns(Task.FromResult<ErrorOr<Success>>(Result.Success));
+        _expiryPolicies.GetStateAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<CancellationToken>()).Returns(x => ShopExpiryState.Create(x.Arg<Guid>(), DateTimeOffset.UtcNow));
         _expiryEvidence.HasRetainedCatalogAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(true);
         _expiryPolicies.GetEffectiveForItemsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(x => (IReadOnlyDictionary<Guid, EffectiveExpiryPolicy>)x.Arg<IReadOnlyList<Guid>>().ToDictionary(id => id, _ => new EffectiveExpiryPolicy(ExpiryPolicy.Default, 1, true)));
+            .Returns(
+                x => (IReadOnlyDictionary<Guid, EffectiveExpiryPolicy>)x.Arg<IReadOnlyList<Guid>>().ToDictionary(
+                    id => id,
+                    _ => new EffectiveExpiryPolicy(ExpiryPolicy.Default, 1, true)));
         return new(_userRepository, _customerRepository, _discountRuleRepository, _invoiceLeaseRepository, _serviceRepository,
             _expiryEvidence, _expiryPolicies, fence, _unitOfWork, shops, Clock());
     }
 
     private static IBusinessClock Clock()
     {
-        var clock = Substitute.For<IBusinessClock>(); clock.UtcNow.Returns(DateTimeOffset.UtcNow);
-        clock.GetBusinessDate(Arg.Any<DateTimeOffset>(), Arg.Any<string>()).Returns(DateOnly.FromDateTime(DateTime.UtcNow)); return clock;
+        var clock = Substitute.For<IBusinessClock>();
+        clock.UtcNow.Returns(DateTimeOffset.UtcNow);
+        clock.GetBusinessDate(Arg.Any<DateTimeOffset>(), Arg.Any<string>()).Returns(DateOnly.FromDateTime(DateTime.UtcNow));
+        return clock;
     }
 
     private static async IAsyncEnumerable<T> EmptyAsync<T>()
@@ -89,7 +101,14 @@ public class OfflineSalesSnapshotStreamingServiceTests
     {
         var shopId = Guid.NewGuid();
         var profile = new InvoiceSellerProfile(
-            new InvoiceSeller("Main Shop Pvt Ltd", "Main Shop", "42 MG Road, Bengaluru, Karnataka 560001", "29", "Karnataka", "29AAPFU0939F1ZR", TaxRegime.Regular),
+            new InvoiceSeller(
+                "Main Shop Pvt Ltd",
+                "Main Shop",
+                "42 MG Road, Bengaluru, Karnataka 560001",
+                "29",
+                "Karnataka",
+                "29AAPFU0939F1ZR",
+                TaxRegime.Regular),
             EInvoiceStatus.BelowThreshold,
             "A");
         var lease = InvoiceLease.Create(
@@ -209,7 +228,11 @@ public class OfflineSalesSnapshotStreamingServiceTests
             .Returns(EmptyAsync<Service>());
 
         var records = new List<IOfflineSalesSnapshotStreamRecord>();
-        await foreach (var record in CreateService().StreamAsync(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, CancellationToken.None))
+        await foreach (var record in CreateService().StreamAsync(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow,
+            CancellationToken.None))
         {
             records.Add(record);
         }

@@ -44,7 +44,10 @@ public class RecordSaleCommandValidatorTests
             [new(ReceiptTenderMethod.Cash, 250m, null, null, null, null), new(ReceiptTenderMethod.Upi, 250m, null, null, null, null)]
         ];
         foreach (var lines in invalid)
+        {
             _validator.TestValidate(ValidCommand() with { TenderLines = lines }).ShouldHaveValidationErrorFor(x => x.TenderLines);
+        }
+
         _validator.TestValidate(ValidCommand()).ShouldNotHaveValidationErrorFor(x => x.TenderLines);
     }
 

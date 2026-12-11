@@ -28,10 +28,14 @@ public sealed partial class TrialExtensionTests
 
         using (var unknown = await ComplimentaryGrantFixture.PostRawAsync(manager, path + "/preview",
             """{"endsAt":"2027-03-10T13:15:30Z","reason":"Inventory","reviewReference":"EVAL","unexpected":true}"""))
+        {
             Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        }
 
         using (var before = await ComplimentaryGrantFixture.PostAsync(manager, path, valid with { EndsAt = "2027-02-24T00:00:00.123456Z" }))
+        {
             Assert.Equal("TrialExtension.EndNotLater", await CatalogueAdminFixture.CodeAsync(before));
+        }
 
         fixture.Hosts.StatusClock.Now = End;
         using var past = await ComplimentaryGrantFixture.PostAsync(manager, path, valid);

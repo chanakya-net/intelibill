@@ -14,8 +14,11 @@ using Serilog.Events;
 
 namespace Intelibill.Api.Unit.Tests.Middleware;
 
-public class ExceptionHandlingMiddlewareTests
+public partial class ExceptionHandlingMiddlewareTests
 {
+    [GeneratedRegex("^[0-9a-f]{32}$")]
+    private static partial Regex TraceIdPattern();
+
     private const string BearerSentinel = "eyJsentinel-bearer-7f3a";
     private const string DatabasePasswordSentinel = "db-password-sentinel-91c2";
     private const string EmailSentinel = "sentinel.person@example.test";
@@ -188,7 +191,7 @@ public class ExceptionHandlingMiddlewareTests
             context => context.TraceIdentifier = hostile);
 
         var traceId = result.Json.GetProperty("traceId").GetString()!;
-        Assert.Matches(new Regex("^[0-9a-f]{32}$"), traceId);
+        Assert.Matches(TraceIdPattern(), traceId);
         Assert.DoesNotContain("forged", result.Payload, StringComparison.Ordinal);
 
         var rendered = result.Log.RenderedCompact();
@@ -211,7 +214,8 @@ public class ExceptionHandlingMiddlewareTests
     [Fact]
     public async Task RequestActivity_SuppliesTheTraceId()
     {
-        using var activity = new Activity("request").SetIdFormat(ActivityIdFormat.W3C).Start();
+        using var activity = new Activity("request");
+        activity.SetIdFormat(ActivityIdFormat.W3C).Start();
 
         var result = await InvokeAsync(
             SecretBearingException(),
@@ -232,7 +236,9 @@ public class ExceptionHandlingMiddlewareTests
     private static void AssertNoSentinel(string text)
     {
         foreach (var sentinel in new[] { BearerSentinel, DatabasePasswordSentinel, EmailSentinel, InnerSentinel, DataSentinel })
+        {
             Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal);
+        }
     }
 
     private static string? Scalar(LogEvent logEvent, string name) =>
@@ -249,7 +255,9 @@ public class ExceptionHandlingMiddlewareTests
         context.Response.Body = new MemoryStream();
         arrange?.Invoke(context);
 
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var log = new CapturedLog();
+#pragma warning restore CA2000
         var middleware = new ExceptionHandlingMiddleware(
             next,
             new SafeErrorFactory(),

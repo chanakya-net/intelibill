@@ -22,9 +22,11 @@ public sealed record CreditNoteIssueContext(
 /// </summary>
 public static class CreditNoteDocumentBuilder
 {
+#pragma warning disable CA1062 // An explicit null guard on sale would change exception behavior.
     public static bool WillIssue(Sale sale, IReadOnlyList<ReturnLineAccounting> classifiedLines) =>
         sale.InvoiceDocument is { Seller.TaxRegime: TaxRegime.Regular }
         && classifiedLines.Any(line => line.TaxableAmount > 0m || line.TaxAmount > 0m);
+#pragma warning restore CA1062
 
     public static ErrorOr<IssuedCreditNoteSnapshot?> Build(
         CreditNoteIssueContext context,
@@ -122,8 +124,7 @@ public static class CreditNoteDocumentBuilder
                 original,
                 originalLine,
                 returnItem,
-                taxable,
-                tax,
+                (taxable, tax),
                 unionTerritoryTax));
         }
 
@@ -178,10 +179,11 @@ public static class CreditNoteDocumentBuilder
         IssuedInvoiceSnapshot original,
         InvoiceDocumentLine originalLine,
         SaleReturnItem returnItem,
-        decimal taxableValue,
-        decimal taxAmount,
+        (decimal TaxableValue, decimal TaxAmount) tax,
         bool unionTerritoryTax)
     {
+        var (taxableValue, taxAmount) = tax;
+
         var supplyClass = InvoiceDocumentLines.SupplyClassOf(original, originalLine);
         var components = supplyClass == GstSupplyClass.Taxable && originalLine.TaxRatePercent > 0m && taxAmount > 0m
             ? GstComponentSplitter.SplitTax(

@@ -141,7 +141,10 @@ public sealed class PurchaseOrderSplitQueryAndPreparedStatementTests(PostgreSqlT
         await using var reader = await command.ExecuteReaderAsync();
         var statements = new List<string>();
         while (await reader.ReadAsync())
+        {
             statements.Add(reader.GetString(0));
+        }
+
         return statements;
     }
 
@@ -190,12 +193,15 @@ public sealed class PurchaseOrderSplitQueryAndPreparedStatementTests(PostgreSqlT
 
         var now = DateTimeOffset.UtcNow;
         for (var receiptIndex = 0; receiptIndex < 2; receiptIndex++)
+        {
             AddReceiptWithBatches(db, shopA.Id, userA.Id, supplier.Id, po, items, lines, receiptIndex, now);
+        }
 
         await db.SaveChangesAsync();
         return (shopA.Id, userA.Id, po.Id, shopB.Id, userB.Id);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static void AddReceiptWithBatches(
         ApplicationDbContext db,
         Guid shopId,
@@ -206,6 +212,7 @@ public sealed class PurchaseOrderSplitQueryAndPreparedStatementTests(PostgreSqlT
         PurchaseOrderLine[] lines,
         int receiptIndex,
         DateTimeOffset now)
+#pragma warning restore IB1004
     {
         var receivedAt = now.AddMinutes(receiptIndex);
         var receipt = PurchaseOrderReceipt.Create(

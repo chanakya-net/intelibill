@@ -30,7 +30,9 @@ public sealed partial class PurchaseOrderGateLicensingTests
         using var response = await client.PostAsJsonAsync(path,
             Receipt(line, "LATE", 6, keyed ? Guid.NewGuid() : null, deadline.AddMinutes(-10)), Ct);
         var after = await ReadFactsAsync(shop, order);
-        _output.WriteLine($"Keyed={keyed}, server deadline={deadline:O}, HTTP {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
+        _output.WriteLine(
+            $"Keyed={keyed}, server deadline={deadline:O}, HTTP {(int)response.StatusCode}: " +
+            $"{await response.Content.ReadAsStringAsync(Ct)}");
         _output.WriteLine($"PostgreSQL before: {before}\nPostgreSQL after: {after}");
         await AssertProblemAsync(response, HttpStatusCode.Forbidden, "Licence.Expired");
         Assert.Equal(before, after);
@@ -60,9 +62,15 @@ public sealed partial class PurchaseOrderGateLicensingTests
             await client.PostAsync($"{path}/place", null, Ct),
         };
         foreach (var response in responses)
+        {
             _output.WriteLine($"HTTP {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
+        }
+
         foreach (var response in responses)
+        {
             await AssertProblemAsync(response, HttpStatusCode.Forbidden, "Licence.Expired");
+        }
+
         Assert.Equal(before, await ReadFactsAsync(shop, id));
     }
 
@@ -70,12 +78,19 @@ public sealed partial class PurchaseOrderGateLicensingTests
     {
         var item = await ReadSuccessAsync(await client.PostAsJsonAsync("/api/items", new
         {
-            name = "Fixture item", barcode = $"PO-{Guid.NewGuid():N}", uom = "pcs", isActive = true,
+            name = "Fixture item",
+            barcode = $"PO-{Guid.NewGuid():N}",
+            uom = "pcs",
+            isActive = true,
         }, Ct));
         var supplier = await ReadSuccessAsync(await client.PostAsJsonAsync("/api/suppliers", new
         {
-            name = "Fixture supplier", address = "42 MG Road", city = "Bengaluru", stateCode = "29",
-            pin = "560001", isActive = true,
+            name = "Fixture supplier",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            stateCode = "29",
+            pin = "560001",
+            isActive = true,
         }, Ct));
         return new(supplier.GetProperty("supplierId").GetGuid(), "Original draft",
             [new(item.GetProperty("id").GetGuid(), "Fixture item", 10, 10)]);
@@ -92,9 +107,16 @@ public sealed partial class PurchaseOrderGateLicensingTests
 
     private static object ReceiptLine(Guid line, string batch, int quantity) => new
     {
-        purchaseOrderLineId = line, batchNumber = batch, barcode = $"PO-{line:N}",
-        quantity, totalPurchaseCost = 10m * quantity, mrp = 12m, salesPrice = 11m,
-        taxRatePercent = 5m, taxIncluded = false, purchaseTaxIncluded = false,
+        purchaseOrderLineId = line,
+        batchNumber = batch,
+        barcode = $"PO-{line:N}",
+        quantity,
+        totalPurchaseCost = 10m * quantity,
+        mrp = 12m,
+        salesPrice = 11m,
+        taxRatePercent = 5m,
+        taxIncluded = false,
+        purchaseTaxIncluded = false,
     };
 
     private async Task<string> ReadFactsAsync(Guid shop, Guid order)

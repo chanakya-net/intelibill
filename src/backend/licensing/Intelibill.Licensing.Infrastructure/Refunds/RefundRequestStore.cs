@@ -77,12 +77,10 @@ internal sealed partial class RefundRequestStore(LicensingDbContext db) : IRefun
     public async Task SaveAsync(
         RefundRequestV1 request,
         RefundablePayment payment,
-        Guid actor,
-        Guid operationKey,
-        string requestHash,
-        Guid replay,
+        (Guid Actor, Guid OperationKey, string RequestHash, Guid Replay) operation,
         CancellationToken ct)
     {
+        var (actor, operationKey, requestHash, replay) = operation;
         await ReferenceInsert.RunAsync(
                 db,
                 "refund_requests",
@@ -102,19 +100,19 @@ internal sealed partial class RefundRequestStore(LicensingDbContext db) : IRefun
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var rows = await db.Database.SqlQuery<CustomerRow>(
                 $"""
-                            SELECT r.refund_request_id, r.account_id, r.order_id, r.confirmation_id, coalesce(o.status,'Requested') AS status,
-                                o.approved_amount_paise, o.provider_state, o.access_disposition,
-                                r.amount_paise, r.payment_amount_paise, r.currency, r.reason, r.requested_at,
-                                r.business_reference AS reference, c.business_reference AS confirmation_reference
-                            FROM public.refund_requests r JOIN public.payment_confirmations c USING (account_id, order_id, confirmation_id)
-                            LEFT JOIN LATERAL public.refund_outcome(r.account_id,r.refund_request_id) o ON true
-                            WHERE r.account_id = {account}
-                                AND ({after}::uuid IS NULL OR (r.requested_at, r.refund_request_id) > (
-                                    SELECT requested_at, refund_request_id FROM public.refund_requests
-                                    WHERE account_id = {account} AND refund_request_id = {after}))
-                            ORDER BY r.requested_at, r.refund_request_id
-                            LIMIT {RefundRequestsV1.PageSize + 1}
-                            """)
+                SELECT r.refund_request_id, r.account_id, r.order_id, r.confirmation_id, coalesce(o.status,'Requested') AS status,
+                    o.approved_amount_paise, o.provider_state, o.access_disposition,
+                    r.amount_paise, r.payment_amount_paise, r.currency, r.reason, r.requested_at,
+                    r.business_reference AS reference, c.business_reference AS confirmation_reference
+                FROM public.refund_requests r JOIN public.payment_confirmations c USING (account_id, order_id, confirmation_id)
+                LEFT JOIN LATERAL public.refund_outcome(r.account_id,r.refund_request_id) o ON true
+                WHERE r.account_id = {account}
+                    AND ({after}::uuid IS NULL OR (r.requested_at, r.refund_request_id) > (
+                        SELECT requested_at, refund_request_id FROM public.refund_requests
+                        WHERE account_id = {account} AND refund_request_id = {after}))
+                ORDER BY r.requested_at, r.refund_request_id
+                LIMIT {RefundRequestsV1.PageSize + 1}
+                """)
             .ToListAsync(ct);
         var items = rows
             .Take(RefundRequestsV1.PageSize)
@@ -127,23 +125,23 @@ internal sealed partial class RefundRequestStore(LicensingDbContext db) : IRefun
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var rows = await db.Database.SqlQuery<IntakeRow>(
                 $"""
-                            SELECT r.refund_request_id, r.account_id, r.order_id, r.confirmation_id, r.actor_id,
-                                CASE WHEN r.attempt_id IS NOT NULL THEN 'Online' ELSE 'Manual' END AS payment_source,
-                                coalesce(o.status,'Requested') AS status, o.approved_amount_paise, o.provider_state, o.access_disposition,
-                                r.amount_paise, r.payment_amount_paise, r.currency, r.reason, r.requested_at,
-                                r.provider_id, r.provider_account_id, r.environment, r.configuration_version,
-                                f.refund_reference, f.last_checked_at, f.observation_reason,
-                                r.business_reference AS reference, c.business_reference AS confirmation_reference
-                            FROM public.refund_requests r LEFT JOIN public.payment_confirmations c USING (account_id, order_id, confirmation_id)
-                            LEFT JOIN LATERAL public.refund_outcome(r.account_id,r.refund_request_id) o ON true
-                            LEFT JOIN LATERAL public.refund_finance_observation(r.account_id,r.refund_request_id) f ON true
-                            WHERE r.account_id = {account} AND ({request}::uuid IS NULL OR r.refund_request_id = {request})
-                                AND ({after}::uuid IS NULL OR (r.requested_at, r.refund_request_id) > (
-                                    SELECT requested_at, refund_request_id FROM public.refund_requests
-                                    WHERE account_id = {account} AND refund_request_id = {after}))
-                            ORDER BY r.requested_at, r.refund_request_id
-                            LIMIT {RefundRequestsV1.PageSize + 1}
-                            """)
+                SELECT r.refund_request_id, r.account_id, r.order_id, r.confirmation_id, r.actor_id,
+                    CASE WHEN r.attempt_id IS NOT NULL THEN 'Online' ELSE 'Manual' END AS payment_source,
+                    coalesce(o.status,'Requested') AS status, o.approved_amount_paise, o.provider_state, o.access_disposition,
+                    r.amount_paise, r.payment_amount_paise, r.currency, r.reason, r.requested_at,
+                    r.provider_id, r.provider_account_id, r.environment, r.configuration_version,
+                    f.refund_reference, f.last_checked_at, f.observation_reason,
+                    r.business_reference AS reference, c.business_reference AS confirmation_reference
+                FROM public.refund_requests r LEFT JOIN public.payment_confirmations c USING (account_id, order_id, confirmation_id)
+                LEFT JOIN LATERAL public.refund_outcome(r.account_id,r.refund_request_id) o ON true
+                LEFT JOIN LATERAL public.refund_finance_observation(r.account_id,r.refund_request_id) f ON true
+                WHERE r.account_id = {account} AND ({request}::uuid IS NULL OR r.refund_request_id = {request})
+                    AND ({after}::uuid IS NULL OR (r.requested_at, r.refund_request_id) > (
+                        SELECT requested_at, refund_request_id FROM public.refund_requests
+                        WHERE account_id = {account} AND refund_request_id = {after}))
+                ORDER BY r.requested_at, r.refund_request_id
+                LIMIT {RefundRequestsV1.PageSize + 1}
+                """)
             .ToListAsync(ct);
         var items = rows
             .Take(RefundRequestsV1.PageSize)

@@ -18,7 +18,6 @@ public sealed class AuditMetrics : IAuditFieldDropReporter
     private readonly Counter<long> _tableSkipped;
     private readonly Counter<long> _readRecordingFailures;
     private readonly Counter<long> _fieldsDropped;
-    private readonly ObservableGauge<double> _outboxLagSeconds;
     private double _lagSeconds;
 
     public AuditMetrics(Meter meter)
@@ -50,7 +49,7 @@ public sealed class AuditMetrics : IAuditFieldDropReporter
             unit: "{field}",
             description: "Audit event fields omitted at runtime by credential or personal-data redaction.");
 
-        _outboxLagSeconds = meter.CreateObservableGauge(
+        meter.CreateObservableGauge(
             OutboxLagSecondsInstrument,
             observeValue: () => Volatile.Read(ref _lagSeconds),
             unit: "s",

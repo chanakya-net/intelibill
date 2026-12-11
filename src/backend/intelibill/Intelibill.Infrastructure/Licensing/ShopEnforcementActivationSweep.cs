@@ -21,7 +21,10 @@ public sealed class ShopEnforcementActivationSweep(
     public async Task<int> ActivatePendingAsync(CancellationToken ct)
     {
         if (!enforcementOptions.CurrentValue.EnforcementEnabled)
+        {
             return 0;
+        }
+
         var pending = await db.PendingShopEnforcementActivations()
             .AsNoTracking()
             .Select(
@@ -31,29 +34,42 @@ public sealed class ShopEnforcementActivationSweep(
         foreach (var item in pending)
         {
             if (await ActivateOneAsync(item, ct))
+            {
                 activated++;
+            }
         }
 
         return activated;
     }
 
+#pragma warning disable CA1506 // Keep the existing scoped dependencies and transaction boundary.
     private async Task<bool> ActivateOneAsync(PendingActivation item, CancellationToken ct)
+#pragma warning restore CA1506
     {
         var now = EntitlementSnapshotsV1.Instant(clock);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         try
         {
             if ((await projection.EnterAsync(item.AccountId, item.ShopId, ct)).IsError)
+            {
                 return false;
+            }
+
             var shop = await db.Set<ShopLicenseState>()
                 .SingleOrDefaultAsync(row => row.ShopId == item.ShopId, ct);
             if (shop is null
                     || shop.AccountId != item.AccountId
                     || shop.EnforcementActivatedAt is not null)
+            {
                 return false;
+            }
+
             var activated = shop.ActivateEnforcement(now);
             if (activated.IsError)
+            {
                 return false;
+            }
+
             using var auditScope = auditActorScope?.UseService("licensing");
             auditRecorder?.Stage(
                     new StagedAuditEvent(

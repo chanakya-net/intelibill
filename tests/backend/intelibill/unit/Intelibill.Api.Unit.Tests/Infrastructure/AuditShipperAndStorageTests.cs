@@ -18,7 +18,9 @@ using NSubstitute;
 
 namespace Intelibill.Api.Unit.Tests.Infrastructure;
 
-public sealed class AuditShipperAndStorageTests
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
+public sealed partial class AuditShipperAndStorageTests
+#pragma warning restore CA1506
 {
     private static readonly Guid ShopA = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ShopB = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -271,8 +273,15 @@ public sealed class AuditShipperAndStorageTests
                 {
                     if (tag.Key == "stage")
                     {
-                        if (tag.Value?.ToString() == "blob") blobFailures += value;
-                        if (tag.Value?.ToString() == "table") tableFailures += value;
+                        if (tag.Value?.ToString() == "blob")
+                        {
+                            blobFailures += value;
+                        }
+
+                        if (tag.Value?.ToString() == "table")
+                        {
+                            tableFailures += value;
+                        }
                     }
                 }
             }
@@ -386,8 +395,10 @@ public sealed class AuditShipperAndStorageTests
             Arg.Any<CancellationToken>());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task CaptureInterceptor_StagesOnSaveDetachesAfterSaveAndClearsOnClearChanges()
+#pragma warning restore CA1506
     {
         var buffer = new AuditStagingBuffer();
         var auditContext = Substitute.For<IAuditContext>();
@@ -421,87 +432,8 @@ public sealed class AuditShipperAndStorageTests
         Assert.False(buffer.HasEvents);
         Assert.Empty(context.ChangeTracker.Entries<AuditOutboxEntry>());
         var stored = await context.AuditOutboxEntries.AsNoTracking().ToListAsync();
-        Assert.Single(stored);
-        Assert.Equal(ShopA, stored[0].ShopId);
-        Assert.Contains("ExportJob.Requested", stored[0].Payload, StringComparison.Ordinal);
-    }
-
-    private static AuditOutboxItem CreateOutboxItem(long id, Guid shopId, DateTimeOffset occurredAt)
-    {
-        var eventId = Guid.CreateVersion7(occurredAt);
-        var payload = $$"""{"v":1,"id":"{{eventId:D}}","shopId":"{{shopId:D}}","action":"ExportJob.Requested","category":"Fact"}""";
-        return new AuditOutboxItem(id, eventId, shopId, occurredAt, payload);
-    }
-
-    private static MeterListener CreateMetricListener(
-        Meter targetMeter,
-        Action<string, long, ReadOnlySpan<KeyValuePair<string, object?>>> onLongMeasurement)
-    {
-        var listener = new MeterListener();
-        listener.InstrumentPublished = (instrument, l) =>
-        {
-            if (ReferenceEquals(instrument.Meter, targetMeter))
-            {
-                l.EnableMeasurementEvents(instrument);
-            }
-        };
-        listener.SetMeasurementEventCallback<long>((instrument, measurement, tags, _) =>
-            onLongMeasurement(instrument.Name, measurement, tags));
-        listener.Start();
-        return listener;
-    }
-
-    private sealed class FakeAuditOutboxStore : IAuditOutboxStore
-    {
-        public Dictionary<Guid, IReadOnlyList<PendingAuditShop>> Pages { get; } = [];
-        public Dictionary<Guid, IReadOnlyList<AuditOutboxItem>> Batches { get; } = [];
-        public List<(Guid ShopId, long[] Ids)> Deleted { get; } = [];
-
-        public Task<IReadOnlyList<PendingAuditShop>> ReadPendingShopPageAsync(
-            Guid afterShopId,
-            CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<PendingAuditShop>>(
-                Pages.TryGetValue(afterShopId, out var page) ? page : []);
-
-        public Task<IReadOnlyList<AuditOutboxItem>> ReadBatchAsync(
-            Guid shopId,
-            int maxBatchEvents,
-            CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<AuditOutboxItem>>(
-                Batches.TryGetValue(shopId, out var batch) ? batch : []);
-
-        public Task DeleteShippedAsync(
-            Guid shopId,
-            IReadOnlyCollection<long> ids,
-            CancellationToken cancellationToken)
-        {
-            Deleted.Add((shopId, [.. ids]));
-            return Task.CompletedTask;
-        }
-    }
-
-    private sealed class FakeHostEnvironment(string environmentName) : IHostEnvironment
-    {
-        public string EnvironmentName { get; set; } = environmentName;
-        public string ApplicationName { get; set; } = "Intelibill.Tests";
-        public string ContentRootPath { get; set; } = string.Empty;
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
-    }
-
-    private sealed class RecordingLogger<T> : ILogger<T>
-    {
-        public List<(LogLevel Level, string Message)> Entries { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter) =>
-            Entries.Add((logLevel, formatter(state, exception)));
+        var storedRow = Assert.Single(stored);
+        Assert.Equal(ShopA, storedRow.ShopId);
+        Assert.Contains("ExportJob.Requested", storedRow.Payload, StringComparison.Ordinal);
     }
 }

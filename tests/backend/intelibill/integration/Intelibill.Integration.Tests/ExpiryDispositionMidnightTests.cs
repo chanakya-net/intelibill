@@ -16,9 +16,12 @@ public sealed class ExpiryDispositionMidnightTests(PostgreSqlTestFixture fixture
 {
     protected override ApiWebApplicationFactory Factory { get; } = new(fixture, services =>
     {
-        services.RemoveAll<IBusinessClock>(); services.AddSingleton<MovingClock>();
+        services.RemoveAll<IBusinessClock>();
+        services.AddSingleton<MovingClock>();
         services.AddSingleton<IBusinessClock>(sp => new BusinessClock(sp.GetRequiredService<MovingClock>()));
-        services.RemoveAll<IExpiryPolicyFence>(); services.AddScoped<IExpiryPolicyFence>(sp => new MovingFence(sp.GetRequiredService<ApplicationDbContext>(), sp.GetRequiredService<MovingClock>()));
+        services.RemoveAll<IExpiryPolicyFence>();
+        services.AddScoped<IExpiryPolicyFence>(
+            sp => new MovingFence(sp.GetRequiredService<ApplicationDbContext>(), sp.GetRequiredService<MovingClock>()));
     });
     private sealed class MovingClock : TimeProvider
     {
@@ -31,7 +34,8 @@ public sealed class ExpiryDispositionMidnightTests(PostgreSqlTestFixture fixture
         public async Task<ErrorOr<Success>> AcquireAsync(Guid shopId, bool exclusive, CancellationToken ct)
         {
             var result = await new ExpiryPolicyFence(db).AcquireAsync(shopId, exclusive, ct);
-            if (!result.IsError && clock.AdvanceOnFence) { clock.Now = clock.Now.AddMinutes(1); clock.AdvanceOnFence = false; }
+            if (!result.IsError && clock.AdvanceOnFence)
+            { clock.Now = clock.Now.AddMinutes(1); clock.AdvanceOnFence = false; }
             return result;
         }
     }

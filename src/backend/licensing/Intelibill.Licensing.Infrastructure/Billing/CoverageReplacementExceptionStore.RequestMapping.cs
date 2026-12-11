@@ -9,14 +9,14 @@ internal sealed partial class CoverageReplacementExceptionStore
 {
 
     private static string RequestTermsDigest(
-        Guid account,
-        Guid term,
-        long revision,
+        (Guid Account, Guid Term, long Revision) proposal,
         CapacityChangeSourceShop outgoing,
         IncomingAffiliation incoming,
         CapacityChangeSource source,
-        RequestCoverageReplacementExceptionV1 command) =>
-        CoverageReplacementExceptionsV1.TermsDigest(
+        RequestCoverageReplacementExceptionV1 command)
+    {
+        var (account, term, revision) = proposal;
+        return CoverageReplacementExceptionsV1.TermsDigest(
             account,
             term,
             revision,
@@ -31,6 +31,7 @@ internal sealed partial class CoverageReplacementExceptionStore
             source.EndsAt,
             command.OverlapDisposition,
             command.ObservedPermitDeadline);
+    }
 
     private IQueryable<IncomingAffiliation> IncomingRows(Guid account, Guid incomingShop) =>
         (

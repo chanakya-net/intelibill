@@ -17,13 +17,29 @@ internal static class PlanPublicationSnapshots
         CataloguePreparation prepared, Plan? plan, PlanVersion? draft, TrialPolicyVersion? trial)
     {
         if (plan is null || draft is null || draft.Id != prepared.VersionId || draft.Revision != prepared.ExpectedVersion)
+        {
             return Errors.Catalogue.PublicationConflict;
+        }
+
         if (!approval.Allows(draft.Source) || approval.AccountingTreatmentReference is not { } accounting)
+        {
             return Errors.Catalogue.PublicationNotApproved;
-        if (CatalogueAuthority.ToError(CatalogueDraftRules.Check(plan.Kind, draft.Facts)) is { } invalid) return invalid;
-        if (CatalogueDraftRules.Missing(plan.Kind, draft.Facts).Length != 0) return Errors.Catalogue.Incomplete;
+        }
+
+        if (CatalogueAuthority.ToError(CatalogueDraftRules.Check(plan.Kind, draft.Facts)) is { } invalid)
+        {
+            return invalid;
+        }
+
+        if (CatalogueDraftRules.Missing(plan.Kind, draft.Facts).Length != 0)
+        {
+            return Errors.Catalogue.Incomplete;
+        }
+
         if (trial is null || trial.Id != prepared.TrialPolicyVersionId || trial.Source != draft.Source)
+        {
             return Errors.Catalogue.PublishedTrialRequired;
+        }
 
         var terms = ToTerms(plan, draft, trial);
         var json = JsonSerializer.Serialize(new PlanPublicationSnapshot(terms, draft.NegotiationReason, accounting,
@@ -31,7 +47,10 @@ internal static class PlanPublicationSnapshots
             CataloguePublicationOperation.Json);
         if (!approval.Approves(CataloguePublicationOperation.Hash(json), draft.Id, terms.TrialPolicy.TrialTermsVersion,
                 terms.CustomerTermsVersion, terms.RefundPolicyVersion))
+        {
             return Errors.Catalogue.PublicationNotApproved;
+        }
+
         return (terms, json);
     }
 

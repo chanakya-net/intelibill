@@ -45,7 +45,10 @@ public sealed partial class OperationsReconciliationTests
         var requestPath = RequestPath(target.Account, requestId);
         fixture.At(instant.AddMinutes(1));
         using (var timeout = await ComplimentaryGrantFixture.PostAsync(billing, requestPath + "/simulator", new { outcome = "Timeout" }))
+        {
             Assert.Equal(HttpStatusCode.OK, timeout.StatusCode);
+        }
+
         await RefundReconciliationTests.PumpRefundsAsync(fixture);
 
         var facts = new FinanceFacts(
@@ -61,8 +64,14 @@ public sealed partial class OperationsReconciliationTests
 
         var confirmedAt = instant.AddMinutes(3);
         fixture.At(confirmedAt);
-        using (var processed = await ComplimentaryGrantFixture.PostAsync(billing, requestPath + "/simulator", new { outcome = "Processed" }))
+        using (var processed = await ComplimentaryGrantFixture.PostAsync(
+            billing,
+            requestPath + "/simulator",
+            new { outcome = "Processed" }))
+        {
             Assert.Equal(HttpStatusCode.OK, processed.StatusCode);
+        }
+
         await Task.WhenAll(RefundReconciliationTests.PumpRefundsAsync(fixture), RefundReconciliationTests.PumpRefundsAsync(fixture));
         fixture.At(confirmedAt.AddMinutes(5));
         await RefundReconciliationTests.PumpRefundsAsync(fixture);
@@ -95,7 +104,9 @@ public sealed partial class OperationsReconciliationTests
         Assert.Equal(facts.TargetOrderId, refundRow.GetProperty("orderId").GetGuid());
         Assert.Equal("Unknown", refundRow.GetProperty("status").GetString());
 
-        var attention = await FinanceAttentionTests.ReadAttentionAsync(billing, $"{FinanceAttentionTests.Route}?accountId={facts.TargetAccount:D}");
+        var attention = await FinanceAttentionTests.ReadAttentionAsync(
+            billing,
+            $"{FinanceAttentionTests.Route}?accountId={facts.TargetAccount:D}");
         var refundAttention = Assert.Single(FinanceAttentionTests.Items(attention, "RefundAttention"));
         Assert.Equal(facts.RefundRequestId, refundAttention.GetProperty("itemId").GetGuid());
         Assert.Equal("Unknown", refundAttention.GetProperty("status").GetString());
@@ -141,7 +152,9 @@ public sealed partial class OperationsReconciliationTests
         Assert.Equal(ApprovedRefundPaise, targetConfirmed);
         Assert.Equal(0L, controlConfirmed);
 
-        var attention = await FinanceAttentionTests.ReadAttentionAsync(billing, $"{FinanceAttentionTests.Route}?accountId={facts.TargetAccount:D}");
+        var attention = await FinanceAttentionTests.ReadAttentionAsync(
+            billing,
+            $"{FinanceAttentionTests.Route}?accountId={facts.TargetAccount:D}");
         Assert.Empty(FinanceAttentionTests.Items(attention, "RefundAttention"));
         var missingInvoice = Assert.Single(FinanceAttentionTests.Items(attention, "MissingInvoice"));
         Assert.Equal(facts.TargetOrderId, missingInvoice.GetProperty("orderId").GetGuid());

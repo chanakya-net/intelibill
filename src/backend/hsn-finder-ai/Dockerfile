@@ -8,6 +8,8 @@ FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5ae
 WORKDIR /app
 
 COPY ["global.json", "./"]
+COPY [".editorconfig", "Directory.Build.targets", "./"]
+COPY ["scripts/quality/SourceSizeAnalyzer.cs", "scripts/quality/"]
 COPY ["src/backend/hsn-finder-ai/Directory.Build.props", "src/backend/hsn-finder-ai/"]
 COPY ["src/backend/hsn-finder-ai/Directory.Packages.props", "src/backend/hsn-finder-ai/"]
 COPY ["src/backend/hsn-finder-ai/Sankra.HsnFinder.Api/HsnFinder.Api.csproj", "src/backend/hsn-finder-ai/Sankra.HsnFinder.Api/"]

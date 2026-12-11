@@ -10,7 +10,9 @@ public sealed partial class PaymentConfirmationTests(LicensingPostgreSqlFixture 
     [Fact]
     public async Task VerifiedPaymentIssuesImmutableConfirmationAttachment()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = WholeSecondStart });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = WholeSecondStart });
         var purchase = await fixture.AcceptedQuoteAsync(1);
         var (payer, _, _, quote) = purchase;
         var started = await SimulatorPurchaseFixture.StartAsync(payer.Client, quote, HttpStatusCode.Created);

@@ -27,25 +27,34 @@ internal sealed class PreviewSupplierBillQueryValidator : AbstractValidator<Prev
 public sealed class PreviewSupplierBillQueryHandler(
     IShopRepository shops, IBusinessClock clock, SupplierBillDraftLoader loader, IPostingPeriodPolicy periods)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.NewTrading)]
     public async Task<ErrorOr<SupplierBillDto>> HandleAsync(PreviewSupplierBillQuery query, CancellationToken ct)
     {
         if (await shops.VerifyAsync(query.Actor, query.Shop, ct) is { } denied)
+        {
             return denied;
+        }
 
         var shop = await shops.GetByIdAsync(query.Shop, ct);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var now = clock.UtcNow;
         var today = clock.GetBusinessDate(now, shop.BusinessTimeZoneId);
         var date = query.Request.BookingDate ?? today;
         if (date > today || date.Year < 2 || query.Request.SupplierDocumentDate > date)
+        {
             return BillErrors.DocumentDateInvalid;
+        }
 
         var loaded = await loader.LoadAsync(shop, query.Request, date, ct);
         if (loaded.IsError)
+        {
             return loaded.Errors;
+        }
 
         var booking = loaded.Value;
         var draft = booking.Draft;
@@ -61,4 +70,5 @@ public sealed class PreviewSupplierBillQueryHandler(
             ? preview.Errors
             : new SupplierBillDto(preview.Value, draft.ComputedDocumentTotal == query.Request.DocumentTotal);
     }
+#pragma warning restore CA1062
 }

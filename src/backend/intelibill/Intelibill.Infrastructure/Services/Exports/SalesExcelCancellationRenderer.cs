@@ -7,10 +7,34 @@ internal static class SalesExcelCancellationRenderer
 {
     internal static void Render(XLWorkbook workbook, SalesExportDatasetDto dataset, CancellationToken cancellationToken = default)
     {
-        if (dataset.CancellationAdjustments.Count == 0) return;
+        if (dataset.CancellationAdjustments.Count == 0)
+        {
+            return;
+        }
+
         var sheet = workbook.Worksheets.Add("Sale Cancellations");
-        var headers = new[] { "Reference", "Date", "Original invoice", "Original date", "Original seller", "Original buyer", "Reason", "Revenue reversal", "COGS reversal", "Due reduction", "Confirmed cash refund", "Description", "Recovered quantity", "UQC", "Line recorded cost", "Disclaimer" };
-        for (var col = 0; col < headers.Length; col++) sheet.Cell(1, col + 1).Value = headers[col];
+        var headers = new[] {
+            "Reference",
+            "Date",
+            "Original invoice",
+            "Original date",
+            "Original seller",
+            "Original buyer",
+            "Reason",
+            "Revenue reversal",
+            "COGS reversal",
+            "Due reduction",
+            "Confirmed cash refund",
+            "Description",
+            "Recovered quantity",
+            "UQC",
+            "Line recorded cost",
+            "Disclaimer" };
+        for (var col = 0; col < headers.Length; col++)
+        {
+            sheet.Cell(1, col + 1).Value = headers[col];
+        }
+
         var row = 2;
         foreach (var entry in dataset.CancellationAdjustments)
         {
@@ -48,6 +72,11 @@ internal static class SalesExcelCancellationRenderer
         sheet.Columns(8, 11).Style.NumberFormat.Format = "#,##0.00";
         sheet.Column(15).Style.NumberFormat.Format = "#,##0.00";
 
+        RenderPeriodTotals(workbook, dataset);
+    }
+
+    private static void RenderPeriodTotals(XLWorkbook workbook, SalesExportDatasetDto dataset)
+    {
         var totals = workbook.Worksheets.Add("Period Totals");
         totals.Cell(1, 1).Value = "Original invoices";
         totals.Cell(1, 2).Value = dataset.SummaryRows.Count;
@@ -58,7 +87,9 @@ internal static class SalesExcelCancellationRenderer
         totals.Cell(4, 1).Value = "Cancellations";
         totals.Cell(4, 2).Value = dataset.CancellationAdjustments.Sum(c => c.TotalAmount);
         totals.Cell(5, 1).Value = "Net sales";
-        totals.Cell(5, 2).Value = dataset.SummaryRows.Sum(r => r.TotalAmount) - dataset.ReturnAdjustments.Sum(r => r.FinancialAdjustment) - dataset.CancellationAdjustments.Sum(c => c.TotalAmount);
+        totals.Cell(5, 2).Value = dataset.SummaryRows.Sum(r => r.TotalAmount)
+            - dataset.ReturnAdjustments.Sum(r => r.FinancialAdjustment)
+            - dataset.CancellationAdjustments.Sum(c => c.TotalAmount);
         totals.Cell(6, 1).Value = "Net taxable revenue";
         totals.Cell(6, 2).Value = dataset.TaxBreakup.Sum(t => t.NetTaxableAmount);
         totals.Cell(7, 1).Value = "Net tax";

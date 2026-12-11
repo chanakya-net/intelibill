@@ -25,9 +25,13 @@ public sealed partial class RazorpayCheckoutTestsRecovery
         var attempt = started.GetProperty("attemptId").GetGuid();
         var order = rig.Fake.OrderId();
         if (evidence == "in-flight-payment")
+        {
             rig.Fake.AddPayment(order, "created");
+        }
         else
+        {
             rig.Fake.Order(order).Remove("amount_due");
+        }
 
         await AssertHeldWithoutLauncherAsync(rig, await rig.VerifyAsync(attempt, null, null));
         Assert.Equal(1L, await rig.Fixture.CountAsync("payment_attempt_sessions"));
@@ -65,7 +69,9 @@ public sealed partial class RazorpayCheckoutTestsRecovery
         await rig.Fake.HoldReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
         string? authorized = null;
         if (newer == "claim")
+        {
             AssertStatus(await rig.VerifyAsync(attempt, "Success", null), "PendingVerification", "NotFulfilled", "NotApplicable");
+        }
         else
         {
             authorized = rig.Fake.AddPayment(order, "authorized");
@@ -96,16 +102,24 @@ public sealed partial class RazorpayCheckoutTestsRecovery
     {
         await using var rig = await Rig.StartAsync(database);
         if (truncated == "create")
+        {
             rig.Fake.TruncateWhen = call => call == "POST /v1/orders";
+        }
+
         var started = await StartAsync(rig.Payer.Client, rig.Quote, HttpStatusCode.Created);
         var attempt = started.GetProperty("attemptId").GetGuid();
         var order = rig.Fake.OrderId();
         if (truncated == "create")
+        {
             AssertStatus(started, "PendingVerification", "NotFulfilled", "NotApplicable");
+        }
         else
         {
             if (truncated == "payment-read")
+            {
                 rig.Fake.AddPayment(order, "captured");
+            }
+
             rig.Fake.TruncateWhen = truncated == "order-read"
                 ? call => call == $"GET /v1/orders/{order}"
                 : call => call.StartsWith("GET /v1/payments/", StringComparison.Ordinal);

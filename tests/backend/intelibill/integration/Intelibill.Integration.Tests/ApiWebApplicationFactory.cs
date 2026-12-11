@@ -21,7 +21,7 @@ using Testcontainers.PostgreSql;
 
 namespace Intelibill.Integration.Tests;
 
-public sealed class ApiWebApplicationFactory(
+public sealed partial class ApiWebApplicationFactory(
     PostgreSqlTestFixture? fixture = null,
     Action<IServiceCollection>? configureTestServices = null,
     bool enableIdentityMail = true,
@@ -34,8 +34,9 @@ public sealed class ApiWebApplicationFactory(
     Action? onInitialized = null,
     TimeProvider? clock = null) : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private static readonly HashSet<string> DisabledBackgroundWorkers = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> DisabledBackgroundWorkers =
+    [
+        with(StringComparer.Ordinal),
         "IdentityMailWorker",
         "IdentitySmsWorker",
         "PendingInvitationUserCleanupWorker",
@@ -49,7 +50,7 @@ public sealed class ApiWebApplicationFactory(
         "ExportJobRetentionWorker",
         "GstCatalogueScanWorker",
         "AuditShipperWorker",
-    };
+    ];
 
     private readonly Lock _clientGate = new();
     private readonly Action<IServiceCollection>? _configureTestServices = configureTestServices;
@@ -108,7 +109,9 @@ public sealed class ApiWebApplicationFactory(
         {
             var direct = RestrictedRuntimeRole.ConnectionStringFor(MigratorConnectionString, maxPoolSize);
             if (RuntimePooler is not { } pooler)
+            {
                 return direct;
+            }
 
             // Behind a transaction-mode pooler a client connection is not one server session,
             // so there is nothing to reset on close and prepared statements cannot span sessions.
@@ -189,7 +192,9 @@ public sealed class ApiWebApplicationFactory(
     public override async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _cleanupStarted, 1) != 0)
+        {
             return;
+        }
 
         UnbindPooledHost();
         await base.DisposeAsync();
@@ -209,6 +214,7 @@ public sealed class ApiWebApplicationFactory(
         base.Dispose(disposing);
     }
 
+#pragma warning disable CA1062 // An explicit null guard on builder would change exception behavior.
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ConfigureMerchantWebHost(
@@ -225,7 +231,9 @@ public sealed class ApiWebApplicationFactory(
             enableRealtimeRevocationWorker: enableRealtimeRevocationWorker,
             configureTestServices: ConfigureOwnTestServices);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static void ConfigureMerchantWebHost(
         IWebHostBuilder builder,
         PostgreSqlContainer container,
@@ -239,6 +247,7 @@ public sealed class ApiWebApplicationFactory(
         bool productionLockBudgets,
         bool enableRealtimeRevocationWorker,
         Action<IServiceCollection>? configureTestServices)
+#pragma warning restore IB1004
     {
         builder.UseEnvironment("Development");
         builder.ConfigureAppConfiguration((_, configBuilder) =>
@@ -276,7 +285,9 @@ public sealed class ApiWebApplicationFactory(
         }
 
         if (_ownsDatabase)
+        {
             return;
+        }
 
         _slotLease = await MerchantSlotPool.Shared.AcquireSlotAsync();
         var leasedName = "it_" + Guid.NewGuid().ToString("N");
@@ -346,149 +357,6 @@ public sealed class ApiWebApplicationFactory(
             _slotLease = null;
         }
     }
-
-    private static void ConfigureAppSettings(
-        IConfigurationBuilder configBuilder,
-        PostgreSqlContainer container,
-        string database,
-        string runtimeConnectionString,
-        bool enableIdentityMail,
-        bool enablePhoneAuth,
-        int? maxPoolSize,
-        bool productionLockBudgets)
-    {
-        configBuilder.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["App:BaseUrl"] = "https://inventory.test",
-            ["Email:Enabled"] = enableIdentityMail.ToString(),
-            ["Email:Host"] = "localhost",
-            ["Email:Port"] = "1025",
-            ["Email:LocalCapture"] = "true",
-            ["Email:FromEmail"] = "tests@intelibill.test",
-            ["Email:FromName"] = "Integration tests",
-            ["Identity:OutboxKey"] = IdentityTestMailbox.Key,
-            ["Identity:PhoneCodeKey"] = IdentityTestPhone.CodeKey,
-            ["PhoneAuth:Enabled"] = enablePhoneAuth.ToString(),
-            ["PhoneAuth:LocalCapture"] = "true",
-            ["ConnectionStrings:DefaultConnection"] = runtimeConnectionString,
-            ["Database:Host"] = container.Hostname,
-            ["Database:Port"] = container.GetMappedPublicPort(5432).ToString(CultureInfo.InvariantCulture),
-            ["Database:Database"] = database,
-            ["Database:Username"] = RestrictedRuntimeRole.Name,
-            ["Database:Password"] = RestrictedRuntimeRole.Password,
-            ["Jwt:Secret"] = "integration-secret-key-must-be-at-least-32-chars!",
-            ["Jwt:Issuer"] = "inventory.ai.integration",
-            ["Jwt:Audience"] = "inventory.ai.integration",
-            ["Jwt:AccessTokenExpiryMinutes"] = "15",
-            ["Jwt:RefreshTokenExpiryDays"] = "7",
-            ["RateLimiting:BucketKey"] = RateLimitTestPeers.BucketKey,
-            ["Audit:Provider"] = "Disabled",
-        });
-
-        // Tests that measure a lock budget itself keep production's values.
-        if (!productionLockBudgets)
-            configBuilder.AddInMemoryCollection(TestDatabaseBudgets.Merchant);
-
-        if (maxPoolSize is not null)
-        {
-            configBuilder.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Database:MaxPoolSize"] = maxPoolSize.Value.ToString(CultureInfo.InvariantCulture),
-            });
-        }
-    }
-
-    private static void ConfigureServicesCore(
-        IServiceCollection services,
-        Func<string> getMigratorConnectionString,
-        Func<string> getRuntimeConnectionString,
-        Func<bool> runtimeIdentityOutsideRequests,
-        bool enableRealtimeRevocationWorker,
-        Action<IServiceCollection>? configureTestServices)
-    {
-        ConfigureTestDbContext(services, getMigratorConnectionString, getRuntimeConnectionString, runtimeIdentityOutsideRequests);
-
-        services.RemoveAll<IDistributedCache>();
-        services.AddSingleton<IDistributedCache, NoOpDistributedCache>();
-
-        // What the no-op cache gave every test before the limiter had a store of its own: no
-        // limit at all, so a suite that signs in hundreds of times is not measuring the
-        // limiter. Tests about rate limiting put PostgresRateLimitStore back.
-        services.RemoveAll<IAtomicRateLimitStore>();
-        services.AddSingleton<IAtomicRateLimitStore, UnlimitedRateLimitStore>();
-        services.AddSingleton<IStartupFilter, RateLimitTestPeers.StartupFilter>();
-
-        FastPasswordHashing.Use(services);
-        services.ConfigureHttpClientDefaults(http => http.SetHandlerLifetime(Timeout.InfiniteTimeSpan));
-
-        services.AddHttpClient("OtlpTraceExporter")
-            .ConfigurePrimaryHttpMessageHandler(static () => new NoOpOtlpHandler());
-        services.AddHttpClient("OtlpMetricExporter")
-            .ConfigurePrimaryHttpMessageHandler(static () => new NoOpOtlpHandler());
-
-        RemoveBackgroundWorkers(services, enableRealtimeRevocationWorker);
-        services.RemoveAll<IEmailService>();
-        services.AddSingleton<IEmailService, TestEmailService>();
-
-        if (PregeneratedHandlers.Enabled)
-        {
-            // Same mode as the deployed image: load the handler classes that
-            // `codegen write` compiled into the API instead of compiling them
-            // again with Roslyn in every host this suite starts.
-            services.CritterStackDefaults(options =>
-            {
-                options.Development.GeneratedCodeMode = JasperFx.CodeGeneration.TypeLoadMode.Static;
-                options.Development.AssertAllPreGeneratedTypesExist = true;
-            });
-        }
-
-        configureTestServices?.Invoke(services);
-    }
-
-    private static void ConfigureTestDbContext(
-        IServiceCollection services,
-        Func<string> getMigratorConnectionString,
-        Func<string> getRuntimeConnectionString,
-        Func<bool> runtimeIdentityOutsideRequests)
-    {
-        services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
-        services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
-        services.RemoveAll<ApplicationDbContext>();
-
-        services.AddDbContext<ApplicationDbContext>((sp, options) =>
-        {
-            // Requests authenticate as the restricted runtime role, so row-level
-            // security is enforced over the whole API surface exactly as it is in
-            // a deployed environment. A DbContext resolved outside a request — a
-            // test's own inspection scope — stays on the owner identity, because
-            // proving that a foreign shop's row was *not* read or changed needs a
-            // view the policies do not filter. A test that is about the runtime
-            // identity itself, rather than about inspecting rows, asks for it
-            // everywhere with runtimeIdentityOutsideRequests: without that, it
-            // would run against the owner's pool and prove nothing.
-            var httpContextAccessor = sp.GetService<IHttpContextAccessor>();
-            var connectionString = runtimeIdentityOutsideRequests() || httpContextAccessor?.HttpContext is not null
-                ? getRuntimeConnectionString()
-                : getMigratorConnectionString();
-
-            options.UseNpgsql(connectionString)
-                .AddInterceptors(sp.GetServices<IInterceptor>())
-                .UseSnakeCaseNamingConvention()
-                .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning));
-        });
-    }
-
-    private static void RemoveBackgroundWorkers(IServiceCollection services, bool enableRealtimeRevocationWorker)
-    {
-        foreach (var descriptor in services.Where(descriptor =>
-            descriptor.ServiceType == typeof(IHostedService)
-            && descriptor.ImplementationType?.Name is { } name
-            && (DisabledBackgroundWorkers.Contains(name)
-                || (!enableRealtimeRevocationWorker && name == "RealtimeRevocationWorker"))).ToArray())
-        {
-            services.Remove(descriptor);
-        }
-    }
 }
 
 internal sealed class NoOpOtlpHandler : HttpMessageHandler
@@ -543,7 +411,10 @@ internal static class RateLimitTestPeers
             app.Use(async (context, nextMiddleware) =>
             {
                 if (context.Request.Headers.TryGetValue(Header, out var peer) && IPAddress.TryParse(peer, out var address))
+                {
                     context.Connection.RemoteIpAddress = address;
+                }
+
                 await nextMiddleware();
             });
             next(app);

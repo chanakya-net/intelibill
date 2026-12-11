@@ -21,7 +21,9 @@ internal sealed class CapacityIncreaseStore(LicensingDbContext db, TimeProvider 
             FROM public.capacity_change_quotes q WHERE q.account_id = {order.AccountId} AND q.quote_id = {order.OrderId}
                 AND q.term_id = {order.TermId} AND q.outcome = 'Payable'
             """).SingleOrDefaultAsync(ct);
-        return row is null ? null : (JsonSerializer.Deserialize<CapacityChangeQuoteV1>(row.Snapshot, EntitlementSnapshotsV1.Json)!, row.Revision);
+        return row is null ? null : (JsonSerializer.Deserialize<CapacityChangeQuoteV1>(
+            row.Snapshot,
+            EntitlementSnapshotsV1.Json)!, row.Revision);
     }
 
     public Task<bool> InFlightAsync(
@@ -48,7 +50,10 @@ internal sealed class CapacityIncreaseStore(LicensingDbContext db, TimeProvider 
             FROM public.capacity_change_quotes
             WHERE account_id={c.AccountId} AND quote_id={c.OrderId} AND term_id={c.TermId} AND outcome='Payable'
             """, ct);
-        if (inserted != 1) throw new InvalidOperationException("Verified capacity order has no retained quote.");
+        if (inserted != 1)
+        {
+            throw new InvalidOperationException("Verified capacity order has no retained quote.");
+        }
     }
 
     internal Task AppendAsync(CapacityReservationV1 c, CancellationToken ct)

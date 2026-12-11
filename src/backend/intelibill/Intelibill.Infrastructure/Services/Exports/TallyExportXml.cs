@@ -136,7 +136,7 @@ public sealed class TallyExportXml(IAccountingVoucherValidator validator, TallyE
         var masterIds = masters.Select(item => item.Id).ToArray();
         var previousMasters = await tracking.LatestAsync(request.ShopId, company, MasterKind, masterIds, ct);
         var ids = request.Scope == TallyExportScope.Masters
-            ? new HashSet<string>(StringComparer.Ordinal)
+            ? [with(StringComparer.Ordinal)]
             : vouchers.Select(item => item.Id).Concat(voided).ToHashSet(StringComparer.Ordinal);
         var previousVouchers = await tracking.LatestAsync(request.ShopId, company, VoucherKind, ids, ct);
         return new TallyPreviousExport(previousMasters, previousVouchers, voided);

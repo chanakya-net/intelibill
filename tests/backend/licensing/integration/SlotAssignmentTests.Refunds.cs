@@ -27,9 +27,11 @@ public sealed partial class SlotAssignmentTests
         return (package, purchase.OrderId, term);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task ApproveRefundAsync(SubscriptionRenewalFixture fixture, Package package, Guid orderId,
         string treatment, DateTimeOffset? effectiveAt = null, long paise = 3000L, SessionRefreshCookieBrowser? billingOperator = null,
         bool confirm = true)
+#pragma warning restore IB1004
     {
         var confirmation = await RefundRequestTests.ConfirmationIdAsync(package.Payer.Client, package.Account, orderId);
         var refundRequest = await RefundApprovalTests.RequestRefundAsync(package, orderId, confirmation, paise);
@@ -40,7 +42,9 @@ public sealed partial class SlotAssignmentTests
         await RefundApprovalTests.ReadAsync(await RefundApprovalTests.ApproveAsync(billing, package.Account, refundRequest,
             RefundApprovalTests.Command(preview, paise, treatment, effectiveAt)), HttpStatusCode.Created);
         if (confirm)
+        {
             await RefundReconciliationTests.PumpRefundsAsync(fixture);
+        }
     }
 
     [Theory]
@@ -76,8 +80,12 @@ public sealed partial class SlotAssignmentTests
         SyncAt(fixture, expectedPaid);
         using var atPaid = await p.Payer.Client.PostAsJsonAsync(path, new
         {
-            operationKey = Guid.NewGuid(), shopId = p.Shops[3].ShopId, observedCapacity = 3,
-            observedPaidThrough = expectedPaid, acknowledgedSharedEnd = true, acknowledgedNoNewFee = true,
+            operationKey = Guid.NewGuid(),
+            shopId = p.Shops[3].ShopId,
+            observedCapacity = 3,
+            observedPaidThrough = expectedPaid,
+            acknowledgedSharedEnd = true,
+            acknowledgedNoNewFee = true,
         });
         Assert.Equal("Coverage.SlotUnavailable", await CatalogueAdminFixture.CodeAsync(atPaid));
 
@@ -86,8 +94,12 @@ public sealed partial class SlotAssignmentTests
             SyncAt(fixture, expectedAccess);
             using var atGrace = await p.Payer.Client.PostAsJsonAsync(path, new
             {
-                operationKey = Guid.NewGuid(), shopId = p.Shops[3].ShopId, observedCapacity = 3,
-                observedPaidThrough = expectedPaid, acknowledgedSharedEnd = true, acknowledgedNoNewFee = true,
+                operationKey = Guid.NewGuid(),
+                shopId = p.Shops[3].ShopId,
+                observedCapacity = 3,
+                observedPaidThrough = expectedPaid,
+                acknowledgedSharedEnd = true,
+                acknowledgedNoNewFee = true,
             });
             Assert.Equal("Coverage.SlotUnavailable", await CatalogueAdminFixture.CodeAsync(atGrace));
         }
@@ -97,14 +109,29 @@ public sealed partial class SlotAssignmentTests
         var key = Guid.NewGuid();
         using var created = await p.Payer.Client.PostAsJsonAsync(path, new
         {
-            operationKey = key, shopId = p.Shops[2].ShopId, observedCapacity = 3,
-            observedPaidThrough = expectedPaid, acknowledgedSharedEnd = true, acknowledgedNoNewFee = true,
+            operationKey = key,
+            shopId = p.Shops[2].ShopId,
+            observedCapacity = 3,
+            observedPaidThrough = expectedPaid,
+            acknowledgedSharedEnd = true,
+            acknowledgedNoNewFee = true,
         });
         Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync());
         var row = await created.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(expectedPaid, row.GetProperty("coverageEndsAt").GetDateTimeOffset());
         Assert.True(row.GetProperty("expiresAt").GetDateTimeOffset() <= expectedPaid);
 
+        await VerifyRefundAssignmentAsync(fixture, p, term, expectedPaid, expectedAccess, row);
+    }
+
+    private static async Task VerifyRefundAssignmentAsync(
+        SubscriptionRenewalFixture fixture,
+        Package p,
+        Guid term,
+        DateTimeOffset expectedPaid,
+        DateTimeOffset expectedAccess,
+        JsonElement row)
+    {
         var id = row.GetProperty("assignmentId").GetGuid();
         var consentPath = Consent(p, p.Shops[2].ShopId, id);
         (await Decide(p.Shops[2].Client, consentPath, "grant")).EnsureSuccessStatusCode();
@@ -151,7 +178,9 @@ public sealed partial class SlotAssignmentTests
         (await Decide(shop.Client, consentPath, "grant")).EnsureSuccessStatusCode();
 
         if (!beforeAccept)
+        {
             (await Decide(shop.Client, consentPath, "accept")).EnsureSuccessStatusCode();
+        }
 
         await ApproveRefundAsync(fixture, p, orderId, treatment, February20);
 

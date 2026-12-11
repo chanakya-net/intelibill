@@ -14,7 +14,10 @@ internal sealed partial class PaymentStore
         if (funding is null
                 || credit < 0
                 || credit > funding.AmountPaise)
+        {
             return false;
+        }
+
         foreach (var (confirmation, amount) in funding.Allocations(credit))
         {
             {

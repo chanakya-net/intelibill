@@ -38,7 +38,9 @@ public sealed class CustomerCoverageTransferController(IMessageBus bus) : Contro
             proof,
             CoverageTransfersV1.MaxRequestBytes,
             ct) is not { } body)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var query = new PreviewCustomerCoverageTransferQuery(proof, account, term, body);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferPreviewV1>>(query, ct));
@@ -62,7 +64,9 @@ public sealed class CustomerCoverageTransferController(IMessageBus bus) : Contro
             proof,
             CoverageTransfersV1.MaxRequestBytes,
             ct) is not { } body)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new RequestCoverageTransferCommand(proof, account, term, body);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferV1>>(command, ct));
@@ -139,7 +143,10 @@ public sealed class CustomerCoverageTransferController(IMessageBus bus) : Contro
     {
         var ct = HttpContext.RequestAborted;
         if (CoverageTransfersV1.BillingPurpose(purpose) is not { } bound || CoverageTransfersV1.Decision(decision) is not { } kind)
+        {
             return Results.NotFound();
+        }
+
         var proof = MerchantDelegationRequest.Bind(
             HttpContext,
             account,
@@ -152,7 +159,9 @@ public sealed class CustomerCoverageTransferController(IMessageBus bus) : Contro
             proof,
             CoverageTransfersV1.MaxRequestBytes,
             ct) is not { } body)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new DecideCoverageTransferConsentCommand(proof, account, transfer, bound, kind, body);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferV1>>(command, ct));
@@ -166,7 +175,10 @@ public sealed class CustomerCoverageTransferController(IMessageBus bus) : Contro
         [FromRoute] Guid key)
     {
         if (CoverageTransfersV1.BillingPurpose(purpose) is not { } bound)
+        {
             return Results.NotFound();
+        }
+
         var proof = MerchantDelegationRequest.BindEmpty(
             HttpContext,
             account,

@@ -14,6 +14,7 @@ namespace Intelibill.Application.Features.Exports.Accounting;
 /// </summary>
 public static class ReturnAdjustmentProjector
 {
+#pragma warning disable CA1062 // An explicit null guard on returns and salesById would change exception behavior.
     public static IReadOnlyList<ReturnAdjustmentEntry> Project(
         IEnumerable<SaleReturn> returns,
         IReadOnlyDictionary<Guid, Sale> salesById,
@@ -25,13 +26,20 @@ public static class ReturnAdjustmentProjector
         foreach (var saleReturn in returns)
         {
             if (!salesById.TryGetValue(saleReturn.SaleId, out var sale))
+            {
                 continue;
+            }
 
             if (InRange(saleReturn.BusinessDate, from, to))
+            {
                 entries.Add(Entry(saleReturn, sale, creditNoteCodesById, ReturnAdjustmentEntryKind.Return));
+            }
 
-            if (saleReturn.IsVoided && saleReturn.VoidedAt is not null && saleReturn.VoidedBusinessDate is { } voidedOn && InRange(voidedOn, from, to))
+            if (saleReturn.IsVoided
+                && saleReturn.VoidedAt is not null && saleReturn.VoidedBusinessDate is { } voidedOn && InRange(voidedOn, from, to))
+            {
                 entries.Add(Entry(saleReturn, sale, creditNoteCodesById, ReturnAdjustmentEntryKind.VoidReversal));
+            }
         }
 
         return entries
@@ -41,6 +49,7 @@ public static class ReturnAdjustmentProjector
             .ThenBy(e => e.SaleReturnId)
             .ToList();
     }
+#pragma warning restore CA1062
 
     private static ReturnAdjustmentEntry Entry(
         SaleReturn saleReturn,
@@ -49,7 +58,9 @@ public static class ReturnAdjustmentProjector
         ReturnAdjustmentEntryKind kind)
     {
         if (saleReturn.AccountingStatus is null)
+        {
             throw new InvalidOperationException($"Sale return {saleReturn.Id} was saved without its accounting snapshot.");
+        }
 
         var sign = kind == ReturnAdjustmentEntryKind.VoidReversal ? -1m : 1m;
         var lineTypes = sale.Items.ToDictionary(i => i.Id, i => i.LineType);
@@ -68,6 +79,17 @@ public static class ReturnAdjustmentProjector
                 sign * item.AdjustmentNonTaxAmount!.Value))
             .ToList();
 
+        return BuildTaxEntry(saleReturn, sale, creditNoteCodesById, kind, sign, lines);
+    }
+
+    private static ReturnAdjustmentEntry BuildTaxEntry(
+        SaleReturn saleReturn,
+        Sale sale,
+        IReadOnlyDictionary<Guid, string> creditNoteCodesById,
+        ReturnAdjustmentEntryKind kind,
+        decimal sign,
+        List<ReturnAdjustmentLine> lines)
+    {
         var taxComponents = lines
             .GroupBy(l => l.TaxRatePercent)
             .OrderBy(g => g.Key)

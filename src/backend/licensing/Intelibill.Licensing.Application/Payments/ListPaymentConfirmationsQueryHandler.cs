@@ -9,7 +9,7 @@ public sealed class ListPaymentConfirmationsQueryHandler(IManualPaymentStore adm
     public Task<ErrorOr<PaymentConfirmationV1[]>> Handle(ListPaymentConfirmationsQuery message, CancellationToken ct)
     {
         var (caller, account, order, after) = message;
-        return admins.InManualScopeAsync<PaymentConfirmationV1[]>(caller, account, order, false, false,
+        return admins.InManualScopeAsync<PaymentConfirmationV1[]>(caller, (account, order), false, false,
             (_, token) => reads.ListAsync(account, order, after, token), ct);
     }
 }

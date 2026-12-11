@@ -25,7 +25,8 @@ public sealed partial class DeviceSessionsTests
 
         var refresh = rotating.SendAsync(HttpMethod.Post, Refresh, csrf: refreshProof);
         var revoke = actor.SendAsync(HttpMethod.Post, Revoke(targetId), new { reason = "device-unused" }, revokeProof);
-        try { await WaitForIdentityLockAsync(fixture, 2); }
+        try
+        { await WaitForIdentityLockAsync(fixture, 2); }
         finally { await transaction.RollbackAsync(); }
 
         using var refreshed = await refresh;
@@ -80,7 +81,11 @@ public sealed partial class DeviceSessionsTests
                 SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND usename='licensing_runtime'
                     AND wait_event_type='Lock' AND query LIKE '%admin_identities%FOR UPDATE%'
                 """);
-            if (current is long count && count >= expected) return;
+            if (current is long count && count >= expected)
+            {
+                return;
+            }
+
             await Task.Delay(10, deadline.Token);
         }
 

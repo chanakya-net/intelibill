@@ -25,10 +25,16 @@ internal static partial class RouteInventoryRows
     internal static bool UpdateRequested(string variable)
     {
         if (Environment.GetEnvironmentVariable(variable) != "1")
+        {
             return false;
+        }
+
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI"))
             || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")))
+        {
             throw new InvalidOperationException($"{variable}=1 rewrites expectations and is refused in CI.");
+        }
+
         return true;
     }
 
@@ -48,7 +54,10 @@ internal static partial class RouteInventoryRows
     {
         var rows = new List<Row>();
         foreach (var endpoint in endpoints.OfType<RouteEndpoint>())
+        {
             rows.Add(await DescribeAsync(endpoint, policies, extra(endpoint)));
+        }
+
         return rows.OrderBy(row => row.Kind == "business" ? 0 : 1)
             .ThenBy(row => row.Path, StringComparer.Ordinal)
             .ThenBy(row => row.Methods, StringComparer.Ordinal)
@@ -82,7 +91,9 @@ internal static partial class RouteInventoryRows
         {
             builder.Append('/');
             foreach (var part in segment.Parts)
+            {
                 AppendPart(builder, part);
+            }
         }
 
         return builder.Length == 0 ? "/" : builder.ToString();
@@ -105,7 +116,9 @@ internal static partial class RouteInventoryRows
                 {
                     var (a, b) = (items[first], items[second]);
                     if (Overlap(a.Method, b.Method))
+                    {
                         yield return $"{a.Method} {a.Row.Path} / {b.Method} {b.Row.Path}";
+                    }
                 }
             }
         }
@@ -121,7 +134,10 @@ internal static partial class RouteInventoryRows
         var removed = expected.Except(actual, StringComparer.Ordinal).ToArray();
         var added = actual.Except(expected, StringComparer.Ordinal).ToArray();
         if (removed.Length == 0 && added.Length == 0 && expected.Count == actual.Count)
+        {
             return "";
+        }
+
         return $"Route inventory changed. Set {UpdateVariable}=1 to rewrite it after review.\n"
             + $"Removed or changed:\n{string.Join('\n', removed)}\nAdded or changed:\n{string.Join('\n', added)}";
     }
@@ -159,14 +175,26 @@ internal static partial class RouteInventoryRows
     {
         builder.Append('{');
         if (parameter.IsCatchAll)
+        {
             builder.Append(parameter.EncodeSlashes ? "*" : "**");
+        }
+
         builder.Append(parameter.Name);
         foreach (var policy in parameter.ParameterPolicies)
+        {
             builder.Append(':').Append(policy.Content ?? policy.ParameterPolicy?.GetType().Name);
+        }
+
         if (parameter.IsOptional)
+        {
             builder.Append('?');
+        }
+
         if (parameter.Default is not null)
+        {
             builder.Append('=').Append(parameter.Default);
+        }
+
         builder.Append('}');
     }
 
@@ -189,7 +217,10 @@ internal static partial class RouteInventoryRows
         }
 
         if (policy is null)
+        {
             return "-";
+        }
+
         var schemes = policy.AuthenticationSchemes.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         var requirements = policy.Requirements.Select(Describe).Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal);

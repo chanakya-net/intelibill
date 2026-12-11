@@ -47,13 +47,48 @@ public sealed partial class CapacityIncreaseQuoteTests
         var fewerMembers = await PublishAsync(fixture, 30000L, members: 3);
         fixture.At(February14);
 
-        await AssertRefusedAsync(package, term, Request(package.Plan, 3, 3, February29), HttpStatusCode.BadRequest, "Billing.CapacityChangeInvalid");
-        await AssertRefusedAsync(package, term, Request(package.Plan, 2, 3, February29), HttpStatusCode.BadRequest, "Billing.CapacityChangeInvalid");
-        await AssertRefusedAsync(package, term, Request(fewerMembers, 4, 3, February29), HttpStatusCode.BadRequest, "Billing.CapacityChangeInvalid");
-        await AssertRefusedAsync(package, term, Request(Guid.NewGuid(), 4, 3, February29), HttpStatusCode.BadRequest, "Billing.CapacityChangeInvalid");
-        await AssertRefusedAsync(package, term, Request(package.Plan, 4, 2, February29), HttpStatusCode.Conflict, "Billing.CapacityChangeSourceChanged");
-        await AssertRefusedAsync(package, term, Request(package.Plan, 4, 3, February14), HttpStatusCode.Conflict, "Billing.CapacityChangeSourceChanged");
-        await AssertRefusedAsync(package, Guid.NewGuid(), Request(package.Plan, 4, 3, February29), HttpStatusCode.NotFound, "Billing.CapacityChangeNotFound");
+        await AssertRefusedAsync(
+            package,
+            term,
+            Request(package.Plan, 3, 3, February29),
+            HttpStatusCode.BadRequest,
+            "Billing.CapacityChangeInvalid");
+        await AssertRefusedAsync(
+            package,
+            term,
+            Request(package.Plan, 2, 3, February29),
+            HttpStatusCode.BadRequest,
+            "Billing.CapacityChangeInvalid");
+        await AssertRefusedAsync(
+            package,
+            term,
+            Request(fewerMembers, 4, 3, February29),
+            HttpStatusCode.BadRequest,
+            "Billing.CapacityChangeInvalid");
+        await AssertRefusedAsync(
+            package,
+            term,
+            Request(Guid.NewGuid(), 4, 3, February29),
+            HttpStatusCode.BadRequest,
+            "Billing.CapacityChangeInvalid");
+        await AssertRefusedAsync(
+            package,
+            term,
+            Request(package.Plan, 4, 2, February29),
+            HttpStatusCode.Conflict,
+            "Billing.CapacityChangeSourceChanged");
+        await AssertRefusedAsync(
+            package,
+            term,
+            Request(package.Plan, 4, 3, February14),
+            HttpStatusCode.Conflict,
+            "Billing.CapacityChangeSourceChanged");
+        await AssertRefusedAsync(
+            package,
+            Guid.NewGuid(),
+            Request(package.Plan, 4, 3, February29),
+            HttpStatusCode.NotFound,
+            "Billing.CapacityChangeNotFound");
         Assert.Equal(0L, await fixture.CountAsync("capacity_change_quotes"));
     }
 

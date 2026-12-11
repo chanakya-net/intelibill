@@ -11,7 +11,7 @@ namespace Intelibill.Licensing.Integration.Tests;
 public sealed partial class RazorpayCheckoutTestsProviderContract(LicensingPostgreSqlFixture database)
     : IClassFixture<LicensingPostgreSqlFixture>
 {
-    public static TheoryData<string> Providers => new(Array.Empty<string>()) { "simulator", "razorpay" };
+    public static TheoryData<string> Providers => [with(Array.Empty<string>()), "simulator", "razorpay"];
 
     [Theory]
     [MemberData(nameof(Providers))]
@@ -71,12 +71,16 @@ public sealed partial class RazorpayCheckoutTestsProviderContract(LicensingPostg
     {
         var settings = provider == "razorpay" ? FakeRazorpay.Settings() : new Dictionary<string, string?> { ["Payments:Mode"] = "Off" };
         if (provider == "razorpay")
+        {
             settings["Payments:Razorpay:AllowPartialPayment"] = "true";
+        }
+
+        using var fake = new FakeRazorpay();
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(
             database,
             new BillingDelegationClock { Now = ShopTrialFixture.Start },
             settings,
-            razorpayHandler: new FakeRazorpay());
+            razorpayHandler: fake);
         var (payer, _, _, quote) = await fixture.AcceptedQuoteAsync(1);
 
         using var response = await payer.Client.PostAsJsonAsync(AttemptsPath(quote), Start(quote));
@@ -86,14 +90,17 @@ public sealed partial class RazorpayCheckoutTestsProviderContract(LicensingPostg
     private sealed class ContractRun : IAsyncDisposable
     {
         private readonly Rig? razorpay;
-        private Guid attempt;
         private readonly SimulatorPurchaseFixture? simulator;
 
-        private ContractRun(Rig? razorpay, SimulatorPurchaseFixture? simulator, Merchant payer, Intelibill.Shared.Contracts.V1.CheckoutQuoteV1 quote)
+        private ContractRun(
+            Rig? razorpay,
+            SimulatorPurchaseFixture? simulator,
+            Merchant payer,
+            Intelibill.Shared.Contracts.V1.CheckoutQuoteV1 quote)
             => (this.razorpay, this.simulator, Payer, Quote) = (razorpay, simulator, payer, quote);
 
         internal Merchant Payer { get; }
-        internal Guid Attempt => attempt;
+        internal Guid Attempt { get; private set; }
         internal FakeRazorpay? Fake => razorpay?.Fake;
         internal string? CapturedPayment { get; private set; }
         internal Intelibill.Shared.Contracts.V1.CheckoutQuoteV1 Quote { get; }
@@ -104,33 +111,50 @@ public sealed partial class RazorpayCheckoutTestsProviderContract(LicensingPostg
             ContractRun run;
             if (provider == "razorpay")
             {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
                 var rig = await Rig.StartAsync(database);
+#pragma warning restore CA2000
                 run = new(rig, null, rig.Payer, rig.Quote);
             }
             else
             {
-                var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start });
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
+                var fixture = await SimulatorPurchaseFixture.StartAsync(
+                    database,
+                    new BillingDelegationClock { Now = ShopTrialFixture.Start });
+#pragma warning restore CA2000
                 var (payer, _, _, quote) = await fixture.AcceptedQuoteAsync(1);
                 run = new(null, fixture, payer, quote);
             }
-            run.attempt = (await SimulatorPurchaseFixture.StartAsync(run.Payer.Client, run.Quote, HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
+            run.Attempt = (await SimulatorPurchaseFixture.StartAsync(
+                run.Payer.Client,
+                run.Quote,
+                HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
             return run;
         }
 
         internal async Task CaptureAsync()
         {
             if (razorpay is { } rig)
+            {
                 CapturedPayment = rig.Fake.AddPayment(rig.Fake.OrderId(), "captured");
+            }
             else
-                await SimulatorPurchaseFixture.CaptureAsync(Payer.Client, Quote, attempt);
+            {
+                await SimulatorPurchaseFixture.CaptureAsync(Payer.Client, Quote, Attempt);
+            }
         }
 
         internal async Task PendAsync()
         {
             if (razorpay is { } rig)
+            {
                 rig.Fake.AddPayment(rig.Fake.OrderId(), "authorized");
+            }
             else
-                await SimulatorPurchaseFixture.PostAsync(Payer.Client, CapturePath(Quote, attempt), new { outcome = "Delayed" });
+            {
+                await SimulatorPurchaseFixture.PostAsync(Payer.Client, CapturePath(Quote, Attempt), new { outcome = "Delayed" });
+            }
         }
 
         internal async Task CaptureWrongAmountAsync()
@@ -151,7 +175,9 @@ public sealed partial class RazorpayCheckoutTestsProviderContract(LicensingPostg
 
         internal async Task<System.Text.Json.JsonElement> VerifyAsync(string? outcome, Dictionary<string, string>? proof)
         {
-            using var response = await Payer.Client.PostAsJsonAsync(VerifyPath(Quote, attempt), new { launcherOutcome = outcome, launcherProof = proof });
+            using var response = await Payer.Client.PostAsJsonAsync(
+                VerifyPath(Quote, Attempt),
+                new { launcherOutcome = outcome, launcherProof = proof });
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
             return System.Text.Json.JsonElement.Parse(await response.Content.ReadAsStringAsync());
         }

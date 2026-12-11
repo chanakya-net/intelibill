@@ -9,6 +9,7 @@ namespace Intelibill.Application.Features.GstReturns.Gstr1.Services;
 /// </summary>
 public static class Gstr1B2cSectionBuilder
 {
+#pragma warning disable CA1062 // An explicit null guard on documents would change exception behavior.
     public static IReadOnlyList<Gstr1B2clInvoice> BuildB2cl(IReadOnlyList<ClassifiedGstr1Document> documents)
     {
         var results = new List<Gstr1B2clInvoice>();
@@ -44,7 +45,9 @@ public static class Gstr1B2cSectionBuilder
             .ThenBy(inv => inv.InvoiceNumber, StringComparer.Ordinal)
             .ToArray();
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on documents would change exception behavior.
     public static IReadOnlyList<Gstr1B2csRow> BuildB2cs(IReadOnlyList<ClassifiedGstr1Document> documents)
     {
         var buckets = new Dictionary<(string SupplyType, string Pos, decimal Rate), B2csAccumulator>();
@@ -102,6 +105,7 @@ public static class Gstr1B2cSectionBuilder
                 pair.Value.Cess))
             .ToArray();
     }
+#pragma warning restore CA1062
 
     private sealed class B2csAccumulator
     {

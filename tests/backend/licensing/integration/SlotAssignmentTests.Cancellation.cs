@@ -9,8 +9,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class SlotAssignmentTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ScheduledCancellationBlocksSlotRequestAndDelayedReceiptUntilWithdrawn()
+#pragma warning restore CA1506
     {
         await using var fixture = await StartAsync(database, January31);
         var (p, term1) = await PrepareAsync(fixture);
@@ -32,8 +34,12 @@ public sealed partial class SlotAssignmentTests
         Assert.Equal(0, previewBlocked!.UnusedSlots);
         using var refusedBefore = await p.Payer.Client.PostAsJsonAsync(slotsPath, new
         {
-            operationKey = Guid.NewGuid(), shopId = p.Shops[2].ShopId, observedCapacity = 3,
-            observedPaidThrough = end2, acknowledgedSharedEnd = true, acknowledgedNoNewFee = true,
+            operationKey = Guid.NewGuid(),
+            shopId = p.Shops[2].ShopId,
+            observedCapacity = 3,
+            observedPaidThrough = end2,
+            acknowledgedSharedEnd = true,
+            acknowledgedNoNewFee = true,
         });
         Assert.Equal("Coverage.SlotUnavailable", await CatalogueAdminFixture.CodeAsync(refusedBefore));
         Assert.Equal(2L, await fixture.CountAsync("payment_fulfilment_shops", $"term_id='{term2}'"));
@@ -45,8 +51,12 @@ public sealed partial class SlotAssignmentTests
         // 2. Request slot and accept on merchant, then schedule cancellation BEFORE receipt processing.
         using var reqResp = await p.Payer.Client.PostAsJsonAsync(slotsPath, new
         {
-            operationKey = Guid.NewGuid(), shopId = p.Shops[2].ShopId, observedCapacity = 3,
-            observedPaidThrough = end2, acknowledgedSharedEnd = true, acknowledgedNoNewFee = true,
+            operationKey = Guid.NewGuid(),
+            shopId = p.Shops[2].ShopId,
+            observedCapacity = 3,
+            observedPaidThrough = end2,
+            acknowledgedSharedEnd = true,
+            acknowledgedNoNewFee = true,
         });
         Assert.True(reqResp.IsSuccessStatusCode, await reqResp.Content.ReadAsStringAsync());
         var firstAssignment = (await reqResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("assignmentId").GetGuid();
@@ -76,10 +86,24 @@ public sealed partial class SlotAssignmentTests
         using var w2 = await p.Payer.Client.PostAsJsonAsync(withdrawPath, CancellationWithdrawalTests.Withdraw(scheduled2, Guid.NewGuid()));
         w2.EnsureSuccessStatusCode();
 
+        await VerifyScheduledCancellationAsync(fixture, p, term2, end2, slotsPath);
+    }
+
+    private static async Task VerifyScheduledCancellationAsync(
+        SubscriptionRenewalFixture fixture,
+        Package p,
+        Guid term2,
+        DateTimeOffset end2,
+        string slotsPath)
+    {
         using var freshResp = await p.Payer.Client.PostAsJsonAsync(slotsPath, new
         {
-            operationKey = Guid.NewGuid(), shopId = p.Shops[2].ShopId, observedCapacity = 3,
-            observedPaidThrough = end2, acknowledgedSharedEnd = true, acknowledgedNoNewFee = true,
+            operationKey = Guid.NewGuid(),
+            shopId = p.Shops[2].ShopId,
+            observedCapacity = 3,
+            observedPaidThrough = end2,
+            acknowledgedSharedEnd = true,
+            acknowledgedNoNewFee = true,
         });
         Assert.True(freshResp.IsSuccessStatusCode, await freshResp.Content.ReadAsStringAsync());
         var freshId = (await freshResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("assignmentId").GetGuid();

@@ -24,10 +24,13 @@ internal sealed partial class RateLimitBucketCleanupWorker(
         using var timer = new PeriodicTimer(options.Value.CleanupInterval, clock);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            try { await DeleteExpiredAsync(stoppingToken); }
+            try
+            { await DeleteExpiredAsync(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             // Type only: a provider message can quote the connection or the statement.
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception exception) { LogCleanupFailure(logger, exception.GetType().Name); }
+#pragma warning restore CA1031
         }
     }
 
@@ -42,6 +45,7 @@ internal sealed partial class RateLimitBucketCleanupWorker(
         while (deleted == batchSize);
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Rate limit bucket cleanup failed ({Cause}); it will run again at the next interval.")]
+    [LoggerMessage(Level = LogLevel
+        .Warning, Message = "Rate limit bucket cleanup failed ({Cause}); it will run again at the next interval.")]
     private static partial void LogCleanupFailure(ILogger logger, string cause);
 }

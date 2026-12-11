@@ -39,8 +39,15 @@ public sealed partial class RestrictionReleaseTests
         using var released = await review;
         AssertStatus(await verify, "Verified", "Fulfilled", "Applying");
         // The renewal can change the reviewed term before the release gets the lock.
-        if (released.StatusCode == HttpStatusCode.Conflict) await SubmitReleaseAsync(admin, releasePath);
-        else Assert.True(released.StatusCode == HttpStatusCode.Created, await released.Content.ReadAsStringAsync());
+        if (released.StatusCode == HttpStatusCode.Conflict)
+        {
+            await SubmitReleaseAsync(admin, releasePath);
+        }
+        else
+        {
+            Assert.True(released.StatusCode == HttpStatusCode.Created, await released.Content.ReadAsStringAsync());
+        }
+
         var saved = await delivery.LatestSnapshotAsync(shop);
         Assert.Null(saved.Shop!.Suspension);
         Assert.NotNull(saved.Shop.ReleasedRevision);
@@ -72,7 +79,9 @@ public sealed partial class RestrictionReleaseTests
         using var list = await admin.SendAsync(HttpMethod.Get, cases);
         Assert.True(list.IsSuccessStatusCode, await list.Content.ReadAsStringAsync());
         var review = (await list.Content.ReadFromJsonAsync<JsonElement>())[0];
-        using var decision = await ComplimentaryGrantFixture.PostAsync(admin, $"{cases}/{review.GetProperty("caseId").GetGuid():D}/decisions",
+        using var decision = await ComplimentaryGrantFixture.PostAsync(
+            admin,
+            $"{cases}/{review.GetProperty("caseId").GetGuid():D}/decisions",
             new ReviewPaymentCommand(Guid.NewGuid(), 0, "ReferForRefundReview", "Review held payment.", "FIXTURE-879"));
         Assert.True(decision.StatusCode == HttpStatusCode.Created, await decision.Content.ReadAsStringAsync());
         await ReconcileAsync(fixture, rig.Payer.ShopId);

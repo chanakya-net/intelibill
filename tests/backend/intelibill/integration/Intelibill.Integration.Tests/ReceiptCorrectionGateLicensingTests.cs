@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ReceiptCorrectionGateLicensingTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task Expired_correction_requires_a_receipt_effective_by_its_posting_instant()
@@ -39,19 +41,34 @@ public sealed partial class ReceiptCorrectionGateLicensingTests
         var shop = await CreateShopAsync(client);
         var supplier = (await PostAsync(client, "/api/suppliers", new
         {
-            name = "Source supplier", address = "42 MG Road", city = "Bengaluru", stateCode = "29",
-            pin = "560001", isActive = true, isPreferred = false,
+            name = "Source supplier",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            stateCode = "29",
+            pin = "560001",
+            isActive = true,
+            isPreferred = false,
         })).GetProperty("supplierId").GetGuid();
         var barcode = $"RC-{Guid.NewGuid():N}";
         const string lot = "LOT";
         var batch = (await PostAsync(client, "/api/inventory/inbound", new
         {
-            itemName = "Source goods", barcode, uom = "pcs", batchNumber = lot, quantity = 10,
-            totalPurchaseCost = 1000, mrp = 150, salesPrice = 120, supplierId = supplier,
+            itemName = "Source goods",
+            barcode,
+            uom = "pcs",
+            batchNumber = lot,
+            quantity = 10,
+            totalPurchaseCost = 1000,
+            mrp = 150,
+            salesPrice = 120,
+            supplierId = supplier,
         })).GetProperty("inventoryBatchId").GetGuid();
         await PostAsync(client, "/api/sales", new
         {
-            idempotencyKey = NewKey(), paymentMethod = (int)PaymentMethod.Cash, paidAmount = 480, dueAmount = 0,
+            idempotencyKey = NewKey(),
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 480,
+            dueAmount = 0,
             items = new[] { new { barcode, batchNumber = lot, itemName = "Source goods", quantity = 4,
                 costPrice = 100, salesPrice = 120, mrp = 150, taxRatePercent = 0, isPriceIncludingTax = false,
                 inventoryBatchId = batch } },
@@ -118,5 +135,12 @@ public sealed partial class ReceiptCorrectionGateLicensingTests
 
     private sealed record Source(Guid Shop, Guid Batch, Guid Receipt, Guid Item, Guid Supplier, Binding Binding);
     private sealed record SourceFacts(decimal? Original, decimal? Effective, decimal Quantity, decimal Cost,
-        decimal Aggregate, int Counts, int InventoryAdjustments, decimal Allocated, int Adjustments, int Ledger, int Movements, int Operations);
+        decimal Aggregate,
+        int Counts,
+        int InventoryAdjustments,
+        decimal Allocated,
+        int Adjustments,
+        int Ledger,
+        int Movements,
+        int Operations);
 }

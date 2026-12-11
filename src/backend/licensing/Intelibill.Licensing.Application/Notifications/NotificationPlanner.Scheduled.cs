@@ -23,7 +23,9 @@ public sealed partial class NotificationPlanner
         {
             var planAt = dueAt - preDue;
             if (planAt > now && (next is null || planAt < next))
+            {
                 next = planAt;
+            }
         }
 
         return new ScheduledPlanResult(commit, next);

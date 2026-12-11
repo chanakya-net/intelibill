@@ -20,12 +20,21 @@ public sealed class ReadProviderBillingLookupQueryHandler(ISubscriptionStatusSto
         {
             var grant = await ReportingReadScope.AuthorizeAccessAttentionAsync(store, sessionClock, caller, token);
             if (grant.IsError)
+            {
                 return grant.Errors;
+            }
+
             if (request is null)
+            {
                 return Errors.Reporting.InvalidPage;
+            }
+
             var allowed = BillingLookupPages.Required(request.Purpose);
             if ((allowed & grant.Value.Capabilities) == 0)
+            {
                 return Errors.Reporting.AccessDenied;
+            }
+
             var scope = new BillingLookupScope(kind, request.Purpose!, account, caller.AdminId, caller.SessionId, true,
                 (int)grant.Value.Capabilities);
             var page = await BillingLookupPages.ReadAsync(reader, cursors.Protector, clock, scope, request, token);

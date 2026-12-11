@@ -49,18 +49,30 @@ public sealed partial class EnforcementAcceptanceLicensingTests
             const string phone = "+919111111111";
             using var created = await client.PostAsJsonAsync("/api/customers", new
             {
-                name = "Existing contact", phoneNumber = phone, isActive = true, creditLimit = 0m, creditPolicyMode = "NoCredit",
+                name = "Existing contact",
+                phoneNumber = phone,
+                isActive = true,
+                creditLimit = 0m,
+                creditPolicyMode = "NoCredit",
             }, Ct);
             var id = (await ReadSuccessAsync(created)).GetProperty("customerId").GetGuid();
             return (id, () => client.PutAsJsonAsync($"/api/customers/{id:D}", new
             {
-                name = "Updated contact", phoneNumber = phone, isActive = true, creditLimit = 0m, creditPolicyMode = "NoCredit",
+                name = "Updated contact",
+                phoneNumber = phone,
+                isActive = true,
+                creditLimit = 0m,
+                creditPolicyMode = "NoCredit",
             }, Ct));
         }
 
         using var service = await client.PostAsJsonAsync("/api/services", new
         {
-            name = "Existing service", price = 50m, taxRatePercent = 0m, taxIncluded = false, isActive = action != "service-activate",
+            name = "Existing service",
+            price = 50m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
+            isActive = action != "service-activate",
         }, Ct);
         var source = (await ReadSuccessAsync(service)).GetProperty("serviceId").GetGuid();
         var path = $"/api/services/{source:D}";
@@ -75,7 +87,8 @@ public sealed partial class EnforcementAcceptanceLicensingTests
         var query = action switch
         {
             "customer-edit" => db.Database.SqlQuery<string>($"""SELECT to_jsonb(t)::text AS "Value" FROM customers t WHERE id = {id}"""),
-            "discount-disable" => db.Database.SqlQuery<string>($"""SELECT to_jsonb(t)::text AS "Value" FROM discount_rules t WHERE id = {id}"""),
+            "discount-disable" => db.Database.SqlQuery<string>(
+                $"""SELECT to_jsonb(t)::text AS "Value" FROM discount_rules t WHERE id = {id}"""),
             _ => db.Database.SqlQuery<string>($"""SELECT to_jsonb(t)::text AS "Value" FROM services t WHERE id = {id}"""),
         };
         return await query.SingleAsync(Ct);

@@ -13,7 +13,10 @@ internal sealed class CustomerRepository(ApplicationDbContext context)
     : RepositoryBase<Customer>(context), ICustomerRepository
 {
 
-    public async Task<PartyDirectoryPage<Customer>> GetDirectoryAsync(Guid shopId, PartyDirectoryQuery query, CancellationToken cancellationToken = default)
+    public async Task<PartyDirectoryPage<Customer>> GetDirectoryAsync(
+        Guid shopId,
+        PartyDirectoryQuery query,
+        CancellationToken cancellationToken = default)
     {
         var parties = DbSet.AsNoTracking().Where(p => p.ShopId == shopId);
         var search = query.Search?.Trim();
@@ -26,14 +29,21 @@ internal sealed class CustomerRepository(ApplicationDbContext context)
                 || EF.Functions.ILike(p.Id.ToString(), pattern, "\\"));
         }
         var status = query.Status.Trim().ToLowerInvariant();
-        if (status != "all") parties = parties.Where(p => p.IsActive == (status == "active"));
+        if (status != "all")
+        {
+            parties = parties.Where(p => p.IsActive == (status == "active"));
+        }
+
         var count = await parties.CountAsync(cancellationToken);
         var items = await parties.OrderBy(p => p.Name).ThenBy(p => p.Id)
             .Skip(checked((query.PageNumber - 1) * query.PageSize)).Take(query.PageSize).ToListAsync(cancellationToken);
         return new(items, count, query.PageNumber, query.PageSize);
     }
 
-    public async Task<CustomerDirectorySummary> GetDirectorySummaryAsync(Guid shopId, UtcDateWindow month, CancellationToken cancellationToken = default)
+    public async Task<CustomerDirectorySummary> GetDirectorySummaryAsync(
+        Guid shopId,
+        UtcDateWindow month,
+        CancellationToken cancellationToken = default)
     {
         var parties = DbSet.AsNoTracking().Where(p => p.ShopId == shopId);
         var summary = await parties.GroupBy(_ => 1)
@@ -98,7 +108,9 @@ internal sealed class CustomerRepository(ApplicationDbContext context)
         }
 
         if (Context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("The customer credit lock must be taken inside a transaction.");
+        }
 
         await Context.SetLocalConfigAsync("lock_timeout", DatabaseLockTimeouts.Value(Context, LockWait.Standard), cancellationToken);
 
@@ -116,7 +128,8 @@ internal sealed class CustomerRepository(ApplicationDbContext context)
                 .ToListAsync(cancellationToken);
         }
         // Npgsql counts a lock timeout as transient, so the execution strategy hands it back wrapped.
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             // The statement failed, so the transaction is now aborted; the caller rolls it back.
             return RowLockOutcome.TimedOut;

@@ -21,41 +21,55 @@ public sealed class AddItemCommandHandler(
     IGstFilingProfileReader? filingProfileReader = null,
     IBusinessClock? businessClock = null)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<ItemDto>> HandleAsync(AddItemCommand command, CancellationToken cancellationToken)
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Item.UserIsNotOwnerOrManager;
+        }
 
         return await creation.RunAsync<ItemDto>(command.Session, (lease, ct) =>
             lease.Decision.EnforcedDenial() is { } denial
                 ? Task.FromResult<ErrorOr<ItemDto>>(denial)
                 : AddDefinitionAsync(command, ct), cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ItemDto>> AddDefinitionAsync(AddItemCommand command, CancellationToken cancellationToken)
     {
         var normalizedBarcode = command.Barcode.Trim();
         var existingBarcode = await itemRepository.GetByBarcodeAsync(command.ActiveShopId, normalizedBarcode, cancellationToken);
         if (existingBarcode is not null)
+        {
             return Errors.Item.BarcodeAlreadyExists;
+        }
 
         var normalizedName = command.Name.Trim();
         var existingName = await itemRepository.GetByNameAsync(command.ActiveShopId, normalizedName, cancellationToken);
         if (existingName is not null)
+        {
             return Errors.Item.NameAlreadyExists;
+        }
 
         var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var noGst = SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
 
@@ -76,9 +90,7 @@ public sealed class AddItemCommandHandler(
         if (shop.GstConversionRevision is { } conversionRevision
             && await SingleSellableGstApprovalService.CanAutoApproveNewSellableAsync(
                 shop,
-                item.HsnCode,
-                item.SupplyClass,
-                item.DefaultTaxRatePercent,
+                (item.HsnCode, item.SupplyClass, item.DefaultTaxRatePercent),
                 filingProfileReader,
                 businessClock,
                 cancellationToken))

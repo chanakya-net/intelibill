@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Intelibill.Integration.Tests;
 
 [Collection("Integration Tests")]
-public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) : PurchaseOrdersControllerTestBase(fixture)
+public sealed partial class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) : PurchaseOrdersControllerTestBase(fixture)
 {
     [Fact]
     public async Task SamePoLine_TwoLots_ReceivesGroupedTotal()
@@ -25,7 +25,9 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         var receipt = Assert.Single(body.GetProperty("receipts").EnumerateArray());
         Assert.Equal(2, receipt.GetProperty("lines").GetArrayLength());
-        Assert.Equal(lots.Select(l => l.ClientLineId).Order(), receipt.GetProperty("lines").EnumerateArray().Select(l => (Guid?)l.GetProperty("clientLineId").GetGuid()).Order());
+        Assert.Equal(
+            lots.Select(l => l.ClientLineId).Order(),
+            receipt.GetProperty("lines").EnumerateArray().Select(l => (Guid?)l.GetProperty("clientLineId").GetGuid()).Order());
         await AssertPostingAsync(poId, supplier, 1, 2, 10, 130, 1);
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -40,19 +42,13 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         }
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ReceivedLots_AfterSaleAndCostCorrection_PreserveOriginalLineage()
+#pragma warning restore CA1506
     {
         using var client = CreateClient();
-        var token = await CreateShopAsync(client, await RegisterAsync(client));
-        var shopId = await GetShopIdFromTokenAsync(client, token);
-        using (var profileRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{shopId}/tax-profile"))
-        {
-            profileRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            profileRequest.Content = JsonContent.Create(new { stateCode = "29", taxRegime = "Regular", eInvoiceStatus = "BelowThreshold", gstNumber = TestTaxProfile.NewGstin() });
-            var profileResponse = await client.SendAsync(profileRequest);
-            Assert.True(profileResponse.IsSuccessStatusCode, await profileResponse.Content.ReadAsStringAsync());
-        }
+        var token = await RegisterReceivingOwnerAsync(client);
         var supplier = await CreateSupplierAsync(client, token, "Lineage lots");
         var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, token, supplier, "Lineage", 10);
         var lots = new[] { Lot(lineId, "A", 4, 40), Lot(lineId, "B", 6, 90) };
@@ -76,25 +72,11 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         }
         using (var saleRequest = new HttpRequestMessage(HttpMethod.Post, "/api/sales"))
         {
-            saleRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            saleRequest.Content = JsonContent.Create(new
-            {
-                idempotencyKey = $"lot-sale-{Guid.NewGuid():N}", customerId = (Guid?)null,
-                customerName = "Walk-in", paymentMethod = (int)PaymentMethod.Cash, paidAmount = 42m, dueAmount = 0m,
-                items = new[] { new { barcode = lots[0].Barcode, batchNumber = "A", itemName = "Lineage",
-                    quantity = 2m, costPrice = 10m, salesPrice = 20m, mrp = 30m,
-                    taxRatePercent = 5m, isPriceIncludingTax = false, inventoryBatchId = batchA } },
-            });
-            var saleResponse = await client.SendAsync(saleRequest);
-            Assert.True(saleResponse.IsSuccessStatusCode, await saleResponse.Content.ReadAsStringAsync());
+            await VerifyRecordedLotSaleAsync(client, token, lots, batchA, saleRequest);
         }
         using (var correctionRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/inventory/receipts/{valueId}/cost-corrections"))
         {
-            correctionRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            correctionRequest.Content = JsonContent.Create(new { expectedVersion = version, revisedTotalCost = 44m,
-                reason = "Supplier invoice correction", operationKey = $"lot-correction-{Guid.NewGuid():N}" });
-            var correctionResponse = await client.SendAsync(correctionRequest);
-            Assert.True(correctionResponse.IsSuccessStatusCode, await correctionResponse.Content.ReadAsStringAsync());
+            await VerifyLotCostCorrectionAsync(client, token, version, correctionRequest);
         }
         using var detailRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/purchase-orders/{poId}");
         detailRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -106,18 +88,97 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         Assert.Equal(originalLines.GetArrayLength(), currentLines.GetArrayLength());
         foreach (var before in originalLines.EnumerateArray())
         {
-            var after = currentLines.EnumerateArray().Single(l => l.GetProperty("receiptLineId").GetGuid() == before.GetProperty("receiptLineId").GetGuid());
+            var after = currentLines.EnumerateArray().Single(
+                l => l.GetProperty("receiptLineId").GetGuid() == before.GetProperty("receiptLineId").GetGuid());
             foreach (var property in before.EnumerateObject())
             {
                 // These are current commercial projections added after immutable receiving.
-                if (property.Name is "receiptValueId" or "receiptVersion" or "batchVersion" or "returnedQuantity" or "reversedQuantity" or "netRetainedQuantity") continue;
+                if (property.Name is "receiptValueId"
+                    or "receiptVersion"
+                    or "batchVersion"
+                    or "returnedQuantity"
+                    or "reversedQuantity"
+                    or "netRetainedQuantity")
+                {
+                    continue;
+                }
+
                 var current = after.GetProperty(property.Name);
                 if (property.Value.ValueKind == JsonValueKind.Number)
+                {
                     Assert.Equal(property.Value.GetDecimal(), current.GetDecimal());
+                }
                 else
+                {
                     Assert.Equal(property.Value.GetRawText(), current.GetRawText());
+                }
             }
         }
+        await VerifyStoredReceiptLineageAsync(lineId, lots, valueId);
+    }
+
+    private static async Task<string> RegisterReceivingOwnerAsync(HttpClient client)
+    {
+        var token = await CreateShopAsync(client, await RegisterAsync(client));
+        var shopId = await GetShopIdFromTokenAsync(client, token);
+        using (var profileRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{shopId}/tax-profile"))
+        {
+            profileRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            profileRequest.Content = JsonContent.Create(
+                new { stateCode = "29", taxRegime = "Regular", eInvoiceStatus = "BelowThreshold", gstNumber = TestTaxProfile.NewGstin() });
+            var profileResponse = await client.SendAsync(profileRequest);
+            Assert.True(profileResponse.IsSuccessStatusCode, await profileResponse.Content.ReadAsStringAsync());
+        }
+        return token;
+    }
+
+    private static async Task VerifyRecordedLotSaleAsync(
+        HttpClient client,
+        string token,
+        Api.Controllers.ReceivePurchaseOrderLineRequest[] lots,
+        Guid batchA,
+        HttpRequestMessage saleRequest)
+    {
+        saleRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        saleRequest.Content = JsonContent.Create(new
+        {
+            idempotencyKey = $"lot-sale-{Guid.NewGuid():N}",
+            customerId = (Guid?)null,
+            customerName = "Walk-in",
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 42m,
+            dueAmount = 0m,
+            items = new[] { new { barcode = lots[0].Barcode, batchNumber = "A", itemName = "Lineage",
+                quantity = 2m, costPrice = 10m, salesPrice = 20m, mrp = 30m,
+                taxRatePercent = 5m, isPriceIncludingTax = false, inventoryBatchId = batchA } },
+        });
+        var saleResponse = await client.SendAsync(saleRequest);
+        Assert.True(saleResponse.IsSuccessStatusCode, await saleResponse.Content.ReadAsStringAsync());
+    }
+
+    private static async Task VerifyLotCostCorrectionAsync(
+        HttpClient client,
+        string token,
+        uint version,
+        HttpRequestMessage correctionRequest)
+    {
+        correctionRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        correctionRequest.Content = JsonContent.Create(new
+        {
+            expectedVersion = version,
+            revisedTotalCost = 44m,
+            reason = "Supplier invoice correction",
+            operationKey = $"lot-correction-{Guid.NewGuid():N}"
+        });
+        var correctionResponse = await client.SendAsync(correctionRequest);
+        Assert.True(correctionResponse.IsSuccessStatusCode, await correctionResponse.Content.ReadAsStringAsync());
+    }
+
+    private async Task VerifyStoredReceiptLineageAsync(
+        Guid lineId,
+        Api.Controllers.ReceivePurchaseOrderLineRequest[] lots,
+        Guid valueId)
+    {
         await using var verifyScope = _factory.Services.CreateAsyncScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var rows = await verifyDb.PurchaseOrderReceiptLines.AsNoTracking().ToListAsync();
@@ -160,7 +221,11 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
         var rows = problem.GetProperty("rowErrors").EnumerateArray().ToArray();
         Assert.Equal(2, rows.Length);
-        Assert.All(rows, row => { Assert.Equal("quantity", row.GetProperty("field").GetString()); Assert.Equal("PurchaseOrder.ReceiptQuantityOverRemaining", row.GetProperty("code").GetString()); });
+        Assert.All(rows, row =>
+        {
+            Assert.Equal("quantity", row.GetProperty("field").GetString());
+            Assert.Equal("PurchaseOrder.ReceiptQuantityOverRemaining", row.GetProperty("code").GetString());
+        });
         Assert.Equal(lots.Select(l => l.ClientLineId), rows.Select(r => (Guid?)r.GetProperty("clientLineId").GetGuid()));
         Assert.Equal(0, rows[0].GetProperty("lineIndex").GetInt32());
         Assert.Equal(1, rows[1].GetProperty("lineIndex").GetInt32());
@@ -224,8 +289,10 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         await AssertPostingAsync(poId, supplier, 1, 1, 10, 130, 1);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task LostResponse_ReplayAndLookup_AfterPoAndPeriodClose()
+#pragma warning restore CA1506
     {
         using var client = CreateClient();
         var token = await CreateShopAsync(client, await RegisterAsync(client));
@@ -300,7 +367,18 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, token, supplier, "Invalid lots", 10);
         var a = Lot(lineId, "A", 4, 40);
         var b = Lot(lineId, "B", 6, 90);
-        b = scenario switch { "duplicate-lot" => b with { BatchNumber = " A " }, "duplicate-client" => b with { ClientLineId = a.ClientLineId }, _ => b with { PurchaseOrderLineId = Guid.NewGuid() } };
+        b = scenario switch
+        {
+            "duplicate-lot" => b with { BatchNumber = " A " },
+            "duplicate-client" => b with
+            {
+                ClientLineId = a.ClientLineId
+            },
+            _ => b with
+            {
+                PurchaseOrderLineId = Guid.NewGuid()
+            }
+        };
         var response = await PostLotsAsync(client, token, poId, [a, b], Guid.NewGuid());
         Assert.False(response.IsSuccessStatusCode);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -312,8 +390,13 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         else
         {
             var rows = problem.GetProperty("rowErrors").EnumerateArray().ToArray();
-            Assert.Contains(rows, row => row.GetProperty("clientLineId").GetGuid() == b.ClientLineId && row.GetProperty("lineIndex").GetInt32() == 1);
-            if (scenario == "duplicate-lot") Assert.Equal(2, rows.Length);
+            Assert.Contains(
+                rows,
+                row => row.GetProperty("clientLineId").GetGuid() == b.ClientLineId && row.GetProperty("lineIndex").GetInt32() == 1);
+            if (scenario == "duplicate-lot")
+            {
+                Assert.Equal(2, rows.Length);
+            }
         }
         await AssertPostingAsync(poId, supplier, 0, 0, 0, 0, 0);
     }
@@ -378,342 +461,5 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         lookup.Headers.Authorization = new AuthenticationHeaderValue("Bearer", memberToken);
         Assert.Equal(revoked ? HttpStatusCode.Unauthorized : HttpStatusCode.Forbidden, (await client.SendAsync(lookup)).StatusCode);
         await AssertPostingAsync(poId, supplier, 1, 1, 1, 10, 1);
-    }
-
-    [Theory]
-    [InlineData("cost", "Lines[1].TotalPurchaseCost")]
-    [InlineData("tax", "Lines[1].TaxRatePercent")]
-    [InlineData("client-empty", "Lines[1].ClientLineId")]
-    public async Task InvalidScalarOrClientId_RejectsWithIndexedValidationAndNoEffects(string scenario, string path)
-    {
-        using var client = CreateClient();
-        var token = await CreateShopAsync(client, await RegisterAsync(client));
-        var supplier = await CreateSupplierAsync(client, token, "Scalar supplier");
-        var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, token, supplier, "Scalar", 10);
-        var b = Lot(lineId, "B", 6, 90);
-        b = scenario switch { "cost" => b with { TotalPurchaseCost = -1 }, "tax" => b with { TaxRatePercent = 101 }, _ => b with { ClientLineId = Guid.Empty } };
-        var response = await PostLotsAsync(client, token, poId, [Lot(lineId, "A", 4, 40), b], Guid.NewGuid());
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var json = await response.Content.ReadAsStringAsync();
-        Assert.Contains(path, json);
-        await AssertPostingAsync(poId, supplier, 0, 0, 0, 0, 0);
-    }
-
-    [Fact]
-    public async Task ForeignShopItemOnOrder_RejectsBeforeProcessingAnyLot()
-    {
-        using var client = CreateClient();
-        var token = await CreateShopAsync(client, await RegisterAsync(client));
-        var supplier = await CreateSupplierAsync(client, token, "Foreign item supplier");
-        var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, token, supplier, "Foreign item", 10);
-        var foreignToken = await CreateShopAsync(client, await RegisterAsync(client));
-        var foreignItem = await CreateItemAsync(client, foreignToken, "Foreign item");
-        await using (var scope = _factory.Services.CreateAsyncScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.Database.ExecuteSqlAsync($"UPDATE purchase_order_lines SET item_id = {foreignItem} WHERE id = {lineId}");
-        }
-        var lot = Lot(lineId, "A", 10, 130);
-        var response = await PostLotsAsync(client, token, poId, [lot], Guid.NewGuid());
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        var error = Assert.Single(body.GetProperty("rowErrors").EnumerateArray());
-        Assert.Equal("PurchaseOrder.LineItemNotFound", error.GetProperty("code").GetString());
-        Assert.Equal(lot.ClientLineId, error.GetProperty("clientLineId").GetGuid());
-        Assert.Equal(0, error.GetProperty("lineIndex").GetInt32());
-        await AssertPostingAsync(poId, supplier, 0, 0, 0, 0, 0);
-    }
-
-    [Fact]
-    public async Task LegacyRequestWithoutIds_StillReceives()
-    {
-        using var client = CreateClient();
-        var token = await CreateShopAsync(client, await RegisterAsync(client));
-        var supplier = await CreateSupplierAsync(client, token, "Legacy supplier");
-        var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, token, supplier, "Legacy");
-        using var request = CreateReceiveRequest(token, poId, lineId, "LEGACY");
-        var response = await client.SendAsync(request);
-        response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        var row = body.GetProperty("receipts")[0].GetProperty("lines")[0];
-        Assert.Equal(row.GetProperty("receiptLineId").GetGuid(), row.GetProperty("clientLineId").GetGuid());
-        await AssertPostingAsync(poId, supplier, 1, 1, 1, 10, 0);
-    }
-
-    [Fact]
-    public async Task FractionalWireQuantity_IsRejectedWithoutWrites()
-    {
-        using var client = CreateClient();
-        var token = await CreateShopAsync(client, await RegisterAsync(client));
-        var supplier = await CreateSupplierAsync(client, token, "Whole quantity");
-        var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, token, supplier, "Whole quantity");
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/purchase-orders/{poId}/receipts");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = JsonContent.Create(new { operationId = Guid.NewGuid(), lines = new[] { new { purchaseOrderLineId = lineId, clientLineId = Guid.NewGuid(), barcode = "PRODUCT", batchNumber = "A", quantity = 0.5m, totalPurchaseCost = 10m, mrp = 20m, salesPrice = 15m, taxRatePercent = 5m } } });
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(request)).StatusCode);
-        await AssertPostingAsync(poId, supplier, 0, 0, 0, 0, 0);
-    }
-
-    [Fact]
-    public async Task ZeroCostBonusLots_ReceiveStockWithoutPayable()
-    {
-        using var client = CreateClient();
-        var token = await CreateShopAsync(client, await RegisterAsync(client));
-        var supplier = await CreateSupplierAsync(client, token, "Bonus stock");
-        var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, token, supplier, "Bonus", 10);
-        var response = await PostLotsAsync(client, token, poId,
-            [Lot(lineId, "A", 4, 0), Lot(lineId, "a", 6, 0) with { TaxIncluded = true, PurchaseTaxIncluded = false }], Guid.NewGuid());
-        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
-        await AssertPostingAsync(poId, supplier, 1, 2, 10, 0, 1);
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Assert.Equal(0, await db.SupplierLedgerEntries.CountAsync());
-        var lower = await db.InventoryBatches.SingleAsync(b => b.BatchNumber == "a");
-        Assert.True(lower.TaxIncluded);
-        Assert.False(lower.PurchaseTaxIncluded);
-    }
-
-    [Fact]
-    public async Task ReceivePurchaseOrder_AsOwner_PersistsLinkedInventoryReceiptAndPartialStatus()
-    {
-        using var client = CreateClient();
-        var ownerToken = await CreateShopAsync(client, await RegisterAsync(client));
-        var supplierId = await CreateSupplierAsync(client, ownerToken, "Receive Supplier");
-        var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, ownerToken, supplierId, "Partial", expectedQuantity: 2);
-
-        using var receiveRequest = CreateReceiveRequest(ownerToken, poId, lineId, $"B-{Guid.NewGuid():N}", quantity: 1);
-        var receiveResponse = await client.SendAsync(receiveRequest);
-
-        receiveResponse.EnsureSuccessStatusCode();
-        var body = await receiveResponse.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("PartiallyReceived", body.GetProperty("status").GetString());
-        Assert.Equal(1, body.GetProperty("lines")[0].GetProperty("receivedQuantity").GetInt32());
-        Assert.Equal(1, body.GetProperty("receipts").GetArrayLength());
-
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var receipt = await db.PurchaseOrderReceipts
-            .Include(r => r.Lines)
-            .SingleAsync(r => r.PurchaseOrderId == poId);
-        var receiptLine = Assert.Single(receipt.Lines);
-        Assert.Equal(lineId, receiptLine.PurchaseOrderLineId);
-        Assert.Equal(10m, receiptLine.TotalPurchaseCost);
-
-        var batch = await db.InventoryBatches.SingleAsync(b => b.Id == receiptLine.InventoryBatchId);
-        Assert.Equal(1m, batch.Quantity);
-        Assert.Equal(10m, batch.CostPrice);
-        Assert.Equal(supplierId, batch.SupplierId);
-
-        var transaction = await db.StockTransactions.SingleAsync(t => t.Id == receiptLine.StockTransactionId);
-        Assert.Equal(batch.Id, transaction.InventoryBatchId);
-        Assert.Equal(StockTransactionType.In, transaction.TransactionType);
-        Assert.Equal(1m, transaction.Quantity);
-
-        var ledgerEntry = await db.SupplierLedgerEntries.SingleAsync(e => e.BatchId == batch.Id);
-        Assert.Equal(SupplierLedgerEntryType.GoodsReceived, ledgerEntry.EntryType);
-        Assert.Equal(receiptLine.TotalPurchaseCost, ledgerEntry.Amount);
-        Assert.Equal(supplierId, ledgerEntry.SupplierId);
-
-        var inventory = await db.Inventory.SingleAsync(i => i.ItemId == batch.ItemId && i.ShopId == batch.ShopId);
-        Assert.Equal(receiptLine.Quantity, inventory.Quantity);
-
-        var receiptValue = await db.PurchaseReceiptValues.SingleAsync(r => r.InventoryBatchId == batch.Id);
-        Assert.Equal(PurchaseReceiptSource.PurchaseOrder, receiptValue.Source);
-        Assert.Equal(receiptLine.Id, receiptValue.PurchaseOrderReceiptLineId);
-        Assert.Equal(receiptLine.TotalPurchaseCost, receiptValue.OriginalTotalCost);
-        Assert.Equal(supplierId, receiptValue.SupplierId);
-    }
-
-    [Fact]
-    public async Task ReceivePurchaseOrder_WithMultipleLines_PersistsOneAtomicReceiptAndReceivedStatus()
-    {
-        using var client = CreateClient();
-        var ownerToken = await CreateShopAsync(client, await RegisterAsync(client));
-        var supplierId = await CreateSupplierAsync(client, ownerToken, "Multi Receive Supplier");
-        var (poId, firstLineId, secondLineId) = await CreatePlacedTwoLinePoAsync(client, ownerToken, supplierId, "Multi");
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/purchase-orders/{poId}/receipts");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        request.Content = JsonContent.Create(new
-        {
-            referenceNumber = "REF-MULTI",
-            notes = "Received via test",
-            lines = new[]
-            {
-                new { purchaseOrderLineId = firstLineId, barcode = $"IT-{firstLineId:N}", batchNumber = $"B-{Guid.NewGuid():N}", quantity = 1, totalPurchaseCost = 10m, mrp = 12m, salesPrice = 11m, taxRatePercent = 5m, taxIncluded = false, purchaseTaxIncluded = false, expiryDate = (DateOnly?)null, manufacturingDate = (DateOnly?)null },
-                new { purchaseOrderLineId = secondLineId, barcode = $"IT-{secondLineId:N}", batchNumber = $"B-{Guid.NewGuid():N}", quantity = 1, totalPurchaseCost = 20m, mrp = 24m, salesPrice = 22m, taxRatePercent = 5m, taxIncluded = false, purchaseTaxIncluded = false, expiryDate = (DateOnly?)null, manufacturingDate = (DateOnly?)null },
-            },
-        });
-
-        var response = await client.SendAsync(request);
-
-        response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("Received", body.GetProperty("status").GetString());
-        Assert.Equal(1, body.GetProperty("receipts").GetArrayLength());
-        Assert.Equal(2, body.GetProperty("receipts")[0].GetProperty("lines").GetArrayLength());
-
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Assert.Equal(1, await db.PurchaseOrderReceipts.CountAsync(r => r.PurchaseOrderId == poId));
-        Assert.Equal(2, await db.PurchaseOrderReceiptLines.CountAsync());
-        Assert.Equal(2, await db.InventoryBatches.CountAsync());
-        Assert.Equal(2, await db.StockTransactions.CountAsync());
-    }
-
-    [Fact]
-    public async Task ReceivePurchaseOrder_WhenSecondLineInvalid_PersistsNoReceiptSideEffects()
-    {
-        using var client = CreateClient();
-        var ownerToken = await CreateShopAsync(client, await RegisterAsync(client));
-        var supplierId = await CreateSupplierAsync(client, ownerToken, "Atomic Receive Supplier");
-        var (poId, firstLineId, secondLineId) = await CreatePlacedTwoLinePoAsync(client, ownerToken, supplierId, "Atomic");
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/purchase-orders/{poId}/receipts");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        request.Content = JsonContent.Create(new
-        {
-            lines = new[]
-            {
-                new { purchaseOrderLineId = firstLineId, barcode = $"IT-{firstLineId:N}", batchNumber = $"B-{Guid.NewGuid():N}", quantity = 1, totalPurchaseCost = 10m, mrp = 12m, salesPrice = 11m, taxRatePercent = 5m, taxIncluded = false, purchaseTaxIncluded = false, expiryDate = (DateOnly?)null, manufacturingDate = (DateOnly?)null },
-                new { purchaseOrderLineId = secondLineId, barcode = $"IT-{secondLineId:N}", batchNumber = $"B-{Guid.NewGuid():N}", quantity = 2, totalPurchaseCost = 20m, mrp = 24m, salesPrice = 22m, taxRatePercent = 5m, taxIncluded = false, purchaseTaxIncluded = false, expiryDate = (DateOnly?)null, manufacturingDate = (DateOnly?)null },
-            },
-        });
-
-        var response = await client.SendAsync(request);
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Assert.Equal(0, await db.PurchaseOrderReceipts.CountAsync(r => r.PurchaseOrderId == poId));
-        Assert.Equal(0, await db.InventoryBatches.CountAsync());
-        Assert.Equal(0, await db.StockTransactions.CountAsync());
-        Assert.All(await db.PurchaseOrderLines.Where(l => l.PurchaseOrderId == poId).ToListAsync(), line => Assert.Equal(0, line.ReceivedQuantity));
-    }
-
-    [Fact]
-    public async Task ReceivePurchaseOrder_AsStaff_ReturnsForbidden()
-    {
-        using var client = CreateClient();
-        var token = await RegisterAsync(client);
-        var ownerToken = await CreateShopAsync(client, token);
-        var shopId = await GetShopIdFromTokenAsync(client, ownerToken);
-        var supplierId = await CreateSupplierAsync(client, ownerToken, "Staff Receive Supplier");
-        var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, ownerToken, supplierId, "Staff");
-        var (staffEmail, staffPassword) = await AddStaffAsync(client, ownerToken, shopId);
-        var staffToken = await LoginAsync(client, staffEmail, staffPassword);
-
-        using var request = CreateReceiveRequest(staffToken, poId, lineId, $"B-{Guid.NewGuid():N}");
-        var response = await client.SendAsync(request);
-
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task ReceivePurchaseOrder_WhenOverRemaining_ReturnsBadRequestAndNoSideEffects()
-    {
-        using var client = CreateClient();
-        var ownerToken = await CreateShopAsync(client, await RegisterAsync(client));
-        var supplierId = await CreateSupplierAsync(client, ownerToken, "Over Receive Supplier");
-        var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, ownerToken, supplierId, "Over", expectedQuantity: 1);
-
-        using var request = CreateReceiveRequest(ownerToken, poId, lineId, $"B-{Guid.NewGuid():N}", quantity: 2);
-        var response = await client.SendAsync(request);
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Assert.Equal(0, await db.PurchaseOrderReceipts.CountAsync(r => r.PurchaseOrderId == poId));
-        Assert.Equal(0, await db.InventoryBatches.CountAsync());
-        Assert.Equal(0, await db.StockTransactions.CountAsync());
-    }
-
-    [Fact]
-    public async Task ReceivePurchaseOrder_WhenDuplicateBatch_RollsBackReceiptAndPoQuantity()
-    {
-        using var client = CreateClient();
-        var ownerToken = await CreateShopAsync(client, await RegisterAsync(client));
-        var supplierId = await CreateSupplierAsync(client, ownerToken, "Duplicate Supplier");
-        var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, ownerToken, supplierId, "Duplicate", expectedQuantity: 2);
-        var batchNumber = $"B-{Guid.NewGuid():N}";
-
-        using var first = CreateReceiveRequest(ownerToken, poId, lineId, batchNumber, quantity: 1);
-        (await client.SendAsync(first)).EnsureSuccessStatusCode();
-        using var duplicate = CreateReceiveRequest(ownerToken, poId, lineId, batchNumber, quantity: 1);
-        var duplicateResponse = await client.SendAsync(duplicate);
-
-        Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var line = await db.PurchaseOrderLines.SingleAsync(l => l.Id == lineId);
-        Assert.Equal(1, line.ReceivedQuantity);
-        Assert.Equal(1, await db.PurchaseOrderReceipts.CountAsync(r => r.PurchaseOrderId == poId));
-        Assert.Equal(1, await db.InventoryBatches.CountAsync());
-        Assert.Equal(1, await db.StockTransactions.CountAsync());
-    }
-
-    [Fact]
-    public async Task ReceivePurchaseOrder_WhenFinalLineReceived_ReturnsReceivedStatus()
-    {
-        using var client = CreateClient();
-        var ownerToken = await CreateShopAsync(client, await RegisterAsync(client));
-        var supplierId = await CreateSupplierAsync(client, ownerToken, "Full Receive Supplier");
-        var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, ownerToken, supplierId, "Full");
-
-        using var request = CreateReceiveRequest(ownerToken, poId, lineId, $"B-{Guid.NewGuid():N}");
-        var response = await client.SendAsync(request);
-
-        response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("Received", body.GetProperty("status").GetString());
-    }
-
-    [Theory]
-    [InlineData("null")]
-    [InlineData("{}")]
-    [InlineData("""{"lines":null}""")]
-    [InlineData("""{"lines":[]}""")]
-    [InlineData("""{"lines":[{"purchaseOrderLineId":"00000000-0000-0000-0000-000000000001","batchNumber":"B-1","quantity":1,"totalPurchaseCost":10,"mrp":12,"salesPrice":11,"taxRatePercent":5,"taxIncluded":false,"purchaseTaxIncluded":false},{"purchaseOrderLineId":"00000000-0000-0000-0000-000000000001","batchNumber":"B-2","quantity":1,"totalPurchaseCost":10,"mrp":12,"salesPrice":11,"taxRatePercent":5,"taxIncluded":false,"purchaseTaxIncluded":false}]}""")]
-    public async Task ReceivePurchaseOrder_WhenMalformedLinePayload_ReturnsBadRequest(string json)
-    {
-        using var client = CreateClient();
-        var ownerToken = await CreateShopAsync(client, await RegisterAsync(client));
-        var supplierId = await CreateSupplierAsync(client, ownerToken, "Malformed Supplier");
-        var (poId, _) = await CreatePlacedSingleLinePoAsync(client, ownerToken, supplierId, $"Malformed-{Guid.NewGuid():N}");
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/purchase-orders/{poId}/receipts");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
-
-        var response = await client.SendAsync(request);
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task ReceivePurchaseOrder_ConcurrentReceives_OnlyOneConsumesRemainingQuantity()
-    {
-        using var setupClient = CreateClient();
-        var ownerToken = await CreateShopAsync(setupClient, await RegisterAsync(setupClient));
-        var supplierId = await CreateSupplierAsync(setupClient, ownerToken, "Concurrent Receive Supplier");
-        var (poId, lineId) = await CreatePlacedSingleLinePoAsync(setupClient, ownerToken, supplierId, "Concurrent");
-
-        var responses = await Task.WhenAll(Enumerable.Range(1, 2).Select(async index =>
-        {
-            using var client = CreateClient();
-            using var request = CreateReceiveRequest(ownerToken, poId, lineId, $"B-{Guid.NewGuid():N}-{index}");
-            return await client.SendAsync(request);
-        }));
-
-        Assert.Equal(1, responses.Count(response => response.IsSuccessStatusCode));
-        Assert.Equal(1, responses.Count(response => response.StatusCode == HttpStatusCode.BadRequest));
-
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var line = await db.PurchaseOrderLines.SingleAsync(l => l.Id == lineId);
-        Assert.Equal(1, line.ReceivedQuantity);
-        Assert.Equal(1, await db.PurchaseOrderReceipts.CountAsync(r => r.PurchaseOrderId == poId));
-        Assert.Equal(1, await db.InventoryBatches.CountAsync());
-        Assert.Equal(1, await db.StockTransactions.CountAsync());
     }
 }

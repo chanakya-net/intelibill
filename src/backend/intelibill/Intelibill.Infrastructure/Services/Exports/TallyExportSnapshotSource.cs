@@ -17,6 +17,7 @@ public sealed class TallyExportSnapshotSource(
     ITallySupplementalVouchers supplemental,
     ITallyInventoryExport inventory)
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal async Task<ErrorOr<TallyPreparedExport>> LoadAsync(
         TallyRenderRequest request,
         Shop shop,
@@ -25,6 +26,7 @@ public sealed class TallyExportSnapshotSource(
         IDbContextTransaction transaction,
         int remainingRows,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         var banks = await catalog.ReadBankNamesAsync(shop.Id, remainingRows, ct);
         if (banks.IsError)
@@ -45,7 +47,9 @@ public sealed class TallyExportSnapshotSource(
             remainingRows -= masters.Value.SourceRows;
         }
 
+#pragma warning disable CA2000 // Disposing this snapshot would end the caller-owned transaction.
         var snapshot = new ExportReadSnapshot(db, transaction) { CaptureTallyEvidence = true };
+#pragma warning restore CA2000
         var window = new ExportWindow(request.From, request.To);
         var sales = await TallySalesSource.ReadAsync(snapshot, shop.Id, window, ledgers, banks.Value.BankNames, remainingRows, ct);
         if (sales.IsError)
@@ -65,20 +69,19 @@ public sealed class TallyExportSnapshotSource(
             return new TallyPreparedExport(ledgers, [], new HashSet<string>(StringComparer.Ordinal), stock);
         }
 
-        return await LoadVoucherSourcesAsync(request, shop, profile, ledgers, stock, sales.Value, additional.Value, remainingRows, ct);
+        return await LoadVoucherSourcesAsync(request, (shop, profile, ledgers), stock, (sales.Value, additional.Value), remainingRows, ct);
     }
 
     private async Task<ErrorOr<TallyPreparedExport>> LoadVoucherSourcesAsync(
         TallyRenderRequest request,
-        Shop shop,
-        TallyProfileDto profile,
-        TallyLedgerResolver ledgers,
+        (Shop Shop, TallyProfileDto Profile, TallyLedgerResolver Ledgers) configuration,
         IReadOnlyList<TallyStockMaster> stock,
-        TallySupplementalResult sales,
-        TallySupplementalResult additional,
+        (TallySupplementalResult Sales, TallySupplementalResult Additional) sources,
         int remainingRows,
         CancellationToken ct)
     {
+        var (shop, profile, ledgers) = configuration;
+        var (sales, additional) = sources;
         var vouchers = sales.Vouchers.Concat(additional.Vouchers).ToList();
         var voided = new HashSet<string>(additional.VoidedRemoteIds, StringComparer.Ordinal);
         voided.UnionWith(sales.VoidedRemoteIds);
@@ -88,7 +91,7 @@ public sealed class TallyExportSnapshotSource(
         var budget = remainingRows - additional.SourceRows;
         if (profile.InvoiceMode == TallyProfileRules.ItemInvoice)
         {
-            return await WithInventoryAsync(request, shop, ledgers, vouchers, voided, stock, budget, ct);
+            return await WithInventoryAsync(request, shop, ledgers, (vouchers, voided), stock, budget, ct);
         }
 
         if (request.BatchId is not null)
@@ -117,16 +120,18 @@ public sealed class TallyExportSnapshotSource(
         return new TallySourceBudget(remainingRows).ReadAsync(query, ct);
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     private async Task<ErrorOr<TallyPreparedExport>> WithInventoryAsync(
         TallyRenderRequest request,
         Shop shop,
         TallyLedgerResolver ledgers,
-        List<AccountingVoucher> vouchers,
-        HashSet<string> voided,
+        (List<AccountingVoucher> Vouchers, HashSet<string> Voided) evidence,
         IReadOnlyList<TallyStockMaster> stock,
         int budget,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
+        var (vouchers, voided) = evidence;
         var enriched = await inventory.LoadAsync(
             shop.Id, request.From, request.To, BusinessTimeZones.Resolve(shop.BusinessTimeZoneId),
             vouchers, ledgers.Sales, (rate, _) => TallySupplementalVouchers.PurchaseLedger(ledgers, rate), budget, ct);

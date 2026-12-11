@@ -17,6 +17,7 @@ public sealed class SaleReturnCreditStaging(
     SaleReturnCreditIssuer creditIssuer,
     ISaleReturnRepository saleReturnRepository)
 {
+#pragma warning disable CA1062 // An explicit null guard on these inputs would change exception behavior.
     public async Task<ErrorOr<Success>> StageAsync(
         RecordSaleReturnCommand command,
         SaleReturnPrepared prepared,
@@ -94,6 +95,7 @@ public sealed class SaleReturnCreditStaging(
         await creditIssuer.AddCreditsAsync(returnCredit, creditNote, cancellationToken);
         return Result.Success;
     }
+#pragma warning restore CA1062
 
     private static ErrorOr<Success> AttachGstCreditNote(
         CreditNoteIssueContext context,

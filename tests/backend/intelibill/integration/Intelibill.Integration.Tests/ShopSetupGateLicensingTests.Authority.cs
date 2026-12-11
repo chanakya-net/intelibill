@@ -13,7 +13,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ShopSetupGateLicensingTests
+#pragma warning restore CA1506
 {
     private const string Password = "Pass123!Aa";
 
@@ -83,9 +85,14 @@ public sealed partial class ShopSetupGateLicensingTests
         using var written = await writing;
         // The update's transaction wins. Revocation may still commit before its separate response handoff.
         if (written.StatusCode == HttpStatusCode.ServiceUnavailable)
+        {
             await AssertProblemAsync(written, HttpStatusCode.ServiceUnavailable, "Licence.DeliveryUnconfirmed");
+        }
         else
+        {
             await ReadSuccessAsync(written);
+        }
+
         using var revoked = await revoking;
         Assert.True(revoked.IsSuccessStatusCode, $"Revocation answered {(int)revoked.StatusCode}.");
         Assert.Equal(new ExpiryFacts(before.Version + 1, before.Revisions + 1), await ExpiryFactsAsync(shop));

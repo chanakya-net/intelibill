@@ -12,7 +12,9 @@ public sealed class PaymentWebhooksBrowserTests(LicensingPostgreSqlFixture datab
     [Trait("Category", "Browser")]
     public async Task WebhookVerifiedPaymentAppearsAfterReloadWithoutBrowserVerification()
     {
-        await using var session = await RazorpayCheckoutBrowserTests.Session.StartAsync(database, evidenceVariable: "PAYMENT_WEBHOOKS_EVIDENCE_DIR",
+        await using var session = await RazorpayCheckoutBrowserTests.Session.StartAsync(
+            database,
+            evidenceVariable: "PAYMENT_WEBHOOKS_EVIDENCE_DIR",
             extraSettings: new Dictionary<string, string?>
             {
                 ["Payments:Razorpay:WebhookSecret"] = PaymentWebhooksTests.Secret,
@@ -59,6 +61,8 @@ internal sealed class PaymentWebhooksBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("PAYMENT_WEBHOOKS_RUN_BROWSER") != "1")
+        {
             Skip = "Set PAYMENT_WEBHOOKS_RUN_BROWSER=1 after building the shipping merchant application.";
+        }
     }
 }

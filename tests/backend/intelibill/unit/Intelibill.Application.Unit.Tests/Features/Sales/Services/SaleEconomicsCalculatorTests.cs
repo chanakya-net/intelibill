@@ -9,7 +9,12 @@ public class SaleEconomicsCalculatorTests
     [InlineData(0, 0, 0, null, null)]
     [InlineData(100, 0, 100, 100d, null)]
     [InlineData(-200, -100, -100, 50d, 100d)]
-    public void Calculate_UsesRevenueForMarginAndCostForMarkup(decimal revenue, decimal cost, decimal profit, double? margin, double? markup)
+    public void Calculate_UsesRevenueForMarginAndCostForMarkup(
+        decimal revenue,
+        decimal cost,
+        decimal profit,
+        double? margin,
+        double? markup)
     {
         var result = SaleEconomicsCalculator.Calculate(revenue, cost);
         Assert.Equal(profit, result.GrossProfit);

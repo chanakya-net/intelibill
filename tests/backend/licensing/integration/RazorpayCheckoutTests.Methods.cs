@@ -6,6 +6,7 @@ namespace Intelibill.Licensing.Integration.Tests;
 /// <summary>The pinned method allowlist reaches the hosted checkout, and the server still refuses any other method.</summary>
 public sealed partial class RazorpayCheckoutTests
 {
+#pragma warning disable CA1062 // An explicit null guard on configured would change exception behavior.
     [Theory]
     [InlineData("upi", "upi", "card")]
     [InlineData("netbanking,card", "card,netbanking", "upi")]
@@ -25,4 +26,5 @@ public sealed partial class RazorpayCheckoutTests
         Assert.Equal(0L, await rig.Fixture.CountAsync("verified_payments"));
         Assert.Equal(0L, await rig.Fixture.CountAsync("payment_fulfilments"));
     }
+#pragma warning restore CA1062
 }

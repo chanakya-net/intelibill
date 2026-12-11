@@ -31,8 +31,11 @@ internal static class ExternalLookupRegistration
             var env = sp.GetRequiredService<IHostEnvironment>();
             var handler = new HttpClientHandler();
             if (env.IsDevelopment())
+            {
                 handler.ServerCertificateCustomValidationCallback =
                     HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+            }
+
             return handler;
         });
         services.AddScoped<IExternalHsnLookupService, ExternalHsnLookupService>();

@@ -51,7 +51,10 @@ public class QuantityUnitsContractTests
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "tests", "contracts")))
+        {
             dir = dir.Parent;
+        }
+
         Assert.NotNull(dir);
         return Path.Combine(dir!.FullName, "tests", "contracts", "quantity-units-v1.json");
     }

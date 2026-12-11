@@ -32,7 +32,10 @@ internal sealed class SignedResponseRecorder : IDisposable
     {
         SignedCall? call;
         lock (_gate)
+        {
             call = _calls.FirstOrDefault(item => item.Path == path && (which is null || which(item.Request.Body ?? [])));
+        }
+
         Assert.True(call is not null, $"{path}: no successful signed call was observed.");
         return call;
     }
@@ -46,7 +49,10 @@ internal sealed class SignedResponseRecorder : IDisposable
     {
         var path = request.RequestUri!.AbsolutePath;
         if (!_paths.Contains(path) || !response.IsSuccessStatusCode)
+        {
             return;
+        }
+
         await response.Content.LoadIntoBufferAsync(ct);
         var body = request.Content is null ? null : await request.Content.ReadAsByteArrayAsync(ct);
         var recorded = new RecordedDelegatedRequest(
@@ -66,7 +72,9 @@ internal sealed class SignedResponseRecorder : IDisposable
         _describeRequest?.Invoke(description, body ?? []);
         answer["request"] = description;
         lock (_gate)
+        {
             _calls.Add(new SignedCall(path, answer, recorded));
+        }
     }
 
     internal sealed record SignedCall(string Path, JsonObject Answer, RecordedDelegatedRequest Request);

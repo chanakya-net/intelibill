@@ -22,7 +22,10 @@ public sealed partial class AdminRecoveryTests
         var continuationKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
         using var first = fixture.Browser();
-        using var unconfirmed = await PostAsync(first, RecoveryCode, new { email = OwnerEmail, password = fixture.Password, recoveryCode = code });
+        using var unconfirmed = await PostAsync(
+            first,
+            RecoveryCode,
+            new { email = OwnerEmail, password = fixture.Password, recoveryCode = code });
         Assert.Equal(HttpStatusCode.Conflict, unconfirmed.StatusCode);
         Assert.Equal("Admin.RecoveryContinuationRequired", await CodeOfAsync(unconfirmed));
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(owner, HttpMethod.Get, Session));
@@ -41,7 +44,10 @@ public sealed partial class AdminRecoveryTests
     private static async Task AssertContinuationCompletesAsync(Fixture fixture, string code, string continuationKey)
     {
         using var browser = fixture.Browser();
-        using var replay = await PostAsync(browser, RecoveryCode, new { email = OwnerEmail, password = fixture.Password, recoveryCode = code });
+        using var replay = await PostAsync(
+            browser,
+            RecoveryCode,
+            new { email = OwnerEmail, password = fixture.Password, recoveryCode = code });
         Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
         var request = new { email = OwnerEmail, password = fixture.Password, continuationKey };
         using var resumed = await PostAsync(browser, Continuation, request);

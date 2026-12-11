@@ -27,7 +27,10 @@ public sealed partial class CapacityIncreaseQuoteTests
         Assert.Equal(reason, quote.GetProperty("reason").GetString());
         Assert.Equal(amount, quote.GetProperty("amountPaise").Deserialize<long?>());
         if (reason == "BelowProviderMinimum")
+        {
             Assert.Equal(["ScheduleAtRenewal", "RequestCourtesy"], Actions(quote));
+        }
+
         Assert.Equal(amount is null ? string.Empty : "razorpay",
             await fixture.ScalarAsync("SELECT coalesce(provider_id, '') FROM capacity_change_quotes"));
         Assert.Equal(quote.GetRawText(), (await QuoteAsync(package, term, request)).GetRawText());
@@ -109,9 +112,13 @@ public sealed partial class CapacityIncreaseQuoteTests
         var review = await owner.Client.GetFromJsonAsync<JsonElement>(path + "-preview");
         using var closed = await owner.Client.PostAsJsonAsync(path, new
         {
-            operationKey = Guid.NewGuid(), expectedVersion = review.GetProperty("closureVersion").GetInt64(),
-            ownerVersion = review.GetProperty("ownerVersion").GetInt64(), workDigest = review.GetProperty("workDigest").GetString(),
-            reviewedKnownWork = true, consideredDeviceQueues = true, financialTreatment = "NoFinancialChange",
+            operationKey = Guid.NewGuid(),
+            expectedVersion = review.GetProperty("closureVersion").GetInt64(),
+            ownerVersion = review.GetProperty("ownerVersion").GetInt64(),
+            workDigest = review.GetProperty("workDigest").GetString(),
+            reviewedKnownWork = true,
+            consideredDeviceQueues = true,
+            financialTreatment = "NoFinancialChange",
         });
         Assert.True(closed.IsSuccessStatusCode, await closed.Content.ReadAsStringAsync());
     }

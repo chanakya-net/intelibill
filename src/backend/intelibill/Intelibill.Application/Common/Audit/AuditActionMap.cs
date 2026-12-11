@@ -94,9 +94,9 @@ public sealed class AuditActionMap
         Dictionary<Type, Func<IDomainEvent, IReadOnlyList<StagedIdentityAuditEvent>>> identityMappers,
         Dictionary<Type, string> ignored)
     {
-        _mappers = new Dictionary<Type, Func<IDomainEvent, IReadOnlyList<AuditMappedEvent>>>(mappers);
-        _identityMappers = new Dictionary<Type, Func<IDomainEvent, IReadOnlyList<StagedIdentityAuditEvent>>>(identityMappers);
-        _ignored = new Dictionary<Type, string>(ignored);
+        _mappers = [with(mappers)];
+        _identityMappers = [with(identityMappers)];
+        _ignored = [with(ignored)];
     }
 
     public AuditActionMap(IEnumerable<IAuditDomainEventMapProvider> providers)

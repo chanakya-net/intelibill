@@ -68,6 +68,8 @@ public sealed class WolverineValidationConfigurationTests
 
     public sealed class ValidatedPingHandler
     {
+#pragma warning disable CA1062 // An explicit null guard on ping would change exception behavior.
         public static ErrorOr<string> Handle(ValidatedPing ping) => ping.Value;
+#pragma warning restore CA1062
     }
 }

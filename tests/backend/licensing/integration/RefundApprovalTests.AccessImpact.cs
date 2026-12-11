@@ -27,7 +27,13 @@ public sealed partial class RefundApprovalTests
             fixture.Checkout.Trial.CatalogueManagerSeed!, AuditHistoryTests.Invitee);
         using var billing = await fixture.Checkout.Trial.Catalogue.SignInOperatorAsync(seed, ManualPaymentTests.BillingEmail);
         var scheduled = Instant.AddMinutes(1);
-        await RestrictionPropagationTests.ApplySuspensionAsync(security, package.Account, "Shop", named.Shops[0].ShopId, "Trading", scheduled);
+        await RestrictionPropagationTests.ApplySuspensionAsync(
+            security,
+            package.Account,
+            "Shop",
+            named.Shops[0].ShopId,
+            "Trading",
+            scheduled);
         await ComplimentaryGrantFixture.GrantAsync(manager, package.Account, ComplimentaryGrantFixture.Draft([named.Shops[1].ShopId],
             Instant, Boundary.AddDays(1)));
         var before = await PreviewAsync(billing, package.Account, request, 4500, "EndAt", Boundary);
@@ -63,7 +69,15 @@ public sealed partial class RefundApprovalTests
         var plan = await CheckoutQuoteTests.PublishPlanAsync(fixture.Checkout.Trial);
         var seed = ImportedPaidTerm(start, plan);
         var term = await AccessStatusFixture.SeedTermAsync(fixture.Hosts, account, seed);
-        await AccessStatusFixture.AffiliateAsync(fixture.Hosts, account, owner.UserId, owner.ShopId, owner.UserId, term, start, seed.EndsAt);
+        await AccessStatusFixture.AffiliateAsync(
+            fixture.Hosts,
+            account,
+            owner.UserId,
+            owner.ShopId,
+            owner.UserId,
+            term,
+            start,
+            seed.EndsAt);
 
         var paid = await TermAsync(owner);
         Assert.Equal(AccessStatusFixture.Utc("2027-02-27T22:00:00Z"), paid.GetProperty("paidThrough").GetDateTimeOffset());
@@ -80,8 +94,10 @@ public sealed partial class RefundApprovalTests
             PricePaise: 12000, Grouped: true, Capacity: 3, PlanVersionId: plan);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task AdjustedImportedTermRejectsOldCancellationAndPendingShopConsent()
+#pragma warning restore CA1506
     {
         var now = BillingAccountsFixture.WholeSecondNow().AddSeconds(1);
         await using var fixture = await StartAsync(database, now, ManualPaymentTests.Settings);
@@ -102,7 +118,8 @@ public sealed partial class RefundApprovalTests
         await fixture.Checkout.Delivery.ScanAsync(true);
         await RefundRequestTests.DrainAsync(fixture);
         using var billing = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
-        await ReadAsync(await ComplimentaryGrantFixture.PostAsync(billing, ManualPaymentTests.Path(order), ManualPaymentTests.Receipt(order, now)),
+        await ReadAsync(
+            await ComplimentaryGrantFixture.PostAsync(billing, ManualPaymentTests.Path(order), ManualPaymentTests.Receipt(order, now)),
             HttpStatusCode.Created);
         await RefundRequestTests.DrainAsync(fixture);
         await RefundRequestTests.DrainAsync(fixture);
@@ -152,7 +169,10 @@ public sealed partial class RefundApprovalTests
         {
             fixture.At(boundary);
             foreach (var shop in new[] { package.Payer, extra })
+            {
                 Assert.Equal("Grace", (await TermAsync(shop)).GetProperty("state").GetString());
+            }
+
             using var premature = await TryRenewalQuoteAsync(package, term, "Month");
             Assert.Equal(HttpStatusCode.BadRequest, premature.StatusCode);
         }
@@ -160,8 +180,12 @@ public sealed partial class RefundApprovalTests
         await AssertRestoredPurchaseCoversBothShopsAsync(fixture, package, extra, term, boundary.AddDays(graceDays).AddSeconds(1));
         await RecordAsync("spare-slot-" + treatment, new
         {
-            treatment, boundary, graceDays, spareShopAssignedBeforeBoundary = extra.ShopId,
-            deliveryStatuses = deliveries.Statuses, restoredShopCount = 2,
+            treatment,
+            boundary,
+            graceDays,
+            spareShopAssignedBeforeBoundary = extra.ShopId,
+            deliveryStatuses = deliveries.Statuses,
+            restoredShopCount = 2,
         });
     }
 
@@ -177,8 +201,11 @@ public sealed partial class RefundApprovalTests
         var attempt = await StartPaymentAsync(package, quote);
         await SimulatorPurchaseFixture.CaptureAsync(package.Payer.Client, quote, attempt);
         for (var delivery = 0; delivery < 2; delivery++)
+        {
             SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.VerifyAsync(package.Payer.Client, quote, attempt),
                 "Verified", "Fulfilled", "Applying");
+        }
+
         await RefundRequestTests.DrainAsync(fixture);
         Assert.Equal(1L, await fixture.CountAsync("payment_fulfilments", $"predecessor_term_id = '{term:D}'"));
         Assert.Equal(2L, await fixture.CountAsync("payment_fulfilment_shops", $"order_id = '{quote.OrderId:D}'"));
@@ -204,7 +231,8 @@ public sealed partial class RefundApprovalTests
         await fixture.Checkout.Delivery.ScanAsync(true);
         await RefundRequestTests.DrainAsync(fixture);
         using var billing = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
-        await ReadAsync(await ComplimentaryGrantFixture.PostAsync(billing, ManualPaymentTests.Path(order), ManualPaymentTests.Receipt(order, now)),
+        await ReadAsync(
+            await ComplimentaryGrantFixture.PostAsync(billing, ManualPaymentTests.Path(order), ManualPaymentTests.Receipt(order, now)),
             HttpStatusCode.Created);
         await RefundRequestTests.DrainAsync(fixture);
         await RefundRequestTests.DrainAsync(fixture);
@@ -262,7 +290,11 @@ public sealed partial class RefundApprovalTests
             app.Use(async (context, pipeline) =>
             {
                 await pipeline(context);
-                if (context.Request.Path != ShopAffiliationsV1.DeliveryPath) return;
+                if (context.Request.Path != ShopAffiliationsV1.DeliveryPath)
+                {
+                    return;
+                }
+
                 _statuses.Enqueue(context.Response.StatusCode);
                 _first.TrySetResult(context.Response.StatusCode);
             });

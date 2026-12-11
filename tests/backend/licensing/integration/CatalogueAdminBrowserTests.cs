@@ -15,9 +15,11 @@ public sealed class CatalogueAdminBrowserTests(LicensingPostgreSqlFixture databa
 {
     private const string OwnerEmail = "admin-recovery-owner@example.test";
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [CatalogueAdminBrowserFact]
     [Trait("Category", "Browser")]
     public async Task LicensingManagerDraftsCatalogueThroughAdminConsole()
+#pragma warning restore CA1506
     {
         var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync();
         var settings = MfaEnrollmentTests.SignInMfaSettings();
@@ -38,7 +40,10 @@ public sealed class CatalogueAdminBrowserTests(LicensingPostgreSqlFixture databa
                 .PrepareAsync(OwnerEmail, "catalogue-admin-local-fixture", adminWeb.Origin, true, CancellationToken.None);
             Assert.False(proof.IsError);
             await File.WriteAllTextAsync(proofFile, proof.Value.Value, deadline.Token);
-            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(proofFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(proofFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
         }
         try
         {
@@ -77,10 +82,20 @@ public sealed class CatalogueAdminBrowserTests(LicensingPostgreSqlFixture databa
     {
         var playwright = new ProcessStartInfo("bun")
         {
-            WorkingDirectory = adminRoot, RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = adminRoot,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
-        foreach (var argument in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.catalogue-admin.config.ts" })
+        foreach (var argument in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.catalogue-admin.config.ts" })
+        {
             playwright.ArgumentList.Add(argument);
+        }
+
         playwright.Environment["NODE_PATH"] = Path.Combine(adminRoot, "node_modules");
         playwright.Environment["ADMIN_RECOVERY_ADMIN_WEB"] = adminWeb;
         playwright.Environment["ADMIN_RECOVERY_PROOF_FILE"] = proofFile;
@@ -93,7 +108,11 @@ public sealed class CatalogueAdminBrowserTests(LicensingPostgreSqlFixture databa
         output.WriteLine(await stdout);
         var errors = await stderr;
         var raw = Path.Combine(evidence, "browser");
-        if (Directory.Exists(raw)) Directory.Delete(raw, recursive: true);
+        if (Directory.Exists(raw))
+        {
+            Directory.Delete(raw, recursive: true);
+        }
+
         Assert.True(run.Process.ExitCode == 0 && File.Exists(Path.Combine(evidence, "observations.json")), errors);
     }
 }
@@ -106,6 +125,8 @@ internal sealed class CatalogueAdminBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("CATALOGUE_ADMIN_RUN_BROWSER") != "1")
+        {
             Skip = "Set CATALOGUE_ADMIN_RUN_BROWSER=1 after building the shipping admin web application.";
+        }
     }
 }

@@ -33,12 +33,20 @@ public sealed class AdminPaymentConfirmationController(IMessageBus bus) : Contro
         [FromRoute] Guid order,
         [FromRoute] Guid id)
     {
-        if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
+        if (Caller(HttpContext) is not { } caller)
+        {
+            return SessionEnded(HttpContext);
+        }
+
         var result = await bus.InvokeAsync<ErrorOr<PaymentConfirmationDocument>>(
 
             new ReadPaymentConfirmationDocumentQuery(caller, account, order, id),
             HttpContext.RequestAborted);
-        if (result.IsError) return LicensingProblems.Problem(HttpContext, result.FirstError);
+        if (result.IsError)
+        {
+            return LicensingProblems.Problem(HttpContext, result.FirstError);
+        }
+
         return PaymentConfirmationAttachments.Attachment(HttpContext, result.Value, id);
     }
 

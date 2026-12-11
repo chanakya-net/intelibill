@@ -31,12 +31,14 @@ public sealed class GetCreditNotesQueryHandlerTests
         return new Fixture(shop, owner, staff, ownerMembership, staffMembership);
     }
 
+#pragma warning disable IDE0060 // Retain the parameter for caller and signature compatibility.
     private static CreditNoteListRow MakeRow(
         Guid shopId,
         string code = "CN-001",
         bool isVoided = false,
         decimal balance = 100m,
         DateTimeOffset? expiresAt = null) =>
+#pragma warning restore IDE0060
         new(
             Guid.NewGuid(),
             code,
@@ -70,9 +72,9 @@ public sealed class GetCreditNotesQueryHandlerTests
             CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Single(result.Value.Items);
+        var matchedRow = Assert.Single(result.Value.Items);
         Assert.Equal(1, result.Value.TotalCount);
-        Assert.Equal(row.Code, result.Value.Items[0].Code);
+        Assert.Equal(row.Code, matchedRow.Code);
     }
 
     [Fact]

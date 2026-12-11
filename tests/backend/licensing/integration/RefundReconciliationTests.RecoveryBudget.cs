@@ -40,10 +40,12 @@ public sealed partial class RefundReconciliationTests
         Assert.Equal(1L, await fixture.CountAsync("refund_applications", "disposition='Applied'"));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task HintWhileOriginalCredentialsAreMissingSurvivesUntilAutomaticRead()
+#pragma warning restore CA1506
     {
-        var fake = new FakeRazorpay();
+        using var fake = new FakeRazorpay();
         var settings = RazorpayPlusSimulatorSettings(FakeRazorpay.KeyId, FakeRazorpay.KeySecret);
         AddRazorpayProfile(settings, 2, "rotated", "acc_min919", "Test", "min/2", "FixtureCredentials:Rotated",
             "rzp_test_rotated", "rotated-secret");
@@ -56,7 +58,11 @@ public sealed partial class RefundReconciliationTests
         var (package, request, payment) = await BuyAndRequestRazorpayAsync(fixture, fake, "Credential recovery");
         using var finance = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
         var receipt = await ApproveAndReadReceiptAsync(finance, package.Account, request, 4500);
-        for (var i = 0; i < 100; i++) fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        for (var i = 0; i < 100; i++)
+        {
+            fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        }
+
         fake.TruncateWhen = call => call.EndsWith("/refund", StringComparison.Ordinal);
         await PumpRefundsAsync(fixture);
         var remoteId = fake.Refunds.Single(r => r["receipt"]!.GetValue<string>() == receipt)["id"]!.GetValue<string>();
@@ -64,7 +70,10 @@ public sealed partial class RefundReconciliationTests
         var config = fixture.Hosts.Licensing.Services.GetRequiredService<IConfiguration>();
         config["FixtureCredentials:Rzp:KeySecret"] = null;
         using var ingress = fixture.Hosts.Licensing.CreateClient();
-        using var hint = await PaymentWebhooksTests.SendAsync(ingress, RefundEventBody(payment, remoteId, receipt, 4500), "evt_rotated_hint");
+        using var hint = await PaymentWebhooksTests.SendAsync(
+            ingress,
+            RefundEventBody(payment, remoteId, receipt, 4500),
+            "evt_rotated_hint");
         Assert.Equal(HttpStatusCode.NoContent, hint.StatusCode);
         Assert.Equal(1L, await fixture.CountAsync("refund_work", $"candidate_reference='{remoteId}'"));
         for (var hour = 0; hour < 13; hour++)

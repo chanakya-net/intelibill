@@ -25,7 +25,9 @@ internal static class RowLocks
         // than wrapped in a subquery.
         var row = (await lockingQuery.ToListAsync(ct)).SingleOrDefault();
         if (row is not null && wasTracked)
+        {
             await db.Entry(row).ReloadAsync(ct);
+        }
 
         return row;
     }

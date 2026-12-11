@@ -67,9 +67,9 @@ internal static class WireContractFiles
 internal sealed class ScenarioGoldens(string name, string folder = "scenarios", JsonObject? expected = null) : IAsyncDisposable
 {
     private readonly string _relative = Path.Combine(folder, name + ".json");
-    private readonly SortedDictionary<string, JsonNode?> _recorded = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, JsonNode?> _recorded = [with(StringComparer.Ordinal)];
     private JsonObject? _expected = expected;
-    private readonly HashSet<string> _matched = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _matched = [with(StringComparer.Ordinal)];
 
     internal async Task MatchAsync(string caseName, HttpResponseMessage response) =>
         await MatchAsync(caseName, await WireResponseSnapshot.CaptureAsync(response));
@@ -111,7 +111,10 @@ internal sealed class ScenarioGoldens(string name, string folder = "scenarios", 
         Assert.NotEmpty(_recorded);
         var content = new JsonObject();
         foreach (var (key, value) in _recorded)
+        {
             content[key] = value;
+        }
+
         await WireContractFiles.WriteAsync(_relative, content);
     }
 }

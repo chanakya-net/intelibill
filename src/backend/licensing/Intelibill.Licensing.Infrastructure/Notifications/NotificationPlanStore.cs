@@ -58,10 +58,8 @@ internal sealed partial class NotificationPlanStore(
         var terms = await NotificationPlanSourceQueries.ReadEffectiveTermSourcesAsync(
             db,
             factsReader,
-            accountId,
-            now,
-            Math.Clamp(termPageSize, 1, 100),
-            filterTermIds: null,
+            (accountId, now),
+            (Math.Clamp(termPageSize, 1, 100), null),
             ct);
         await tx.CommitAsync(ct);
 
@@ -100,7 +98,10 @@ internal sealed partial class NotificationPlanStore(
                     (int)persistedRow.Revision!))
                 .ToListAsync(ct);
             if (rows.Count == 0)
+            {
                 break;
+            }
+
             foreach (var row in rows)
             {
                 results.Add(
@@ -109,7 +110,9 @@ internal sealed partial class NotificationPlanStore(
 
             afterUser = rows[^1].MerchantUserId;
             if (rows.Count < pageSize)
+            {
                 break;
+            }
         }
 
         return results;
@@ -139,7 +142,10 @@ internal sealed partial class NotificationPlanStore(
         {
             var email = protector.UnprotectContactDestination(accountId, row.Id, row.ProtectedDestination);
             if (string.IsNullOrWhiteSpace(email))
+            {
                 continue;
+            }
+
             list.Add(
                     new BillingContactSnapshot(
                     row.Id,

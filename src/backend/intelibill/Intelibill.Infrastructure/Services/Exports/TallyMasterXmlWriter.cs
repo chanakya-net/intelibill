@@ -6,14 +6,15 @@ namespace Intelibill.Infrastructure.Services.Exports;
 
 internal static class TallyMasterXmlWriter
 {
-    private static readonly HashSet<string> StandardGroups = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> StandardGroups =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "Primary", "Bank Accounts", "Bank OD A/c", "Branch / Divisions", "Capital Account", "Cash-in-Hand",
         "Current Assets", "Current Liabilities", "Deposits (Asset)", "Direct Expenses", "Direct Incomes",
         "Duties & Taxes", "Fixed Assets", "Indirect Expenses", "Indirect Incomes", "Investments", "Loans & Advances (Asset)",
         "Loans (Liability)", "Misc. Expenses (ASSET)", "Provisions", "Purchase Accounts", "Reserves & Surplus",
         "Sales Accounts", "Secured Loans", "Stock-in-Hand", "Sundry Creditors", "Sundry Debtors", "Suspense A/c", "Unsecured Loans",
-    };
+    ];
 
     internal static IEnumerable<XElement> Masters(IReadOnlyCollection<TallyLedgerMaster> ledgers)
     {

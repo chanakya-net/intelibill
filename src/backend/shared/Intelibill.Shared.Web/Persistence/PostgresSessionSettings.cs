@@ -42,7 +42,9 @@ public static class PostgresSessionSettings
         }
 
         if (settings.IsEmpty)
+        {
             return Task.FromResult(0);
+        }
 
         // Raw SQL reason: PostgreSQL transaction-local set_config has no LINQ equivalent; unnest parameter arrays in one round trip.
         return db.Database.ExecuteSqlAsync(

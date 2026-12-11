@@ -191,7 +191,9 @@ public sealed class SignedReceiverSuccessTests(LicensingPostgreSqlFixture databa
         {
             await using var scope = fixture.Hosts.Merchant.Services.CreateAsyncScope();
             if (!await scope.ServiceProvider.GetRequiredService<ShopRegistrationDelivery>().DeliverOneAsync(CancellationToken.None))
+            {
                 return;
+            }
         }
 
         Assert.Fail("The shop registration queue did not drain.");

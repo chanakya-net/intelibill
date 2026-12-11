@@ -17,7 +17,8 @@ internal static class CheckoutOrderEvidenceAssertions
     internal static async Task AssertWrittenFromQuoteAsync(NpgsqlConnectionStringBuilder owner, CheckoutQuoteV1 quote)
     {
         var text = (string?)await LicensingPostgreSqlFixture.ReadScalarAsync(owner, $"""
-            SELECT json_build_object('reference', o.business_reference, 'snapshot', o.snapshot, 'accountId', o.account_id, 'orderId', o.order_id,
+            SELECT json_build_object('reference', o.business_reference, 'snapshot', o.snapshot, 'accountId',
+                o.account_id, 'orderId', o.order_id,
                 'termId', o.term_id, 'revision', o.quote_revision, 'amountPaise', o.amount_paise,
                 'shopCount', o.shop_count, 'shopHash', o.shop_hash, 'snapshotHash', o.snapshot_hash,
                 'createdAt', o.created_at, 'expiresAt', o.expires_at,
@@ -42,9 +43,13 @@ internal static class CheckoutOrderEvidenceAssertions
         Assert.Equal(snapshot.ShopHash, CheckoutOrdersV1.ShopHash(shops));
         var trials = row.GetProperty("trials").Deserialize<CheckoutTrialSource[]>(Json)!;
         if (snapshot.FreshStart is null)
+        {
             Assert.Empty(trials);
+        }
         else
+        {
             Assert.Equal(snapshot.FreshStart, new CheckoutSource([], null, trials).FreshStart());
+        }
     }
 
     private static void AssertColumns(JsonElement row, CheckoutQuoteV1 snapshot)

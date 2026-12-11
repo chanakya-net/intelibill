@@ -54,6 +54,7 @@ public sealed record SalePreviewLineDto(
     EconomicLine? Economics = null,
     bool RequiresSalesGstReview = false)
 {
+#pragma warning disable IB1004 // Keep constructor binding and parameter order intact.
     public SalePreviewLineDto(
         Guid itemId,
         string barcode,
@@ -78,7 +79,33 @@ public sealed record SalePreviewLineDto(
         decimal? configuredBatchRulePercentage,
         bool hasClientPriceMismatch,
         string? clientLineKey)
-        : this(SaleLineType.Goods, itemId, null, barcode, itemName, inventoryBatchId, batchNumber, quantity, costPrice, salesPrice, mrp, taxRatePercent, isPriceIncludingTax, preTaxAmountBeforeDiscount, itemDiscountAmount, saleDiscountAmount, taxableAmount, taxAmount, lineTotalAmount, maxAllowedItemDiscountFlat, maxAllowedItemDiscountPercent, configuredBatchRuleId, configuredBatchRulePercentage, hasClientPriceMismatch, clientLineKey)
+#pragma warning restore IB1004
+        : this(
+            SaleLineType.Goods,
+            itemId,
+            null,
+            barcode,
+            itemName,
+            inventoryBatchId,
+            batchNumber,
+            quantity,
+            costPrice,
+            salesPrice,
+            mrp,
+            taxRatePercent,
+            isPriceIncludingTax,
+            preTaxAmountBeforeDiscount,
+            itemDiscountAmount,
+            saleDiscountAmount,
+            taxableAmount,
+            taxAmount,
+            lineTotalAmount,
+            maxAllowedItemDiscountFlat,
+            maxAllowedItemDiscountPercent,
+            configuredBatchRuleId,
+            configuredBatchRulePercentage,
+            hasClientPriceMismatch,
+            clientLineKey)
     {
     }
 }

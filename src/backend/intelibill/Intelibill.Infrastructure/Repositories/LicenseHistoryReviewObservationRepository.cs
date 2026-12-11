@@ -17,7 +17,11 @@ internal sealed class LicenseHistoryReviewObservationRepository(ApplicationDbCon
                     && row.CaseId == observation.CaseId
                     && row.Fingerprint == observation.Fingerprint,
                 cancellationToken);
-            if (exists) return false;
+            if (exists)
+            {
+                return false;
+            }
+
             context.LicenseHistoryReviewObservations.Add(observation);
             return true;
         }

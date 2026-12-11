@@ -11,7 +11,10 @@ internal sealed partial class CheckoutOrderStore
         CancellationToken ct)
     {
         if (source.Prior is not { PlanVersionId: not null } prior || !await SwitchChangesClearAsync(account, term, at, ct))
+        {
             return null;
+        }
+
         var funding = await PlanSwitchFunding.ReadAsync(db, account, term, null, ct);
         return funding is null ? null : source with { Prior = prior with { SwitchFundingPaise = funding.AmountPaise } };
     }
@@ -20,8 +23,10 @@ internal sealed partial class CheckoutOrderStore
         Guid account,
         Guid term,
         DateTimeOffset at,
-        CancellationToken ct) =>
-        db.SelectScalar(
+        CancellationToken ct)
+    {
+        var exceptions = ActiveExceptions(account, term, at);
+        return db.SelectScalar(
             () => (((((!((
         from persistedRow60 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageReplacementRecord>()
         .AsNoTracking()
@@ -31,18 +36,7 @@ internal sealed partial class CheckoutOrderStore
             || persistedRow60.State == "Scheduled"))
             && (persistedRow60.ExpiresAt > at))
         select 1)).Any()
-            && !((
-        from persistedRow61 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageReplacementExceptionRecord>()
-        .AsNoTracking()
-        where (((persistedRow61.AccountId == account)
-            && (persistedRow61.TermId == term))
-            && (((persistedRow61.State == "Preparing"
-            || persistedRow61.State == "Consuming"
-            || persistedRow61.State == "Aborting")
-            || (((persistedRow61.State == "AwaitingConsents"
-            || persistedRow61.State == "ReadyForReview")
-            && (persistedRow61.ExpiresAt > at))))))
-        select 1)).Any())
+            && !exceptions.Any())
             && !((
         from persistedRow62 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageSlotAssignmentRecord>()
         .AsNoTracking()
@@ -80,6 +74,20 @@ internal sealed partial class CheckoutOrderStore
             || persistedRow66.State == "NeedsReview"))
         select 1)).Any()))
         .SingleAsync(ct);
+    }
+
+    private IQueryable<int> ActiveExceptions(Guid account, Guid term, DateTimeOffset at) =>
+        from exception in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageReplacementExceptionRecord>()
+        .AsNoTracking()
+        where (((exception.AccountId == account)
+            && (exception.TermId == term))
+            && (((exception.State == "Preparing"
+            || exception.State == "Consuming"
+            || exception.State == "Aborting")
+            || (((exception.State == "AwaitingConsents"
+            || exception.State == "ReadyForReview")
+            && (exception.ExpiresAt > at))))))
+        select 1;
 
     // All funding orders are visible to the billing member creating the quote. The frozen capacity revision binds these
     // immutable purchases at acceptance and fulfilment, when a payment worker can read only its own checkout order.

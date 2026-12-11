@@ -42,29 +42,78 @@ public sealed class SaleCancellation : BaseEntity
             string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Trim().Length is < 3 or > 255 ||
             string.IsNullOrWhiteSpace(input.BusinessTimeZoneId) || string.IsNullOrWhiteSpace(input.OriginalInvoiceNumber) ||
             input.Seller is null || input.Buyer is null)
+        {
             return Error.Validation(
                 "SaleCancellation.FactsInvalid",
                 "Cancellation identity, reason and frozen invoice facts are required.");
+        }
 
-        if (input.TotalAmount < 0
-            || input.RevenueAmount < 0
-            || input.DueReductionAmount < 0
-            || input.CashRefundAmount < 0
-            || input.TaxAmount != 0
-            || input.RevenueAmount != input.TotalAmount
-            || input.TotalAmount != input.DueReductionAmount + input.CashRefundAmount
-            || (input.DueReductionAmount > 0) != (input.CustomerLedgerEntryId.HasValue && input.CustomerLedgerEntryId != Guid.Empty)
-            || (input.DueReductionAmount == 0 && input.CustomerLedgerEntryId.HasValue)
-            || input.CashRefundConfirmed != (input.CashRefundAmount > 0)
-            || !input.GoodsRecoveredConfirmed)
+        if (HasInvalidSettlement(input))
+        {
             return Error.Validation(
                 "SaleCancellation.SettlementInvalid",
                 "Cancellation must fully settle the original total with linked due credit and confirmed cash refund.");
+        }
 
         if (input.Lines is null || input.Lines.Count == 0)
+        {
             return Error.Validation("SaleCancellation.LinesRequired", "A cancellation must record its original sale lines.");
+        }
 
-        var cancellation = new SaleCancellation
+        var cancellation = CreateHeader(input);
+        HashSet<Guid> saleItemIds = [];
+        HashSet<Guid> stockTransactionIds = [];
+        foreach (var lineInput in input.Lines)
+        {
+            if (lineInput is null || lineInput.ShopId != input.ShopId || lineInput.SaleId != input.SaleId ||
+                !saleItemIds.Add(lineInput.SaleItemId) || !stockTransactionIds.Add(lineInput.StockTransactionId))
+            {
+                return Error.Validation(
+                    "SaleCancellation.LineInvalid",
+                    "Each original sale item and stock effect must appear once under its own sale and shop.");
+            }
+
+            var line = SaleCancellationLine.Create(cancellation.Id, lineInput);
+            if (line.IsError)
+            {
+                return line.Errors;
+            }
+
+            cancellation._lines.Add(line.Value);
+        }
+        if (cancellation._lines.Sum(x => x.RevenueAmount) != input.RevenueAmount)
+        {
+            return Error.Validation("SaleCancellation.LinesIncomplete", "Cancellation lines must reconcile to the original revenue.");
+        }
+
+        cancellation.AddDomainEvent(new SaleCancelledDomainEvent(
+            cancellation.ShopId,
+            cancellation.SaleId,
+            cancellation.Id,
+            cancellation.OriginalInvoiceNumber,
+            cancellation.TotalAmount,
+            cancellation.CashRefundAmount,
+            cancellation.DueReductionAmount,
+            cancellation.Reason));
+
+        return cancellation;
+    }
+
+    private static bool HasInvalidSettlement(SaleCancellationInput input) =>
+        input.TotalAmount < 0
+        || input.RevenueAmount < 0
+        || input.DueReductionAmount < 0
+        || input.CashRefundAmount < 0
+        || input.TaxAmount != 0
+        || input.RevenueAmount != input.TotalAmount
+        || input.TotalAmount != input.DueReductionAmount + input.CashRefundAmount
+        || (input.DueReductionAmount > 0) != (input.CustomerLedgerEntryId.HasValue && input.CustomerLedgerEntryId != Guid.Empty)
+        || (input.DueReductionAmount == 0 && input.CustomerLedgerEntryId.HasValue)
+        || input.CashRefundConfirmed != (input.CashRefundAmount > 0)
+        || !input.GoodsRecoveredConfirmed;
+
+    private static SaleCancellation CreateHeader(SaleCancellationInput input) =>
+        new SaleCancellation
         {
             ShopId = input.ShopId,
             SaleId = input.SaleId,
@@ -89,34 +138,4 @@ public sealed class SaleCancellation : BaseEntity
             GoodsRecoveredConfirmed = input.GoodsRecoveredConfirmed,
             CashRefundConfirmed = input.CashRefundConfirmed,
         };
-        HashSet<Guid> saleItemIds = [];
-        HashSet<Guid> stockTransactionIds = [];
-        foreach (var lineInput in input.Lines)
-        {
-            if (lineInput is null || lineInput.ShopId != input.ShopId || lineInput.SaleId != input.SaleId ||
-                !saleItemIds.Add(lineInput.SaleItemId) || !stockTransactionIds.Add(lineInput.StockTransactionId))
-                return Error.Validation(
-                    "SaleCancellation.LineInvalid",
-                    "Each original sale item and stock effect must appear once under its own sale and shop.");
-
-            var line = SaleCancellationLine.Create(cancellation.Id, lineInput);
-            if (line.IsError)
-                return line.Errors;
-            cancellation._lines.Add(line.Value);
-        }
-        if (cancellation._lines.Sum(x => x.RevenueAmount) != input.RevenueAmount)
-            return Error.Validation("SaleCancellation.LinesIncomplete", "Cancellation lines must reconcile to the original revenue.");
-
-        cancellation.AddDomainEvent(new SaleCancelledDomainEvent(
-            cancellation.ShopId,
-            cancellation.SaleId,
-            cancellation.Id,
-            cancellation.OriginalInvoiceNumber,
-            cancellation.TotalAmount,
-            cancellation.CashRefundAmount,
-            cancellation.DueReductionAmount,
-            cancellation.Reason));
-
-        return cancellation;
-    }
 }

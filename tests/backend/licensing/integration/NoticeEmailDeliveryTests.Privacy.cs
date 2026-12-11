@@ -18,7 +18,10 @@ public sealed partial class NoticeEmailDeliveryTests
     public async Task OnlyCurrentlyAuthorizedMailboxReceivesItsAudienceTemplate(bool contactOnSameAccount)
     {
         var clock = new BillingDelegationClock { Now = ShopTrialFixture.Start };
-        await using var fixture = await EntitlementDeliveryFixture.StartAsync(database, licensingExtras: mailpit.BillingSettings(), businessClock: clock);
+        await using var fixture = await EntitlementDeliveryFixture.StartAsync(
+            database,
+            licensingExtras: mailpit.BillingSettings(),
+            businessClock: clock);
         var owner = await SignInAsync(fixture.Hosts);
         var shop = await SignInAsync(fixture.Hosts, ShopRole.Owner);
         var manager = await SignInAsync(fixture.Hosts);
@@ -26,7 +29,11 @@ public sealed partial class NoticeEmailDeliveryTests
         var other = await CreateAccountAsync(otherOwner.Client);
         var account = await CreateAccountAsync(owner.Client);
         await EntitlementDeliveryFixture.LinkAsync(account, owner, shop);
-        var membership = await LicenceNoticePlanningTests.InviteBillingManagerAsync(fixture.Hosts.LicensingOwner, owner.Client, account, manager);
+        var membership = await LicenceNoticePlanningTests.InviteBillingManagerAsync(
+            fixture.Hosts.LicensingOwner,
+            owner.Client,
+            account,
+            manager);
         Assert.Equal("Applied", (await ShopTrialTests.StartAndWaitAsync(shop, fixture.Trial.Accept())).Status);
         await LicenceNoticePlanningTests.RunPlannerPassAsync(fixture.Hosts.Licensing.Services);
         await VerifyContactAsync(fixture, contactOnSameAccount ? owner : otherOwner, contactOnSameAccount ? account : other, manager.Email);
@@ -35,16 +42,22 @@ public sealed partial class NoticeEmailDeliveryTests
             """);
 
         clock.Now = clock.Now.AddDays(11);
-        while (await DeliverAsync(fixture)) { }
+        while (await DeliverAsync(fixture))
+        { }
         Assert.Equal(contactOnSameAccount ? "SmtpAccepted" : "Suppressed", await fixture.SourceScalarAsync($"""
             SELECT d.state FROM notification_email_deliveries d JOIN notification_jobs j ON j.id = d.job_id
             WHERE j.account_id = '{account:D}' AND j.recipient_user_id = '{manager.UserId:D}' AND j.threshold = 'TrialMinus3Days'
             """));
         var reminders = (await mailpit.ReadAsync(manager.Email)).Where(body => !body.Contains("/billing-contact/verify")).ToArray();
         if (contactOnSameAccount)
+        {
             Assert.DoesNotContain("/billing/accounts", Assert.Single(reminders), StringComparison.Ordinal);
+        }
         else
+        {
             Assert.Empty(reminders);
+        }
+
         Assert.Empty(await mailpit.ReadAsync(otherOwner.Email));
     }
 
@@ -52,7 +65,10 @@ public sealed partial class NoticeEmailDeliveryTests
     public async Task ChangedVerifiedAddressDoesNotRedirectAlreadyScheduledEmail()
     {
         var clock = new BillingDelegationClock { Now = ShopTrialFixture.Start };
-        await using var fixture = await EntitlementDeliveryFixture.StartAsync(database, licensingExtras: mailpit.BillingSettings(), businessClock: clock);
+        await using var fixture = await EntitlementDeliveryFixture.StartAsync(
+            database,
+            licensingExtras: mailpit.BillingSettings(),
+            businessClock: clock);
         var owner = await SignInAsync(fixture.Hosts);
         var shop = await SignInAsync(fixture.Hosts, ShopRole.Owner);
         var account = await CreateAccountAsync(owner.Client);
@@ -64,7 +80,8 @@ public sealed partial class NoticeEmailDeliveryTests
             UPDATE users SET email = '{replacement}', is_email_verified = true WHERE id = '{owner.UserId:D}'
             """);
         clock.Now = clock.Now.AddDays(11);
-        while (await DeliverAsync(fixture)) { }
+        while (await DeliverAsync(fixture))
+        { }
         Assert.Equal("Suppressed", await fixture.SourceScalarAsync($"""
             SELECT d.state FROM notification_email_deliveries d JOIN notification_jobs j ON j.id = d.job_id
             WHERE j.recipient_user_id = '{owner.UserId:D}' AND j.account_id = '{account:D}' AND j.threshold = 'TrialMinus3Days'
@@ -94,7 +111,10 @@ public sealed partial class NoticeEmailDeliveryTests
     public async Task EnqueueFailureRollsBackScheduleAndReplayCreatesOneDeliveryPerEmail()
     {
         var clock = new BillingDelegationClock { Now = ShopTrialFixture.Start };
-        await using var fixture = await EntitlementDeliveryFixture.StartAsync(database, licensingExtras: mailpit.BillingSettings(), businessClock: clock);
+        await using var fixture = await EntitlementDeliveryFixture.StartAsync(
+            database,
+            licensingExtras: mailpit.BillingSettings(),
+            businessClock: clock);
         var owner = await SignInAsync(fixture.Hosts);
         var shop = await SignInAsync(fixture.Hosts, ShopRole.Owner);
         var account = await CreateAccountAsync(owner.Client);

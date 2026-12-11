@@ -34,7 +34,12 @@ public sealed class CancellationWithdrawalBrowserTests(LicensingPostgreSqlFixtur
         await File.WriteAllTextAsync(Path.Combine(evidence, "fixture.json"), JsonSerializer.Serialize(new
         {
             note = "Local fixtures only; no live provider, payment or enforcement is exercised.",
-            term, end, graceEnds = end.AddDays(7), otherTerm, cancellation, otherCancellation,
+            term,
+            end,
+            graceEnds = end.AddDays(7),
+            otherTerm,
+            cancellation,
+            otherCancellation,
             shops = new { withdrawn = owner.ShopId, stillCancelled = distinct.ShopId },
         }, Json));
 
@@ -42,8 +47,10 @@ public sealed class CancellationWithdrawalBrowserTests(LicensingPostgreSqlFixtur
             (run, ct) => ExerciseAsync(fixture, run, owner, account, term, end, paidBefore, ct));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task ExerciseAsync(EntitlementDeliveryFixture fixture, EntitlementBrowserRun run, Merchant owner, Guid account,
         Guid term, DateTimeOffset end, string paidBefore, CancellationToken ct)
+#pragma warning restore IB1004
     {
         await run.AssertPhaseAsync(fixture, "prepare", ct);
         var scheduled = await fixture.LatestSnapshotAsync(owner.ShopId);
@@ -61,8 +68,10 @@ public sealed class CancellationWithdrawalBrowserTests(LicensingPostgreSqlFixtur
         await WriteDatabaseEvidenceAsync(fixture, run, owner, account, term, paidBefore, ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task WriteDatabaseEvidenceAsync(EntitlementDeliveryFixture fixture, EntitlementBrowserRun run, Merchant owner,
         Guid account, Guid term, string paidBefore, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var history = (string)(await fixture.SourceScalarAsync("""
             SELECT jsonb_agg(jsonb_build_object('term', term_id, 'revision', revision, 'kind', kind, 'effectiveAt', effective_at,
@@ -80,8 +89,11 @@ public sealed class CancellationWithdrawalBrowserTests(LicensingPostgreSqlFixtur
         using var accountHead = JsonDocument.Parse(head);
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "postgres-evidence.json"), JsonSerializer.Serialize(new
         {
-            changeHistory = changes.RootElement, receipts = await fixture.Trial.CountAsync("subscription_cancellation_receipts"),
-            paidFactsEqualBeforeAndAfter = true, accountHead = accountHead.RootElement, enforcementActivatedAt = (DateTimeOffset?)null,
+            changeHistory = changes.RootElement,
+            receipts = await fixture.Trial.CountAsync("subscription_cancellation_receipts"),
+            paidFactsEqualBeforeAndAfter = true,
+            accountHead = accountHead.RootElement,
+            enforcementActivatedAt = (DateTimeOffset?)null,
         }, Json), ct);
     }
 
@@ -96,6 +108,8 @@ internal sealed class CancellationWithdrawalBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("CANCELLATION_WITHDRAWAL_RUN_BROWSER") != "1")
+        {
             Skip = "Set CANCELLATION_WITHDRAWAL_RUN_BROWSER=1 after building both applications.";
+        }
     }
 }

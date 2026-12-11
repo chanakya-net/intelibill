@@ -19,9 +19,19 @@ public sealed partial class SupplierBillRecordingTests
         var barcode = $"B-{Guid.NewGuid():N}";
         var intake = await JsonAsync(await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = "Unregistered goods", barcode, hsnCode = "1006", uom = "PCS", batchNumber = "UNREG",
-            quantity = 1, totalPurchaseCost = 118m, mrp = 200m, salesPrice = 150m,
-            taxRatePercent = 18m, taxIncluded = true, purchaseTaxIncluded = true, supplierId = supplier,
+            itemName = "Unregistered goods",
+            barcode,
+            hsnCode = "1006",
+            uom = "PCS",
+            batchNumber = "UNREG",
+            quantity = 1,
+            totalPurchaseCost = 118m,
+            mrp = 200m,
+            salesPrice = 150m,
+            taxRatePercent = 18m,
+            taxIncluded = true,
+            purchaseTaxIncluded = true,
+            supplierId = supplier,
         }));
         var batchId = intake.GetProperty("inventoryBatchId").GetGuid();
         var lots = await JsonAsync(await client.GetAsync($"/api/supplier-bills/unbilled-lots?supplierId={supplier}"));
@@ -147,9 +157,17 @@ public sealed partial class SupplierBillRecordingTests
     {
         var result = await JsonAsync(await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = $"Tax inclusive goods {Guid.NewGuid():N}", barcode = $"T-{Guid.NewGuid():N}", batchNumber = "GST-PURCHASE",
-            hsnCode = "1006", uom = "pcs", quantity = 1, totalPurchaseCost = 118m, purchaseTaxIncluded = true,
-            mrp = 150m, salesPrice = 140m, supplierId = supplier,
+            itemName = $"Tax inclusive goods {Guid.NewGuid():N}",
+            barcode = $"T-{Guid.NewGuid():N}",
+            batchNumber = "GST-PURCHASE",
+            hsnCode = "1006",
+            uom = "pcs",
+            quantity = 1,
+            totalPurchaseCost = 118m,
+            purchaseTaxIncluded = true,
+            mrp = 150m,
+            salesPrice = 140m,
+            supplierId = supplier,
         }));
         var batch = result.GetProperty("inventoryBatchId").GetGuid();
         var choices = await JsonAsync(await client.GetAsync($"/api/supplier-bills/unbilled-lots?supplierId={supplier}"));

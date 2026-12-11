@@ -14,7 +14,9 @@ internal sealed class BarcodeLabelRepository(ApplicationDbContext context) : IBa
         CancellationToken cancellationToken)
     {
         if (items.Count == 0)
+        {
             return [];
+        }
 
         var shopName = await _context.Shops
             .AsNoTracking()
@@ -23,7 +25,9 @@ internal sealed class BarcodeLabelRepository(ApplicationDbContext context) : IBa
             .SingleOrDefaultAsync(cancellationToken);
 
         if (string.IsNullOrWhiteSpace(shopName))
+        {
             return [];
+        }
 
         var rows = new List<BarcodeLabelPrintRow>(items.Count);
 
@@ -35,29 +39,7 @@ internal sealed class BarcodeLabelRepository(ApplicationDbContext context) : IBa
 
         if (itemIds.Length > 0)
         {
-            var itemOnlyRows = await _context.Items
-                .AsNoTracking()
-                .Where(item => item.ShopId == activeShopId && itemIds.Contains(item.Id))
-                .Select(item => new BarcodeLabelPrintRow(
-                    item.Id,
-                    null,
-                    item.Name,
-                    item.Barcode,
-                    shopName,
-                    _context.InventoryBatches
-                        .Where(batch => batch.ShopId == activeShopId && batch.ItemId == item.Id && !batch.IsVoided)
-                        .OrderByDescending(batch => batch.CreatedAt)
-                        .ThenByDescending(batch => batch.Id)
-                        .Select(batch => (decimal?)batch.Mrp)
-                        .FirstOrDefault(),
-                    _context.InventoryBatches
-                        .Where(batch => batch.ShopId == activeShopId && batch.ItemId == item.Id && !batch.IsVoided)
-                        .OrderByDescending(batch => batch.CreatedAt)
-                        .ThenByDescending(batch => batch.Id)
-                        .Select(batch => (decimal?)batch.SalesPrice)
-                        .FirstOrDefault()))
-                .ToListAsync(cancellationToken);
-
+            var itemOnlyRows = await LoadItemLabelsAsync(activeShopId, itemIds, shopName, cancellationToken);
             rows.AddRange(itemOnlyRows);
         }
 
@@ -96,5 +78,35 @@ internal sealed class BarcodeLabelRepository(ApplicationDbContext context) : IBa
         }
 
         return rows;
+    }
+
+    private Task<List<BarcodeLabelPrintRow>> LoadItemLabelsAsync(
+        Guid activeShopId,
+        Guid[] itemIds,
+        string shopName,
+        CancellationToken cancellationToken)
+    {
+        return _context.Items
+            .AsNoTracking()
+            .Where(item => item.ShopId == activeShopId && itemIds.Contains(item.Id))
+            .Select(item => new BarcodeLabelPrintRow(
+                item.Id,
+                null,
+                item.Name,
+                item.Barcode,
+                shopName,
+                _context.InventoryBatches
+                    .Where(batch => batch.ShopId == activeShopId && batch.ItemId == item.Id && !batch.IsVoided)
+                    .OrderByDescending(batch => batch.CreatedAt)
+                    .ThenByDescending(batch => batch.Id)
+                    .Select(batch => (decimal?)batch.Mrp)
+                    .FirstOrDefault(),
+                _context.InventoryBatches
+                    .Where(batch => batch.ShopId == activeShopId && batch.ItemId == item.Id && !batch.IsVoided)
+                    .OrderByDescending(batch => batch.CreatedAt)
+                    .ThenByDescending(batch => batch.Id)
+                    .Select(batch => (decimal?)batch.SalesPrice)
+                    .FirstOrDefault()))
+            .ToListAsync(cancellationToken);
     }
 }

@@ -52,7 +52,10 @@ public sealed partial class RefundRequestTests
         }
         finally
         {
-            foreach (var r in responses) r.Dispose();
+            foreach (var r in responses)
+            {
+                r.Dispose();
+            }
         }
     }
 

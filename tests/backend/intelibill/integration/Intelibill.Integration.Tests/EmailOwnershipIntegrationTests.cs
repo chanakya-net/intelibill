@@ -14,7 +14,11 @@ namespace Intelibill.Integration.Tests;
 [Collection("Integration Tests")]
 public sealed class EmailOwnershipIntegrationTests(PostgreSqlTestFixture fixture) : IAsyncLifetime, IDisposable
 {
-    private readonly ApiWebApplicationFactory _factory = new(fixture, services => { services.RemoveAll<IEmailService>(); services.AddSingleton<IEmailService, NoOpEmailService>(); }, enableIdentityMail: false);
+    private readonly ApiWebApplicationFactory _factory = new(fixture, services =>
+    {
+        services.RemoveAll<IEmailService>();
+        services.AddSingleton<IEmailService, NoOpEmailService>();
+    }, enableIdentityMail: false);
     public ValueTask InitializeAsync() => _factory.InitializeAsync();
     public ValueTask DisposeAsync() => _factory.DisposeAsync();
     public void Dispose() { _factory.Dispose(); GC.SuppressFinalize(this); }
@@ -38,11 +42,15 @@ public sealed class EmailOwnershipIntegrationTests(PostgreSqlTestFixture fixture
     [Fact]
     public async Task ResetDisabled_KnownAndUnknownAddresses_ReturnUniformUnavailable()
     {
-        using var client = Client(); const string known = "known@test.com";
+        using var client = Client();
+        const string known = "known@test.com";
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var user = User.CreateWithEmail(known, "hash", "Known", "Owner"); user.VerifyEmail(known); db.Add(user); await db.SaveChangesAsync();
+            var user = User.CreateWithEmail(known, "hash", "Known", "Owner");
+            user.VerifyEmail(known);
+            db.Add(user);
+            await db.SaveChangesAsync();
         }
         foreach (var email in new[] { known, "unknown@test.com" })
         {

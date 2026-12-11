@@ -54,9 +54,16 @@ public class PaymentReceiptTests
     public void Reversal_CarriesWholeAmountAndRequiresReason()
     {
         var receipt = Receipt(amount: 250m);
-        Assert.Equal("Payment.ReversalReasonInvalid", PaymentReversal.Create(receipt, " x ", Guid.NewGuid(), new DateOnly(2026, 11, 6), Guid.NewGuid()).FirstError.Code);
+        Assert.Equal(
+            "Payment.ReversalReasonInvalid",
+            PaymentReversal.Create(receipt, " x ", Guid.NewGuid(), new DateOnly(2026, 11, 6), Guid.NewGuid()).FirstError.Code);
 
-        var reversal = PaymentReversal.Create(receipt, "  Bounced cheque ", Guid.NewGuid(), new DateOnly(2026, 11, 6), Guid.NewGuid()).Value;
+        var reversal = PaymentReversal.Create(
+            receipt,
+            "  Bounced cheque ",
+            Guid.NewGuid(),
+            new DateOnly(2026, 11, 6),
+            Guid.NewGuid()).Value;
         Assert.Equal(250m, reversal.Amount);
         Assert.Equal("Bounced cheque", reversal.Reason);
     }
@@ -66,6 +73,14 @@ public class PaymentReceiptTests
     {
         Assert.Equal(75m, CustomerLedgerEntryType.PaymentReversal.ToBalanceDelta(75m));
         Assert.Equal("CustomerLedgerEntry.SaleIdNotAllowed",
-            CustomerLedgerEntry.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), CustomerLedgerEntryType.PaymentReversal, 1m, new DateOnly(2026, 11, 6), null, Guid.NewGuid()).FirstError.Code);
+            CustomerLedgerEntry.Create(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                CustomerLedgerEntryType.PaymentReversal,
+                1m,
+                new DateOnly(2026, 11, 6),
+                null,
+                Guid.NewGuid()).FirstError.Code);
     }
 }

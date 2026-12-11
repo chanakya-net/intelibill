@@ -18,17 +18,27 @@ internal sealed partial class MerchantClosureConsentStore
         Func<ClosureAccess, Task<ErrorOr<T>>> action, CancellationToken ct)
     {
         if (!input.IsValid())
-            return Error.Validation("Closure.AcknowledgementRequired", "Review the outstanding work and consider disconnected device queues.");
+        {
+            return Error.Validation(
+                "Closure.AcknowledgementRequired",
+                "Review the outstanding work and consider disconnected device queues.");
+        }
+
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var entered = await EnterAsync(caller, shop, ct);
             if (entered.IsError)
+            {
                 return entered.Errors;
+            }
 
             var result = await action(entered.Value);
             if (!result.IsError)
+            {
                 await transaction.CommitAsync(ct);
+            }
+
             return result;
         }
         catch (Exception error) when (error is NpgsqlException or TimeoutException)
@@ -55,18 +65,25 @@ internal sealed partial class MerchantClosureConsentStore
         var currentBinding = target.ShopId == binding.ShopId && target.AffiliationRequestId == binding.AffiliationRequestId &&
             target.ClosureVersion == input.ExpectedVersion && owner.Version == input.OwnerVersion;
         if (prior is not null)
+        {
             return MatchesRequest(prior, access, input, proposalId, isAccountClosure) &&
                 prior.ScopeDigest == scopeDigest
                 ? new RecordedClosureConsent(prior.Id, request) : MerchantBillingErrors.PayloadMismatch;
+        }
+
         if (!currentBinding)
+        {
             return Stale;
+        }
 
         var review = await ReadReviewAsync(access, ct);
         if (review.ClosureVersion != input.ExpectedVersion || review.WorkDigest != input.WorkDigest)
+        {
             return Stale;
+        }
 
         var consentId = Guid.NewGuid();
-        await InsertConsentAsync(consentId, review, owner, proposalId, isAccountClosure, input.OperationKey, scopeDigest, ct);
+        await InsertConsentAsync(consentId, review, owner, (proposalId, isAccountClosure), (input.OperationKey, scopeDigest), ct);
         return new RecordedClosureConsent(consentId, request);
     }
 
@@ -82,27 +99,45 @@ internal sealed partial class MerchantClosureConsentStore
         WithConsentAccessAsync<OwnerClosureNoticeV1?>(caller, shop, input, async access =>
         {
             var row = await ConsentRows(shop).SingleOrDefaultAsync(row => row.OperationKey == input.OperationKey, ct);
-            if (row is null) return (OwnerClosureNoticeV1?)null;
+            if (row is null)
+            {
+                return (OwnerClosureNoticeV1?)null;
+            }
+
             if (!MatchesRequest(row, access, input, proposal, true))
+            {
                 return MerchantBillingErrors.PayloadMismatch;
+            }
+
             return new OwnerClosureNoticeV1(row.AccountId, row.AffiliationId, proposal, row.ScopeDigest, row.OperationKey,
                 row.OwnerVersion != access.Owner.Version || row.MembershipId != access.Owner.MembershipId, row.Id);
         }, ct);
 
-    // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
-    private Task<int> InsertConsentAsync(Guid consentId, ShopClosureReviewV1 review, ShopAffiliationConsentStore.LiveOwner owner,
-        Guid proposal, bool isAccountClosure, Guid operation, string digest, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
-        INSERT INTO public.shop_closure_consents
-            (id, shop_id, account_id, affiliation_id, proposal_id, is_account_closure, operation_key, actor_id, membership_id,
-             owner_version, closure_version, scope_digest, work_digest, evidence, recorded_at)
-        VALUES ({consentId}, {review.ShopId}, {review.AccountId}, {review.AffiliationRequestId}, {proposal},
-            {isAccountClosure}, {operation}, {owner.ActorId}, {owner.MembershipId}, {owner.Version}, {review.ClosureVersion},
-            {digest}, {review.WorkDigest}, {JsonSerializer.Serialize(review, Json)}::jsonb, clock_timestamp())
-        """, ct);
+    private Task<int> InsertConsentAsync(
+        Guid consentId,
+        ShopClosureReviewV1 review,
+        ShopAffiliationConsentStore.LiveOwner owner,
+        (Guid Proposal, bool IsAccountClosure) target,
+        (Guid Operation, string Digest) evidence,
+        CancellationToken ct)
+    {
+        var (proposal, isAccountClosure) = target;
+        var (operation, digest) = evidence;
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
+        return db.Database.ExecuteSqlAsync($"""
+            INSERT INTO public.shop_closure_consents
+                (id, shop_id, account_id, affiliation_id, proposal_id, is_account_closure, operation_key, actor_id, membership_id,
+                 owner_version, closure_version, scope_digest, work_digest, evidence, recorded_at)
+            VALUES ({consentId}, {review.ShopId}, {review.AccountId}, {review.AffiliationRequestId}, {proposal},
+                {isAccountClosure}, {operation}, {owner.ActorId}, {owner.MembershipId}, {owner.Version}, {review.ClosureVersion},
+                {digest}, {review.WorkDigest}, {JsonSerializer.Serialize(review, Json)}::jsonb, clock_timestamp())
+            """, ct);
+    }
 
     // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
     private IQueryable<ConsentRow> ConsentRows(Guid shop) => db.Database.SqlQuery<ConsentRow>($"""
-        SELECT id, account_id, proposal_id, affiliation_id, operation_key, actor_id, membership_id, owner_version, closure_version, is_account_closure,
+        SELECT id, account_id, proposal_id, affiliation_id, operation_key, actor_id, membership_id, owner_version, closure_version,
+            is_account_closure,
             scope_digest, work_digest, evidence->>'shopName' AS shop_name, recorded_at FROM public.shop_closure_consents
         WHERE shop_id = {shop}
         """);
@@ -111,7 +146,14 @@ internal sealed partial class MerchantClosureConsentStore
 
     internal sealed record RecordedClosureConsent(Guid Id, ShopClosureRequestV1 Request);
 
-    private sealed record ConsentRow(Guid Id, Guid AccountId, Guid ProposalId, Guid AffiliationId, Guid OperationKey, Guid ActorId, Guid MembershipId,
+    private sealed record ConsentRow(
+        Guid Id,
+        Guid AccountId,
+        Guid ProposalId,
+        Guid AffiliationId,
+        Guid OperationKey,
+        Guid ActorId,
+        Guid MembershipId,
         long OwnerVersion, long ClosureVersion, bool IsAccountClosure, string ScopeDigest, string WorkDigest,
         string ShopName, DateTimeOffset RecordedAt);
 }

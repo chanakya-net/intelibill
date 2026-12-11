@@ -16,7 +16,10 @@ internal static class TestTaxProfile
     {
         var letters = new char[6];
         for (var i = 0; i < letters.Length; i++)
+        {
             letters[i] = (char)('A' + Random.Shared.Next(26));
+        }
+
         var digits = Random.Shared.Next(10_000).ToString("D4", System.Globalization.CultureInfo.InvariantCulture);
         var body = $"{stateCode}{new string(letters, 0, 5)}{digits}{letters[5]}1Z";
 

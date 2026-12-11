@@ -17,9 +17,9 @@ internal sealed class NotificationEmailDeliveryConfiguration : IEntityTypeConfig
             table.HasCheckConstraint(
                     "ck_email_source",
                     """
-                                (job_id IS NOT NULL AND proof_contact_id IS NULL AND protected_proof IS NULL)
-                                OR (job_id IS NULL AND proof_contact_id IS NOT NULL AND protected_proof IS NOT NULL AND affiliation_request_id IS NULL)
-                                """);
+                    (job_id IS NOT NULL AND proof_contact_id IS NULL AND protected_proof IS NULL)
+                    OR (job_id IS NULL AND proof_contact_id IS NOT NULL AND protected_proof IS NOT NULL AND affiliation_request_id IS NULL)
+                    """);
             table.HasCheckConstraint(
                     "ck_email_state",
                     """
@@ -36,8 +36,12 @@ internal sealed class NotificationEmailDeliveryConfiguration : IEntityTypeConfig
         builder
             .Property(row => row.Id)
             .ValueGeneratedNever();
-        builder.HasOne<NotificationJob>().WithMany().HasForeignKey(row => new { row.AccountId, row.JobId }).HasPrincipalKey(row => new { row.AccountId, row.Id }).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<BillingNoticeContact>().WithMany().HasForeignKey(row => new { row.AccountId, row.ProofContactId }).HasPrincipalKey(row => new { row.AccountId, row.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<NotificationJob>().WithMany().HasForeignKey(
+            row => new { row.AccountId, row.JobId }).HasPrincipalKey(
+                row => new { row.AccountId, row.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<BillingNoticeContact>().WithMany().HasForeignKey(
+            row => new { row.AccountId, row.ProofContactId }).HasPrincipalKey(
+                row => new { row.AccountId, row.Id }).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(row => row.JobId).IsUnique();
         builder.HasIndex(row => row.ProofContactId).IsUnique();
         builder.HasIndex(row => row.NextAttemptAt).HasFilter("state IN ('Pending','RetryPending')");

@@ -11,7 +11,9 @@ internal sealed class BatchPriceRevisionConfiguration : IEntityTypeConfiguration
         builder.ToTable("batch_price_revisions", tableBuilder =>
         {
             tableBuilder.HasCheckConstraint("ck_batch_price_revisions_sales_lte_mrp", "new_sales_price <= new_mrp");
-            tableBuilder.HasCheckConstraint("ck_batch_price_revisions_tax_rate_range", "new_tax_rate_percent >= 0 AND new_tax_rate_percent <= 100");
+            tableBuilder.HasCheckConstraint(
+                "ck_batch_price_revisions_tax_rate_range",
+                "new_tax_rate_percent >= 0 AND new_tax_rate_percent <= 100");
         });
 
         builder.HasKey(r => r.Id);

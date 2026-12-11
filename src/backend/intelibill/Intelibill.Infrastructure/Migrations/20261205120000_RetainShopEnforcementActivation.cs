@@ -8,6 +8,7 @@ namespace Intelibill.Infrastructure.Migrations;
 [Migration("20261205120000_RetainShopEnforcementActivation")]
 public sealed class RetainShopEnforcementActivation : Migration
 {
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         CREATE OR REPLACE FUNCTION public.retain_shop_enforcement_activation() RETURNS trigger
             LANGUAGE plpgsql
@@ -50,10 +51,13 @@ public sealed class RetainShopEnforcementActivation : Migration
 
         REVOKE ALL ON FUNCTION public.pending_shop_enforcement_activations() FROM PUBLIC;
         """);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         DROP FUNCTION IF EXISTS public.pending_shop_enforcement_activations();
         DROP TRIGGER IF EXISTS retain_shop_enforcement_activation ON public.shop_license_states;
         DROP FUNCTION IF EXISTS public.retain_shop_enforcement_activation();
         """);
+#pragma warning restore CA1062
 }

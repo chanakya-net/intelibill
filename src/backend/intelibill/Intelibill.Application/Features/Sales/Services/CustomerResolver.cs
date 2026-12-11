@@ -20,7 +20,9 @@ internal sealed class CustomerResolver(
     {
         var shouldResolve = customerId.HasValue || hasDueAmount || paymentMethod == PaymentMethod.Credit;
         if (!shouldResolve)
+        {
             return (Customer?)null;
+        }
 
         Customer? resolvedCustomer = null;
         var normalizedPhone = string.IsNullOrWhiteSpace(customerPhone) ? null : customerPhone.Trim();
@@ -29,7 +31,9 @@ internal sealed class CustomerResolver(
         {
             resolvedCustomer = await customerRepository.GetByShopAndIdAsync(shopId, customerId.Value, cancellationToken);
             if (resolvedCustomer is null)
+            {
                 return Errors.Sale.CreditCustomerNotFound;
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(normalizedPhone))
@@ -46,7 +50,9 @@ internal sealed class CustomerResolver(
         }
 
         if ((hasDueAmount || paymentMethod == PaymentMethod.Credit) && resolvedCustomer is null)
+        {
             return Errors.Sale.CreditCustomerNotFound;
+        }
 
         return resolvedCustomer;
     }

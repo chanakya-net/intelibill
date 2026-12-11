@@ -39,7 +39,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         using var client = CreateClient(host);
         var actor = await OpenShopAsync(client, verified, verified.AddDays(30));
         if (boundary == "refresh")
+        {
             await PinAuthEndAsync(actor.Session, bound.AddDays(10), bound);
+        }
 
         _clock.Now = reservedAt;
         var stillAuthorized = boundary == "none";
@@ -48,7 +50,10 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
 
         Assert.Equal(expectedCode, Code(capture));
         if (boundary == "lease")
+        {
             Assert.Equal(OfflineLicencePermitPolicy.LeaseExpiry, capture.FirstError.Metadata?["limitingReason"]);
+        }
+
         Assert.Equal(afterWait, _clock.Now);
         Assert.Equal(new Evidence(0, 0, 0), await EvidenceAsync(actor.Shop));
 
@@ -99,7 +104,10 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
 
         Assert.Equal(expectedCode, Code(refused));
         if (boundary == "lease")
+        {
             Assert.Equal(OfflineLicencePermitPolicy.LeaseExpiry, refused.FirstError.Metadata?["limitingReason"]);
+        }
+
         Assert.Equal(afterWait, _clock.Now);
         Assert.Equal(before, await EvidenceAsync(actor.Shop));
     }
@@ -120,7 +128,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         public async Task<OfflinePermitSignature?> SignAsync(string type, byte[] payload, CancellationToken ct)
         {
             if (!unavailable())
+            {
                 return await inner.SignAsync(type, payload, ct);
+            }
 
             ct.ThrowIfCancellationRequested();
             whileSigning();

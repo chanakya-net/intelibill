@@ -7,7 +7,7 @@ using Intelibill.Infrastructure.Services.Exports;
 
 namespace Intelibill.Api.Unit.Tests.Infrastructure.Exports;
 
-public sealed class SalesExcelExportRendererTests
+public sealed partial class SalesExcelExportRendererTests
 {
     [Fact]
     public async Task RenderAsync_WithSummaryData_CreatesSalesSummaryWorkbook()
@@ -24,8 +24,46 @@ public sealed class SalesExcelExportRendererTests
 
         var summaryRows = new List<SalesExportSummaryRowDto>
         {
-            new("INV-001", new DateTimeOffset(2026, 5, 1, 10, 0, 0, TimeSpan.Zero), new DateOnly(2026, 5, 1), "Alice", "Cash", 1200m, 40m, 900m, 0m, 120m, 21.6m, 1161.6m, null, 0m, 0m, 0m, 1161.6m, false, 2),
-            new("INV-002", new DateTimeOffset(2026, 5, 2, 11, 0, 0, TimeSpan.Zero), new DateOnly(2026, 5, 2), "Bob", "UPI", 400m, 20m, 700m, 0m, 300m, 54m, 754m, "R-001", 200m, 50m, 9m, 554m, true, 2)
+            new(
+                "INV-001",
+                new DateTimeOffset(2026, 5, 1, 10, 0, 0, TimeSpan.Zero),
+                new DateOnly(2026, 5, 1),
+                "Alice",
+                "Cash",
+                1200m,
+                40m,
+                900m,
+                0m,
+                120m,
+                21.6m,
+                1161.6m,
+                null,
+                0m,
+                0m,
+                0m,
+                1161.6m,
+                false,
+                2),
+            new(
+                "INV-002",
+                new DateTimeOffset(2026, 5, 2, 11, 0, 0, TimeSpan.Zero),
+                new DateOnly(2026, 5, 2),
+                "Bob",
+                "UPI",
+                400m,
+                20m,
+                700m,
+                0m,
+                300m,
+                54m,
+                754m,
+                "R-001",
+                200m,
+                50m,
+                9m,
+                554m,
+                true,
+                2)
         };
 
         var taxBreakup = new List<SalesExportTaxBreakupDto>
@@ -48,6 +86,11 @@ public sealed class SalesExcelExportRendererTests
         Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", result.ContentType);
         Assert.NotEmpty(result.Content);
 
+        AssertSummaryWorkbook(metadata, result);
+    }
+
+    private static void AssertSummaryWorkbook(SalesExportMetadataDto metadata, SalesExportResult result)
+    {
         using var stream = new MemoryStream(result.Content);
         using var workbook = new XLWorkbook(stream);
 
@@ -172,11 +215,69 @@ public sealed class SalesExcelExportRendererTests
 
         var lineItemRows = new List<SalesExportLineItemRowDto>
         {
-            new("INV-001", new DateTimeOffset(2026, 5, 1, 10, 0, 0, TimeSpan.Zero), new DateOnly(2026, 5, 1), "Alice", "Tomato", 10m, 50m, 3m, 2m, 5m, 500m, 25m, 520m, false, 0m, null, null),
-            new("INV-001", new DateTimeOffset(2026, 5, 1, 10, 0, 0, TimeSpan.Zero), new DateOnly(2026, 5, 1), "Alice", "Potato", 20m, 30m, 0m, 0m, 5m, 600m, 30m, 630m, false, 5m, "Partial", "RET-001"),
-            new("INV-002", new DateTimeOffset(2026, 5, 2, 11, 0, 0, TimeSpan.Zero), new DateOnly(2026, 5, 2), "Bob", "Onion", 15m, 40m, 6m, 4m, 18m, 450m, 81m, 541m, true, 0m, null, null)
+            new(
+                "INV-001",
+                new DateTimeOffset(2026, 5, 1, 10, 0, 0, TimeSpan.Zero),
+                new DateOnly(2026, 5, 1),
+                "Alice",
+                "Tomato",
+                10m,
+                50m,
+                3m,
+                2m,
+                5m,
+                500m,
+                25m,
+                520m,
+                false,
+                0m,
+                null,
+                null),
+            new(
+                "INV-001",
+                new DateTimeOffset(2026, 5, 1, 10, 0, 0, TimeSpan.Zero),
+                new DateOnly(2026, 5, 1),
+                "Alice",
+                "Potato",
+                20m,
+                30m,
+                0m,
+                0m,
+                5m,
+                600m,
+                30m,
+                630m,
+                false,
+                5m,
+                "Partial",
+                "RET-001"),
+            new(
+                "INV-002",
+                new DateTimeOffset(2026, 5, 2, 11, 0, 0, TimeSpan.Zero),
+                new DateOnly(2026, 5, 2),
+                "Bob",
+                "Onion",
+                15m,
+                40m,
+                6m,
+                4m,
+                18m,
+                450m,
+                81m,
+                541m,
+                true,
+                0m,
+                null,
+                null)
         };
 
+        await VerifyLineItemWorkbookAsync(metadata, lineItemRows);
+    }
+
+    private static async Task VerifyLineItemWorkbookAsync(
+        SalesExportMetadataDto metadata,
+        List<SalesExportLineItemRowDto> lineItemRows)
+    {
         var taxBreakup = new List<SalesExportTaxBreakupDto>
         {
             new(5m, 1100m, 55m, 0m, 0m),
@@ -289,7 +390,26 @@ public sealed class SalesExcelExportRendererTests
     {
         var summaryRows = new List<SalesExportSummaryRowDto>
         {
-            new("INV-002", new DateTimeOffset(2026, 5, 3, 10, 0, 0, TimeSpan.Zero), new DateOnly(2026, 5, 3), "Bob", "Cash", 118m, 0m, 118m, 0m, 100m, 18m, 118m, "RET-2", 118m, 100m, 18m, 0m, true, 1)
+            new(
+                "INV-002",
+                new DateTimeOffset(2026, 5, 3, 10, 0, 0, TimeSpan.Zero),
+                new DateOnly(2026, 5, 3),
+                "Bob",
+                "Cash",
+                118m,
+                0m,
+                118m,
+                0m,
+                100m,
+                18m,
+                118m,
+                "RET-2",
+                118m,
+                100m,
+                18m,
+                0m,
+                true,
+                1)
         };
         var inPeriod = Adjustment("RET-2", "INV-002", 118m, 100m, 18m,
             new ReturnAdjustmentSettlement(ReturnSettlementKind.ExternalRefund, 118m, null, null, null));
@@ -349,81 +469,5 @@ public sealed class SalesExcelExportRendererTests
         var totalsRow = FindRow(sheet, "TOTALS");
         Assert.Equal(50m, sheet.Cell(totalsRow, FindColumn(sheet, headerRow, "Return Amount")).GetValue<decimal>());
         Assert.Equal(-50m, sheet.Cell(totalsRow, FindColumn(sheet, headerRow, "Net Sales Amount")).GetValue<decimal>());
-    }
-
-    private static async Task<IXLWorksheet> RenderAdjustmentsAsync(IReadOnlyList<ReturnAdjustmentEntry> adjustments)
-    {
-        var dataset = new SalesExportDatasetDto(Metadata(SalesExportLevel.LineItems), [], [], [], adjustments);
-        var result = await new SalesExcelExportRenderer().RenderAsync(dataset, CancellationToken.None);
-        var workbook = new XLWorkbook(new MemoryStream(result.Content));
-        Assert.True(workbook.TryGetWorksheet("Sales Line Items", out _));
-        return workbook.Worksheet("Return Adjustments");
-    }
-
-    private static SalesExportMetadataDto Metadata(string level) =>
-        new(
-            "Green Mart",
-            "12 Market Lane, Mumbai",
-            "27ABCDE1234F1Z5",
-            "Ravi Kumar",
-            DateTimeOffset.UtcNow,
-            new DateOnly(2026, 5, 1),
-            new DateOnly(2026, 5, 31),
-            level);
-
-    private static ReturnAdjustmentEntry Adjustment(
-        string returnNumber,
-        string invoiceNumber,
-        decimal financial,
-        decimal taxable,
-        decimal tax,
-        params ReturnAdjustmentSettlement[] settlements) =>
-        new(
-            ReturnAdjustmentEntryKind.Return,
-            new DateTimeOffset(2026, 5, 4, 12, 0, 0, TimeSpan.Zero),
-            new DateOnly(2026, 5, 4),
-            Guid.NewGuid(),
-            returnNumber,
-            new DateTimeOffset(2026, 5, 4, 12, 0, 0, TimeSpan.Zero),
-            new DateOnly(2026, 5, 4),
-            Guid.NewGuid(),
-            invoiceNumber,
-            new DateTimeOffset(2026, 5, 1, 10, 0, 0, TimeSpan.Zero),
-            new DateOnly(2026, 5, 1),
-            "Alice",
-            "proportional-line-tax/1",
-            OriginalReturnedGross: financial < 0m ? -118m : 118m,
-            financial,
-            taxable,
-            tax,
-            0m,
-            tax == 0m ? [] : [new ReturnAdjustmentTaxComponent(18m, taxable, tax)],
-            settlements,
-            [],
-            null);
-
-    private static int FindRow(IXLWorksheet sheet, string label)
-    {
-        return sheet.RowsUsed().Select(r => r.RowNumber())
-            .First(row => sheet.Cell(row, 1).GetString() == label);
-    }
-
-    private static int FindColumn(IXLWorksheet sheet, int row, string header)
-    {
-        for (var col = 1; col <= sheet.ColumnCount(); col++)
-        {
-            if (sheet.Cell(row, col).GetString() == header)
-            {
-                return col;
-            }
-        }
-
-        return 0;
-    }
-
-    private static void AssertMetadataValue(IXLWorksheet sheet, string label, string value)
-    {
-        var row = FindRow(sheet, label);
-        Assert.Equal(value, sheet.Cell(row, 2).GetString());
     }
 }

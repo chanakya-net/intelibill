@@ -11,7 +11,9 @@ internal sealed class BillingAccountFence(NpgsqlConnectionStringBuilder owner, N
 {
     internal static async Task<BillingAccountFence> HoldAsync(AccessStatusFixture.Hosts hosts, Guid account)
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var connection = new NpgsqlConnection(hosts.LicensingOwner.ConnectionString);
+#pragma warning restore CA2000
         await connection.OpenAsync();
         var transaction = await connection.BeginTransactionAsync();
         await using var take = new NpgsqlCommand("""
@@ -31,7 +33,11 @@ internal sealed class BillingAccountFence(NpgsqlConnectionStringBuilder owner, N
         {
             blocked = (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(owner,
                 $"SELECT count(*) FROM pg_stat_activity WHERE {pid} = ANY(pg_blocking_pids(pid))"))!;
-            if (blocked >= expected) return blocked;
+            if (blocked >= expected)
+            {
+                return blocked;
+            }
+
             await Task.Delay(20);
         }
         return blocked;

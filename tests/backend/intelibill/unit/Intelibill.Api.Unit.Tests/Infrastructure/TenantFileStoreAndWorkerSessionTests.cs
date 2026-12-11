@@ -244,8 +244,10 @@ public sealed class TenantFileStoreAndWorkerSessionTests : IDisposable
         Assert.Equal(ShopB, composite.ActiveShopId);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task TempArtifactWriter_StreamsHashesUploadsAndCleansUpTempFile()
+#pragma warning restore CA1506
     {
         var storageRoot = Path.Combine(_tempRoot, "store");
         var stagingRoot = Path.Combine(_tempRoot, "staging");

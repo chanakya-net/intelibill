@@ -15,7 +15,12 @@ public interface IPaymentReviewStore
         DateTimeOffset observedAt, Guid? inboxId, CancellationToken ct);
     Task RecordManualAsync(Guid account, Guid order, ManualPaymentReceipt receipt, CancellationToken ct);
     Task<bool> HasCompetingFundsAsync(Guid account, Guid order, Guid? attempt, Guid? receipt, Guid? review, CancellationToken ct);
-    Task<ErrorOr<IReadOnlyList<UnmatchedPayment>>> ListAsync(AdminSessionCaller caller, Guid account, Guid? order, Guid? after, CancellationToken ct);
+    Task<ErrorOr<IReadOnlyList<UnmatchedPayment>>> ListAsync(
+        AdminSessionCaller caller,
+        Guid account,
+        Guid? order,
+        Guid? after,
+        CancellationToken ct);
 }
 
 internal static class UnmatchedPaymentClassification

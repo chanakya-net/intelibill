@@ -13,7 +13,8 @@ internal sealed class ExpiryPolicyFence(ApplicationDbContext db) : IExpiryPolicy
 
     public async Task<ErrorOr<Success>> AcquireAsync(Guid shopId, bool exclusive, CancellationToken ct)
     {
-        var transaction = db.Database.CurrentTransaction ?? throw new InvalidOperationException("Expiry policy fence requires a caller-owned transaction.");
+        var transaction = db.Database.CurrentTransaction ?? throw new InvalidOperationException(
+            "Expiry policy fence requires a caller-owned transaction.");
         var previous = await db.ReadLockTimeoutAsync(ct);
         // A savepoint lets even a timed-out lock restore its caller's timeout without aborting the entire transaction.
         const string savepoint = "expiry_policy_fence";
@@ -34,7 +35,8 @@ internal sealed class ExpiryPolicyFence(ApplicationDbContext db) : IExpiryPolicy
             await transaction.ReleaseSavepointAsync(savepoint, ct);
             return rows.Count == 1 ? Result.Success : Errors.Expiry.HistoryUnknown;
         }
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             await transaction.RollbackToSavepointAsync(savepoint, ct);
             await transaction.ReleaseSavepointAsync(savepoint, ct);

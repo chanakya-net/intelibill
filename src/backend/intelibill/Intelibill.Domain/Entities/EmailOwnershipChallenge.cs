@@ -13,6 +13,13 @@ public sealed class EmailOwnershipChallenge : BaseEntity
     private EmailOwnershipChallenge() { }
     public static EmailOwnershipChallenge Create(string purpose, string destination, string hash,
         DateTimeOffset expiresAt, Guid? userId = null, long version = 0) => new()
-        { Purpose = purpose, Destination = destination, TokenHash = hash, ExpiresAt = expiresAt, UserId = userId, SecurityVersion = version };
+        {
+            Purpose = purpose,
+            Destination = destination,
+            TokenHash = hash,
+            ExpiresAt = expiresAt,
+            UserId = userId,
+            SecurityVersion = version
+        };
     public void Consume(DateTimeOffset now) => ConsumedAt = now;
 }

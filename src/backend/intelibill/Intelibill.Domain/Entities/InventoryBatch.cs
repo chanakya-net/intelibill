@@ -38,6 +38,7 @@ public sealed class InventoryBatch : BaseEntity
 
     private InventoryBatch() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<InventoryBatch> Create(
         Guid shopId,
         Guid itemId,
@@ -53,6 +54,7 @@ public sealed class InventoryBatch : BaseEntity
         Guid? supplierId,
         Guid createdBy,
         bool purchaseTaxIncluded = false)
+#pragma warning restore IB1004
     {
         var validation = ValidateBatch(batchNumber, quantity, salesPrice, mrp, taxRatePercent);
         if (validation.IsError)
@@ -100,6 +102,7 @@ public sealed class InventoryBatch : BaseEntity
             voidedQuantity));
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public ErrorOr<Success> Update(
         string batchNumber,
         decimal quantity,
@@ -113,6 +116,7 @@ public sealed class InventoryBatch : BaseEntity
         Guid? supplierId,
         Guid updatedBy,
         bool purchaseTaxIncluded = false)
+#pragma warning restore IB1004
     {
         var validation = ValidateBatch(batchNumber, quantity, salesPrice, mrp, taxRatePercent);
         if (validation.IsError)
@@ -121,7 +125,10 @@ public sealed class InventoryBatch : BaseEntity
         }
 
         if (quantity < QuarantinedQuantity)
+        {
             return Error.Conflict("Expiry.QuarantineProtected", "Physical count cannot be below quarantine.");
+        }
+
         BatchNumber = batchNumber.Trim();
         Quantity = quantity;
         CostPrice = costPrice;
@@ -144,14 +151,14 @@ public sealed class InventoryBatch : BaseEntity
     /// </summary>
     public ErrorOr<Success> ReviseRetailTerms(
         string batchNumber,
-        decimal mrp,
-        decimal salesPrice,
-        decimal taxRatePercent,
-        bool taxIncluded,
-        DateOnly? expiryDate,
-        DateOnly? manufacturingDate,
+        (decimal Mrp, decimal SalesPrice) prices,
+        (decimal TaxRatePercent, bool TaxIncluded) tax,
+        (DateOnly? ExpiryDate, DateOnly? ManufacturingDate) dates,
         Guid updatedBy)
     {
+        var (mrp, salesPrice) = prices;
+        var (taxRatePercent, taxIncluded) = tax;
+        var (expiryDate, manufacturingDate) = dates;
         if (IsVoided)
         {
             return Error.Validation("InventoryBatch.Voided", "A voided batch cannot be revised.");
@@ -213,7 +220,11 @@ public sealed class InventoryBatch : BaseEntity
 
     public ErrorOr<Success> RestoreQuarantine(decimal quantity, Guid actor)
     {
-        if (quantity <= 0 || IsVoided) return Error.Conflict("Expiry.RestorationInvalid", "A positive restoration needs a live batch.");
+        if (quantity <= 0 || IsVoided)
+        {
+            return Error.Conflict("Expiry.RestorationInvalid", "A positive restoration needs a live batch.");
+        }
+
         Quantity += quantity;
         QuarantinedQuantity += quantity;
         UpdatedBy = actor;
@@ -222,7 +233,10 @@ public sealed class InventoryBatch : BaseEntity
     public ErrorOr<Success> ReleaseQuarantine(decimal quantity, Guid actor)
     {
         if (quantity <= 0 || quantity > QuarantinedQuantity)
+        {
             return Error.Conflict("Expiry.QuarantineInsufficient", "Not enough quarantined stock.");
+        }
+
         QuarantinedQuantity -= quantity;
         UpdatedBy = actor;
         return Result.Success;
@@ -230,7 +244,11 @@ public sealed class InventoryBatch : BaseEntity
     public ErrorOr<Success> DisposeQuarantine(decimal quantity, Guid actor)
     {
         var released = ReleaseQuarantine(quantity, actor);
-        if (released.IsError) return released.Errors;
+        if (released.IsError)
+        {
+            return released.Errors;
+        }
+
         Quantity -= quantity;
         return Result.Success;
     }

@@ -26,12 +26,23 @@ public sealed class ReadDevicePermitsQueryHandler(ISubscriptionStatusStore store
         {
             var cursor = ParseCursor(after);
             if (account == Guid.Empty || shop == Guid.Empty || after is not null && cursor is null)
+            {
                 return Errors.Status.ShopNotFound;
-            if (await AuthorizeAsync(caller, token) is { } refusal) return refusal;
+            }
+
+            if (await AuthorizeAsync(caller, token) is { } refusal)
+            {
+                return refusal;
+            }
+
             await store.UseAccountAsync(account, token);
             var evaluatedAt = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
             var page = await reader.ReadAsync(account, shop, evaluatedAt, cursor, PageSize + 1, token);
-            if (page is null) return Errors.Status.ShopNotFound;
+            if (page is null)
+            {
+                return Errors.Status.ShopNotFound;
+            }
+
             var devices = page.Devices.Take(PageSize).Select(row => Project(row, evaluatedAt)).ToList();
             var next = page.Devices.Count > PageSize ? $"{devices[^1].ShopId:D}.{devices[^1].DeviceRef}" : null;
             return new AccountDevicePermits(account, evaluatedAt, QueuesUnknown, page.ObservedSince, devices, next);
@@ -48,7 +59,10 @@ public sealed class ReadDevicePermitsQueryHandler(ISubscriptionStatusStore store
     {
         if (after?.Split('.') is not [var shop, { Length: 64 } device] || !Guid.TryParseExact(shop, "D", out var id) ||
             !device.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f'))
+        {
             return null;
+        }
+
         return (id, device);
     }
 
@@ -59,7 +73,10 @@ public sealed class ReadDevicePermitsQueryHandler(ISubscriptionStatusStore store
         var now = clocks.Session.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
+        {
             return Errors.Admin.SessionEnded;
+        }
+
         return (actor.Capabilities & Readers) == 0 ? Errors.Status.DevicePermitAccessDenied : null;
     }
 }

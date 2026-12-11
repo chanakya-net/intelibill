@@ -60,16 +60,7 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
         PaidLinkRow? paidLink = null;
         if (binding.TrialTermId is null)
         {
-            paidLink = await db.ShopEffectivePaidLink(binding.AffiliationAccountId, shop, binding.RequestId, at)
-                .AsNoTracking()
-                .Select(
-                    persistedRow => new PaidLinkRow(
-                    (Guid)persistedRow.TermId!,
-                    (DateTimeOffset?)persistedRow.CoverageFrom,
-                    (DateTimeOffset?)persistedRow.CoverageEndsAt,
-                    (Guid?)persistedRow.SlotAssignmentId,
-                    (bool)persistedRow.IsReleased!))
-                .SingleOrDefaultAsync(ct);
+            paidLink = await ReadEffectivePaidLinkAsync(binding, shop, at, ct);
         }
 
         TermFactsRow? term = null;
@@ -81,60 +72,51 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
             // digest semantics.
             var termRow = await db.Database.SqlQuery<ShopTermRow>(
                     $"""
-                                SELECT t.term_id AS term_id, t.account_id AS account_id,
-                                    CASE WHEN i.capacity>1 THEN 'Grouped' ELSE t.mode END AS mode, coalesce(i.capacity,t.capacity) AS capacity,
-                                    t.starts_at AS starts_at, t.ends_at AS ends_at,
-                                    f.basis AS basis, f.billing_period AS billing_period, f.anchor_local AS anchor_local,
-                                    f.time_zone AS time_zone, f.period_ordinal AS period_ordinal, coalesce(i.members,f.member_allowance) AS member_allowance,
-                                    coalesce(i.gross,f.price_paise) AS price_paise, f.currency AS currency, coalesce(i.plan_version,f.plan_version_id) AS plan_version_id,
-                                    f.source_reference AS source_reference, f.development_fixture AS development_fixture,
-                                    f.calendar_version AS calendar_version, f.access_policy_version AS access_policy_version,
-                                    CASE WHEN c.change_id IS NOT NULL THEN jsonb_build_object(
-                                        'ChangeId', coalesce(c.withdraws_change_id, c.change_id), 'Version', c.revision, 'EffectiveAt', c.effective_at,
-                                        'PolicyVersion', c.policy_version, 'ShopHash', c.shop_hash, 'ShopCount', c.shop_count,
-                                        'WithdrawnAt', CASE WHEN c.kind = 'WithdrawCancellation' THEN c.recorded_at END)::text END AS cancellation,
-                                    EXISTS (SELECT FROM public.payment_fulfilments s WHERE s.account_id = t.account_id
-                                        AND s.predecessor_term_id = t.term_id AND s.fulfilled_at <= {at} AND NOT EXISTS (
-                                            SELECT FROM public.paid_fresh_starts pf WHERE pf.account_id = s.account_id
-                                                AND pf.order_id = s.order_id AND pf.kind = 'RestoredAccess')) AS renewed_at_end,
-                                    rd.new_paid_through AS refund_paid_through, rd.new_access_ends_at AS refund_access_ends_at, sw.plan_switch_at
-                                FROM public.subscription_coverage_terms t
-                                LEFT JOIN LATERAL (SELECT capacity,members,gross,plan_version FROM public.capacity_increases
-                                    WHERE account_id=t.account_id AND term_id=t.term_id AND state='Applied' ORDER BY target_revision DESC LIMIT 1) i ON true
-                                LEFT JOIN public.subscription_term_facts f ON f.account_id = t.account_id AND f.term_id = t.term_id
-                                LEFT JOIN public.payment_fulfilments sw ON sw.account_id=t.account_id AND sw.predecessor_term_id=t.term_id
-                                    AND sw.fulfilled_at <= {at}
-                                LEFT JOIN LATERAL public.refund_boundary(t.account_id, t.term_id) rd ON true
-                                LEFT JOIN LATERAL (SELECT * FROM public.scheduled_subscription_changes
-                                    WHERE account_id = t.account_id AND term_id = t.term_id ORDER BY revision DESC LIMIT 1) c ON true
-                                WHERE t.account_id = {targetAccount} AND t.term_id = {termId}
-                                """)
+                    SELECT t.term_id AS term_id, t.account_id AS account_id,
+                        CASE WHEN i.capacity>1 THEN 'Grouped' ELSE t.mode END AS mode, coalesce(i.capacity,t.capacity) AS capacity,
+                        t.starts_at AS starts_at, t.ends_at AS ends_at,
+                        f.basis AS basis, f.billing_period AS billing_period, f.anchor_local AS anchor_local,
+                        f.time_zone AS time_zone, f.period_ordinal AS period_ordinal,
+                            coalesce(i.members,f.member_allowance) AS member_allowance,
+                        coalesce(i.gross,f.price_paise) AS price_paise, f.currency AS currency,
+                            coalesce(i.plan_version,f.plan_version_id) AS plan_version_id,
+                        f.source_reference AS source_reference, f.development_fixture AS development_fixture,
+                        f.calendar_version AS calendar_version, f.access_policy_version AS access_policy_version,
+                        CASE WHEN c.change_id IS NOT NULL THEN jsonb_build_object(
+                            'ChangeId', coalesce(c.withdraws_change_id, c.change_id), 'Version', c.revision, 'EffectiveAt', c.effective_at,
+                            'PolicyVersion', c.policy_version, 'ShopHash', c.shop_hash, 'ShopCount', c.shop_count,
+                            'WithdrawnAt', CASE WHEN c.kind = 'WithdrawCancellation' THEN c.recorded_at END)::text END AS cancellation,
+                        EXISTS (SELECT FROM public.payment_fulfilments s WHERE s.account_id = t.account_id
+                            AND s.predecessor_term_id = t.term_id AND s.fulfilled_at <= {at} AND NOT EXISTS (
+                                SELECT FROM public.paid_fresh_starts pf WHERE pf.account_id = s.account_id
+                                    AND pf.order_id = s.order_id AND pf.kind = 'RestoredAccess')) AS renewed_at_end,
+                        rd.new_paid_through AS refund_paid_through, rd.new_access_ends_at AS refund_access_ends_at, sw.plan_switch_at
+                    FROM public.subscription_coverage_terms t
+                    LEFT JOIN LATERAL (SELECT capacity,members,gross,plan_version FROM public.capacity_increases
+                        WHERE account_id=t.account_id AND term_id=t.term_id
+                            AND state='Applied' ORDER BY target_revision DESC LIMIT 1) i ON true
+                    LEFT JOIN public.subscription_term_facts f ON f.account_id = t.account_id AND f.term_id = t.term_id
+                    LEFT JOIN public.payment_fulfilments sw ON sw.account_id=t.account_id AND sw.predecessor_term_id=t.term_id
+                        AND sw.fulfilled_at <= {at}
+                    LEFT JOIN LATERAL public.refund_boundary(t.account_id, t.term_id) rd ON true
+                    LEFT JOIN LATERAL (SELECT * FROM public.scheduled_subscription_changes
+                        WHERE account_id = t.account_id AND term_id = t.term_id ORDER BY revision DESC LIMIT 1) c ON true
+                    WHERE t.account_id = {targetAccount} AND t.term_id = {termId}
+                    """)
                 .SingleOrDefaultAsync(ct);
             term = termRow?.ToTerm(binding.Trial, binding.ExtendedEndsAt);
         }
 
         if (term is null
                 && binding.TrialTermId is null)
+        {
             term = await ReadTransferAllocationAsync(shop, binding, ct);
+        }
+
         var predecessors = term is { Basis: "Paid", PeriodOrdinal: > 0 } ? await ReadPaidPredecessorsAsync(shop, term, ct) : [];
         if (term is not null)
         {
-            var chainStart = predecessors.Count > 0 ? predecessors[^1].StartsAt : term.StartsAt;
-            var paidFrom = binding.Trial is null
-                    && paidLink?.CoverageFrom is { } joined
-                    && joined.ToUniversalTime() > chainStart ? joined.ToUniversalTime() : predecessors.Count > 0 ? chainStart : (DateTimeOffset?)null;
-            var slotAssignmentId = binding.Trial is null ? paidLink?.SlotAssignmentId : null;
-            var handoffEndsAt = binding.Trial is null
-                    && paidLink is { IsReleased: true, CoverageEndsAt: { } end } ? end.ToUniversalTime() : (DateTimeOffset?)null;
-            if (paidFrom is not null
-                    || slotAssignmentId is not null
-                    || handoffEndsAt is not null)
-                term = term with
-                {
-                    PaidFrom = paidFrom,
-                    SlotAssignmentId = slotAssignmentId,
-                    HandoffEndsAt = handoffEndsAt
-                };
+            term = ApplyCoverageBoundaries(term, binding, paidLink, predecessors);
         }
 
         return new ShopCoverage(
@@ -143,6 +125,53 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
                 await ReadGrantsAsync(shop, binding.AffiliationAccountId, ct),
                 predecessors,
                 binding.ConvertedPaidStartsAt?.ToUniversalTime());
+    }
+
+    private Task<PaidLinkRow?> ReadEffectivePaidLinkAsync(
+        ShopBindingRow binding,
+        Guid shop,
+        DateTimeOffset at,
+        CancellationToken ct)
+    {
+        return db.ShopEffectivePaidLink(binding.AffiliationAccountId, shop, binding.RequestId, at)
+            .AsNoTracking()
+            .Select(
+                persistedRow => new PaidLinkRow(
+                (Guid)persistedRow.TermId!,
+                (DateTimeOffset?)persistedRow.CoverageFrom,
+                (DateTimeOffset?)persistedRow.CoverageEndsAt,
+                (Guid?)persistedRow.SlotAssignmentId,
+                (bool)persistedRow.IsReleased!))
+            .SingleOrDefaultAsync(ct);
+    }
+
+    private static TermFactsRow ApplyCoverageBoundaries(
+        TermFactsRow term,
+        ShopBindingRow binding,
+        PaidLinkRow? paidLink,
+        List<TermFactsRow> predecessors)
+    {
+        var chainStart = predecessors.Count > 0 ? predecessors[^1].StartsAt : term.StartsAt;
+        var paidFrom = binding.Trial is null
+                && paidLink?.CoverageFrom is { } joined
+                && joined.ToUniversalTime() > chainStart ? joined.ToUniversalTime() : predecessors
+                    .Count > 0 ? chainStart : (DateTimeOffset?)null;
+        var slotAssignmentId = binding.Trial is null ? paidLink?.SlotAssignmentId : null;
+        var handoffEndsAt = binding.Trial is null
+                && paidLink is { IsReleased: true, CoverageEndsAt: { } end } ? end.ToUniversalTime() : (DateTimeOffset?)null;
+        if (paidFrom is not null
+                || slotAssignmentId is not null
+                || handoffEndsAt is not null)
+        {
+            term = term with
+            {
+                PaidFrom = paidFrom,
+                SlotAssignmentId = slotAssignmentId,
+                HandoffEndsAt = handoffEndsAt
+            };
+        }
+
+        return term;
     }
 
     private async Task<TermFactsRow?> ReadTransferAllocationAsync(Guid shop, ShopBindingRow binding, CancellationToken ct)
@@ -189,8 +218,11 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
     {
         var facts = SubscriptionStatusProjection.ToFacts(tail);
         if (facts.Evidence != TermEvidenceState.Complete)
+        {
             return [];
-        var rows = await Terms(tail.AccountId, null, null, null, paidShop: shop)
+        }
+
+        var rows = await Terms(tail.AccountId, null, (null, null), paidShop: shop)
             .ToListAsync(ct);
         var byId = rows
             .Select(row => row.ToTerm()).ToDictionary(row => row.TermId);
@@ -207,7 +239,9 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
                 && (x.Kind == "RestoredAccess"
                 || x.Kind == "PlanSwitch"))
                 select 1)).Any())
-            select new PredecessorLink(f.TermId, (Guid)f.PredecessorTermId!)).ToDictionaryAsync(link => link.TermId, link => link.PredecessorTermId, ct);
+            select new PredecessorLink(
+                f.TermId,
+                (Guid)f.PredecessorTermId!)).ToDictionaryAsync(link => link.TermId, link => link.PredecessorTermId, ct);
         var candidates = byId.Values.ToLookup(row => row.EndsAt);
         var periods = new List<TermFactsRow>();
         var seen = new HashSet<Guid>
@@ -244,7 +278,10 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
 
             if (previous is null
                     || !seen.Add(previous.TermId))
+            {
                 break;
+            }
+
             periods.Add(previous);
             successor = previous;
         }
@@ -274,8 +311,11 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
     public async Task<IReadOnlyList<AccountTermRow>> ReadAccountAsync(Guid account, Guid? after, int take, CancellationToken ct)
     {
         var at = SubscriptionStatusProjection.EvaluationInstant(clock);
-        var terms = await Terms(account, null, after, take).ToListAsync(ct);
-        if (terms.Count == 0) return [];
+        var terms = await Terms(account, null, (after, take)).ToListAsync(ct);
+        if (terms.Count == 0)
+        {
+            return [];
+        }
 
         var ids = terms.Select(term => term.TermId).ToArray();
         // Raw SQL reason: Multi-array UNNEST binds corresponding rows in one atomic statement without widening the existing snapshot.
@@ -311,21 +351,30 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
     internal async Task<IReadOnlyList<TermFactsRow>> ReadNoticeTermsAsync(
         Guid account, Guid[] termIds, DateTimeOffset at, CancellationToken ct)
     {
-        var rows = await Terms(account, null, null, null, selectedIds: termIds, at: at).ToListAsync(ct);
+        var rows = await Terms(account, null, (null, null), selectedIds: termIds, at: at).ToListAsync(ct);
         return rows.Select(row => row.ToTerm()).ToArray();
     }
 
     internal async Task<TermFactsRow?> ReadTermAsync(Guid account, Guid term, CancellationToken ct) =>
-        (await Terms(account, term, null, 1).SingleOrDefaultAsync(ct))?.ToTerm();
+        (await Terms(account, term, (null, 1)).SingleOrDefaultAsync(ct))?.ToTerm();
 
     // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
-    private IQueryable<TermRow> Terms(Guid account, Guid? term, Guid? after, int? take, Guid? paidShop = null,
-        Guid[]? selectedIds = null, DateTimeOffset? at = null) =>
-        db.Database.SqlQuery<TermRow>($"""
-            SELECT t.term_id AS term_id, t.account_id AS account_id, CASE WHEN i.capacity>1 THEN 'Grouped' ELSE t.mode END AS mode, coalesce(i.capacity,t.capacity) AS capacity,
+    private IQueryable<TermRow> Terms(
+        Guid account,
+        Guid? term,
+        (Guid? After, int? Take) page,
+        Guid? paidShop = null,
+        Guid[]? selectedIds = null,
+        DateTimeOffset? at = null)
+    {
+        var (after, take) = page;
+        return db.Database.SqlQuery<TermRow>($"""
+            SELECT t.term_id AS term_id, t.account_id AS account_id, CASE WHEN i.capacity>1 THEN 'Grouped' ELSE t.mode END
+                AS mode, coalesce(i.capacity,t.capacity) AS capacity,
                 t.starts_at AS starts_at, t.ends_at AS ends_at, f.basis AS basis, f.billing_period AS billing_period,
                 f.anchor_local AS anchor_local, f.time_zone AS time_zone, f.period_ordinal AS period_ordinal,
-                coalesce(i.members,f.member_allowance) AS member_allowance, coalesce(i.gross,f.price_paise) AS price_paise, f.currency AS currency,
+                coalesce(i.members,f.member_allowance) AS member_allowance,
+                    coalesce(i.gross,f.price_paise) AS price_paise, f.currency AS currency,
                 coalesce(i.plan_version,f.plan_version_id) AS plan_version_id, f.source_reference AS source_reference,
                 f.development_fixture AS development_fixture,
                 f.calendar_version AS calendar_version, f.access_policy_version AS access_policy_version,
@@ -360,7 +409,8 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
             LEFT JOIN public.complimentary_grants g ON g.term_id = t.term_id AND g.account_id = t.account_id
             LEFT JOIN LATERAL (SELECT * FROM public.scheduled_subscription_changes
                 WHERE account_id = t.account_id AND term_id = t.term_id ORDER BY revision DESC LIMIT 1) c ON true
-            WHERE t.account_id = {account} AND ({term}::uuid IS NULL OR t.term_id = {term}::uuid) AND ({after}::uuid IS NULL OR t.term_id > {after}::uuid)
+            WHERE t.account_id = {account} AND ({term}::uuid IS NULL OR t.term_id = {term}::uuid)
+                AND ({after}::uuid IS NULL OR t.term_id > {after}::uuid)
                 AND ({selectedIds}::uuid[] IS NULL OR t.term_id = ANY({selectedIds}::uuid[]))
                 AND ({paidShop}::uuid IS NULL OR f.basis = 'Paid' AND EXISTS (
                     SELECT FROM public.current_shop_affiliations s
@@ -375,6 +425,7 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
                                         OR (h.outgoing_shop_id = s.shop_id AND h.outgoing_affiliation_id = s.request_id))))))
             ORDER BY t.term_id LIMIT {take}
             """);
+    }
 
     private static RefundTermBoundary? Boundary(DateTimeOffset? paidThrough, DateTimeOffset? accessEndsAt) =>
         paidThrough is { } paid && accessEndsAt is { } ends ? new(paid.ToUniversalTime(), ends.ToUniversalTime()) : null;

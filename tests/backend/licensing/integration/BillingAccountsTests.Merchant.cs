@@ -34,7 +34,9 @@ public sealed partial class BillingAccountsTests
 
         var rows = await BillingAccountsFixture.ReadAccountRowsAsync(database, host.Fixture);
         Assert.Equal(3, rows.Length);
-        Assert.Equal(new[] { first, second }.Order(), rows.Where(row => row.MerchantUserId == a.Actor).Select(row => row.AccountId).Order());
+        Assert.Equal(
+            new[] { first, second }.Order(),
+            rows.Where(row => row.MerchantUserId == a.Actor).Select(row => row.AccountId).Order());
         Assert.Equal(other, Assert.Single(rows, row => row.MerchantUserId == b.Actor).AccountId);
         Assert.All(rows, row => Assert.Equal((1, 1), (row.Role, row.Status)));
         Assert.Equal(0L, await BillingAccountsFixture.CountAsync(database, host.Fixture, """
@@ -57,16 +59,27 @@ public sealed partial class BillingAccountsTests
 
         var account = await CreateThroughMerchantAsync(a.Client, Guid.NewGuid(), "Billing only");
         using (var access = await a.Client.GetAsync(new Uri($"/api/billing/accounts/{account:D}/access", UriKind.Relative)))
+        {
             Assert.Equal(HttpStatusCode.OK, access.StatusCode);
+        }
+
         using (var denied = await b.Client.GetAsync(new Uri($"/api/billing/accounts/{account:D}/access", UriKind.Relative)))
+        {
             await AssertProblemAsync(denied, HttpStatusCode.Forbidden, "Billing.AccountAccessDenied");
+        }
 
         Assert.Equal(before, await a.Client.GetStringAsync(new Uri("/api/shops/me", UriKind.Relative)));
         using (var shop = await a.Client.GetAsync(new Uri($"/api/shops/{foreignShop:D}", UriKind.Relative)))
+        {
             Assert.NotEqual(HttpStatusCode.OK, shop.StatusCode);
+        }
+
         using (var switched = await a.Client.PostAsJsonAsync(new Uri("/api/shops/switch", UriKind.Relative),
             new { shopId = foreignShop }))
+        {
             Assert.NotEqual(HttpStatusCode.OK, switched.StatusCode);
+        }
+
         Assert.Equal(memberships, await CountMerchantAsync(host, "SELECT count(*) FROM shop_memberships"));
     }
 
@@ -90,9 +103,15 @@ public sealed partial class BillingAccountsTests
 
         using var anonymous = host.Merchant.CreateClient();
         using (var list = await anonymous.GetAsync(MerchantAccounts))
+        {
             await AssertProblemAsync(list, HttpStatusCode.Unauthorized, "Billing.SessionInvalid");
+        }
+
         using (var create = await anonymous.PostAsJsonAsync(MerchantAccounts, new { operationKey = Guid.NewGuid(), name = "Acme" }))
+        {
             await AssertProblemAsync(create, HttpStatusCode.Unauthorized, "Billing.SessionInvalid");
+        }
+
         Assert.Empty(host.Capture);
         Assert.Equal(0L, await BillingAccountsFixture.CountAsync(database, host.Fixture, UseCount));
     }
@@ -103,7 +122,9 @@ public sealed partial class BillingAccountsTests
         await using var host = await MerchantHostAsync();
         var a = await host.SignInAsync();
         for (var attempt = 0; attempt < 10; attempt++)
+        {
             await CreateThroughMerchantAsync(a.Client, Guid.NewGuid(), $"Account {attempt}");
+        }
 
         using var limited = await a.Client.PostAsJsonAsync(MerchantAccounts, new { operationKey = Guid.NewGuid(), name = "Eleventh" });
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
@@ -149,16 +170,22 @@ public sealed partial class BillingAccountsTests
 
     private async Task<MerchantHost> MerchantHostAsync()
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var fixture = await BillingDelegationFixture.CreateAsync(database);
+#pragma warning restore CA2000
         try
         {
             await database.PrepareMerchantAsync(fixture.Slot!);
             fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var licensing = BillingAccountsFixture.LicensingApi(fixture);
+#pragma warning restore CA2000
             var capture = new ConcurrentQueue<CapturedDelegation>();
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var merchant = fixture.MerchantApi(
                 handler: () => new CapturingHandler(capture) { InnerHandler = licensing.Server.CreateHandler() },
                 configure: services => services.AddSingleton<TimeProvider>(fixture.Clock));
+#pragma warning restore CA2000
             return new MerchantHost(fixture, licensing, merchant, capture);
         }
         catch

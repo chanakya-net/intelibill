@@ -36,7 +36,13 @@ public class ReceivePurchaseOrderCommandHandlerTests
                 return item;
             }).ToList()));
         return new(_poRepository, _receiptRepository, _inboundProcessor, _receiptNumberGenerator, _unitOfWork,
-            BusinessTestDoubles.AnyShop(), _postingPeriods, BusinessTestDoubles.RealClock(), _items, _operations, ExpiryTestDoubles.Fence(), PurchaseOrderAccessTestDoubles.TradingAccess(_userRepository));
+            BusinessTestDoubles.AnyShop(),
+            _postingPeriods,
+            BusinessTestDoubles.RealClock(),
+            _items,
+            _operations,
+            ExpiryTestDoubles.Fence(),
+            PurchaseOrderAccessTestDoubles.TradingAccess(_userRepository));
     }
 
     private static (User actor, Shop shop) MakeActor(ShopRole role = ShopRole.Owner)
@@ -91,9 +97,40 @@ public class ReceivePurchaseOrderCommandHandlerTests
     private static InboundInventoryLineResult MakeInboundResult(Guid shopId, Guid itemId, Guid supplierId, Guid actorId)
     {
         var item = Item.Create(shopId, "Widget", null, "pcs", $"ITM-{Guid.NewGuid():N}", true, actorId);
-        var batch = InventoryBatch.Create(shopId, itemId, $"B-{Guid.NewGuid():N}", 1, 10m, 12m, 11m, 5m, false, null, null, supplierId, actorId).Value;
-        var stock = StockTransaction.Create(shopId, itemId, batch.Id, StockTransactionType.In, 1, "REF-1", "Received", DateTimeOffset.UtcNow, actorId, actorId).Value;
-        var ledger = SupplierLedgerEntry.Create(shopId, supplierId, batch.Id, SupplierLedgerEntryType.GoodsReceived, 10m, DateOnly.FromDateTime(DateTime.UtcNow), null, actorId).Value;
+        var batch = InventoryBatch.Create(
+            shopId,
+            itemId,
+            $"B-{Guid.NewGuid():N}",
+            1,
+            10m,
+            12m,
+            11m,
+            5m,
+            false,
+            null,
+            null,
+            supplierId,
+            actorId).Value;
+        var stock = StockTransaction.Create(
+            shopId,
+            itemId,
+            batch.Id,
+            StockTransactionType.In,
+            1,
+            "REF-1",
+            "Received",
+            DateTimeOffset.UtcNow,
+            actorId,
+            actorId).Value;
+        var ledger = SupplierLedgerEntry.Create(
+            shopId,
+            supplierId,
+            batch.Id,
+            SupplierLedgerEntryType.GoodsReceived,
+            10m,
+            DateOnly.FromDateTime(DateTime.UtcNow),
+            null,
+            actorId).Value;
         var inventory = Domain.Entities.Inventory.Create(shopId, itemId, 1, 0, 0, actorId).Value;
         return new InboundInventoryLineResult(item, batch, stock, ledger, inventory);
     }
@@ -107,9 +144,23 @@ public class ReceivePurchaseOrderCommandHandlerTests
         var po = MakePlacedPo(shop.Id, Guid.NewGuid());
         var receipt = PurchaseOrderReceipt.Create(shop.Id, po.Id, "POR-1", DateTimeOffset.UtcNow, null, null, actor.Id);
         var clientId = supplied ? Guid.NewGuid() : (Guid?)null;
-        var line = receipt.AddLine(po.Lines[0].Id, po.Lines[0].ItemId, Guid.NewGuid(), Guid.NewGuid(), 1, 10, 20, 15, 5, false, true, clientId);
+        var line = receipt.AddLine(
+            po.Lines[0].Id,
+            po.Lines[0].ItemId,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            1,
+            10,
+            20,
+            15,
+            5,
+            false,
+            true,
+            clientId);
         po.AddReceipt(receipt);
-        var json = System.Text.Json.JsonSerializer.SerializeToElement(PurchaseOrderDtoMapper.ToDetail(po), System.Text.Json.JsonSerializerOptions.Web);
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(
+            PurchaseOrderDtoMapper.ToDetail(po),
+            System.Text.Json.JsonSerializerOptions.Web);
         Assert.True(json.GetProperty("receipts")[0].GetProperty("lines")[0].TryGetProperty("clientLineId", out var id));
         Assert.Equal(clientId ?? line.Id, id.GetGuid());
     }
@@ -121,7 +172,15 @@ public class ReceivePurchaseOrderCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
 
         var result = await CreateHandler().HandleAsync(
-            new ReceivePurchaseOrderCommand(actor.Id, shop.Id, Guid.NewGuid(), null, null, null, [], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+            new ReceivePurchaseOrderCommand(
+                actor.Id,
+                shop.Id,
+                Guid.NewGuid(),
+                null,
+                null,
+                null,
+                [],
+                Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -234,8 +293,10 @@ public class ReceivePurchaseOrderCommandHandlerTests
         await _unitOfWork.Received(1).CommitTransactionAsync(Arg.Any<CancellationToken>());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task HandleAsync_WhenReceivingMultipleLines_PersistsOneReceiptAndReceivedStatus()
+#pragma warning restore CA1506
     {
         var (actor, shop) = MakeActor(ShopRole.Manager);
         var supplierId = Guid.NewGuid();
@@ -346,7 +407,13 @@ public class ReceivePurchaseOrderCommandHandlerTests
         Assert.Equal(2, result.Errors.Count);
         Assert.All(result.Errors, error => Assert.Equal(Errors.PurchaseOrder.ReceiptQuantityOverRemaining.Code, error.Code));
         Assert.Equal(0, po.Lines.Single().ReceivedQuantity);
-        await _inboundProcessor.DidNotReceive().ProcessAsync(Arg.Any<Guid>(), Arg.Any<InboundInventoryLineInput>(), Arg.Any<Guid>(), Arg.Any<ItemResolutionContext>(), Arg.Any<InventoryUpdateContext>(), Arg.Any<CancellationToken>());
+        await _inboundProcessor.DidNotReceive().ProcessAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<InboundInventoryLineInput>(),
+            Arg.Any<Guid>(),
+            Arg.Any<ItemResolutionContext>(),
+            Arg.Any<InventoryUpdateContext>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]

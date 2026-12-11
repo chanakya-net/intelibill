@@ -45,7 +45,11 @@ public static class BootstrapValidation
     /// <summary>An allowed origin whose authority is the one the request arrived on (host and port, case ignored).</summary>
     public static bool MatchesAuthority(string? origin, string? requestAuthority, bool allowLoopbackHttp)
     {
-        if (!IsOriginAllowed(origin, allowLoopbackHttp)) return false;
+        if (!IsOriginAllowed(origin, allowLoopbackHttp))
+        {
+            return false;
+        }
+
         var uri = new Uri(origin!);
         return string.Equals(requestAuthority, uri.Authority, StringComparison.OrdinalIgnoreCase);
     }

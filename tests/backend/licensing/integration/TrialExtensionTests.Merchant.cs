@@ -25,7 +25,8 @@ public sealed partial class TrialExtensionTests
         await ApproveAsync(fixture, account, owner.ShopId);
 
         AssertTerm(await MerchantStatusAsync(owner), "Active");
-        using var accountResponse = await payer.Client.GetAsync(new Uri($"/api/billing/accounts/{account:D}/subscriptions", UriKind.Relative));
+        using var accountResponse = await payer.Client.GetAsync(
+            new Uri($"/api/billing/accounts/{account:D}/subscriptions", UriKind.Relative));
         var page = await ReadAsync(accountResponse);
         AssertTerm(Assert.Single(page.GetProperty("items").EnumerateArray()).GetProperty("status"), "Active");
 
@@ -55,7 +56,11 @@ public sealed partial class TrialExtensionTests
         Assert.Equal(5, term.GetProperty("memberAllowance").GetInt32());
         Assert.Equal(End, term.GetProperty("accessEndsAt").GetDateTimeOffset());
         Assert.Equal(End, term.GetProperty("paidThrough").GetDateTimeOffset());
-        if (state == "Active") Assert.Equal(End, term.GetProperty("nextDeadline").GetDateTimeOffset());
+        if (state == "Active")
+        {
+            Assert.Equal(End, term.GetProperty("nextDeadline").GetDateTimeOffset());
+        }
+
         Assert.Equal(JsonValueKind.Null, term.GetProperty("graceEndsAt").ValueKind);
         Assert.Equal(JsonValueKind.Null, term.GetProperty("commercial").ValueKind);
         Assert.DoesNotContain(Review, status.GetRawText());

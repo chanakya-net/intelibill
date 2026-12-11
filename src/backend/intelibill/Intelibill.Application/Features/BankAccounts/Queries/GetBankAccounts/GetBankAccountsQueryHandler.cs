@@ -8,6 +8,7 @@ namespace Intelibill.Application.Features.BankAccounts.Queries.GetBankAccounts;
 public sealed class GetBankAccountsQueryHandler(
     IBankAccountRepository bankAccountRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<IReadOnlyList<BankAccountDto>>> HandleAsync(GetBankAccountsQuery query, CancellationToken cancellationToken)
     {
@@ -21,4 +22,5 @@ public sealed class GetBankAccountsQueryHandler(
             ba.IfscCode,
             ba.AccountHolderName)).ToList();
     }
+#pragma warning restore CA1062
 }

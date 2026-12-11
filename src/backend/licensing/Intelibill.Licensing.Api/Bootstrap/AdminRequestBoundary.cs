@@ -44,8 +44,15 @@ internal sealed class AdminRequestBoundary(RequestDelegate next, IConfiguration 
 
     private bool ApplyConsoleAuthority(HttpRequest request)
     {
-        if (ingress is not { } origins) return true;
-        if (!request.Host.Equals(origins.Private)) return false;
+        if (ingress is not { } origins)
+        {
+            return true;
+        }
+
+        if (!request.Host.Equals(origins.Private))
+        {
+            return false;
+        }
 
         // Azure routes this hop on the private Host. Restore the configured browser authority for provider checks.
         request.Host = origins.Public;
@@ -57,7 +64,11 @@ internal sealed class AdminRequestBoundary(RequestDelegate next, IConfiguration 
     {
         var privateOrigin = configuration["AdminConsole:PrivateOrigin"];
         var publicOrigin = configuration["AdminConsole:PublicOrigin"];
-        if (privateOrigin is null && publicOrigin is null) return null;
+        if (privateOrigin is null && publicOrigin is null)
+        {
+            return null;
+        }
+
         if (!BootstrapValidation.IsOriginAllowed(privateOrigin, allowLoopbackHttp: false)
             || !BootstrapValidation.IsOriginAllowed(publicOrigin, allowLoopbackHttp: false))
         {

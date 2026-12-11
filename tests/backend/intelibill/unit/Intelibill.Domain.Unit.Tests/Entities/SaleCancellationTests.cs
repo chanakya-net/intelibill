@@ -12,14 +12,46 @@ public class SaleCancellationTests
     private static readonly InvoiceSeller Seller = new("Seller", "Shop", "Address", "29", "Karnataka", null, TaxRegime.Unregistered);
     private static readonly InvoiceBuyer Buyer = new("Buyer", null, null, null, null, null);
 
-    private static SaleCancellationLineInput Line() => new(ShopId, SaleId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 2m, "Sugar", "KGS", 60m, 200m, 120m);
+    private static SaleCancellationLineInput Line() => new(
+        ShopId,
+        SaleId,
+        Guid.NewGuid(),
+        Guid.NewGuid(),
+        Guid.NewGuid(),
+        Guid.NewGuid(),
+        2m,
+        "Sugar",
+        "KGS",
+        60m,
+        200m,
+        120m);
 
-    private static SaleCancellationInput Input() => new(ShopId, SaleId, Guid.NewGuid(), " operation ", " mistaken entry ", DateTimeOffset.UtcNow,
+    private static SaleCancellationInput Input() => new(
+        ShopId,
+        SaleId,
+        Guid.NewGuid(),
+        " operation ",
+        " mistaken entry ",
+        DateTimeOffset.UtcNow,
         new DateOnly(2026, 11, 8), "Asia/Kolkata", "A/2627/000001", new DateOnly(2026, 11, 7),
         200m, 200m, 0m, 120m, 80m, Guid.NewGuid(), Seller, Buyer, true, true, [Line()]);
 
-    private static ErrorOr.ErrorOr<SaleCancellation> Create(decimal total = 200m, decimal due = 120m, decimal cash = 80m, Guid? ledger = null, bool refund = true) =>
-        SaleCancellation.Record(Input() with { TotalAmount = total, RevenueAmount = total, DueReductionAmount = due, CashRefundAmount = cash, CustomerLedgerEntryId = ledger, CashRefundConfirmed = refund });
+    private static ErrorOr.ErrorOr<SaleCancellation> Create(
+        decimal total = 200m,
+        decimal due = 120m,
+        decimal cash = 80m,
+        Guid? ledger = null,
+        bool refund = true) =>
+        SaleCancellation.Record(
+            Input() with
+            {
+                TotalAmount = total,
+                RevenueAmount = total,
+                DueReductionAmount = due,
+                CashRefundAmount = cash,
+                CustomerLedgerEntryId = ledger,
+                CashRefundConfirmed = refund
+            });
 
     [Fact]
     public void Create_MixedSettlement_FreezesExactAmountsAndIdentities()
@@ -123,10 +155,39 @@ public class SaleCancellationTests
     [Fact]
     public void MarkCancelled_PreservesOriginalIssueFactsAndIsTerminal()
     {
-        var sale = TestSales.Create(ShopId, "A/2627/000001", null, "Buyer", null, PaymentMethod.Cash, DateTimeOffset.UtcNow, 80m, 120m, 200m, 0m, []);
+        var sale = TestSales.Create(
+            ShopId,
+            "A/2627/000001",
+            null,
+            "Buyer",
+            null,
+            PaymentMethod.Cash,
+            DateTimeOffset.UtcNow,
+            80m,
+            120m,
+            200m,
+            0m,
+            []);
         sale.AttachInvoiceDocument(
-            new IssuedInvoiceSnapshot(2, InvoiceDocumentType.Receipt, sale.SoldAt, sale.BusinessDate, 2026, "A", sale.InvoiceNumber, Seller, Buyer,
-            "29", "Karnataka", false, false, [], new(0m, 200m, [], 0m, 0m, 200m), [], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
+            new IssuedInvoiceSnapshot(
+                2,
+                InvoiceDocumentType.Receipt,
+                sale.SoldAt,
+                sale.BusinessDate,
+                2026,
+                "A",
+                sale.InvoiceNumber,
+                Seller,
+                Buyer,
+            "29",
+            "Karnataka",
+            false,
+            false,
+            [],
+            new(0m, 200m, [], 0m, 0m, 200m),
+            [],
+            InvoiceSignatureMode.AuthorisedSignatory,
+            "component-split/1"),
             GstReturnMonth.Of(sale.BusinessDate));
         var before = JsonSerializer.Serialize(sale);
         Assert.Equal(SaleStatus.Posted, sale.Status);

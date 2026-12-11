@@ -9,6 +9,7 @@ namespace Intelibill.Application.Features.GstReturns.Gstr1.Services;
 /// </summary>
 public static class Gstr1CreditNoteSectionBuilder
 {
+#pragma warning disable CA1062 // An explicit null guard on documents would change exception behavior.
     public static IReadOnlyList<Gstr1CreditNote> BuildCdnr(IReadOnlyList<ClassifiedGstr1Document> documents)
     {
         var results = new List<Gstr1CreditNote>();
@@ -49,7 +50,9 @@ public static class Gstr1CreditNoteSectionBuilder
             .ThenBy(note => note.NoteNumber, StringComparer.Ordinal)
             .ToArray();
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on documents would change exception behavior.
     public static IReadOnlyList<Gstr1CreditNote> BuildCdnur(IReadOnlyList<ClassifiedGstr1Document> documents)
     {
         var results = new List<Gstr1CreditNote>();
@@ -89,4 +92,5 @@ public static class Gstr1CreditNoteSectionBuilder
             .ThenBy(note => note.NoteNumber, StringComparer.Ordinal)
             .ToArray();
     }
+#pragma warning restore CA1062
 }

@@ -16,7 +16,11 @@ public sealed partial class ProviderSwitchTests
     public async Task TerminatedReadConnectionReportsUnavailableWithoutInventingPaymentOrAnotherCharge()
     {
         var pause = new PausePaymentRead();
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new() { Now = WholeSecondStart }, Settings(), services =>
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new() { Now = WholeSecondStart },
+            Settings(),
+            services =>
             services.ConfigureDbContext<LicensingDbContext>(options => options.AddInterceptors(pause)));
         var purchase = await fixture.AcceptedQuoteAsync(1);
         await StartAsync(purchase.Payer.Client, purchase.Quote, HttpStatusCode.Created);
@@ -38,8 +42,10 @@ public sealed partial class ProviderSwitchTests
         AssertStatus(await StatusAsync(purchase.Payer.Client, purchase.Quote), "AwaitingPayment", "NotFulfilled", "NotApplicable");
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task HistoricalWorkerSurvivesTerminatedProviderStorageAndRecoversOnItsOriginalPin()
+#pragma warning restore CA1506
     {
         var pause = new PausePaymentRead("claim_pending_payment");
         var clock = new BillingDelegationClock { Now = WholeSecondStart };
@@ -69,7 +75,11 @@ public sealed partial class ProviderSwitchTests
         await Task.Delay(500);
         Assert.All(lifetimes, lifetime => Assert.False(lifetime.ApplicationStopping.IsCancellationRequested));
         var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (DateTime.UtcNow < deadline && await fixture.CountAsync("verified_payments") == 0) await Task.Delay(100);
+        while (DateTime.UtcNow < deadline && await fixture.CountAsync("verified_payments") == 0)
+        {
+            await Task.Delay(100);
+        }
+
         Assert.Equal(1L, await fixture.CountAsync("verified_payments", "provider_account_id = 'simulator-a'"));
         await SimulatorPurchaseTests.AssertSingleFulfilmentAsync(fixture, purchase.Quote, 1);
     }
@@ -80,7 +90,10 @@ public sealed partial class ProviderSwitchTests
         internal TaskCompletionSource<int> Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Failed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public override Task CommandFailedAsync(DbCommand command, CommandErrorEventData eventData, CancellationToken cancellationToken = default)
+        public override Task CommandFailedAsync(
+            DbCommand command,
+            CommandErrorEventData eventData,
+            CancellationToken cancellationToken = default)
         {
             Failed.TrySetResult();
             return Task.CompletedTask;

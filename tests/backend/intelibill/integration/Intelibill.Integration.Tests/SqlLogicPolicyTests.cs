@@ -71,7 +71,10 @@ public sealed class SqlLogicPolicyTests(PostgreSqlTestFixture fixture) : IAsyncL
         await using var reader = await command.ExecuteReaderAsync();
         var names = new HashSet<string>(StringComparer.Ordinal);
         while (await reader.ReadAsync())
+        {
             names.Add(reader.GetString(0));
+        }
+
         return names;
     }
 

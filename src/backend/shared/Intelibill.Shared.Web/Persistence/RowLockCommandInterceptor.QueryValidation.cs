@@ -12,16 +12,24 @@ public sealed partial class RowLockCommandInterceptor
         var tags = new LockTagFinder();
         tags.Visit(queryExpression);
         if (tags.Count == 0)
+        {
             return queryExpression;
+        }
 
         var source = queryExpression;
         var sourceTags = 0;
         while (source is MethodCallExpression call)
         {
             if (!SupportsLocking(call.Method.Name))
+            {
                 throw new InvalidOperationException("Row-lock tags require a single-table, non-aggregate query without joins or includes.");
+            }
+
             if (IsLockTag(call))
+            {
                 sourceTags++;
+            }
+
             source = call.Arguments[0];
         }
 
@@ -29,7 +37,10 @@ public sealed partial class RowLockCommandInterceptor
             || root.GetType() != typeof(EntityQueryRootExpression)
             || root.EntityType.GetTableName() is null
             || sourceTags != tags.Count)
+        {
             throw new InvalidOperationException("Row-lock tags must belong to the outer base-table query.");
+        }
+
         return queryExpression;
     }
 
@@ -55,7 +66,10 @@ public sealed partial class RowLockCommandInterceptor
         protected override Expression VisitMethodCall(MethodCallExpression node)
         {
             if (IsLockTag(node))
+            {
                 Count++;
+            }
+
             return base.VisitMethodCall(node);
         }
     }

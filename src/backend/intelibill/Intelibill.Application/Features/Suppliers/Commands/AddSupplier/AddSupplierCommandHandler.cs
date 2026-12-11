@@ -21,26 +21,36 @@ public sealed class AddSupplierCommandHandler(
     PartyCreation creation,
     PartyCounterpartCreation counterpart)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<SupplierDto>> HandleAsync(AddSupplierCommand command, CancellationToken cancellationToken)
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role != ShopRole.Owner)
+        {
             return Errors.Supplier.UserIsNotOwner;
+        }
 
         try
         {
             var result = await transaction.RunAsync<SupplierDto>(command.Session,
                 (lease, ct) => CreateAsync(command, lease, ct), cancellationToken);
             if (!result.IsError)
+            {
                 creation.ClearDraft(command.GstLookupId);
+            }
+
             return result;
         }
         catch (Exception ex) when (unitOfWork.IsUniqueViolation(ex, SupplierConstraints.GstinUnique))
@@ -52,18 +62,26 @@ public sealed class AddSupplierCommandHandler(
             return Errors.Shop.GstLookupExpired;
         }
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<SupplierDto>> CreateAsync(AddSupplierCommand command, ShopLicenceLease lease, CancellationToken ct)
     {
         if (lease.Decision.EnforcedDenial() is { } denial)
+        {
             return denial;
+        }
 
         var profile = SupplierGstProfile.Create(
             command.RegistrationType, command.Gstin, command.StateCode, command.Pan, command.LegalName);
         if (profile.IsError)
+        {
             return profile.Errors;
+        }
+
         if (await counterpart.SupplierGstinExistsAsync(command.ActiveShopId, profile.Value.Gstin, ct))
+        {
             return Errors.Supplier.GstinAlreadyUsed;
+        }
 
         var supplier = Supplier.Create(
             command.ActiveShopId,
@@ -77,13 +95,17 @@ public sealed class AddSupplierCommandHandler(
 
         var lookup = creation.StageLookup(supplier, command.Session, command.GstLookupId);
         if (lookup.IsError)
+        {
             return lookup.Errors;
+        }
 
         if (command.AlsoAddAsCustomer)
         {
             var added = await counterpart.StageCustomerAsync(supplier, ct);
             if (added.IsError)
+            {
                 return added.Errors;
+            }
         }
 
         await supplierRepository.AddAsync(supplier, ct);

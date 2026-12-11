@@ -61,11 +61,17 @@ internal sealed record RazorpayConfiguration(string KeyId, string KeySecret, Uri
             options.MaxAmountPaise is not { } max || max < MinAmountPaise ||
             !Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var baseAddress) ||
             baseAddress != new Uri("https://api.razorpay.com/"))
+        {
             return null;
+        }
+
         var webhook = RazorpayWebhookConfiguration.From(options);
         if (webhook is null && (options.WebhookSecret is not null || options.WebhookAccountId is not null ||
             options.RetiredWebhookSecrets.Length != 0))
+        {
             return null;
+        }
+
         return new(keyId, options.KeySecret, baseAddress,
             new(ProviderId, options.AccountId, environment!, options.ConfigurationVersion),
             options.Methods.ToHashSet(StringComparer.Ordinal), options.MaxAmountPaise.Value, webhook);

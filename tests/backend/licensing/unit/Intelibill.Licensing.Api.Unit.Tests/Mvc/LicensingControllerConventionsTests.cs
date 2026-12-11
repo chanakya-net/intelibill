@@ -124,7 +124,10 @@ public sealed class LicensingControllerConventionsTests
     {
         var source = parameter.GetCustomAttributes().OfType<IBindingSourceMetadata>().SingleOrDefault()?.BindingSource;
         if (source == BindingSource.Path || source == BindingSource.Query || source == BindingSource.Header)
+        {
             return MinimalApiValueParser.Supports(parameter.ParameterType);
+        }
+
         return source == BindingSource.Body
             && action.GetCustomAttribute<ConsumesAttribute>()?.ContentTypes.SequenceEqual(["application/json"]) == true;
     }

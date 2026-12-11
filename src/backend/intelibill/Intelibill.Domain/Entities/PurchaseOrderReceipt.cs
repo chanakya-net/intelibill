@@ -17,6 +17,7 @@ public sealed class PurchaseOrderReceipt : BaseEntity
 
     private PurchaseOrderReceipt() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static PurchaseOrderReceipt Create(
         Guid shopId,
         Guid purchaseOrderId,
@@ -25,9 +26,12 @@ public sealed class PurchaseOrderReceipt : BaseEntity
         string? referenceNumber,
         string? notes,
         Guid createdBy)
+#pragma warning restore IB1004
     {
         if (string.IsNullOrWhiteSpace(receiptNumber))
+        {
             throw new ArgumentException("Receipt number is required.", nameof(receiptNumber));
+        }
 
         return new PurchaseOrderReceipt
         {
@@ -41,6 +45,7 @@ public sealed class PurchaseOrderReceipt : BaseEntity
         };
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public PurchaseOrderReceiptLine AddLine(
         Guid purchaseOrderLineId,
         Guid itemId,
@@ -54,6 +59,7 @@ public sealed class PurchaseOrderReceipt : BaseEntity
         bool taxIncluded,
         bool purchaseTaxIncluded,
         Guid? clientLineId = null)
+#pragma warning restore IB1004
     {
         var line = PurchaseOrderReceiptLine.Create(
             Id,

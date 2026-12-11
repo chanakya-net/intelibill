@@ -17,6 +17,7 @@ public sealed class DownloadExportJobFileQueryHandler(
     ITenantFileStore fileStore,
     TimeProvider clock)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<ExportJobFileDownload>> HandleAsync(
         DownloadExportJobFileQuery query,
@@ -77,6 +78,7 @@ public sealed class DownloadExportJobFileQueryHandler(
             job.ContentSha256 ?? string.Empty,
             extraHeaders);
     }
+#pragma warning restore CA1062
 
     internal static Dictionary<string, string> ExtractResponseHeaders(string? resultMetadataJson)
     {

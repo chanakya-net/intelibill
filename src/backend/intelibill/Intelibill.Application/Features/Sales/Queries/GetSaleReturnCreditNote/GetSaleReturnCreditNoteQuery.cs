@@ -16,6 +16,7 @@ public sealed class GetSaleReturnCreditNoteQueryHandler(
     IShopRepository shopRepository,
     ISaleReturnRepository saleReturnRepository)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<GstCreditNoteDocumentDto>> Handle(
         GetSaleReturnCreditNoteQuery query,
@@ -23,25 +24,35 @@ public sealed class GetSaleReturnCreditNoteQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.UserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var saleReturn = await saleReturnRepository.GetCreditNoteAsync(
             query.ShopId,
             query.SaleReturnId,
             cancellationToken);
         if (saleReturn is null)
+        {
             return Errors.Sale.ReturnNotFound(query.SaleReturnId);
+        }
 
         if (saleReturn.CreditNoteDocument is null || saleReturn.CreditNoteStatus is null)
+        {
             return Errors.GstCreditNote.NotFound;
+        }
 
         return new GstCreditNoteDocumentDto(
             saleReturn.Id,
@@ -51,4 +62,5 @@ public sealed class GetSaleReturnCreditNoteQueryHandler(
             saleReturn.VoidReason,
             saleReturn.CreditNoteDocument);
     }
+#pragma warning restore CA1062
 }

@@ -25,22 +25,53 @@ public sealed class ReadMoneyReportQueryHandler(ISubscriptionStatusStore store, 
         return store.InReportingTransactionAsync<BillingMoneyReportV1>(async token =>
         {
             var grant = await ReportingReadScope.AuthorizeUntilAsync(store, clocks.Session, caller, token);
-            if (grant.IsError) return grant.Errors;
-            if (!grant.Value.Partitions.Contains(ReportingPartitions.Finance)) return Errors.Reporting.FinanceDenied;
+            if (grant.IsError)
+            {
+                return grant.Errors;
+            }
+
+            if (!grant.Value.Partitions.Contains(ReportingPartitions.Finance))
+            {
+                return Errors.Reporting.FinanceDenied;
+            }
+
             var selection = MoneyReportSelection.Parse(request);
-            if (selection.IsError) return selection.Errors;
+            if (selection.IsError)
+            {
+                return selection.Errors;
+            }
+
             var cursor = BillingMoneyReportCursor.Decode(cursors.Protector, request.After, caller, selection.Value);
-            if (cursor.IsError) return cursor.Errors;
+            if (cursor.IsError)
+            {
+                return cursor.Errors;
+            }
+
             var s = selection.Value;
             var filter = new MoneyReportFilter(caller.AdminId, caller.SessionId, s.Account, s.Currency, s.From, s.To,
                 cursor.Value?.Cutoff ?? SubscriptionStatusProjection.EvaluationInstant(clocks.Status));
             var read = await reader.ReadSelectionAsync(filter, token);
-            if (read.IsError) return read.Errors;
-            if (cursor.Value is { } prior && prior.Fence != read.Value.Fence) return Errors.Reporting.Restart;
+            if (read.IsError)
+            {
+                return read.Errors;
+            }
+
+            if (cursor.Value is { } prior && prior.Fence != read.Value.Fence)
+            {
+                return Errors.Reporting.Restart;
+            }
+
             var rows = await reader.ReadPageAsync(filter, cursor.Value?.Last, s.Limit + 1, token);
-            if (rows.IsError) return rows.Errors;
+            if (rows.IsError)
+            {
+                return rows.Errors;
+            }
             // A session that ended while the read waited never receives the finance facts it gathered.
-            if (clocks.Session.GetUtcNow() >= grant.Value.Deadline) return Errors.Admin.SessionEnded;
+            if (clocks.Session.GetUtcNow() >= grant.Value.Deadline)
+            {
+                return Errors.Admin.SessionEnded;
+            }
+
             return Build(filter, s.Limit, read.Value, rows.Value);
         }, ct);
     }

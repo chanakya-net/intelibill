@@ -11,25 +11,40 @@ public static partial class Errors
     public static class OfflineReconciliation
     {
         public static Error HistoricalLeaseReviewRequired =>
-            Error.Validation("OfflineReconciliation.HistoricalLeaseReviewRequired", "The invoice reached the server only after its invoice range expired, so an owner or manager must review it before it posts.");
+            Error.Validation(
+                "OfflineReconciliation.HistoricalLeaseReviewRequired",
+                "The invoice reached the server only after its invoice range expired, so an owner or "
+                + "manager must review it before it posts.");
 
         public static Error IssuedAfterLeaseExpiry =>
-            Error.Validation("OfflineReconciliation.IssuedAfterLeaseExpiry", "The invoice claims an issue time after its invoice range expired.");
+            Error.Validation(
+                "OfflineReconciliation.IssuedAfterLeaseExpiry",
+                "The invoice claims an issue time after its invoice range expired.");
 
         public static Error IssueTimeBeforeLease =>
-            Error.Validation("OfflineReconciliation.IssueTimeBeforeLease", "The invoice claims an issue time before its invoice range was reserved.");
+            Error.Validation(
+                "OfflineReconciliation.IssueTimeBeforeLease",
+                "The invoice claims an issue time before its invoice range was reserved.");
 
         public static Error IssueTimeInFuture =>
-            Error.Validation("OfflineReconciliation.IssueTimeInFuture", "The invoice claims an issue time later than the server received it.");
+            Error.Validation(
+                "OfflineReconciliation.IssueTimeInFuture",
+                "The invoice claims an issue time later than the server received it.");
 
         public static Error IssueFiscalYearMismatch =>
-            Error.Validation("OfflineReconciliation.IssueFiscalYearMismatch", "The invoice's issue time falls outside the fiscal year of its invoice range.");
+            Error.Validation(
+                "OfflineReconciliation.IssueFiscalYearMismatch",
+                "The invoice's issue time falls outside the fiscal year of its invoice range.");
 
         public static Error IssuerNotSubmitter =>
-            Error.Validation("OfflineReconciliation.IssuerNotSubmitter", "The invoice was issued by a different user than the one sending it.");
+            Error.Validation(
+                "OfflineReconciliation.IssuerNotSubmitter",
+                "The invoice was issued by a different user than the one sending it.");
 
         public static Error RecoveryReviewRequired =>
-            Error.Validation("OfflineReconciliation.RecoveryReviewRequired", "A recovered invoice must be reviewed by an owner or manager before it posts.");
+            Error.Validation(
+                "OfflineReconciliation.RecoveryReviewRequired",
+                "A recovered invoice must be reviewed by an owner or manager before it posts.");
 
         public static Error ProvenanceUnknown =>
             Error.Validation("OfflineReconciliation.ProvenanceUnknown", "The invoice does not record who issued it.");
@@ -72,16 +87,22 @@ public static partial class Errors
             Error.Validation("Reconciliation.LinkedOperationRequired", "This action needs the operation it links to.");
 
         public static Error LinkedAdjustmentInvalid =>
-            Error.Validation("Reconciliation.LinkedAdjustmentInvalid", "The linked stock adjustment does not cover the unresolved quantity for this item and batch.");
+            Error.Validation(
+                "Reconciliation.LinkedAdjustmentInvalid",
+                "The linked stock adjustment does not cover the unresolved quantity for this item and batch.");
 
         public static Error OperationAlreadyLinked =>
             Error.Conflict("Reconciliation.OperationAlreadyLinked", "The operation is already linked to another case.");
 
         public static Error SaleIdentityMismatch =>
-            Error.Validation("Reconciliation.SaleIdentityMismatch", "The sale does not match the device, client sale id and payload of the case.");
+            Error.Validation(
+                "Reconciliation.SaleIdentityMismatch",
+                "The sale does not match the device, client sale id and payload of the case.");
 
         public static Error ProvenanceUnverified =>
-            Error.Conflict("Reconciliation.ProvenanceUnverified", "Nobody can be verified as the issuer of this invoice, so it cannot be posted.");
+            Error.Conflict(
+                "Reconciliation.ProvenanceUnverified",
+                "Nobody can be verified as the issuer of this invoice, so it cannot be posted.");
 
         public static Error EnvelopeMissing =>
             Error.Conflict("Reconciliation.EnvelopeMissing", "The case has no stored invoice to act on.");

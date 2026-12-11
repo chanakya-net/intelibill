@@ -29,7 +29,9 @@ public sealed class OpenFoodFactsClientTests
     }
 
     private static HttpClient CreateHttpClient(string json)
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
         => new(new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+#pragma warning restore CA2000
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json")
         }))

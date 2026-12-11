@@ -69,7 +69,9 @@ public sealed partial class OwnershipTransferTests
     {
         var path = BillingInvitationsV1.MemberRemoval(account, manager);
         var payload = JsonSerializer.SerializeToUtf8Bytes(new RemoveBillingManagerV1(Guid.NewGuid(), 1, "Fixture removal"));
-        return BillingAccountsFixture.SendAsync(client, BillingAccountsFixture.Sign(host.Fixture, owner, BillingAccountsFixture.Create, payload, claims =>
+        return BillingAccountsFixture.SendAsync(
+            client,
+            BillingAccountsFixture.Sign(host.Fixture, owner, BillingAccountsFixture.Create, payload, claims =>
         {
             claims["action"] = BillingInvitationsV1.RemoveMember;
             claims["account_id"] = account;

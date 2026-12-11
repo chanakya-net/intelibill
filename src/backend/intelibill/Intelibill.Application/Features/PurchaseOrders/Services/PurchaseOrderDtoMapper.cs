@@ -5,6 +5,7 @@ namespace Intelibill.Application.Features.PurchaseOrders.Services;
 
 public static class PurchaseOrderDtoMapper
 {
+#pragma warning disable CA1062 // An explicit null guard on po would change exception behavior.
     public static PurchaseOrderListItemDto ToListItem(PurchaseOrder po) =>
         new(
             po.Id,
@@ -17,7 +18,9 @@ public static class PurchaseOrderDtoMapper
             po.Lines.Sum(line => line.ReceivedQuantity),
             po.ExpectedTotal,
             po.CreatedAt);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on po would change exception behavior.
     public static PurchaseOrderDetailDto ToDetail(PurchaseOrder po) =>
         new(
             po.Id,
@@ -39,6 +42,7 @@ public static class PurchaseOrderDtoMapper
             po.ClosedAt,
             po.ClosedBy,
             po.CloseReason);
+#pragma warning restore CA1062
 
     private static PurchaseOrderLineDto ToLineDto(PurchaseOrderLine line) =>
         new(

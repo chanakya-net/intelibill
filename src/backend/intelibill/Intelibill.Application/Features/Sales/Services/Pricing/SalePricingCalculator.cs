@@ -30,7 +30,10 @@ internal sealed class SalePricingCalculator(IDiscountRuleRepository discountRule
     {
         var lineDraftsOrError = DraftLines(request, rules);
         if (lineDraftsOrError.IsError)
+        {
             return lineDraftsOrError.Errors;
+        }
+
         var lineDrafts = lineDraftsOrError.Value;
 
         var eligibleDrafts = lineDrafts
@@ -38,11 +41,16 @@ internal sealed class SalePricingCalculator(IDiscountRuleRepository discountRule
             .ToList();
 
         var saleLevelEligibleSubtotal = SalePricingMath.RoundMoney(eligibleDrafts.Sum(d => d.TaxableAfterItemDiscount));
-        if (!SalePricingMath.IsValidInstantDiscount(request.SaleDiscount)) return Errors.Sale.InvalidSaleDiscount;
+        if (!SalePricingMath.IsValidInstantDiscount(request.SaleDiscount))
+        {
+            return Errors.Sale.InvalidSaleDiscount;
+        }
 
         var isSaleDiscountRequested = request.SaleDiscount.Type != InstantDiscountType.None && request.SaleDiscount.Value > 0m;
         if (isSaleDiscountRequested && saleLevelEligibleSubtotal <= 0m)
+        {
             return Errors.Sale.NoEligibleLinesForSaleDiscount;
+        }
 
         var infos = new List<SalePricingInfoMessage>();
 
@@ -62,8 +70,11 @@ internal sealed class SalePricingCalculator(IDiscountRuleRepository discountRule
             bestConfiguredSaleRule);
         var totalCapacity = SalePricingMath.RoundMoney(eligibleDrafts.Sum(d => d.SaleDiscountCapacity));
         if (saleDiscountAmount > totalCapacity)
+        {
             return Errors.Sale.BelowRecordedCost("SalePricing.SaleDiscountBelowCost", Guid.Empty,
                 SalePricingMath.RoundMoney(saleLevelEligibleSubtotal - saleDiscountAmount), eligibleDrafts.Sum(d => d.CostTotal));
+        }
+
         var saleDiscountByLineIndex = SalePricingMath.AllocateSaleDiscountAmounts(
             eligibleDrafts,
             lineDrafts.Count,
@@ -75,7 +86,10 @@ internal sealed class SalePricingCalculator(IDiscountRuleRepository discountRule
         {
             var finalLineOrError = FinalizeLine(draft, saleDiscountByLineIndex[draft.LineIndex]);
             if (finalLineOrError.IsError)
+            {
                 return finalLineOrError.Errors;
+            }
+
             finalLines.Add(finalLineOrError.Value);
         }
 
@@ -95,7 +109,10 @@ internal sealed class SalePricingCalculator(IDiscountRuleRepository discountRule
             }
             var draftOrError = DraftLine(line, lineIndex, batchRule);
             if (draftOrError.IsError)
+            {
                 return draftOrError.Errors;
+            }
+
             lineDrafts.Add(draftOrError.Value);
         }
 
@@ -110,12 +127,11 @@ internal sealed class SalePricingCalculator(IDiscountRuleRepository discountRule
         }
 
         var taxableAfterAllDiscounts = SalePricingMath.RoundMoney(draft.TaxableAfterItemDiscount - saleDiscountForLine);
-        var revenueForCostCheck = SalePricingMath.CalculateRevenueForCostCheck(
-            taxableAfterAllDiscounts,
-            draft.TaxRatePercent,
-            draft.IsPriceIncludingTax);
+        var revenueForCostCheck = SalePricingMath.CalculateRevenueForCostCheck(taxableAfterAllDiscounts);
         if (revenueForCostCheck < draft.CostTotal)
+        {
             return Errors.Sale.BelowRecordedCost("SalePricing.BelowCost", draft.InventoryBatchId, revenueForCostCheck, draft.CostTotal);
+        }
 
         var totalPreTaxDiscount = SalePricingMath.RoundMoney(draft.ItemDiscountAmount + saleDiscountForLine);
         var totalAmount = SalePricingMath.CalculateLineTotalAmount(
@@ -214,40 +230,36 @@ internal sealed class SalePricingCalculator(IDiscountRuleRepository discountRule
         }
 
         if (!SalePricingMath.IsValidInstantDiscount(line.ItemDiscount))
+        {
             return Errors.Sale.InvalidDiscount(line.InventoryBatchId);
+        }
 
         var preTaxBeforeDiscount = SalePricingMath.RoundMoney(
             SalePricingMath.ExtractPreTaxAmount(line.Quantity, line.SalesPrice, line.TaxRatePercent, line.IsPriceIncludingTax));
         var costTotal = SalePricingMath.RoundMoney(line.CostPrice * line.Quantity);
-        var maxAllowedItemDiscountFlat = SalePricingMath.CalculateDiscountCapacity(
-            preTaxBeforeDiscount,
-            costTotal,
-            line.TaxRatePercent,
-            line.IsPriceIncludingTax);
+        var maxAllowedItemDiscountFlat = SalePricingMath.CalculateDiscountCapacity(preTaxBeforeDiscount, costTotal);
         var maxAllowedItemDiscountPercent = SalePricingMath.ComputeSafeMaxPercent(preTaxBeforeDiscount, maxAllowedItemDiscountFlat);
         var itemDiscountAmount = SalePricingMath.CalculateEffectiveItemDiscountAmount(
             line.ItemDiscount,
             preTaxBeforeDiscount,
             configuredBatchRule);
         if (itemDiscountAmount > maxAllowedItemDiscountFlat)
+        {
             return Errors.Sale.BelowRecordedCost(
                 "SalePricing.ItemDiscountBelowCost",
                 line.InventoryBatchId,
                 SalePricingMath.RoundMoney(preTaxBeforeDiscount - itemDiscountAmount),
                 costTotal);
+        }
 
         var taxableAfterItemDiscount = SalePricingMath.RoundMoney(preTaxBeforeDiscount - itemDiscountAmount);
-        var revenueAfterItemDiscount = SalePricingMath.CalculateRevenueForCostCheck(
-            taxableAfterItemDiscount,
-            line.TaxRatePercent,
-            line.IsPriceIncludingTax);
+        var revenueAfterItemDiscount = SalePricingMath.CalculateRevenueForCostCheck(taxableAfterItemDiscount);
         if (revenueAfterItemDiscount < costTotal)
+        {
             return Errors.Sale.BelowRecordedCost("SalePricing.BelowCost", line.InventoryBatchId, revenueAfterItemDiscount, costTotal);
-        var saleDiscountCapacity = SalePricingMath.CalculateDiscountCapacity(
-            taxableAfterItemDiscount,
-            costTotal,
-            line.TaxRatePercent,
-            line.IsPriceIncludingTax);
+        }
+
+        var saleDiscountCapacity = SalePricingMath.CalculateDiscountCapacity(taxableAfterItemDiscount, costTotal);
         return new LineDraft(
             lineIndex,
             line.LineType,

@@ -38,7 +38,8 @@ public sealed class CreateAdjustmentCommandValidatorTests
     [Fact]
     public void Validate_WhenReasonDoesNotMatchDirection_ReturnsError()
     {
-        var result = _validator.TestValidate(Valid() with { Direction = InventoryAdjustmentDirection.Increase, Reason = InventoryAdjustmentReason.Damaged });
+        var result = _validator.TestValidate(
+            Valid() with { Direction = InventoryAdjustmentDirection.Increase, Reason = InventoryAdjustmentReason.Damaged });
 
         result.ShouldHaveValidationErrorFor(x => x)
             .WithErrorCode(Errors.Inventory.AdjustmentReasonDirectionMismatch.Code);

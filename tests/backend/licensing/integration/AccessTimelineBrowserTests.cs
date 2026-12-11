@@ -69,13 +69,20 @@ public sealed class AccessTimelineBrowserTests(LicensingPostgreSqlFixture databa
     {
         // The proven CoverageException path: three paid shops, an uncovered fourth, and a real permit for the trading shop.
         var (package, _) = await CoverageExceptionTests.PrepareWithTradingNorthAsync(f);
-        var permit = await CoverageExceptionTests.IssueRealPermitAsync(f, package.Shops[2], CoverageExceptionTests.EarlyStart, deliverObservation: true);
+        var permit = await CoverageExceptionTests.IssueRealPermitAsync(
+            f,
+            package.Shops[2],
+            CoverageExceptionTests.EarlyStart,
+            deliverObservation: true);
         var delivery = f.Checkout.Delivery;
         // Keep the catalogue's TOTP clock behind wall time so the browser's later sign-in steps are never replays.
         using var platform = await f.Checkout.Trial.Catalogue.SignInOwnerAsync();
         using var security = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "security-administrator",
             "access-timeline-cs-security@example.test");
-        var restriction = await RestrictionReleaseTests.SuspendAsync(security, $"/api/admin/accounts/{package.Account:D}/restrictions", "Shop",
+        var restriction = await RestrictionReleaseTests.SuspendAsync(
+            security,
+            $"/api/admin/accounts/{package.Account:D}/restrictions",
+            "Shop",
             package.Shops[2].ShopId, "Trading");
         await DeliverSourceAsync(f);
         var status = await f.ScalarAsync($"""
@@ -93,7 +100,11 @@ public sealed class AccessTimelineBrowserTests(LicensingPostgreSqlFixture databa
         await CoverageTransferApprovalTests.ApplyTransferAsync(transfer, manager);
         f.At(CapacityIncreaseQuoteTests.January31);
         var (package, term) = await CoverageExceptionTests.PrepareWithTradingNorthAsync(f);
-        var permit = await CoverageExceptionTests.IssueRealPermitAsync(f, package.Shops[2], CoverageExceptionTests.EarlyStart, deliverObservation: true);
+        var permit = await CoverageExceptionTests.IssueRealPermitAsync(
+            f,
+            package.Shops[2],
+            CoverageExceptionTests.EarlyStart,
+            deliverObservation: true);
         var id = await CoverageExceptionTests.CreateConsentedExceptionAsync(f, package, term, CoverageExceptionTests.EarlyStart,
             permit.ValidUntil, "CourtesyBridge", permit.ValidUntil);
         var preview = await CoverageExceptionTests.AdminPreviewAsync(manager, package.Account, id);
@@ -122,15 +133,25 @@ public sealed class AccessTimelineBrowserTests(LicensingPostgreSqlFixture databa
         catalogue.Clock.Advance(TimeSpan.FromSeconds(30));
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows())
+        {
             options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, "fixture.json"), options);
         await JsonSerializer.SerializeAsync(file, new
         {
-            operators, password = AuditHistoryTests.InviteePassword, step = f.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds() / 30,
-            account = seeded.Package.Account, shop = seeded.Package.Shops[2].ShopId, restriction = seeded.Restriction,
-            permitEnd = seeded.Permit.ValidUntil, evaluatedAt = seeded.EvaluatedAt,
-            transferAccount = workflows.TransferAccount, destinationAccount = workflows.DestinationAccount,
-            handoffAccount = workflows.HandoffAccount, exception = workflows.Exception,
+            operators,
+            password = AuditHistoryTests.InviteePassword,
+            step = f.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds() / 30,
+            account = seeded.Package.Account,
+            shop = seeded.Package.Shops[2].ShopId,
+            restriction = seeded.Restriction,
+            permitEnd = seeded.Permit.ValidUntil,
+            evaluatedAt = seeded.EvaluatedAt,
+            transferAccount = workflows.TransferAccount,
+            destinationAccount = workflows.DestinationAccount,
+            handoffAccount = workflows.HandoffAccount,
+            exception = workflows.Exception,
         }, cancellationToken: ct);
     }
 
@@ -149,9 +170,15 @@ public sealed class AccessTimelineBrowserTests(LicensingPostgreSqlFixture databa
     private static async Task AcknowledgeOnSignalAsync(SubscriptionRenewalFixture f, Process process, string scratch, CancellationToken ct)
     {
         while (!process.HasExited && !File.Exists(Path.Combine(scratch, "ack.req")))
+        {
             await Task.Delay(30, ct);
+        }
+
         if (process.HasExited)
+        {
             return;
+        }
+
         await f.Checkout.Delivery.DrainAsync(false);
         await File.WriteAllTextAsync(Path.Combine(scratch, "ack.ack"), "delivered", ct);
     }
@@ -173,10 +200,17 @@ public sealed class AccessTimelineBrowserTests(LicensingPostgreSqlFixture databa
             """);
         var observation = new
         {
-            account = seeded.Package.Account, shop = seeded.Package.Shops[2].ShopId, restriction = seeded.Restriction,
-            permitNotBefore = seeded.Permit.NotBefore, permitEnd = seeded.Permit.ValidUntil, evaluatedAt = seeded.EvaluatedAt,
-            outboxStatusesByShopRevision = receipts, browser = "Chromium, 1 passed, zero skips",
-            roles = Roles, languages = new[] { "en-IN", "hi-IN" }, viewport = 390,
+            account = seeded.Package.Account,
+            shop = seeded.Package.Shops[2].ShopId,
+            restriction = seeded.Restriction,
+            permitNotBefore = seeded.Permit.NotBefore,
+            permitEnd = seeded.Permit.ValidUntil,
+            evaluatedAt = seeded.EvaluatedAt,
+            outboxStatusesByShopRevision = receipts,
+            browser = "Chromium, 1 passed, zero skips",
+            roles = Roles,
+            languages = new[] { "en-IN", "hi-IN" },
+            viewport = 390,
             transport = "Local simulator purchase, merchant-signed permit observation, signed loopback delivery",
             limits = "Fixture evidence only; no live provider, production delivery or real device was verified.",
         };

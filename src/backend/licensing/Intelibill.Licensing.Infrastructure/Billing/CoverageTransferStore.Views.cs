@@ -18,7 +18,8 @@ internal sealed partial class CoverageTransferStore
         from persistedRow206 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageTransferProposalRecord>()
         .AsNoTracking()
         where (persistedRow206.TransferId == transfer)
-        select (Guid?)((persistedRow206.SourceAccountId == account) ? persistedRow206.DestinationAccountId : persistedRow206.SourceAccountId))
+        select (Guid?)((persistedRow206.SourceAccountId == account) ? persistedRow206.DestinationAccountId : persistedRow206
+            .SourceAccountId))
         .SingleOrDefaultAsync(ct);
 
     public async Task<ErrorOr<CoverageTransferListV1>> ListAsync(Guid account, Guid actor, CancellationToken ct)
@@ -36,8 +37,13 @@ internal sealed partial class CoverageTransferStore
         var items = new List<CoverageTransferV1>(PageSize);
         foreach (var id in ids
             .Take(PageSize))
+        {
             if (await ViewAsync(id, account, actor, now, ct) is { IsError: false, Value: { } view })
+            {
                 items.Add(view);
+            }
+        }
+
         return new CoverageTransferListV1(account, now, [.. items], ids.Length > PageSize);
     }
 
@@ -55,7 +61,10 @@ internal sealed partial class CoverageTransferStore
         if (await ProposalAsync(transfer, now, ct) is not { } p
                 || p.SourceAccountId != source
                 || p.ShopId != shop)
+        {
             return Errors.Coverage.TransferNotFound;
+        }
+
         return new CoverageTransferOwnerTermsV1(
                 Project(p, await ConsentsAsync(transfer, ct), viewerAccount: null, viewer: null, null),
                 p.SourceAffiliationId);
@@ -72,7 +81,10 @@ internal sealed partial class CoverageTransferStore
         if (await ProposalAsync(transfer, now, ct) is not { } p
                 || (p.SourceAccountId != account
                 && p.DestinationAccountId != account))
+        {
             return Errors.Coverage.TransferNotFound;
+        }
+
         var owner = await OwnerAsync(account, actor, ct);
         var ownName = account == p.DestinationAccountId ? await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccount>()
             .AsNoTracking()
@@ -100,7 +112,13 @@ internal sealed partial class CoverageTransferStore
         return new(p.TransferId, p.ProposalRevision, p.TermsDigest, p.SourceAccountId, p.SourceAccountName,
             p.DestinationAccountId, destinationName, p.ShopId, p.ShopName, p.Treatment, p.CutoverAt, p.SourcePaidThroughAt,
             p.ObservedPermitCount, p.ObservedPermitDeadline, true, p.CreatedAt, p.ExpiresAt, state,
-            p.ApprovalState is not null || p.Blocker is null or "Expired" ? null : p.Blocker, consents, collected, collected && p.ApprovalState is null, purposes, viewer?.Revision);
+            p.ApprovalState is not null
+                || p.Blocker is null or "Expired" ? null : p.Blocker,
+                consents,
+                collected,
+                collected && p.ApprovalState is null,
+                purposes,
+                viewer?.Revision);
     }
 
     /// <summary>The latest decision of a purpose. A revocation always wins its generation, whatever order rows arrived in.</summary>
@@ -120,7 +138,8 @@ internal sealed partial class CoverageTransferStore
     private Task<Proposal?> ProposalAsync(Guid transfer, DateTimeOffset now, CancellationToken ct,
         CoverageTransferShopAuthorityV1? merchant = null) =>
         db.Database.SqlQuery<Proposal>($"""
-            SELECT p.transfer_id, p.proposal_revision, p.terms_digest, p.source_account_id, p.source_account_name::text AS source_account_name,
+            SELECT p.transfer_id, p.proposal_revision, p.terms_digest,
+                p.source_account_id, p.source_account_name::text AS source_account_name,
                 p.destination_account_id, p.source_term_id, p.shop_id, p.shop_name, p.source_affiliation_id, p.treatment,
                 p.cutover_at, p.source_paid_through_at, p.observed_permit_count, p.observed_permit_deadline,
                 p.created_at, p.expires_at, public.coverage_transfer_blocker(p.transfer_id, {now},
@@ -147,11 +166,12 @@ internal sealed partial class CoverageTransferStore
             (Guid?)c.OperationKey,
             c.RequestHash,
             c.RecordedAt,
-            ((c.Purpose == "ShopOwner") ? true : (bool)LicensingDbContext.CoverageTransferOwnerCurrentValue(
+            // Preserve the SQL CASE so shop owners bypass the account-scoped ownership check.
+            (c.Purpose == "ShopOwner" ? true : LicensingDbContext.CoverageTransferOwnerCurrentValue(
                 c.AccountId,
                 c.ActorId,
                 c.MemberId,
-                c.AuthorityRevision)!)))
+                c.AuthorityRevision))!.Value))
         .ToArrayAsync(ct);
 
     private sealed record Proposal(Guid TransferId, long ProposalRevision, string TermsDigest, Guid SourceAccountId,

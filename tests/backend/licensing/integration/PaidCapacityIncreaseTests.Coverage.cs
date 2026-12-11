@@ -35,13 +35,18 @@ public sealed partial class PaidCapacityIncreaseTests
         var stranger = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Owner);
         using var refused = await package.Payer.Client.PostAsJsonAsync($"/api/billing/accounts/{package.Account}/affiliations", new
         {
-            operationKey = Guid.NewGuid(), shopId = stranger.ShopId, withoutCoverage = false, termId = term,
+            operationKey = Guid.NewGuid(),
+            shopId = stranger.ShopId,
+            withoutCoverage = false,
+            termId = term,
         });
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         Assert.Equal("Billing.AffiliationConflict", await CatalogueAdminFixture.CodeAsync(refused));
         Assert.Equal(3L, await fixture.CountAsync("payment_fulfilment_shops", $"term_id='{term}'"));
         Assert.Equal(0L, await fixture.CountAsync("shop_affiliations", $"term_id='{term}'"));
-        Assert.Equal(1L, await delivery.MerchantScalarAsync($"SELECT count(*) FROM shop_memberships WHERE user_id='{package.Payer.UserId}'"));
+        Assert.Equal(
+            1L,
+            await delivery.MerchantScalarAsync($"SELECT count(*) FROM shop_memberships WHERE user_id='{package.Payer.UserId}'"));
     }
 
     /// <summary>A complimentary term covers only the shops its grant names; the payer cannot select it for another.</summary>
@@ -59,7 +64,10 @@ public sealed partial class PaidCapacityIncreaseTests
 
         using var refused = await package.Payer.Client.PostAsJsonAsync($"/api/billing/accounts/{package.Account}/affiliations", new
         {
-            operationKey = Guid.NewGuid(), shopId = package.Shops[1].ShopId, withoutCoverage = false, termId = term,
+            operationKey = Guid.NewGuid(),
+            shopId = package.Shops[1].ShopId,
+            withoutCoverage = false,
+            termId = term,
         });
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         Assert.Equal("Billing.AffiliationConflict", await CatalogueAdminFixture.CodeAsync(refused));

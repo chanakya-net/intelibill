@@ -17,19 +17,27 @@ using Npgsql;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task RealSourceWins_CloseWaitsAndRejectsStaleBoundary()
     {
         await using var setup = await ArrangeAsync();
-        await using var barrier = await TillPostgresBarrier.CreateAsync(setup.Factory.MigratorConnectionString, "till_movements", setup.Shop);
+        await using var barrier = await TillPostgresBarrier.CreateAsync(
+            setup.Factory.MigratorConnectionString,
+            "till_movements",
+            setup.Shop);
         var posting = setup.Client.PostAsJsonAsync("/api/sales", setup.Request());
         var sourcePid = await barrier.WaitForArrivalAsync();
-        var closing = setup.Client.PostAsJsonAsync($"/api/tills/sessions/{setup.Session.Id}/close", new { countedCash = 1000m, expectedVersion = setup.Session.Version, operationKey = "source-before-close" });
+        var closing = setup.Client.PostAsJsonAsync(
+            $"/api/tills/sessions/{setup.Session.Id}/close",
+            new { countedCash = 1000m, expectedVersion = setup.Session.Version, operationKey = "source-before-close" });
         await barrier.WaitForBlockedByAsync(sourcePid);
-        Assert.False(posting.IsCompleted); Assert.False(closing.IsCompleted);
+        Assert.False(posting.IsCompleted);
+        Assert.False(closing.IsCompleted);
         await barrier.ReleaseAsync();
         using var source = await posting.WaitAsync(TimeSpan.FromSeconds(15));
         Assert.True(source.IsSuccessStatusCode, await source.Content.ReadAsStringAsync());
@@ -56,8 +64,10 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         Assert.False(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Sales.AnyAsync(x => x.ShopId == shop));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task CashTenderedFiveHundredForThreeHundred_ChangeTwoHundred()
+#pragma warning restore CA1506
     {
         await using var setup = await ArrangeAsync();
         var request = setup.Request();
@@ -85,7 +95,9 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         Assert.Equal(setup.Session.Id, fetchedSale.GetProperty("tillSessionId").GetGuid());
         Assert.Equal(json.GetProperty("tenderLines").GetRawText(), fetchedSale.GetProperty("tenderLines").GetRawText());
         // A source movement changes xmin, so the opening version cannot close over this sale.
-        var stale = await setup.App.Lifecycle.CloseAsync(new(setup.Shop, setup.Actor, setup.Session.Id, 1300m, null, setup.Session.Version, "stale-close"), default);
+        var stale = await setup.App.Lifecycle.CloseAsync(
+            new(setup.Shop, setup.Actor, setup.Session.Id, 1300m, null, setup.Session.Version, "stale-close"),
+            default);
         Assert.Equal("Till.VersionConflict", stale.FirstError.Code);
     }
 
@@ -109,7 +121,9 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         Assert.Equal(300m, source.Settlement.ReceivableChange);
         Assert.Equal(0m, source.Settlement.StoreCreditRedeemed);
         Assert.False(await setup.App.Db.TillMovements.AnyAsync(x => x.ShopId == setup.Shop));
-        Assert.Equal(1000m, Success(await setup.App.Reads.SessionAsync(setup.Shop, setup.Actor, setup.Session.Id, 1, 20, default)).Session.ExpectedCash);
+        Assert.Equal(
+            1000m,
+            Success(await setup.App.Reads.SessionAsync(setup.Shop, setup.Actor, setup.Session.Id, 1, 20, default)).Session.ExpectedCash);
     }
 
     [Fact]
@@ -125,8 +139,10 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         Assert.False(await setup.App.Db.TillSourceRecords.AnyAsync(x => x.ShopId == setup.Shop));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task TillEvidenceChanged_SameKeyConflicts_AndReplaySurvivesCloseAndDisable()
+#pragma warning restore CA1506
     {
         await using var setup = await ArrangeAsync();
         var request = setup.Request();
@@ -136,7 +152,10 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         setup.App.Db.ChangeTracker.Clear();
         var current = Success(await setup.App.Reads.SessionAsync(setup.Shop, setup.Actor, setup.Session.Id, 1, 20, default)).Session;
         setup.App.Time.Now = DateTimeOffset.UtcNow;
-        Success(await setup.App.Lifecycle.CloseAsync(new(setup.Shop, setup.Actor, current.Id, 1300m, null, current.Version, "closed"), default));
+        Success(
+            await setup.App.Lifecycle.CloseAsync(
+                new(setup.Shop, setup.Actor, current.Id, 1300m, null, current.Version, "closed"),
+                default));
         setup.Factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.Enabled = false;
         using var replay = await setup.Client.PostAsJsonAsync("/api/sales", request);
         Assert.Equal(HttpStatusCode.Created, replay.StatusCode);
@@ -174,7 +193,11 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         var request = setup.Request();
         request["idempotencyKey"] = "till-source-rollback-test";
         // Fail after the immutable movement insert, so real source/till writes share the rollback.
-        await setup.App.Db.Database.ExecuteSqlRawAsync("CREATE FUNCTION fail_sale_source_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.operation_key = 'till-source-rollback-test' THEN RAISE EXCEPTION 'test source rollback'; END IF; RETURN NEW; END $$; CREATE TRIGGER fail_sale_source_test AFTER INSERT ON till_movements FOR EACH ROW EXECUTE FUNCTION fail_sale_source_test();");
+        await setup.App.Db.Database.ExecuteSqlRawAsync(
+            "CREATE FUNCTION fail_sale_source_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF " +
+            "NEW.operation_key = 'till-source-rollback-test' THEN RAISE EXCEPTION 'test source rollback'; END IF; " +
+            "RETURN NEW; END $$; CREATE TRIGGER fail_sale_source_test AFTER INSERT ON till_movements FOR EACH ROW " +
+            "EXECUTE FUNCTION fail_sale_source_test();");
         try
         {
             using var failed = await setup.Client.PostAsJsonAsync("/api/sales", request);
@@ -190,7 +213,8 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         }
         finally
         {
-            await setup.App.Db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_sale_source_test ON till_movements; DROP FUNCTION fail_sale_source_test();");
+            await setup.App.Db.Database.ExecuteSqlRawAsync(
+                "DROP TRIGGER fail_sale_source_test ON till_movements; DROP FUNCTION fail_sale_source_test();");
         }
         using var retried = await setup.Client.PostAsJsonAsync("/api/sales", request);
         Assert.Equal(HttpStatusCode.Created, retried.StatusCode);
@@ -198,22 +222,37 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         Assert.Single(await setup.App.Db.TillMovements.Where(x => x.ShopId == setup.Shop).ToArrayAsync());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task CloseWins_SaleWaitsThenRefusesWithoutLateMovement()
+#pragma warning restore CA1506
     {
         await using var setup = await ArrangeAsync();
-        await using var blocker = new TillTestContext(setup.Factory.MigratorConnectionString, setup.Shop, new TillTestClock { Now = DateTimeOffset.UtcNow });
+        await using var blocker = new TillTestContext(
+            setup.Factory.MigratorConnectionString,
+            setup.Shop,
+            new TillTestClock { Now = DateTimeOffset.UtcNow });
         await using var tx = await blocker.Db.Database.BeginTransactionAsync();
         Success(await blocker.Periods.AuthorizeForWriteAsync(setup.Shop, setup.Session.BusinessDate));
-        var session = Success(await blocker.Posting.AcquireAsync(setup.Shop, setup.Actor, new(setup.Session.Id), setup.Session.BusinessDate))!;
+        var session = Success(
+            await blocker.Posting.AcquireAsync(setup.Shop, setup.Actor, new(setup.Session.Id), setup.Session.BusinessDate))!;
         var totals = Intelibill.Domain.ValueObjects.TillTotals.From([], []);
-        var close = Success(session.Close(totals, 1000m, setup.Actor, DateTimeOffset.UtcNow, setup.Session.BusinessDate, null, false, false));
+        var close = Success(
+            session.Close(totals, 1000m, setup.Actor, DateTimeOffset.UtcNow, setup.Session.BusinessDate, null, false, false));
         blocker.Db.TillCloses.Add(close);
         await blocker.Db.SaveChangesAsync();
         var posting = setup.Client.PostAsJsonAsync("/api/sales", setup.Request());
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        while (!await setup.App.Db.Database.SqlQuery<bool>($"SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type='Lock' AND query LIKE '%FROM till_sessions%' AND pid <> pg_backend_pid()) AS \"Value\"").SingleAsync(timeout.Token))
+        while (!await setup.App.Db.Database.SqlQuery<bool>(
+            $"""
+            SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type='Lock'
+            AND query LIKE '%FROM till_sessions%' AND pid <> pg_backend_pid()) AS "Value"
+            """).SingleAsync(
+                timeout.Token))
+        {
             await Task.Delay(10, timeout.Token);
+        }
+
         Assert.False(posting.IsCompleted);
         await tx.CommitAsync();
         using var response = await posting.WaitAsync(TimeSpan.FromSeconds(10));
@@ -231,11 +270,16 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         Assert.Equal(HttpStatusCode.Created, posted.StatusCode);
         var sale = await setup.App.Db.Sales.SingleAsync(x => x.ShopId == setup.Shop);
         var (foreignShop, foreignOwner, _, _) = await SeedAsync(setup.Factory.MigratorConnectionString);
-        await using var foreign = new TillTestContext(setup.Factory.MigratorConnectionString, foreignShop, new TillTestClock { Now = DateTimeOffset.UtcNow });
+        await using var foreign = new TillTestContext(
+            setup.Factory.MigratorConnectionString,
+            foreignShop,
+            new TillTestClock { Now = DateTimeOffset.UtcNow });
         var foreignSession = await foreign.OpenAsync(foreignShop, foreignOwner, (await foreign.CreateAsync(foreignShop, foreignOwner)).Id);
-        var fk = await Assert.ThrowsAsync<PostgresException>(() => setup.App.Db.Database.ExecuteSqlAsync($"UPDATE sales SET till_session_id={foreignSession.Id} WHERE id={sale.Id}"));
+        var fk = await Assert.ThrowsAsync<PostgresException>(
+            () => setup.App.Db.Database.ExecuteSqlAsync($"UPDATE sales SET till_session_id={foreignSession.Id} WHERE id={sale.Id}"));
         Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, fk.SqlState);
-        var shape = await Assert.ThrowsAsync<PostgresException>(() => setup.App.Db.Database.ExecuteSqlAsync($"UPDATE sales SET tender_lines=NULL WHERE id={sale.Id}"));
+        var shape = await Assert.ThrowsAsync<PostgresException>(
+            () => setup.App.Db.Database.ExecuteSqlAsync($"UPDATE sales SET tender_lines=NULL WHERE id={sale.Id}"));
         Assert.Equal(PostgresErrorCodes.CheckViolation, shape.SqlState);
         await using var runtime = new NpgsqlConnection(setup.Factory.RuntimeConnectionString);
         await runtime.OpenAsync();
@@ -262,19 +306,29 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
 
     private async Task<SaleSetup> ArrangeAsync()
     {
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         var factory = new ApiWebApplicationFactory(fixture);
+#pragma warning restore CA2000
         await factory.InitializeAsync();
         var client = await OpenShopAsync(factory);
         var (shop, service, actor) = await SeedSaleAsync(factory, client);
         var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true; options.AllowedShopIds = [shop];
+        options.Enabled = true;
+        options.AllowedShopIds = [shop];
         await OptInAsync(factory.MigratorConnectionString, shop);
         var app = new TillTestContext(factory.MigratorConnectionString, shop, new TillTestClock { Now = DateTimeOffset.UtcNow });
         var session = await app.OpenAsync(shop, actor, (await app.CreateAsync(shop, actor)).Id);
         return new(factory, client, app, shop, service, actor, session);
     }
 
-    private sealed record SaleSetup(ApiWebApplicationFactory Factory, HttpClient Client, TillTestContext App, Guid Shop, Guid Service, Guid Actor, TillSessionDto Session) : IAsyncDisposable
+    private sealed record SaleSetup(
+        ApiWebApplicationFactory Factory,
+        HttpClient Client,
+        TillTestContext App,
+        Guid Shop,
+        Guid Service,
+        Guid Actor,
+        TillSessionDto Session) : IAsyncDisposable
     {
         public JsonObject Request()
         {
@@ -293,7 +347,10 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
 
     private static object Request(Guid service) => new
     {
-        idempotencyKey = Guid.NewGuid().ToString(), paymentMethod = "Cash", paidAmount = 300m, dueAmount = 0m,
+        idempotencyKey = Guid.NewGuid().ToString(),
+        paymentMethod = "Cash",
+        paidAmount = 300m,
+        dueAmount = 0m,
         items = new[] { new { barcode = "SERVICE", batchNumber = "", itemName = "Repair", quantity = 1m, costPrice = 0m,
             salesPrice = 300m, mrp = 0m, taxRatePercent = 0m, isPriceIncludingTax = false,
             inventoryBatchId = Guid.Empty, lineType = "Service", serviceId = service } }
@@ -302,11 +359,14 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
     private static async Task<HttpClient> OpenShopAsync(ApiWebApplicationFactory factory)
     {
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
-        using var registered = await client.EnrollAsync(new { email = $"till-sale-{Guid.NewGuid():N}@example.test", password = "Pass123!Aa", firstName = "Till", lastName = "Owner" });
+        using var registered = await client.EnrollAsync(
+            new { email = $"till-sale-{Guid.NewGuid():N}@example.test", password = "Pass123!Aa", firstName = "Till", lastName = "Owner" });
         registered.EnsureSuccessStatusCode();
         var auth = await registered.Content.ReadFromJsonAsync<JsonElement>();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.GetProperty("accessToken").GetString());
-        using var created = await client.PostAsJsonAsync("/api/shops", new { name = "Till Sales", address = "Address", city = "City", state = "State", pincode = "560001" });
+        using var created = await client.PostAsJsonAsync(
+            "/api/shops",
+            new { name = "Till Sales", address = "Address", city = "City", state = "State", pincode = "560001" });
         created.EnsureSuccessStatusCode();
         var scope = await created.Content.ReadFromJsonAsync<JsonElement>();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", scope.GetProperty("accessToken").GetString());
@@ -322,7 +382,16 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         // The fixture connection is a schema-owner scope for setup; HTTP still uses the restricted runtime role.
         var shop = await db.Shops.OrderByDescending(x => x.CreatedAt).FirstAsync(x => x.Name == "Till Sales");
         var actor = (await db.ShopMemberships.SingleAsync(x => x.ShopId == shop.Id)).UserId;
-        Assert.False(shop.DeclareTaxProfile(null, "29", TaxRegime.Unregistered, null, null, EInvoiceStatus.BelowThreshold, actor, DateTimeOffset.UtcNow).IsError);
+        Assert.False(
+            shop.DeclareTaxProfile(
+                null,
+                "29",
+                TaxRegime.Unregistered,
+                null,
+                null,
+                EInvoiceStatus.BelowThreshold,
+                actor,
+                DateTimeOffset.UtcNow).IsError);
         var service = Service.Create(shop.Id, "SERVICE", "Repair", null, 300m, null, 0m, false, true, actor);
         db.Services.Add(service);
         await db.SaveChangesAsync();

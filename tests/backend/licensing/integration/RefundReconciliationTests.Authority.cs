@@ -52,7 +52,11 @@ public sealed partial class RefundReconciliationTests
                 (SELECT count(*) FROM public.refund_outcome($2,$4))
             """, connection, tx);
         query.Parameters.AddWithValue(Instant);
-        foreach (var id in new[] { Guid.NewGuid(), package.Account, request }) query.Parameters.AddWithValue(id);
+        foreach (var id in new[] { Guid.NewGuid(), package.Account, request })
+        {
+            query.Parameters.AddWithValue(id);
+        }
+
         await using var result = await query.ExecuteReaderAsync();
         Assert.True(await result.ReadAsync());
         Assert.Equal(new long[] { 0, 0, 0, 1, 0 }, Enumerable.Range(0, 5).Select(result.GetInt64));

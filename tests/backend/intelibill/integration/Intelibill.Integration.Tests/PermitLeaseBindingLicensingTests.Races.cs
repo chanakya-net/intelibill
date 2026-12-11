@@ -90,7 +90,11 @@ public sealed partial class PermitLeaseBindingLicensingTests
                     ?? ActivatorUtilities.CreateInstance(provider, descriptor.ImplementationType!));
                 return new HookedStreamingService(inner, async () =>
                 {
-                    if (!armed) return;
+                    if (!armed)
+                    {
+                        return;
+                    }
+
                     beforeComplete.TrySetResult();
                     await releaseComplete.Task;
                 });
@@ -119,7 +123,8 @@ public sealed partial class PermitLeaseBindingLicensingTests
             (record.GetProperty("status").GetString(), record.GetProperty("refusalCode").GetString()));
         Assert.Equal(new Evidence(1, 0, 1), await EvidenceAsync(actor.Shop));
         _output.WriteLine(
-            $"Restriction committed mid-stream withheld permit with {record.GetProperty("refusalCode").GetString()}; evidence={await EvidenceAsync(actor.Shop)}");
+            $"Restriction committed mid-stream withheld permit with " +
+            $"{record.GetProperty("refusalCode").GetString()}; evidence={await EvidenceAsync(actor.Shop)}");
     }
 
     private sealed class HookedStreamingService(
@@ -135,7 +140,10 @@ public sealed partial class PermitLeaseBindingLicensingTests
             await foreach (var record in inner.StreamAsync(activeShopId, snapshotId, startedAt, cancellationToken))
             {
                 if (record is OfflineSalesSnapshotCompleteRecord)
+                {
                     await beforeComplete();
+                }
+
                 yield return record;
             }
         }

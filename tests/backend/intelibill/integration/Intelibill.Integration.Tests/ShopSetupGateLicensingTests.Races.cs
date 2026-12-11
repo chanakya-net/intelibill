@@ -137,7 +137,10 @@ public sealed partial class ShopSetupGateLicensingTests
 
     private static object Bank(string accountNumber) => new
     {
-        bankName = "Fixture Bank", accountNumber, accountType = "Savings",
-        ifscCode = "HDFC0001234", accountHolderName = "Fixture Owner",
+        bankName = "Fixture Bank",
+        accountNumber,
+        accountType = "Savings",
+        ifscCode = "HDFC0001234",
+        accountHolderName = "Fixture Owner",
     };
 }

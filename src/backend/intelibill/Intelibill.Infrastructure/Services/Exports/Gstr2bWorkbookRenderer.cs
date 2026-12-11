@@ -9,6 +9,7 @@ public sealed class Gstr2bWorkbookRenderer : IGstr2bWorkbookRenderer
 {
     private const string ExcelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
+#pragma warning disable CA1062 // An explicit null guard on report would change exception behavior.
     public Gstr2bExportDto Render(Gstr2bReport report, Gstr2bExportKind kind, CancellationToken ct)
     {
         using var workbook = new XLWorkbook();
@@ -27,6 +28,7 @@ public sealed class Gstr2bWorkbookRenderer : IGstr2bWorkbookRenderer
         workbook.SaveAs(stream);
         return new Gstr2bExportDto(stream.ToArray(), ExcelContentType, $"gstr2b-{report.Summary.Period}-{suffix}.xlsx");
     }
+#pragma warning restore CA1062
 
     public Task WriteToStreamAsync(Gstr2bReport report, Gstr2bExportKind kind, Stream destination, CancellationToken ct)
     {
@@ -142,7 +144,9 @@ public sealed class Gstr2bWorkbookRenderer : IGstr2bWorkbookRenderer
     {
         var sheet = workbook.Worksheets.Add(name);
         for (var column = 0; column < headers.Length; column++)
+        {
             sheet.Cell(1, column + 1).Value = headers[column];
+        }
 
         sheet.Row(1).Style.Font.Bold = true;
         sheet.SheetView.FreezeRows(1);

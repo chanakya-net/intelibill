@@ -12,8 +12,16 @@ public sealed partial class AccessTimelineTests
     {
         await using var run = await StartPermitRunAsync();
         using var platform = await SignInPlatformAsync(run.Fixture);
-        using var manager = await SignInRoleAsync(run.Fixture, platform, "licensing-manager", "access-timeline-receipt-manager@example.test");
-        using var security = await SignInRoleAsync(run.Fixture, platform, "security-administrator", "access-timeline-receipt-security@example.test");
+        using var manager = await SignInRoleAsync(
+            run.Fixture,
+            platform,
+            "licensing-manager",
+            "access-timeline-receipt-manager@example.test");
+        using var security = await SignInRoleAsync(
+            run.Fixture,
+            platform,
+            "security-administrator",
+            "access-timeline-receipt-security@example.test");
 
         var queued = (await ShopAsync(manager, run.Account)).GetProperty("propagation");
         Assert.Equal(("Pending", "AwaitingAcknowledgement"),
@@ -32,7 +40,11 @@ public sealed partial class AccessTimelineTests
         await run.DeliverAsync();
         await AssertPermitAsync(manager, run, permit, outstanding: 1, synchronized: syncedAt);
 
-        var restriction = await RestrictionReleaseTests.SuspendAsync(security, $"/api/admin/accounts/{run.Account:D}/restrictions", "Account", null);
+        var restriction = await RestrictionReleaseTests.SuspendAsync(
+            security,
+            $"/api/admin/accounts/{run.Account:D}/restrictions",
+            "Account",
+            null);
         var row = Single(await ItemsAsync(security, TimelinePath(run.Account)), "SuspensionRecorded", restriction);
         var decision = Assert.Single(row.GetProperty("receipts").EnumerateArray());
         Assert.Equal((run.Owner.ShopId, "Pending"), (decision.GetProperty("shopId").GetGuid(), decision.GetProperty("state").GetString()));
@@ -62,7 +74,10 @@ public sealed partial class AccessTimelineTests
         await AssertLicensingOnlyAsync(run, manager, security);
     }
 
-    private static async Task AssertPermitAsync(SessionRefreshCookieBrowser admin, DevicePermitObservationTests.Run run, DevicePermitObservationTests.Permit permit,
+    private static async Task AssertPermitAsync(
+        SessionRefreshCookieBrowser admin,
+        DevicePermitObservationTests.Run run,
+        DevicePermitObservationTests.Permit permit,
         int outstanding, DateTimeOffset? synchronized)
     {
         run.Clock.Now = outstanding == 0 ? run.Clock.Now : permit.ValidUntil - Microsecond;
@@ -76,7 +91,9 @@ public sealed partial class AccessTimelineTests
         Assert.True(devices.GetProperty("shopRevision").GetInt64() > 0);
         Assert.Equal(JsonValueKind.String, devices.GetProperty("authorityVerifiedAt").ValueKind);
         if (synchronized is { } at)
+        {
             Assert.Equal(at, devices.GetProperty("lastSynchronizedAt").GetDateTimeOffset());
+        }
     }
 
     /// <summary>Both reporting reads complete without any request reaching the merchant service.</summary>
@@ -84,9 +101,14 @@ public sealed partial class AccessTimelineTests
     {
         var before = run.Fixture.MerchantTraffic.Count;
         foreach (var admin in admins)
+        {
             foreach (var path in new[]
                      { OverviewPath(run.Account), TimelinePath(run.Account), OverviewPath(run.Account, run.Owner.ShopId) })
+            {
                 await ReadAsync(await admin.SendAsync(HttpMethod.Get, path));
+            }
+        }
+
         Assert.Equal(before, run.Fixture.MerchantTraffic.Count);
     }
 
@@ -101,12 +123,14 @@ public sealed partial class AccessTimelineTests
     {
         using var key = TestRsaKeys.Create(TestRsaKeyPurpose.General);
         var clock = new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() };
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var fixture = await EntitlementDeliveryFixture.StartAsync(database, businessClock: clock, countAllTraffic: true,
             merchantExtras: new Dictionary<string, string?>
             {
                 ["OfflineLicensePermit:LocalKeyId"] = "access-timeline-permit",
                 ["OfflineLicensePermit:LocalPrivateKeyPem"] = key.ExportPkcs8PrivateKeyPem(),
             });
+#pragma warning restore CA2000
         var (owner, account) = await DevicePermitObservationTests.Run.OpenShopAsync(fixture, clock.Now);
         return new(fixture, clock, owner, account);
     }

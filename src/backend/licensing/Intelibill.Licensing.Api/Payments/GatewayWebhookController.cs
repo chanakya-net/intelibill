@@ -25,7 +25,9 @@ public sealed partial class GatewayWebhookController(IMessageBus bus, ILoggerFac
     {
         Response.Headers.CacheControl = "no-store";
         if (Request.ContentLength > Limit)
+        {
             return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+        }
 
         var ct = HttpContext.RequestAborted;
         try
@@ -33,7 +35,10 @@ public sealed partial class GatewayWebhookController(IMessageBus bus, ILoggerFac
             var body = new byte[Limit + 1];
             var length = await Request.Body.ReadAtLeastAsync(body, body.Length, false, ct);
             if (length > Limit)
+            {
                 return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+            }
+
             var headers = Request.Headers.Where(pair => pair.Value.Count == 1)
                 .ToDictionary(pair => pair.Key, pair => pair.Value[0]!, StringComparer.OrdinalIgnoreCase);
             var receipt = await bus.InvokeAsync<GatewayWebhookReceipt>(

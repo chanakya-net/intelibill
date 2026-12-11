@@ -29,7 +29,10 @@ public sealed class SimulatorPurchaseBrowserTests(LicensingPostgreSqlFixture dat
         var evidence = Environment.GetEnvironmentVariable("SIMULATOR_PURCHASE_EVIDENCE_DIR");
         Assert.False(string.IsNullOrWhiteSpace(evidence), "Set SIMULATOR_PURCHASE_EVIDENCE_DIR.");
         Directory.CreateDirectory(evidence);
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = SimulatorPurchaseFixture.WholeSecondStart }, browser: true);
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = SimulatorPurchaseFixture.WholeSecondStart },
+            browser: true);
         var (payer, quote) = await PrepareAsync(fixture);
         var run = new Run(Path.Combine(ProjectPaths.Root, "src/frontend/intelibill"), evidence, payer.Email, quote);
         using var staged = new MerchantWebBuild(run.Frontend);
@@ -79,9 +82,14 @@ public sealed class SimulatorPurchaseBrowserTests(LicensingPostgreSqlFixture dat
 
     private async Task RunAsync(Run run, string origin, string phase, CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration, "--grep", "@" + phase })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(run.Frontend, "node_modules");
         start.Environment["SIMULATOR_PURCHASE_MERCHANT_WEB"] = origin;
         start.Environment["SIMULATOR_PURCHASE_OWNER"] = run.Owner;
@@ -89,7 +97,8 @@ public sealed class SimulatorPurchaseBrowserTests(LicensingPostgreSqlFixture dat
         start.Environment["SIMULATOR_PURCHASE_EVIDENCE_DIR"] = run.Evidence;
         start.Environment["SIMULATOR_PURCHASE_ACCOUNT"] = run.Quote.AccountId.ToString("D");
         start.Environment["SIMULATOR_PURCHASE_ORDER"] = run.Quote.OrderId.ToString("D");
-        start.Environment["SIMULATOR_PURCHASE_TOTAL"] = "₹" + (run.Quote.AmountPaise / 100m).ToString("N2", CultureInfo.GetCultureInfo("en-IN"));
+        start.Environment[
+            "SIMULATOR_PURCHASE_TOTAL"] = "₹" + (run.Quote.AmountPaise / 100m).ToString("N2", CultureInfo.GetCultureInfo("en-IN"));
         await using var browser = new OwnedProcess(start);
         var stdout = browser.Process.StandardOutput.ReadToEndAsync(ct);
         var stderr = browser.Process.StandardError.ReadToEndAsync(ct);
@@ -97,7 +106,11 @@ public sealed class SimulatorPurchaseBrowserTests(LicensingPostgreSqlFixture dat
         var report = await stdout;
         output.WriteLine(report);
         var raw = Path.Combine(run.Evidence, "playwright");
-        if (Directory.Exists(raw)) Directory.Delete(raw, recursive: true);
+        if (Directory.Exists(raw))
+        {
+            Directory.Delete(raw, recursive: true);
+        }
+
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, phase + "-playwright.log"), report, ct);
         Assert.True(browser.Process.ExitCode == 0 && report.Contains("1 passed", StringComparison.Ordinal)
             && !report.Contains("skipped", StringComparison.OrdinalIgnoreCase), report + await stderr);
@@ -115,16 +128,21 @@ public sealed class SimulatorPurchaseBrowserTests(LicensingPostgreSqlFixture dat
         await process.Process.WaitForExitAsync(ct);
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "build-and-postgres.json"), JsonSerializer.Serialize(new
         {
-            sha, buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
-            amountPaise = run.Quote.AmountPaise, shopCount = run.Quote.ShopCount,
+            sha,
+            buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
+            amountPaise = run.Quote.AmountPaise,
+            shopCount = run.Quote.ShopCount,
             verifiedPayments = await fixture.CountAsync("verified_payments"),
             fulfilments = await fixture.CountAsync("payment_fulfilments"),
             paidTermFacts = await fixture.CountAsync("subscription_term_facts", "basis = 'Paid'"),
             paidShopLinks = await fixture.CountAsync("payment_fulfilment_shops"),
             pendingSnapshotsAfterFulfilment = pendingSnapshots,
             appliedOutbox = await fixture.CountAsync("entitlement_outbox", "status = 'Applied'"),
-            command = "bun x playwright test --config " + Configuration, phases = Phases,
-            passed = 3, skipped = 0, boundary = "Development simulator only; no real payment provider was contacted.",
+            command = "bun x playwright test --config " + Configuration,
+            phases = Phases,
+            passed = 3,
+            skipped = 0,
+            boundary = "Development simulator only; no real payment provider was contacted.",
         }), ct);
     }
 
@@ -139,6 +157,8 @@ internal sealed class SimulatorPurchaseBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("SIMULATOR_PURCHASE_RUN_BROWSER") != "1")
+        {
             Skip = "Set SIMULATOR_PURCHASE_RUN_BROWSER=1 after building the shipping merchant application.";
+        }
     }
 }

@@ -12,12 +12,12 @@ internal sealed class GatewayInboxEvidenceProtector(IDataProtectionProvider prot
             .Protect(parsed.Refund is { } hint
                 ? JsonSerializer.SerializeToUtf8Bytes(new { type = parsed.ProviderKind, account = parsed.PayloadAccountId, refund = hint })
                 : JsonSerializer.SerializeToUtf8Bytes(new
-            {
-                type = parsed.ProviderKind,
-                account = parsed.PayloadAccountId,
-                occurredAt = parsed.OccurredAt,
-                state = parsed.Payment?.State.ToString(),
-                amountPaise = parsed.Payment?.AmountPaise,
-                currency = parsed.Payment?.Currency
-            }));
+                {
+                    type = parsed.ProviderKind,
+                    account = parsed.PayloadAccountId,
+                    occurredAt = parsed.OccurredAt,
+                    state = parsed.Payment?.State.ToString(),
+                    amountPaise = parsed.Payment?.AmountPaise,
+                    currency = parsed.Payment?.Currency
+                }));
 }

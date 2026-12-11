@@ -10,8 +10,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class RefundRequestTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ListsAreAccountScoped()
+#pragma warning restore CA1506
     {
         await using var fixture = await StartAsync(database, RequestedInstant);
         var package = await fixture.PackageAsync(1, ["Scoped Shop"]);
@@ -69,7 +71,10 @@ public sealed partial class RefundRequestTests
         await runtime.OpenAsync();
         await using var tx = await runtime.BeginTransactionAsync();
         await using (var set = new NpgsqlCommand($"SELECT set_config('app.billing_account_id', '{otherAccount:D}', true)", runtime, tx))
+        {
             await set.ExecuteNonQueryAsync();
+        }
+
         await using var count = new NpgsqlCommand("SELECT count(*) FROM public.refund_requests", runtime, tx);
         Assert.Equal(0L, (long)(await count.ExecuteScalarAsync())!);
     }

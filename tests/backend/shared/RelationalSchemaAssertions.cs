@@ -26,9 +26,15 @@ internal static class RelationalSchemaAssertions
                 }
 
                 if (Normalize(column.StoreType) != Normalize(actual.Type))
+                {
                     failures.Add($"{key}: model type {column.StoreType}, catalog type {actual.Type}");
+                }
+
                 if (column.IsNullable != actual.Nullable)
+                {
                     failures.Add($"{key}: model nullable {column.IsNullable}, catalog nullable {actual.Nullable}");
+                }
+
                 if (actual.Identity is { } identity)
                 {
                     var expected = identity == "ALWAYS" ? "IdentityAlwaysColumn" : "IdentityByDefaultColumn";
@@ -37,7 +43,9 @@ internal static class RelationalSchemaAssertions
                         && entity.GetTableName() == table.Name
                         && property.GetColumnName() == column.Name
                         && property.FindAnnotation("Npgsql:ValueGenerationStrategy")?.Value?.ToString() == expected))
+                    {
                         failures.Add($"{key}: expected {expected} generation mapping");
+                    }
                 }
             }
         }
@@ -70,8 +78,11 @@ internal static class RelationalSchemaAssertions
         await using var reader = await command.ExecuteReaderAsync();
         var columns = new Dictionary<(string, string, string), Column>();
         while (await reader.ReadAsync())
+        {
             columns.Add((reader.GetString(0), reader.GetString(1), reader.GetString(2)),
                 new Column(reader.GetString(4), reader.GetBoolean(3), reader.IsDBNull(5) ? null : reader.GetString(5)));
+        }
+
         return columns;
     }
 

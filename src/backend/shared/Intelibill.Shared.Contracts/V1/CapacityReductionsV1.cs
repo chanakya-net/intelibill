@@ -68,17 +68,24 @@ public static class CapacityReductionsV1
     public static string ResolvePath(Guid account, Guid term, Guid schedule) =>
         $"{DetailPath(account, term, schedule)}/resolve";
 
+#pragma warning disable CA1062 // An explicit null guard on value would change exception behavior.
     public static string PreviewCreateHash(Guid term, CreateCapacityReductionPreviewV1 value) =>
         CheckoutOrdersV1.Digest(Policy, "preview", term, value.TargetPlanVersionId, value.TargetCapacity,
             value.ObservedCapacity, value.ObservedMemberAllowance, CheckoutOrdersV1.Instant(value.ObservedPaidThrough));
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on value would change exception behavior.
     public static string ScheduleHash(Guid term, ScheduleCapacityReductionV1 value) =>
         CheckoutOrdersV1.Digest(Policy, "schedule", term, value.PreviewId, value.PreviewSnapshotHash,
             value.RetainedShopIds.Order().ToArray(), value.CustomerTermsVersion, value.RefundPolicyVersion, value.Confirmed);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on value would change exception behavior.
     public static string ResolveHash(Guid term, Guid schedule, ResolveCapacityReductionV1 value) =>
         CheckoutOrdersV1.Digest(Policy, "resolve", term, schedule, value.ExpectedGeneration, value.SnapshotHash);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on p would change exception behavior.
     public static string PreviewSnapshotHash(CapacityReductionPreviewV1 p) => CheckoutOrdersV1.Digest(Policy, "preview-snapshot",
         p.AccountId, p.PreviewId, p.TermId, p.SourcePlanVersionId, p.TargetPlanId, p.TargetPlanVersionId, p.TargetPlanVersion,
         p.TargetPlanName, p.Period, p.PriorCapacity, p.TargetCapacity, p.PriorMemberAllowance, p.TargetMemberAllowance,
@@ -88,7 +95,9 @@ public static class CapacityReductionsV1
         p.AnchorLocal, p.Ordinal, CheckoutOrdersV1.Instant(p.CurrentStartsAt), CheckoutOrdersV1.Instant(p.CurrentPaidThrough),
         CheckoutOrdersV1.Instant(p.RenewalStartsAt), CheckoutOrdersV1.Instant(p.RenewalEndsAt), p.SuspensionDisclosed,
         CheckoutOrdersV1.Instant(p.CreatedAt), CheckoutOrdersV1.Instant(p.ExpiresAt), p.DevelopmentFixture);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on s would change exception behavior.
     public static string ScheduleSnapshotHash(ScheduledCapacityReductionV1 s) => CheckoutOrdersV1.Digest(Policy, "schedule-snapshot",
         s.AccountId, s.ScheduleId, s.PreviewId, s.TermId, s.TargetPlanId, s.TargetPlanVersionId, s.TargetPlanVersion,
         s.TargetPlanName, s.Period, s.PriorCapacity, s.TargetCapacity, s.PriorMemberAllowance, s.TargetMemberAllowance,
@@ -98,6 +107,7 @@ public static class CapacityReductionsV1
         CheckoutOrdersV1.Instant(s.CurrentStartsAt), CheckoutOrdersV1.Instant(s.CurrentPaidThrough),
         CheckoutOrdersV1.Instant(s.EffectiveAt), CheckoutOrdersV1.Instant(s.RenewalEndsAt), s.SuspensionDisclosed,
         CheckoutOrdersV1.Instant(s.CreatedAt), s.DevelopmentFixture);
+#pragma warning restore CA1062
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

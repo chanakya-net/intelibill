@@ -7,8 +7,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class DevicePermitObservationTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ObservationCarriesOnlyAllowListedFieldsAndAnOpaqueDeviceReference()
+#pragma warning restore CA1506
     {
         var contract = JsonElement.Parse(File.ReadAllText(Path.Combine(ProjectPaths.Root,
             "tests/contracts/licensing/offline-device-observation-v1.json")));
@@ -18,7 +20,9 @@ public sealed partial class DevicePermitObservationTests
         Assert.Equal(vector.GetProperty("expected").GetString(), OfflineDeviceObservationsV1.DeviceRef(
             vector.GetProperty("shopId").GetGuid(), vector.GetProperty("deviceId").GetString()!));
         foreach (var limit in contract.GetProperty("limits").EnumerateObject())
+        {
             Assert.Equal(limit.Value.GetString(), OfflineDeviceObservationsV1.Limit(limit.Name));
+        }
 
         await using var run = await Run.StartAsync(database);
         var permit = await run.IssuePermitAsync(Device);
@@ -35,7 +39,9 @@ public sealed partial class DevicePermitObservationTests
                 """))!).Split('\n');
             Assert.Equal(2, payloads.Length);
             foreach (var payload in payloads)
+            {
                 AssertAllowListed(contract, payload, run, permit);
+            }
         }
 
         // What licensing keeps is the same closed set: no column can hold merchant content.
@@ -71,13 +77,22 @@ public sealed partial class DevicePermitObservationTests
         var body = JsonElement.Parse(payload);
         Assert.Equal(Names(contract.GetProperty("fields")), body.EnumerateObject().Select(member => member.Name));
         if (body.GetProperty("permit").ValueKind == JsonValueKind.Object)
+        {
             Assert.Equal(Names(contract.GetProperty("permitFields")),
                 body.GetProperty("permit").EnumerateObject().Select(member => member.Name));
+        }
+
         foreach (var forbidden in Names(contract.GetProperty("forbiddenFields")))
+        {
             Assert.DoesNotContain($"\"{forbidden}\"", payload);
+        }
+
         foreach (var secret in new[] { Device, permit.LeaseId.ToString("D"), permit.GrantId.ToString("D"),
             run.Owner.UserId.ToString("D"), "Fixture stock", "Walk-in Meera", "A/2627" })
+        {
             Assert.DoesNotContain(secret, payload);
+        }
+
         Assert.Equal(OfflineDeviceObservationsV1.DeviceRef(run.Owner.ShopId, Device), body.GetProperty("deviceRef").GetString());
     }
 

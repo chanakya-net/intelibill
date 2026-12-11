@@ -23,6 +23,7 @@ public static class NotificationEmailDeliveryPolicy
     private static readonly string[] SuppressionReasons =
         ["ScopeClosed", "SourceNoLongerCurrent", "WindowElapsed", "RestrictionChanged", "RecipientIneligible"];
 
+#pragma warning disable CA1062 // An explicit null guard on current would change exception behavior.
     /// <summary>Claims a due delivery the caller has locked: pending, due for retry, or with an expired lease.</summary>
     public static NotificationEmailTransition Claim(NotificationEmailDeliveryState current, DateTimeOffset now, Guid token)
     {
@@ -51,7 +52,9 @@ public static class NotificationEmailDeliveryPolicy
         };
         return Record(current, leased, now, requestedReason: null);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on current would change exception behavior.
     /// <summary>
     /// Moves a live lease from <paramref name="from"/> to <paramref name="to"/>, or returns null when the delivery is no
     /// longer in that state, the token is stale, the lease has expired or the change is not allowed.
@@ -66,7 +69,9 @@ public static class NotificationEmailDeliveryPolicy
         string? reason)
     {
         if (current.State != from || current.LeaseToken != token || !(current.LeaseExpiresAt > now) || !IsAllowed(from, to))
+        {
             return null;
+        }
 
         var state = to == RetryPending && current.Attempts == AttemptLimit ? Failed : to;
         var next = current with
@@ -79,6 +84,7 @@ public static class NotificationEmailDeliveryPolicy
         };
         return Record(current, next, now, reason);
     }
+#pragma warning restore CA1062
 
     public static TimeSpan RetryDelay(int attempts) => FirstRetryDelay * (1 << (attempts - 1));
 

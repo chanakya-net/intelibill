@@ -61,7 +61,8 @@ public sealed partial class ShopAccountClosureTests(LicensingPostgreSqlFixture d
             expectedVersion = preview.GetProperty("closureVersion").GetInt64(),
             ownerVersion = preview.GetProperty("ownerVersion").GetInt64(),
             workDigest = preview.GetProperty("workDigest").GetString(),
-            reviewedKnownWork = true, consideredDeviceQueues = true,
+            reviewedKnownWork = true,
+            consideredDeviceQueues = true,
             financialTreatment = "NoFinancialChange",
         };
         using var denied = await payer.Client.PostAsJsonAsync(route + "/closure", command);

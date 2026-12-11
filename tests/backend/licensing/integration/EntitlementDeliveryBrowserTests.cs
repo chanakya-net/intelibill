@@ -30,11 +30,17 @@ public sealed class EntitlementDeliveryBrowserTests(LicensingPostgreSqlFixture d
             (run, ct) => PrepareAndDemonstrateAsync(fixture, run, owner, before, ct));
     }
 
-    private async Task PrepareAndDemonstrateAsync(EntitlementDeliveryFixture fixture, EntitlementBrowserRun run, Merchant owner, long before, CancellationToken ct)
+    private async Task PrepareAndDemonstrateAsync(
+        EntitlementDeliveryFixture fixture,
+        EntitlementBrowserRun run,
+        Merchant owner,
+        long before,
+        CancellationToken ct)
     {
         await run.AssertPhaseAsync(fixture, "prepare", ct);
         var policy = (Guid)(await fixture.SourceScalarAsync("SELECT id FROM public.trial_policy_versions WHERE status = 2"))!;
-        var revision = (int)(await fixture.SourceScalarAsync($"SELECT revision FROM public.trial_policy_versions WHERE id = '{policy:D}'"))!;
+        var revision = (int)(await fixture.SourceScalarAsync(
+            $"SELECT revision FROM public.trial_policy_versions WHERE id = '{policy:D}'"))!;
         fixture.Transport.LeaseClock.Now = BillingAccountsFixture.WholeSecondNow().AddMinutes(1);
         var acceptance = new ShopTrialAcceptanceV1(Guid.NewGuid(), policy, revision, "trial-local-1", true);
         Assert.Equal("Applied", (await ShopTrialTests.StartAndWaitAsync(owner, acceptance)).Status);
@@ -99,8 +105,10 @@ public sealed class EntitlementDeliveryBrowserTests(LicensingPostgreSqlFixture d
     }
 
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task WriteEvidenceAsync(EntitlementDeliveryFixture fixture, EntitlementBrowserRun run,
         EntitlementSnapshotV1 trial, Guid shop, long before, string times, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var stock = await fixture.MerchantScalarAsync($"SELECT count(*) FROM public.inventory_batches WHERE shop_id = '{shop:D}'");
         Assert.Equal(4L, stock);
@@ -114,11 +122,20 @@ public sealed class EntitlementDeliveryBrowserTests(LicensingPostgreSqlFixture d
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "postgres-evidence.json"), JsonSerializer.Serialize(new
         {
             provenance = "Local PostgreSQL, two Kestrel APIs and shipping web builds, fixture keys and dates",
-            eventId = trial.EventId, trialStarts = ShopTrialFixture.Start, trialEnds = ShopTrialFixture.Start.AddDays(14),
-            evidenceBeforeTrialDelivery = before, evidenceAfterRetry = before + 1, evidenceAfterBoundary = before + 2,
-            snapshotResponseLostAfterCommit = true, acknowledgementResponseLostAfterCommit = true,
-            acknowledgementInboxCount = 1, finalAcknowledgement = "Applied", originalTimestamps = parsed.RootElement,
-            restriction = "Trading", enforcementActivatedAt = (DateTimeOffset?)null, stock,
+            eventId = trial.EventId,
+            trialStarts = ShopTrialFixture.Start,
+            trialEnds = ShopTrialFixture.Start.AddDays(14),
+            evidenceBeforeTrialDelivery = before,
+            evidenceAfterRetry = before + 1,
+            evidenceAfterBoundary = before + 2,
+            snapshotResponseLostAfterCommit = true,
+            acknowledgementResponseLostAfterCommit = true,
+            acknowledgementInboxCount = 1,
+            finalAcknowledgement = "Applied",
+            originalTimestamps = parsed.RootElement,
+            restriction = "Trading",
+            enforcementActivatedAt = (DateTimeOffset?)null,
+            stock,
             privateBrowserRequestsReachedApi = 0,
         }, Indented), ct);
     }
@@ -133,6 +150,8 @@ internal sealed class EntitlementDeliveryBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("ENTITLEMENT_DELIVERY_RUN_BROWSER") != "1")
+        {
             Skip = "Set ENTITLEMENT_DELIVERY_RUN_BROWSER=1 after building both shipping applications.";
+        }
     }
 }

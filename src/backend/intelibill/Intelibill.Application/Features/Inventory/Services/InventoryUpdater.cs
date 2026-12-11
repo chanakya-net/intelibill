@@ -19,7 +19,9 @@ internal sealed class InventoryUpdater(
         {
             inventory = await inventoryRepository.GetByItemAsync(shopId, itemId, cancellationToken);
             if (inventory is not null)
+            {
                 context.ByItemId[itemId] = inventory;
+            }
         }
 
         if (inventory is null)
@@ -33,7 +35,9 @@ internal sealed class InventoryUpdater(
                 createdBy: actorUserId);
 
             if (inventoryResult.IsError)
+            {
                 return inventoryResult.Errors;
+            }
 
             inventory = inventoryResult.Value;
             await inventoryRepository.AddAsync(inventory, cancellationToken);
@@ -44,12 +48,16 @@ internal sealed class InventoryUpdater(
         {
             var addResult = inventory.AddQuantity(quantityToAdd, actorUserId);
             if (addResult.IsError)
+            {
                 return addResult.Errors;
+            }
 
             // A later lot can mutate the same unsaved aggregate. Keep its Added state so the
             // receipt's single save inserts the accumulated quantity rather than updating no row.
             if (!context.AddedItemIds.Contains(itemId))
+            {
                 inventoryRepository.Update(inventory);
+            }
         }
 
         return inventory;

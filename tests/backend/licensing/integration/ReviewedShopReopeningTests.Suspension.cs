@@ -68,8 +68,13 @@ public sealed partial class ReviewedShopReopeningTests
         using var impact = JsonDocument.Parse(await preview.Content.ReadAsStringAsync());
         using var applied = await ComplimentaryGrantFixture.PostAsync(admin, path, new
         {
-            operationKey = Guid.NewGuid(), scope = "Shop", shopId = shop, mode = "Trading",
-            customerExplanation = "Trading restricted", internalReason = "Review required", reviewReference = "TRADING-898",
+            operationKey = Guid.NewGuid(),
+            scope = "Shop",
+            shopId = shop,
+            mode = "Trading",
+            customerExplanation = "Trading restricted",
+            internalReason = "Review required",
+            reviewReference = "TRADING-898",
             expectedVersion = impact.RootElement.GetProperty("version").GetInt64(),
             impactDigest = impact.RootElement.GetProperty("impactDigest").GetString(),
         });

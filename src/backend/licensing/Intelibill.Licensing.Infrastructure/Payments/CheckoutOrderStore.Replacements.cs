@@ -11,12 +11,12 @@ internal sealed partial class CheckoutOrderStore
     public async Task<CoverageReplacementOrderV1?> ReplacementAsync(
         Guid account,
         Guid term,
-        int capacity,
-        int allowance,
+        (int Capacity, int Allowance) package,
         DateTimeOffset boundary,
         DateTimeOffset now,
         CancellationToken ct)
     {
+        var (capacity, allowance) = package;
         var candidate = await (
             from r in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageReplacementRecord>()
             .AsNoTracking()
@@ -50,7 +50,10 @@ internal sealed partial class CheckoutOrderStore
                 r.SourceHash))
             .SingleOrDefaultAsync(ct);
         if (candidate is null)
+        {
             return null;
+        }
+
         var source = await changes.SourceAsync(account, term, now, ct);
         return source is { Closed: false, Superseded: false }
                 && source.Hash() == candidate.SourceHash ? new(

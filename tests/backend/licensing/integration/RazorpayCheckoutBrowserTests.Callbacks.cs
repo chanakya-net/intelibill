@@ -136,7 +136,9 @@ public sealed partial class RazorpayCheckoutBrowserTests
         internal static void Clear(string evidence, params string[] names)
         {
             foreach (var name in names)
+            {
                 File.Delete(Path(evidence, name));
+            }
         }
 
         internal static void Raise(string evidence, string name) => File.WriteAllText(Path(evidence, name), "");

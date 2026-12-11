@@ -7,8 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ExistingDuesSettlementLicensingTests
+#pragma warning restore CA1506
 {
+#pragma warning disable CA1062 // An explicit null guard on partyType would change exception behavior.
     [Theory]
     [InlineData("Customer")]
     [InlineData("Supplier")]
@@ -40,11 +43,16 @@ public sealed partial class ExistingDuesSettlementLicensingTests
         Assert.Equal(30m, await ReadLimitAsync(client, partyType, party));
         using var settled = await client.PostAsJsonAsync(route, Payment(30m, [new { targetId = source, amount = 20m }]), Ct);
         await ReadSuccessAsync(settled);
-        await AssertProblemAsync(await client.PostAsJsonAsync(route, Payment(1m), Ct), HttpStatusCode.Conflict, "Payment.SettlementLimitExceeded");
+        await AssertProblemAsync(
+            await client.PostAsJsonAsync(route, Payment(1m), Ct),
+            HttpStatusCode.Conflict,
+            "Payment.SettlementLimitExceeded");
         Assert.Equal(0m, await ReadLimitAsync(client, partyType, party));
 
         using var replay = await client.PostAsJsonAsync(route, winner, Ct);
-        using var lookup = await client.GetAsync($"/api/financial-operations/{partyType.ToLowerInvariant()}-payment/{winner.OperationKey}", Ct);
+        using var lookup = await client.GetAsync(
+            $"/api/financial-operations/{partyType.ToLowerInvariant()}-payment/{winner.OperationKey}",
+            Ct);
         Assert.True(JsonElement.DeepEquals(outcome, await ReadSuccessAsync(replay)));
         var recorded = await ReadSuccessAsync(lookup);
         Assert.Equal(winner.OperationKey, recorded.GetProperty("operationKey").GetString());
@@ -58,6 +66,7 @@ public sealed partial class ExistingDuesSettlementLicensingTests
         Assert.Equal(2, await db.OperationReceipts.CountAsync(x => x.ShopId == shop, Ct));
         Assert.Equal(partyType == "Supplier" ? 2 : 0, await db.Expenses.CountAsync(x => x.ShopId == shop, Ct));
     }
+#pragma warning restore CA1062
 
     [Theory]
     [InlineData("Customer")]
@@ -77,9 +86,14 @@ public sealed partial class ExistingDuesSettlementLicensingTests
         await holder.Database.OpenConnectionAsync(Ct);
         await using var transaction = await holder.Database.BeginTransactionAsync(Ct);
         if (partyType == "Customer")
+        {
             await holder.Database.ExecuteSqlAsync($"SELECT id FROM customers WHERE id = {party} FOR UPDATE", Ct);
+        }
         else
+        {
             await holder.Database.ExecuteSqlAsync($"SELECT id FROM suppliers WHERE id = {party} FOR UPDATE", Ct);
+        }
+
         var blocker = ((Npgsql.NpgsqlConnection)holder.Database.GetDbConnection()).ProcessID;
         var pending = client.PostAsJsonAsync(PaymentRoute(partyType, party), Payment(10m), Ct);
         await WaitForBusinessLockAsync(pending, blocker);
@@ -136,8 +150,14 @@ public sealed partial class ExistingDuesSettlementLicensingTests
             allocation with { allocations = [new { targetId = source, amount = 99m }] }, Ct),
             HttpStatusCode.Conflict, "Operation.PayloadMismatch");
         await ApplyAsync(binding, end.AddHours(1), revision: 2, restriction: "Security");
-        await AssertProblemAsync(await client.PostAsJsonAsync(reverse, reversal, Ct), HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
-        await AssertProblemAsync(await manager.PostAsJsonAsync(allocate, allocation, Ct), HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
+        await AssertProblemAsync(
+            await client.PostAsJsonAsync(reverse, reversal, Ct),
+            HttpStatusCode.Forbidden,
+            "Licence.SecuritySuspended");
+        await AssertProblemAsync(
+            await manager.PostAsJsonAsync(allocate, allocation, Ct),
+            HttpStatusCode.Forbidden,
+            "Licence.SecuritySuspended");
     }
 
     private static string PaymentRoute(string partyType, Guid party) =>
@@ -159,12 +179,30 @@ public sealed partial class ExistingDuesSettlementLicensingTests
     {
         if (partyType == "Customer")
         {
-            using var customer = await client.PostAsJsonAsync("/api/customers", new { name = "Customer", phoneNumber = $"+9198{Random.Shared.Next(10000000, 99999999)}", isActive = true, creditLimit = 1_000_000m, creditPolicyMode = "Enforced" }, Ct);
+            using var customer = await client.PostAsJsonAsync(
+                "/api/customers",
+                new
+                {
+                    name = "Customer",
+                    phoneNumber = $"+9198{Random.Shared.Next(10000000, 99999999)}",
+                    isActive = true,
+                    creditLimit = 1_000_000m,
+                    creditPolicyMode = "Enforced"
+                },
+                Ct);
             return (await ReadSuccessAsync(customer)).GetProperty("customerId").GetGuid();
         }
 
         using var supplier = await client.PostAsJsonAsync("/api/suppliers", new
-            { name = $"Supplier {Guid.NewGuid():N}"[..20], address = "42 MG Road", city = "Bengaluru", stateCode = "29", pin = "560001", isActive = true }, Ct);
+        {
+            name = $"Supplier {Guid.NewGuid():N}"[
+            ..20],
+            address = "42 MG Road",
+            city = "Bengaluru",
+            stateCode = "29",
+            pin = "560001",
+            isActive = true
+        }, Ct);
         var body = await ReadSuccessAsync(supplier);
         return (body.TryGetProperty("supplierId", out var id) ? id : body.GetProperty("id")).GetGuid();
     }
@@ -172,12 +210,22 @@ public sealed partial class ExistingDuesSettlementLicensingTests
     private async Task<Guid> CreateDueAsync(HttpClient client, Guid shop, string partyType, Guid party)
     {
         if (partyType == "Customer")
+        {
             return await SellOnCreditAsync(client, party);
+        }
 
         using var inbound = await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = $"Receipt item {Guid.NewGuid():N}", barcode = $"PAY-{Guid.NewGuid():N}", uom = "pcs", batchNumber = "ExistingDuesSettlement",
-            quantity = 10m, totalPurchaseCost = 100m, mrp = 120m, salesPrice = 100m, taxRatePercent = 0m, supplierId = party,
+            itemName = $"Receipt item {Guid.NewGuid():N}",
+            barcode = $"PAY-{Guid.NewGuid():N}",
+            uom = "pcs",
+            batchNumber = "ExistingDuesSettlement",
+            quantity = 10m,
+            totalPurchaseCost = 100m,
+            mrp = 120m,
+            salesPrice = 100m,
+            taxRatePercent = 0m,
+            supplierId = party,
         }, Ct);
         var batch = (await ReadSuccessAsync(inbound)).GetProperty("inventoryBatchId").GetGuid();
         await using var db = Open(Migrator);
@@ -189,12 +237,17 @@ public sealed partial class ExistingDuesSettlementLicensingTests
     {
         var serviceName = $"Repair {Guid.NewGuid():N}";
         using var service = await client.PostAsJsonAsync("/api/services", new
-            { name = serviceName, price = 100m, taxRatePercent = 0m, taxIncluded = false, isActive = true }, Ct);
+        { name = serviceName, price = 100m, taxRatePercent = 0m, taxIncluded = false, isActive = true }, Ct);
         var serviceId = (await ReadSuccessAsync(service)).GetProperty("serviceId").GetGuid();
         using var sale = await client.PostAsJsonAsync("/api/sales", new
         {
-            idempotencyKey = $"sale-{Guid.NewGuid():N}", customerId = customer, customerName = "Customer",
-            customerPhone = "+919812345678", paymentMethod = (int)PaymentMethod.Credit, paidAmount = 0m, dueAmount = 100m,
+            idempotencyKey = $"sale-{Guid.NewGuid():N}",
+            customerId = customer,
+            customerName = "Customer",
+            customerPhone = "+919812345678",
+            paymentMethod = (int)PaymentMethod.Credit,
+            paidAmount = 0m,
+            dueAmount = 100m,
             items = new[] { new { barcode = "SVC-PAY", batchNumber = "", itemName = serviceName, quantity = 1m,
                 costPrice = 0m, salesPrice = 100m, mrp = 0m, taxRatePercent = 0m, isPriceIncludingTax = false,
                 inventoryBatchId = Guid.Empty, lineType = "Service", serviceId } },
@@ -212,7 +265,11 @@ public sealed partial class ExistingDuesSettlementLicensingTests
                 SELECT pid AS "Value" FROM pg_stat_activity
                 WHERE wait_event_type = 'Lock' AND {blocker} = ANY(pg_blocking_pids(pid)) LIMIT 1
                 """).SingleOrDefaultAsync(deadline.Token);
-            if (waiter != 0) return;
+            if (waiter != 0)
+            {
+                return;
+            }
+
             Assert.False(request.IsCompleted, "Request completed before reaching the party lock.");
             await Task.Delay(10, deadline.Token);
         }

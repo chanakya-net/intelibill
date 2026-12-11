@@ -36,12 +36,18 @@ public sealed partial class RefundApprovalTests
         var replay = await ReadAsync(await ApproveAsync(two, package.Account, request, command), HttpStatusCode.OK);
         Assert.Equal(4500L, replay.GetProperty("approvedAmountPaise").GetInt64());
         await AssertCodeAsync(await ApproveAsync(one, package.Account, request,
-            new Dictionary<string, object?>(command) { ["amountPaise"] = 4400L }), HttpStatusCode.Conflict, "Refund.ApprovalPayloadMismatch");
+            new Dictionary<string, object?>(
+                command)
+            { ["amountPaise"] = 4400L }), HttpStatusCode.Conflict, "Refund.ApprovalPayloadMismatch");
         await AssertCodeAsync(await ApproveAsync(one, package.Account, request,
-            new Dictionary<string, object?>(command) { ["reason"] = "Another reason" }), HttpStatusCode.Conflict, "Refund.ApprovalPayloadMismatch");
+            new Dictionary<string, object?>(
+                command)
+            { ["reason"] = "Another reason" }), HttpStatusCode.Conflict, "Refund.ApprovalPayloadMismatch");
         // A new key cannot decide the same request twice.
         await AssertCodeAsync(await ApproveAsync(one, package.Account, request,
-            new Dictionary<string, object?>(command) { ["operationKey"] = Guid.NewGuid() }), HttpStatusCode.Conflict, "Refund.AlreadyDecided");
+            new Dictionary<string, object?>(
+                command)
+            { ["operationKey"] = Guid.NewGuid() }), HttpStatusCode.Conflict, "Refund.AlreadyDecided");
         await AssertCodeAsync(await TryPreviewAsync(one, package.Account, request, 1L, "Preserve"),
             HttpStatusCode.Conflict, "Refund.AlreadyDecided");
         Assert.Equal(1L, await fixture.CountAsync("refund_approvals"));
@@ -55,7 +61,11 @@ public sealed partial class RefundApprovalTests
         var (package, request, _, _) = await RequestedAsync(fixture, 6000L);
         var other = await AccessStatusFixture.CreateAccountAsync(package.Payer.Client, "Unrelated Account");
         var catalogue = fixture.Checkout.Trial.Catalogue;
-        var all = await BillingSessionsAsync(fixture, ManualPaymentTests.BillingEmail, "second.billing@example.test", "support.norefund@example.test");
+        var all = await BillingSessionsAsync(
+            fixture,
+            ManualPaymentTests.BillingEmail,
+            "second.billing@example.test",
+            "support.norefund@example.test");
         var (alpha, beta, support) = (all[0], all[1], all[2]);
         using var sessions = new Disposables(all);
 
@@ -77,7 +87,9 @@ public sealed partial class RefundApprovalTests
         await AssertCodeAsync(await ApproveAsync(alpha, package.Account, request,
             new Dictionary<string, object?>(command) { ["expectedVersion"] = 1L }), HttpStatusCode.Conflict, "Refund.PreviewStale");
         await AssertCodeAsync(await ApproveAsync(alpha, package.Account, request,
-            new Dictionary<string, object?>(command) { ["impactDigest"] = new string('a', 64) }), HttpStatusCode.Conflict, "Refund.PreviewStale");
+            new Dictionary<string, object?>(
+                command)
+            { ["impactDigest"] = new string('a', 64) }), HttpStatusCode.Conflict, "Refund.PreviewStale");
         // Browser guards: foreign origin and a missing CSRF proof never reach the handler.
         using var foreign = await ComplimentaryGrantFixture.PostAsync(alpha, approvals, command, "https://foreign.example");
         Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
@@ -92,12 +104,15 @@ public sealed partial class RefundApprovalTests
         await AssertCodeAsync(await beta.SendAsync(HttpMethod.Get, recoverPath), HttpStatusCode.NotFound, "Refund.OperationNotFound");
         await AssertCodeAsync(await support.SendAsync(HttpMethod.Get, recoverPath), HttpStatusCode.Forbidden, "ManualPayment.AccessDenied");
         await AssertCodeAsync(await alpha.SendAsync(HttpMethod.Get,
-            $"{RequestPath(other, request)}/approvals/operations/{command["operationKey"]:D}"), HttpStatusCode.NotFound, "Refund.OperationNotFound");
+            $"{RequestPath(other, request)}/approvals/operations/{command["operationKey"]:D}"),
+            HttpStatusCode.NotFound,
+            "Refund.OperationNotFound");
         await AssertCodeAsync(await alpha.SendAsync(HttpMethod.Get, $"{approvals}/operations/{Guid.NewGuid():D}"),
             HttpStatusCode.NotFound, "Refund.OperationNotFound");
 
         // A signed-out session replays nothing, even with the exact saved command.
-        var stale = alpha.Fork(catalogue.Api.CreateClient(new() { BaseAddress = new Uri(SessionRefreshCookieBrowser.Origin), HandleCookies = false }));
+        var stale = alpha.Fork(
+            catalogue.Api.CreateClient(new() { BaseAddress = new Uri(SessionRefreshCookieBrowser.Origin), HandleCookies = false }));
         var proof = await CatalogueAdminFixture.ProofAsync(stale);
         using var signedOut = await ComplimentaryGrantFixture.PostAsync(alpha, "/api/admin/auth/sign-out", new { });
         Assert.True(signedOut.IsSuccessStatusCode, await signedOut.Content.ReadAsStringAsync());
@@ -170,7 +185,10 @@ public sealed partial class RefundApprovalTests
                 FOR EACH ROW EXECUTE FUNCTION public.refund_approval_fail();
             """);
         using (var failed = await ApproveAsync(billing, package.Account, request, command))
+        {
             Assert.Equal(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
+        }
+
         Assert.Equal(0L, await fixture.CountAsync("refund_approvals"));
         Assert.Equal(0L, await fixture.CountAsync("refund_access_decisions"));
         await AssertCodeAsync(await billing.SendAsync(HttpMethod.Get,

@@ -21,7 +21,11 @@ internal sealed partial class SubscriptionStatusStore
                 await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
                 await db.SetLockTimeoutAsync(LockWait.Brief, ct);
                 var result = await operation(ct);
-                if (!result.IsError) await transaction.CommitAsync(ct);
+                if (!result.IsError)
+                {
+                    await transaction.CommitAsync(ct);
+                }
+
                 return result;
             }
             catch (Exception exception) when (Unwrap(exception) is { SqlState: PostgresErrorCodes.SerializationFailure }
@@ -32,7 +36,7 @@ internal sealed partial class SubscriptionStatusStore
                 db.ChangeTracker.Clear();
             }
             catch (Exception exception) when (exception is NpgsqlException or TimeoutException or InvalidOperationException
-                { InnerException: NpgsqlException })
+            { InnerException: NpgsqlException })
             {
                 ct.ThrowIfCancellationRequested();
                 LogUnavailable(logger, exception.GetType().Name);

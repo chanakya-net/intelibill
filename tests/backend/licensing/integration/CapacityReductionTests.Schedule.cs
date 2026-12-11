@@ -20,7 +20,9 @@ public sealed partial class CapacityReductionTests
 
         // Give Shop[1] 4 active members (exceeds solo allowance 2).
         for (var i = 0; i < 3; i++)
+        {
             await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, package.Shops[1].ShopId);
+        }
 
         var solo = await PublishReductionPlanAsync(fixture, "single-shop", "Solo Plan", 1, 2, 6000L);
         fixture.At(February14);
@@ -75,9 +77,23 @@ public sealed partial class CapacityReductionTests
         }
         finally
         {
-            foreach (var r in responses) r.Dispose();
+            foreach (var r in responses)
+            {
+                r.Dispose();
+            }
         }
         Assert.Equal(1L, await fixture.CountAsync("scheduled_capacity_reductions", $"term_id = '{term:D}'"));
+        await VerifySavedScheduleAsync(fixture, package, term, originalTermRow, manager, fresh);
+    }
+
+    private static async Task VerifySavedScheduleAsync(
+        SubscriptionRenewalFixture fixture,
+        Package package,
+        Guid term,
+        string originalTermRow,
+        AccessStatusFixture.Merchant manager,
+        CapacityReductionPreviewV1 fresh)
+    {
         var saved = await ReadScheduleAsync(package, term);
         Assert.Equal("Scheduled", saved.State);
         Assert.Equal(1, saved.RetainedShopCount);
@@ -87,7 +103,8 @@ public sealed partial class CapacityReductionTests
 
         // Find whichever key won; verify idempotent 200 replay, 409 mismatch on changed payload, and recovery route.
         var winnerKey = (await fixture.ScalarAsync(
-            $"SELECT operation_key FROM scheduled_capacity_reductions WHERE schedule_id = '{saved.ScheduleId:D}'")) is Guid k ? k : Guid.Empty;
+            $"SELECT operation_key FROM scheduled_capacity_reductions WHERE schedule_id = '{saved.ScheduleId:D}'")) is Guid k ? k : Guid
+                .Empty;
         using var replay = await PostScheduleAsync(package, term, fresh, [package.Shops[0].ShopId], winnerKey);
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
         Assert.Equal(saved.ScheduleId, (await replay.Content.ReadFromJsonAsync<ScheduledCapacityReductionV1>())!.ScheduleId);

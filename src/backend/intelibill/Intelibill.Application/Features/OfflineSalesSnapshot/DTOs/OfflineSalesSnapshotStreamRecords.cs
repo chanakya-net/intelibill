@@ -178,11 +178,13 @@ public sealed record OfflineSalesSnapshotLicencePermit(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LimitingReason = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefusalCode = null)
 {
+#pragma warning disable CA1062 // An explicit null guard on evidence would change exception behavior.
     public static OfflineSalesSnapshotLicencePermit Issued(
         Guid leaseId, Guid grantId, Guid snapshotId, OfflinePermitEvidence evidence) =>
         new(OfflinePermitContractV1.Version, "issued", leaseId, grantId, snapshotId,
             evidence.PermitId, evidence.KeyId, evidence.SignedPermit,
             evidence.NotBefore, evidence.ValidUntil, evidence.LimitingReason);
+#pragma warning restore CA1062
 
     public static OfflineSalesSnapshotLicencePermit Refused(
         Guid leaseId, Guid grantId, Guid snapshotId, string refusalCode) =>

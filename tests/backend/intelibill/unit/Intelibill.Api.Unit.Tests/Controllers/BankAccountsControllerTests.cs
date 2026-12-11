@@ -72,7 +72,13 @@ public class BankAccountsControllerTests
         var shopId = Guid.NewGuid();
         SetUserClaims(new Claim("active_shop_id", shopId.ToString()));
         var request = new AddBankAccountRequest("SBI", "123456789012", "Savings", "SBIN0001234", "Chandra Kumar");
-        var bankAccount = new BankAccountDto(Guid.NewGuid(), request.BankName!, request.AccountNumber!, request.AccountType, request.IfscCode, request.AccountHolderName);
+        var bankAccount = new BankAccountDto(
+            Guid.NewGuid(),
+            request.BankName!,
+            request.AccountNumber!,
+            request.AccountType,
+            request.IfscCode,
+            request.AccountHolderName);
         ArrangeBusResponse<BankAccountDto>(bankAccount);
 
         var result = await _controller.AddBankAccount(request, CancellationToken.None);

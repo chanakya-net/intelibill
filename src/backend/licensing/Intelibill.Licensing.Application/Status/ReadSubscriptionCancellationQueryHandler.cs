@@ -18,7 +18,11 @@ public sealed class ReadSubscriptionCancellationQueryHandler(ISubscriptionStatus
         return store.InProviderTransactionAsync<SubscriptionCancellationDetailV1>(async token =>
         {
             var grant = await ProviderStatusAuthority.LockAndAuthorizeAsync(store, sessionClock, caller, token);
-            if (grant.IsError) return grant.Errors;
+            if (grant.IsError)
+            {
+                return grant.Errors;
+            }
+
             await store.UseAccountAsync(account, token);
             return await cancellation.ReadDetailAsync(account, term, after, grant.Value, savedOnly: true, token);
         }, ct);

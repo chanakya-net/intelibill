@@ -86,9 +86,14 @@ public sealed partial class AuditHistoryTests
     private static void AssertNoPrivateData(string payload, string token)
     {
         foreach (var canary in new[] { Invitee, InviteePassword, token, "exception-message-canary", "MfaEnrollment-fixture" })
+        {
             Assert.DoesNotContain(canary, payload, StringComparison.OrdinalIgnoreCase);
+        }
+
         foreach (var name in new[] { "email", "password", "digest", "secret", "sessionId", "merchantId", "shopId", "stackTrace" })
+        {
             Assert.DoesNotContain("\"" + name + "\"", payload, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     private static async Task<long> VersionAsync(NpgsqlConnectionStringBuilder runtime, Guid id) =>

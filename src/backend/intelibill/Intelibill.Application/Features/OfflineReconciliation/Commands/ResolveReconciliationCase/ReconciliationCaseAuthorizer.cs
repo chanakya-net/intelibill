@@ -22,23 +22,33 @@ public sealed class ReconciliationCaseAuthorizer(
         CancellationToken cancellationToken)
     {
         if (liveSessionAuthority is not null
-            && await liveSessionAuthority.SessionDenialAsync(command.Session, command.ActorUserId, command.ShopId, cancellationToken) is { } sessionDenied)
+            && await liveSessionAuthority.SessionDenialAsync(
+                command.Session,
+                command.ActorUserId,
+                command.ShopId,
+                cancellationToken) is { } sessionDenied)
         {
             return sessionDenied;
         }
 
         var role = await ReconciliationActor.ResolveRoleAsync(userRepository, command.ActorUserId, command.ShopId, cancellationToken);
         if (role.IsError)
+        {
             return role.Errors;
+        }
 
         // Authorize target visibility before the executor so a replayed answer never reaches an unauthorized viewer.
         var visible = await issueRepository.GetAsync(command.ShopId, command.CaseId, cancellationToken);
         if (visible is null || !IsVisibleTo(visible, role.Value, command.ActorUserId))
+        {
             return Errors.Reconciliation.CaseNotFound;
+        }
 
         var action = ResolveReconciliationCaseCommandValidator.ParseAction(command.Action)!.Value;
         if (action != ReconciliationAction.Escalate && role.Value is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Reconciliation.ActionForbidden;
+        }
 
         return new AuthorizedCase(role.Value, visible, action);
     }
@@ -49,21 +59,31 @@ public sealed class ReconciliationCaseAuthorizer(
         CancellationToken cancellationToken)
     {
         if (liveSessionAuthority is not null
-            && await liveSessionAuthority.SessionDenialAsync(command.Session, command.ActorUserId, command.ShopId, cancellationToken) is { } sessionDenied)
+            && await liveSessionAuthority.SessionDenialAsync(
+                command.Session,
+                command.ActorUserId,
+                command.ShopId,
+                cancellationToken) is { } sessionDenied)
         {
             return sessionDenied;
         }
 
         var role = await ReconciliationActor.ResolveRoleAsync(userRepository, command.ActorUserId, command.ShopId, cancellationToken);
         if (role.IsError)
+        {
             return role.FirstError;
+        }
 
         var visible = await issueRepository.GetAsync(command.ShopId, command.CaseId, cancellationToken);
         if (visible is null || !IsVisibleTo(visible, role.Value, command.ActorUserId))
+        {
             return Errors.Reconciliation.CaseNotFound;
+        }
 
         if (action != ReconciliationAction.Escalate && role.Value is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Reconciliation.ActionForbidden;
+        }
 
         return null;
     }
@@ -73,14 +93,25 @@ public sealed class ReconciliationCaseAuthorizer(
         CancellationToken cancellationToken)
     {
         if (liveSessionAuthority is not null
-            && await liveSessionAuthority.SessionDenialAsync(command.Session, command.ActorUserId, command.ShopId, cancellationToken) is { } sessionDenied)
+            && await liveSessionAuthority.SessionDenialAsync(
+                command.Session,
+                command.ActorUserId,
+                command.ShopId,
+                cancellationToken) is { } sessionDenied)
         {
             return sessionDenied;
         }
 
-        var liveRoleResult = await ReconciliationActor.ResolveRoleAsync(userRepository, command.ActorUserId, command.ShopId, cancellationToken);
+        var liveRoleResult = await ReconciliationActor.ResolveRoleAsync(
+            userRepository,
+            command.ActorUserId,
+            command.ShopId,
+            cancellationToken);
         if (liveRoleResult.IsError)
+        {
             return liveRoleResult.Errors;
+        }
+
         return liveRoleResult.Value;
     }
 
@@ -91,13 +122,19 @@ public sealed class ReconciliationCaseAuthorizer(
     {
         var issue = await issueRepository.GetTrackedAsync(command.ShopId, command.CaseId, cancellationToken);
         if (issue is null || !IsVisibleTo(issue, liveRole, command.ActorUserId))
+        {
             return Errors.Reconciliation.CaseNotFound;
+        }
 
         if (issue.Status == ReconciliationCaseStatus.Resolved)
+        {
             return Errors.Reconciliation.CaseAlreadyResolved;
+        }
 
         if (issue.Version != command.ExpectedVersion)
+        {
             return Errors.Reconciliation.CaseVersionConflict;
+        }
 
         return issue;
     }

@@ -42,7 +42,8 @@ public sealed partial class ScheduledCancellationTests
         using var recovered = await manager.Client.GetAsync(operationPath);
         Assert.True(JsonElement.DeepEquals(receipt, await ReadAsync(repeated)));
         Assert.True(JsonElement.DeepEquals(receipt, await ReadAsync(recovered)));
-        using var wrongTerm = await manager.Client.GetAsync(new Uri(CancellationPath(account, Guid.NewGuid()) + $"/operations/{key:D}", UriKind.Relative));
+        using var wrongTerm = await manager.Client.GetAsync(
+            new Uri(CancellationPath(account, Guid.NewGuid()) + $"/operations/{key:D}", UriKind.Relative));
         Assert.Equal(HttpStatusCode.NotFound, wrongTerm.StatusCode);
         await RemoveAndVerifyAsync(fixture, manager, path, operationPath, command);
     }
@@ -73,7 +74,12 @@ public sealed partial class ScheduledCancellationTests
         Assert.Equal(0L, await fixture.Trial.CountAsync("subscription_cancellation_receipts"));
     }
 
-    private static async Task RemoveAndVerifyAsync(EntitlementDeliveryFixture fixture, Merchant manager, string path, Uri operationPath, object command)
+    private static async Task RemoveAndVerifyAsync(
+        EntitlementDeliveryFixture fixture,
+        Merchant manager,
+        string path,
+        Uri operationPath,
+        object command)
     {
         await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, $"""
             UPDATE billing_account_members SET status = 2, revision = revision + 1

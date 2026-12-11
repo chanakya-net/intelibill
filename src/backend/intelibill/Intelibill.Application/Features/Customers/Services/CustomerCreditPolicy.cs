@@ -8,8 +8,10 @@ namespace Intelibill.Application.Features.Customers.Services;
 /// <summary>The customer facts a credit decision is made on, read inside the decision's lock.</summary>
 public sealed record CustomerCreditState(bool IsActive, CreditPolicyMode Mode, decimal CreditLimit)
 {
+#pragma warning disable CA1062 // An explicit null guard on customer would change exception behavior.
     public static CustomerCreditState Of(Customer customer) =>
         new(customer.IsActive, customer.CreditPolicyMode, customer.CreditLimit);
+#pragma warning restore CA1062
 }
 
 /// <summary>An owner's or manager's approval to go over an enforced limit, with what they saw.</summary>
@@ -44,15 +46,20 @@ public static class CustomerCreditPolicy
 {
     public const int MaxOverrideReasonLength = 500;
 
+#pragma warning disable CA1062 // An explicit null guard on state would change exception behavior.
     /// <summary>New due the account can take now: none unless an active customer is on an enforced limit.</summary>
     public static decimal AvailableCredit(CustomerCreditState state, decimal currentExposure)
     {
         if (!state.IsActive || state.Mode != CreditPolicyMode.Enforced)
+        {
             return 0m;
+        }
 
         return Math.Max(0m, state.CreditLimit - currentExposure);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on state would change exception behavior.
     public static ErrorOr<CreditDecision> Evaluate(
         CustomerCreditState state,
         decimal currentExposure,
@@ -62,10 +69,14 @@ public static class CustomerCreditPolicy
     {
         var exposureAfter = currentExposure + newDue;
         if (newDue <= 0m)
+        {
             return new CreditDecision(CreditDecisionKind.NoNewDue, currentExposure, currentExposure, state.CreditLimit);
+        }
 
         if (!state.IsActive)
+        {
             return Errors.CustomerCredit.CustomerInactive;
+        }
 
         switch (state.Mode)
         {
@@ -74,20 +85,30 @@ public static class CustomerCreditPolicy
 
             case CreditPolicyMode.Enforced:
                 if (exposureAfter <= state.CreditLimit)
+                {
                     return new CreditDecision(CreditDecisionKind.WithinLimit, currentExposure, exposureAfter, state.CreditLimit);
+                }
 
                 if (creditOverride is null)
+                {
                     return Errors.CustomerCredit.LimitExceeded;
+                }
 
                 if (actorRole is not (ShopRole.Owner or ShopRole.Manager))
+                {
                     return Errors.CustomerCredit.OverrideNotPermitted;
+                }
 
                 if (string.IsNullOrWhiteSpace(creditOverride.Reason) || creditOverride.Reason.Trim().Length > MaxOverrideReasonLength)
+                {
                     return Errors.CustomerCredit.OverrideReasonRequired;
+                }
 
                 // The approval covers the exposure the approver saw; more debt since then needs a new look.
                 if (currentExposure > creditOverride.ObservedExposure)
+                {
                     return Errors.CustomerCredit.OverrideStale;
+                }
 
                 return new CreditDecision(CreditDecisionKind.Overridden, currentExposure, exposureAfter, state.CreditLimit, creditOverride);
 
@@ -95,4 +116,5 @@ public static class CustomerCreditPolicy
                 return Errors.CustomerCredit.NotExtended;
         }
     }
+#pragma warning restore CA1062
 }

@@ -12,12 +12,17 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class ProtectedHistoryAccessLicensingTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Keyed_payment_delivery_contention_is_uncertain_and_receipt_recovers_one_posting()
+#pragma warning restore CA1506
     {
         using var key = RSA.Create(2048);
         var pause = new PauseResult("RecordPayment");
-        using var host = CreateHost(key, services => services.AddControllers(options => options.Filters.Add(pause)), productionLockBudgets: true);
+        using var host = CreateHost(
+            key,
+            services => services.AddControllers(options => options.Filters.Add(pause)),
+            productionLockBudgets: true);
         await host.InitializeAsync();
         using var merchant = CreateClient(host);
         using var delivery = CreateClient(host);
@@ -28,16 +33,21 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
 
         using var added = await merchant.PostAsJsonAsync("/api/customers", new
         {
-            name = "Payment fixture", phoneNumber = "+919812345678", isActive = true,
-            creditLimit = 1_000_000m, creditPolicyMode = "Enforced",
+            name = "Payment fixture",
+            phoneNumber = "+919812345678",
+            isActive = true,
+            creditLimit = 1_000_000m,
+            creditPolicyMode = "Enforced",
         }, Ct);
         var customer = (await ReadSuccessAsync(added)).GetProperty("customerId").GetGuid();
         await CreateSaleAsync(merchant, customer);
         var paymentKey = $"protected-history-access-handoff-{Guid.NewGuid():N}";
         var payload = new
         {
-            amount = 1m, paymentDate = DateOnly.FromDateTime(_clock.Now.DateTime.AddHours(5.5)),
-            operationKey = paymentKey, method = "Cash",
+            amount = 1m,
+            paymentDate = DateOnly.FromDateTime(_clock.Now.DateTime.AddHours(5.5)),
+            operationKey = paymentKey,
+            method = "Cash",
         };
 
         var path = $"/api/customers/{customer:D}/payments";

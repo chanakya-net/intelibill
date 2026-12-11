@@ -84,11 +84,7 @@ internal sealed partial class MerchantBillingClient
 
     internal static bool IsCheckoutQuoteValid(CheckoutQuoteV1 q, Guid account) =>
         q.SchemaVersion == 1 && q.AccountId == account && q.OrderId != Guid.Empty && q.Revision == 1 &&
-        q.PlanId != Guid.Empty && q.PlanVersionId != Guid.Empty && q.PlanVersion > 0 &&
-        q.PlanName is { Length: > 0 and <= 80 } && q.TermId != Guid.Empty && q.Period is "Month" or "Year" &&
-        q.Capacity is > 0 and <= CheckoutOrdersV1.MaxShops && q.ShopCount > 0 && q.ShopCount <= q.Capacity &&
-        q.MembersPerShop is > 0 and <= CheckoutOrdersV1.MaxShops &&
-        CheckoutOrdersV1.IsHash(q.ShopHash) && CheckoutOrdersV1.IsHash(q.SourceHash) &&
+        HasValidCheckoutPlan(q) &&
         q.AmountPaise is > 0 and <= CheckoutOrdersV1.MaxPaise && q.Currency == "INR" && q.PriceBasis == "TaxInclusiveFinal" &&
         q.CustomerTermsVersion is { Length: > 0 and <= 80 } && q.RefundPolicyVersion is { Length: > 0 and <= 80 } &&
         ((q.Increase is not null) == (q.StartRule == CapacityIncreaseOrderV1.Rule))
@@ -97,6 +93,13 @@ internal sealed partial class MerchantBillingClient
         (q.Acceptance is null || q.Acceptance is { } a && a.OperationKey != Guid.Empty && a.QuoteRevision == q.Revision &&
             a.SnapshotHash == q.SnapshotHash && EntitlementSnapshotsV1.IsInstant(a.AcceptedAt) &&
             a.AcceptedAt >= q.CreatedAt && a.AcceptedAt < q.ExpiresAt);
+
+    private static bool HasValidCheckoutPlan(CheckoutQuoteV1 q) =>
+        q.PlanId != Guid.Empty && q.PlanVersionId != Guid.Empty && q.PlanVersion > 0 &&
+        q.PlanName is { Length: > 0 and <= 80 } && q.TermId != Guid.Empty && q.Period is "Month" or "Year" &&
+        q.Capacity is > 0 and <= CheckoutOrdersV1.MaxShops && q.ShopCount > 0 && q.ShopCount <= q.Capacity &&
+        q.MembersPerShop is > 0 and <= CheckoutOrdersV1.MaxShops &&
+        CheckoutOrdersV1.IsHash(q.ShopHash) && CheckoutOrdersV1.IsHash(q.SourceHash);
 
     private static bool ValidFreshStart(CheckoutQuoteV1 quote) =>
         quote.FreshStart is null || quote.FreshStart is { Policy: CheckoutOrdersV1.FreshStartPolicy, TrialShopCount: >= 0 } fresh &&
@@ -121,7 +124,8 @@ internal sealed partial class MerchantBillingClient
             CheckoutPlanSwitchV1.Rule => q.PreviewStartsAt >= q.CreatedAt && q.PreviewStartsAt - q.CreatedAt < TimeSpan.FromSeconds(1),
             "RestoredAccess" => q.TermId is not null && q.Ordinal == 0 && q.GraceDaysIncluded == 0,
             CapacityIncreaseOrderV1.Rule => q.TermId is not null && q.FreshStart is null && q.Ordinal >= 0 &&
-                q.Increase is { RoutingRevision: >= 0, SourceRevision: >= 0 and < long.MaxValue } change && CheckoutOrdersV1.IsHash(change.QuoteHash) &&
+                q.Increase is { RoutingRevision: >= 0, SourceRevision: >= 0 and < long.MaxValue } change
+                    && CheckoutOrdersV1.IsHash(change.QuoteHash) &&
                 CheckoutOrdersV1.IsHash(change.PinHash) && q.PreviewStartsAt <= q.CreatedAt && q.CreatedAt < q.PreviewEndsAt,
             "PriorPaidThrough" => q.TermId is not null && q.Ordinal is > 0 and <= 1201 && q.GraceDaysIncluded is >= 0 and <= 7,
             _ => false,
@@ -130,7 +134,10 @@ internal sealed partial class MerchantBillingClient
     internal static bool IsCheckoutPageValid(CheckoutShopPageV1 page, Guid account, Guid? order, Guid? after)
     {
         if (page.AccountId != account || page.OrderId != order || page.Items is not { Length: <= CheckoutOrdersV1.PageSize } shops)
+        {
             return false;
+        }
+
         var prior = after ?? Guid.Empty;
         foreach (var shop in shops)
         {
@@ -140,7 +147,10 @@ internal sealed partial class MerchantBillingClient
                 (shop.ShopReference is not null && !BusinessReferences.IsValid(shop.ShopReference, "SHP")) ||
                 (shop.TermReference is not null && (shop.TermId is null || !BusinessReferences.IsValid(shop.TermReference, "TRM"))) ||
                 ((shop.TermStartsAt is not null || shop.TermEndsAt is not null) && shop.TermId is null))
+            {
                 return false;
+            }
+
             prior = shop.ShopId;
         }
         return page.NextCursor is null || (shops.Length == CheckoutOrdersV1.PageSize && page.NextCursor == prior);
@@ -150,7 +160,9 @@ internal sealed partial class MerchantBillingClient
     {
         (HttpStatusCode.BadRequest, CheckoutOrdersV1.CreditCoversPrice) =>
             Error.Validation(code, CheckoutOrdersV1.CreditCoversPriceMessage),
-        (HttpStatusCode.BadRequest, CheckoutOrdersV1.Invalid) => Error.Validation(code, "Choose a supported full-payment package and confirm its terms."),
+        (HttpStatusCode.BadRequest, CheckoutOrdersV1.Invalid) => Error.Validation(
+            code,
+            "Choose a supported full-payment package and confirm its terms."),
         (HttpStatusCode.NotFound, CheckoutOrdersV1.NotFound) => Error.NotFound(code, "The quote was not found."),
         (HttpStatusCode.Conflict, CheckoutOrdersV1.SourceChanged) => Error.Conflict(code, "The quote revision or covered shops changed."),
         (HttpStatusCode.Conflict, CheckoutOrdersV1.Expired) => Error.Conflict(code, "The quote expired before acceptance."),

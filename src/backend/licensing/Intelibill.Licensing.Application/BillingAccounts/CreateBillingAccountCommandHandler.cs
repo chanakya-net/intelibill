@@ -20,9 +20,14 @@ public sealed class CreateBillingAccountCommandHandler(
     {
         var (delegation, request) = message;
         if (request.OperationKey == Guid.Empty)
+        {
             return Errors.Billing.OperationKeyInvalid;
+        }
+
         if (BillingAccountRules.NormalizeName(request.Name) is not { } name)
+        {
             return Errors.Billing.AccountNameInvalid;
+        }
 
         return await access.ExecuteAsync(delegation,
             (scope, token) => CreateAsync(scope, request.OperationKey, name, token), cancellationToken);
@@ -40,9 +45,14 @@ public sealed class CreateBillingAccountCommandHandler(
 
         var existing = await store.FindAsync(accountId, scope.ActorId, cancellationToken);
         if (existing is null || existing.CreatedByMerchantUserId != scope.ActorId)
+        {
             return Errors.Billing.AccountAccessDenied;
+        }
+
         if (!existing.CreationRequestHash.AsSpan().SequenceEqual(hash))
+        {
             return Errors.Billing.OperationPayloadMismatch;
+        }
 
         return new CreatedBillingAccount(ToContract(existing), created);
     }

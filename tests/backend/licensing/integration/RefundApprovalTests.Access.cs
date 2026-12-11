@@ -4,7 +4,9 @@ using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class RefundApprovalTests
+#pragma warning restore CA1506
 {
     // A property: static initializers across partial files have no defined order.
     private static DateTimeOffset Boundary => Instant.AddDays(10);
@@ -16,6 +18,11 @@ public sealed partial class RefundApprovalTests
     public async Task ExplicitAccessTreatmentAffectsOnlyTheNamedTerm(string treatment)
     {
         await using var fixture = await StartAsync(database, Instant);
+        await VerifySubscriptionTreatmentAsync(treatment, fixture);
+    }
+
+    private static async Task VerifySubscriptionTreatmentAsync(string treatment, SubscriptionRenewalFixture fixture)
+    {
         var (package, named, independent, request) = await TwoSubscriptionsAsync(fixture);
         var original = await TermAsync(named.Shops[0]);
         var paidThrough = original.GetProperty("paidThrough").GetDateTimeOffset();
@@ -50,7 +57,10 @@ public sealed partial class RefundApprovalTests
         // Just before the reviewed instant both shops still trade; exactly at it the explicit effect applies.
         fixture.At(Boundary.AddTicks(-10));
         foreach (var shop in named.Shops)
+        {
             Assert.Equal("Active", (await TermAsync(shop)).GetProperty("state").GetString());
+        }
+
         fixture.At(Boundary);
         foreach (var shop in named.Shops)
         {
@@ -72,10 +82,18 @@ public sealed partial class RefundApprovalTests
         Assert.Equal("Active", (await TermAsync(independent.Shops[0])).GetProperty("state").GetString());
         await RecordAsync("access-" + treatment, new
         {
-            treatment, fixedClock = Instant, reviewedInstant = at, namedShops = 2, previousPaidThrough = paidThrough,
-            previousAccessEndsAt = accessEnds, newPaidThrough = newPaid, newAccessEndsAt = newEnds,
-            stateJustBefore = "Active", stateAtInstant = treatment switch { "EndAt" => "Expired", "TermAdjustment" => "Grace", _ => "Active" },
-            snapshotsPublished = treatment == "Preserve" ? 0 : 2, independentSubscriptionUnchanged = true,
+            treatment,
+            fixedClock = Instant,
+            reviewedInstant = at,
+            namedShops = 2,
+            previousPaidThrough = paidThrough,
+            previousAccessEndsAt = accessEnds,
+            newPaidThrough = newPaid,
+            newAccessEndsAt = newEnds,
+            stateJustBefore = "Active",
+            stateAtInstant = treatment switch { "EndAt" => "Expired", "TermAdjustment" => "Grace", _ => "Active" },
+            snapshotsPublished = treatment == "Preserve" ? 0 : 2,
+            independentSubscriptionUnchanged = true,
             calendarMembersRestrictionsAndMoneyUnchanged = true,
         });
     }
@@ -97,8 +115,10 @@ public sealed partial class RefundApprovalTests
             ("EndAt", Instant), ("EndAt", paidThrough.AddDays(7).AddTicks(10)), ("EndAt", Boundary.AddTicks(1)),
             ("TermAdjustment", Instant), ("TermAdjustment", paidThrough),
         })
+        {
             await AssertCodeAsync(await TryPreviewAsync(billing, package.Account, request, 1000L, treatment, at),
                 HttpStatusCode.Conflict, "Refund.AccessTreatmentUnavailable");
+        }
         // A treatment without its instant, or Preserve with one, is not a decision at all.
         await AssertCodeAsync(await TryPreviewAsync(billing, package.Account, request, 1000L, "EndAt"),
             HttpStatusCode.BadRequest, "Refund.ApprovalInvalid");
@@ -153,7 +173,9 @@ public sealed partial class RefundApprovalTests
         var status = await TermAsync(package.Shops[0]);
         Assert.Equal(Boundary, status.GetProperty("paidThrough").GetDateTimeOffset());
         Assert.Equal(Boundary.AddDays(3), status.GetProperty("accessEndsAt").GetDateTimeOffset());
-        Assert.Equal(1L, await fixture.CountAsync("subscription_coverage_terms", $"term_id = '{term:D}' AND ends_at > '{Boundary.AddDays(3):O}'"));
+        Assert.Equal(
+            1L,
+            await fixture.CountAsync("subscription_coverage_terms", $"term_id = '{term:D}' AND ends_at > '{Boundary.AddDays(3):O}'"));
         using var renewal = await TryRenewalQuoteAsync(package, term, "Month");
         Assert.False(renewal.IsSuccessStatusCode);
     }
@@ -190,10 +212,18 @@ public sealed partial class RefundApprovalTests
     private static async Task<string> UnrelatedFactsAsync(SubscriptionRenewalFixture fixture, AccessStatusFixture.Merchant independent) =>
         string.Join('|',
             (await TermAsync(independent)).GetRawText(),
-            await fixture.ScalarAsync("SELECT string_agg(term_id::text || starts_at::text || ends_at::text || capacity::text, ',' ORDER BY term_id) FROM public.subscription_coverage_terms"),
-            await fixture.ScalarAsync("SELECT string_agg(term_id::text || price_paise::text || anchor_local::text, ',' ORDER BY term_id) FROM public.subscription_term_facts"),
-            await fixture.ScalarAsync("SELECT string_agg(shop_id::text || coalesce(term_id::text, '') || request_id::text, ',' ORDER BY shop_id) FROM public.shop_affiliations"),
-            await fixture.ScalarAsync("SELECT string_agg(merchant_user_id::text || role::text || status::text, ',' ORDER BY merchant_user_id) FROM public.billing_account_members"),
+            await fixture.ScalarAsync(
+                "SELECT string_agg(term_id::text || starts_at::text || ends_at::text || capacity::text, ',' ORDER " +
+                "BY term_id) FROM public.subscription_coverage_terms"),
+            await fixture.ScalarAsync(
+                "SELECT string_agg(term_id::text || price_paise::text || anchor_local::text, ',' ORDER BY " +
+                "term_id) FROM public.subscription_term_facts"),
+            await fixture.ScalarAsync(
+                "SELECT string_agg(shop_id::text || coalesce(term_id::text, '') || request_id::text, ',' ORDER BY " +
+                "shop_id) FROM public.shop_affiliations"),
+            await fixture.ScalarAsync(
+                "SELECT string_agg(merchant_user_id::text || role::text || status::text, ',' ORDER BY " +
+                "merchant_user_id) FROM public.billing_account_members"),
             await fixture.CountAsync("payment_fulfilments"), await fixture.CountAsync("verified_payments"),
             await fixture.CountAsync("payment_confirmations"), await fixture.CountAsync("payment_events"),
             await fixture.CountAsync("operational_restrictions"), await fixture.CountAsync("operational_closures"),

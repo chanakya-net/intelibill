@@ -116,14 +116,22 @@ public sealed class TenantPolicyManifestTests(PostgreSqlTestFixture fixture) : I
 
             var (name, usingExpression, checkExpression) = policies[0];
             if (!string.Equals(name, entry.PolicyName, StringComparison.Ordinal))
+            {
                 offenders.Add($"{entry.Table}: policy is '{name}', manifest says '{entry.PolicyName}'");
+            }
             else if (usingExpression is null || checkExpression is null)
+            {
                 offenders.Add($"{entry.Table}: USING or WITH CHECK is missing");
+            }
             else if (!usingExpression.Contains("nullif", StringComparison.OrdinalIgnoreCase)
                 || !checkExpression.Contains("nullif", StringComparison.OrdinalIgnoreCase))
+            {
                 offenders.Add($"{entry.Table}: predicate does not parse an absent context safely");
+            }
             else if (!usingExpression.Contains(entry.PredicateColumn!, StringComparison.Ordinal))
+            {
                 offenders.Add($"{entry.Table}: predicate does not read {entry.PredicateColumn}");
+            }
         }
 
         Assert.Empty(offenders);
@@ -147,7 +155,9 @@ public sealed class TenantPolicyManifestTests(PostgreSqlTestFixture fixture) : I
             var policies = await ReadPoliciesAsync(connection, entry.Table);
 
             if (enabled || policies.Count > 0)
+            {
                 offenders.Add($"{entry.Table}: enabled={enabled}, policies={policies.Count}");
+            }
         }
 
         Assert.Empty(offenders);
@@ -180,7 +190,9 @@ public sealed class TenantPolicyManifestTests(PostgreSqlTestFixture fixture) : I
             command.Parameters.AddWithValue("column", entry.RequiredIndexColumn!);
 
             if ((long)(await command.ExecuteScalarAsync())! == 0)
+            {
                 offenders.Add($"{entry.Table}: no index leading with {entry.RequiredIndexColumn}");
+            }
         }
 
         Assert.Empty(offenders);

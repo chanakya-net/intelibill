@@ -53,6 +53,7 @@ public sealed partial class LicenceNoticePlanningTests
         await AssertPagedContactsContinuationAsync(owner.Client, account, contactCount);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task SeedBulkMultibyteAffiliationsAsync(
         NpgsqlConnectionStringBuilder settings,
         Guid accountId,
@@ -61,6 +62,7 @@ public sealed partial class LicenceNoticePlanningTests
         DateTimeOffset appliedAt,
         DateTimeOffset endsAt,
         int count)
+#pragma warning restore IB1004
     {
         await using var conn = new NpgsqlConnection(settings.ConnectionString);
         await conn.OpenAsync();
@@ -86,6 +88,7 @@ public sealed partial class LicenceNoticePlanningTests
         await cmd.ExecuteNonQueryAsync();
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task InsertBulkShopRequestsAndAffiliationsAsync(
         NpgsqlConnection conn,
         NpgsqlTransaction tx,
@@ -94,6 +97,7 @@ public sealed partial class LicenceNoticePlanningTests
         Guid termId,
         DateTimeOffset appliedAt,
         DateTimeOffset endsAt)
+#pragma warning restore IB1004
     {
         await using (var insertReq = new NpgsqlCommand("""
             INSERT INTO public.shop_affiliation_requests (

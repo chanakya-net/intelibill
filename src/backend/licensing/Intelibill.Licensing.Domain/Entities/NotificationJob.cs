@@ -15,6 +15,7 @@ public sealed class NotificationJob
     {
     }
 
+#pragma warning disable IB1004 // Keep constructor binding and parameter order intact.
     private NotificationJob(
         Guid id,
         Guid accountId,
@@ -42,6 +43,7 @@ public sealed class NotificationJob
         string? destinationHint,
         DateTimeOffset plannedAt,
         DateTimeOffset createdAt)
+#pragma warning restore IB1004
     {
         Id = id;
         AccountId = accountId;
@@ -98,6 +100,7 @@ public sealed class NotificationJob
     public DateTimeOffset PlannedAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static NotificationJob Schedule(
         Guid accountId,
         string scopeKind,
@@ -121,6 +124,7 @@ public sealed class NotificationJob
         string? protectedDestination,
         string? destinationHint,
         DateTimeOffset plannedAt) =>
+#pragma warning restore IB1004
         new(
             Guid.CreateVersion7(plannedAt),
             accountId,

@@ -6,6 +6,7 @@ namespace Intelibill.Application.Features.Items.Events;
 
 public sealed class ItemApplicabilityChangedDomainHandler(IShopUpdatesNotifier notifier)
 {
+#pragma warning disable CA1062 // An early guard on event would change handler failure order.
     [LicenceAction(LicenceAction.InternalService)]
     public Task HandleAsync(ItemApplicabilityChangedDomainEvent @event, CancellationToken cancellationToken)
     {
@@ -16,4 +17,5 @@ public sealed class ItemApplicabilityChangedDomainHandler(IShopUpdatesNotifier n
             @event.OccurredOn,
             cancellationToken);
     }
+#pragma warning restore CA1062
 }

@@ -20,7 +20,8 @@ public sealed partial class CoverageTransferConsentTests
         Assert.Equal((CoverageTransfersV1.Preview, CoverageTransfersV1.Request, CoverageTransfersV1.Recover, CoverageTransfersV1.List),
             (actions.GetProperty("preview").GetString(), actions.GetProperty("request").GetString(),
                 actions.GetProperty("recover").GetString(), actions.GetProperty("list").GetString()));
-        Assert.Equal((CoverageTransfersV1.Read, CoverageTransfersV1.Consent, CoverageTransfersV1.ConsentRecover, CoverageTransfersV1.OwnerRead),
+        Assert.Equal(
+            (CoverageTransfersV1.Read, CoverageTransfersV1.Consent, CoverageTransfersV1.ConsentRecover, CoverageTransfersV1.OwnerRead),
             (actions.GetProperty("read").GetString(), actions.GetProperty("consent").GetString(),
                 actions.GetProperty("consentRecover").GetString(), actions.GetProperty("ownerRead").GetString()));
         Assert.All(actions.EnumerateObject(), a => Assert.True(CoverageTransfersV1.IsAction(a.Value.GetString())));
@@ -37,10 +38,12 @@ public sealed partial class CoverageTransferConsentTests
         Assert.True(request.IsValid());
         Assert.False((request with { AcknowledgedHistoricalBillsStay = false }).IsValid());
         Assert.False((request with { Treatment = CoverageTransfersV1.ReviewedAllocation }).IsValid());
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<RequestCoverageTransferV1>(raw.TrimEnd().TrimEnd('}') + ",\"extra\":true}"));
+        Assert.Throws<JsonException>(
+            () => JsonSerializer.Deserialize<RequestCoverageTransferV1>(raw.TrimEnd().TrimEnd('}') + ",\"extra\":true}"));
         var decision = v.GetProperty("decision").GetRawText();
         Assert.True(JsonSerializer.Deserialize<CoverageTransferDecisionV1>(decision)!.IsValid());
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CoverageTransferDecisionV1>(decision.TrimEnd().TrimEnd('}') + ",\"purpose\":\"x\"}"));
+        Assert.Throws<JsonException>(
+            () => JsonSerializer.Deserialize<CoverageTransferDecisionV1>(decision.TrimEnd().TrimEnd('}') + ",\"purpose\":\"x\"}"));
 
         var t = v.GetProperty("terms");
         Guid Id(string name) => t.GetProperty(name).GetGuid();

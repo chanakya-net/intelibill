@@ -29,7 +29,10 @@ public sealed partial class CoverageTransferApprovalTests
             manager.SendAsync(HttpMethod.Post, reversePath + "/approve", Approval(reverse, reverseKey), csrf));
         foreach (var result in results)
         {
-            using (result) Assert.True(result.StatusCode == HttpStatusCode.Created, await result.Content.ReadAsStringAsync());
+            using (result)
+            {
+                Assert.True(result.StatusCode == HttpStatusCode.Created, await result.Content.ReadAsStringAsync());
+            }
         }
         await DrainAsync(s);
         await AssertStateAsync(manager, AdminPath(s, outgoing), forwardKey, "Scheduled");
@@ -42,8 +45,12 @@ public sealed partial class CoverageTransferApprovalTests
     {
         var payer = s.Destination.Payer;
         var path = RequestPath(s.Destination.Account, s.DestinationTerm);
-        using var terms = await payer.Client.PostAsJsonAsync(path + "/preview", new {
-            destinationAccountId = s.Source.Account, shopId = payer.ShopId, treatment = "ReviewedAllocation", cutoverAt = s.Permit.ValidUntil,
+        using var terms = await payer.Client.PostAsJsonAsync(path + "/preview", new
+        {
+            destinationAccountId = s.Source.Account,
+            shopId = payer.ShopId,
+            treatment = "ReviewedAllocation",
+            cutoverAt = s.Permit.ValidUntil,
         });
         terms.EnsureSuccessStatusCode();
         using var proposal = await payer.Client.PostAsJsonAsync(path,

@@ -2,6 +2,7 @@ namespace Intelibill.Shared.Web.Delivery;
 
 public static class LeasedHttpOutboxSchema
 {
+#pragma warning disable IB1001 // Preserve the exact SQL emitted by existing migrations.
     public const string Create = """
         CREATE TABLE public.entitlement_messages (
             event_id uuid PRIMARY KEY,
@@ -39,6 +40,7 @@ public static class LeasedHttpOutboxSchema
         CREATE TRIGGER retain_entitlement_messages_table BEFORE TRUNCATE ON public.entitlement_messages
             FOR EACH STATEMENT EXECUTE FUNCTION public.retain_entitlement_evidence();
         """;
+#pragma warning restore IB1001
 
     public const string Unscoped = """
         nullif(current_setting('app.active_shop_id', true), '') IS NULL
@@ -54,15 +56,19 @@ public static class LeasedHttpOutboxSchema
             WHERE m.event_id = o.event_id AND m.kind IN ('CapacityReserve','CapacityConsume'))
         """;
 
+#pragma warning disable IB1001 // Preserve the exact SQL emitted by existing migrations.
     private const string DeadCapacityAndReduction = """
         OR o.status = 'DeadLetter' AND EXISTS (SELECT FROM public.entitlement_messages m
             WHERE m.event_id = o.event_id AND m.kind IN ('CapacityReserve','CapacityConsume','ReductionManifest','ReductionReserve','ReductionConsume'))
         """;
+#pragma warning restore IB1001
 
+#pragma warning disable IB1001 // Preserve the exact SQL emitted by existing migrations.
     private const string DeadCapacityReductionAndExceptions = """
         OR o.status = 'DeadLetter' AND EXISTS (SELECT FROM public.entitlement_messages m
             WHERE m.event_id = o.event_id AND m.kind IN ('CapacityReserve','CapacityConsume','ReductionManifest','ReductionReserve','ReductionConsume','CoverageExceptionPrepare','CoverageExceptionConsume','CoverageExceptionAbort'))
         """;
+#pragma warning restore IB1001
 
     private const string DeadTransfer = """
         OR o.status = 'DeadLetter' AND EXISTS (SELECT FROM public.entitlement_messages m
@@ -71,7 +77,12 @@ public static class LeasedHttpOutboxSchema
                     WHERE b.transfer_id=m.event_id AND b.destination_account_id=m.account_id AND b.shop_id=m.shop_id)))
         """;
 
-    public static string Claim(bool recoverCapacity, bool recoverReductions = false, bool recoverExceptions = false, bool recoverTransfers = false) => $$"""
+#pragma warning disable IB1001 // Preserve the exact SQL emitted by existing migrations.
+    public static string Claim(
+        bool recoverCapacity,
+        bool recoverReductions = false,
+        bool recoverExceptions = false,
+        bool recoverTransfers = false) => $$"""
         CREATE OR REPLACE FUNCTION public.claim_entitlement_delivery(p_now timestamptz, p_lease uuid)
         RETURNS TABLE (event_id uuid, kind text, payload bytea, attempts integer)
         LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog AS $$
@@ -95,6 +106,7 @@ public static class LeasedHttpOutboxSchema
             JOIN public.entitlement_messages m USING (event_id) WHERE c.status = 'Leased'
         $$;
         """;
+#pragma warning restore IB1001
 
     public static string Finish(string beforeFinish = "") => $$"""
         CREATE OR REPLACE FUNCTION public.finish_entitlement_delivery(p_event uuid, p_lease uuid, p_now timestamptz,

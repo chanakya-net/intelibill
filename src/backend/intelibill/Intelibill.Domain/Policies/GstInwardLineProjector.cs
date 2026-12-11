@@ -6,12 +6,15 @@ namespace Intelibill.Domain.Policies;
 
 public static class GstInwardLineProjector
 {
+#pragma warning disable CA1062 // An explicit null guard on bill would change exception behavior.
     public static IReadOnlyList<GstInwardLine> ForSupplierBill(SupplierBill bill)
     {
         var sign = bill.DocumentType is SupplierBillDocumentType.CreditNote ? -1m : 1m;
         return bill.Lines.Select(line => ForSupplierBillLine(bill, line, sign)).ToArray();
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on detail would change exception behavior.
     public static GstInwardLine ForExpense(ExpenseGstDetail detail)
     {
         var itc = detail.ItcEligibility is ItcEligibility.Eligible
@@ -62,6 +65,7 @@ public static class GstInwardLineProjector
             CreatedBy = detail.CreatedBy,
         };
     }
+#pragma warning restore CA1062
 
     public static IReadOnlyList<GstInwardLine> ForReversal(
         IReadOnlyList<GstInwardLine> originals,
@@ -71,7 +75,9 @@ public static class GstInwardLineProjector
         DateTimeOffset at)
     {
         if (originals.Any(line => line.EntryKind is not GstProjectionEntryKind.Original))
+        {
             throw new ArgumentException("A reversal requires original inward lines.", nameof(originals));
+        }
 
         return originals.Select(line => Reverse(line, bookingDate, returnMonth, actor, at)).ToArray();
     }

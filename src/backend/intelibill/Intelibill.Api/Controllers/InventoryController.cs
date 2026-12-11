@@ -30,7 +30,10 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
     public async Task<IActionResult> GetInventoryBatches(CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PaginatedList<InventoryBatchDto>>>(
             new GetInventoryBatchesQuery(UserId!.Value, ActiveShopId!.Value),
@@ -39,6 +42,7 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
         return result.ToActionResult(page => Ok(page.Items));
     }
 
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     [HttpGet("batches/page")]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> GetInventoryBatchPage(
@@ -50,10 +54,13 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
         [FromQuery] DateTimeOffset? to = null,
         [FromQuery] Guid? batchId = null,
         CancellationToken cancellationToken = default)
+#pragma warning restore IB1004
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)
+        {
             return auth;
+        }
 
         bool? isVoided = status switch
         {
@@ -69,6 +76,7 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     [HttpGet("adjustments")]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> GetAdjustmentHistory(
@@ -82,9 +90,13 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
         [FromQuery(Name = "to")] DateTimeOffset? to = null,
         [FromQuery] bool includeVoided = false,
         CancellationToken cancellationToken = default)
+#pragma warning restore IB1004
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PaginatedList<InventoryAdjustmentHistoryDto>>>(
             new GetAdjustmentHistoryQuery(
@@ -104,13 +116,17 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("inbound")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.NewTrading)]
     public async Task<IActionResult> AddInventory([FromBody] AddInventoryRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<AddInventoryResultDto>>(
             new AddInventoryCommand(
@@ -140,7 +156,9 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("inbound/batch")]
     [SuspensionAtSource(CheckRecovery = true)]
     [Authorize(Policy = "OwnerOrManager")]
@@ -148,19 +166,26 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
     public async Task<IActionResult> AddInventoryBatch([FromBody] AddInventoryBatchRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         if (request.Items.Count == 0)
+        {
             return new List<Error>
             {
                 Errors.Inventory.BatchEmpty
             }.ToProblemResult();
+        }
 
         if (request.Items.Count > 100)
+        {
             return new List<Error>
             {
                 Errors.Inventory.BatchLimitExceeded
             }.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<AddInventoryBatchResultDto>>(
             new AddInventoryBatchCommand(
@@ -194,16 +219,30 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
             cancellationToken);
 
         if (result.IsError)
+        {
             return result.Errors.ToList().ToProblemResult();
+        }
 
-        var response = new AddInventoryBatchResponse(
-            result.Value.RequestedCount,
-            result.Value.SuccessCount,
-            result.Value.FailedCount,
-            result.Value.Succeeded
+        var response = ToBatchResponse(result.Value);
+
+        if (result.Value.FailedCount > 0)
+        {
+            return new ObjectResult(response) { StatusCode = 207 };
+        }
+
+        return Ok(response);
+    }
+#pragma warning restore CA1062
+
+    private static AddInventoryBatchResponse ToBatchResponse(AddInventoryBatchResultDto batch) =>
+        new AddInventoryBatchResponse(
+            batch.RequestedCount,
+            batch.SuccessCount,
+            batch.FailedCount,
+            batch.Succeeded
                 .Select(row => new AddInventoryBatchSucceededRow(row.ClientRowId, row.Result))
                 .ToArray(),
-            result.Value.Failed
+            batch.Failed
                 .Select(
                     row => new AddInventoryBatchFailedRow(
                         row.ClientRowId,
@@ -212,12 +251,6 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
                         row.Errors.Select(error => new AddInventoryBatchRowError(error.Code, error.Description)).ToArray(),
                         row.Retryable))
                 .ToArray());
-
-        if (result.Value.FailedCount > 0)
-            return new ObjectResult(response) { StatusCode = 207 };
-
-        return Ok(response);
-    }
 }
 
 public enum BatchDirectoryStatus

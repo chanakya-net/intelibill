@@ -42,7 +42,11 @@ internal sealed class AdminTotp(Guid adminId, string keyId, byte[] encryptedSecr
             Attempts = 0;
         }
 
-        if (Attempts >= AttemptLimit) return AttemptWindowEndsAt;
+        if (Attempts >= AttemptLimit)
+        {
+            return AttemptWindowEndsAt;
+        }
+
         Attempts++;
         return null;
     }

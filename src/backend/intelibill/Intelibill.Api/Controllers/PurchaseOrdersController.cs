@@ -28,6 +28,7 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
     {
     }
 
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     [HttpGet]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> GetPurchaseOrders(
@@ -38,9 +39,13 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         [FromQuery] int page = 1,
         [FromQuery(Name = "page_size")] int pageSize = 20,
         CancellationToken cancellationToken = default)
+#pragma warning restore IB1004
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PurchaseOrderPagedResultDto>>(
             new GetPurchaseOrdersQuery(
@@ -65,7 +70,10 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PurchaseOrderDetailDto>>(
             new GetPurchaseOrderDetailQuery(UserId!.Value, ActiveShopId!.Value, purchaseOrderId, SessionClaims.TryRead(User)),
@@ -74,6 +82,7 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [LicenceAction(LicenceAction.NewTrading)]
     public async Task<IActionResult> CreatePurchaseOrderDraft(
@@ -81,7 +90,10 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PurchaseOrderDetailDto>>(
             new CreatePurchaseOrderDraftCommand(
@@ -104,7 +116,9 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
             new { purchaseOrderId = po.PurchaseOrderId },
             po));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{purchaseOrderId:guid}")]
     [LicenceAction(LicenceAction.NewTrading)]
     public async Task<IActionResult> UpdatePurchaseOrderDraft(
@@ -113,7 +127,10 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PurchaseOrderDetailDto>>(
             new UpdatePurchaseOrderDraftCommand(
@@ -132,6 +149,7 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpPost("{purchaseOrderId:guid}/place")]
     [LicenceAction(LicenceAction.NewTrading)]
@@ -140,7 +158,10 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PurchaseOrderDetailDto>>(
             new PlacePurchaseOrderCommand(UserId!.Value, ActiveShopId!.Value, purchaseOrderId, SessionClaims.TryRead(User)),
@@ -156,7 +177,10 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<Deleted>>(
             new DeletePurchaseOrderDraftCommand(UserId!.Value, ActiveShopId!.Value, purchaseOrderId, SessionClaims.TryRead(User)),
@@ -165,6 +189,7 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         return result.ToActionResult(_ => NoContent());
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{purchaseOrderId:guid}/cancel")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<IActionResult> CancelPurchaseOrder(
@@ -173,15 +198,25 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PurchaseOrderDetailDto>>(
-            new CancelPurchaseOrderCommand(UserId!.Value, ActiveShopId!.Value, purchaseOrderId, request.Reason, SessionClaims.TryRead(User)),
+            new CancelPurchaseOrderCommand(
+                UserId!.Value,
+                ActiveShopId!.Value,
+                purchaseOrderId,
+                request.Reason,
+                SessionClaims.TryRead(User)),
             cancellationToken);
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{purchaseOrderId:guid}/close")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<IActionResult> ClosePurchaseOrder(
@@ -190,7 +225,10 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PurchaseOrderDetailDto>>(
             new ClosePurchaseOrderCommand(UserId!.Value, ActiveShopId!.Value, purchaseOrderId, request.Reason, SessionClaims.TryRead(User)),
@@ -198,6 +236,7 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpPost("{purchaseOrderId:guid}/receipts")]
     [SuspensionAtSource(CheckRecovery = true)]
@@ -208,7 +247,10 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var lines = request?.Lines ?? [];
 
@@ -238,7 +280,11 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
                 SessionClaims.TryRead(User)),
             cancellationToken);
 
-        if (!result.IsError) return Ok(result.Value);
+        if (!result.IsError)
+        {
+            return Ok(result.Value);
+        }
+
         var problem = (ObjectResult)result.Errors.ToProblemResult();
         if (problem.Value is ProblemDetails details)
         {
@@ -248,11 +294,19 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
                 if (error.Metadata is not null)
                 {
                     if (error.Metadata.TryGetValue("clientLineId", out var id) && id is Guid clientId)
+                    {
                         row["clientLineId"] = clientId;
+                    }
+
                     if (error.Metadata.TryGetValue("lineIndex", out var index) && index is int lineIndex)
+                    {
                         row["lineIndex"] = lineIndex;
+                    }
+
                     if (error.Metadata.TryGetValue("field", out var field) && field is string fieldName)
+                    {
                         row["field"] = fieldName;
+                    }
                 }
                 return row;
             }).ToList();

@@ -7,6 +7,7 @@ namespace Intelibill.Application.Features.Exports.Sales.Services;
 
 public static class SalesExportRowProjector
 {
+#pragma warning disable CA1062 // An explicit null guard on adjustments and sale would change exception behavior.
     public static SalesExportSummaryRowDto BuildSummaryRow(Sale sale, IReadOnlyList<ReturnAdjustmentEntry> adjustments)
     {
         var returnAmount = adjustments.Sum(a => a.FinancialAdjustment);
@@ -48,6 +49,7 @@ public static class SalesExportRowProjector
             SaleId = sale.Id
         };
     }
+#pragma warning restore CA1062
 
     public static SalesExportLineItemRowDto BuildLineItemRow(
         Sale sale,
@@ -65,6 +67,7 @@ public static class SalesExportRowProjector
         return BuildLineItemRow(sale, saleItem, returnedQuantity, itemReturnNumbers, itemNameById);
     }
 
+#pragma warning disable CA1062 // An explicit null guard on sale and saleItem would change exception behavior.
     public static SalesExportLineItemRowDto BuildLineItemRow(
         Sale sale, SaleItem saleItem, decimal returnedQuantity, string? itemReturnNumbers,
         IReadOnlyDictionary<Guid, string> itemNameById)
@@ -95,6 +98,7 @@ public static class SalesExportRowProjector
             string.IsNullOrWhiteSpace(itemReturnNumbers) ? null : itemReturnNumbers,
             saleItem.LineType);
     }
+#pragma warning restore CA1062
 
     private static string GetReturnStatus(decimal returnedQuantity, decimal soldQuantity) =>
         returnedQuantity <= 0 ? "NotReturned" : returnedQuantity >= soldQuantity ? "FullyReturned" : "PartiallyReturned";

@@ -19,7 +19,9 @@ public abstract class RepositoryBase<TEntity>(ApplicationDbContext context) : IR
     public async Task<IReadOnlyList<TEntity>> GetAllAsync(CancellationToken cancellationToken = default) =>
         await DbSet.AsNoTracking().ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<TEntity>> FindAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<TEntity>> FindAsync(
+        Expression<Func<TEntity, bool>> predicate,
+        CancellationToken cancellationToken = default) =>
         await DbSet.AsNoTracking().Where(predicate).ToListAsync(cancellationToken);
 
     public async Task AddAsync(TEntity entity, CancellationToken cancellationToken = default) =>

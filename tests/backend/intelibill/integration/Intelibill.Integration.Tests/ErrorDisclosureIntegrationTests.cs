@@ -163,7 +163,9 @@ public sealed class ErrorDisclosureIntegrationTests : IAsyncLifetime, IDisposabl
     private static void AssertNoSentinel(string text)
     {
         foreach (var sentinel in new[] { BearerSentinel, PasswordSentinel, EmailSentinel, DataSentinel })
+        {
             Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal);
+        }
     }
 
     private static string? Scalar(LogEvent logEvent, string name) =>
@@ -207,7 +209,10 @@ public sealed class ErrorDisclosureIntegrationTests : IAsyncLifetime, IDisposabl
             for (var attempt = 0; attempt < 50; attempt++)
             {
                 if (_events.FirstOrDefault(predicate) is { } found)
+                {
                     return found;
+                }
+
                 await Task.Delay(100);
             }
 

@@ -29,27 +29,52 @@ public sealed class ShopSetupAccess(
     internal async Task<ErrorOr<T>> WriteAsync<T>(SessionClaims? session, Guid actor, Guid shopId, LicenceAction action,
         Func<Shop, ShopLicenceLease, CancellationToken, Task<ErrorOr<T>>> write, CancellationToken ct)
     {
-        if (!await IsLiveAsync(session, actor, ct)) return Errors.Auth.SessionInvalidated;
+        if (!await IsLiveAsync(session, actor, ct))
+        {
+            return Errors.Auth.SessionInvalidated;
+        }
+
         await unitOfWork.BeginTransactionAsync(ct);
         var committed = false;
         try
         {
             var lease = await EnterOwnerAsync(actor, shopId, action, ct);
-            if (lease.IsError) return lease.Errors;
-            if (await LockActorAsync(actor, forShare: false, ct) is { } busy) return busy;
+            if (lease.IsError)
+            {
+                return lease.Errors;
+            }
+
+            if (await LockActorAsync(actor, forShare: false, ct) is { } busy)
+            {
+                return busy;
+            }
+
             var shop = await LockOwnerShopAsync(session!, shopId, ct);
-            if (shop.IsError) return shop.Errors;
+            if (shop.IsError)
+            {
+                return shop.Errors;
+            }
 
             if (Denial(lease.Value.CurrentDecision(), allowSetup: action == LicenceAction.BasicShopSetup,
                     allowRecovery: action == LicenceAction.BasicShopSetup) is { } denial)
+            {
                 return denial;
+            }
+
             var previousDisplay = (shop.Value.Name, shop.Value.City);
             using var actorScope = UseOwnerActor(actor);
             var result = await write(shop.Value, lease.Value, ct);
-            if (result.IsError) return result;
+            if (result.IsError)
+            {
+                return result;
+            }
+
             await unitOfWork.SaveChangesAsync(ct);
             if (previousDisplay != (shop.Value.Name, shop.Value.City))
+            {
                 await shops.PublishRegistrationAsync(shop.Value, ct);
+            }
+
             await unitOfWork.CommitTransactionAsync(ct);
             committed = true;
             return result;
@@ -77,8 +102,16 @@ public sealed class ShopSetupAccess(
     internal async Task<ErrorOr<ShopLicenceLease>> EnterOwnerAsync(Guid actor, Guid shopId, LicenceAction action, CancellationToken ct)
     {
         var role = await shops.GetActiveRoleAsync(actor, shopId, ct);
-        if (role is null) return Errors.Shop.MembershipNotFound;
-        if (role != ShopRole.Owner) return Errors.Shop.UserIsNotOwner;
+        if (role is null)
+        {
+            return Errors.Shop.MembershipNotFound;
+        }
+
+        if (role != ShopRole.Owner)
+        {
+            return Errors.Shop.UserIsNotOwner;
+        }
+
         return await EnterAsync(shopId, action, ct);
     }
 
@@ -98,14 +131,37 @@ public sealed class ShopSetupAccess(
     internal async Task<ErrorOr<Shop>> LockOwnerShopAsync(SessionClaims session, Guid shopId, CancellationToken ct)
     {
         var shopLock = await authority.TryLockShopAsync(shopId, ct);
-        if (shopLock == RowLockOutcome.TimedOut) return Errors.Licence.Busy;
-        if (shopLock == RowLockOutcome.NotFound) return Errors.Shop.ShopNotFound;
-        if (await authority.TryLockMembershipAsync(shopId, session.UserId, ct) == RowLockOutcome.TimedOut)
+        if (shopLock == RowLockOutcome.TimedOut)
+        {
             return Errors.Licence.Busy;
+        }
+
+        if (shopLock == RowLockOutcome.NotFound)
+        {
+            return Errors.Shop.ShopNotFound;
+        }
+
+        if (await authority.TryLockMembershipAsync(shopId, session.UserId, ct) == RowLockOutcome.TimedOut)
+        {
+            return Errors.Licence.Busy;
+        }
+
         var role = await shops.GetActiveRoleAsync(session.UserId, shopId, ct);
-        if (role is null) return Errors.Shop.MembershipNotFound;
-        if (role != ShopRole.Owner) return Errors.Shop.UserIsNotOwner;
-        if (!await sessions.IsValidAsync(session, ct)) return Errors.Auth.SessionInvalidated;
+        if (role is null)
+        {
+            return Errors.Shop.MembershipNotFound;
+        }
+
+        if (role != ShopRole.Owner)
+        {
+            return Errors.Shop.UserIsNotOwner;
+        }
+
+        if (!await sessions.IsValidAsync(session, ct))
+        {
+            return Errors.Auth.SessionInvalidated;
+        }
+
         var shop = await shops.GetCurrentForSetupAsync(shopId, ct);
         return shop is null ? Errors.Shop.ShopNotFound : shop;
     }
@@ -113,22 +169,36 @@ public sealed class ShopSetupAccess(
     internal async Task<Error?> AuthorizeAdditionalShopAsync(SessionClaims session, Guid sourceShopId, CancellationToken ct)
     {
         if (await shops.GetActiveRoleAsync(session.UserId, sourceShopId, ct) is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         await unitOfWork.BeginTransactionAsync(ct);
         try
         {
             var lease = await EnterAsync(sourceShopId, LicenceAction.OperationalCapacity, ct);
             if (lease.IsError)
+            {
                 return lease.FirstError;
+            }
+
             if (!await IsLiveAsync(session, session.UserId, ct))
+            {
                 return Errors.Auth.SessionInvalidated;
+            }
+
             var role = await shops.GetActiveRoleAsync(session.UserId, sourceShopId, ct);
             if (role is null)
+            {
                 return Errors.Shop.MembershipNotFound;
+            }
+
             var decision = lease.Value.CurrentDecision();
             if (decision.Enforced && role != ShopRole.Owner)
+            {
                 return Errors.Shop.UserIsNotOwner;
+            }
+
             return Denial(decision);
         }
         finally
@@ -155,6 +225,7 @@ public sealed class ShopSetupAccess(
             operate && (!decision.Enforced || owner));
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     /// <summary>
     /// Runs a protected read inside the transaction that holds the shared licence fence, so a
     /// suspension either commits first and is refused here or waits until the read has finished.
@@ -165,22 +236,58 @@ public sealed class ShopSetupAccess(
     internal async Task<ErrorOr<T>> ReadAsync<TData, T>(SessionClaims? session, Guid actor, Guid shopId,
         Func<ShopRole, CancellationToken, Task<ErrorOr<TData>>> load,
         Func<TData, ShopSetupAccessDto, ErrorOr<T>> project, CancellationToken ct, bool activeShopOnly = false)
+#pragma warning restore IB1004
     {
-        if (!await IsLiveAsync(session, actor, ct)) return Errors.Auth.SessionInvalidated;
+        if (!await IsLiveAsync(session, actor, ct))
+        {
+            return Errors.Auth.SessionInvalidated;
+        }
         // The validated session names the shop the device is in; a caller's own argument does not.
-        if (activeShopOnly && session!.ActiveShopId != shopId) return ShopSetupErrors.Forbidden;
-        if (await shops.GetActiveRoleAsync(actor, shopId, ct) is null) return Errors.Shop.MembershipNotFound;
+        if (activeShopOnly && session!.ActiveShopId != shopId)
+        {
+            return ShopSetupErrors.Forbidden;
+        }
+
+        if (await shops.GetActiveRoleAsync(actor, shopId, ct) is null)
+        {
+            return Errors.Shop.MembershipNotFound;
+        }
+
         await unitOfWork.BeginTransactionAsync(ct);
         try
         {
             var lease = await EnterAsync(shopId, LicenceAction.BasicShopSetup, ct);
-            if (lease.IsError) return lease.Errors;
-            if (!await IsLiveAsync(session, actor, ct)) return Errors.Auth.SessionInvalidated;
-            if (await shops.GetActiveRoleAsync(actor, shopId, ct) is not { } role) return Errors.Shop.MembershipNotFound;
-            if (ReadDenial(lease.Value.CurrentDecision()) is { } denial) return denial;
+            if (lease.IsError)
+            {
+                return lease.Errors;
+            }
+
+            if (!await IsLiveAsync(session, actor, ct))
+            {
+                return Errors.Auth.SessionInvalidated;
+            }
+
+            if (await shops.GetActiveRoleAsync(actor, shopId, ct) is not { } role)
+            {
+                return Errors.Shop.MembershipNotFound;
+            }
+
+            if (ReadDenial(lease.Value.CurrentDecision()) is { } denial)
+            {
+                return denial;
+            }
+
             var data = await load(role, ct);
-            if (data.IsError) return data.Errors;
-            if (await LostAuthorityAsync(session!, shopId, role, ct) is { } lost) return lost;
+            if (data.IsError)
+            {
+                return data.Errors;
+            }
+
+            if (await LostAuthorityAsync(session!, shopId, role, ct) is { } lost)
+            {
+                return lost;
+            }
+
             var decision = lease.Value.CurrentDecision();
             return ReadDenial(decision) is { } late ? late : project(data.Value, Hint(shopId, role, decision));
         }
@@ -194,9 +301,16 @@ public sealed class ShopSetupAccess(
 
     private async Task<Error?> LostAuthorityAsync(SessionClaims session, Guid shopId, ShopRole role, CancellationToken ct)
     {
-        if (!await sessions.IsValidAsync(session, ct)) return Errors.Auth.SessionInvalidated;
+        if (!await sessions.IsValidAsync(session, ct))
+        {
+            return Errors.Auth.SessionInvalidated;
+        }
+
         var current = await shops.GetActiveRoleAsync(session.UserId, shopId, ct);
-        if (current is null) return Errors.Shop.MembershipNotFound;
+        if (current is null)
+        {
+            return Errors.Shop.MembershipNotFound;
+        }
         // The result was prepared for a role the member no longer holds. A retry reads under the current one.
         return current == role ? null : Errors.Licence.Busy;
     }

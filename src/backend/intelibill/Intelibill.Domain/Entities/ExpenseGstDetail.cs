@@ -49,6 +49,7 @@ public sealed class ExpenseGstDetail : BaseEntity
 
     private ExpenseGstDetail() { }
 
+#pragma warning disable CA1062 // An explicit null guard on expense and input would change exception behavior.
     public static ErrorOr<ExpenseGstDetail> Record(
         Expense expense,
         ExpenseGstInput input,
@@ -56,27 +57,38 @@ public sealed class ExpenseGstDetail : BaseEntity
         DateTimeOffset createdAt)
     {
         if (expense.Treatment is not (ExpenseTreatment.Operating or ExpenseTreatment.CapitalOrOtherExcluded))
+        {
             return Errors.Expense.GstNotAllowedForTreatment;
+        }
 
         if (expense.Amount is <= 0m or > MaxExpenseAmount)
+        {
             return Errors.Expense.GstAmountOutOfRange;
+        }
 
         var supplier = ValidateInput(expense, input, returnMonth);
         if (supplier.IsError)
+        {
             return supplier.Errors;
+        }
 
         var placeOfSupply = GstStateCodes.Find(
             GstInwardDocumentFacts.TrimOptional(input.PlaceOfSupplyStateCode) ?? input.RecipientStateCode);
         if (placeOfSupply is null)
+        {
             return Errors.SupplierBill.PlaceOfSupplyInvalid;
+        }
 
         var isInterstate = supplier.Value.StateCode != placeOfSupply.Code;
         var taxValidation = ValidateTax(expense, input, isInterstate);
         if (taxValidation.IsError)
+        {
             return taxValidation.Errors;
+        }
 
         return Create(expense, input, supplier.Value, placeOfSupply, returnMonth, createdAt);
     }
+#pragma warning restore CA1062
 
     private static ExpenseGstDetail Create(
         Expense expense,
@@ -131,7 +143,9 @@ public sealed class ExpenseGstDetail : BaseEntity
     private static ErrorOr<SupplierGstProfile> ValidateInput(Expense expense, ExpenseGstInput input, GstReturnMonth returnMonth)
     {
         if (input.SupplierRegistrationType is SupplierRegistrationType.Overseas or SupplierRegistrationType.Sez)
+        {
             return Errors.SupplierBill.ImportNotSupported;
+        }
 
         if (input.SupplierName?.Trim() is not { Length: >= 1 and <= SupplierGstProfile.LegalNameMaxLength }
             || !GstInwardDocumentFacts.IsDocumentNumber(input.BillNumber)
@@ -162,7 +176,9 @@ public sealed class ExpenseGstDetail : BaseEntity
     private static ErrorOr<Success> ValidateTax(Expense expense, ExpenseGstInput input, bool isInterstate)
     {
         if (!GstInwardDocumentFacts.IsRateValid(input.RatePercent, input.CessRatePercent))
+        {
             return Errors.SupplierBill.RateInvalid;
+        }
 
         if (!GstInwardDocumentFacts.IsMoney(input.TaxableValue)
             || !GstInwardDocumentFacts.HasValidTaxComponents(
@@ -178,11 +194,15 @@ public sealed class ExpenseGstDetail : BaseEntity
         }
 
         if (!GstInwardDocumentFacts.IsTaxWithinTolerance(input.TaxableValue, input.RatePercent, input.CessRatePercent, input.Tax))
+        {
             return Errors.SupplierBill.TaxOverrideOutOfTolerance;
+        }
 
         var amount = input.TaxableValue + (input.ReverseCharge ? 0m : input.Tax.Total);
         if (!GstInwardDocumentFacts.IsMoney(expense.Amount) || expense.Amount != amount)
+        {
             return Errors.Expense.GstAmountMismatch;
+        }
 
         return Result.Success;
     }

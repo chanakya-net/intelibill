@@ -60,8 +60,12 @@ public sealed partial class ProviderPaymentsContractTests
         object command, byte[] bytes, string mediaType = "application/pdf")
     {
         using var form = new MultipartFormDataContent();
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         form.Add(JsonContent.Create(command), "command");
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         var content = new ByteArrayContent(bytes);
+#pragma warning restore CA2000
         content.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
         form.Add(content, "content", "fixture-invoice.pdf");
         return await billing.SendAsync(HttpMethod.Post, path, form, await CatalogueAdminFixture.ProofAsync(billing));

@@ -26,6 +26,7 @@ public sealed class PreviewBulkGstApplyQueryHandler(
     IShopRepository shops,
     IGstCataloguePreparationRepository repository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public Task<ErrorOr<BulkGstApplyPreviewDto>> HandleAsync(
         PreviewBulkGstApplyQuery query,
@@ -37,32 +38,50 @@ public sealed class PreviewBulkGstApplyQueryHandler(
             async (role, token) =>
             {
                 if (role != ShopRole.Owner)
+                {
                     return (ErrorOr<BulkGstApplyPreviewDto>)Errors.Shop.UserIsNotOwner;
+                }
 
                 var shop = await shops.GetByIdAsync(query.ShopId, token);
                 if (shop is null)
+                {
                     return Errors.Shop.ShopNotFound;
+                }
 
                 var scan = await repository.GetScanByIdAsync(shop.Id, query.ScanId, token);
                 if (scan is null)
+                {
                     return Errors.GstCataloguePreparation.ScanNotFound;
+                }
 
                 if (ValidateProfileForApply(shop, scan, query.Request.ActivationRevision) is { } guard)
+                {
                     return guard;
+                }
 
                 return await BuildPreviewAsync(shop, scan, query.Request, token);
             },
             (preview, _) => preview,
             ct);
+#pragma warning restore CA1062
 
     internal static Error? ValidateProfileForApply(Shop shop, GstCatalogueScan scan, int activationRevision)
     {
         if (shop.TaxRegime is not (TaxRegime.Regular or TaxRegime.Composition))
+        {
             return Errors.GstCataloguePreparation.ProfileNotActivated;
+        }
+
         if (shop.TaxProfileRevision != activationRevision)
+        {
             return Errors.GstApproval.ActivationRevisionMismatch;
+        }
+
         if (!GstCataloguePreparationMappers.MatchesActiveProfile(scan, shop))
+        {
             return Errors.GstCataloguePreparation.TargetProfileMismatch;
+        }
+
         return null;
     }
 
@@ -74,7 +93,12 @@ public sealed class PreviewBulkGstApplyQueryHandler(
     {
         var canonical = rows
             .OrderBy(r => r.RowId)
-            .Select(r => $"{r.RowId:N}:{r.ExpectedRowVersion}:{r.OverrideHsnCode ?? ""}:{r.OverrideSupplyClass}:{r.OverrideTaxRatePercent?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) ?? ""}");
+            .Select(
+                r =>
+                    $"{r.RowId:N}:{r.ExpectedRowVersion}:{r.OverrideHsnCode ?? ""}:{r.OverrideSupplyClass}:"
+                    + $"{r.OverrideTaxRatePercent?.ToString(
+                        "0.00",
+                        System.Globalization.CultureInfo.InvariantCulture) ?? ""}");
         var payload = $"{scanId:N}|{activationRevision}|{policy}|{string.Join(";", canonical)}";
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
     }
@@ -88,9 +112,14 @@ public sealed class PreviewBulkGstApplyQueryHandler(
         var excluded = (request.ExcludedRowIds ?? []).ToHashSet();
         var (rows, staleCount, groupError) = await ResolveSelectedRowsAsync(shop.Id, scan.Id, request, excluded, ct);
         if (groupError.HasValue)
+        {
             return groupError.Value;
+        }
+
         if (rows.Count == 0 && staleCount == 0)
+        {
             return Errors.GstCataloguePreparation.SelectionEmpty;
+        }
 
         var resolvedRefs = new List<BulkSelectionRowRef>(rows.Count);
         var samples = new List<BulkPreviewSampleRowDto>();
@@ -107,7 +136,9 @@ public sealed class PreviewBulkGstApplyQueryHandler(
                 && row.CurrentSellingPrice is <= 1000m
                 && pricing?.CustomerFinalPrice > 1000m;
             if (needsRevalidation)
+            {
                 revalidationCount++;
+            }
 
             var key = (rate, supplyClass);
             breakdownMap[key] = breakdownMap.GetValueOrDefault(key) + 1;
@@ -149,7 +180,10 @@ public sealed class PreviewBulkGstApplyQueryHandler(
             resolvedRefs);
     }
 
-    private async Task<(List<(GstCatalogueScanRow Row, string? Hsn, GstSupplyClass SupplyClass, decimal Rate)> Rows, int StaleCount, Error? Error)>
+    private async Task<(
+        List<(GstCatalogueScanRow Row, string? Hsn, GstSupplyClass SupplyClass, decimal Rate)> Rows,
+        int StaleCount,
+        Error? Error)>
         ResolveSelectedRowsAsync(
             Guid shopId,
             Guid scanId,
@@ -158,10 +192,14 @@ public sealed class PreviewBulkGstApplyQueryHandler(
             CancellationToken ct)
     {
         if (string.Equals(request.SelectionMode, "AllReady", StringComparison.OrdinalIgnoreCase))
+        {
             return await ResolveAllReadyAsync(shopId, scanId, excluded, ct);
+        }
 
         if (string.Equals(request.SelectionMode, "Group", StringComparison.OrdinalIgnoreCase))
+        {
             return await ResolveGroupAsync(shopId, scanId, request, excluded, ct);
+        }
 
         return await ResolveExplicitRowsAsync(shopId, scanId, request, excluded, ct);
     }
@@ -177,7 +215,10 @@ public sealed class PreviewBulkGstApplyQueryHandler(
         foreach (var row in readyRows)
         {
             if (excluded.Contains(row.Id) || !row.ProposedSupplyClass.HasValue || !row.ProposedTaxRatePercent.HasValue)
+            {
                 continue;
+            }
+
             result.Add((row, row.ProposedHsnCode, row.ProposedSupplyClass.Value, row.ProposedTaxRatePercent.Value));
         }
 
@@ -193,17 +234,23 @@ public sealed class PreviewBulkGstApplyQueryHandler(
     {
         var result = new List<(GstCatalogueScanRow, string?, GstSupplyClass, decimal)>();
         if (string.IsNullOrWhiteSpace(request.GroupKey) || request.GroupOverride is null)
+        {
             return (result, 0, Errors.GstCataloguePreparation.SelectionEmpty);
+        }
 
         var groupRows = await repository.GetRowsByGroupKeyAsync(shopId, scanId, request.GroupKey.Trim(), ct);
         var eligible = groupRows
             .Where(r => !excluded.Contains(r.Id) && r.Status != GstCatalogueScanRowStatus.Applied)
             .ToList();
         if (eligible.Select(r => (r.SellableKind, r.Uom?.Trim().ToUpperInvariant(), r.GroupKey)).Distinct().Count() > 1)
+        {
             return (result, 0, Errors.GstCataloguePreparation.GroupTreatmentMismatch);
+        }
 
         foreach (var row in eligible)
+        {
             result.Add((row, request.GroupOverride.HsnCode, request.GroupOverride.SupplyClass, request.GroupOverride.TaxRatePercent));
+        }
 
         return (result, 0, null);
     }
@@ -218,19 +265,26 @@ public sealed class PreviewBulkGstApplyQueryHandler(
         var result = new List<(GstCatalogueScanRow, string?, GstSupplyClass, decimal)>();
         var refs = request.Rows ?? [];
         if (refs.Count == 0)
+        {
             return (result, 0, Errors.GstCataloguePreparation.SelectionEmpty);
+        }
 
         var loaded = (await repository.GetRowsByIdsAsync(shopId, scanId, refs.Select(r => r.RowId).ToArray(), ct))
             .ToDictionary(r => r.Id);
 
         if (request.GroupOverride is not null && !HasMatchingGroupConditions(refs, excluded, loaded))
+        {
             return (result, 0, Errors.GstCataloguePreparation.GroupTreatmentMismatch);
+        }
 
         var staleCount = 0;
         foreach (var rowRef in refs)
         {
             if (excluded.Contains(rowRef.RowId))
+            {
                 continue;
+            }
+
             if (!loaded.TryGetValue(rowRef.RowId, out var row) || row.RowVersion != rowRef.ExpectedRowVersion)
             {
                 staleCount++;

@@ -73,13 +73,21 @@ public sealed partial class CoverageReplacementTests
         await f.Checkout.Delivery.DrainAsync(false);
         Assert.Equal(1L, await f.CountAsync("coverage_replacements",
             $"replacement_id='{id}' AND consent_event IS NOT NULL AND state='Blocked' AND reason='SourceChanged'"));
-        if (!alreadyFulfilled) await SimulatorPurchaseFixture.CaptureAsync(p.Payer.Client, quote, attempt);
+        if (!alreadyFulfilled)
+        {
+            await SimulatorPurchaseFixture.CaptureAsync(p.Payer.Client, quote, attempt);
+        }
+
         var paid = await SimulatorPurchaseFixture.VerifyAsync(p.Payer.Client, quote, attempt);
         await AssertOrdinarySuccessorAsync(f, p, quote, paid);
     }
 
     // Isolate the offered capacity and member allowance while the purchased source hash still matches.
-    private static async Task AssertDifferentAllowancesExcludedAsync(SubscriptionRenewalFixture f, Package p, Guid term, CheckoutQuoteV1 current)
+    private static async Task AssertDifferentAllowancesExcludedAsync(
+        SubscriptionRenewalFixture f,
+        Package p,
+        Guid term,
+        CheckoutQuoteV1 current)
     {
         await using var scope = f.Hosts.Licensing.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<LicensingDbContext>();
@@ -90,7 +98,7 @@ public sealed partial class CoverageReplacementTests
             """);
         var store = scope.ServiceProvider.GetRequiredService<ICheckoutOrderStore>();
         Task<CoverageReplacementOrderV1?> Candidate(int capacity, int seats) =>
-            store.ReplacementAsync(p.Account, term, capacity, seats, February29, February14, CancellationToken.None);
+            store.ReplacementAsync(p.Account, term, (capacity, seats), February29, February14, CancellationToken.None);
         Assert.Equal(current.Replacement, await Candidate(current.Capacity, current.MembersPerShop));
         Assert.Null(await Candidate(current.Capacity + 1, current.MembersPerShop));
         Assert.Null(await Candidate(current.Capacity, current.MembersPerShop + 1));
@@ -105,6 +113,10 @@ public sealed partial class CoverageReplacementTests
         Assert.Equal(1L, await f.CountAsync("payment_fulfilments", $"order_id='{quote.OrderId}' AND term_id='{term}'"));
         Assert.Equal(3L, await f.CountAsync("payment_fulfilment_shops", $"term_id='{term}'"));
         foreach (var shop in p.Shops[..3])
-            Assert.Equal(1L, await f.CountAsync("payment_fulfilment_shops", $"term_id='{term}' AND shop_id='{shop.ShopId}' AND replacement_id IS NULL"));
+        {
+            Assert.Equal(
+                1L,
+                await f.CountAsync("payment_fulfilment_shops", $"term_id='{term}' AND shop_id='{shop.ShopId}' AND replacement_id IS NULL"));
+        }
     }
 }

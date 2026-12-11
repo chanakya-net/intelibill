@@ -10,8 +10,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed partial class LicenceHistoryReviewLicensingTests(PostgreSqlTestFixture fixture, ITestOutputHelper output)
+#pragma warning restore CA1506
     : OfflinePermitHttpFixture(fixture, output)
 {
     [Fact]
@@ -54,7 +56,8 @@ public sealed partial class LicenceHistoryReviewLicensingTests(PostgreSqlTestFix
 
         var detail = await GetCaseDetailAsync(client, caseId);
         _output.WriteLine(
-            $"LicenceHistoryReview detail: issueType={detail.GetProperty("issueType").GetString()} codes={detail.GetProperty("reasonCodes")} actions={detail.GetProperty("availableActions")}");
+            $"LicenceHistoryReview detail: issueType={detail.GetProperty("issueType").GetString()} " +
+            $"codes={detail.GetProperty("reasonCodes")} actions={detail.GetProperty("availableActions")}");
 
         Assert.Equal("LicenseHistoryReview", detail.GetProperty("issueType").GetString());
         Assert.Equal(["OfflineLicenceHistory.EvidenceUnsupported"],
@@ -69,9 +72,9 @@ public sealed partial class LicenceHistoryReviewLicensingTests(PostgreSqlTestFix
         Assert.True(history.GetProperty("hasStoredObservations").GetBoolean());
         Assert.Equal(firstReceived, history.GetProperty("firstReceivedAt").GetDateTimeOffset());
         var observations = history.GetProperty("observations").EnumerateArray().ToArray();
-        Assert.Single(observations);
-        Assert.Equal("OfflineLicenceHistory.EvidenceUnsupported", observations[0].GetProperty("reasonCode").GetString());
-        Assert.Equal("version", observations[0].GetProperty("comparedField").GetString());
+        var observation = Assert.Single(observations);
+        Assert.Equal("OfflineLicenceHistory.EvidenceUnsupported", observation.GetProperty("reasonCode").GetString());
+        Assert.Equal("version", observation.GetProperty("comparedField").GetString());
         Assert.DoesNotContain("signedPermit", detail.GetRawText(), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -102,20 +105,23 @@ public sealed partial class LicenceHistoryReviewLicensingTests(PostgreSqlTestFix
         var caseA = syncRace[0].GetProperty("reviewCaseId").GetGuid();
         Assert.Equal(caseA, syncRace[1].GetProperty("reviewCaseId").GetGuid());
 
-        // 2. Concurrent bundle/bundle race with different operation keys on a second held invoice.
-        var bundleRace = await RunBarrierRaceAsync(
-            () => SubmitRecoveryBundleAsync(owner1, actor.Shop, _clock.Now, "bundle-op-1", [saleB], device: "licence-history-review-dev-b"),
-            () => SubmitRecoveryBundleAsync(owner2, actor.Shop, _clock.Now, "bundle-op-2", [saleB], device: "licence-history-review-dev-b"));
-        var caseB1 = bundleRace[0].GetProperty("results")[0].GetProperty("caseId").GetGuid();
-        var caseB2 = bundleRace[1].GetProperty("results")[0].GetProperty("caseId").GetGuid();
-        Assert.Equal(caseB1, caseB2);
+        await VerifyConcurrentBundleReplayAsync(owner1, actor, owner2, saleB);
 
         // 3. Concurrent sync/bundle race + escalate + advance across lease expiry + actor change.
         var firstReceivedC = end.AddMinutes(6);
         _clock.Now = firstReceivedC;
         var mixedRace = await RunBarrierRaceAsync(
-            async () => (await SyncInvoiceAsync(owner1, saleC.DeepClone(), device: "licence-history-review-dev-c")).GetProperty("reviewCaseId").GetGuid(),
-            async () => (await SubmitRecoveryBundleAsync(owner2, actor.Shop, _clock.Now, "mixed-op-1", [saleC], device: "licence-history-review-dev-c"))
+            async () => (await SyncInvoiceAsync(
+                owner1,
+                saleC.DeepClone(),
+                device: "licence-history-review-dev-c")).GetProperty("reviewCaseId").GetGuid(),
+            async () => (await SubmitRecoveryBundleAsync(
+                owner2,
+                actor.Shop,
+                _clock.Now,
+                "mixed-op-1",
+                [saleC],
+                device: "licence-history-review-dev-c"))
                 .GetProperty("results")[0].GetProperty("caseId").GetGuid());
         var caseC = mixedRace[0];
         Assert.Equal(caseC, mixedRace[1]);
@@ -131,9 +137,55 @@ public sealed partial class LicenceHistoryReviewLicensingTests(PostgreSqlTestFix
         }, Ct);
         await ReadSuccessAsync(escalateResp);
 
+        await VerifyExpiredLeaseRecoveryAsync(end, owner1, actor, staff, saleC, caseC);
+
+        await VerifyBundleBeforeSyncAsync(end, owner1, actor, saleA, saleD, caseA);
+
+        await using var db = Open(Migrator);
+        Assert.Equal(origSourceC, (await GetCaseDetailAsync(owner1, caseC)).GetProperty("submission").GetProperty("source").GetString());
+        Assert.Equal(5, await db.OfflineSubmissions.CountAsync(x => x.ShopId == actor.Shop, Ct));
+        Assert.Equal(5, await db.ReconciliationIssues.CountAsync(x => x.ShopId == actor.Shop, Ct));
+        Assert.False(await db.Sales.AnyAsync(x => x.ShopId == actor.Shop, Ct));
+    }
+
+    private async Task VerifyConcurrentBundleReplayAsync(
+        HttpClient owner1,
+        Actor actor,
+        HttpClient owner2,
+        JsonNode saleB)
+    {
+        // 2. Concurrent bundle/bundle race with different operation keys on a second held invoice.
+        var bundleRace = await RunBarrierRaceAsync(
+            () => SubmitRecoveryBundleAsync(owner1, actor.Shop, _clock.Now, "bundle-op-1", [saleB], device: "licence-history-review-dev-b"),
+            () => SubmitRecoveryBundleAsync(
+                owner2,
+                actor.Shop,
+                _clock.Now,
+                "bundle-op-2",
+                [saleB],
+                device: "licence-history-review-dev-b"));
+        var caseB1 = bundleRace[0].GetProperty("results")[0].GetProperty("caseId").GetGuid();
+        var caseB2 = bundleRace[1].GetProperty("results")[0].GetProperty("caseId").GetGuid();
+        Assert.Equal(caseB1, caseB2);
+    }
+
+    private async Task VerifyExpiredLeaseRecoveryAsync(
+        DateTimeOffset end,
+        HttpClient owner1,
+        Actor actor,
+        HttpClient staff,
+        JsonNode saleC,
+        Guid caseC)
+    {
         // Advance past 7-day lease expiry and repeat via bundle & staff sync.
         _clock.Now = end.AddDays(9);
-        var repeatBundle = await SubmitRecoveryBundleAsync(owner1, actor.Shop, _clock.Now, "mixed-op-2", [saleC], device: "licence-history-review-dev-c");
+        var repeatBundle = await SubmitRecoveryBundleAsync(
+            owner1,
+            actor.Shop,
+            _clock.Now,
+            "mixed-op-2",
+            [saleC],
+            device: "licence-history-review-dev-c");
         Assert.Equal(caseC, repeatBundle.GetProperty("results")[0].GetProperty("caseId").GetGuid());
         Assert.Equal("Escalated", repeatBundle.GetProperty("results")[0].GetProperty("status").GetString());
 
@@ -143,10 +195,25 @@ public sealed partial class LicenceHistoryReviewLicensingTests(PostgreSqlTestFix
         Assert.True(
             !staffResend.TryGetProperty("reviewCaseId", out var hiddenId) || hiddenId.ValueKind == JsonValueKind.Null,
             "Staff caller must not learn another user's case ID.");
+    }
 
+    private async Task VerifyBundleBeforeSyncAsync(
+        DateTimeOffset end,
+        HttpClient owner1,
+        Actor actor,
+        JsonNode saleA,
+        JsonNode saleD,
+        Guid caseA)
+    {
         // 4. Reverse order: bundle first (owner), then sync (owner) across lease expiry keeps first Recovery receipt.
         _clock.Now = end.AddMinutes(7);
-        var bundleFirst = await SubmitRecoveryBundleAsync(owner1, actor.Shop, _clock.Now, "bundle-first-d", [saleD], device: "licence-history-review-dev-d");
+        var bundleFirst = await SubmitRecoveryBundleAsync(
+            owner1,
+            actor.Shop,
+            _clock.Now,
+            "bundle-first-d",
+            [saleD],
+            device: "licence-history-review-dev-d");
         var caseD = bundleFirst.GetProperty("results")[0].GetProperty("caseId").GetGuid();
         _clock.Now = end.AddDays(10);
         var syncSecond = await SyncInvoiceAsync(owner1, saleD.DeepClone(), device: "licence-history-review-dev-d");
@@ -175,17 +242,13 @@ public sealed partial class LicenceHistoryReviewLicensingTests(PostgreSqlTestFix
             .EnumerateArray().Select(o => o.GetProperty("reasonCode").GetString()).ToArray();
         Assert.Contains("OfflineLicenceHistory.EvidenceUnsupported", obsCodesA);
         Assert.Contains("OfflineLicenceHistory.ConflictingReceipt", obsCodesA);
-
-        await using var db = Open(Migrator);
-        Assert.Equal(origSourceC, (await GetCaseDetailAsync(owner1, caseC)).GetProperty("submission").GetProperty("source").GetString());
-        Assert.Equal(5, await db.OfflineSubmissions.CountAsync(x => x.ShopId == actor.Shop, Ct));
-        Assert.Equal(5, await db.ReconciliationIssues.CountAsync(x => x.ShopId == actor.Shop, Ct));
-        Assert.False(await db.Sales.AnyAsync(x => x.ShopId == actor.Shop, Ct));
     }
 
     private static async Task<T[]> RunBarrierRaceAsync<T>(Func<Task<T>> first, Func<Task<T>> second)
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var ready = new CountdownEvent(2);
+#pragma warning restore CA2000
         var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         async Task<T> RunAsync(Func<Task<T>> op)

@@ -20,7 +20,12 @@ public class CreatePurchaseOrderDraftCommandHandlerTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
 
     private CreatePurchaseOrderDraftCommandHandler CreateHandler() =>
-        new(_itemRepository, _supplierRepository, _poRepository, _numberGenerator, PurchaseOrderAccessTestDoubles.Trading(_userRepository, _unitOfWork));
+        new(
+            _itemRepository,
+            _supplierRepository,
+            _poRepository,
+            _numberGenerator,
+            PurchaseOrderAccessTestDoubles.Trading(_userRepository, _unitOfWork));
 
     private static (User actor, Shop shop) MakeOwner()
     {
@@ -44,7 +49,18 @@ public class CreatePurchaseOrderDraftCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
 
         var result = await CreateHandler().HandleAsync(
-            new CreatePurchaseOrderDraftCommand(actor.Id, shop.Id, null, null, null, null, null, null, null, [], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+            new CreatePurchaseOrderDraftCommand(
+                actor.Id,
+                shop.Id,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                [],
+                Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -75,7 +91,11 @@ public class CreatePurchaseOrderDraftCommandHandlerTests
                 "Test notes",
                 "Acme Traders",
                 "SUP-REF-001",
-                [new CreatePurchaseOrderLineInput(item.Id, "Widget", 5, 10m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+                [new CreatePurchaseOrderLineInput(
+                    item.Id,
+                    "Widget",
+                    5,
+                    10m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -106,7 +126,11 @@ public class CreatePurchaseOrderDraftCommandHandlerTests
                 null,
                 null,
                 null,
-                [new CreatePurchaseOrderLineInput(Guid.NewGuid(), "Widget", 0, 10m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+                [new CreatePurchaseOrderLineInput(
+                    Guid.NewGuid(),
+                    "Widget",
+                    0,
+                    10m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -132,7 +156,11 @@ public class CreatePurchaseOrderDraftCommandHandlerTests
                 null,
                 null,
                 null,
-                [new CreatePurchaseOrderLineInput(Guid.NewGuid(), "Widget", 1, -1m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+                [new CreatePurchaseOrderLineInput(
+                    Guid.NewGuid(),
+                    "Widget",
+                    1,
+                    -1m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -158,7 +186,11 @@ public class CreatePurchaseOrderDraftCommandHandlerTests
                 null,
                 null,
                 null,
-                [new CreatePurchaseOrderLineInput(Guid.NewGuid(), "   ", 1, 5m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+                [new CreatePurchaseOrderLineInput(
+                    Guid.NewGuid(),
+                    "   ",
+                    1,
+                    5m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -184,7 +216,11 @@ public class CreatePurchaseOrderDraftCommandHandlerTests
                 null,
                 null,
                 null,
-                [new CreatePurchaseOrderLineInput(Guid.Empty, "Widget", 1, 5m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+                [new CreatePurchaseOrderLineInput(
+                    Guid.Empty,
+                    "Widget",
+                    1,
+                    5m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -212,7 +248,11 @@ public class CreatePurchaseOrderDraftCommandHandlerTests
                 null,
                 " Acme Traders ",
                 " SUP-REF-001 ",
-                [new CreatePurchaseOrderLineInput(item.Id, "Item A", 2, 100m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+                [new CreatePurchaseOrderLineInput(
+                    item.Id,
+                    "Item A",
+                    2,
+                    100m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -247,7 +287,11 @@ public class CreatePurchaseOrderDraftCommandHandlerTests
                 null,
                 null,
                 null,
-                [new CreatePurchaseOrderLineInput(itemId, "Item A", 2, 100m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+                [new CreatePurchaseOrderLineInput(
+                    itemId,
+                    "Item A",
+                    2,
+                    100m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -277,7 +321,11 @@ public class CreatePurchaseOrderDraftCommandHandlerTests
                 null,
                 null,
                 null,
-                [new CreatePurchaseOrderLineInput(item.Id, "Item A", 2, 100m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+                [new CreatePurchaseOrderLineInput(
+                    item.Id,
+                    "Item A",
+                    2,
+                    100m)], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -294,7 +342,18 @@ public class CreatePurchaseOrderDraftCommandHandlerTests
         _supplierRepository.GetByIdAsync(supplierId, Arg.Any<CancellationToken>()).Returns((Supplier)null!);
 
         var result = await CreateHandler().HandleAsync(
-            new CreatePurchaseOrderDraftCommand(actor.Id, shop.Id, supplierId, null, null, null, null, null, null, [], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+            new CreatePurchaseOrderDraftCommand(
+                actor.Id,
+                shop.Id,
+                supplierId,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                [],
+                Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -308,12 +367,31 @@ public class CreatePurchaseOrderDraftCommandHandlerTests
     {
         var (actor, shop) = MakeOwner();
         var otherShop = Shop.Create("Other", "Addr", "City", "State", "560001", null, null, null);
-        var supplier = Supplier.Create(otherShop.Id, "Other Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var supplier = Supplier.Create(
+            otherShop.Id,
+            "Other Supplier",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _supplierRepository.GetByIdAsync(supplier.Id, Arg.Any<CancellationToken>()).Returns(supplier);
 
         var result = await CreateHandler().HandleAsync(
-            new CreatePurchaseOrderDraftCommand(actor.Id, shop.Id, supplier.Id, null, null, null, null, null, null, [], Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+            new CreatePurchaseOrderDraftCommand(
+                actor.Id,
+                shop.Id,
+                supplier.Id,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                [],
+                Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);

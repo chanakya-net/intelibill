@@ -18,7 +18,10 @@ internal sealed class PaymentProviderBindings(LicensingDbContext db, TimeProvide
     private BindingRow? Find(PaymentProviderPin identity)
     {
         if (loaded.TryGetValue(identity, out var prior))
+        {
             return prior;
+        }
+
         var pin = JsonSerializer.Serialize(identity);
         prior = db.Set<Intelibill.Licensing.Infrastructure.Data.Records.PaymentProviderBindingRecord>()
             .AsNoTracking()
@@ -36,10 +39,12 @@ internal sealed class PaymentProviderBindings(LicensingDbContext db, TimeProvide
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         await db.Database.ExecuteSqlAsync(
                 $"""
-                        INSERT INTO public.payment_provider_bindings (pin, profile_id, credential_reference, webhook_reference, registered_at, provenance)
-                        VALUES ({pin}::jsonb, {profile.Id}, {profile.CredentialReference}, {profile.WebhookSecretReference}, {clock.GetUtcNow()}, {provenance})
-                        ON CONFLICT (pin) DO NOTHING
-                        """,
+                INSERT INTO public.payment_provider_bindings (pin, profile_id,
+                    credential_reference, webhook_reference, registered_at, provenance)
+                VALUES ({pin}::jsonb, {profile.Id}, {profile.CredentialReference},
+                    {profile.WebhookSecretReference}, {clock.GetUtcNow()}, {provenance})
+                ON CONFLICT (pin) DO NOTHING
+                """,
                 ct);
         var row = await db.Set<Intelibill.Licensing.Infrastructure.Data.Records.PaymentProviderBindingRecord>()
             .AsNoTracking()
@@ -52,7 +57,8 @@ internal sealed class PaymentProviderBindings(LicensingDbContext db, TimeProvide
     }
 
     private static bool Same(BindingRow prior, PaymentProviderProfile profile) =>
-        prior.ProfileId == profile.Id && prior.CredentialReference == profile.CredentialReference && prior.WebhookReference == profile.WebhookSecretReference;
+        prior.ProfileId == profile.Id
+            && prior.CredentialReference == profile.CredentialReference && prior.WebhookReference == profile.WebhookSecretReference;
 
     private sealed record BindingRow(string ProfileId, string? CredentialReference, string? WebhookReference);
 }

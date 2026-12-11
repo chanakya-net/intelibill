@@ -30,6 +30,7 @@ public sealed class GetOfflineCutoverStatusQueryHandler(
     IInvoiceLeaseRepository leases,
     TimeProvider clock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public Task<ErrorOr<OfflineCutoverStatusDto>> HandleAsync(GetOfflineCutoverStatusQuery query, CancellationToken ct)
     {
@@ -41,11 +42,15 @@ public sealed class GetOfflineCutoverStatusQueryHandler(
             async (role, token) =>
             {
                 if (role != ShopRole.Owner)
+                {
                     return (ErrorOr<OfflineCutoverStatusDto>)Errors.Shop.UserIsNotOwner;
+                }
 
                 var shop = await shops.GetByIdAsync(query.ShopId, token);
                 if (shop is null)
+                {
                     return Errors.Shop.ShopNotFound;
+                }
 
                 var active = await leases.GetActiveByShopAsync(shop.Id, now, token);
                 return OfflineCutoverPolicy.EvaluateStatus(shop, active, now);
@@ -53,6 +58,7 @@ public sealed class GetOfflineCutoverStatusQueryHandler(
             (status, _) => status,
             ct);
     }
+#pragma warning restore CA1062
 }
 
 public sealed class StartOfflineCutoverCommandHandler(
@@ -61,6 +67,7 @@ public sealed class StartOfflineCutoverCommandHandler(
     TimeProvider clock,
     IShopUpdatesNotifier updates)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<OfflineCutoverStatusDto>> HandleAsync(StartOfflineCutoverCommand command, CancellationToken ct)
     {
@@ -73,10 +80,14 @@ public sealed class StartOfflineCutoverCommandHandler(
             async (shop, lease, token) =>
             {
                 if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denied)
+                {
                     return denied;
+                }
 
                 if (shop.TaxRegime is not (TaxRegime.Regular or TaxRegime.Composition))
+                {
                     shop.StartOfflineCutoverDrain(now);
+                }
 
                 var active = await leases.GetActiveByShopAsync(shop.Id, now, token);
                 return OfflineCutoverPolicy.EvaluateStatus(shop, active, now);
@@ -84,10 +95,13 @@ public sealed class StartOfflineCutoverCommandHandler(
             ct);
 
         if (!result.IsError)
+        {
             await updates.NotifyShopUpdateAsync("ShopTaxProfileChanged", command.ShopId, [], now, CancellationToken.None);
+        }
 
         return result;
     }
+#pragma warning restore CA1062
 }
 
 public sealed class CancelOfflineCutoverCommandHandler(
@@ -96,6 +110,7 @@ public sealed class CancelOfflineCutoverCommandHandler(
     TimeProvider clock,
     IShopUpdatesNotifier updates)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<OfflineCutoverStatusDto>> HandleAsync(CancelOfflineCutoverCommand command, CancellationToken ct)
     {
@@ -108,7 +123,9 @@ public sealed class CancelOfflineCutoverCommandHandler(
             async (shop, lease, token) =>
             {
                 if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denied)
+                {
                     return denied;
+                }
 
                 // Safe no-op if already activated: a stale cancellation cannot undo committed GST activation.
                 shop.CancelOfflineCutoverDrain();
@@ -119,8 +136,11 @@ public sealed class CancelOfflineCutoverCommandHandler(
             ct);
 
         if (!result.IsError)
+        {
             await updates.NotifyShopUpdateAsync("ShopTaxProfileChanged", command.ShopId, [], now, CancellationToken.None);
+        }
 
         return result;
     }
+#pragma warning restore CA1062
 }

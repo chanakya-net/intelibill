@@ -113,7 +113,9 @@ internal sealed partial class IdentityAuditShipper(
         {
             throw;
         }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             metrics.RecordShipFailure("blob");
             LogBlobAppendFailed(logger, userId, utcDay, ex.GetType().Name);
@@ -153,7 +155,9 @@ internal sealed partial class IdentityAuditShipper(
         {
             throw;
         }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             metrics.RecordShipFailure("db");
             LogDbStageFailed(logger, "read", userId, ex.GetType().Name);
@@ -176,7 +180,9 @@ internal sealed partial class IdentityAuditShipper(
         {
             throw;
         }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             metrics.RecordShipFailure("db");
             LogDbStageFailed(logger, "delete", userId, ex.GetType().Name);

@@ -25,7 +25,9 @@ public sealed class AdminLicenseNoticeController(IMessageBus bus) : ControllerBa
     {
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
 
         var query = new ReadProviderLicenseNoticesQuery(caller, account, after);
         var result = await bus.InvokeAsync<ErrorOr<ProviderNotificationsPageV1>>(query, HttpContext.RequestAborted);

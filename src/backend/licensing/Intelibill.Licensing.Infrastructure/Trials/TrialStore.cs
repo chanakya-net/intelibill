@@ -14,7 +14,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Intelibill.Licensing.Infrastructure.Trials;
 
-internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider authClock, ILogger<TrialStore> logger, IEntitlementPublisher publisher) : ITrialStore
+internal sealed partial class TrialStore(
+    LicensingDbContext db,
+    TimeProvider authClock,
+    ILogger<TrialStore> logger,
+    IEntitlementPublisher publisher) : ITrialStore
 {
     public async Task<ErrorOr<ShopTrialDeliveryResultV1>> InDeliveryAsync(ShopTrialConsentV1 consent,
         TrialDeliveryProof proof, Func<TrialAffiliation?, CancellationToken, Task<ErrorOr<ShopTrialDeliveryResultV1>>> apply,
@@ -35,13 +39,21 @@ internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider aut
 
             await db.AcquireHashedAdvisoryXactLockAsync('t' + consent.ShopId.ToString("D"), ct);
             if (authClock.GetUtcNow() >= proof.ExpiresAt || !await ConsumeAsync(consent, proof, ct))
+            {
                 return Errors.Billing.DelegationReplayed;
+            }
 
             var result = await apply(affiliation, ct);
             if (authClock.GetUtcNow() >= proof.ExpiresAt)
+            {
                 return Errors.Billing.DelegationInvalid;
+            }
+
             if (!result.IsError)
+            {
                 await tx.CommitAsync(ct);
+            }
+
             return result;
         }
         catch (Exception error) when (error is NpgsqlException or TimeoutException)

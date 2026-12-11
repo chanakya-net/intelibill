@@ -17,15 +17,21 @@ internal sealed partial class AccessReportingReader
         var families = page.ToLookup(row => row.Family, row => row.SourceId);
         List<ReceiptRow> receipts = [];
         if (families.Contains("Closure"))
+        {
             // Raw SQL reason: Dynamic SQL: fixed internal statement text preserves the existing PostgreSQL protocol; no request
             // SQL is accepted.
             receipts.AddRange(await db.Database.SqlQueryRaw<ReceiptRow>(ClosurePage, query.Account, families["Closure"].ToArray(),
                 (object?)query.Shop ?? DBNull.Value).ToArrayAsync(ct));
+        }
+
         if (families.Contains("Restriction"))
+        {
             // Raw SQL reason: Dynamic SQL: fixed internal statement text preserves the existing PostgreSQL protocol; no request
             // SQL is accepted.
             receipts.AddRange(await db.Database.SqlQueryRaw<ReceiptRow>(RestrictionPage, query.Account, families["Restriction"].ToArray(),
                 (object?)query.Shop ?? DBNull.Value).ToArrayAsync(ct));
+        }
+
         return receipts.OrderBy(row => row.ShopId).ThenBy(row => row.AffiliationId)
             .ToLookup(row => row.DecisionId, row => new DecisionReceiptV1(row.ShopId, row.AffiliationId, row.State, row.AppliedAt));
     }

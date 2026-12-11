@@ -29,7 +29,8 @@ internal sealed partial class SmtpAdminInvitationMailer(
 
         try
         {
-            await SendAsync(settings, Compose(settings, message), cancellationToken);
+            using var invitation = Compose(settings, message);
+            await SendAsync(settings, invitation, cancellationToken);
             return true;
         }
         catch (Exception exception) when (exception is IOException or SocketException or TimeoutException
@@ -48,7 +49,11 @@ internal sealed partial class SmtpAdminInvitationMailer(
         var security = settings.LocalCapture ? SecureSocketOptions.None
             : settings.UseStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.SslOnConnect;
         await client.ConnectAsync(settings.Host, settings.Port, security, cancellationToken);
-        if (!settings.LocalCapture) await client.AuthenticateAsync(settings.Username, settings.Password, cancellationToken);
+        if (!settings.LocalCapture)
+        {
+            await client.AuthenticateAsync(settings.Username, settings.Password, cancellationToken);
+        }
+
         await client.SendAsync(message, cancellationToken);
         await client.DisconnectAsync(true, cancellationToken);
     }

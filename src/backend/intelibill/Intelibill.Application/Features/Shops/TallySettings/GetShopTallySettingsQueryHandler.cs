@@ -10,6 +10,7 @@ public sealed class GetShopTallySettingsQueryHandler(
     IShopRepository shops,
     IShopTallySettingsRepository repository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<ShopTallySettingsDto>> HandleAsync(
         GetShopTallySettingsQuery query,
@@ -34,4 +35,5 @@ public sealed class GetShopTallySettingsQueryHandler(
         var saved = await repository.GetAsync(query.ShopId, ct);
         return ShopTallySettingsDto.From(query.ShopId, saved);
     }
+#pragma warning restore CA1062
 }

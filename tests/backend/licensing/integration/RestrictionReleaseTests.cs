@@ -75,7 +75,10 @@ public sealed partial class RestrictionReleaseTests(LicensingPostgreSqlFixture d
             HttpStatusCode.Unauthorized, "Admin.SessionEnded");
     }
 
-    private static async Task AssertReleaseRoutesDeniedAsync(EntitlementDeliveryFixture fixture, SessionRefreshCookieBrowser admin, string path,
+    private static async Task AssertReleaseRoutesDeniedAsync(
+        EntitlementDeliveryFixture fixture,
+        SessionRefreshCookieBrowser admin,
+        string path,
         ReleaseRequest command, HttpStatusCode status, string code)
     {
         using var preview = await ComplimentaryGrantFixture.PostAsync(admin, path + "/preview", new { });
@@ -121,29 +124,43 @@ public sealed partial class RestrictionReleaseTests(LicensingPostgreSqlFixture d
         return account;
     }
 
-    internal static async Task<Guid> SuspendAsync(SessionRefreshCookieBrowser admin, string path, string scope, Guid? shopId, string mode = "Security")
+    internal static async Task<Guid> SuspendAsync(
+        SessionRefreshCookieBrowser admin,
+        string path,
+        string scope,
+        Guid? shopId,
+        string mode = "Security")
     {
         using var preview = await ComplimentaryGrantFixture.PostAsync(admin, path + "/preview", new { scope, shopId });
         Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
         var impact = await preview.Content.ReadFromJsonAsync<JsonElement>();
         using var saved = await ComplimentaryGrantFixture.PostAsync(admin, path, new
         {
-            scope, shopId, mode, expectedVersion = impact.GetProperty("version").GetInt64(),
-            impactDigest = impact.GetProperty("impactDigest").GetString(), operationKey = Guid.NewGuid(),
+            scope,
+            shopId,
+            mode,
+            expectedVersion = impact.GetProperty("version").GetInt64(),
+            impactDigest = impact.GetProperty("impactDigest").GetString(),
+            operationKey = Guid.NewGuid(),
             customerExplanation = "Contact support about shop access.",
-            internalReason = "Security review.", reviewReference = "CASE-879"
+            internalReason = "Security review.",
+            reviewReference = "CASE-879"
         });
         Assert.True(saved.StatusCode == HttpStatusCode.Created, await saved.Content.ReadAsStringAsync());
         return (await saved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 
-    private static async Task<SessionRefreshCookieBrowser> SignInSecurityAsync(EntitlementDeliveryFixture fixture, params string[] alsoGranted)
+    private static async Task<SessionRefreshCookieBrowser> SignInSecurityAsync(
+        EntitlementDeliveryFixture fixture,
+        params string[] alsoGranted)
     {
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();
         return await SignInOperatorAsync(fixture, owner, "release.security@example.test", ["security-administrator", .. alsoGranted]);
     }
 
-    private static async Task<SessionRefreshCookieBrowser> SignInOperatorAsync(EntitlementDeliveryFixture fixture, SessionRefreshCookieBrowser owner,
+    private static async Task<SessionRefreshCookieBrowser> SignInOperatorAsync(
+        EntitlementDeliveryFixture fixture,
+        SessionRefreshCookieBrowser owner,
         string email, string[] capabilities)
     {
         var catalogue = fixture.Trial.Catalogue;

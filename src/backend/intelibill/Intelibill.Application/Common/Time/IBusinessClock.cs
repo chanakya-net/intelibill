@@ -13,6 +13,7 @@ public interface IBusinessClock
 
     DateOnly Today(string timeZoneId);
 
-    /// <summary>The instants covering <paramref name="fromInclusive"/> through <paramref name="toInclusive"/>; the end is the start of the day after.</summary>
+    /// <summary>The instants covering <paramref name="fromInclusive"/> through <paramref name="toInclusive"/>; the end is
+    /// the start of the day after.</summary>
     UtcDateWindow GetUtcWindow(DateOnly fromInclusive, DateOnly toInclusive, string timeZoneId);
 }

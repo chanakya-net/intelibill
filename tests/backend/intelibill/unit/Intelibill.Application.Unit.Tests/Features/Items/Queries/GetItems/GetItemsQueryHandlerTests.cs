@@ -54,6 +54,30 @@ public class GetItemsQueryHandlerTests
 
         _userRepository.GetByIdWithDetailsAsync(manager.Id, Arg.Any<CancellationToken>()).Returns(manager);
 
+        var catalog = CreateItemCatalogueResult();
+
+        ItemCatalogFilter? capturedFilter = null;
+        _itemCatalogRepository.GetCatalogAsync(Arg.Do<ItemCatalogFilter>(filter => capturedFilter = filter), Arg.Any<CancellationToken>())
+            .Returns(catalog);
+
+        var handler = CreateSut();
+        var result = await handler.HandleAsync(
+            new GetItemsQuery(manager.Id, shop.Id, Search: "rice", Status: "active", PageNumber: 0, PageSize: 250),
+            CancellationToken.None);
+
+        Assert.False(result.IsError);
+        Assert.NotNull(capturedFilter);
+        Assert.Equal(shop.Id, capturedFilter!.ShopId);
+        Assert.Equal("rice", capturedFilter.Search);
+        Assert.Equal("active", capturedFilter.Status);
+        Assert.Equal(1, capturedFilter.PageNumber);
+        Assert.Equal(100, capturedFilter.PageSize);
+
+        AssertPagedItems(result);
+    }
+
+    private static ItemCatalogResultReadModel CreateItemCatalogueResult()
+    {
         var catalog = new ItemCatalogResultReadModel(
             Items:
             [
@@ -100,24 +124,12 @@ public class GetItemsQueryHandlerTests
                 RunningLowStockCount: 1,
                 CriticalStockCount: 1,
                 TotalStockValueAtSalesPrice: 1050m));
+        return catalog;
+    }
 
-        ItemCatalogFilter? capturedFilter = null;
-        _itemCatalogRepository.GetCatalogAsync(Arg.Do<ItemCatalogFilter>(filter => capturedFilter = filter), Arg.Any<CancellationToken>())
-            .Returns(catalog);
-
-        var handler = CreateSut();
-        var result = await handler.HandleAsync(
-            new GetItemsQuery(manager.Id, shop.Id, Search: "rice", Status: "active", PageNumber: 0, PageSize: 250),
-            CancellationToken.None);
-
-        Assert.False(result.IsError);
-        Assert.NotNull(capturedFilter);
-        Assert.Equal(shop.Id, capturedFilter!.ShopId);
-        Assert.Equal("rice", capturedFilter.Search);
-        Assert.Equal("active", capturedFilter.Status);
-        Assert.Equal(1, capturedFilter.PageNumber);
-        Assert.Equal(100, capturedFilter.PageSize);
-
+    private static void AssertPagedItems(
+        ErrorOr.ErrorOr<Application.Features.Items.DTOs.ItemCatalogResultDto> result)
+    {
         Assert.Equal(2, result.Value.TotalCount);
         Assert.Equal(1, result.Value.PageNumber);
         Assert.Equal(100, result.Value.PageSize);
@@ -144,14 +156,22 @@ public class GetItemsQueryHandlerTests
         var owner = User.CreateWithEmail("owner@test.com", "hash", "Owner", "One");
         var shop = Shop.Create("Main", "Address", "City", "Karnataka", "560001", null, null, "29AAPFU0939F1ZR");
         Assert.False(shop.DeclareTaxProfile(
-            "Main Pvt Ltd", "29", TaxRegime.Regular, "29AAPFU0939F1ZR", null, EInvoiceStatus.BelowThreshold, owner.Id, DateTimeOffset.UtcNow).IsError);
+            "Main Pvt Ltd",
+            "29",
+            TaxRegime.Regular,
+            "29AAPFU0939F1ZR",
+            null,
+            EInvoiceStatus.BelowThreshold,
+            owner.Id,
+            DateTimeOffset.UtcNow).IsError);
         var membership = ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true);
         owner.AddShopMembership(membership);
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
         _businessClock.Today(shop.BusinessTimeZoneId).Returns(new DateOnly(2026, 11, 3));
         _gstFilingProfileReader.InForceOnAsync(shop.Id, new DateOnly(2026, 11, 3), Arg.Any<CancellationToken>())
-            .Returns(new GstFilingProfileInForce(1, new DateOnly(2026, 4, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.AboveFiveCrore));
+            .Returns(
+                new GstFilingProfileInForce(1, new DateOnly(2026, 4, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.AboveFiveCrore));
 
         ItemCatalogFilter? captured = null;
         _itemCatalogRepository.GetCatalogAsync(Arg.Do<ItemCatalogFilter>(f => captured = f), Arg.Any<CancellationToken>())

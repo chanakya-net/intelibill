@@ -130,7 +130,9 @@ public sealed partial class HostIsolationTests(IsolatedLicensingPostgreSqlFixtur
             var value = await LicensingPostgreSqlFixture.ReadScalarAsync(runtime,
                 "SELECT value FROM public.licensing_probe WHERE value = 43");
             Assert.Equal(43, value);
-            output.WriteLine("Both crossed database logins and runtime CREATE TABLE received SQLSTATE 42501; migrator DDL and runtime DML succeeded; row 43 retained after restart.");
+            output.WriteLine(
+                "Both crossed database logins and runtime CREATE TABLE received SQLSTATE 42501; migrator DDL and " +
+                "runtime DML succeeded; row 43 retained after restart.");
         }
         finally
         {
@@ -141,13 +143,28 @@ public sealed partial class HostIsolationTests(IsolatedLicensingPostgreSqlFixtur
     [Theory]
     [InlineData("ALTER ROLE licensing_runtime BYPASSRLS", "ALTER ROLE licensing_runtime NOBYPASSRLS", "Testing")]
     [InlineData("ALTER ROLE licensing_runtime REPLICATION", "ALTER ROLE licensing_runtime NOREPLICATION", "Testing")]
-    [InlineData("GRANT pg_read_all_data TO licensing_runtime WITH INHERIT TRUE, SET FALSE", "REVOKE pg_read_all_data FROM licensing_runtime", "Testing")]
+    [InlineData(
+        "GRANT pg_read_all_data TO licensing_runtime WITH INHERIT TRUE, SET FALSE",
+        "REVOKE pg_read_all_data FROM licensing_runtime",
+        "Testing")]
     [InlineData("ALTER ROLE licensing_runtime CREATEDB", "ALTER ROLE licensing_runtime NOCREATEDB", "Testing")]
     [InlineData("ALTER ROLE licensing_runtime CREATEROLE", "ALTER ROLE licensing_runtime NOCREATEROLE", "Testing")]
-    [InlineData("GRANT TEMP ON DATABASE licensing TO licensing_runtime", "REVOKE TEMP ON DATABASE licensing FROM licensing_runtime", "Testing")]
-    [InlineData("GRANT CREATE ON SCHEMA public TO licensing_runtime", "REVOKE CREATE ON SCHEMA public FROM licensing_runtime", "Development")]
-    [InlineData("CREATE TABLE public.runtime_owned (id int); ALTER TABLE public.runtime_owned OWNER TO licensing_runtime", "DROP TABLE public.runtime_owned", "Testing")]
-    [InlineData("GRANT licensing_migrator TO licensing_runtime WITH INHERIT FALSE, SET TRUE", "REVOKE licensing_migrator FROM licensing_runtime", "Testing")]
+    [InlineData(
+        "GRANT TEMP ON DATABASE licensing TO licensing_runtime",
+        "REVOKE TEMP ON DATABASE licensing FROM licensing_runtime",
+        "Testing")]
+    [InlineData(
+        "GRANT CREATE ON SCHEMA public TO licensing_runtime",
+        "REVOKE CREATE ON SCHEMA public FROM licensing_runtime",
+        "Development")]
+    [InlineData(
+        "CREATE TABLE public.runtime_owned (id int); ALTER TABLE public.runtime_owned OWNER TO licensing_runtime",
+        "DROP TABLE public.runtime_owned",
+        "Testing")]
+    [InlineData(
+        "GRANT licensing_migrator TO licensing_runtime WITH INHERIT FALSE, SET TRUE",
+        "REVOKE licensing_migrator FROM licensing_runtime",
+        "Testing")]
     public async Task UnsafeRuntimePrivileges_ReturnUnavailable(string grant, string revoke, string environment)
     {
         await using var api = new LicensingApiFactory(database.Login(

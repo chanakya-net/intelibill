@@ -14,6 +14,7 @@ public sealed class GetGstFilingProfileQueryHandler(
     IUserRepository users,
     IBusinessClock clock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<GstFilingProfileDto>> HandleAsync(
         GetGstFilingProfileQuery query,
@@ -48,6 +49,7 @@ public sealed class GetGstFilingProfileQueryHandler(
 
         return GstFilingProfileMapper.ToDto(shop, history, today, displayNames);
     }
+#pragma warning restore CA1062
 
     private Task<IReadOnlyDictionary<Guid, string>> LoadDisplayNamesAsync(
         Guid shopId,

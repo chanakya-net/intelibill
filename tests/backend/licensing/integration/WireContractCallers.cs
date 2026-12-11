@@ -38,17 +38,30 @@ internal sealed partial class WireContractCallers(
         {
             request.Content = new ByteArrayContent(bytes);
             if (contentType is not null)
+            {
                 request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
+            }
         }
 
         if (recorded["accept"]?.GetValue<string>() is { } accept)
+        {
             request.Headers.Accept.ParseAdd(accept);
+        }
+
         if (method != HttpMethod.Get)
+        {
             request.Headers.Add("Origin", SessionRefreshCookieBrowser.Origin);
+        }
+
         if (sessions.TryGetValue(caller, out var session))
+        {
             AddSession(request, session);
+        }
         else if (caller == RouteBadInputCases.MerchantDelegation)
+        {
             AddDelegation(request, method.Method, path, bytes ?? [], recorded["action"]?.GetValue<string>());
+        }
+
         return await client.SendAsync(request);
     }
 
@@ -56,7 +69,9 @@ internal sealed partial class WireContractCallers(
     {
         request.Headers.Add("Cookie", string.Join("; ", session.Cookies.Select(pair => pair.Key + "=" + pair.Value)));
         if (request.Method != HttpMethod.Get)
+        {
             request.Headers.Add("X-Admin-CSRF", session.Csrf);
+        }
     }
 
     private void AddDelegation(HttpRequestMessage request, string method, string pathAndQuery, byte[] body, string? action)
@@ -72,17 +87,28 @@ internal sealed partial class WireContractCallers(
         };
         var claims = new JsonObject
         {
-            ["v"] = 1, ["sub"] = DelegatedActor, ["iss"] = "InteliBill.Merchant.Billing",
-            ["aud"] = "InteliBill.Licensing.Customer", ["verified_identity"] = true,
-            ["account_id"] = AccountIn(pathAndQuery), ["action"] = action,
-            ["request_id"] = requestId, ["jti"] = Guid.NewGuid(),
-            ["iat"] = now, ["nbf"] = now, ["exp"] = now + 60, ["method"] = method,
+            ["v"] = 1,
+            ["sub"] = DelegatedActor,
+            ["iss"] = "InteliBill.Merchant.Billing",
+            ["aud"] = "InteliBill.Licensing.Customer",
+            ["verified_identity"] = true,
+            ["account_id"] = AccountIn(pathAndQuery),
+            ["action"] = action,
+            ["request_id"] = requestId,
+            ["jti"] = Guid.NewGuid(),
+            ["iat"] = now,
+            ["nbf"] = now,
+            ["exp"] = now + 60,
+            ["method"] = method,
             ["path"] = pathAndQuery,
             ["body_sha256"] = Convert.ToHexStringLower(SHA256.HashData(body)),
         };
         // Creation and listing actions are actor-scoped and never name an account.
         if (MerchantBillingDelegationV1.IsActorScoped(action))
+        {
             claims.Remove("account_id");
+        }
+
         var input = Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(header)) + "."
             + Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(claims.ToJsonString()));
         var signature = delegationKey.SignData(Encoding.ASCII.GetBytes(input), HashAlgorithmName.SHA256,

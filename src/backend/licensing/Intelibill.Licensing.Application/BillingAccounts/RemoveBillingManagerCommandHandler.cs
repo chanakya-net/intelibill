@@ -14,7 +14,9 @@ public sealed class RemoveBillingManagerCommandHandler(IBillingDelegationAccess 
         if (memberId == Guid.Empty || request.OperationKey == Guid.Empty || request.ExpectedVersion < 1
             || reason is not { Length: > 0 and <= BillingInvitationsV1.MaximumRemovalReasonLength }
             || reason.Any(char.IsControl))
+        {
             return Task.FromResult<ErrorOr<BillingManagerRemovalV1>>(Errors.Billing.MemberRemovalInvalid);
+        }
 
         return access.ExecuteAsync(delegation, (scope, token) => store.RemoveAsync(new(
             delegation.AccountId!.Value, scope.ActorId, memberId, request.OperationKey, request.ExpectedVersion,

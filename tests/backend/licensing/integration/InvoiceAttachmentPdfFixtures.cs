@@ -50,7 +50,8 @@ internal static class InvoiceAttachmentPdfFixtures
     };
 
     private static byte[] Ascii85Fixture(string stream) =>
-        File.ReadAllBytes(Path.Combine(ProjectPaths.Root, "tests/backend/licensing/integration/Fixtures", $"invoice-attachment-ascii85-{stream}.pdf"));
+        File.ReadAllBytes(
+            Path.Combine(ProjectPaths.Root, "tests/backend/licensing/integration/Fixtures", $"invoice-attachment-ascii85-{stream}.pdf"));
 
     private static byte[] MissingAscii85End()
     {
@@ -80,7 +81,11 @@ internal static class InvoiceAttachmentPdfFixtures
     {
         var parent = first - 1;
         var numbers = Enumerable.Range(first, 40).ToArray();
-        if (lastKid is { } replaced) numbers[^1] = replaced;
+        if (lastKid is { } replaced)
+        {
+            numbers[^1] = replaced;
+        }
+
         var kids = "[" + string.Join(' ', numbers.Select(number => $"{number} 0 R")) + "]";
         var page = Page.Replace("/Parent 3 0 R", $"/Parent {parent} 0 R", StringComparison.Ordinal);
         return [catalog, Pages(kids, 40), .. Enumerable.Repeat(page, 40)];
@@ -100,16 +105,22 @@ internal static class InvoiceAttachmentPdfFixtures
         var packed = Deflate(Encoding.ASCII.GetBytes(directory.ToString() + bodies));
         var xrefNumber = members.Length + 2;
         var head = Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture,
-            $"%PDF-1.7\n1 0 obj\n<< /Type /ObjStm /N {members.Length} /First {directory.Length} /Filter /FlateDecode /Length {packed.Length} >>\nstream\n"));
+            $"%PDF-1.7\n1 0 obj\n<< /Type /ObjStm /N {members.Length} /First {directory.Length} /Filter " +
+            $"/FlateDecode /Length {packed.Length} >>\nstream\n"));
         byte[] body = [.. head, .. packed, .. "\nendstream\nendobj\n"u8];
 
         var entries = new byte[(xrefNumber + 1) * 7];
         BinaryPrimitives.WriteUInt16BigEndian(entries.AsSpan(5), ushort.MaxValue);
         WriteEntry(entries, 1, 1, 9, 0);
-        for (var index = 0; index < members.Length; index++) WriteEntry(entries, index + 2, 2, 1, index);
+        for (var index = 0; index < members.Length; index++)
+        {
+            WriteEntry(entries, index + 2, 2, 1, index);
+        }
+
         WriteEntry(entries, xrefNumber, 1, body.Length, 0);
         var xref = Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture,
-            $"{xrefNumber} 0 obj\n<< /Type /XRef /Root {root} 0 R /Size {xrefNumber + 1} /W [1 4 2] /Length {entries.Length} >>\nstream\n"));
+            $"{xrefNumber} 0 obj\n<< /Type /XRef /Root {root} 0 R /Size {xrefNumber + 1} /W [1 4 2] /Length " +
+            $"{entries.Length} >>\nstream\n"));
         var tail = Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture,
             $"\nendstream\nendobj\nstartxref\n{body.Length}\n%%EOF\n"));
         return [.. body, .. xref, .. entries, .. tail];
@@ -126,7 +137,11 @@ internal static class InvoiceAttachmentPdfFixtures
     private static byte[] Deflate(byte[] data)
     {
         using var output = new MemoryStream();
-        using (var zlib = new ZLibStream(output, CompressionLevel.Optimal, leaveOpen: true)) zlib.Write(data);
+        using (var zlib = new ZLibStream(output, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            zlib.Write(data);
+        }
+
         return output.ToArray();
     }
 
@@ -141,7 +156,11 @@ internal static class InvoiceAttachmentPdfFixtures
         }
         var start = pdf.Length;
         pdf.Append(CultureInfo.InvariantCulture, $"xref\n0 {bodies.Length + 1}\n0000000000 65535 f \n");
-        foreach (var offset in offsets) pdf.Append(CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n");
+        foreach (var offset in offsets)
+        {
+            pdf.Append(CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n");
+        }
+
         pdf.Append(CultureInfo.InvariantCulture, $"trailer\n<< /Size {bodies.Length + 1} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n");
         return Encoding.ASCII.GetBytes(pdf.ToString());
     }

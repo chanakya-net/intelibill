@@ -21,7 +21,11 @@ public class ResetPasswordCommandHandlerTests
     {
         _ownership.BeginAsync(Arg.Any<CancellationToken>()).Returns(Substitute.For<IAsyncDisposable>());
         _ownership.CommitAsync(Arg.Any<CancellationToken>()).Returns(true);
-        _ownership.LockCurrentCredentialAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        _ownership.LockCurrentCredentialAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<long>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>()).Returns(true);
         _mail.Enabled.Returns(true);
         _handler = new ResetPasswordCommandHandler(
             _userRepository,
@@ -99,7 +103,8 @@ public class ResetPasswordCommandHandlerTests
         var command = new ResetPasswordCommand("test@test.com", "wrongtoken", "NewPass123!");
         var user = VerifiedUsers.CreateWithEmail(command.Email, "hash", "first", "last");
         var correctRawToken = "correcttoken";
-        var hash = Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(correctRawToken)));
+        var hash = Convert.ToBase64String(
+            System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(correctRawToken)));
         var token = PasswordResetToken.Create(user.Id, hash, securityVersion: user.SecurityVersion, destination: user.Email!);
 
         _userRepository.GetByEmailAsync(command.Email, Arg.Any<CancellationToken>()).Returns(user);

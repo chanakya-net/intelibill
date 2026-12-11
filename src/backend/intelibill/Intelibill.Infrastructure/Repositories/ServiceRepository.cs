@@ -31,7 +31,9 @@ internal sealed class ServiceRepository(ApplicationDbContext context)
     public async Task<string> GetNextCodeAsync(Guid shopId, CancellationToken cancellationToken = default)
     {
         if (_context.Database.CurrentTransaction is not null)
+        {
             return await AllocateCodeAsync(shopId, cancellationToken);
+        }
 
         for (var attempt = 1; attempt <= MaxCodeGenerationAttempts; attempt++)
         {
@@ -45,7 +47,8 @@ internal sealed class ServiceRepository(ApplicationDbContext context)
 
                 return code;
             }
-            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.SerializationFailure && attempt < MaxCodeGenerationAttempts)
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.SerializationFailure
+                && attempt < MaxCodeGenerationAttempts)
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(50 * attempt), cancellationToken);
             }

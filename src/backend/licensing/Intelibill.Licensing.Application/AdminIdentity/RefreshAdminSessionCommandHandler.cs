@@ -8,6 +8,8 @@ namespace Intelibill.Licensing.Application.AdminIdentities;
 /// </summary>
 public sealed class RefreshAdminSessionCommandHandler(IAdminRefreshCredentials credentials)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     public Task<ErrorOr<AdminSessionGrant>> Handle(RefreshAdminSessionCommand command, CancellationToken cancellationToken) =>
         credentials.RotateAsync(command.RefreshCredential, cancellationToken);
+#pragma warning restore CA1062
 }

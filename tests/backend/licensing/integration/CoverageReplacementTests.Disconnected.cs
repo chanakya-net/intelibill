@@ -43,7 +43,10 @@ public sealed partial class CoverageReplacementTests
             """);
         var (quote, _) = await RenewAsync(p, term, "Month");
         for (var step = 0; step <= 12; step++)
+        {
             await PumpAtAsync(f, start.AddMinutes(step * 5));
+        }
+
         Assert.Equal(0L, await f.CountAsync("offline_device_observations", $"shop_id='{north.ShopId}'"));
         var incoming = p.Shops[3].ShopId;
         Assert.Equal(0L, await f.CountAsync("entitlement_outbox o JOIN entitlement_messages m USING(event_id)", $"""
@@ -68,6 +71,7 @@ public sealed partial class CoverageReplacementTests
 
     private async Task<SubscriptionRenewalFixture> PermitFixtureAsync(RSA key, BillingDelegationClock business)
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var checkout = await SimulatorPurchaseFixture.StartAsync(database, business, merchantExtras: new Dictionary<string, string?>
         {
             ["Jwt:AccessTokenExpiryMinutes"] = "360",
@@ -76,6 +80,7 @@ public sealed partial class CoverageReplacementTests
         }, merchantServices: services => services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
             .PostConfigure<TimeProvider>((options, clock) => options.TokenValidationParameters.LifetimeValidator =
                 (nbf, exp, _, _) => nbf <= clock.GetUtcNow().UtcDateTime && exp > clock.GetUtcNow().UtcDateTime));
+#pragma warning restore CA2000
         return new SubscriptionRenewalFixture(checkout);
     }
 
@@ -100,14 +105,19 @@ public sealed partial class CoverageReplacementTests
             delivery.Transport.LeaseClock.Now = at;
             await delivery.ScanAsync(true);
             await delivery.DrainAsync(true);
-            if (deliverReceipts) await delivery.DrainAsync(false);
+            if (deliverReceipts)
+            {
+                await delivery.DrainAsync(false);
+            }
         }
         finally { session.Now = original; }
     }
 
     private static async Task SignInAtPermitTimeAsync(AccessStatusFixture.Merchant north)
     {
-        north.Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await BillingDelegationTests.LoginAsync(north.Client, north.Email));
+        north.Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await BillingDelegationTests.LoginAsync(north.Client, north.Email));
         using var switched = await north.Client.PostAsJsonAsync("/api/shops/switch", new { shopId = north.ShopId });
         switched.EnsureSuccessStatusCode();
         north.Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",

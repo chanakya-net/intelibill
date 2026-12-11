@@ -10,7 +10,7 @@ using Npgsql;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
-internal sealed class ShopTrialFixture(
+internal sealed partial class ShopTrialFixture(
     CatalogueAdminFixture catalogue,
     RSA deliveryKey,
     AccessStatusFixture.Hosts hosts,
@@ -37,6 +37,7 @@ internal sealed class ShopTrialFixture(
     internal bool DefaultPlanRetired { get; set; }
     internal bool DefaultPlanConsumed { get; set; }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task<ShopTrialFixture> StartAsync(
         LicensingPostgreSqlFixture database,
         bool publish = true,
@@ -60,57 +61,25 @@ internal sealed class ShopTrialFixture(
                 database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, leasedSlot),
                 "TRUNCATE public.rate_limit_buckets");
             var businessClock = setup?.BusinessClock ?? new BillingDelegationClock { Now = Start };
-            var prepareProvider = setup?.PrepareProvider != false;
-            var useDelivery = setup?.Transport is not null;
-            var liveDelivery = setup?.LiveDelivery == true;
+            var context = new TrialHostContext(leasedSlot, businessClock, browser, publishEntitlements, setup);
 
-            var created = await CreateCatalogueAsync(
-                database,
-                leasedSlot,
-                businessClock,
-                publish,
-                browser,
-                prepareProvider,
-                useDelivery,
-                liveDelivery,
-                publishEntitlements,
-                setup);
+            var created = await CreateCatalogueAsync(database, publish, context);
             catalogue = created.Catalogue;
             manager = created.Manager;
 
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var signing = new BillingDelegationFixture(database, catalogue.Runtime.Database!, leasedSlot);
+#pragma warning restore CA2000
             signing.Clock.Now = BillingAccountsFixture.WholeSecondNow();
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             key = TestRsaKeys.Create(TestRsaKeyPurpose.ShopTrial);
+#pragma warning restore CA2000
             var settings = LicensingSettings(signing, catalogue, key, approve, browser, setup);
 
-            var (licensing, ownsLicensing, clearLicensing) = CreateLicensingHost(
-                database,
-                leasedSlot,
-                signing,
-                settings,
-                businessClock,
-                browser,
-                prepareProvider,
-                useDelivery,
-                liveDelivery,
-                publishEntitlements,
-                setup);
-
+            var (licensing, ownsLicensing, clearLicensing) = CreateLicensingHost(signing, settings, context);
             using var client = licensing.CreateClient();
             var (merchant, ownsMerchant, clearMerchant) = CreateMerchantHost(
-                database,
-                leasedSlot,
-                signing,
-                licensing,
-                client.BaseAddress!.AbsoluteUri,
-                key,
-                businessClock,
-                transport,
-                browser,
-                prepareProvider,
-                useDelivery,
-                liveDelivery,
-                setup);
+                signing, licensing, client.BaseAddress!.AbsoluteUri, key, transport, context);
 
             hosts = new AccessStatusFixture.Hosts(
                 signing,
@@ -126,7 +95,9 @@ internal sealed class ShopTrialFixture(
                 {
                     clearMerchant?.Invoke();
                     if (clearLicensing is not null)
+                    {
                         await clearLicensing();
+                    }
                 });
             return new(
                 catalogue,
@@ -143,38 +114,61 @@ internal sealed class ShopTrialFixture(
         }
         catch
         {
-            if (hosts is not null)
-                await hosts.DisposeAsync();
-            manager?.Dispose();
-            key?.Dispose();
-            if (catalogue is not null)
-                await catalogue.DisposeAsync();
-            if (ownsSlot)
-                leasedSlot.Dispose();
+            await DisposeFailedStartupAsync(ownsSlot, leasedSlot, catalogue, manager, key, hosts);
             throw;
         }
     }
+#pragma warning restore IB1004
 
+    private static async Task DisposeFailedStartupAsync(
+        bool ownsSlot,
+        LicensingSlotLease leasedSlot,
+        CatalogueAdminFixture? catalogue,
+        SessionRefreshCookieBrowser? manager,
+        RSA? key,
+        AccessStatusFixture.Hosts? hosts)
+    {
+        if (hosts is not null)
+        {
+            await hosts.DisposeAsync();
+        }
+
+        manager?.Dispose();
+        key?.Dispose();
+        if (catalogue is not null)
+        {
+            await catalogue.DisposeAsync();
+        }
+
+        if (ownsSlot)
+        {
+            leasedSlot.Dispose();
+        }
+    }
+
+    private sealed record TrialHostContext(
+        LicensingSlotLease Slot,
+        BillingDelegationClock BusinessClock,
+        bool Browser,
+        bool PublishEntitlements,
+        ShopTrialHostSetup? Setup)
+    {
+        public bool PrepareProvider { get; } = Setup?.PrepareProvider != false;
+        public bool UseDelivery { get; } = Setup?.Transport is not null;
+        public bool LiveDelivery { get; } = Setup?.LiveDelivery == true;
+    }
+
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
     private static async Task<CreatedCatalogue> CreateCatalogueAsync(
         LicensingPostgreSqlFixture database,
-        LicensingSlotLease slot,
-        BillingDelegationClock businessClock,
         bool publish,
-        bool browser,
-        bool prepareProvider,
-        bool useDelivery,
-        bool liveDelivery,
-        bool publishEntitlements,
-        ShopTrialHostSetup? setup)
+        TrialHostContext context)
     {
-        var catalogueSettings = CataloguePublicationTests.LocalSettings();
-        if (setup?.UseDeliveryOnCatalogue == true)
-            foreach (var (name, value) in setup.LicensingSettings)
-                catalogueSettings[name] = value;
-
-        // Each fixture host has its own ephemeral protection keys. The planner and SMTP worker share the licensing host.
-        catalogueSettings["BillingEmail:RunInBackground"] = "false";
-        QuietIdleWorkers(catalogueSettings);
+        var (slot, businessClock, browser, publishEntitlements, setup) = context;
+        var prepareProvider = context.PrepareProvider;
+        var useDelivery = context.UseDelivery;
+        var liveDelivery = context.LiveDelivery;
+        var catalogueSettings = CreateCatalogueSettings(setup);
 
         var useTrialTemplate = !database.IsIsolated
             && publish
@@ -189,14 +183,17 @@ internal sealed class ShopTrialFixture(
                 slot,
                 catalogueSettings,
                 businessClock,
-                setup?.UseDeliveryOnCatalogue == true ? setup.CheckoutClock : null,
-                useDelivery: setup?.UseDeliveryOnCatalogue == true && useDelivery,
-                liveDelivery: liveDelivery,
-                publishEntitlements: publishEntitlements,
-                transport: setup?.Transport,
-                traffic: setup?.LicensingTraffic,
-                customConfigure: setup?.UseDeliveryOnCatalogue == true ? setup.ConfigureLicensing : null,
-                razorpayHandler: setup?.UseDeliveryOnCatalogue == true ? setup.RazorpayHandler : null);
+                new LicensingHostOptions(
+                    publishEntitlements,
+                    setup?.UseDeliveryOnCatalogue == true ? setup.CheckoutClock : null,
+                    setup?.UseDeliveryOnCatalogue == true && useDelivery,
+                    setup?.Transport,
+                    setup?.LicensingTraffic,
+                    setup?.UseDeliveryOnCatalogue == true ? setup.RazorpayHandler : null)
+                {
+                    LiveDelivery = liveDelivery,
+                },
+                setup?.UseDeliveryOnCatalogue == true ? setup.ConfigureLicensing : null);
             var managerClient = seededCatalogue.Api.CreateClient(new()
             {
                 BaseAddress = new Uri(SessionRefreshCookieBrowser.Origin),
@@ -224,9 +221,14 @@ internal sealed class ShopTrialFixture(
             {
                 services.AddKeyedSingleton<TimeProvider>(AccessStatusFixture.StatusClockKey, businessClock);
                 if (!publishEntitlements)
+                {
                     services.AddPreEntitlementPublisher();
+                }
+
                 if (setup?.UseDeliveryOnCatalogue == true)
+                {
                     ConfigureLicensingExtensions(services, setup, useDelivery, liveDelivery);
+                }
             },
             prepareProvider: prepareProvider,
             slot: slot);
@@ -237,230 +239,23 @@ internal sealed class ShopTrialFixture(
             : 2;
         return new CreatedCatalogue(catalogue, manager, seed, policy, revision, UsedTrialTemplate: false, Guid.Empty);
     }
+#pragma warning restore CA2000
 
-    private static (LicensingApiFactory Api, bool Owns, Func<ValueTask>? Clear) CreateLicensingHost(
-        LicensingPostgreSqlFixture database,
-        LicensingSlotLease slot,
-        BillingDelegationFixture signing,
-        Dictionary<string, string?> settings,
-        BillingDelegationClock businessClock,
-        bool browser,
-        bool prepareProvider,
-        bool useDelivery,
-        bool liveDelivery,
-        bool publishEntitlements,
-        ShopTrialHostSetup? setup)
+    private static Dictionary<string, string?> CreateCatalogueSettings(ShopTrialHostSetup? setup)
     {
-        var activeEmailWorker = settings.GetValueOrDefault("BillingEmail:Enabled") == "true"
-            && !string.Equals(settings.GetValueOrDefault("BillingEmail:RunInBackground"), "false", StringComparison.OrdinalIgnoreCase);
-        var activeNotificationPlanner = string.Equals(
-            settings.GetValueOrDefault("Notifications:PlanInBackground"),
-            "true",
-            StringComparison.OrdinalIgnoreCase);
-        var activePaymentReconciler = string.Equals(
-            settings.GetValueOrDefault("Payments:ReconcileInBackground"),
-            "true",
-            StringComparison.OrdinalIgnoreCase);
-        if (slot.CanUseHostPool
-            && !browser
-            && prepareProvider
-            && setup?.ConfigureLicensing is null
-            && !activeEmailWorker
-            && !activeNotificationPlanner
-            && !activePaymentReconciler
-            && !liveDelivery)
+        var catalogueSettings = CataloguePublicationTests.LocalSettings();
+        if (setup?.UseDeliveryOnCatalogue == true)
         {
-            var hostPool = slot.HostPool;
-            var pooled = hostPool.AcquireLicensingHost(
-                signing.Runtime,
-                settings,
-                signing.Clock,
-                businessClock,
-                setup?.CheckoutClock,
-                useDelivery,
-                publishEntitlements,
-                setup?.Transport,
-                setup?.LicensingTraffic,
-                setup?.RazorpayHandler);
-            return (pooled.Api, false, () => hostPool.ReleaseLicensingHostAsync(pooled));
-        }
-
-        var licensing = BillingAccountsFixture.LicensingApi(
-            signing,
-            configure: services =>
-            {
-                services.AddKeyedSingleton<TimeProvider>(AccessStatusFixture.StatusClockKey, businessClock);
-                services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, businessClock);
-                if (!publishEntitlements)
-                    services.AddPreEntitlementPublisher();
-                if (setup is not null)
-                    ConfigureLicensingExtensions(services, setup, useDelivery, liveDelivery);
-            },
-            clock: prepareProvider ? null : TimeProvider.System,
-            settings: settings);
-        if (browser)
-            licensing.UseKestrel(options => options.Listen(System.Net.IPAddress.Loopback, 0));
-        return (licensing, true, null);
-    }
-
-    private static (MerchantStartupProbeFactory Api, bool Owns, Action? Clear) CreateMerchantHost(
-        LicensingPostgreSqlFixture database,
-        LicensingSlotLease slot,
-        BillingDelegationFixture signing,
-        LicensingApiFactory licensing,
-        string browserOrigin,
-        RSA key,
-        BillingDelegationClock businessClock,
-        Func<HttpMessageHandler, HttpMessageHandler>? transport,
-        bool browser,
-        bool prepareProvider,
-        bool useDelivery,
-        bool liveDelivery,
-        ShopTrialHostSetup? setup)
-    {
-        var merchantSettings = new Dictionary<string, string?>
-        {
-            [$"{ShopTrialsV1.DeliverySection}:LocalPrivateKeyPem"] = key.ExportPkcs8PrivateKeyPem(),
-            [$"{ShopTrialsV1.DeliverySection}:LocalKeyId"] = "trial-fixture",
-        };
-        if (setup is not null)
-            foreach (var (name, value) in setup.MerchantSettings)
-                merchantSettings[name] = value;
-
-        var activeBillingHints = string.Equals(
-            merchantSettings.GetValueOrDefault("BillingChangeHints:Enabled"),
-            "true",
-            StringComparison.OrdinalIgnoreCase);
-        merchantSettings.TryAdd("BillingChangeHints:Enabled", "false");
-        if (slot.CanUseHostPool && !browser && prepareProvider && setup?.ConfigureMerchant is null && !liveDelivery && !activeBillingHints)
-        {
-            var delegationHandler = transport?.Invoke(licensing.Server.CreateHandler()) ?? licensing.Server.CreateHandler();
-            var pooled = slot.HostPool.AcquireMerchantHost(
-                signing,
-                merchantSettings,
-                signing.Clock,
-                businessClock,
-                delegationHandler,
-                useDelivery,
-                setup?.Transport,
-                setup?.MerchantTraffic);
-            return (pooled.Api, false, () => LicensingClassHostPool.ReleaseMerchantHost(pooled));
-        }
-
-        var merchant = signing.MerchantApi(
-            browser ? browserOrigin : "https://licensing.test",
-            handler: browser
-                ? null
-                : () => transport?.Invoke(licensing.Server.CreateHandler()) ?? licensing.Server.CreateHandler(),
-            configure: services =>
-            {
-                services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, businessClock);
-                if (useDelivery)
-                    EntitlementDeliveryFixture.Configure(
-                        services, setup!.Transport!, setup.MerchantTraffic!, licensing: false, liveDelivery);
-                setup?.ConfigureMerchant?.Invoke(services);
-                // Register the unkeyed TimeProvider after all keyed clock descriptors so Lamar resolves it as default.
-                services.AddSingleton<TimeProvider>(prepareProvider ? signing.Clock : TimeProvider.System);
-            },
-            settings: merchantSettings);
-        if (browser)
-            merchant.UseKestrel(options => options.Listen(System.Net.IPAddress.Loopback, 0));
-        return (merchant, true, null);
-    }
-
-    private static void ConfigureLicensingExtensions(
-        IServiceCollection services,
-        ShopTrialHostSetup setup,
-        bool useDelivery,
-        bool liveDelivery)
-    {
-        if (setup.CheckoutClock is { } checkoutClock)
-        {
-            services.AddKeyedSingleton<TimeProvider>(CheckoutOrdersV1.Policy, checkoutClock);
-            services.AddKeyedSingleton<TimeProvider>("pending-payment-lease", checkoutClock);
-        }
-        if (useDelivery)
-            EntitlementDeliveryFixture.Configure(services, setup.Transport!, setup.LicensingTraffic!, licensing: true, liveDelivery);
-        if (setup.RazorpayHandler is { } razorpayHandler)
-            services.AddHttpClient("razorpay-gateway").ConfigurePrimaryHttpMessageHandler(() => razorpayHandler);
-        setup.ConfigureLicensing?.Invoke(services);
-    }
-
-    private static Dictionary<string, string?> LicensingSettings(
-        BillingDelegationFixture signing,
-        CatalogueAdminFixture catalogue,
-        RSA key,
-        bool approve,
-        bool browser,
-        ShopTrialHostSetup? setup)
-    {
-        var settings = signing.LicensingSettings();
-        if (approve)
-            foreach (var (name, value) in CataloguePublicationTests.LocalSettings())
-                settings[name] = value;
-        settings[$"{ShopTrialsV1.DeliverySection}:PublicKeys:trial-fixture"] = key.ExportSubjectPublicKeyInfoPem();
-        settings["LicensingDatabase:MaxPoolSize"] = "8";
-        if (browser)
-        {
-            var admin = catalogue.Api.Services.GetRequiredService<IConfiguration>();
-            settings["AdminMfa:ActiveKeyId"] = admin["AdminMfa:ActiveKeyId"];
-            foreach (var material in admin.GetSection("AdminMfa:Keys").GetChildren())
-                settings[material.Path] = material.Value;
-            settings["AdminSessions:SigningKey"] = admin["AdminSessions:SigningKey"];
-        }
-        if (setup is not null)
             foreach (var (name, value) in setup.LicensingSettings)
-                settings[name] = value;
-        QuietIdleWorkers(settings);
-        return settings;
-    }
+            {
+                catalogueSettings[name] = value;
+            }
+        }
 
-    // Pooled hosts outlive each test. Their payment workers can only fail here (fixture databases grant them no claim
-    // functions), polling every two seconds for the whole class. A test that needs a worker sets the flag itself.
-    private static void QuietIdleWorkers(Dictionary<string, string?> settings) =>
-        settings.TryAdd("Payments:ReconcileInBackground", "false");
-
-    internal async Task LinkAsync(Guid account, Guid payer, AccessStatusFixture.Merchant shop) =>
-        await AccessStatusFixture.AffiliateAsync(Hosts, account, payer, shop.ShopId, shop.UserId, null, Start.AddDays(-1), null);
-
-    internal async Task<long> CountAsync(string table) =>
-        (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(LicensingOwner, $"SELECT count(*) FROM public.{table}"))!;
-
-    internal ShopTrialAcceptanceV1 Accept(Guid? key = null) =>
-        new(key ?? Guid.NewGuid(), PolicyId, PolicyRevision, "trial-local-1", true);
-
-    internal HttpRequestMessage Delivery(ShopTrialConsentV1 consent, Guid? replay = null)
-    {
-        var body = JsonSerializer.SerializeToUtf8Bytes(consent, Json);
-        var now = Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds();
-        var header = Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(new
-        {
-            alg = "RS256",
-            typ = ShopTrialsV1.DeliveryType,
-            kid = "trial-fixture",
-        }));
-        var claims = Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(new
-        {
-            v = 1,
-            iss = ShopTrialsV1.DeliveryIssuer,
-            aud = ShopTrialsV1.DeliveryAudience,
-            jti = replay ?? Guid.NewGuid(),
-            iat = now,
-            nbf = now,
-            exp = now + 60,
-            method = "POST",
-            path = ShopTrialsV1.DeliveryPath,
-            body_sha256 = Convert.ToHexStringLower(SHA256.HashData(body)),
-        }));
-        var input = $"{header}.{claims}";
-        var signature = deliveryKey.SignData(Encoding.ASCII.GetBytes(input), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        var request = new HttpRequestMessage(HttpMethod.Post, new Uri(ShopTrialsV1.DeliveryPath, UriKind.Relative))
-        {
-            Content = new ByteArrayContent(body),
-        };
-        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", $"{input}.{Base64UrlEncoder.Encode(signature)}");
-        return request;
+        // Each fixture host has its own ephemeral protection keys. The planner and SMTP worker share the licensing host.
+        catalogueSettings["BillingEmail:RunInBackground"] = "false";
+        QuietIdleWorkers(catalogueSettings);
+        return catalogueSettings;
     }
 
     public async ValueTask DisposeAsync()
@@ -473,23 +268,18 @@ internal sealed class ShopTrialFixture(
             deliveryKey.Dispose();
             await catalogue.DisposeAsync();
             if (ownsSlot && slot.NestedMerchantDatabaseName is { } nestedMerchant)
+            {
                 await Hosts.Database.DropDatabaseAsync(nestedMerchant);
+            }
         }
         finally
         {
             if (ownsSlot)
+            {
                 slot.Dispose();
+            }
         }
     }
-
-    private sealed record CreatedCatalogue(
-        CatalogueAdminFixture Catalogue,
-        SessionRefreshCookieBrowser? Manager,
-        string? Seed,
-        Guid Policy,
-        int Revision,
-        bool UsedTrialTemplate,
-        Guid DefaultPlanVersionId);
 }
 
 internal sealed record ShopTrialHostSetup(

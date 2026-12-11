@@ -38,12 +38,14 @@ public static partial class Errors
         public static Error PlaceOfSupplyRequired =>
             Error.Validation(
                 "Invoice.PlaceOfSupplyRequired",
-                "This sale mixes goods handed over here with services for a buyer in another state. State the place of supply or bill them separately.");
+                "This sale mixes goods handed over here with services for a buyer in another state. "
+                + "State the place of supply or bill them separately.");
 
         public static Error MixedSupplyToRegisteredBuyer =>
             Error.Validation(
                 "Invoice.MixedSupplyToRegisteredBuyer",
-                "Taxable and exempt items for a GST-registered buyer need a tax invoice and a separate bill of supply. Bill them as two sales.");
+                "Taxable and exempt items for a GST-registered buyer need a tax invoice and a "
+                + "separate bill of supply. Bill them as two sales.");
 
         public static Error BuyerDetailsRequired =>
             Error.Validation("Invoice.BuyerDetailsRequired", "This invoice needs the buyer's name, address and state.");

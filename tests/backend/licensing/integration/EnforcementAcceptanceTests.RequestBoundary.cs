@@ -10,10 +10,12 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class EnforcementAcceptanceTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData("Security", "Licence.SecuritySuspended")]
     [InlineData("Trading", "Licence.TradingRestricted")]
     public async Task Request_gated_routes_refuse_before_binding_and_never_return_shop_data(string mode, string code)
+#pragma warning restore CA1506
     {
         await using var fixture = await EntitlementDeliveryFixture.StartAsync(database,
             businessClock: new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() });
@@ -34,7 +36,11 @@ public sealed partial class EnforcementAcceptanceTests
             foreach (var method in route.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods)
             {
                 using var request = new HttpRequestMessage(HttpMethod.Parse(method), target);
-                if (request.Method != HttpMethod.Get) request.Content = JsonContent.Create(new { });
+                if (request.Method != HttpMethod.Get)
+                {
+                    request.Content = JsonContent.Create(new { });
+                }
+
                 using var response = await client.SendAsync(request);
                 var problem = await ReadAsync(response, HttpStatusCode.Forbidden);
                 Assert.True(response.Headers.CacheControl?.NoStore, $"{method} {template}");
@@ -55,7 +61,9 @@ public sealed partial class EnforcementAcceptanceTests
                 or LicenceAction.InternalService or LicenceAction.MemberRemoval ||
             route.Metadata.GetMetadata<IHttpMethodMetadata>() is null ||
             route.Metadata.GetMetadata<SuspensionAtSourceAttribute>() is { CheckRecovery: false })
+        {
             return false;
+        }
 
         return mode == "Security" || route.Metadata.GetMetadata<SuspensionAtSourceAttribute>() is null &&
             action is LicenceAction.NewTrading or LicenceAction.OperationalCapacity or LicenceAction.GeneralStock;

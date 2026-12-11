@@ -46,11 +46,21 @@ public sealed class AdminPaymentReviewController(IMessageBus bus, AdminSignInHtt
         [FromRoute] Guid account,
         [FromRoute] Guid id)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         if (Caller(HttpContext) is not { } caller)
+        {
             return SessionEnded(HttpContext);
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<ReviewPaymentCommand>(HttpContext, 4096);
-        if (body.Refusal is not null) return body.Refusal;
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
         // A started decision completes even if the client disconnects, so a confirmed change is never half-applied: it
         // ignores the request token.
         var result = await bus.InvokeAsync<ErrorOr<PaymentReviewOutcome>>(

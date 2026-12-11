@@ -72,7 +72,15 @@ public class InventoryServicesTests
 
         var requestedShopId = Guid.NewGuid();
         var foreignShopId = Guid.NewGuid();
-        var supplier = Supplier.Create(foreignShopId, "Foreign", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var supplier = Supplier.Create(
+            foreignShopId,
+            "Foreign",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
 
         repo.GetByIdAsync(supplier.Id, Arg.Any<CancellationToken>()).Returns(supplier);
 
@@ -88,12 +96,26 @@ public class InventoryServicesTests
         var batchRepo = Substitute.For<IInventoryBatchRepository>();
         var txRepo = Substitute.For<IStockTransactionRepository>();
         var ledgerRepo = Substitute.For<ISupplierLedgerEntryRepository>();
-        var factory = new BatchFactory(batchRepo, txRepo, ledgerRepo, Substitute.For<IPurchaseReceiptValueRepository>(), BusinessTestDoubles.AnyShop(), BusinessTestDoubles.RealClock());
+        var factory = new BatchFactory(
+            batchRepo,
+            txRepo,
+            ledgerRepo,
+            Substitute.For<IPurchaseReceiptValueRepository>(),
+            BusinessTestDoubles.AnyShop(),
+            BusinessTestDoubles.RealClock());
 
         var shopId = Guid.NewGuid();
         var itemId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
-        var supplier = Supplier.Create(shopId, "Known Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var supplier = Supplier.Create(
+            shopId,
+            "Known Supplier",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
         var existing = InventoryBatch.Create(shopId, itemId, "B-1", 1m, 10m, 15m, 12m, 5m, false, null, null, supplier.Id, actorId).Value;
 
         batchRepo.GetByBatchNumberAsync(shopId, itemId, "B-1", Arg.Any<CancellationToken>()).Returns(existing);
@@ -114,7 +136,13 @@ public class InventoryServicesTests
         var batchRepo = Substitute.For<IInventoryBatchRepository>();
         var txRepo = Substitute.For<IStockTransactionRepository>();
         var ledgerRepo = Substitute.For<ISupplierLedgerEntryRepository>();
-        var factory = new BatchFactory(batchRepo, txRepo, ledgerRepo, Substitute.For<IPurchaseReceiptValueRepository>(), BusinessTestDoubles.AnyShop(), BusinessTestDoubles.RealClock());
+        var factory = new BatchFactory(
+            batchRepo,
+            txRepo,
+            ledgerRepo,
+            Substitute.For<IPurchaseReceiptValueRepository>(),
+            BusinessTestDoubles.AnyShop(),
+            BusinessTestDoubles.RealClock());
 
         var shopId = Guid.NewGuid();
         var itemId = Guid.NewGuid();
@@ -136,7 +164,13 @@ public class InventoryServicesTests
         var batchRepo = Substitute.For<IInventoryBatchRepository>();
         var txRepo = Substitute.For<IStockTransactionRepository>();
         var ledgerRepo = Substitute.For<ISupplierLedgerEntryRepository>();
-        var factory = new BatchFactory(batchRepo, txRepo, ledgerRepo, Substitute.For<IPurchaseReceiptValueRepository>(), BusinessTestDoubles.AnyShop(), BusinessTestDoubles.RealClock());
+        var factory = new BatchFactory(
+            batchRepo,
+            txRepo,
+            ledgerRepo,
+            Substitute.For<IPurchaseReceiptValueRepository>(),
+            BusinessTestDoubles.AnyShop(),
+            BusinessTestDoubles.RealClock());
 
         var shopId = Guid.NewGuid();
         var itemId = Guid.NewGuid();
@@ -163,12 +197,26 @@ public class InventoryServicesTests
         var batchRepo = Substitute.For<IInventoryBatchRepository>();
         var txRepo = Substitute.For<IStockTransactionRepository>();
         var ledgerRepo = Substitute.For<ISupplierLedgerEntryRepository>();
-        var factory = new BatchFactory(batchRepo, txRepo, ledgerRepo, Substitute.For<IPurchaseReceiptValueRepository>(), BusinessTestDoubles.AnyShop(), BusinessTestDoubles.RealClock());
+        var factory = new BatchFactory(
+            batchRepo,
+            txRepo,
+            ledgerRepo,
+            Substitute.For<IPurchaseReceiptValueRepository>(),
+            BusinessTestDoubles.AnyShop(),
+            BusinessTestDoubles.RealClock());
 
         var shopId = Guid.NewGuid();
         var itemId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
-        var supplier = Supplier.Create(shopId, "Known Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var supplier = Supplier.Create(
+            shopId,
+            "Known Supplier",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
 
         batchRepo.GetByBatchNumberAsync(shopId, itemId, "B-1", Arg.Any<CancellationToken>()).Returns((InventoryBatch?)null);
 
@@ -185,12 +233,26 @@ public class InventoryServicesTests
         var batchRepo = Substitute.For<IInventoryBatchRepository>();
         var txRepo = Substitute.For<IStockTransactionRepository>();
         var ledgerRepo = Substitute.For<ISupplierLedgerEntryRepository>();
-        var factory = new BatchFactory(batchRepo, txRepo, ledgerRepo, Substitute.For<IPurchaseReceiptValueRepository>(), BusinessTestDoubles.AnyShop(), BusinessTestDoubles.RealClock());
+        var factory = new BatchFactory(
+            batchRepo,
+            txRepo,
+            ledgerRepo,
+            Substitute.For<IPurchaseReceiptValueRepository>(),
+            BusinessTestDoubles.AnyShop(),
+            BusinessTestDoubles.RealClock());
 
         var shopId = Guid.NewGuid();
         var itemId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
-        var supplier = Supplier.Create(shopId, "Known Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var supplier = Supplier.Create(
+            shopId,
+            "Known Supplier",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
 
         batchRepo.GetByBatchNumberAsync(shopId, itemId, "PENCIL-BOX", Arg.Any<CancellationToken>()).Returns((InventoryBatch?)null);
 
@@ -208,12 +270,26 @@ public class InventoryServicesTests
         var batchRepo = Substitute.For<IInventoryBatchRepository>();
         var txRepo = Substitute.For<IStockTransactionRepository>();
         var ledgerRepo = Substitute.For<ISupplierLedgerEntryRepository>();
-        var factory = new BatchFactory(batchRepo, txRepo, ledgerRepo, Substitute.For<IPurchaseReceiptValueRepository>(), BusinessTestDoubles.AnyShop(), BusinessTestDoubles.RealClock());
+        var factory = new BatchFactory(
+            batchRepo,
+            txRepo,
+            ledgerRepo,
+            Substitute.For<IPurchaseReceiptValueRepository>(),
+            BusinessTestDoubles.AnyShop(),
+            BusinessTestDoubles.RealClock());
 
         var shopId = Guid.NewGuid();
         var itemId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
-        var supplier = Supplier.Create(shopId, "Known Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var supplier = Supplier.Create(
+            shopId,
+            "Known Supplier",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
         var performedAt = new DateTimeOffset(2026, 5, 15, 9, 30, 0, TimeSpan.FromHours(5.5));
         var expectedUtc = performedAt.ToUniversalTime();
 
@@ -279,6 +355,7 @@ public class InventoryServicesTests
         await repo.DidNotReceive().AddAsync(Arg.Any<Domain.Entities.Inventory>(), Arg.Any<CancellationToken>());
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static AddInventoryBatchRowCommand CreateBatchRow(
         string batchNumber,
         Guid? supplierId,
@@ -287,6 +364,7 @@ public class InventoryServicesTests
         decimal totalPurchaseCost = 800m,
         decimal salesPrice = 100m,
         decimal mrp = 120m) =>
+#pragma warning restore IB1004
         new(
             ClientRowId: "row-1",
             ItemName: "Rice",

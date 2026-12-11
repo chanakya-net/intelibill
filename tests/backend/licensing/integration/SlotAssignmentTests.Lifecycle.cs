@@ -23,7 +23,10 @@ public sealed partial class SlotAssignmentTests
         await f.Checkout.Delivery.DrainAsync(false);
         Assert.Equal(expected, await f.ScalarAsync("SELECT state FROM coverage_slot_assignments"));
         Assert.Equal(expected == "Applied" ? 3L : 2L, await f.CountAsync("payment_fulfilment_shops"));
-        if (expected == "Refused") Assert.Equal("TermEnded", await f.ScalarAsync("SELECT reason FROM coverage_slot_assignments"));
+        if (expected == "Refused")
+        {
+            Assert.Equal("TermEnded", await f.ScalarAsync("SELECT reason FROM coverage_slot_assignments"));
+        }
     }
 
     [Theory]
@@ -44,10 +47,18 @@ public sealed partial class SlotAssignmentTests
             revoked.EnsureSuccessStatusCode();
         }
         else if (change == "owner-version")
+        {
             await LicensingPostgreSqlFixture.ExecuteAsync(f.Checkout.Delivery.MerchantDb,
                 $"UPDATE shop_memberships SET authority_version=authority_version+1 WHERE shop_id='{shop.ShopId}'");
+        }
         else
-            for (var i = 0; i < 5; i++) await AccessStatusFixture.SignInAsync(f.Hosts, ShopRole.Staff, shop.ShopId);
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                await AccessStatusFixture.SignInAsync(f.Hosts, ShopRole.Staff, shop.ShopId);
+            }
+        }
+
         using var rejected = await Decide(shop.Client, path, "accept");
         Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
         Assert.Equal(change == "over-capacity" ? "Coverage.MemberCapacityExceeded" : "Billing.ConsentInvalid",
@@ -88,7 +99,8 @@ public sealed partial class SlotAssignmentTests
         using var accepted = await Decide(shop.Client, consent, "accept");
         accepted.EnsureSuccessStatusCode();
         await LicensingPostgreSqlFixture.ExecuteAsync(f.Hosts.LicensingOwner,
-            $"UPDATE billing_account_members SET status=2,revision=revision+1 WHERE account_id='{p.Account}' AND merchant_user_id='{manager.UserId}'");
+            $"UPDATE billing_account_members SET status=2,revision=revision+1 WHERE account_id='{p.Account}' AND " +
+            $"merchant_user_id='{manager.UserId}'");
         await f.Checkout.Delivery.DrainAsync(false);
         Assert.Equal("RequesterChanged", await f.ScalarAsync("SELECT reason FROM coverage_slot_assignments"));
         Assert.Equal(2L, await f.CountAsync("payment_fulfilment_shops"));
@@ -120,7 +132,9 @@ public sealed partial class SlotAssignmentTests
                 break;
         }
         await f.Checkout.Delivery.DrainAsync(false);
-        Assert.Equal("ShopCovered", await f.ScalarAsync($"SELECT reason FROM coverage_slot_assignments WHERE assignment_id='{assignment}'"));
+        Assert.Equal(
+            "ShopCovered",
+            await f.ScalarAsync($"SELECT reason FROM coverage_slot_assignments WHERE assignment_id='{assignment}'"));
         Assert.Equal(2L, await f.CountAsync("payment_fulfilment_shops", $"term_id='{term}'"));
         Assert.Equal(0L, await f.CountAsync("coverage_slot_assignment_deliveries"));
     }
@@ -152,7 +166,11 @@ public sealed partial class SlotAssignmentTests
         var shop = p.Shops[2];
         var assignment = await AcceptSlotAsync(p, term, shop);
         await f.Checkout.Delivery.DrainAsync(false);
-        for (var i = 0; i < 5; i++) await AccessStatusFixture.SignInAsync(f.Hosts, ShopRole.Staff, shop.ShopId);
+        for (var i = 0; i < 5; i++)
+        {
+            await AccessStatusFixture.SignInAsync(f.Hosts, ShopRole.Staff, shop.ShopId);
+        }
+
         await f.Checkout.Delivery.DrainAsync(true);
         await f.Checkout.Delivery.DrainAsync(false);
         var page = await p.Payer.Client.GetFromJsonAsync<CoverageSlotTermV1>(Slots(p, term));

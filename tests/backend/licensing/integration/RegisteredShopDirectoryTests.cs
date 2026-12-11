@@ -41,8 +41,10 @@ public sealed class RegisteredShopDirectoryTests(LicensingPostgreSqlFixture data
         Assert.DoesNotContain("items", await result.Content.ReadAsStringAsync());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task OutageDuplicatesReverseDeliveryAndLiveOnboardingPermission()
+#pragma warning restore CA1506
     {
         await using var f = await EntitlementDeliveryFixture.StartAsync(database, merchantServices: _ => { });
         var person = await AccessStatusFixture.SignInAsync(f.Hosts);
@@ -82,7 +84,11 @@ public sealed class RegisteredShopDirectoryTests(LicensingPostgreSqlFixture data
             """))!;
         await AssertReplayAsync(f, bytes);
         f.Transport.LeaseClock.Now += TimeSpan.FromMinutes(2);
-        for (var i = 0; i < 3; i++) Assert.True(await DeliverAsync(f));
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.True(await DeliverAsync(f));
+        }
+
         var synced = await merchant.GetFromJsonAsync<JsonElement[]>("/api/shops/me");
         Assert.All(synced!, row => Assert.Equal("Acknowledged", row.GetProperty("registrationStatus").GetString()));
         using var response = await SearchAsync(reader, "sunrise");
@@ -99,8 +105,10 @@ public sealed class RegisteredShopDirectoryTests(LicensingPostgreSqlFixture data
         Assert.True(revoked.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task HealthyCommitToSelectable()
+#pragma warning restore CA1506
     {
         await using var f = await EntitlementDeliveryFixture.StartAsync(database, liveDelivery: true,
             merchantExtras: new Dictionary<string, string?> { ["MerchantDeliveryPolling:Interval"] = "00:00:03" },
@@ -139,15 +147,20 @@ public sealed class RegisteredShopDirectoryTests(LicensingPostgreSqlFixture data
                 }
             } while (after is not null);
             Assert.True(Stopwatch.GetElapsedTime(starts.Values.First()) < TimeSpan.FromSeconds(60));
-            if (latencies.Count < starts.Count) await Task.Delay(100);
+            if (latencies.Count < starts.Count)
+            {
+                await Task.Delay(100);
+            }
         }
         var times = latencies.Values.Order().ToArray();
         output.WriteLine(FormattableString.Invariant(
             $"Create request to provider selection: n={times.Length} p95={times[28]:F0} ms max={times[^1]:F0} ms."));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task RollbackLostRescopeReplyAndWorkerRestartRetainExactlyTheCommittedRecord()
+#pragma warning restore CA1506
     {
         await using var f = await EntitlementDeliveryFixture.StartAsync(database, merchantServices: _ => { });
         var owner = await AccessStatusFixture.SignInAsync(f.Hosts);
@@ -158,14 +171,20 @@ public sealed class RegisteredShopDirectoryTests(LicensingPostgreSqlFixture data
             CHECK ((convert_from(payload,'UTF8')::jsonb ->> 'name') <> 'Rolled back shop')
             """);
         using (var rolledBack = await merchant.PostAsJsonAsync("/api/shops", Profile(rejected)))
+        {
             Assert.Equal(HttpStatusCode.InternalServerError, rolledBack.StatusCode);
+        }
+
         Assert.Equal(0L, await f.MerchantScalarAsync("SELECT count(*) FROM shops WHERE name = 'Rolled back shop'"));
         Assert.Equal(0L, await f.MerchantScalarAsync("""
             SELECT count(*) FROM shop_registration_outbox WHERE convert_from(payload,'UTF8')::jsonb ->> 'name' = 'Rolled back shop'
             """));
 
         var name = $"Lost reply {Guid.NewGuid():N}";
-        using (var ignored = await merchant.PostAsJsonAsync("/api/shops", Profile(name))) ignored.EnsureSuccessStatusCode();
+        using (var ignored = await merchant.PostAsJsonAsync("/api/shops", Profile(name)))
+        {
+            ignored.EnsureSuccessStatusCode();
+        }
         // The first response (including the rescoped token) is gone. Recover by authenticating again.
         merchant.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
             await BillingDelegationTests.LoginAsync(merchant, owner.Email));
@@ -174,7 +193,11 @@ public sealed class RegisteredShopDirectoryTests(LicensingPostgreSqlFixture data
         using var stopped = new CancellationTokenSource();
         f.Transport.AfterCommit = (request, response, _) =>
         {
-            if (request.RequestUri!.AbsolutePath == ShopRegistrationV1.Path && response.IsSuccessStatusCode) stopped.Cancel();
+            if (request.RequestUri!.AbsolutePath == ShopRegistrationV1.Path && response.IsSuccessStatusCode)
+            {
+                stopped.Cancel();
+            }
+
             return Task.CompletedTask;
         };
         await using (var first = f.Hosts.Merchant.Services.CreateAsyncScope())
@@ -205,8 +228,10 @@ public sealed class RegisteredShopDirectoryTests(LicensingPostgreSqlFixture data
             using var response = await f.LicensingApi.SendAsync(request);
             Assert.Equal(signed ? HttpStatusCode.OK : HttpStatusCode.Unauthorized, response.StatusCode);
             if (signed)
+            {
                 Assert.Equal(SignedServiceAssertion.Digest(bytes),
                     (await response.Content.ReadFromJsonAsync<ShopRegistrationReceiptV1>())!.Digest);
+            }
         }
 
         foreach (var conflict in new[] { snapshot with { Name = "Other" }, snapshot with { EventId = Guid.NewGuid() } })

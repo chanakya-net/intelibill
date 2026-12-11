@@ -79,13 +79,14 @@ internal sealed partial class AuthSessionService
 
     private void StageSessionRevoked(
         Guid userId,
-        string entityType,
-        Guid entityId,
+        (string EntityType, Guid EntityId) entity,
         string scope,
         string reason,
         int? revokedCount = null,
         AuditActor? actorOverride = null)
     {
+        var (entityType, entityId) = entity;
+
         if (identityAudit is null)
         {
             return;

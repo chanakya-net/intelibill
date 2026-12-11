@@ -26,8 +26,12 @@ public sealed partial class CheckoutQuoteTests(LicensingPostgreSqlFixture databa
         var path = $"/api/billing/accounts/{account:D}/orders";
         using var response = await payer.Client.PostAsJsonAsync(path, new
         {
-            operationKey = Guid.NewGuid(), planVersionId = version, period = "Month", shopIds = shops,
-            extraShops = 1, expectedRevision = 1,
+            operationKey = Guid.NewGuid(),
+            planVersionId = version,
+            period = "Month",
+            shopIds = shops,
+            extraShops = 1,
+            expectedRevision = 1,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
@@ -41,7 +45,9 @@ public sealed partial class CheckoutQuoteTests(LicensingPostgreSqlFixture databa
         var order = quote.GetProperty("orderId").GetGuid();
         var page = await payer.Client.GetFromJsonAsync<JsonElement>($"{path}/{order:D}/shops");
         Assert.Equal(shops.Order(), page.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("shopId").GetGuid()).Order());
-        Assert.All(page.GetProperty("items").EnumerateArray(), row => Assert.Equal("Status Fixture Shop", row.GetProperty("name").GetString()));
+        Assert.All(
+            page.GetProperty("items").EnumerateArray(),
+            row => Assert.Equal("Status Fixture Shop", row.GetProperty("name").GetString()));
         Assert.Equal(0L, await fixture.CountAsync("subscription_coverage_terms"));
     }
 

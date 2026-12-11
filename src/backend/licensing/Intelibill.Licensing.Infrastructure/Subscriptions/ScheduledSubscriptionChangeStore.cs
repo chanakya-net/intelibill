@@ -90,13 +90,13 @@ internal sealed partial class ScheduledSubscriptionChangeStore(LicensingDbContex
     public async Task<bool> AppendAsync(
         VerifiedBillingDelegation proof,
         CancellationSource source,
-        Guid change,
-        long revision,
-        Guid operationKey,
-        string payloadHash,
+        (Guid Change, long Revision) version,
+        (Guid OperationKey, string PayloadHash) operation,
         DateTimeOffset at,
         CancellationToken ct)
     {
+        var (change, revision) = version;
+        var (operationKey, payloadHash) = operation;
         // Header, then its shops, then the receipt that seals the accepted scope.
         var row = source.Term;
         {
@@ -109,8 +109,11 @@ internal sealed partial class ScheduledSubscriptionChangeStore(LicensingDbContex
         }
 
         if (await AppendShopsAsync(source, change, at, ct) != source.Shops.Length)
+        {
             return false;
-        await AppendReceiptAsync(proof, row.AccountId, change, operationKey, payloadHash, source.SourceHash, ct);
+        }
+
+        await AppendReceiptAsync(proof, row.AccountId, change, (operationKey, payloadHash), source.SourceHash, ct);
         return true;
     }
 
@@ -144,17 +147,31 @@ internal sealed partial class ScheduledSubscriptionChangeStore(LicensingDbContex
                 AND s.revision = {withdrawal.Revision - 1} AND s.recorded_at <= {withdrawal.At}
             """, ct);
         if (appended != 1)
+        {
             return false;
-        await AppendReceiptAsync(proof, withdrawal.AccountId, withdrawal.Change, withdrawal.OperationKey,
-            withdrawal.PayloadHash, withdrawal.SourceHash, ct);
+        }
+
+        await AppendReceiptAsync(
+            proof,
+            withdrawal.AccountId,
+            withdrawal.Change,
+            (withdrawal.OperationKey, withdrawal.PayloadHash),
+            withdrawal.SourceHash,
+            ct);
         return true;
     }
 
     // The receipt names the accepting Owner or Manager at their live membership revision. Delegation authority already
     // admitted only those roles under the account lock, so a missing row is a broken invariant, not a business refusal.
-    private async Task AppendReceiptAsync(VerifiedBillingDelegation proof, Guid account, Guid change, Guid operationKey,
-        string payloadHash, string sourceHash, CancellationToken ct)
+    private async Task AppendReceiptAsync(
+        VerifiedBillingDelegation proof,
+        Guid account,
+        Guid change,
+        (Guid OperationKey, string PayloadHash) operation,
+        string sourceHash,
+        CancellationToken ct)
     {
+        var (operationKey, payloadHash) = operation;
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         var written = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_cancellation_receipts
@@ -164,6 +181,8 @@ internal sealed partial class ScheduledSubscriptionChangeStore(LicensingDbContex
             WHERE m.account_id = {account} AND m.merchant_user_id = {proof.ActorId} AND m.status = 1 AND m.role IN (1, 2)
             """, ct);
         if (written != 1)
+        {
             throw new InvalidOperationException("Cancellation acceptance has no live Owner or Manager membership.");
+        }
     }
 }

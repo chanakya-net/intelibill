@@ -82,7 +82,11 @@ public sealed partial class AdminSignInTests(LicensingPostgreSqlFixture database
             Content = JsonContent.Create(new { email, password, otp }),
         };
         request.Headers.Add("Origin", origin);
-        if (csrf is not null) request.Headers.Add("X-Admin-CSRF", csrf);
+        if (csrf is not null)
+        {
+            request.Headers.Add("X-Admin-CSRF", csrf);
+        }
+
         return await browser.SendAsync(request);
     }
 }

@@ -15,7 +15,9 @@ public sealed partial class SimulatorPurchaseTests
     public async Task AttemptIntentCommitsBeforeDispatchAndNoTransactionSpansGatewayCalls()
     {
         var probe = new GatewayProbe();
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start },
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start },
             services: services => probe.Install(services));
         probe.Database = fixture.Hosts.LicensingOwner;
         var (payer, account, _, quote) = await fixture.AcceptedQuoteAsync(1);
@@ -32,7 +34,9 @@ public sealed partial class SimulatorPurchaseTests
     public async Task WrongAmountCurrencyOrAccountFailsClosedWithoutPaymentOrTerm()
     {
         var probe = new GatewayProbe();
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start },
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start },
             services: services => probe.Install(services));
         probe.Database = fixture.Hosts.LicensingOwner;
         var (payer, account, _, quote) = await fixture.AcceptedQuoteAsync(1);
@@ -65,7 +69,9 @@ public sealed partial class SimulatorPurchaseTests
     [Fact]
     public async Task ConcurrentVerificationsFulfilOnceAndEvidenceIsRetained()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start });
         var (payer, _, _, quote) = await fixture.AcceptedQuoteAsync(2);
         var attempt = (await StartAsync(payer.Client, quote, HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
         await CaptureAsync(payer.Client, quote, attempt);
@@ -97,7 +103,9 @@ public sealed partial class SimulatorPurchaseTests
     [Fact]
     public async Task PaidShopsCannotBePurchasedOrJoinedAgain()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start });
         var (payer, account, shops, quote) = await fixture.AcceptedQuoteAsync(1);
         var attempt = (await StartAsync(payer.Client, quote, HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
         await CaptureAsync(payer.Client, quote, attempt);
@@ -161,7 +169,8 @@ public sealed partial class SimulatorPurchaseTests
             command.Parameters.AddWithValue(Account.ToString("D"));
             await using var reader = await command.ExecuteReaderAsync();
             await reader.ReadAsync();
-            Observations.Enqueue($"{call}:{(reader.GetBoolean(0) ? "committed" : "missing")}:{(reader.GetBoolean(1) ? "unlocked" : "locked")}");
+            Observations.Enqueue(
+                $"{call}:{(reader.GetBoolean(0) ? "committed" : "missing")}:{(reader.GetBoolean(1) ? "unlocked" : "locked")}");
         }
 
         private sealed class Resolver(IPaymentGatewayResolver inner, GatewayProbe probe) : IPaymentGatewayResolver
@@ -192,17 +201,27 @@ public sealed partial class SimulatorPurchaseTests
             public async Task<GatewayResult<PaymentObservation>> VerifyCheckoutAsync(CheckoutVerification request, CancellationToken ct)
             {
                 if (probe.Tamper is null)
+                {
                     await probe.ObserveAsync("verify", await AttemptAsync(request.ProviderOrderReference));
+                }
+
                 var beforeVerify = Interlocked.Exchange(ref probe.BeforeVerify, null);
                 if (beforeVerify is not null)
+                {
                     await beforeVerify(ct);
+                }
+
                 var result = await inner.VerifyCheckoutAsync(request, ct);
                 return probe.Tamper is { } tamper && result.Value is { } value ? result with { Value = tamper(value) } : result;
             }
 
             private async Task<Guid> AttemptAsync(string reference)
             {
-                if (_attempt != Guid.Empty) return _attempt;
+                if (_attempt != Guid.Empty)
+                {
+                    return _attempt;
+                }
+
                 var value = await LicensingPostgreSqlFixture.ReadScalarAsync(probe.Database!,
                     $"SELECT attempt_id FROM public.payment_attempt_sessions WHERE provider_order_reference = '{reference}'");
                 return (Guid)value!;
@@ -226,7 +245,9 @@ public sealed partial class SimulatorPurchaseTests
                 inner.RequestRefundAsync(request, ct);
             public Task<GatewayResult<RefundObservation>> GetRefundAsync(string reference, CancellationToken ct) =>
                 inner.GetRefundAsync(reference, ct);
-            public GatewayResult<VerifiedGatewayEvent> ValidateWebhook(ReadOnlySpan<byte> body, IReadOnlyDictionary<string, string> headers) =>
+            public GatewayResult<VerifiedGatewayEvent> ValidateWebhook(
+                ReadOnlySpan<byte> body,
+                IReadOnlyDictionary<string, string> headers) =>
                 inner.ValidateWebhook(body, headers);
         }
     }

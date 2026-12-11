@@ -41,7 +41,7 @@ public sealed partial class DeviceSessionsTests
         using var target = await fixture.OwnerAsync();
         var targetId = await fixture.LatestSessionAsync();
         var migrator = new NpgsqlConnectionStringBuilder(fixture.Runtime.ConnectionString)
-            { Username = LicensingPostgreSqlFixture.MigratorRole };
+        { Username = LicensingPostgreSqlFixture.MigratorRole };
         await LicensingPostgreSqlFixture.ExecuteAsync(migrator, """
             CREATE FUNCTION refuse_device_audit() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN

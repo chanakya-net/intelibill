@@ -19,6 +19,7 @@ public interface IExportJobRepository
         Guid shopId,
         CancellationToken cancellationToken = default);
 
+#pragma warning disable IB1004 // Preserve interface and implementation signatures.
     Task<(IReadOnlyList<ExportJob> Items, bool HasMore)> ListForShopAsync(
         Guid shopId,
         ExportJobState? state,
@@ -27,6 +28,7 @@ public interface IExportJobRepository
         Guid? cursorId,
         int limit,
         CancellationToken cancellationToken = default);
+#pragma warning restore IB1004
 
     Task AddAsync(ExportJob job, CancellationToken cancellationToken = default);
 }

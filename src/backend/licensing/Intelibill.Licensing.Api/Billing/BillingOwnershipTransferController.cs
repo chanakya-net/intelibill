@@ -31,7 +31,9 @@ public sealed class BillingOwnershipTransferController(IMessageBus bus) : Contro
             proof,
             IssueBodyBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new IssueBillingOwnershipTransferCommand(proof, accountId, request);
         return MerchantDelegationRequest.Respond(
@@ -70,7 +72,9 @@ public sealed class BillingOwnershipTransferController(IMessageBus bus) : Contro
             proof,
             AcceptBodyBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new AcceptBillingOwnershipTransferCommand(proof, transfer, request);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingOwnershipOutcomeV1>>(command, ct));
@@ -90,7 +94,9 @@ public sealed class BillingOwnershipTransferController(IMessageBus bus) : Contro
                 HttpMethods.Get,
                 OperationPath(operation, key))
                 is not { } proof)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         return operation == "issue"
             ? MerchantDelegationRequest.Respond(

@@ -16,6 +16,7 @@ public sealed class SaleDtoBuilder(IItemRepository itemRepository, ISaleCancella
         return await BuildSaleDtoAsync(sale, warnings, [], cancellationToken);
     }
 
+#pragma warning disable CA1062 // An explicit null guard on sale would change exception behavior.
     public async Task<SaleDto> BuildSaleDtoAsync(
         Sale sale,
         IReadOnlyList<string> warnings,
@@ -38,6 +39,7 @@ public sealed class SaleDtoBuilder(IItemRepository itemRepository, ISaleCancella
             Cancellation = cancellation is null ? null : SaleCancellationDto.From(cancellation),
         };
     }
+#pragma warning restore CA1062
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage(
         "Performance",
@@ -76,37 +78,7 @@ public sealed class SaleDtoBuilder(IItemRepository itemRepository, ISaleCancella
             sale.TotalAmount,
             sale.TotalTaxAmount,
             sale.CreditNoteAppliedAmount,
-            sale.Items
-                .Select(si => new SaleItemDto(
-                si.Id,
-                si.LineType,
-                si.ItemId,
-                si.InventoryBatchId,
-                si.ServiceId,
-                si.LineCode,
-                ResolveLineName(si),
-                si.Quantity,
-                si.SalesPrice,
-                si.TaxRatePercent,
-                si.IsPriceIncludingTax,
-                si.HasPriceMismatch,
-                returnableQuantity: sale.Status == SaleStatus.Cancelled ? 0m : si.Quantity)
-                {
-                    OriginalSalesPrice = si.OriginalSalesPrice,
-                    FinalSalesPrice = si.FinalSalesPrice,
-                    PreTaxAmountBeforeDiscount = si.PreTaxAmountBeforeDiscount,
-                    ItemDiscountAmount = si.ItemDiscountAmount,
-                    SaleDiscountAmount = si.SaleDiscountAmount,
-                    TaxableAmount = si.TaxableAmount,
-                    TaxAmount = si.TaxAmount,
-                    TotalAmount = si.TotalAmount,
-                    HsnCode = si.HsnCode,
-                    SavingsAmount = si.ItemDiscountAmount + si.SaleDiscountAmount,
-                    Uom = GoodsItemOf(si)?.Uom,
-                    QuantityScale = si.LineType == SaleLineType.Service
-                    ? QuantityUnits.MaxScale
-                    : QuantityPolicy.ReturnScale(GoodsItemOf(si)?.QuantityScale, si.Quantity),
-                }).ToList(),
+            BuildItems(sale, itemById),
             warnings)
         {
             SubtotalBeforeDiscount = sale.SubtotalBeforeDiscount,
@@ -119,6 +91,42 @@ public sealed class SaleDtoBuilder(IItemRepository itemRepository, ISaleCancella
             TenderLines = sale.TenderLines,
             ExpiryDecisions = sale.ExpiryDecisions,
         };
+
+    }
+
+    private static List<SaleItemDto> BuildItems(Sale sale, IReadOnlyDictionary<Guid, Item> itemById)
+    {
+        return sale.Items
+            .Select(si => new SaleItemDto(
+            si.Id,
+            si.LineType,
+            si.ItemId,
+            si.InventoryBatchId,
+            si.ServiceId,
+            si.LineCode,
+            ResolveLineName(si),
+            si.Quantity,
+            si.SalesPrice,
+            si.TaxRatePercent,
+            si.IsPriceIncludingTax,
+            si.HasPriceMismatch,
+            returnableQuantity: sale.Status == SaleStatus.Cancelled ? 0m : si.Quantity)
+            {
+                OriginalSalesPrice = si.OriginalSalesPrice,
+                FinalSalesPrice = si.FinalSalesPrice,
+                PreTaxAmountBeforeDiscount = si.PreTaxAmountBeforeDiscount,
+                ItemDiscountAmount = si.ItemDiscountAmount,
+                SaleDiscountAmount = si.SaleDiscountAmount,
+                TaxableAmount = si.TaxableAmount,
+                TaxAmount = si.TaxAmount,
+                TotalAmount = si.TotalAmount,
+                HsnCode = si.HsnCode,
+                SavingsAmount = si.ItemDiscountAmount + si.SaleDiscountAmount,
+                Uom = GoodsItemOf(si)?.Uom,
+                QuantityScale = si.LineType == SaleLineType.Service
+                ? QuantityUnits.MaxScale
+                : QuantityPolicy.ReturnScale(GoodsItemOf(si)?.QuantityScale, si.Quantity),
+            }).ToList();
 
         Item? GoodsItemOf(SaleItem saleItem) =>
             saleItem.LineType == SaleLineType.Goods && saleItem.ItemId.HasValue

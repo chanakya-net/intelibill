@@ -17,7 +17,9 @@ internal sealed class BillingMemberRemovalStore(LicensingDbContext db, TimeProvi
     {
         var target = await LockTargetAsync(command, ct);
         if (clock.GetUtcNow() >= command.ExpiresAt)
+        {
             return Errors.Billing.DelegationInvalid;
+        }
 
         var hash = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
@@ -28,16 +30,30 @@ internal sealed class BillingMemberRemovalStore(LicensingDbContext db, TimeProvi
         var previous = await FindReceiptAsync(command, ct);
         var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
         if (clock.GetUtcNow() >= command.ExpiresAt)
+        {
             return Errors.Billing.DelegationInvalid;
+        }
+
         if (previous is not null)
+        {
             return CryptographicOperations.FixedTimeEquals(previous.RequestHash, hash)
                 ? Answer(command, previous.AfterRevision, previous.RemovedAt) : Errors.Billing.OperationPayloadMismatch;
+        }
+
         if (target is null)
+        {
             return Errors.Billing.MemberUnavailable;
+        }
+
         if (target.Role == (int)BillingAccountRole.Owner)
+        {
             return Errors.Billing.OwnerRemovalForbidden;
+        }
+
         if (target.Status != (int)BillingAccountMemberStatus.Active || target.Revision != command.ExpectedVersion)
+        {
             return Errors.Billing.MemberVersionConflict;
+        }
 
         return await ApplyAsync(command, hash, now, ct);
     }
@@ -88,13 +104,19 @@ internal sealed class BillingMemberRemovalStore(LicensingDbContext db, TimeProvi
             .Select(persistedRow => (bool)persistedRow.Value!)
             .SingleAsync(ct);
         if (!applied)
+        {
             return Errors.Billing.MemberVersionConflict;
+        }
+
         var removedActor = await db.BillingRemovedMemberActor(command.OperationKey)
             .AsNoTracking()
             .Select(persistedRow => (Guid?)persistedRow.Value)
             .SingleAsync(ct);
         if (removedActor is not { } actor)
+        {
             return Errors.Billing.DelegationUnavailable;
+        }
+
         await BillingChangeVersions.AccountAsync(db, command.AccountId, ct);
         await BillingChangeVersions.ActorAsync(db, actor, ct);
         return Answer(command, command.ExpectedVersion + 1, now);

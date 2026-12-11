@@ -12,8 +12,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed partial class TallyInventoryOpeningReadTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
+#pragma warning restore CA1506
 {
     private readonly ApiWebApplicationFactory _factory = new(fixture);
     private static readonly TimeZoneInfo ShopTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata");
@@ -434,9 +436,11 @@ public sealed partial class TallyInventoryOpeningReadTests(PostgreSqlTestFixture
         await db.SaveChangesAsync(ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task SeedShipmentAsync(
         ApplicationDbContext db, InventoryBatch batch, PurchaseReceiptValue receipt, DateOnly date,
         string number, decimal proposedCredit, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var shop = batch.ShopId;
         var actor = batch.CreatedBy;

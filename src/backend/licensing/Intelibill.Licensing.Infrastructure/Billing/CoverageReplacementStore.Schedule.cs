@@ -18,13 +18,24 @@ internal sealed partial class CoverageReplacementStore
         var hash = CheckoutOrdersV1.Digest("coverage-replacement/1", term, command);
         var previous = await LookupAsync(account, actor, command.OperationKey, ct);
         if (previous is not null)
+        {
             return previous.Hash == hash ? await Rows(account, now).SingleAsync(r => r.ReplacementId == previous.Id, ct)
                 : Errors.Billing.OperationPayloadMismatch;
+        }
+
         var source = await terms.SourceAsync(account, term, now, ct);
         if (source is null || ScheduledChangeValidator.ValidateSource(source, now, command.ObservedCapacity,
-                command.ObservedMemberAllowance, command.ObservedEffectiveAt) is not null) return Errors.Coverage.ReplacementChanged;
+                command.ObservedMemberAllowance, command.ObservedEffectiveAt) is not null)
+        {
+            return Errors.Coverage.ReplacementChanged;
+        }
+
         var outgoing = source.Shops.SingleOrDefault(s => s.ShopId == command.OutgoingShopId);
-        if (outgoing is null) return Errors.Coverage.ReplacementChanged;
+        if (outgoing is null)
+        {
+            return Errors.Coverage.ReplacementChanged;
+        }
+
         var id = Guid.NewGuid();
         var expires = ScheduledChangeValidator.RenewalWindowEnd(source);
         await RetireObsoleteAsync(account, term, command.IncomingShopId, now, ct);
@@ -60,10 +71,10 @@ internal sealed partial class CoverageReplacementStore
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         await db.Database.ExecuteSqlAsync(
                 $"""
-                        UPDATE public.coverage_replacements r SET state='Blocked',reason='SourceChanged'
-                        WHERE account_id={account} AND (incoming_shop_id={incoming} OR term_id={term}) AND state IN ('AwaitingConsent','Scheduled')
-                            AND public.replacement_stale(r.replacement_id,{now})
-                        """,
+                UPDATE public.coverage_replacements r SET state='Blocked',reason='SourceChanged'
+                WHERE account_id={account} AND (incoming_shop_id={incoming} OR term_id={term}) AND state IN ('AwaitingConsent','Scheduled')
+                    AND public.replacement_stale(r.replacement_id,{now})
+                """,
                 ct);
     }
 
@@ -130,7 +141,9 @@ internal sealed partial class CoverageReplacementStore
             PermitDeadline = (DateTimeOffset?)persistedRow76.PermitDeadline,
             CreatedAt = persistedRow76.CreatedAt,
             ExpiresAt = persistedRow76.ExpiresAt,
-            State = ((LicensingDbContext.ReplacementStaleValue(persistedRow76.ReplacementId, now) == true) ? "Blocked" : persistedRow76.State),
+            State = ((LicensingDbContext.ReplacementStaleValue(
+                persistedRow76.ReplacementId,
+                now) == true) ? "Blocked" : persistedRow76.State),
             Reason = persistedRow76.Reason,
             Activation = LicensingDbContext.ReplacementActivationValue(persistedRow76.ReplacementId, now)!
 

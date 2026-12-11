@@ -46,7 +46,10 @@ internal sealed class ManualPaymentEvidenceProtector(IOptionsSnapshot<ManualRece
         if (command.ReceivingAccountId != config.ReceivingAccountId || command.ConfigurationVersion != config.ConfigurationVersion ||
             !ValidText(command.Reason, 400) || Key(config) is not { } key ||
             !Matches(config.ReferencePattern, reference) || !Matches(config.EvidencePattern, command.Evidence.Trim()))
+        {
             return null;
+        }
+
         return Convert.ToHexStringLower(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(reference)));
     }
 
@@ -70,7 +73,11 @@ internal sealed class ManualPaymentEvidenceProtector(IOptionsSnapshot<ManualRece
         Protector(account, receipt.OrderId, receipt.Receipt.ReceiptId).Unprotect(receipt.ProtectedPayload);
 
     private IDataProtector Protector(Guid account, Guid order, Guid receipt) =>
-        protection.CreateProtector("InteliBill.Licensing.ManualPayment/1", account.ToString("D"), order.ToString("D"), receipt.ToString("D"));
+        protection.CreateProtector(
+            "InteliBill.Licensing.ManualPayment/1",
+            account.ToString("D"),
+            order.ToString("D"),
+            receipt.ToString("D"));
 
     private static string Canonical(ConfirmManualPayment command) => JsonSerializer.Serialize(command with
     {

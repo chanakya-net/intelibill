@@ -39,23 +39,35 @@ public sealed partial class BillingInvitationTests(LicensingPostgreSqlFixture da
             await LicensingPostgreSqlFixture.ExecuteAsync(
                 database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, leasedSlot),
                 "TRUNCATE public.rate_limit_buckets");
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             fixture = await BillingDelegationFixture.CreateAsync(database, leasedSlot);
+#pragma warning restore CA2000
             fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
             keys = Directory.CreateTempSubdirectory("intelibill-billing-invitation-keys-");
             var settings = fixture.LicensingSettings();
             settings["AdminBootstrap:DataProtectionKeyDirectory"] = keys.FullName;
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var licensing = BillingAccountsFixture.LicensingApi(fixture, settings: settings);
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
             var merchant = fixture.MerchantApi(handler: () => licensing.Server.CreateHandler(),
                 configure: services => services.AddSingleton<TimeProvider>(fixture.Clock));
+#pragma warning restore CA2000
             return new InvitationHost(fixture, licensing, merchant, keys, settings, leasedSlot, ownsSlot);
         }
         catch
         {
             if (fixture is not null)
+            {
                 await fixture.DisposeAsync();
+            }
+
             keys?.Delete(recursive: true);
             if (ownsSlot)
+            {
                 leasedSlot.Dispose();
+            }
+
             throw;
         }
     }
@@ -121,7 +133,9 @@ public sealed partial class BillingInvitationTests(LicensingPostgreSqlFixture da
             finally
             {
                 if (ownsSlot)
+                {
                     slot.Dispose();
+                }
             }
         }
     }

@@ -68,6 +68,17 @@ public sealed class ExportJobsIntegrationTests(PostgreSqlTestFixture fixture)
         using var staffList = await staffClient.GetAsync("/api/exports/jobs");
         Assert.Equal(HttpStatusCode.Forbidden, staffList.StatusCode);
 
+        await VerifyExportJobLifecycleAsync(notifications, factory, ownerClient, shopA, shopBClient, shopB);
+    }
+
+    private static async Task VerifyExportJobLifecycleAsync(
+        RecordingShopUpdatesNotifier notifications,
+        ApiWebApplicationFactory factory,
+        HttpClient ownerClient,
+        Guid shopA,
+        HttpClient shopBClient,
+        Guid shopB)
+    {
         // 3. Owner enqueues a valid job -> 202 Accepted + Location header.
         using var enqueueResponse = await ownerClient.PostAsJsonAsync(
             "/api/exports/jobs",
@@ -119,6 +130,13 @@ public sealed class ExportJobsIntegrationTests(PostgreSqlTestFixture fixture)
         foreignList.EnsureSuccessStatusCode();
         Assert.Equal(0, (await foreignList.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").GetArrayLength());
 
+        await RunClaimedExportAsync(factory, shopA, jobId);
+
+        await VerifyCompletedExportAsync(notifications, factory, ownerClient, shopA, shopB, jobId);
+    }
+
+    private static async Task RunClaimedExportAsync(ApiWebApplicationFactory factory, Guid shopA, Guid jobId)
+    {
         // 7. Claim & execute via ExportJobClaimer + IExportJobRunner in fresh scopes.
         await using (var claimScope = factory.Services.CreateAsyncScope())
         {
@@ -131,7 +149,16 @@ public sealed class ExportJobsIntegrationTests(PostgreSqlTestFixture fixture)
             var runner = runScope.ServiceProvider.GetRequiredService<IExportJobRunner>();
             await runner.RunClaimedJobAsync(shopA, jobId, CancellationToken.None);
         }
+    }
 
+    private static async Task VerifyCompletedExportAsync(
+        RecordingShopUpdatesNotifier notifications,
+        ApiWebApplicationFactory factory,
+        HttpClient ownerClient,
+        Guid shopA,
+        Guid shopB,
+        Guid jobId)
+    {
         Assert.Contains(
             notifications.Events,
             evt => evt.EventType == "ExportJobCompleted" && evt.ShopId == shopA && evt.ChangedIds.Contains(jobId));
@@ -199,8 +226,10 @@ public sealed class ExportJobsIntegrationTests(PostgreSqlTestFixture fixture)
         Assert.NotEqual(shopA, shopB);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ExportJobRunner_FailsWhenRequesterAuthorityWasRevokedBeforeExecution()
+#pragma warning restore CA1506
     {
         var notifications = new RecordingShopUpdatesNotifier();
         var stubProducer = new StubGstr1Producer();
@@ -259,8 +288,10 @@ public sealed class ExportJobsIntegrationTests(PostgreSqlTestFixture fixture)
         Assert.Equal(Errors.ExportJob.RequesterNoLongerAuthorised.Code, failed.ErrorCode);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task WorkerSessionScope_EnforcesRlsAcrossRepeatableReadSnapshotsUnderRestrictedRole()
+#pragma warning restore CA1506
     {
         await using var factory = new ApiWebApplicationFactory(
             fixture,

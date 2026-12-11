@@ -17,8 +17,11 @@ public static class AgreementBasis
     public static AgreementBasisV1 Project(SubscriptionTermStatusV1? status, NextChangeV1? next)
     {
         if (status is null)
+        {
             return new("PendingActivation", null, "Missing", null, BillingCalendar.Zone, null, null, null, null, "Computed", null,
                 next, null);
+        }
+
         var revision = new SubscriptionRevisionV1(status.Basis?.ToLowerInvariant() ?? "coverage-term", status.TermId,
             status.Cancellation?.ChangeId, status.Cancellation?.Version, []);
         return new(status.State, status.Basis, status.EvidenceState, status.TermId, status.TimeZone, status.StartsAt,
@@ -37,6 +40,7 @@ public static class AgreementBasis
         return [.. instants.Where(instant => instant > at).Distinct().Order()];
     }
 
+#pragma warning disable CA1062 // An explicit null guard on candidates and readAt would change exception behavior.
     /// <summary>
     /// The first candidate at which the agreement evaluates differently from now. Coverage can switch source at a
     /// candidate (a trial conversion's paid start, a courtesy-to-paid cutover), so any candidate the evaluation-time
@@ -49,12 +53,20 @@ public static class AgreementBasis
         foreach (var instant in candidates)
         {
             var later = SubscriptionStatusProjection.Choose(coverage, instant, commercial: false);
-            if (Key(later) == Key(now) && instant != coverage?.ConvertedPaidStartsAt) continue;
+            if (Key(later) == Key(now) && instant != coverage?.ConvertedPaidStartsAt)
+            {
+                continue;
+            }
+
             later = SubscriptionStatusProjection.Choose(await readAt(instant), instant, commercial: false);
-            if (Key(later) != Key(now)) return (instant, [Cause(now, later)], later);
+            if (Key(later) != Key(now))
+            {
+                return (instant, [Cause(now, later)], later);
+            }
         }
         return null;
     }
+#pragma warning restore CA1062
 
     private static (string?, string?, Guid?) Key(SubscriptionTermStatusV1? status) => (status?.State, status?.Basis, status?.TermId);
 

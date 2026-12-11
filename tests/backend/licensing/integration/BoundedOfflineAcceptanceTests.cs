@@ -58,8 +58,26 @@ public sealed partial class BoundedOfflineAcceptanceTests(LicensingPostgreSqlFix
         Assert.Equal((expectedEnd, "AuthorityFreshness"), (first.ValidUntil, first.Reason));
 
         await AssertReadsAndReplayKeepDeadlineAsync(fixture, ownerClient, owner.ShopId, initialSnapshot, expectedEnd);
-        await AssertLaterStockAndRevisionKeepDeadlineAsync(fixture, owner, ownerClient, device, leaseId, grantId, initialSnapshot, first.Id, expectedEnd);
-        var (permitsIssued, refusalCode) = await AssertExactHalfOpenBoundaryAsync(fixture, owner, staleOnly, staleClient, device, leaseId, grantId, staleSnapshot, expectedEnd);
+        await AssertLaterStockAndRevisionKeepDeadlineAsync(
+            fixture,
+            owner,
+            ownerClient,
+            device,
+            leaseId,
+            grantId,
+            initialSnapshot,
+            first.Id,
+            expectedEnd);
+        var (permitsIssued, refusalCode) = await AssertExactHalfOpenBoundaryAsync(
+            fixture,
+            owner,
+            staleOnly,
+            staleClient,
+            device,
+            leaseId,
+            grantId,
+            staleSnapshot,
+            expectedEnd);
         var deviceRef = await AssertProviderProjectionBoundaryAsync(fixture, account, owner.ShopId, expectedEnd, (int)permitsIssued);
 
         var evidence = new
@@ -87,16 +105,25 @@ public sealed partial class BoundedOfflineAcceptanceTests(LicensingPostgreSqlFix
         EntitlementDeliveryFixture fixture, HttpClient ownerClient, Guid shopId, EntitlementSnapshotV1 snapshot, DateTimeOffset expectedEnd)
     {
         for (var i = 0; i < 2; i++)
+        {
             Assert.Equal(expectedEnd, (await ReadAuthorityAsync(ownerClient, shopId)).GetProperty("validUntil").GetDateTimeOffset());
+        }
+
         var (replayHttp, replayAck) = await fixture.SendAsync(snapshot);
-        using (replayHttp) Assert.True(replayHttp.IsSuccessStatusCode, await replayHttp.Content.ReadAsStringAsync());
+        using (replayHttp)
+        {
+            Assert.True(replayHttp.IsSuccessStatusCode, await replayHttp.Content.ReadAsStringAsync());
+        }
+
         Assert.Equal("Applied", replayAck?.Outcome);
         Assert.Equal(expectedEnd, (await ReadAuthorityAsync(ownerClient, shopId)).GetProperty("validUntil").GetDateTimeOffset());
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task AssertLaterStockAndRevisionKeepDeadlineAsync(
         EntitlementDeliveryFixture fixture, AccessStatusFixture.Merchant owner, HttpClient ownerClient, string device,
         Guid leaseId, Guid grantId, EntitlementSnapshotV1 initialSnapshot, Guid firstPermitId, DateTimeOffset expectedEnd)
+#pragma warning restore IB1004
     {
         fixture.Hosts.Fixture.Clock.Now = fixture.Hosts.Fixture.Clock.Now.AddMinutes(1);
         await SeedGoodsStockAsync(owner, "Batch-2");
@@ -126,16 +153,25 @@ public sealed partial class BoundedOfflineAcceptanceTests(LicensingPostgreSqlFix
             },
         };
         var (freshHttp, freshAck) = await fixture.SendAsync(fresher);
-        using (freshHttp) Assert.True(freshHttp.IsSuccessStatusCode, await freshHttp.Content.ReadAsStringAsync());
+        using (freshHttp)
+        {
+            Assert.True(freshHttp.IsSuccessStatusCode, await freshHttp.Content.ReadAsStringAsync());
+        }
+
         Assert.Equal("Applied", freshAck?.Outcome);
         Assert.True((await ReadAuthorityAsync(ownerClient, owner.ShopId)).GetProperty("validUntil").GetDateTimeOffset() > expectedEnd);
         var afterRevision = await DevicePermitObservationTests.Run.CompleteSnapshotAsync(owner, device, leaseId, grantId);
         Assert.Equal((expectedEnd, "AuthorityFreshness"), (afterRevision.ValidUntil, afterRevision.Reason));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<(long PermitsIssued, string RefusalCode)> AssertExactHalfOpenBoundaryAsync(
-        EntitlementDeliveryFixture fixture, AccessStatusFixture.Merchant owner, AccessStatusFixture.Merchant staleOnly, HttpClient staleClient,
+        EntitlementDeliveryFixture fixture,
+        AccessStatusFixture.Merchant owner,
+        AccessStatusFixture.Merchant staleOnly,
+        HttpClient staleClient,
         string device, Guid leaseId, Guid grantId, EntitlementSnapshotV1 staleSnapshot, DateTimeOffset expectedEnd)
+#pragma warning restore IB1004
     {
         fixture.Hosts.Fixture.Clock.Now = expectedEnd.AddMicroseconds(-1);
         var lastAllowed = await DevicePermitObservationTests.Run.CompleteSnapshotAsync(owner, device, leaseId, grantId);
@@ -151,10 +187,16 @@ public sealed partial class BoundedOfflineAcceptanceTests(LicensingPostgreSqlFix
         Assert.Equal(obsBefore, await CountDeviceObservationsAsync(fixture, owner.ShopId));
 
         var (staleReplayHttp, staleReplayAck) = await fixture.SendAsync(staleSnapshot);
-        using (staleReplayHttp) Assert.True(staleReplayHttp.IsSuccessStatusCode, await staleReplayHttp.Content.ReadAsStringAsync());
+        using (staleReplayHttp)
+        {
+            Assert.True(staleReplayHttp.IsSuccessStatusCode, await staleReplayHttp.Content.ReadAsStringAsync());
+        }
+
         Assert.Equal("Applied", staleReplayAck?.Outcome);
         var staleLeasesBefore = await CountMerchantAsync(fixture, "invoice_leases", $"shop_id = '{staleOnly.ShopId:D}'");
-        using (var staleReserve = await staleClient.PostAsJsonAsync("/api/sales/invoice-leases/reserve", new { deviceId = device, blockSize = 25 }))
+        using (var staleReserve = await staleClient.PostAsJsonAsync(
+            "/api/sales/invoice-leases/reserve",
+            new { deviceId = device, blockSize = 25 }))
         {
             Assert.Equal(HttpStatusCode.ServiceUnavailable, staleReserve.StatusCode);
             Assert.Equal("Licence.VerificationUnavailable", await CatalogueAdminFixture.CodeAsync(staleReserve));
@@ -206,7 +248,9 @@ public sealed partial class BoundedOfflineAcceptanceTests(LicensingPostgreSqlFix
             await SignInShopSessionAsync(fixture, staleSetup));
     }
 
-    private static async Task<(Merchant Owner, Guid Account)> OpenAnnualPaidShopAsync(EntitlementDeliveryFixture fixture, DateTimeOffset verifiedAt)
+    private static async Task<(Merchant Owner, Guid Account)> OpenAnnualPaidShopAsync(
+        EntitlementDeliveryFixture fixture,
+        DateTimeOffset verifiedAt)
     {
         var owner = await CreateTradingShopAsync(fixture.Hosts);
         var account = await CreateAccountAsync(owner.Client);
@@ -257,6 +301,8 @@ internal sealed class BoundedOfflineAcceptanceBrowserFactAttribute : FactAttribu
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("BOUNDED_OFFLINE_ACCEPTANCE_RUN_BROWSER") != "1")
+        {
             Skip = "Set BOUNDED_OFFLINE_ACCEPTANCE_RUN_BROWSER=1 after building the shipping merchant application.";
+        }
     }
 }

@@ -40,7 +40,11 @@ public sealed partial class InvoiceCorrectionTests
         var confirmationBytesBefore = await s.Source.Payer.Client.GetByteArrayAsync(doc.ConfirmationContent);
 
         var manager = await AccessStatusFixture.SignInAsync(s.F.Hosts, ShopRole.Owner);
-        var memberId = await OwnershipTransferTests.InviteManagerAsync(s.Source.Payer.Client, s.Source.Account, manager.Client, manager.Email);
+        var memberId = await OwnershipTransferTests.InviteManagerAsync(
+            s.Source.Payer.Client,
+            s.Source.Account,
+            manager.Client,
+            manager.Email);
         var (financeSeed, transferManagerSeed) = await EnrollTransferOperatorsAsync(s);
 
         var pdf1 = InvoiceAttachmentTests.Pdf();
@@ -50,7 +54,10 @@ public sealed partial class InvoiceCorrectionTests
 
         using (var transferManager = await s.F.Checkout.Trial.Catalogue.SignInOperatorAsync(
             transferManagerSeed, "invoice-correction.transfer.manager@example.test"))
+        {
             await CoverageTransferApprovalTests.ApplyTransferAsync(s, transferManager);
+        }
+
         var moved = await s.F.Checkout.Delivery.MerchantScalarAsync(
             $"SELECT account_id FROM public.shop_license_states WHERE shop_id='{s.North.ShopId:D}'");
         Assert.Equal(s.Destination.Account, moved);
@@ -146,23 +153,36 @@ public sealed partial class InvoiceCorrectionTests
             using var badAdmin = await billing.SendAsync(HttpMethod.Get, $"{adminPath}/before/{invalid}");
             Assert.Equal(HttpStatusCode.BadRequest, badAdmin.StatusCode);
         }
-        Assert.Empty(await ReadCustomerPageAsync(emptyOrder.Payer.Client, $"{InvoiceDownloadTests.DocumentsPath(emptyOrder.Quote)}/before/2"));
+        Assert.Empty(
+            await ReadCustomerPageAsync(emptyOrder.Payer.Client, $"{InvoiceDownloadTests.DocumentsPath(emptyOrder.Quote)}/before/2"));
         var foreignList = $"{customerPath}/before/2".Replace(
             purchase.Account.ToString("D"), emptyOrder.Account.ToString("D"), StringComparison.Ordinal);
         using (var foreign = await emptyOrder.Payer.Client.GetAsync(foreignList))
+        {
             Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        }
     }
 
     private static async Task<(string FinanceSeed, string TransferManagerSeed)> EnrollTransferOperatorsAsync(Scenario s)
     {
         using var owner = await s.F.Checkout.Trial.Catalogue.SignInOwnerAsync();
-        var financeSeed = await InvoiceAttachmentTests.EnrollAsync(s.F.Checkout, owner, "invoice-correction.finance@example.test", "billing");
-        var managerSeed = await InvoiceAttachmentTests.EnrollAsync(s.F.Checkout, owner, "invoice-correction.transfer.manager@example.test", "licensing-manager");
+        var financeSeed = await InvoiceAttachmentTests.EnrollAsync(
+            s.F.Checkout,
+            owner,
+            "invoice-correction.finance@example.test",
+            "billing");
+        var managerSeed = await InvoiceAttachmentTests.EnrollAsync(
+            s.F.Checkout,
+            owner,
+            "invoice-correction.transfer.manager@example.test",
+            "licensing-manager");
         return (financeSeed, managerSeed);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<Guid> SupersedeAsFinanceAsync(Scenario s, string financeSeed, string adminPath,
         Guid predecessorId, byte[] pdf, string fileName, string issuer, string reference, string reason)
+#pragma warning restore IB1004
     {
         using var finance = await s.F.Checkout.Trial.Catalogue.SignInOperatorAsync(financeSeed, "invoice-correction.finance@example.test");
         var meta = SupersedeMetadata(pdf, fileName, issuer, reference, InvoiceAttachmentTests.IssueDate, reason);
@@ -196,7 +216,10 @@ public sealed partial class InvoiceCorrectionTests
         using (var removed = await s.Source.Payer.Client.PostAsJsonAsync(
             $"/api/billing/accounts/{s.Source.Account:D}/members/{memberId:D}/remove",
             new RemoveBillingManagerV1(Guid.NewGuid(), 1, "Removed after transfer check")))
+        {
             Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+        }
+
         foreach (var path in new[] { doc.List, $"{doc.List}/before/3", $"{doc.List}/{v3Id:D}/content" })
         {
             using var denied = await managerClient.GetAsync(path);

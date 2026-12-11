@@ -61,6 +61,11 @@ internal sealed class ReconciliationIssueConfiguration : IEntityTypeConfiguratio
         builder.Property(i => i.ResolutionReason)
             .HasMaxLength(500);
 
+        ConfigureIndexesAndRelationships(builder);
+    }
+
+    private static void ConfigureIndexesAndRelationships(EntityTypeBuilder<ReconciliationIssue> builder)
+    {
         builder.HasIndex(i => new { i.ShopId, i.IsResolved });
         builder.HasIndex(i => new { i.ShopId, i.Status, i.CreatedAt });
         builder.HasIndex(i => new { i.ShopId, i.LinkedOperationId })

@@ -91,7 +91,16 @@ public class ServicesControllerTests
             new Claim("active_shop_id", shopId.ToString()));
 
         var request = CreateAddRequest();
-        var dto = new ServiceDto(Guid.NewGuid(), "SRV-000001", request.Name, request.Description, request.Price, request.HsnCode, request.TaxRatePercent, request.TaxIncluded, request.IsActive);
+        var dto = new ServiceDto(
+            Guid.NewGuid(),
+            "SRV-000001",
+            request.Name,
+            request.Description,
+            request.Price,
+            request.HsnCode,
+            request.TaxRatePercent,
+            request.TaxIncluded,
+            request.IsActive);
 
         _bus.InvokeAsync<ErrorOr<ServiceDto>>(Arg.Any<object>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<ServiceDto>>(dto));
@@ -277,7 +286,9 @@ public class ServicesControllerTests
             ? new ClaimsIdentity()
             : new ClaimsIdentity(claims.Concat(new[]
             {
-                new Claim(ClaimTypes.NameIdentifier, claims.FirstOrDefault(x => x.Type == JwtRegisteredClaimNames.Sub)?.Value ?? Guid.NewGuid().ToString()),
+                new Claim(
+                    ClaimTypes.NameIdentifier,
+                    claims.FirstOrDefault(x => x.Type == JwtRegisteredClaimNames.Sub)?.Value ?? Guid.NewGuid().ToString()),
                 new Claim("sid", Guid.NewGuid().ToString()),
                 new Claim("security_version", "1"),
                 new Claim("scope_version", "1"),

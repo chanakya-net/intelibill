@@ -55,6 +55,7 @@ public sealed class GetGstOutwardLedgerGapsQueryHandler(
     IShopRepository shopRepository,
     IGstOutwardLedgerReader ledgerReader)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<GstOutwardLedgerGapsDto>> HandleAsync(
         GetGstOutwardLedgerGapsQuery query,
@@ -93,4 +94,5 @@ public sealed class GetGstOutwardLedgerGapsQueryHandler(
 
         return new GstOutwardLedgerGapsDto(undocumented, gaps.UnprojectedSales);
     }
+#pragma warning restore CA1062
 }

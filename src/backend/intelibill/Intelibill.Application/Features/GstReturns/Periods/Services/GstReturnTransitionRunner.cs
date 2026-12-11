@@ -57,15 +57,14 @@ public sealed class GstReturnTransitionRunner(
         IGstReturnFiguresSource FiguresSource);
 
     public async Task<ErrorOr<GstReturnPeriodDetailDto>> PrepareAsync(
-        Guid shopId,
-        Guid actorUserId,
-        GstReturnType returnType,
-        DateOnly periodStart,
+        ReturnTarget returnTarget,
         string expectedHash,
         string operationKey,
         SessionClaims? session,
         CancellationToken cancellationToken)
     {
+        var (shopId, actorUserId, returnType, periodStart) = returnTarget;
+
         if (await AuthorizeOwnerAsync(shopId, actorUserId, session, cancellationToken) is { } denial)
         {
             return denial;
@@ -97,17 +96,16 @@ public sealed class GstReturnTransitionRunner(
     }
 
     public async Task<ErrorOr<GstReturnPeriodDetailDto>> FileAsync(
-        Guid shopId,
-        Guid actorUserId,
-        GstReturnType returnType,
-        DateOnly periodStart,
+        ReturnTarget returnTarget,
         string expectedHash,
-        string arn,
-        DateOnly filedOn,
+        (string Arn, DateOnly FiledOn) filing,
         string operationKey,
         SessionClaims? session,
         CancellationToken cancellationToken)
     {
+        var (shopId, actorUserId, returnType, periodStart) = returnTarget;
+        var (arn, filedOn) = filing;
+
         if (await AuthorizeOwnerAsync(shopId, actorUserId, session, cancellationToken) is { } denial)
         {
             return denial;
@@ -137,7 +135,7 @@ public sealed class GstReturnTransitionRunner(
             actorUserId,
             shopId,
             requestHash,
-            ct => ExecuteFileAsync(target.Value, actorUserId, normalizedHash, normalizedArn, filedOn, session, ct),
+            ct => ExecuteFileAsync(target.Value, actorUserId, new FilingEvidence(normalizedHash, normalizedArn, filedOn), session, ct),
             cancellationToken);
     }
 
@@ -193,15 +191,20 @@ public sealed class GstReturnTransitionRunner(
         return await LoadDetailAsync(period, ct);
     }
 
+    private readonly record struct FilingEvidence(
+        string ExpectedHash,
+        string Arn,
+        DateOnly FiledOn);
+
     private async Task<ErrorOr<GstReturnPeriodDetailDto>> ExecuteFileAsync(
         ResolvedTarget target,
         Guid actorUserId,
-        string expectedHash,
-        string arn,
-        DateOnly filedOn,
+        FilingEvidence filingEvidence,
         SessionClaims? session,
         CancellationToken ct)
     {
+        var (expectedHash, arn, filedOn) = filingEvidence;
+
         // Lock order: 1) covered posting months ascending (FOR UPDATE) -> 2) GST return period row (FOR UPDATE).
         // Locking posting months FOR UPDATE first waits for every in-flight posting in those months to commit
         // (they hold FOR SHARE) and ensures later postings see the closed/filed state without deadlock.
@@ -254,8 +257,7 @@ public sealed class GstReturnTransitionRunner(
                 target.Key,
                 period.Arn!,
                 actorUserId,
-                now,
-                today,
+                (now, today),
                 ct);
             if (closeResult.IsError)
             {
@@ -274,10 +276,11 @@ public sealed class GstReturnTransitionRunner(
         GstReturnPeriodKey key,
         string arn,
         Guid actorUserId,
-        DateTimeOffset now,
-        DateOnly today,
+        (DateTimeOffset Now, DateOnly Today) posting,
         CancellationToken ct)
     {
+        var (now, today) = posting;
+
         var label = FormatReturnTypeLabel(key.ReturnType);
         var periodCode = key.PeriodStart.ToString("yyyy-MM", CultureInfo.InvariantCulture);
         var reason = $"GST return {label} {periodCode} filed, ARN {arn}";
@@ -397,3 +400,9 @@ public sealed class GstReturnTransitionRunner(
             _ => type.ToString(),
         };
 }
+
+public readonly record struct ReturnTarget(
+    Guid ShopId,
+    Guid ActorUserId,
+    GstReturnType ReturnType,
+    DateOnly PeriodStart);

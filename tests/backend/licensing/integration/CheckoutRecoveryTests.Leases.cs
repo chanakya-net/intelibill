@@ -173,7 +173,9 @@ public sealed partial class CheckoutRecoveryTests
         return outcome.Value;
     }
 
-    private static async Task AssertLeaseOutcomeAsync(SimulatorPurchaseFixture fixture, Intelibill.Shared.Contracts.V1.CheckoutQuoteV1 quote,
+    private static async Task AssertLeaseOutcomeAsync(
+        SimulatorPurchaseFixture fixture,
+        Intelibill.Shared.Contracts.V1.CheckoutQuoteV1 quote,
         Guid key, Guid attempt, string? reference, DateTimeOffset recoveredAt)
     {
         var where = $"attempt_id = '{attempt:D}'";
@@ -184,19 +186,36 @@ public sealed partial class CheckoutRecoveryTests
         Assert.Equal(reference, await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.Hosts.LicensingOwner,
             $"SELECT provider_order_reference FROM public.payment_attempt_sessions WHERE {where}"));
         Assert.Equal(1L, await fixture.CountAsync("verified_payments",
-            $"{where} AND provider_account_id = 'local-simulator' AND environment = 'Development' AND configuration_version = 'development-simulator/1'"));
+            $"{where} AND provider_account_id = 'local-simulator' AND environment = 'Development' AND " +
+            $"configuration_version = 'development-simulator/1'"));
         Assert.Equal(1L, await fixture.CountAsync("payment_fulfilment_deliveries", $"order_id = '{quote.OrderId:D}'"));
 
         var dir = Environment.GetEnvironmentVariable("CHECKOUT_RECOVERY_EVIDENCE_DIR");
         if (!string.IsNullOrEmpty(dir))
+        {
             await File.WriteAllTextAsync(Path.Combine(dir, "worker-restart-and-races.json"), JsonSerializer.Serialize(new
             {
-                key, attempt, reference, recoveredAt, provider = "development-simulator", account = "local-simulator",
-                environment = "Development", configuration = "development-simulator/1",
-                claims = 2, leaseSeconds = 30, staleClaimApplied = false, providerSessions = 1, verifiedPayments = 1,
-                fulfilments = 1, termFacts = 1, shopLinks = 1, entitlementPublications = 1,
+                key,
+                attempt,
+                reference,
+                recoveredAt,
+                provider = "development-simulator",
+                account = "local-simulator",
+                environment = "Development",
+                configuration = "development-simulator/1",
+                claims = 2,
+                leaseSeconds = 30,
+                staleClaimApplied = false,
+                providerSessions = 1,
+                verifiedPayments = 1,
+                fulfilments = 1,
+                termFacts = 1,
+                shopLinks = 1,
+                entitlementPublications = 1,
                 independentRuntimeTransactionCommittedDuringIo = true,
-                freshLicensingHost = true, samePostgreSqlDatabase = true,
+                freshLicensingHost = true,
+                samePostgreSqlDatabase = true,
             }));
+        }
     }
 }

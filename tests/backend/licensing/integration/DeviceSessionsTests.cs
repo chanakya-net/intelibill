@@ -166,11 +166,15 @@ public sealed partial class DeviceSessionsTests(LicensingPostgreSqlFixture datab
         var clock = new OwnerBootstrapTests.TestClock();
         var settings = MfaEnrollmentTests.SignInMfaSettings();
         settings["AdminSessions:SigningKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
-        settings["AdminFixtures:SessionDigest"] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData("device-sessions-fixture-only"u8));
+        settings[
+            "AdminFixtures:SessionDigest"] = Convert.ToHexString(
+                System.Security.Cryptography.SHA256.HashData("device-sessions-fixture-only"u8));
         settings["AdminFixtures:AdminId"] = Guid.NewGuid().ToString();
         var mailer = new AuditHistoryTests.FixtureMailer();
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         var api = new LicensingApiFactory(runtime, clock: clock, settings: settings,
             configure: services => services.AddSingleton<IAdminInvitationMailer>(mailer));
+#pragma warning restore CA2000
         var (enrollment, password, seed) = await MfaEnrollmentTests.EnrollSignInOwnerAsync(api, clock);
         enrollment.Dispose();
         return new(runtime, clock, settings, api, mailer, password, seed);

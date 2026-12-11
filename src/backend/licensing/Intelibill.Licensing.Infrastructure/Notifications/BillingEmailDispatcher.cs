@@ -19,10 +19,15 @@ internal sealed class BillingEmailDispatcher(
     public async Task<bool> DeliverOneAsync(CancellationToken ct)
     {
         if (!transport.Enabled)
+        {
             return false;
+        }
+
         var claim = await store.ClaimAsync(ct);
         if (claim.Lease is not { } lease)
+        {
             return claim.Found;
+        }
 
         using var client = new SmtpClient { Timeout = 15_000 };
         if (!await transport.ConnectAsync(client, ct))
@@ -32,9 +37,14 @@ internal sealed class BillingEmailDispatcher(
         }
         var job = await authorization.ReadAsync(lease, ct);
         if (job is null)
+        {
             await DeliverProofAsync(client, lease, ct);
+        }
         else
+        {
             await DeliverReminderAsync(client, lease, job, ct);
+        }
+
         return true;
     }
 
@@ -42,9 +52,13 @@ internal sealed class BillingEmailDispatcher(
     {
         using var message = await proofs.PrepareAndMarkAsync(lease, ct);
         if (message is null)
+        {
             await store.FinishAsync(lease, "Leased", "Suppressed", ct);
+        }
         else
+        {
             await RecordSubmissionAsync(client, lease, message, ct);
+        }
     }
 
     private async Task DeliverReminderAsync(SmtpClient client, EmailLease lease, ReminderEmail job, CancellationToken ct)
@@ -60,7 +74,9 @@ internal sealed class BillingEmailDispatcher(
 
         var result = await SubmitCurrentReminderAsync(client, lease, job, email, ct);
         if (result.HasValue)
+        {
             await store.FinishAsync(lease, result.Value.From, result.Value.To, ct, result.Value.Reason);
+        }
     }
 
     private async Task<(string From, string To, string? Reason)?> SubmitCurrentReminderAsync(
@@ -72,7 +88,9 @@ internal sealed class BillingEmailDispatcher(
     {
         await using var fence = await BillingAccountLock.TryPinSharedAsync(db, lease.AccountId, ct);
         if (fence is null)
+        {
             return ("Leased", "RetryPending", null);
+        }
 
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
         budget.CancelAfter(TimeSpan.FromSeconds(15));
@@ -90,9 +108,15 @@ internal sealed class BillingEmailDispatcher(
         }
         using var message = decision.Message;
         if (message is null)
+        {
             return decision.State is "Failed" or "RetryPending" ? ("Leased", decision.State, null) : null;
+        }
+
         if (!authorization.ReadyToSubmit(decision, observed, job.DueAt))
+        {
             return ("Sending", "RetryPending", "BeforeSubmission");
+        }
+
         return ("Sending", await BillingEmailTransport.SubmitAsync(client, message, ct), null);
     }
 

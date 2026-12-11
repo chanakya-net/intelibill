@@ -8,7 +8,9 @@ public static class MembershipLicenceActions
     {
         // A role edit still needs operating access when bundled with a status change.
         if (roleChanged)
+        {
             return LicenceAction.OperationalCapacity;
+        }
 
         return (currentStatus, requestedStatus) switch
         {

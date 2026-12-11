@@ -87,12 +87,18 @@ internal sealed partial class CoverageReplacementExceptionStore
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var heads = await db.Database.SqlQuery<HeadRevisions>(
                 $"""
-                                    SELECT coalesce((SELECT revision FROM public.entitlement_account_heads WHERE account_id = {account}), 0) AS account_rev,
-                                        coalesce((SELECT revision FROM public.entitlement_shop_heads WHERE account_id = {account} AND shop_id = {row.OutgoingShopId}), 0) AS out_rev,
-                                        coalesce((SELECT revision FROM public.entitlement_shop_heads WHERE account_id = {account} AND shop_id = {row.IncomingShopId}), 0) AS in_rev
-                                    """)
+                SELECT coalesce((SELECT revision FROM public.entitlement_account_heads WHERE account_id = {account}), 0) AS account_rev,
+                    coalesce((SELECT revision FROM public.entitlement_shop_heads
+                        WHERE account_id = {account} AND shop_id = {row.OutgoingShopId}), 0) AS out_rev,
+                    coalesce((SELECT revision FROM public.entitlement_shop_heads
+                        WHERE account_id = {account} AND shop_id = {row.IncomingShopId}), 0) AS in_rev
+                """)
             .SingleAsync(ct);
-        var obs = (await ReadObservedPermitsAsync(account, [row.OutgoingShopId], now, ct)).GetValueOrDefault((row.OutgoingShopId, row.OutgoingAffiliationId));
+        var obs = (await ReadObservedPermitsAsync(
+            account,
+            [row.OutgoingShopId],
+            now,
+            ct)).GetValueOrDefault((row.OutgoingShopId, row.OutgoingAffiliationId));
         var incomingSuspended = await db.SelectScalar(
                 () => ((
             from r in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.ActiveOperationalRestrictionsView>()

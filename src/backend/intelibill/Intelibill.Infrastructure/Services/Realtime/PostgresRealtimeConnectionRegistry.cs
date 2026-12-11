@@ -24,31 +24,20 @@ internal sealed class PostgresRealtimeConnectionRegistry(ApplicationDbContext db
         if (existing is null)
         {
             db.RealtimeConnectionLeases.Add(RealtimeConnectionLease.Open(
-                connection.ConnectionId,
-                connection.InstanceId,
-                connection.HubName,
-                connection.UserId,
-                connection.SessionId,
-                connection.ShopId,
-                connection.ShopRole,
-                connection.SecurityVersion,
-                connection.ScopeVersion,
-                now,
-                connection.ExpiresAt));
+                (connection.ConnectionId, connection.InstanceId, connection.HubName),
+                (connection.UserId, connection.SessionId),
+                (connection.ShopId, connection.ShopRole),
+                (connection.SecurityVersion, connection.ScopeVersion),
+                (now, connection.ExpiresAt)));
         }
         else
         {
             existing.Rebind(
-                connection.InstanceId,
-                connection.HubName,
-                connection.UserId,
-                connection.SessionId,
-                connection.ShopId,
-                connection.ShopRole,
-                connection.SecurityVersion,
-                connection.ScopeVersion,
-                now,
-                connection.ExpiresAt);
+                (connection.InstanceId, connection.HubName),
+                (connection.UserId, connection.SessionId),
+                (connection.ShopId, connection.ShopRole),
+                (connection.SecurityVersion, connection.ScopeVersion),
+                (now, connection.ExpiresAt));
         }
 
         await db.SaveChangesAsync(cancellationToken);

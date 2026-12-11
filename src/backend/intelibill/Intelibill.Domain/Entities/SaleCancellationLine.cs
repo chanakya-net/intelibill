@@ -28,11 +28,20 @@ public sealed class SaleCancellationLine : BaseEntity, IQuarantineSource
     public void FreezeDisposition(BatchDispositionChange? root)
     {
         if (QuarantineChangeId.HasValue || QuarantinedQuantity != 0 || DispositionReasonCode is not null)
+        {
             throw new InvalidOperationException("The original disposition is already recorded.");
+        }
+
         if (root is null)
+        {
             return;
+        }
+
         if (!root.IsRootOf(this, Quantity) || root.InventoryBatchId != InventoryBatchId)
+        {
             throw new InvalidOperationException("Held goods must name their own exact quarantine root.");
+        }
+
         QuarantineChangeId = root.Id;
         QuarantinedQuantity = root.Quantity;
         DispositionReasonCode = root.ReasonCode;
@@ -45,14 +54,27 @@ public sealed class SaleCancellationLine : BaseEntity, IQuarantineSource
             input.ItemId == Guid.Empty || input.InventoryBatchId == Guid.Empty || input.StockTransactionId == Guid.Empty ||
             input.Quantity <= 0 || input.OriginalCostPrice < 0 || input.RevenueAmount < 0 || input.RecordedCostAmount < 0 ||
             string.IsNullOrWhiteSpace(input.Description) || string.IsNullOrWhiteSpace(input.Uqc))
-            return Error.Validation("SaleCancellation.LineInvalid", "Cancellation lines require original stock links, positive quantity and nonnegative amounts.");
+        {
+            return Error.Validation(
+                "SaleCancellation.LineInvalid",
+                "Cancellation lines require original stock links, positive quantity and nonnegative amounts.");
+        }
 
         return new SaleCancellationLine
         {
-            ShopId = input.ShopId, SaleCancellationId = cancellationId, SaleId = input.SaleId, SaleItemId = input.SaleItemId,
-            ItemId = input.ItemId, InventoryBatchId = input.InventoryBatchId, StockTransactionId = input.StockTransactionId,
-            Quantity = input.Quantity, Description = input.Description, Uqc = input.Uqc, OriginalCostPrice = input.OriginalCostPrice,
-            RevenueAmount = input.RevenueAmount, RecordedCostAmount = input.RecordedCostAmount,
+            ShopId = input.ShopId,
+            SaleCancellationId = cancellationId,
+            SaleId = input.SaleId,
+            SaleItemId = input.SaleItemId,
+            ItemId = input.ItemId,
+            InventoryBatchId = input.InventoryBatchId,
+            StockTransactionId = input.StockTransactionId,
+            Quantity = input.Quantity,
+            Description = input.Description,
+            Uqc = input.Uqc,
+            OriginalCostPrice = input.OriginalCostPrice,
+            RevenueAmount = input.RevenueAmount,
+            RecordedCostAmount = input.RecordedCostAmount,
         };
     }
 }

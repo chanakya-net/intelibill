@@ -19,7 +19,18 @@ public sealed partial class ShopSetupTests
         var email = $"setup-member-{Guid.NewGuid():N}@test.com";
         using var seed = new HttpRequestMessage
         {
-            Content = JsonContent.Create(new { email, password, firstName = "Setup", lastName = "Member", phoneNumber = (string?)null, role, shopIds = new[] { shop } })
+            Content = JsonContent.Create(
+                new
+                {
+                    email,
+                    password,
+                    firstName = "Setup",
+                    lastName = "Member",
+                    phoneNumber = (string?)null,
+                    role,
+                    shopIds = new[] {
+                    shop }
+                })
         };
         var account = await ReadAsync(await member.SeedVerifiedStaffAsync(seed));
         var user = account.GetProperty("userId").GetGuid();
@@ -38,11 +49,14 @@ public sealed partial class ShopSetupTests
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
         using var tax = await member.PutAsJsonAsync($"/api/shops/{shop}/tax-profile", new
         {
-            taxRegime = "Unregistered", stateCode = "29", invoiceSeriesCode = "B"
+            taxRegime = "Unregistered",
+            stateCode = "29",
+            invoiceSeriesCode = "B"
         });
         Assert.Equal(HttpStatusCode.Forbidden, tax.StatusCode);
 
-        _ = await ReadAsync(await owner.PatchAsJsonAsync($"/api/shops/{shop}/members/{user}", new { role, status = "Suspended", expectedVersion = 0 }));
+        _ = await ReadAsync(
+            await owner.PatchAsJsonAsync($"/api/shops/{shop}/members/{user}", new { role, status = "Suspended", expectedVersion = 0 }));
         using var revoked = await member.GetAsync($"/api/shops/{shop}/setup");
         Assert.Contains(revoked.StatusCode, new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden });
     }
@@ -77,7 +91,9 @@ public sealed partial class ShopSetupTests
         _ = await scope.ExecuteScalarAsync();
         Assert.Equal(1L, await count.ExecuteScalarAsync());
 
-        await using var update = new NpgsqlCommand("UPDATE shop_setup_preferences SET show_on_startup = false WHERE shop_id = @shop", connection);
+        await using var update = new NpgsqlCommand(
+            "UPDATE shop_setup_preferences SET show_on_startup = false WHERE shop_id = @shop",
+            connection);
         update.Parameters.AddWithValue("shop", other);
         Assert.Equal(0, await update.ExecuteNonQueryAsync());
     }

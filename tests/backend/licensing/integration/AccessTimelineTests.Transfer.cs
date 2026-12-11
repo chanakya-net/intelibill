@@ -79,7 +79,10 @@ public sealed partial class AccessTimelineTests
     }
 
     /// <summary>Support reads the access decision; only Billing receives its approval and refund references.</summary>
-    private static async Task AssertRefundReferencesAsync(CoverageTransferConsentTests.Scenario s, Dictionary<string, string> seeds, Guid request)
+    private static async Task AssertRefundReferencesAsync(
+        CoverageTransferConsentTests.Scenario s,
+        Dictionary<string, string> seeds,
+        Guid request)
     {
         var catalogue = s.F.Checkout.Trial.Catalogue;
         using var support = await catalogue.SignInOperatorAsync(seeds[MoveSupport], MoveSupport);
@@ -131,7 +134,10 @@ public sealed partial class AccessTimelineTests
         await ShopAccountClosureTests.ConsentAsync(payer, proposal.GetProperty("id").GetGuid());
         await ShopAccountClosureTests.ConsentAsync(second, proposal.GetProperty("id").GetGuid());
         using (var confirmed = await ShopAccountClosureTests.ConfirmAccountAsync(payer, account, proposal))
+        {
             Assert.True(confirmed.IsSuccessStatusCode, await confirmed.Content.ReadAsStringAsync());
+        }
+
         var closure = (Guid)(await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.Hosts.LicensingOwner,
             $"SELECT id FROM operational_closures WHERE account_id = '{account:D}' AND shop_id IS NULL"))!;
         var closedAt = (DateTime)(await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.Hosts.LicensingOwner,
@@ -148,7 +154,10 @@ public sealed partial class AccessTimelineTests
         var after = await ReadAsync(await support.SendAsync(HttpMethod.Get,
             OverviewPath(account, query: After(first.GetProperty("nextCursor").GetString()!, 1))));
         foreach (var view in new[] { first, after })
+        {
             Assert.Equal(closedAt, view.GetProperty("account").GetProperty("closedAt").GetDateTimeOffset().UtcDateTime);
+        }
+
         var history = await ItemsAsync(support, TimelinePath(account, second.ShopId));
         Assert.Single(history, row => Kind(row) == "AccountClosed" && Id(row) == closure);
         Assert.Single(history, row => Kind(row) == "ShopReopened");
@@ -159,7 +168,10 @@ public sealed partial class AccessTimelineTests
         using var manager = await ReviewedShopReopeningTests.SignInAsync(fixture);
         var route = $"/api/admin/accounts/{account:D}/closures/{closure:D}/shops/{owner.ShopId:D}/reopening";
         var impact = await ReviewedShopReopeningTests.PreviewAsync(manager, route);
-        using var saved = await ComplimentaryGrantFixture.PostAsync(manager, route, await ReviewedShopReopeningTests.CommandAsync(impact, owner));
+        using var saved = await ComplimentaryGrantFixture.PostAsync(
+            manager,
+            route,
+            await ReviewedShopReopeningTests.CommandAsync(impact, owner));
         Assert.True(saved.StatusCode == HttpStatusCode.Created, await saved.Content.ReadAsStringAsync());
     }
 }

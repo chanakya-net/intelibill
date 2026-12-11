@@ -47,10 +47,18 @@ public sealed partial class ShopSetupGateLicensingTests(PostgreSqlTestFixture fi
 
     private static async Task<Guid> CreateShopAsync(HttpClient client, bool register = true, string? legacyGstin = null)
     {
-        if (register) await RegisterAsync(client);
+        if (register)
+        {
+            await RegisterAsync(client);
+        }
+
         using var created = await client.PostAsJsonAsync("/api/shops", new
         {
-            name = "ShopSetupGate merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name = "ShopSetupGate merchant",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             gstNumber = legacyGstin,
             taxProfile = legacyGstin is null
                 ? new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" }
@@ -63,8 +71,13 @@ public sealed partial class ShopSetupGateLicensingTests(PostgreSqlTestFixture fi
 
     private static async Task RegisterAsync(HttpClient client, string? email = null)
     {
-        using var enroll = await client.EnrollAsync(new { email = email ?? $"shop-setup-gate-{Guid.NewGuid():N}@fixture.test",
-            password = "Pass123!Aa", firstName = "Test", lastName = "Owner" });
+        using var enroll = await client.EnrollAsync(new
+        {
+            email = email ?? $"shop-setup-gate-{Guid.NewGuid():N}@fixture.test",
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "Owner"
+        });
         client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString());
     }
 
@@ -75,6 +88,7 @@ public sealed partial class ShopSetupGateLicensingTests(PostgreSqlTestFixture fi
         var binding = new Binding(shop, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -83,6 +97,8 @@ public sealed partial class ShopSetupGateLicensingTests(PostgreSqlTestFixture fi
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {binding.Term}, {"ShopSetupGate merchant"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
+        }
+
         return binding;
     }
 
@@ -95,9 +111,11 @@ public sealed partial class ShopSetupGateLicensingTests(PostgreSqlTestFixture fi
             """, Ct));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task ApplyAsync(Binding binding, DateTimeOffset end, long revision = 1,
         string restriction = "Unrestricted", string state = "Active", DateTimeOffset? verified = null,
         ApplicationDbContext? connection = null, string basis = "Paid", long? releasedRevision = null, string? shopSuspension = null)
+#pragma warning restore IB1004
     {
         await using var owned = connection is null ? Open(RestrictedRuntimeRole.ConnectionStringFor(Migrator)) : null;
         var db = connection ?? owned!;
@@ -146,19 +164,30 @@ public sealed partial class ShopSetupGateLicensingTests(PostgreSqlTestFixture fi
         {
             Caller = caller;
             return Task.FromResult<ErrorOr<MerchantCreatedBillingAccount>>(
-                new MerchantCreatedBillingAccount(new BillingAccountV1(Guid.NewGuid(), request.Name, "Owner", DateTimeOffset.UtcNow), true));
+                new MerchantCreatedBillingAccount(
+                    new BillingAccountV1(Guid.NewGuid(), request.Name, "Owner", DateTimeOffset.UtcNow),
+                    true));
         }
 
         public Task<ErrorOr<BillingAccountAccessV1>> GetAsync(MerchantBillingAccessRequest access, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task<ErrorOr<BillingAccountListV1>> ListAccountsAsync(MerchantBillingCaller caller, Guid? after, CancellationToken cancellationToken) =>
+        public Task<ErrorOr<BillingAccountListV1>> ListAccountsAsync(
+            MerchantBillingCaller caller,
+            Guid? after,
+            CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task<ErrorOr<PublishedCatalogueV1>> ListPlansAsync(MerchantBillingCaller caller, Guid? after, CancellationToken cancellationToken) =>
+        public Task<ErrorOr<PublishedCatalogueV1>> ListPlansAsync(
+            MerchantBillingCaller caller,
+            Guid? after,
+            CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task<ErrorOr<PublishedPlanVersionV1>> ReadPlanVersionAsync(MerchantBillingCaller caller, Guid versionId, CancellationToken cancellationToken) =>
+        public Task<ErrorOr<PublishedPlanVersionV1>> ReadPlanVersionAsync(
+            MerchantBillingCaller caller,
+            Guid versionId,
+            CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }
 

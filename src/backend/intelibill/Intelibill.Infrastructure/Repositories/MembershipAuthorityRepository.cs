@@ -108,7 +108,8 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
 
     private async Task<RowLockOutcome> WithinBudgetAsync(IQueryable<Guid> lockQuery, CancellationToken ct)
     {
-        var transaction = db.Database.CurrentTransaction ?? throw new InvalidOperationException("Authority row locks require an open transaction.");
+        var transaction = db.Database.CurrentTransaction ?? throw new InvalidOperationException(
+            "Authority row locks require an open transaction.");
         var previous = await db.ReadLockTimeoutAsync(ct);
         await transaction.CreateSavepointAsync(LockSavepoint, ct);
         try
@@ -153,7 +154,9 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
         CancellationToken ct)
     {
         if (batchSize <= 0)
+        {
             return 0;
+        }
 
         var candidates = await db.Users
             .Where(u => u.PendingInvitationEmail != null
@@ -183,7 +186,9 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
             .ToListAsync(ct);
 
         if (candidates.Count == 0)
+        {
             return 0;
+        }
 
         // Same authority lock order as activation and resend: account rows in ascending id order.
         await LockUsersAsync(candidates, ct);
@@ -223,6 +228,7 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
             .OrderByDescending(x => x.CreatedAt)
             .ToListAsync(ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task RevokePendingInvitationsAsync(
         Guid shopId,
         string? email,
@@ -231,6 +237,7 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
         Guid? actorUserId = null,
         ShopRole? actorRole = null,
         string reason = "Revoked")
+#pragma warning restore IB1004
     {
         var normalized = email?.Trim().ToLowerInvariant();
 

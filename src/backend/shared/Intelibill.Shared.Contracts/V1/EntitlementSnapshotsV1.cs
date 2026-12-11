@@ -23,6 +23,7 @@ public static class EntitlementSnapshotsV1
         MaxDepth = 8,
     };
 
+#pragma warning disable CA1062 // An explicit null guard on account would change exception behavior.
     public static string? ReadRestrictionError(AccountRestrictionSnapshotV1 account) =>
         account.Revision <= 0 || !IsInstant(account.UpstreamVerifiedAt) ||
         account.Restriction is not ("Unrestricted" or "Trading" or "Security") ||
@@ -32,15 +33,18 @@ public static class EntitlementSnapshotsV1
             account.Restriction != "Unrestricted")) ||
         (account.PreviousReleaseRevision is { } previous && (previous <= 0 || previous >= account.Revision ||
             account.Restriction == "Unrestricted")) ? "InvalidAccountScope" : null;
+#pragma warning restore CA1062
 
     public static bool IsInstant(DateTimeOffset value) =>
         value.Offset == TimeSpan.Zero && value.Year is >= 2000 and <= 9998 && value.UtcTicks % 10 == 0;
 
+#pragma warning disable CA1062 // An explicit null guard on clock would change exception behavior.
     public static DateTimeOffset Instant(TimeProvider clock)
     {
         var ticks = clock.GetUtcNow().UtcTicks;
         return new DateTimeOffset(ticks - ticks % 10, TimeSpan.Zero);
     }
+#pragma warning restore CA1062
 
     public static bool IsDigest(string? value) =>
         value is { Length: 64 } && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
@@ -76,24 +80,34 @@ public sealed record ShopEntitlementSnapshotV1(
     public bool IsValid()
     {
         if (Revision <= 0 || !EntitlementSnapshotsV1.IsInstant(UpstreamVerifiedAt) ||
-            (State != ShopClosuresV1.Closed && !SubscriptionStatusV1.States.Contains(State)) || Basis is not null && !SubscriptionStatusV1.Bases.Contains(Basis) ||
+            (State != ShopClosuresV1.Closed
+                && !SubscriptionStatusV1.States.Contains(State)) || Basis is not null && !SubscriptionStatusV1.Bases.Contains(Basis) ||
             StartsAt is { } start && !EntitlementSnapshotsV1.IsInstant(start) ||
             AccessEndsAt is { } end && !EntitlementSnapshotsV1.IsInstant(end) ||
             NextBoundary is { } next && (!EntitlementSnapshotsV1.IsInstant(next) || next <= UpstreamVerifiedAt) ||
-            ReleasedRevision is { } release && (release <= 0 || release >= Revision) ||
-            ReopenedRevision is { } reopening && (reopening <= 0 || reopening >= Revision) ||
-            ClosureRevision is { } closure && (closure <= 1 || closure > Revision || closure <= ReopenedRevision) ||
-            TermId == Guid.Empty || SlotAssignmentId == Guid.Empty || ReplacementId == Guid.Empty || ReleasedReplacementId == Guid.Empty ||
-            ReplacementExceptionId == Guid.Empty ||
-            (ReplacementExceptionId is null) != (ReplacementExceptionLeg is null) ||
-            (ReplacementExceptionId is null) != (ReplacementExceptionGeneration is null) ||
-            (ReplacementExceptionLeg is not null && !CoverageReplacementExceptionsV1.IsSnapshotLeg(ReplacementExceptionLeg)) ||
-            ReplacementExceptionGeneration is <= 0 ||
+            HasInvalidRevisions() ||
+            HasInvalidCoverageReferences() ||
             ShopCapacity is <= 0 || MemberAllowance is <= 0 || Suspension is { } suspension && !suspension.IsValid())
+        {
             return false;
+        }
+
         return State is not ("Active" or "Grace") || TermId is not null && Basis is not null &&
             StartsAt <= UpstreamVerifiedAt && AccessEndsAt > UpstreamVerifiedAt;
     }
+
+    private bool HasInvalidRevisions() =>
+        ReleasedRevision is { } release && (release <= 0 || release >= Revision) ||
+        ReopenedRevision is { } reopening && (reopening <= 0 || reopening >= Revision) ||
+        ClosureRevision is { } closure && (closure <= 1 || closure > Revision || closure <= ReopenedRevision);
+
+    private bool HasInvalidCoverageReferences() =>
+        TermId == Guid.Empty || SlotAssignmentId == Guid.Empty || ReplacementId == Guid.Empty || ReleasedReplacementId == Guid.Empty ||
+        ReplacementExceptionId == Guid.Empty ||
+        (ReplacementExceptionId is null) != (ReplacementExceptionLeg is null) ||
+        (ReplacementExceptionId is null) != (ReplacementExceptionGeneration is null) ||
+        (ReplacementExceptionLeg is not null && !CoverageReplacementExceptionsV1.IsSnapshotLeg(ReplacementExceptionLeg)) ||
+        ReplacementExceptionGeneration is <= 0;
 }
 
 public sealed record EntitlementSnapshotV1(

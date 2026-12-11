@@ -9,7 +9,9 @@ internal static class ProjectPaths
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
             if (File.Exists(Path.Combine(directory.FullName, "global.json")))
+            {
                 return directory.FullName;
+            }
         }
 
         throw new InvalidOperationException("Repository root not found.");

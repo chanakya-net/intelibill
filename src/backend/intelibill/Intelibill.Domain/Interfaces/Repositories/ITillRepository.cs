@@ -17,8 +17,10 @@ public interface ITillRepository
     Task<IReadOnlyList<Till>> ListTillsAsync(Guid shopId, CancellationToken ct = default);
     Task<TillSession?> GetSessionAsync(Guid shopId, Guid sessionId, CancellationToken ct = default);
     Task<TillSession?> GetOpenSessionAsync(Guid shopId, Guid tillId, CancellationToken ct = default);
+#pragma warning disable IB1004 // Preserve interface and implementation signatures.
     Task<(IReadOnlyList<TillSession> Items, int TotalCount)> ListSessionsAsync(Guid shopId, Guid? cashierId,
         TillSessionState? state, DateOnly? businessDate, int page, int pageSize, CancellationToken ct = default);
+#pragma warning restore IB1004
     /// <summary>Requires an open transaction; timeout aborts the transaction. Caller rolls back.</summary>
     Task<RowLockOutcome> LockCatalogAsync(Guid shopId, CancellationToken ct = default);
     Task<RowLockOutcome> LockTillAsync(Guid shopId, Guid tillId, CancellationToken ct = default);
@@ -27,12 +29,30 @@ public interface ITillRepository
     Guid? CurrentTransactionId { get; }
     Task<TillSession?> ReloadSessionAsync(Guid shopId, Guid sessionId, CancellationToken ct = default);
     Task<TillTotals> GetTotalsAsync(Guid shopId, Guid sessionId, CancellationToken ct = default);
-    Task<(IReadOnlyList<TillMovement> Items, int TotalCount)> GetMovementsAsync(Guid shopId, Guid sessionId, int page, int pageSize, CancellationToken ct = default);
-    Task<(IReadOnlyList<TillSourceRecord> Items, int TotalCount)> GetSourcesAsync(Guid shopId, Guid sessionId, int page, int pageSize, CancellationToken ct = default);
+    Task<(IReadOnlyList<TillMovement> Items, int TotalCount)> GetMovementsAsync(
+        Guid shopId,
+        Guid sessionId,
+        int page,
+        int pageSize,
+        CancellationToken ct = default);
+    Task<(IReadOnlyList<TillSourceRecord> Items, int TotalCount)> GetSourcesAsync(
+        Guid shopId,
+        Guid sessionId,
+        int page,
+        int pageSize,
+        CancellationToken ct = default);
     /// <summary>Tenant-bounded, read-only navigation identities; financial parents are omitted for Staff.</summary>
     Task<IReadOnlyDictionary<(TillMovementSource Type, Guid Id), TillSourceReference>> GetSourceReferencesAsync(
-        Guid shopId, IReadOnlyCollection<(TillMovementSource Type, Guid Id)> sources, bool includeFinancial, CancellationToken ct = default);
-    Task<TillSourceRecord?> FindSourceAsync(Guid shopId, TillMovementSource sourceType, Guid sourceId, string purpose, CancellationToken ct = default);
+        Guid shopId,
+        IReadOnlyCollection<(TillMovementSource Type, Guid Id)> sources,
+        bool includeFinancial,
+        CancellationToken ct = default);
+    Task<TillSourceRecord?> FindSourceAsync(
+        Guid shopId,
+        TillMovementSource sourceType,
+        Guid sourceId,
+        string purpose,
+        CancellationToken ct = default);
     Task<TillClose?> GetCloseAsync(Guid shopId, Guid sessionId, CancellationToken ct = default);
     Task<TillCloseReview?> GetReviewAsync(Guid shopId, Guid closeId, CancellationToken ct = default);
     Task<IReadOnlyList<TillLatePosting>> GetLatePostingsAsync(Guid shopId, Guid sessionId, CancellationToken ct = default);

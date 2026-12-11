@@ -51,7 +51,9 @@ public sealed class RealtimeConnectionTracker
     public bool Abort(string connectionId)
     {
         if (!_connections.TryRemove(connectionId, out var entry))
+        {
             return false;
+        }
 
         entry.Context.Abort();
         return true;

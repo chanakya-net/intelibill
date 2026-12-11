@@ -15,7 +15,9 @@ internal sealed class AdminAuditAccessDeniedHandler : IAuthorizationMiddlewareRe
     {
         var audit = context.GetEndpoint()?.Metadata.GetMetadata<AuditDenial>();
         if (authorizeResult.Forbidden && audit is not null)
+        {
             await RecordAsync(context, audit.Action, AuditReason.CapabilityRequired);
+        }
 
         await _standard.HandleAsync(next, context, policy, authorizeResult);
     }

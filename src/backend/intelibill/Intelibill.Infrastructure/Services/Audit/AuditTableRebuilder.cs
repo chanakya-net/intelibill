@@ -99,6 +99,7 @@ internal sealed partial class AuditTableRebuilder(
         return (indexed, duplicates);
     }
 
+#pragma warning disable IB1004 // Keep structured log arguments aligned with the event template.
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "Audit table rebuild for {FromDay}..{ToDay}: shops={Shops}, days={Days}, indexed={Indexed}, dupes={Duplicates}.")]
@@ -110,6 +111,7 @@ internal sealed partial class AuditTableRebuilder(
         int days,
         int indexed,
         int duplicates);
+#pragma warning restore IB1004
 }
 
 internal sealed class DisabledAuditTableRebuilder : IAuditTableRebuilder

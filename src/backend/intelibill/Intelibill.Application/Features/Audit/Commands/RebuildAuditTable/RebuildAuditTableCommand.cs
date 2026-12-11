@@ -41,6 +41,7 @@ public sealed class RebuildAuditTableCommandHandler(
     IAuditTableRebuilder rebuilder,
     IAuditReadConfiguration readConfig)
 {
+#pragma warning disable CA1062 // An explicit null guard on command would change exception behavior.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<AuditTableRebuildResult>> HandleAsync(
         RebuildAuditTableCommand command,
@@ -72,4 +73,5 @@ public sealed class RebuildAuditTableCommandHandler(
             command.ToUtcDay,
             cancellationToken);
     }
+#pragma warning restore CA1062
 }

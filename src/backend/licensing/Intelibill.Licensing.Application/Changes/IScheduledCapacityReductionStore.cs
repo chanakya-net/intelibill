@@ -32,8 +32,12 @@ public interface IScheduledCapacityReductionStore
     /// Writes the preview's shops and then its header in the caller's transaction. False when a shop is no longer
     /// affiliated under the request and name the source read; the caller must then commit nothing.
     /// </summary>
-    Task<bool> SavePreviewAsync(CapacityReductionPreviewV1 preview, CapacityChangeSource source,
-        IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed, Guid actor, Guid key, string requestHash, Guid replay, CancellationToken ct);
+    Task<bool> SavePreviewAsync(
+        CapacityReductionPreviewV1 preview,
+        CapacityChangeSource source,
+        IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed,
+        (Guid Actor, Guid Key, string RequestHash, Guid Replay) operation,
+        CancellationToken ct);
 
     Task<StoredScheduledReduction?> FindScheduleByOperationAsync(Guid account, Guid operationKey, CancellationToken ct);
     Task<StoredScheduledReduction?> FindActiveScheduleAsync(Guid account, Guid term, CancellationToken ct);
@@ -45,9 +49,13 @@ public interface IScheduledCapacityReductionStore
     /// Writes the schedule's shops and then its header in the caller's transaction; anything but
     /// <see cref="ReductionScheduleWrite.Saved"/> means the caller must commit nothing.
     /// </summary>
-    Task<ReductionScheduleWrite> SaveScheduleAsync(ScheduledCapacityReductionV1 schedule, CapacityChangeSource source,
-        IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed, HashSet<Guid> retained,
-        long expectedSourceRevision, Guid actor, Guid key, string requestHash, Guid replay, CancellationToken ct);
+    Task<ReductionScheduleWrite> SaveScheduleAsync(
+        ScheduledCapacityReductionV1 schedule,
+        CapacityChangeSource source,
+        IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed,
+        (HashSet<Guid> Retained, long ExpectedSourceRevision) selection,
+        (Guid Actor, Guid Key, string RequestHash, Guid Replay) operation,
+        CancellationToken ct);
 
     Task<Guid?> FindReusableOrderAsync(Guid account, Guid scheduleId, DateTimeOffset now, CancellationToken ct);
     Task<bool> IsLiveOwnerAsync(Guid account, Guid actorId, CancellationToken ct);
@@ -57,7 +65,11 @@ public interface IScheduledCapacityReductionStore
     Task<string?> OrderStateAsync(Guid account, Guid orderId, CancellationToken ct);
 
     Task<StoredReductionResolution?> FindResolutionByOperationAsync(Guid account, Guid operationKey, CancellationToken ct);
-    Task<bool> ResolveAndQueueAsync(ScheduledCapacityReductionV1 schedule, StoredReductionShop[] shops,
-        IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed, Guid actor, Guid key, string requestHash,
-        Guid replay, DateTimeOffset now, CancellationToken ct);
+    Task<bool> ResolveAndQueueAsync(
+        ScheduledCapacityReductionV1 schedule,
+        StoredReductionShop[] shops,
+        IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed,
+        (Guid Actor, Guid Key, string RequestHash, Guid Replay) operation,
+        DateTimeOffset now,
+        CancellationToken ct);
 }

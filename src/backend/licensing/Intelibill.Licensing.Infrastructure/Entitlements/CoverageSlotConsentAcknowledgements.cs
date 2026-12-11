@@ -47,11 +47,20 @@ internal sealed class CoverageSlotConsentAcknowledgements(LicensingDbContext db,
                 || consent.AcceptedAt < row.CreatedAt
                 || consent.AcceptedAt >= row.ExpiresAt
                 || consent.AcceptedAt > now)
+        {
             return false;
+        }
+
         if (row.State == "Expired")
+        {
             return true;
+        }
+
         if (row.State != "AwaitingConsent")
+        {
             return false;
+        }
+
         var reason = await RefusalAsync(consent, row, now, ct);
         var updated = await db.Set<CoverageSlotAssignmentRecord>()
             .Where(
@@ -68,9 +77,15 @@ internal sealed class CoverageSlotConsentAcknowledgements(LicensingDbContext db,
                 (reason is null ? (DateTimeOffset?)now : null)),
                 ct);
         if (updated != 1)
+        {
             return false;
+        }
+
         if (reason is null)
+        {
             await PublishAsync(consent, now, ct);
+        }
+
         return true;
     }
 
@@ -84,13 +99,25 @@ internal sealed class CoverageSlotConsentAcknowledgements(LicensingDbContext db,
         if (now >= c.CoverageEndsAt
                 || source is not null
                 && now >= source.EndsAt)
+        {
             return "TermEnded";
+        }
+
         if (now >= row.ExpiresAt)
+        {
             return "RequestExpired";
+        }
+
         if (c.ActiveMembers > c.MemberAllowance)
+        {
             return "MemberCapacityExceeded";
+        }
+
         if (await ClosureStore.AccountClosedAsync(db, c.AccountId, ct))
+        {
             return "AccountClosed";
+        }
+
         await db.SetLocalConfigAsync(LicensingSessionSetting.BillingActorId, row.RequesterId.ToString("D"), ct);
         var authorized = await (
             from persistedRow157 in db.Set<Intelibill.Licensing.Domain.Entities.BillingAccountMember>()
@@ -105,16 +132,25 @@ internal sealed class CoverageSlotConsentAcknowledgements(LicensingDbContext db,
             .ToListAsync(ct);
         if (authorized is not [var revision]
                 || revision != row.RequesterRevision)
+        {
             return "RequesterChanged";
+        }
+
         if (source is null
                 || source.Capacity != row.Capacity
                 || source.Members != c.MemberAllowance
                 || source.EndsAt != c.CoverageEndsAt
                 || source.CancellationRevision != row.CancellationRevision
                 || source.CancellationRevision % 2 != 0)
+        {
             return "SourceChanged";
+        }
+
         if (!source.Available)
+        {
             return "SlotUnavailable";
+        }
+
         var eligible = await db.SlotShopEligible(c.AccountId, c.ShopId, now, source.AccessEndsAt)
             .AsNoTracking()
             .Select(persistedRow => (bool)persistedRow.Value!)

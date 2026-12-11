@@ -75,7 +75,9 @@ public sealed class BillingChangeSignals
 
                 var (signal, following) = await next;
                 if (signal.Concerns(account, actor))
+                {
                     return;
+                }
 
                 position = following;
             }

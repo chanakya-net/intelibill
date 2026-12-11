@@ -58,7 +58,9 @@ public sealed class CustomerCoverageReplacementExceptionController(IMessageBus b
             proof,
             CoverageReplacementExceptionsV1.MaxRequestBytes,
             ct) is not { } body)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new RequestCoverageReplacementExceptionCommand(proof, account, term, body);
         return MerchantDelegationRequest.Respond(

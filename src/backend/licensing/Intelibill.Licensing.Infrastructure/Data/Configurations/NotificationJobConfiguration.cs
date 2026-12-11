@@ -94,32 +94,32 @@ internal sealed class NotificationJobConfiguration : IEntityTypeConfiguration<No
     private static void ConfigureIndexes(EntityTypeBuilder<NotificationJob> builder)
     {
         builder.HasIndex(job => new
-            {
-                job.AccountId,
-                job.ScopeKind,
-                job.ScopeId,
-                job.RecipientKey,
-                job.Purpose,
-                job.SourceKind,
-                job.SourceId,
-                job.SourceRevision,
-                job.Threshold,
-            })
+        {
+            job.AccountId,
+            job.ScopeKind,
+            job.ScopeId,
+            job.RecipientKey,
+            job.Purpose,
+            job.SourceKind,
+            job.SourceId,
+            job.SourceRevision,
+            job.Threshold,
+        })
             .IsUnique()
             .HasDatabaseName("ux_notification_jobs_semantic_key");
 
         builder.HasIndex(job => new
-            {
-                job.AccountId,
-                job.ScopeKind,
-                job.ScopeId,
-                job.DestinationHash,
-                job.Purpose,
-                job.SourceKind,
-                job.SourceId,
-                job.SourceRevision,
-                job.Threshold,
-            })
+        {
+            job.AccountId,
+            job.ScopeKind,
+            job.ScopeId,
+            job.DestinationHash,
+            job.Purpose,
+            job.SourceKind,
+            job.SourceId,
+            job.SourceRevision,
+            job.Threshold,
+        })
             .IsUnique()
             .HasFilter("destination_hash IS NOT NULL")
             .HasDatabaseName("ux_notification_jobs_email_destination");

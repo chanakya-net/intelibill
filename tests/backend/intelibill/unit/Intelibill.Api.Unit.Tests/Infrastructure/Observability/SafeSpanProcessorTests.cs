@@ -10,7 +10,8 @@ public class SafeSpanProcessorTests
     [Fact]
     public void ErrorDescriptionAndExceptionTags_AreClearedBeforeExport()
     {
-        using var activity = new Activity("db.query").Start();
+        using var activity = new Activity("db.query");
+        activity.Start();
         // What EF Core instrumentation does on a failed command.
         activity.SetStatus(ActivityStatusCode.Error, $"22P02: {Sentinel}");
         activity.SetTag("exception.message", Sentinel);
@@ -20,7 +21,8 @@ public class SafeSpanProcessorTests
         activity.SetTag("db.query.text", Sentinel);
         activity.SetTag("db.system", "postgresql");
 
-        new SafeSpanProcessor().OnEnd(activity);
+        using var processor = new SafeSpanProcessor();
+        processor.OnEnd(activity);
 
         Assert.Equal(ActivityStatusCode.Error, activity.Status);
         Assert.Null(activity.StatusDescription);
@@ -35,12 +37,14 @@ public class SafeSpanProcessorTests
     [Fact]
     public void BoundDatabaseValues_AreClearedBeforeExport()
     {
-        using var activity = new Activity("db.query").Start();
+        using var activity = new Activity("db.query");
+        activity.Start();
         activity.SetTag("db.query.parameter.customer", Sentinel);
         activity.SetTag("db.query.parameter.p0", Sentinel);
         activity.SetTag("db.system.name", "postgresql");
 
-        new SafeSpanProcessor().OnEnd(activity);
+        using var processor = new SafeSpanProcessor();
+        processor.OnEnd(activity);
 
         Assert.Null(activity.GetTagItem("db.query.parameter.customer"));
         Assert.Null(activity.GetTagItem("db.query.parameter.p0"));
@@ -50,10 +54,12 @@ public class SafeSpanProcessorTests
     [Fact]
     public void SuccessfulSpan_IsLeftAlone()
     {
-        using var activity = new Activity("db.query").Start();
+        using var activity = new Activity("db.query");
+        activity.Start();
         activity.SetStatus(ActivityStatusCode.Ok);
 
-        new SafeSpanProcessor().OnEnd(activity);
+        using var processor = new SafeSpanProcessor();
+        processor.OnEnd(activity);
 
         Assert.Equal(ActivityStatusCode.Ok, activity.Status);
     }

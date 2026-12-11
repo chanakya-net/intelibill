@@ -17,13 +17,21 @@ public sealed partial class TallySupplementalVouchers
             && expense.ExpenseDate >= window.From && expense.ExpenseDate <= window.To
             && expense.Treatment != ExpenseTreatment.SupplierSettlement));
         if (budget.Exceeded)
+        {
             return budget.LimitError;
+        }
+
         foreach (var expense in expenses.Where(expense => expense.IsVoided))
+        {
             vouchers.Voided.Add(expense.Id.ToString("D"));
+        }
 
         var active = expenses.Where(expense => !expense.IsVoided).ToArray();
         if (active.Length == 0)
+        {
             return Result.Success;
+        }
+
         var ids = active.Select(expense => expense.Id).ToArray();
         var categoryIds = active.Select(expense => expense.CategoryId).Distinct().ToArray();
         var categories = await budget.LoadAsync(db.ExpenseCategories.Where(category => category.ShopId == window.ShopId
@@ -34,20 +42,30 @@ public sealed partial class TallySupplementalVouchers
         var bankIds = history.Values.Select(expense => expense.SettlementEvidence?.Tender?.BankAccountId);
         var banks = await ReadBanksAsync(window.ShopId, bankIds, budget);
         if (budget.Exceeded)
+        {
             return budget.LimitError;
+        }
 
         foreach (var original in history.Values.Where(original => original.IsVoided))
+        {
             vouchers.Voided.Add(original.Id.ToString("D"));
+        }
 
         var categoryNames = categories.ToDictionary(category => category.Id, category => category.Name);
         var gstByExpense = details.ToDictionary(detail => detail.ExpenseId);
         foreach (var expense in active.OrderBy(expense => expense.Id))
         {
             if (!categoryNames.TryGetValue(expense.CategoryId, out var category))
+            {
                 return Errors.Export.VoucherInvalid(Number("EXP", expense.Id), "the expense category was not found");
+            }
+
             var funding = ExpenseFunding(expense, history, banks, vouchers.Ledgers);
             if (funding.IsError)
+            {
                 return funding.Errors;
+            }
+
             vouchers.Rows.Add(BuildExpenseVoucher(expense, category, gstByExpense.GetValueOrDefault(expense.Id),
                 funding.Value, vouchers.Ledgers));
         }
@@ -64,7 +82,9 @@ public sealed partial class TallySupplementalVouchers
         var parents = active.Select(expense => expense.OriginalExpenseId).OfType<Guid>().Distinct().ToArray();
         var history = period.ToDictionary(expense => expense.Id);
         if (parents.Length == 0)
+        {
             return history;
+        }
 
         var known = history.Keys.ToArray();
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
@@ -80,7 +100,10 @@ public sealed partial class TallySupplementalVouchers
             WHERE e.shop_id = {shopId} AND NOT (e.id = ANY({known}))
             """));
         foreach (var expense in earlier)
+        {
             history.Add(expense.Id, expense);
+        }
+
         return history;
     }
 
@@ -93,12 +116,16 @@ public sealed partial class TallySupplementalVouchers
     {
         var categoryLedger = ledgers.Ledger("ExpenseCategory", expense.CategoryId.ToString("D"), category, "Indirect Expenses");
         if (gst is null)
+        {
             lines.Add(new AccountingVoucherLine(categoryLedger, expense.Amount, true));
+        }
         else
+        {
             AddExpenseTax(ledgers, lines, categoryLedger, gst);
+        }
 
         var narration = string.IsNullOrWhiteSpace(expense.Description) ? expense.PaidTo : $"{expense.PaidTo} — {expense.Description}";
-        return Voucher(expense.Id.ToString("D"), Number("EXP", expense.Id), "Payment", expense.ExpenseDate,
+        return Voucher((expense.Id.ToString("D"), Number("EXP", expense.Id), "Payment", expense.ExpenseDate),
             lines, narration, gst?.BillNumber, gst?.BillDate) with
         {
             Gst = gst is null ? null : new AccountingVoucherGst(
@@ -121,10 +148,13 @@ public sealed partial class TallySupplementalVouchers
         ExpenseGstDetail gst)
     {
         var eligible = gst.ItcEligibility == ItcEligibility.Eligible;
-        var components = TaxComponents(gst.RatePercent, gst.CessRatePercent, gst.Igst, gst.Cgst, gst.SgstUtgst, gst.Cess, gst.IsUtgst);
+        var components = TaxComponents((gst.RatePercent, gst.CessRatePercent), gst.Igst, gst.Cgst, gst.SgstUtgst, gst.Cess, gst.IsUtgst);
         var amount = eligible ? gst.TaxableValue : gst.TaxableValue + gst.Igst + gst.Cgst + gst.SgstUtgst + gst.Cess;
         if (amount > 0m)
+        {
             lines.Add(new AccountingVoucherLine(category, amount, true));
+        }
+
         AddInputTax(ledgers, lines, new InwardTaxPosting(components, eligible, gst.ReverseCharge), true);
     }
 }

@@ -52,10 +52,9 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
     private readonly PostgreSqlContainer _container;
     private readonly Lazy<Task> _licensingTemplate;
     private readonly Lazy<Task> _isolatedMerchantPrepared;
-    private readonly bool _isolated;
     private readonly ConcurrentDictionary<string, byte> _databases = new(StringComparer.Ordinal);
 
-    internal bool IsIsolated => _isolated;
+    internal bool IsIsolated { get; }
 
     public LicensingPostgreSqlFixture() : this(isolated: false)
     {
@@ -63,7 +62,7 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
 
     protected LicensingPostgreSqlFixture(bool isolated)
     {
-        _isolated = isolated;
+        IsIsolated = isolated;
         _container = isolated ? BuildContainer(logDdl: true) : SharedContainer;
         _licensingTemplate = isolated ? new(() => PrepareLicensingTemplateAsync(_container)) : SharedTemplate;
         _isolatedMerchantPrepared = new(() => MigrateMerchantAsync(Bootstrap(MerchantDatabase)));
@@ -71,7 +70,7 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        if (!_isolated)
+        if (!IsIsolated)
         {
             await StartShared.Value;
             return;
@@ -105,7 +104,7 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
-        if (_isolated)
+        if (IsIsolated)
         {
             await _container.DisposeAsync();
             return;
@@ -118,7 +117,10 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
             foreach (var name in _databases.Keys.ToArray())
             {
                 if (!_databases.TryRemove(name, out _))
+                {
                     continue;
+                }
+
                 ClearLicensingPools(name);
                 var identifier = commands.QuoteIdentifier(name);
                 try
@@ -132,7 +134,9 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
             }
 
             if (failures.Count > 0)
+            {
                 throw new AggregateException("Could not clean up all licensing test databases.", failures);
+            }
         }
         finally
         {
@@ -141,19 +145,25 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
     }
 
     internal ValueTask<LicensingSlotLease> AcquireSlotAsync() =>
-        _isolated ? ValueTask.FromResult(LicensingSlotLease.Isolated) : LicensingSlotPool.Shared.AcquireAsync();
+        IsIsolated ? ValueTask.FromResult(LicensingSlotLease.Isolated) : LicensingSlotPool.Shared.AcquireAsync();
 
     internal NpgsqlConnectionStringBuilder Bootstrap(string? database = null, LicensingSlotLease? slot = null) =>
         Bootstrap(_container, DatabaseName(database ?? "bootstrap", slot));
 
     private string DatabaseName(string name, LicensingSlotLease? slot = null)
     {
-        if (_isolated)
+        if (IsIsolated)
+        {
             return name;
+        }
+
         if (name == MerchantDatabase)
         {
             if (slot?.NestedMerchantDatabaseName is { } nestedMerchant)
+            {
                 return nestedMerchant;
+            }
+
             return slot is { Slot: { } executionSlot }
                 ? executionSlot.MerchantDatabaseName
                 : throw new InvalidOperationException(
@@ -190,8 +200,11 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
 
     internal async Task DropDatabaseAsync(string name)
     {
-        if (_isolated || !_databases.TryRemove(name, out _))
+        if (IsIsolated || !_databases.TryRemove(name, out _))
+        {
             return;
+        }
+
         ClearLicensingPools(name);
         using var commands = new NpgsqlCommandBuilder();
         var identifier = commands.QuoteIdentifier(name);
@@ -234,7 +247,10 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
             .Options;
         // Fixture connections are unpooled. Disposing the context leaves no session attached to the template.
         await using (var context = new LicensingDbContext(options))
+        {
             await context.Database.MigrateAsync();
+        }
+
         await ExecuteAsync(admin, $"ALTER DATABASE {LicensingTemplate} WITH ALLOW_CONNECTIONS false IS_TEMPLATE true");
     }
 
@@ -254,7 +270,7 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
     /// </summary>
     internal async Task PrepareMerchantAsync(LicensingSlotLease slot)
     {
-        if (_isolated)
+        if (IsIsolated)
         {
             await _isolatedMerchantPrepared.Value;
             return;
@@ -342,7 +358,9 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
             .UseSnakeCaseNamingConvention()
             .Options;
         await using (var context = new ApplicationDbContext(options))
+        {
             await context.Database.MigrateAsync();
+        }
 
         await ExecuteAsync(owner, """
             REVOKE ALL ON SCHEMA public FROM PUBLIC;

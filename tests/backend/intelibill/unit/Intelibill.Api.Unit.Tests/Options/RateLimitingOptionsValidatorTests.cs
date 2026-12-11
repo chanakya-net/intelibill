@@ -106,7 +106,9 @@ public sealed class RateLimitingOptionsValidatorTests
 
         Assert.True(result.Failed);
         Assert.Contains(result.Failures!, failure => failure.Contains("RateLimiting:Account:Limit", StringComparison.Ordinal));
-        Assert.Contains(result.Failures!, failure => failure.Contains("RateLimiting:Destination:PeriodInMinutes", StringComparison.Ordinal));
+        Assert.Contains(
+            result.Failures!,
+            failure => failure.Contains("RateLimiting:Destination:PeriodInMinutes", StringComparison.Ordinal));
         Assert.Contains(result.Failures!, failure => failure.Contains("RateLimiting:Destination:DailyLimit", StringComparison.Ordinal));
     }
 

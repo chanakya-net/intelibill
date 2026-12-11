@@ -15,6 +15,7 @@ public sealed class ShopRegistrationDirectory : Migration
         AND nullif(current_setting('app.current_user_id', true), '') IS NULL
         """;
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql($"""
         CREATE TABLE public.shop_registrations (
             shop_id uuid PRIMARY KEY REFERENCES public.shops(id),
@@ -52,7 +53,10 @@ public sealed class ShopRegistrationDirectory : Migration
         CREATE POLICY directory_worker ON public.shop_registrations USING ({Worker}) WITH CHECK ({Worker});
         CREATE POLICY directory_worker ON public.shop_registration_outbox USING ({Worker}) WITH CHECK ({Worker});
         """);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Down(MigrationBuilder migrationBuilder) =>
         migrationBuilder.Sql("DROP TABLE public.shop_registration_outbox, public.shop_registrations");
+#pragma warning restore CA1062
 }

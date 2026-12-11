@@ -64,7 +64,10 @@ public sealed class BootstrapAdminCommandTests(LicensingPostgreSqlFixture databa
     {
         var unreachable = new NpgsqlConnectionStringBuilder
         {
-            Host = "127.0.0.1", Port = 1, Database = "fixture", Username = "fixture-user",
+            Host = "127.0.0.1",
+            Port = 1,
+            Database = "fixture",
+            Username = "fixture-user",
             Password = "fixture-unreachable-secret",
         };
 

@@ -13,10 +13,12 @@ namespace Intelibill.Application.Common.Licensing.Offline;
 /// </summary>
 public sealed class OfflineSnapshotCompletion
 {
+#pragma warning disable IB1004 // Keep constructor binding and parameter order intact.
     internal OfflineSnapshotCompletion(
         Guid snapshotId, Guid grantId, Guid shopId, Guid userId, Guid sessionId, string deviceId, Guid leaseId,
         long catalogVersion, int batchCount, DateTimeOffset startedAt, DateTimeOffset completedAt,
         int? taxProfileRevision = null, int? gstConversionRevision = null)
+#pragma warning restore IB1004
     {
         SnapshotId = snapshotId;
         GrantId = grantId;
@@ -60,9 +62,11 @@ public sealed class OfflineSnapshotCapture
     private readonly bool _validScope;
     private int _started;
 
+#pragma warning disable IB1004 // Keep constructor binding and parameter order intact.
     internal OfflineSnapshotCapture(
         SessionClaims? session, Guid grantId, Guid leaseId, string deviceId,
         IOfflineSalesSnapshotStreamingService streaming, OfflineSnapshotCaptureRegistry registry, TimeProvider clock)
+#pragma warning restore IB1004
     {
         _streaming = streaming;
         _registry = registry;
@@ -98,9 +102,14 @@ public sealed class OfflineSnapshotCapture
         [EnumeratorCancellation] CancellationToken ct = default)
     {
         if (Interlocked.Exchange(ref _started, 1) != 0)
+        {
             throw new InvalidOperationException("An offline snapshot capture can only be streamed once.");
+        }
+
         if (!_validScope)
+        {
             throw new InvalidOperationException("The offline snapshot capture scope is incomplete.");
+        }
 
         var state = new StreamProgress();
         try
@@ -114,7 +123,9 @@ public sealed class OfflineSnapshotCapture
         finally
         {
             if (!state.SawComplete)
+            {
                 Invalidate();
+            }
         }
     }
 
@@ -130,7 +141,10 @@ public sealed class OfflineSnapshotCapture
         {
             if (state.CatalogVersion is not null || meta.Metadata.ShopId != ShopId ||
                 meta.Metadata.SnapshotId != SnapshotId || meta.Metadata.CatalogVersion is not { } version || version < 0)
+            {
                 throw new InvalidOperationException("Snapshot metadata does not match capture scope.");
+            }
+
             state.CatalogVersion = version;
             state.TaxProfileRevision = meta.Metadata.TaxProfileRevision;
             state.GstConversionRevision = meta.Metadata.GstConversionRevision;
@@ -140,20 +154,30 @@ public sealed class OfflineSnapshotCapture
         if (record is OfflineSalesSnapshotBatchRecord)
         {
             if (state.CatalogVersion is null)
+            {
                 throw new InvalidOperationException("Snapshot batch preceded metadata.");
+            }
+
             state.BatchCount++;
             return;
         }
 
         if (record is not OfflineSalesSnapshotCompleteRecord done)
+        {
             return;
+        }
 
         if (state.CatalogVersion is not { } catalogVersion || done.Complete.SnapshotId != SnapshotId ||
             done.Complete.BatchCount != state.BatchCount)
+        {
             throw new InvalidOperationException("Snapshot completion does not match emitted records.");
+        }
+
         var completedAt = OfflinePermitContractV1.Instant(_clock.GetUtcNow());
         if (completedAt < StartedAt)
+        {
             throw new InvalidOperationException("Snapshot completion time preceded capture start.");
+        }
 
         Completion = _registry.Complete(
             this,
@@ -177,7 +201,10 @@ public sealed class OfflineSnapshotCapture
     private void Invalidate()
     {
         if (Completion is { } recorded)
+        {
             _registry.Invalidate(recorded);
+        }
+
         Completion = null;
     }
 }
@@ -191,7 +218,7 @@ public sealed class OfflineSnapshotCapture
 public sealed class OfflineSnapshotCaptureRegistry
 {
     private static readonly object Recorded = new();
-    private readonly ConditionalWeakTable<OfflineSnapshotCompletion, object> _completed = new();
+    private readonly ConditionalWeakTable<OfflineSnapshotCompletion, object> _completed = [];
 
     internal OfflineSnapshotCompletion Complete(OfflineSnapshotCapture capture, long catalogVersion, int batchCount,
         DateTimeOffset completedAt, int? taxProfileRevision = null, int? gstConversionRevision = null)

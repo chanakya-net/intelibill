@@ -8,7 +8,9 @@ using static Intelibill.Licensing.Integration.Tests.SimulatorPurchaseFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ManualPaymentTests
+#pragma warning restore CA1506
 {
     [Fact]
     public void ManualPaymentCompatibilityVectorsKeepTheOriginalOnlineContract()
@@ -20,10 +22,16 @@ public sealed partial class ManualPaymentTests
         {
             var candidate = JsonNode.Parse(original.GetRawText())!.AsObject();
             foreach (var change in item.GetProperty("patch").EnumerateObject())
+            {
                 candidate[change.Name] = JsonNode.Parse(change.Value.GetRawText());
+            }
+
             var status = candidate.Deserialize<CheckoutPaymentV1>(JsonSerializerOptions.Web)!;
             Assert.Equal(item.GetProperty("valid").GetBoolean(), CheckoutPaymentsV1.HasValidPaymentSource(status));
-            Assert.InRange(JsonSerializer.SerializeToUtf8Bytes(status, JsonSerializerOptions.Web).Length, 1, CheckoutPaymentsV1.MaxStatusBytes);
+            Assert.InRange(
+                JsonSerializer.SerializeToUtf8Bytes(status, JsonSerializerOptions.Web).Length,
+                1,
+                CheckoutPaymentsV1.MaxStatusBytes);
         }
     }
 
@@ -54,7 +62,7 @@ public sealed partial class ManualPaymentTests
         AssertStatus(failed, "Failed", "Fulfilled", "Applying");
         Assert.Equal(attempt, failed.GetProperty("attemptId").GetGuid());
         AssertVerifiedSummary(failed, command);
-        using var newAttempt = await payer.Client.PostAsJsonAsync( AttemptsPath(quote), Start(quote));
+        using var newAttempt = await payer.Client.PostAsJsonAsync(AttemptsPath(quote), Start(quote));
         Assert.Equal(HttpStatusCode.Conflict, newAttempt.StatusCode);
         Assert.Equal(1L, await fixture.CountAsync("payment_attempts"));
     }
@@ -127,7 +135,8 @@ public sealed partial class ManualPaymentTests
         await ConfirmAsync(billing, Path(quote), Receipt(quote, ShopTrialFixture.Start), "NeedsReview");
         var both = await Assert.ThrowsAsync<PostgresException>(() => LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner,
             """
-            INSERT INTO public.payment_fulfilments (account_id, order_id, attempt_id, manual_receipt_id, term_id, policy_version, fulfilled_at)
+            INSERT INTO public.payment_fulfilments (account_id, order_id, attempt_id, manual_receipt_id, term_id,
+                policy_version, fulfilled_at)
             SELECT account_id, order_id, attempt_id, (SELECT receipt_id FROM public.manual_payment_receipts),
                 gen_random_uuid(), policy_version, fulfilled_at FROM public.payment_fulfilments
             """));
@@ -137,7 +146,8 @@ public sealed partial class ManualPaymentTests
 
     private static Task<object?> ReadOnlineEvidenceAsync(SimulatorPurchaseFixture fixture) =>
         LicensingPostgreSqlFixture.ReadScalarAsync(fixture.Hosts.LicensingOwner, """
-            SELECT jsonb_build_object('attempt', to_jsonb(a) - 'selection_revision', 'session', to_jsonb(s), 'payment', to_jsonb(v) - 'capture_time_basis',
+            SELECT jsonb_build_object('attempt', to_jsonb(a) - 'selection_revision', 'session', to_jsonb(s),
+                'payment', to_jsonb(v) - 'capture_time_basis',
                 'lease', to_jsonb(p), 'fulfilment', to_jsonb(f) - 'manual_receipt_id'
                     - ARRAY['predecessor_term_id', 'payment_effective_at', 'grace_days_included', 'renewal_policy_version'])::text
             FROM public.payment_attempts a JOIN public.payment_attempt_sessions s USING (attempt_id)

@@ -21,6 +21,7 @@ namespace Intelibill.Api.Controllers;
 [Route("api/gst-returns/gstr2b")]
 public sealed class Gstr2bController(IMessageBus bus) : AuthenticatedControllerBase(bus)
 {
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("imports")]
     [RequestSizeLimit(Gstr2bUploadLimits.MaxBodyBytes)]
     [LicenceAction(LicenceAction.SourceCorrection)]
@@ -28,43 +29,65 @@ public sealed class Gstr2bController(IMessageBus bus) : AuthenticatedControllerB
     public async Task<IActionResult> Import(Gstr2bImportRequest request, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denied)
+        {
             return denied;
+        }
+
         var parsed = ParsePeriod(request.Period);
         if (parsed.IsError)
+        {
             return parsed.Errors.ToProblemResult();
+        }
+
         if (!string.Equals(request.Format, "json", StringComparison.OrdinalIgnoreCase))
+        {
             return new List<Error> { Errors.Gstr2b.UnsupportedFormat }.ToProblemResult();
+        }
+
         if (request.Document.ValueKind != JsonValueKind.Object)
+        {
             return new List<Error> { Errors.Gstr2b.UploadInvalid }.ToProblemResult();
+        }
 
         var command = new ImportGstr2bCommand(Actor(), parsed.Value, request.OperationId, request.Document.GetRawText());
         var result = await Bus.InvokeAsync<ErrorOr<Gstr2bImportDto>>(command, ct);
         return result.ToActionResult(value => Ok(value));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{period}/rematch")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     [SuspensionAtSource(CheckRecovery = true)]
     public async Task<IActionResult> Rematch(string period, Gstr2bRematchRequest request, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denied)
+        {
             return denied;
+        }
+
         var parsed = ParsePeriod(period);
         if (parsed.IsError)
+        {
             return parsed.Errors.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<Gstr2bImportDto>>(
             new RematchGstr2bCommand(Actor(), parsed.Value, request.OperationId), ct);
         return result.ToActionResult(value => Ok(value));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("cases/{caseId:guid}/actions")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     [SuspensionAtSource(CheckRecovery = true)]
     public async Task<IActionResult> TakeAction(Guid caseId, Gstr2bCaseActionRequest request, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denied)
+        {
             return denied;
+        }
 
         var command = new TakeGstr2bCaseActionCommand(
             Actor(), caseId, request.OperationId, request.ExpectedVersion, request.Action, request.Reason,
@@ -72,6 +95,7 @@ public sealed class Gstr2bController(IMessageBus bus) : AuthenticatedControllerB
         var result = await Bus.InvokeAsync<ErrorOr<Gstr2bCaseDto>>(command, ct);
         return result.ToActionResult(value => Ok(value));
     }
+#pragma warning restore CA1062
 
     [HttpGet("summary")]
     [LicenceAction(LicenceAction.History)]
@@ -103,7 +127,9 @@ public sealed class Gstr2bController(IMessageBus bus) : AuthenticatedControllerB
     public async Task<IActionResult> GetCase(Guid caseId, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denied)
+        {
             return denied;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<Gstr2bCaseDto>>(
             new GetGstr2bCaseQuery(ActiveShopId!.Value, UserId!.Value, caseId), ct);
@@ -117,10 +143,15 @@ public sealed class Gstr2bController(IMessageBus bus) : AuthenticatedControllerB
         [FromQuery] string period, [FromQuery] string kind, [FromQuery] string format, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denied)
+        {
             return denied;
+        }
+
         var parsed = ParsePeriod(period);
         if (parsed.IsError)
+        {
             return parsed.Errors.ToProblemResult();
+        }
 
         var exportKind = kind switch
         {
@@ -129,7 +160,9 @@ public sealed class Gstr2bController(IMessageBus bus) : AuthenticatedControllerB
             _ => (Gstr2bExportKind?)null,
         };
         if (exportKind is null || format != "xlsx")
+        {
             return new List<Error> { Errors.Gstr2b.ExportInvalid }.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<Gstr2bExportDto>>(
             new ExportGstr2bQuery(ActiveShopId!.Value, UserId!.Value, parsed.Value, exportKind.Value), ct);
@@ -139,10 +172,15 @@ public sealed class Gstr2bController(IMessageBus bus) : AuthenticatedControllerB
     private async Task<IActionResult> ReadAsync<T>(string period, Func<Guid, Guid, GstReturnMonth, object> query, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denied)
+        {
             return denied;
+        }
+
         var parsed = ParsePeriod(period);
         if (parsed.IsError)
+        {
             return parsed.Errors.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<T>>(query(ActiveShopId!.Value, UserId!.Value, parsed.Value), ct);
         return result.ToActionResult(value => Ok(value));

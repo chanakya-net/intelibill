@@ -34,6 +34,8 @@ public sealed class GstCatalogueScanRow : BaseEntity
 
     private GstCatalogueScanRow() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on displayName would change exception behavior.
     public static GstCatalogueScanRow CreatePending(
         Guid shopId,
         Guid scanId,
@@ -72,7 +74,10 @@ public sealed class GstCatalogueScanRow : BaseEntity
             RowVersion = 1,
         };
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public void RecordEvaluation(
         long inputVersion,
         string? lotsVersionHash,
@@ -91,6 +96,7 @@ public sealed class GstCatalogueScanRow : BaseEntity
         string? reviewReasonCode,
         string? groupKey,
         DateTimeOffset evaluatedAt)
+#pragma warning restore IB1004
     {
         InputVersion = inputVersion;
         LotsVersionHash = lotsVersionHash;
@@ -123,7 +129,9 @@ public sealed class GstCatalogueScanRow : BaseEntity
     public void ResetForRetry()
     {
         if (Status == GstCatalogueScanRowStatus.Applied)
+        {
             return;
+        }
 
         Status = GstCatalogueScanRowStatus.Pending;
         ReviewReasonCode = null;

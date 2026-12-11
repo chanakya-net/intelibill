@@ -97,7 +97,13 @@ public class SaleReturnCalculatorTests
     public void Calculate_RoundsMoneyAwayFromZero()
     {
         var result = _calculator.Calculate(new SaleReturnCalculationRequest(
-            [Line(quantity: 1m, salesPrice: 0.05m, taxRatePercent: 10m, taxIncluded: false, approvedRefundAmount: 0.005m, notes: "Rounding check")],
+            [Line(
+                quantity: 1m,
+                salesPrice: 0.05m,
+                taxRatePercent: 10m,
+                taxIncluded: false,
+                approvedRefundAmount: 0.005m,
+                notes: "Rounding check")],
             OutstandingDueAmount: 0m,
             CustomerBalanceBefore: 1.005m));
 
@@ -287,6 +293,7 @@ public class SaleReturnCalculatorTests
         Assert.Equal(0m, line.TaxAmount);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static SaleReturnLineCalculationRequest Line(
         decimal quantity = 1m,
         decimal salesPrice = 100m,
@@ -295,6 +302,7 @@ public class SaleReturnCalculatorTests
         SaleReturnCondition condition = SaleReturnCondition.Restockable,
         decimal? approvedRefundAmount = null,
         string? notes = null)
+#pragma warning restore IB1004
     {
         var gross = decimal.Round(salesPrice * quantity, 2, MidpointRounding.AwayFromZero);
         var taxAmount = taxRatePercent <= 0m

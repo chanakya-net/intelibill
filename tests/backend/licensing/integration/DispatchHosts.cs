@@ -13,7 +13,11 @@ internal static class DispatchHosts
 {
     internal static NpgsqlConnectionStringBuilder Unreachable() => new()
     {
-        Host = "127.0.0.1", Port = 1, Database = "fixture", Username = "fixture", Password = "fixture",
+        Host = "127.0.0.1",
+        Port = 1,
+        Database = "fixture",
+        Username = "fixture",
+        Password = "fixture",
     };
 
     internal static LicensingApiFactory Licensing(
@@ -39,7 +43,10 @@ internal static class DispatchHosts
         var request = new HttpRequestMessage(HttpMethod.Get, new Uri(
             $"/api/admin/accounts/{Guid.NewGuid():D}/status{path}", UriKind.Relative));
         if (session.Length > 0)
+        {
             request.Headers.Add(ClaimsOnlyProviderSession.Header, session);
+        }
+
         return request;
     }
 

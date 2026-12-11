@@ -86,6 +86,7 @@ public sealed class RequestExportJobCommandHandler(
 {
     private const string OperationKeyConstraintName = "ux_export_jobs_shop_id_operation_key";
 
+#pragma warning disable CA1062 // An explicit null guard on command would change exception behavior.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<ExportJobDto>> HandleAsync(
         RequestExportJobCommand command,
@@ -146,6 +147,7 @@ public sealed class RequestExportJobCommandHandler(
         await wakeupSignal.NotifyQueuedAsync(job.ShopId, job.Id, cancellationToken);
         return ExportJobMapper.ToDto(job, now);
     }
+#pragma warning restore CA1062
 
     private async Task<Error?> AuthorizeRequesterAsync(
         Guid actorUserId,

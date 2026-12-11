@@ -30,15 +30,23 @@ internal static partial class SafeExceptionDescription
         foreach (var link in Chain(exception))
         {
             if (!first)
+            {
                 frames.Add($"--- inner {Name(link.GetType())} ---");
+            }
+
             first = false;
 
             foreach (var frame in new StackTrace(link, fNeedFileInfo: false).GetFrames())
             {
                 if (frames.Count >= MaxFrames)
+                {
                     return frames;
+                }
+
                 if (frame.GetMethod() is { } method)
+                {
                     frames.Add(Describe(method));
+                }
             }
         }
 
@@ -81,7 +89,10 @@ internal static partial class SafeExceptionDescription
         {
             var end = type.Name.IndexOf('>', StringComparison.Ordinal);
             if (end > 1)
+            {
                 name = type.Name[1..end];
+            }
+
             type = type.DeclaringType;
         }
 
@@ -93,7 +104,10 @@ internal static partial class SafeExceptionDescription
     {
         var nested = type.Name;
         for (var outer = type.DeclaringType; outer is not null; outer = outer.DeclaringType)
+        {
             nested = $"{outer.Name}+{nested}";
+        }
+
         return type.Namespace is null ? nested : $"{type.Namespace}.{nested}";
     }
 

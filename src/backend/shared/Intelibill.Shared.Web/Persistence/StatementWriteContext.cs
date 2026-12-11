@@ -19,19 +19,26 @@ public sealed class StatementWriteContext : DbContext
         Database.AutoSavepointsEnabled = false;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on owner would change exception behavior.
     public static async Task<StatementWriteContext> CreateAsync(
         DbContext owner,
         DbContextOptions<StatementWriteContext> options,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var transaction = owner.Database.CurrentTransaction ?? throw new InvalidOperationException("A statement write requires the caller's transaction.");
+        var transaction = owner.Database.CurrentTransaction ?? throw new InvalidOperationException(
+            "A statement write requires the caller's transaction.");
         var builder = new DbContextOptionsBuilder<StatementWriteContext>(options).UseModel(owner.Model);
         if (owner.GetService<IDbContextOptions>().FindExtension<CoreOptionsExtension>()?.LoggerFactory is { } loggerFactory)
+        {
             builder.UseLoggerFactory(loggerFactory);
+        }
         // Raw statements never consumed staged SaveChanges audits. Preserve only the owner's command pipeline.
         if (owner.GetService<IInterceptors>().Aggregate<IDbCommandInterceptor>() is { } commands)
+        {
             builder.AddInterceptors(commands);
+        }
+
         var context = new StatementWriteContext(builder.Options);
         try
         {
@@ -45,6 +52,7 @@ public sealed class StatementWriteContext : DbContext
             throw;
         }
     }
+#pragma warning restore CA1062
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {

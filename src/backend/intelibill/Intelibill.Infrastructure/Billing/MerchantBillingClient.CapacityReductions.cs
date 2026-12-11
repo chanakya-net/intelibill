@@ -109,18 +109,13 @@ internal sealed partial class MerchantBillingClient : IMerchantCapacityReduction
         p.SchemaVersion == 1 && p.AccountId == account && p.TermId == term && p.PreviewId != Guid.Empty &&
         p.TargetPlanId != Guid.Empty && p.TargetPlanVersionId != Guid.Empty && p.TargetPlanVersion > 0 &&
         p.TargetPlanName is { Length: > 0 and <= 80 } && p.Period is "Month" or "Year" &&
-        p.PriorCapacity is > 0 and <= CheckoutOrdersV1.MaxShops &&
-        p.TargetCapacity is > 0 && p.TargetCapacity <= p.PriorCapacity &&
-        p.PriorMemberAllowance is > 0 and <= CheckoutOrdersV1.MaxShops &&
-        p.TargetMemberAllowance is > 0 && p.TargetMemberAllowance <= p.PriorMemberAllowance &&
-        (p.TargetCapacity < p.PriorCapacity || p.TargetMemberAllowance < p.PriorMemberAllowance) &&
-        p.TargetMode is "Independent" or "Grouped" &&
-        p.SourceShopCount > 0 && p.SourceShopCount <= p.PriorCapacity &&
-        p.SlotsRemoved == p.PriorCapacity - p.TargetCapacity &&
-        p.UnusedSlots == Math.Max(0, p.PriorCapacity - p.SourceShopCount) &&
-        p.MinimumShopsToRemove == Math.Max(0, p.SourceShopCount - p.TargetCapacity) &&
+        HasValidRemovalCounts(p) &&
         CheckoutOrdersV1.IsHash(p.SourceShopHash) && CheckoutOrdersV1.IsHash(p.SourceHash) &&
         CheckoutOrdersV1.IsHash(p.ObservationDigest) &&
+        HasValidRenewalTerms(p) &&
+        p.SnapshotHash == CapacityReductionsV1.PreviewSnapshotHash(p);
+
+    private static bool HasValidRenewalTerms(CapacityReductionPreviewV1 p) =>
         p.AmountPaise is > 0 and <= CheckoutOrdersV1.MaxPaise && p.Currency == "INR" &&
         p.PriceBasis == "TaxInclusiveFinal" && p.BillingTimeZone == "Asia/Kolkata" &&
         p.CalendarVersion == "calendar-month-year/1" && p.RenewalPolicyVersion == "renewal/1" &&
@@ -130,24 +125,33 @@ internal sealed partial class MerchantBillingClient : IMerchantCapacityReduction
         EntitlementSnapshotsV1.IsInstant(p.RenewalEndsAt) && p.CurrentStartsAt < p.CurrentPaidThrough &&
         p.RenewalStartsAt == p.CurrentPaidThrough && p.RenewalStartsAt < p.RenewalEndsAt &&
         EntitlementSnapshotsV1.IsInstant(p.CreatedAt) && EntitlementSnapshotsV1.IsInstant(p.ExpiresAt) &&
-        p.ExpiresAt - p.CreatedAt == TimeSpan.FromMinutes(15) &&
-        p.SnapshotHash == CapacityReductionsV1.PreviewSnapshotHash(p);
+        p.ExpiresAt - p.CreatedAt == TimeSpan.FromMinutes(15);
+
+    private static bool HasValidRemovalCounts(CapacityReductionPreviewV1 p) =>
+        p.PriorCapacity is > 0 and <= CheckoutOrdersV1.MaxShops &&
+        p.TargetCapacity is > 0 && p.TargetCapacity <= p.PriorCapacity &&
+        p.PriorMemberAllowance is > 0 and <= CheckoutOrdersV1.MaxShops &&
+        p.TargetMemberAllowance is > 0 && p.TargetMemberAllowance <= p.PriorMemberAllowance &&
+        (p.TargetCapacity < p.PriorCapacity || p.TargetMemberAllowance < p.PriorMemberAllowance) &&
+        p.TargetMode is "Independent" or "Grouped" &&
+        p.SourceShopCount > 0 && p.SourceShopCount <= p.PriorCapacity &&
+        p.SlotsRemoved == p.PriorCapacity - p.TargetCapacity &&
+        p.UnusedSlots == Math.Max(0, p.PriorCapacity - p.SourceShopCount) &&
+        p.MinimumShopsToRemove == Math.Max(0, p.SourceShopCount - p.TargetCapacity);
 
     internal static bool IsScheduledReductionValid(ScheduledCapacityReductionV1 s, Guid account, Guid term) =>
         s.SchemaVersion == 1 && s.AccountId == account && s.TermId == term && s.ScheduleId != Guid.Empty &&
         s.PreviewId != Guid.Empty && CapacityReductionsV1.States.Contains(s.State) &&
         s.TargetPlanId != Guid.Empty && s.TargetPlanVersionId != Guid.Empty && s.TargetPlanVersion > 0 &&
         s.TargetPlanName is { Length: > 0 and <= 80 } && s.Period is "Month" or "Year" &&
-        s.PriorCapacity is > 0 and <= CheckoutOrdersV1.MaxShops &&
-        s.TargetCapacity is > 0 && s.TargetCapacity <= s.PriorCapacity &&
-        s.PriorMemberAllowance is > 0 and <= CheckoutOrdersV1.MaxShops &&
-        s.TargetMemberAllowance is > 0 && s.TargetMemberAllowance <= s.PriorMemberAllowance &&
-        (s.TargetCapacity < s.PriorCapacity || s.TargetMemberAllowance < s.PriorMemberAllowance) &&
-        s.TargetMode is "Independent" or "Grouped" &&
-        s.SourceShopCount > 0 && s.SourceShopCount <= s.PriorCapacity &&
-        s.RetainedShopCount > 0 && s.RetainedShopCount <= s.TargetCapacity && s.RetainedShopCount <= s.SourceShopCount &&
+        HasValidRetainedCapacity(s) &&
         CheckoutOrdersV1.IsHash(s.SourceShopHash) && CheckoutOrdersV1.IsHash(s.RetainedShopHash) &&
         CheckoutOrdersV1.IsHash(s.SourceHash) && CheckoutOrdersV1.IsHash(s.ObservationDigest) &&
+        HasValidScheduledTerms(s) &&
+        (s.Conflicts is null || s.Conflicts.Length <= CapacityReductionsV1.MaxInlineConflicts) &&
+        s.SnapshotHash == CapacityReductionsV1.ScheduleSnapshotHash(s);
+
+    private static bool HasValidScheduledTerms(ScheduledCapacityReductionV1 s) =>
         s.AmountPaise is > 0 and <= CheckoutOrdersV1.MaxPaise && s.Currency == "INR" &&
         s.PriceBasis == "TaxInclusiveFinal" && s.BillingTimeZone == "Asia/Kolkata" &&
         s.CalendarVersion == "calendar-month-year/1" && s.RenewalPolicyVersion == "renewal/1" &&
@@ -156,16 +160,27 @@ internal sealed partial class MerchantBillingClient : IMerchantCapacityReduction
         EntitlementSnapshotsV1.IsInstant(s.CurrentStartsAt) && EntitlementSnapshotsV1.IsInstant(s.CurrentPaidThrough) &&
         EntitlementSnapshotsV1.IsInstant(s.EffectiveAt) && EntitlementSnapshotsV1.IsInstant(s.RenewalEndsAt) &&
         s.CurrentStartsAt < s.CurrentPaidThrough && s.EffectiveAt == s.CurrentPaidThrough &&
-        s.EffectiveAt < s.RenewalEndsAt && EntitlementSnapshotsV1.IsInstant(s.CreatedAt) &&
-        (s.Conflicts is null || s.Conflicts.Length <= CapacityReductionsV1.MaxInlineConflicts) &&
-        s.SnapshotHash == CapacityReductionsV1.ScheduleSnapshotHash(s);
+        s.EffectiveAt < s.RenewalEndsAt && EntitlementSnapshotsV1.IsInstant(s.CreatedAt);
+
+    private static bool HasValidRetainedCapacity(ScheduledCapacityReductionV1 s) =>
+        s.PriorCapacity is > 0 and <= CheckoutOrdersV1.MaxShops &&
+        s.TargetCapacity is > 0 && s.TargetCapacity <= s.PriorCapacity &&
+        s.PriorMemberAllowance is > 0 and <= CheckoutOrdersV1.MaxShops &&
+        s.TargetMemberAllowance is > 0 && s.TargetMemberAllowance <= s.PriorMemberAllowance &&
+        (s.TargetCapacity < s.PriorCapacity || s.TargetMemberAllowance < s.PriorMemberAllowance) &&
+        s.TargetMode is "Independent" or "Grouped" &&
+        s.SourceShopCount > 0 && s.SourceShopCount <= s.PriorCapacity &&
+        s.RetainedShopCount > 0 && s.RetainedShopCount <= s.TargetCapacity && s.RetainedShopCount <= s.SourceShopCount;
 
     private static bool IsReductionShopPageValid(CapacityReductionShopPageV1 page, Guid account, Guid referenceId,
         Guid? after, bool expectRetained)
     {
         if (page.AccountId != account || page.ReferenceId != referenceId ||
             page.Items is not { Length: <= CapacityReductionsV1.PageSize } items)
+        {
             return false;
+        }
+
         var prior = after ?? Guid.Empty;
         foreach (var shop in items)
         {
@@ -173,7 +188,10 @@ internal sealed partial class MerchantBillingClient : IMerchantCapacityReduction
                 shop.ShopId.CompareTo(prior) <= 0 || shop.AffiliationRequestId == Guid.Empty ||
                 shop.ActiveMembers < 0 || shop.ExcessMembers < 0 ||
                 (expectRetained ? shop.Retained is null : shop.Retained is not null))
+            {
                 return false;
+            }
+
             prior = shop.ShopId;
         }
         return page.NextCursor is null || (items.Length == CapacityReductionsV1.PageSize && page.NextCursor == prior);

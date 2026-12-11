@@ -303,7 +303,8 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
     {
         using var denied = await staff.Client.PutAsJsonAsync("/api/expiry-policies", new
         {
-            expectedCatalogVersion = 1, reason = "Fixture staff attempt",
+            expectedCatalogVersion = 1,
+            reason = "Fixture staff attempt",
             policy = new { mode = "Block", expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false },
         });
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
@@ -313,9 +314,17 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
     {
         using var response = await owner.Client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = "CommerceContinuity fixture stock", barcode = Guid.NewGuid().ToString("N"), uom = "pcs", batchNumber = "commerce-continuity",
-            quantity = 5m, totalPurchaseCost = 50m, mrp = 12m, salesPrice = 12m, taxRatePercent = 0m,
-            taxIncluded = false, purchaseTaxIncluded = false,
+            itemName = "CommerceContinuity fixture stock",
+            barcode = Guid.NewGuid().ToString("N"),
+            uom = "pcs",
+            batchNumber = "commerce-continuity",
+            quantity = 5m,
+            totalPurchaseCost = 50m,
+            mrp = 12m,
+            salesPrice = 12m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
+            purchaseTaxIncluded = false,
         });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<AddInventoryResultDto>())!;
@@ -325,8 +334,12 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
     {
         using var response = await owner.Client.PostAsJsonAsync("/api/sales", new
         {
-            idempotencyKey = key.ToString("N"), customerName = "Walk-in fixture", customerPhone = "+919876543210",
-            paymentMethod = (int)PaymentMethod.Cash, paidAmount = 12m, dueAmount = 0m,
+            idempotencyKey = key.ToString("N"),
+            customerName = "Walk-in fixture",
+            customerPhone = "+919876543210",
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 12m,
+            dueAmount = 0m,
             items = new[] { new
             {
                 stock.Barcode, stock.BatchNumber, stock.ItemName, stock.InventoryBatchId,

@@ -21,14 +21,25 @@ public sealed class ProviderPaymentMessageTextTests
 
     private static readonly UploadBillingDocument Upload = new()
     {
-        Kind = Secret, FileName = Secret, MediaType = Secret, Sha256 = Secret, IssuerName = Secret,
-        IssuerReference = Secret, PreviewDigest = Secret,
+        Kind = Secret,
+        FileName = Secret,
+        MediaType = Secret,
+        Sha256 = Secret,
+        IssuerName = Secret,
+        IssuerReference = Secret,
+        PreviewDigest = Secret,
     };
 
     private static readonly SupersedeBillingDocument Correction = new()
     {
-        Kind = Secret, FileName = Secret, MediaType = Secret, Sha256 = Secret, IssuerName = Secret,
-        IssuerReference = Secret, Reason = Secret, PreviewDigest = Secret,
+        Kind = Secret,
+        FileName = Secret,
+        MediaType = Secret,
+        Sha256 = Secret,
+        IssuerName = Secret,
+        IssuerReference = Secret,
+        Reason = Secret,
+        PreviewDigest = Secret,
     };
 
     private static readonly Dictionary<string, Func<object>> Messages = new(StringComparer.Ordinal)
@@ -57,7 +68,7 @@ public sealed class ProviderPaymentMessageTextTests
             Caller, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Correction, Secret, Bytes),
     };
 
-    public static TheoryData<string> Cases => new(Messages.Keys);
+    public static TheoryData<string> Cases => [with(Messages.Keys)];
 
     [Theory]
     [MemberData(nameof(Cases))]

@@ -89,7 +89,11 @@ public sealed partial class BillingDelegationTests
 
         await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Owner,
             "GRANT SELECT ON billing_fixture.memberships TO licensing_runtime");
-        using var recovered = await BillingDelegationFixture.SendAssertionAsync(internalClient, account, assertion.Request, assertion.Token);
+        using var recovered = await BillingDelegationFixture.SendAssertionAsync(
+            internalClient,
+            account,
+            assertion.Request,
+            assertion.Token);
         Assert.Equal(HttpStatusCode.OK, recovered.StatusCode);
         Assert.Equal(1L, await ReplayCountAsync(fixture));
     }

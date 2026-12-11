@@ -166,7 +166,9 @@ public sealed partial class SafeDiagnosticsConsumerRegressionTests(SharedPostgre
         string[] formFields = ["totp_code", "recovery-code", "recovery_codes"];
 
         Assert.All(challengeFields, name => Assert.Equal(LogEventRedactor.Masked, Assert.IsType<ScalarValue>(challenge[name]).Value));
-        Assert.All(formFields, name => Assert.Equal(LogEventRedactor.Masked, Assert.IsType<ScalarValue>(form[new ScalarValue(name)]).Value));
+        Assert.All(
+            formFields,
+            name => Assert.Equal(LogEventRedactor.Masked, Assert.IsType<ScalarValue>(form[new ScalarValue(name)]).Value));
         Assert.Equal("Internal.Unexpected", Assert.IsType<ScalarValue>(challenge["ErrorCode"]).Value);
         Assert.Equal(500, Assert.IsType<ScalarValue>(challenge["StatusCode"]).Value);
     }
@@ -219,7 +221,9 @@ public sealed partial class SafeDiagnosticsConsumerRegressionTests(SharedPostgre
                 var (_, _, body) = await ThrowAsync(host);
                 var traceId = JsonElement.Parse(body).GetProperty("traceId").GetString()!;
                 var span = await host.Spans.WaitForServerSpanAsync(traceId);
-                output.WriteLine($"{host.Name} span: status {span.Status}, description '{span.StatusDescription}', tags {string.Join(',', span.Tags.Keys)}");
+                output.WriteLine(
+                    $"{host.Name} span: status {span.Status}, description '{span.StatusDescription}', tags " +
+                    $"{string.Join(',', span.Tags.Keys)}");
 
                 Assert.Equal(ActivityStatusCode.Error, span.Status);
                 Assert.Null(span.StatusDescription);
@@ -232,8 +236,12 @@ public sealed partial class SafeDiagnosticsConsumerRegressionTests(SharedPostgre
 
     private IHostUnderTest[] Hosts(bool maskPii) =>
     [
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         new MerchantHost(database.MerchantRuntime, maskPii),
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         new LicensingHost(database.LicensingRuntime, maskPii),
+#pragma warning restore CA2000
     ];
 
     private static async Task<(HttpStatusCode Status, string? MediaType, string Body)> ThrowAsync(IHostUnderTest host)
@@ -254,7 +262,7 @@ public sealed partial class SafeDiagnosticsConsumerRegressionTests(SharedPostgre
             Request = new
             {
                 Headers = new Dictionary<string, string> { ["Authorization"] = Sentinels.NestedHeader },
-                Body = new { AccessToken = Sentinels.NestedToken, Password = Sentinels.Password },
+                Body = new { AccessToken = Sentinels.NestedToken, Sentinels.Password },
             },
             Form = new Dictionary<string, object> { ["refresh_token"] = Sentinels.NestedRefresh },
         };

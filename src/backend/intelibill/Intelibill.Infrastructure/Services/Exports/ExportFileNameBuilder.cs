@@ -4,8 +4,9 @@ using Intelibill.Domain.Enums;
 
 namespace Intelibill.Infrastructure.Services.Exports;
 
-public sealed class ExportFileNameBuilder : IExportFileNameBuilder
+public sealed partial class ExportFileNameBuilder : IExportFileNameBuilder
 {
+#pragma warning disable CA1062 // An explicit null guard on format and shopName would change exception behavior.
     public string BuildFileName(
         string shopName,
         string format,
@@ -19,14 +20,18 @@ public sealed class ExportFileNameBuilder : IExportFileNameBuilder
 
         return $"{sanitizedShop}-sales-{normalizedLevel}-{startDate:yyyy-MM-dd}-to-{endDate:yyyy-MM-dd}{extension}";
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on format would change exception behavior.
     public string BuildGstr1FileName(GstReturnType returnType, string gstin, string fp, string format)
     {
         var prefix = returnType == GstReturnType.Iff ? "IFF" : "GSTR1";
         var extension = GetExtension(format);
         return $"{prefix}_{gstin}_{fp}{extension}";
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on format would change exception behavior.
     public string GetContentType(string format)
     {
         return format.ToLowerInvariant() switch
@@ -37,27 +42,24 @@ public sealed class ExportFileNameBuilder : IExportFileNameBuilder
             _ => "application/octet-stream"
         };
     }
+#pragma warning restore CA1062
 
-    private static string SanitizeShopName(string shopName)
+    internal static string SanitizeShopName(string shopName)
     {
-        // Lowercase
-        var lower = shopName.ToLowerInvariant();
-
-        // Replace whitespace with hyphens
-        var with_hyphens = Regex.Replace(lower, @"\s+", "-");
-
-        // Remove unsafe characters (keep only alphanumeric and hyphens)
-        var safe = Regex.Replace(with_hyphens, @"[^a-z0-9\-]", string.Empty);
-
-        // Collapse repeated hyphens
-        var collapsed = Regex.Replace(safe, "-{2,}", "-");
-
-        // Trim hyphens from start/end
-        var trimmed = collapsed.Trim('-');
-
-        // Fallback to "shop" if empty
+        var withHyphens = Whitespace().Replace(shopName.ToLowerInvariant(), "-");
+        var safe = UnsafeCharacters().Replace(withHyphens, string.Empty);
+        var trimmed = RepeatedHyphens().Replace(safe, "-").Trim('-');
         return string.IsNullOrEmpty(trimmed) ? "shop" : trimmed;
     }
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Whitespace();
+
+    [GeneratedRegex(@"[^a-z0-9\-]")]
+    private static partial Regex UnsafeCharacters();
+
+    [GeneratedRegex("-{2,}")]
+    private static partial Regex RepeatedHyphens();
 
     private static string GetExtension(string format)
     {

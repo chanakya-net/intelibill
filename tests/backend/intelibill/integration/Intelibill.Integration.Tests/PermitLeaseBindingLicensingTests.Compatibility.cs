@@ -25,7 +25,9 @@ public sealed partial class PermitLeaseBindingLicensingTests
             Assert.Equal(new Evidence(0, 0, 0), await EvidenceAsync(unlicensed.Shop));
 
             // 2) Session without a usable refresh credential is refused and rolls back its sequence range.
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
             var licensed = await OpenShopAsync(CreateClient(host), verified, verified.AddDays(30));
+#pragma warning restore CA2000
             using var expiredRefreshClient = await CreateSecondSessionClientAsync(host, licensed, verified.AddDays(30));
             var secondSessionId = ReadSessionId(expiredRefreshClient);
             _clock.Now = verified.AddHours(1);
@@ -42,14 +44,21 @@ public sealed partial class PermitLeaseBindingLicensingTests
             }
 
             // 3) Enforced trading restriction refuses the reservation and rolls back everything.
-            await ApplyAsync(licensed.Binding, verified.AddDays(30), revision: 2, restriction: "Trading", suspensionEffectiveAt: _clock.Now);
+            await ApplyAsync(
+                licensed.Binding,
+                verified.AddDays(30),
+                revision: 2,
+                restriction: "Trading",
+                suspensionEffectiveAt: _clock.Now);
             await EnforceAsync(licensed.Shop);
             using var ownerClient = await CreateSecondSessionClientAsync(host, licensed, verified.AddDays(30));
             var restricted = await ownerClient.PostAsJsonAsync(
                 "/api/sales/invoice-leases/reserve", new { deviceId = Device, blockSize = 25 }, Ct);
             await AssertProblemAsync(restricted, HttpStatusCode.Forbidden, "Licence.TradingRestricted");
             await using (var db = Open(Migrator))
+            {
                 Assert.False(await db.InvoiceLeases.AnyAsync(x => x.ShopId == licensed.Shop, Ct));
+            }
         }
 
         // 4) Licensed shop with no offline-permit signing key falls back to a legacy lease with zero evidence.
@@ -137,7 +146,9 @@ public sealed partial class PermitLeaseBindingLicensingTests
     private static void AssertNoLicenceEvidence(JsonElement lease)
     {
         if (lease.TryGetProperty("licenceEvidence", out var evidence))
+        {
             Assert.Equal(JsonValueKind.Null, evidence.ValueKind);
+        }
     }
 
     private static Guid ReadSessionId(HttpClient client)

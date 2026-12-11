@@ -20,7 +20,9 @@ public sealed class Gstr2bCaseSync(IGstr2bRepository repository)
         var linked = cases.Where(item => item.IsCurrent && item.LinkedGstr2bLineId.HasValue
             && item.LinkedSupplierBillId is { } bill && liveBooks.Contains(bill)).OrderBy(item => item.Id).ToArray();
         if (linked.Length == 0)
+        {
             return [];
+        }
 
         var verified = linked.Where(item => lines.TryGetValue(item.LinkedGstr2bLineId.GetValueOrDefault(), out var line)
             && item.LinkedEvidenceHash == Gstr2bEvidence.Of(line)).ToDictionary(item => item.Id);
@@ -38,7 +40,9 @@ public sealed class Gstr2bCaseSync(IGstr2bRepository repository)
                 ? lines[item.LinkedGstr2bLineId.GetValueOrDefault()]
                 : FindReplacement(reviewed, lines, byEvidence);
             if (selected is null || takenLines.Contains(selected.Id) || !takenBooks.Add(bill))
+            {
                 continue;
+            }
 
             takenLines.Add(selected.Id);
             restored.Add(new Gstr2bRestoredPair(item, new ConfirmedPair(selected.Id, bill)));
@@ -60,7 +64,9 @@ public sealed class Gstr2bCaseSync(IGstr2bRepository repository)
         foreach (var choice in choices)
         {
             if ((current.GetValueOrDefault(choice.LineId) ?? earlier.GetValueOrDefault(choice.LineId)) is { } line)
+            {
                 result.Add(choice.CaseId, line);
+            }
         }
 
         return result;
@@ -70,10 +76,14 @@ public sealed class Gstr2bCaseSync(IGstr2bRepository repository)
         Gstr2bLine? previous, IReadOnlyDictionary<Guid, Gstr2bLine> current, ILookup<string, Gstr2bLine> byEvidence)
     {
         if (previous is null)
+        {
             return null;
+        }
 
         if (current.TryGetValue(previous.Id, out var selected))
+        {
             return selected;
+        }
 
         var candidates = byEvidence[Gstr2bEvidence.Of(previous)].Take(2).ToArray();
         return candidates.Length == 1 ? candidates[0] : null;
@@ -83,12 +93,13 @@ public sealed class Gstr2bCaseSync(IGstr2bRepository repository)
         Gstr2bPeriodKey key,
         IReadOnlyList<Gstr2bMatchCase> cases,
         IReadOnlyList<Gstr2bMatch> matches,
-        IReadOnlyDictionary<Guid, Gstr2bLine> lines,
-        IReadOnlyDictionary<Guid, Gstr2bBookCandidate> books,
+        (IReadOnlyDictionary<Guid, Gstr2bLine> Lines, IReadOnlyDictionary<Guid, Gstr2bBookCandidate> Books) records,
         IReadOnlyList<Gstr2bRestoredPair> confirmed,
-        Guid actor,
-        DateTimeOffset now)
+        (Guid Actor, DateTimeOffset Now) audit)
     {
+        var (lines, books) = records;
+        var (actor, now) = audit;
+
         var byKey = cases.ToDictionary(item => item.MatchKey, StringComparer.Ordinal);
         var restored = confirmed.ToDictionary(pair => pair.Case.Id);
         var active = matches.GroupBy(match => match.MatchKey, StringComparer.Ordinal).ToArray();
@@ -97,12 +108,16 @@ public sealed class Gstr2bCaseSync(IGstr2bRepository repository)
         {
             var updated = ApplyGroup(byKey.GetValueOrDefault(group.Key), group.ToArray(), write);
             if (updated.IsError)
+            {
                 return updated.Errors;
+            }
         }
 
         var seen = active.Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
         foreach (var prior in cases.Where(prior => !seen.Contains(prior.MatchKey)))
+        {
             prior.SetCurrent(false);
+        }
 
         return Result.Success;
     }
@@ -114,13 +129,20 @@ public sealed class Gstr2bCaseSync(IGstr2bRepository repository)
             .ThenBy(candidate => candidate.Gstr2bLineId)
             .First();
         if (item is null && match.Outcome == Gstr2bMatchOutcome.Matched)
+        {
             return Result.Success;
+        }
 
         var evidence = GroupEvidence(group, write.Lines);
         if (item is null)
         {
-            item = Gstr2bMatchCase.Open(write.Key, match.MatchKey, match.Outcome, match.Gstr2bLineId,
-                match.SupplierBillId, ReadSupplier(match, write), write.Actor, write.Now);
+            item = Gstr2bMatchCase.Open(
+                write.Key,
+                match.MatchKey,
+                match.Outcome,
+                (match.Gstr2bLineId, match.SupplierBillId),
+                ReadSupplier(match, write),
+                (write.Actor, write.Now));
             item.SetEvidenceHash(evidence);
             repository.AddCase(item);
             return Result.Success;
@@ -141,25 +163,31 @@ public sealed class Gstr2bCaseSync(IGstr2bRepository repository)
         {
             var reopened = item.Reopen(match.Outcome, write.Now);
             if (reopened.IsError)
+            {
                 return reopened.Errors;
+            }
 
             AddEvent(item, Gstr2bCaseAction.Reopened, prior, write);
         }
 
         item.SetEvidenceHash(evidence);
         if (item.Status != Gstr2bCaseStatus.Open || match.Outcome != Gstr2bMatchOutcome.Matched)
+        {
             return Result.Success;
+        }
 
         var resolved = item.AutoResolve(match.Outcome, write.Actor, write.Now);
         if (resolved.IsError)
+        {
             return resolved.Errors;
+        }
 
         AddEvent(item, Gstr2bCaseAction.AutoResolved, Gstr2bCaseStatus.Open, write);
         return Result.Success;
     }
 
     private void AddEvent(Gstr2bMatchCase item, Gstr2bCaseAction action, Gstr2bCaseStatus from, CaseSyncContext write) =>
-        repository.AddCaseEvent(Gstr2bMatchCaseEvent.Record(item, action, from, write.Actor, null, null, null, write.Now));
+        repository.AddCaseEvent(Gstr2bMatchCaseEvent.Record(item, (action, from), (write.Actor, null), null, null, write.Now));
 
     private static string? ReadSupplier(Gstr2bMatch match, CaseSyncContext write) =>
         (match.Gstr2bLineId is { } line ? write.Lines.GetValueOrDefault(line)?.SupplierGstin : null)

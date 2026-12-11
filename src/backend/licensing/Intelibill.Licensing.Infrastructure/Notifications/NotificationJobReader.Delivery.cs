@@ -14,7 +14,10 @@ internal sealed class BillingEmailCaptureLinks(IOptions<BillingEmailOptions> opt
     {
         if (state is not ("SmtpAccepted" or "Uncertain") || !options.Value.CanCapture(smtp.Value, env)
             || BillingEmailOptions.LocalOrigin(options.Value.MailpitUiOrigin) is not { } origin)
+        {
             return null;
+        }
+
         return new Uri(origin, "/search?q=" + Uri.EscapeDataString($"message-id:{id:N}@notices.intelibill.invalid")).AbsoluteUri;
     }
 }

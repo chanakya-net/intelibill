@@ -94,7 +94,9 @@ public sealed partial class EnforcementAcceptanceLicensingTests
             services.RemoveAll<IShopUpdatesNotifier>();
             services.AddSingleton<IShopUpdatesNotifier>(witness);
             if (commit is not null)
+            {
                 services.AddSingleton<IInterceptor>(commit);
+            }
         });
 
     private static async Task<Guid> SeedDiscountAsync(HttpClient client, DiscountNotificationWitness witness)
@@ -127,11 +129,16 @@ public sealed partial class EnforcementAcceptanceLicensingTests
             // itself too early. A correct write can commit after the bounded wait and only then notify.
             var attempt = Interlocked.Exchange(ref _armed, 0);
             if (attempt == 0)
+            {
                 return result;
+            }
 
             await witness.CanReadAsync(TimeSpan.FromSeconds(2), cancellationToken);
             if (attempt == 2)
+            {
                 throw new InvalidOperationException("Fixture refuses the discount transaction commit.");
+            }
+
             return result;
         }
     }
@@ -144,7 +151,9 @@ public sealed partial class EnforcementAcceptanceLicensingTests
             DateTimeOffset occurredOn, CancellationToken cancellationToken = default)
         {
             if (eventType != "DiscountRuleChanged")
+            {
                 return;
+            }
 
             await using var db = Open(connection());
             await db.Database.OpenConnectionAsync(cancellationToken);

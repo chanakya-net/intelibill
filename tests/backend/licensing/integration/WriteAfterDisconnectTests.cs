@@ -35,7 +35,10 @@ public sealed class WriteAfterDisconnectTests(LicensingPostgreSqlFixture databas
 
         cut.Arm();
         using (await payer.Client.PostAsJsonAsync(orders, create))
+        {
             Assert.Equal(1, cut.Disconnects);
+        }
+
         await cut.WriteSettledAsync();
         Assert.Equal(0L, await fixture.CountAsync("checkout_orders"));
 
@@ -57,7 +60,10 @@ public sealed class WriteAfterDisconnectTests(LicensingPostgreSqlFixture databas
 
         cut.Arm();
         using (await RefundRequestTests.PostRefundAsync(client, purchase.Account, body))
+        {
             Assert.Equal(1, cut.Disconnects);
+        }
+
         await cut.WriteSettledAsync();
         Assert.Equal(0L, await fixture.CountAsync("refund_requests"));
 
@@ -103,7 +109,10 @@ public sealed class WriteAfterDisconnectTests(LicensingPostgreSqlFixture databas
         for (var attempt = 0; attempt < 150; attempt++)
         {
             if (await fixture.CountAsync(table) == 1L)
+            {
                 return true;
+            }
+
             await Task.Delay(100);
         }
         return false;
@@ -117,8 +126,12 @@ public sealed class WriteAfterDisconnectTests(LicensingPostgreSqlFixture databas
         object command, byte[] bytes)
     {
         using var form = new MultipartFormDataContent();
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         form.Add(JsonContent.Create(command), "command");
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         var content = new ByteArrayContent(bytes);
+#pragma warning restore CA2000
         content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
         form.Add(content, "content", "fixture-invoice.pdf");
         return await billing.SendAsync(HttpMethod.Post, path, form, await CatalogueAdminFixture.ProofAsync(billing));

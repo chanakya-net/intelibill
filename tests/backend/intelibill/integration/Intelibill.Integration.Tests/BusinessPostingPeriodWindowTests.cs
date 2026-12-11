@@ -158,7 +158,9 @@ public sealed class BusinessPostingPeriodWindowTests(PostgreSqlTestFixture fixtu
         // 19:00Z on 31 July is 00:30 IST on 1 August: August in the shop's zone, still July in UTC.
         Clock.Set(Utc(2026, 7, 31, 19, 0));
         using (var voided = await SendAsync(shop, HttpMethod.Post, $"/api/sales/returns/{returnId}/void", new { reason = "Wrong invoice" }))
+        {
             Assert.Equal(HttpStatusCode.NoContent, voided.StatusCode);
+        }
 
         Assert.Equal(["Return"], (await XlsxAdjustmentRowsAsync(shop, July1, July31)).Select(r => r.Entry).ToArray());
         var august = Assert.Single(await XlsxAdjustmentRowsAsync(shop, Aug1, Aug31));

@@ -28,7 +28,9 @@ internal sealed class NotificationPlanningSchedule(LicensingDbContext db) : INot
             await tx.CommitAsync(ct);
             total += accounts.Count;
             if (accounts.Count < RequestPageSize)
+            {
                 return total;
+            }
 
             after = accounts.Max();
         }

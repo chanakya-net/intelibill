@@ -8,6 +8,7 @@ namespace Intelibill.Licensing.Infrastructure.Migrations;
 [Migration("20261130151000_BillingChangeVersions")]
 public sealed class BillingChangeVersionsMigration : Migration
 {
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         CREATE TABLE public.billing_change_versions (
             account_id uuid NOT NULL, owner_only boolean NOT NULL, stamp uuid NOT NULL,
@@ -82,11 +83,14 @@ public sealed class BillingChangeVersionsMigration : Migration
             current_setting('app.billing_change_observer',true)='on'
             AND nullif(current_setting('app.billing_actor_id',true),'') IS NOT NULL);
         """);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         DROP TABLE public.billing_catalogue_change_versions;
         DROP FUNCTION public.billing_finance_change_revision(uuid,uuid);
         DROP TABLE public.billing_finance_cursor, public.billing_change_versions,
             public.billing_actor_change_versions, public.billing_order_actor_stamps;
         """);
+#pragma warning restore CA1062
 }

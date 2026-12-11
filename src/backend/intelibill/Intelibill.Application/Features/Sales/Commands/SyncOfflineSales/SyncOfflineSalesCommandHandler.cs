@@ -1,7 +1,6 @@
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Licensing;
-using Intelibill.Application.Features.OfflineReconciliation;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces;
@@ -13,7 +12,7 @@ namespace Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 /// Syncs a device's queued offline invoices. Each invoice is stored as an envelope before anything
 /// else can hold or post it, so every held case points at the exact payload the server received.
 /// </summary>
-public sealed class SyncOfflineSalesCommandHandler(
+public sealed partial class SyncOfflineSalesCommandHandler(
     IUserRepository userRepository,
     OfflineSaleReceiptReader receiptReader,
     IOfflineSubmissionRepository offlineSubmissionRepository,
@@ -31,16 +30,35 @@ public sealed class SyncOfflineSalesCommandHandler(
     private const string StatusSyncedWithWarnings = "SyncedWithWarnings";
     private const string StageSavepoint = "offline_sale_stage";
 
+    private readonly record struct SyncBatch(
+        SyncOfflineSalesCommand Command,
+        ShopRole ActorRole,
+        string DeviceId,
+        DateTimeOffset Now,
+        IReadOnlyDictionary<Guid, DiscountRule> ActiveDiscountRulesById);
+
+    private readonly record struct StoredInvoice(
+        OfflineSubmission Submission,
+        OfflineSaleSyncCommand Sale,
+        InvoiceLease? Lease);
+
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.Recovery)]
     public async Task<ErrorOr<OfflineSalesSyncResponseDto>> HandleAsync(
         SyncOfflineSalesCommand command,
         CancellationToken cancellationToken)
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
-        if (actor is null) return Errors.Auth.UserNotFound;
+        if (actor is null)
+        {
+            return Errors.Auth.UserNotFound;
+        }
 
         var membership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ShopId && sm.IsActive);
-        if (membership is null) return Errors.Shop.MembershipNotFound;
+        if (membership is null)
+        {
+            return Errors.Shop.MembershipNotFound;
+        }
 
         var deviceId = command.DeviceId.Trim();
         var now = timeProvider.GetUtcNow();
@@ -51,34 +69,40 @@ public sealed class SyncOfflineSalesCommandHandler(
         var results = new List<OfflineSaleSyncResultDto>(command.Sales.Count);
         foreach (var sale in command.Sales)
         {
-            results.Add(await SyncSaleAsync(command, membership.Role, sale, deviceId, now, activeDiscountRulesById, cancellationToken));
+            var batch = new SyncBatch(command, membership.Role, deviceId, now, activeDiscountRulesById);
+            results.Add(await SyncSaleAsync(batch, sale, cancellationToken));
         }
 
         return new OfflineSalesSyncResponseDto(results);
     }
+#pragma warning restore CA1062
 
     private async Task<OfflineSaleSyncResultDto> SyncSaleAsync(
-        SyncOfflineSalesCommand command,
-        ShopRole actorRole,
+        SyncBatch batch,
         OfflineSaleSyncCommand sale,
-        string deviceId,
-        DateTimeOffset now,
-        IReadOnlyDictionary<Guid, DiscountRule> activeDiscountRulesById,
         CancellationToken cancellationToken)
     {
+        var command = batch.Command;
         if (OfflineSaleSyncHelpers.CheckIdentity(sale, out var normalizedId, out var invNum) is { } identityError)
+        {
             return OfflineSaleSyncHelpers.BuildErrorResult(normalizedId, identityError);
+        }
 
         var (candidate, incomingLease) = await receiptReader.ReadCandidateAsync(
-            command, sale, deviceId, normalizedId, invNum, now, cancellationToken);
+            command, sale, (batch.DeviceId, normalizedId, invNum), batch.Now, cancellationToken);
 
-        var recorded = await CommitReceiptAsync(command.ShopId, deviceId, candidate, cancellationToken);
+        var recorded = await CommitReceiptAsync(command.ShopId, batch.DeviceId, candidate, cancellationToken);
         if (recorded.IsError)
+        {
             return OfflineSaleSyncHelpers.BuildErrorResult(normalizedId, recorded.FirstError);
+        }
 
         return await ProcessCommittedReceiptAsync(
-            command, actorRole, recorded.Value, new SubmittedReceipt(candidate.PayloadHash, sale),
-            incomingLease, now, activeDiscountRulesById, cancellationToken);
+            batch,
+            recorded.Value,
+            new SubmittedReceipt(candidate.PayloadHash, sale),
+            incomingLease,
+            cancellationToken);
     }
 
     private async Task<ErrorOr<OfflineSubmission>> CommitReceiptAsync(
@@ -108,18 +132,17 @@ public sealed class SyncOfflineSalesCommandHandler(
         finally
         {
             if (open)
+            {
                 await AbandonAsync(CancellationToken.None);
+            }
         }
     }
 
     private async Task<OfflineSaleSyncResultDto> ProcessCommittedReceiptAsync(
-        SyncOfflineSalesCommand command,
-        ShopRole actorRole,
+        SyncBatch batch,
         OfflineSubmission initialReceipt,
         SubmittedReceipt submittedReceipt,
         InvoiceLease? incomingLease,
-        DateTimeOffset now,
-        IReadOnlyDictionary<Guid, DiscountRule> activeDiscountRulesById,
         CancellationToken cancellationToken)
     {
         await unitOfWork.BeginTransactionAsync(cancellationToken);
@@ -128,13 +151,10 @@ public sealed class SyncOfflineSalesCommandHandler(
         {
             // Every path below commits or abandons the transaction before it returns.
             var result = await ProcessUnderDeviceLockAsync(
-                command,
-                actorRole,
+                batch,
                 initialReceipt,
                 submittedReceipt,
                 incomingLease,
-                now,
-                activeDiscountRulesById,
                 cancellationToken);
             open = false;
             return result;
@@ -142,51 +162,47 @@ public sealed class SyncOfflineSalesCommandHandler(
         finally
         {
             if (open)
+            {
                 await AbandonAsync(CancellationToken.None);
+            }
         }
     }
 
     private async Task<OfflineSaleSyncResultDto> ProcessUnderDeviceLockAsync(
-        SyncOfflineSalesCommand command,
-        ShopRole actorRole,
+        SyncBatch batch,
         OfflineSubmission initialReceipt,
         SubmittedReceipt submittedReceipt,
         InvoiceLease? incomingLease,
-        DateTimeOffset now,
-        IReadOnlyDictionary<Guid, DiscountRule> activeDiscountRulesById,
         CancellationToken cancellationToken)
     {
+        var command = batch.Command;
         var lockOutcome = await offlineSubmissionRepository.LockDeviceIntakeAsync(
             command.ShopId,
             initialReceipt.DeviceId,
             cancellationToken);
         if (lockOutcome == RowLockOutcome.TimedOut)
+        {
             return await RefuseAsync(initialReceipt.ClientSaleId, Errors.Reconciliation.ConcurrentChange, cancellationToken);
+        }
 
         var submission = await offlineSubmissionRepository.GetTrackedByIdAsync(command.ShopId, initialReceipt.Id, cancellationToken)
             ?? initialReceipt;
-        var hold = new HeldCase(
-            command.ShopId, submission.ClientSaleId, submission.DeviceId, submission.InvoiceNumber,
-            submission.Id, submission.SubmittedByUserId, actorRole, command.ActorUserId);
+        var hold = CreateHeldCase(batch, submission);
 
         var storedSale = OfflineSubmissionPayload.TryReadValidatedSync(
             command.ShopId, submission, submittedReceipt.PayloadHash, submittedReceipt.Command);
         if (storedSale is null)
-            return await HoldCorruptedPayloadAsync(hold, now, cancellationToken);
+        {
+            return await HoldCorruptedPayloadAsync(hold, batch.Now, cancellationToken);
+        }
 
         var lease = await receiptReader.ResolveEffectiveLeaseAsync(command.ShopId, submission, incomingLease, cancellationToken);
 
-        // Existing canonical history hold wins immediately after authorized receipt capture, including linked envelopes.
-        var existingHistory = await reconciliationIssueRepository.FindCanonicalHistoryCaseAsync(
-            command.ShopId, submission.Id, includeResolvedTypedCase: false, cancellationToken);
-        if (existingHistory is not null)
+        var invoice = new StoredInvoice(submission, storedSale, lease);
+        if (await ScreenSubmissionAsync(batch, hold, invoice, cancellationToken) is { } screened)
         {
-            return await SettleExistingHistoryCaseAsync(
-                hold, existingHistory, submission, storedSale, lease, now, activeDiscountRulesById, cancellationToken);
-        }
-
-        if (await ScreenSubmissionAsync(command, hold, submission, storedSale, cancellationToken) is { } screened)
             return screened;
+        }
 
         if (lease is null)
         {
@@ -196,29 +212,26 @@ public sealed class SyncOfflineSalesCommandHandler(
 
         var timingError = OfflineIssueTimingPolicy.Evaluate(lease, storedSale.SoldAt, submission.ReceivedAt);
         if (await ScreenInvoiceAsync(hold, submission, timingError, cancellationToken) is { } invoiceHeld)
+        {
             return invoiceHeld;
+        }
 
         // Acquire licence fence once under the device lock so historical assessment runs before any generic hold.
         var fence = await EnterRecoveryFenceAsync(command.ShopId, submission.ClientSaleId, cancellationToken);
         if (fence.Refusal is { } fenceRefused)
+        {
             return fenceRefused;
-        var fencedLicence = fence.Licence;
+        }
 
+        var fencedLicence = fence.Licence;
         var pending = await FindPendingCaseAsync(command.ShopId, submission.Id, cancellationToken);
 
-        var postingRequest = BuildPostingRequest(
-            command,
-            submission,
-            storedSale,
-            now,
-            activeDiscountRulesById,
-            lease,
-            fencedLicence);
+        var postingRequest = BuildPostingRequest(batch, submission, storedSale, lease, fencedLicence);
 
-        var historyOutcome = await AssessLicenceHistoryAsync(
-            hold, submission, pending, fencedLicence, postingRequest, now, cancellationToken);
-        if (historyOutcome is not null)
+        if (await AssessLicenceHistoryAsync(hold, submission, pending, postingRequest, cancellationToken) is { } historyOutcome)
+        {
             return historyOutcome;
+        }
 
         if (pending is not null && IsBlockingPendingHold(pending, fencedLicence?.CurrentDecision().Enforced == true))
         {
@@ -233,17 +246,42 @@ public sealed class SyncOfflineSalesCommandHandler(
                 historicalTiming, cancellationToken);
         }
 
-        return await StageAndCommitAsync(hold, submission, postingRequest, now, cancellationToken);
+        return await StageAndCommitAsync(hold, submission, postingRequest, batch.Now, cancellationToken);
     }
 
-    /// <summary>Settles a foreign issuer, an already posted sale or a malformed payload; null lets the sale continue.</summary>
+    private static HeldCase CreateHeldCase(SyncBatch batch, OfflineSubmission submission) =>
+        new(
+            batch.Command.ShopId,
+            submission.ClientSaleId,
+            submission.DeviceId,
+            submission.InvoiceNumber,
+            submission.Id,
+            submission.SubmittedByUserId,
+            batch.ActorRole,
+            batch.Command.ActorUserId);
+
+    /// <summary>Settles an existing history case, a foreign issuer, an already posted sale or a malformed payload.</summary>
     private async Task<OfflineSaleSyncResultDto?> ScreenSubmissionAsync(
-        SyncOfflineSalesCommand command,
+        SyncBatch batch,
         HeldCase hold,
-        OfflineSubmission submission,
-        OfflineSaleSyncCommand storedSale,
+        StoredInvoice invoice,
         CancellationToken cancellationToken)
     {
+        var command = batch.Command;
+        var (submission, storedSale, _) = invoice;
+        // Existing canonical history hold wins immediately after authorized receipt capture, including linked envelopes.
+        var existingHistory = await reconciliationIssueRepository.FindCanonicalHistoryCaseAsync(
+            command.ShopId, submission.Id, includeResolvedTypedCase: false, cancellationToken);
+        if (existingHistory is not null)
+        {
+            return await SettleExistingHistoryCaseAsync(
+                hold,
+                existingHistory,
+                invoice,
+                batch,
+                cancellationToken);
+        }
+
         // The web client stamps every invoice with its issuer and never sends another user's invoices; one
         // without an issuer, or issued by someone else, is reviewed, never posted as the submitter's.
         if (storedSale.IssuedByUserId != command.ActorUserId)
@@ -261,11 +299,15 @@ public sealed class SyncOfflineSalesCommandHandler(
             submission.ClientSaleId,
             cancellationToken);
         if (existing is not null)
+        {
             return await SettleExistingSaleAsync(hold, submission, existing, cancellationToken);
+        }
 
         var structure = salePoster.CheckStructure(storedSale);
         if (structure.IsError)
+        {
             return await RefuseAsync(submission.ClientSaleId, structure.FirstError, cancellationToken);
+        }
 
         return null;
     }
@@ -304,150 +346,6 @@ public sealed class SyncOfflineSalesCommandHandler(
         return corrupted;
     }
 
-    private async Task<OfflineSaleSyncResultDto> SettleExistingHistoryCaseAsync(
-        HeldCase hold,
-        ReconciliationIssue existingHistory,
-        OfflineSubmission submission,
-        OfflineSaleSyncCommand storedSale,
-        InvoiceLease? lease,
-        DateTimeOffset now,
-        IReadOnlyDictionary<Guid, DiscountRule> activeDiscountRulesById,
-        CancellationToken cancellationToken)
-    {
-        var outcome = await HandleExistingHistoryCaseAsync(
-            hold, existingHistory, submission, storedSale, lease, now, activeDiscountRulesById, cancellationToken);
-        if (outcome.Commit)
-        {
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-            await unitOfWork.CommitTransactionAsync(cancellationToken);
-        }
-        else
-        {
-            await AbandonAsync(cancellationToken);
-        }
-        return outcome.Result;
-    }
-
-    private async Task<OfflineSaleSyncResultDto> SettleExistingSaleAsync(
-        HeldCase hold,
-        OfflineSubmission submission,
-        Sale existing,
-        CancellationToken cancellationToken)
-    {
-        if (!string.Equals(existing.RequestHash, submission.PayloadHash, StringComparison.Ordinal))
-        {
-            return await HoldAndCommitAsync(hold, existing.Id, ReconciliationIssueType.ValidationConflict,
-                Errors.Sale.IdempotencyConflict, cancellationToken);
-        }
-
-        if (submission.SaleId is null)
-        {
-            submission.LinkSale(existing.Id);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-        }
-        await unitOfWork.CommitTransactionAsync(cancellationToken);
-        return OfflineSaleSyncHelpers.BuildDuplicateResult(submission.ClientSaleId, existing);
-    }
-
-    private async Task<(ShopLicenceLease? Licence, OfflineSaleSyncResultDto? Refusal)> EnterRecoveryFenceAsync(
-        Guid shopId,
-        string clientSaleId,
-        CancellationToken cancellationToken)
-    {
-        if (licenceFence is null)
-            return (null, null);
-
-        var entered = await licenceFence.EnterAsync(shopId, LicenceAction.Recovery, cancellationToken);
-        if (entered.IsError)
-            return (null, await RefuseAsync(clientSaleId, entered.FirstError, cancellationToken));
-        return (entered.Value, null);
-    }
-
-    private async Task<ReconciliationIssue?> FindPendingCaseAsync(
-        Guid shopId,
-        Guid submissionId,
-        CancellationToken cancellationToken) =>
-        await reconciliationIssueRepository.FindUnresolvedPrePostingByEnvelopeAsync(shopId, submissionId, cancellationToken)
-            ?? await reconciliationIssueRepository.FindUnresolvedByEnvelopeAsync(shopId, submissionId, cancellationToken);
-
-    private static OfflineSalePostingRequest BuildPostingRequest(
-        SyncOfflineSalesCommand command,
-        OfflineSubmission submission,
-        OfflineSaleSyncCommand storedSale,
-        DateTimeOffset now,
-        IReadOnlyDictionary<Guid, DiscountRule> activeDiscountRulesById,
-        InvoiceLease lease,
-        ShopLicenceLease? fencedLicence) =>
-        new(
-            command.ShopId,
-            submission.DeviceId,
-            submission.ClientSaleId,
-            storedSale,
-            submission.PayloadHash,
-            AttributedUserId: command.ActorUserId,
-            RecordedByUserId: command.ActorUserId,
-            submission.Id,
-            now,
-            activeDiscountRulesById,
-            lease,
-            FirstReceivedAt: submission.ReceivedAt,
-            ReceivedPermitId: submission.LicencePermitId,
-            ReceivedGrantId: submission.LicenceGrantId,
-            IsExistingHistoryReview: false,
-            ExistingLicence: fencedLicence);
-
-    /// <summary>Returns the settled result when licence history denies or holds the sale; null lets it continue.</summary>
-    private async Task<OfflineSaleSyncResultDto?> AssessLicenceHistoryAsync(
-        HeldCase hold,
-        OfflineSubmission submission,
-        ReconciliationIssue? pending,
-        ShopLicenceLease? fencedLicence,
-        OfflineSalePostingRequest postingRequest,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        if (fencedLicence is not { } activeLicence || licenceHistory is null)
-            return null;
-
-        var assess = await licenceHistory.AssessAsync(activeLicence, postingRequest, existingHistoryHold: false, cancellationToken);
-        if (assess is { Decision: OfflineLicenceHistoryDecision.Denied, Error: { } deniedErr })
-        {
-            await varianceAnalyzer.OpenOrAttachLicenceHistoryAsync(
-                hold.ShopId, null, hold.ClientSaleId, hold.DeviceId, hold.InvoiceNumber, hold.SubmissionId,
-                hold.CaseCreatedByUserId, deniedErr, assess.Observation, now, cancellationToken);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-            await unitOfWork.CommitTransactionAsync(cancellationToken);
-            return OfflineSaleSyncHelpers.BuildErrorResult(submission.ClientSaleId, deniedErr);
-        }
-
-        if (assess is { Decision: OfflineLicenceHistoryDecision.Hold, Error: { } holdErr })
-        {
-            if (pending is not null)
-            {
-                if (assess.Observation is not null)
-                {
-                    await varianceAnalyzer.AttachLicenceObservationAsync(
-                        pending,
-                        hold.SubmissionId,
-                        assess.Observation,
-                        now,
-                        advanceVersionOnNewObservation: true,
-                        cancellationToken);
-                }
-                await unitOfWork.SaveChangesAsync(cancellationToken);
-                await unitOfWork.CommitTransactionAsync(cancellationToken);
-                return OfflineSaleSyncHelpers.BuildNeedsReviewResult(
-                    hold.ClientSaleId, Error.Conflict(pending.Code, pending.Message), VisibleCaseId(hold, pending));
-            }
-
-            var heldHistory = await HoldLicenceHistoryAsync(hold, holdErr, assess.Observation, now, cancellationToken);
-            await unitOfWork.CommitTransactionAsync(cancellationToken);
-            return heldHistory;
-        }
-
-        return null;
-    }
-
     private async Task<OfflineSaleSyncResultDto> StageAndCommitAsync(
         HeldCase hold,
         OfflineSubmission submission,
@@ -463,7 +361,7 @@ public sealed class SyncOfflineSalesCommandHandler(
             await RollbackStageSavepointAsync();
             var heldResult = held.IssueType == ReconciliationIssueType.LicenseHistoryReview || held.LicenceObservation is not null
                 ? await HoldLicenceHistoryAsync(hold, held.Error, held.LicenceObservation, now, cancellationToken)
-                : await HoldInTransactionAsync(hold, null, held.IssueType, held.Error, cancellationToken, held.Message, held.Mismatches);
+                : await HoldInTransactionAsync(hold, null, held.IssueType, held.Error, cancellationToken, held);
             await unitOfWork.CommitTransactionAsync(cancellationToken);
             return heldResult;
         }
@@ -474,9 +372,11 @@ public sealed class SyncOfflineSalesCommandHandler(
             {
                 await RollbackStageSavepointAsync();
                 await varianceAnalyzer.OpenOrAttachLicenceHistoryAsync(
-                    hold.ShopId, null, hold.ClientSaleId, hold.DeviceId, hold.InvoiceNumber, hold.SubmissionId,
-                    hold.CaseCreatedByUserId, rejected.Error,
-                    new(rejected.Error.Code, "SecuritySuspended", "restriction"), now, cancellationToken);
+                    new(hold.ShopId, null, hold.ClientSaleId, hold.DeviceId), (hold.InvoiceNumber, hold.SubmissionId),
+                    hold.CaseCreatedByUserId, (
+                            rejected.Error,
+                            new(rejected.Error.Code, "SecuritySuspended", "restriction"),
+                            now), cancellationToken);
                 await unitOfWork.SaveChangesAsync(cancellationToken);
                 await unitOfWork.CommitTransactionAsync(cancellationToken);
                 return OfflineSaleSyncHelpers.BuildErrorResult(hold.ClientSaleId, rejected.Error);
@@ -495,14 +395,7 @@ public sealed class SyncOfflineSalesCommandHandler(
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await unitOfWork.ReleaseSavepointAsync(StageSavepoint, CancellationToken.None);
             await unitOfWork.CommitTransactionAsync(cancellationToken);
-            var warnings = staged.Warnings;
-            return new OfflineSaleSyncResultDto(
-                hold.ClientSaleId,
-                warnings.Count > 0 ? StatusSyncedWithWarnings : StatusCreated,
-                saleEntity.Id,
-                saleEntity.InvoiceNumber,
-                [])
-            { Warnings = warnings };
+            return PostedResult(hold, staged);
         }
         catch (Exception ex) when (unitOfWork.IsWriteFailure(ex))
         {
@@ -513,14 +406,7 @@ public sealed class SyncOfflineSalesCommandHandler(
                 var saveErr = OfflineSaleSyncHelpers.GetSaveFailureError(ex);
                 if (saveErr.Code == Errors.Sale.InvoiceNumberAlreadyUsed.Code)
                 {
-                    var conflictResult = await HoldInTransactionAsync(
-                        hold,
-                        null,
-                        ReconciliationIssueType.InvoiceConflict,
-                        saveErr,
-                        cancellationToken);
-                    await unitOfWork.CommitTransactionAsync(cancellationToken);
-                    return conflictResult;
+                    return await HoldAndCommitAsync(hold, null, ReconciliationIssueType.InvoiceConflict, saveErr, cancellationToken);
                 }
 
                 await AbandonAsync(cancellationToken);
@@ -540,143 +426,16 @@ public sealed class SyncOfflineSalesCommandHandler(
         }
     }
 
-    private async Task<(bool Commit, OfflineSaleSyncResultDto Result)> HandleExistingHistoryCaseAsync(
-        HeldCase hold,
-        ReconciliationIssue existingCase,
-        OfflineSubmission submission,
-        OfflineSaleSyncCommand storedSale,
-        InvoiceLease? lease,
-        DateTimeOffset now,
-        IReadOnlyDictionary<Guid, DiscountRule> activeDiscountRulesById,
-        CancellationToken cancellationToken)
+    private static OfflineSaleSyncResultDto PostedResult(HeldCase hold, OfflineSalePostingOutcome.Staged staged)
     {
-        if (licenceFence is not null && licenceHistory is not null)
-        {
-            var entered = await licenceFence.EnterAsync(hold.ShopId, LicenceAction.Recovery, cancellationToken);
-            if (entered.IsError)
-                return (false, OfflineSaleSyncHelpers.BuildErrorResult(hold.ClientSaleId, entered.FirstError));
-
-            var request = new OfflineSalePostingRequest(
-                hold.ShopId, submission.DeviceId, submission.ClientSaleId, storedSale, submission.PayloadHash,
-                AttributedUserId: submission.AttributableUserId ?? Guid.Empty,
-                RecordedByUserId: hold.CallerUserId, submission.Id, now, activeDiscountRulesById, lease,
-                FirstReceivedAt: submission.ReceivedAt, ReceivedPermitId: submission.LicencePermitId,
-                ReceivedGrantId: submission.LicenceGrantId, IsExistingHistoryReview: true, ExistingLicence: entered.Value);
-            var assess = await licenceHistory.AssessAsync(entered.Value, request, existingHistoryHold: true, cancellationToken);
-            if (assess is { Observation: { } obs })
-            {
-                await varianceAnalyzer.AttachLicenceObservationAsync(
-                    existingCase, submission.Id, obs, now, advanceVersionOnNewObservation: true, cancellationToken);
-            }
-            if (assess is { Decision: OfflineLicenceHistoryDecision.Denied, Error: { } deniedErr })
-                return (true, OfflineSaleSyncHelpers.BuildErrorResult(hold.ClientSaleId, deniedErr));
-        }
-
-        return (true, OfflineSaleSyncHelpers.BuildNeedsReviewResult(
-            hold.ClientSaleId, Error.Conflict(existingCase.Code, existingCase.Message), VisibleCaseId(hold, existingCase)));
-    }
-
-    private async Task RollbackStageSavepointAsync()
-    {
-        await unitOfWork.RollbackToSavepointAsync(StageSavepoint, CancellationToken.None);
-        await unitOfWork.ReleaseSavepointAsync(StageSavepoint, CancellationToken.None);
-        unitOfWork.ClearChanges();
-    }
-
-    private async Task AbandonAsync(CancellationToken cancellationToken)
-    {
-        await unitOfWork.RollbackTransactionAsync(cancellationToken);
-        unitOfWork.ClearChanges();
-    }
-
-    private async Task<OfflineSaleSyncResultDto> RefuseAsync(
-        string clientSaleId,
-        Error error,
-        CancellationToken cancellationToken)
-    {
-        await AbandonAsync(cancellationToken);
-        return OfflineSaleSyncHelpers.BuildErrorResult(clientSaleId, error);
-    }
-
-    private async Task<OfflineSaleSyncResultDto> HoldAndCommitAsync(
-        HeldCase hold,
-        Guid? saleId,
-        ReconciliationIssueType issueType,
-        Error error,
-        CancellationToken cancellationToken)
-    {
-        var result = await HoldInTransactionAsync(hold, saleId, issueType, error, cancellationToken);
-        await unitOfWork.CommitTransactionAsync(cancellationToken);
-        return result;
-    }
-
-    private async Task<OfflineSaleSyncResultDto> HoldLicenceHistoryAsync(
-        HeldCase hold,
-        Error error,
-        OfflineLicenceObservationFact? observation,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        var issue = await varianceAnalyzer.OpenOrAttachLicenceHistoryAsync(
-            hold.ShopId, null, hold.ClientSaleId, hold.DeviceId, hold.InvoiceNumber, hold.SubmissionId,
-            hold.CaseCreatedByUserId, error, observation, now, cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return OfflineSaleSyncHelpers.BuildNeedsReviewResult(
-            hold.ClientSaleId, Error.Conflict(issue.Code, issue.Message), VisibleCaseId(hold, issue));
-    }
-
-    private async Task<OfflineSaleSyncResultDto> HoldInTransactionAsync(
-        HeldCase hold,
-        Guid? saleId,
-        ReconciliationIssueType issueType,
-        Error error,
-        CancellationToken cancellationToken,
-        string? message = null,
-        IReadOnlyList<OfflineArithmeticMismatch>? mismatches = null)
-    {
-        var caseId = await varianceAnalyzer.AddReviewIssueAsync(
-            hold.ShopId,
-            saleId,
+        var saleEntity = staged.Sale;
+        var warnings = staged.Warnings;
+        return new OfflineSaleSyncResultDto(
             hold.ClientSaleId,
-            hold.DeviceId,
-            issueType,
-            error.Code,
-            message ?? error.Description,
-            hold.CaseCreatedByUserId,
-            cancellationToken,
-            hold.InvoiceNumber,
-            hold.SubmissionId);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        var visibleId = ReconciliationActor.VisibleCreator(hold.CallerRole, hold.CallerUserId) is not { } visibleCreator
-            || hold.CaseCreatedByUserId == visibleCreator
-            ? (Guid?)caseId
-            : null;
-        return OfflineSaleSyncHelpers.BuildNeedsReviewResult(hold.ClientSaleId, error, visibleId, mismatches);
+            warnings.Count > 0 ? StatusSyncedWithWarnings : StatusCreated,
+            saleEntity.Id,
+            saleEntity.InvoiceNumber,
+            [])
+        { Warnings = warnings };
     }
-
-    private static Guid? VisibleCaseId(HeldCase hold, ReconciliationIssue issue) =>
-        ReconciliationActor.VisibleCreator(hold.CallerRole, hold.CallerUserId) is not { } visibleCreator
-        || issue.CreatedBy == visibleCreator
-            ? issue.Id
-            : null;
-
-    private static bool IsBlockingPendingHold(ReconciliationIssue pending, bool licenceEnforced) =>
-        pending.IssueType is ReconciliationIssueType.ClosedPeriodReview
-            or ReconciliationIssueType.TillReview
-            or ReconciliationIssueType.ExpiryReview
-            or ReconciliationIssueType.LicenseHistoryReview
-        || (licenceEnforced && pending.IssueType == ReconciliationIssueType.RecoveryReview);
-
-    private readonly record struct SubmittedReceipt(string PayloadHash, OfflineSaleSyncCommand Command);
-
-    private sealed record HeldCase(
-        Guid ShopId,
-        string ClientSaleId,
-        string DeviceId,
-        string InvoiceNumber,
-        Guid SubmissionId,
-        Guid CaseCreatedByUserId,
-        ShopRole CallerRole,
-        Guid CallerUserId);
 }

@@ -67,6 +67,7 @@ public static class TallyProfileRules
         }
     }
 
+#pragma warning disable CA1062 // An explicit null guard on profile would change exception behavior.
     public static ErrorOr<Success> Validate(TallyProfileUpdate profile)
     {
         if (profile.Version < 0
@@ -91,6 +92,7 @@ public static class TallyProfileRules
             ? Result.Success
             : Errors.TallyExport.ProfileInvalid;
     }
+#pragma warning restore CA1062
 
     public static ErrorOr<List<TallyLedgerMappingDto>> NormalizeMappings(IReadOnlyList<TallyLedgerMappingDto>? mappings)
     {

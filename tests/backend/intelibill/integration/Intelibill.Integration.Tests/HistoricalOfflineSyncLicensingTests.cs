@@ -39,19 +39,27 @@ public sealed partial class HistoricalOfflineSyncLicensingTests(PostgreSqlTestFi
         var actor = await OpenHistoricalShopAsync(client, start, end);
         var sale = await IssuedInvoiceAsync(client, actor, start, end, scenario);
         if (scenario is "restricted" or "beforeRestriction")
+        {
             await ApplyAsync(actor.Binding, end.AddDays(1), revision: 2, restriction: "Trading",
                 suspensionEffectiveAt: scenario == "restricted" ? start : end);
+        }
+
         _clock.Now = end.AddMinutes(5);
         if (scenario == "valid")
+        {
             await AssertProblemAsync(await client.PostAsJsonAsync("/api/sales/invoice-leases/reserve", new { deviceId = Device }, Ct),
                 System.Net.HttpStatusCode.Forbidden, "Licence.Expired");
+        }
+
         var result = await SyncAsync(client, sale);
         await using var db = Open(Migrator);
         var envelope = await db.OfflineSubmissions.SingleAsync(x => x.ShopId == actor.Shop, Ct);
         Assert.Equal(_clock.Now, envelope.ReceivedAt);
         var expected = sale.Deserialize<OfflineSaleSyncCommand>(JsonSerializerOptions.Web);
         var expectedPayload = JsonSerializer.SerializeToNode(expected, JsonSerializerOptions.Web);
-        Assert.True(JsonNode.DeepEquals(expectedPayload, JsonNode.Parse(envelope.PayloadJson)), "Persisted invoice differs from the frozen request.");
+        Assert.True(
+            JsonNode.DeepEquals(expectedPayload, JsonNode.Parse(envelope.PayloadJson)),
+            "Persisted invoice differs from the frozen request.");
 
         _output.WriteLine("scenario={0} issued={1:O} invoice={2} hash={3} status={4}", scenario,
             envelope.ClaimedSoldAt, envelope.InvoiceNumber, envelope.PayloadHash, result.GetProperty("status"));
@@ -76,7 +84,9 @@ public sealed partial class HistoricalOfflineSyncLicensingTests(PostgreSqlTestFi
             Assert.Equal("NeedsReview", result.GetProperty("status").GetString());
             Assert.Equal(code, result.GetProperty("errors")[0].GetProperty("code").GetString());
             Assert.False(await db.Sales.AnyAsync(x => x.ShopId == actor.Shop, Ct));
-            Assert.Equal(result.GetProperty("reviewCaseId").GetGuid(), (await SyncAsync(client, sale)).GetProperty("reviewCaseId").GetGuid());
+            Assert.Equal(
+                result.GetProperty("reviewCaseId").GetGuid(),
+                (await SyncAsync(client, sale)).GetProperty("reviewCaseId").GetGuid());
         }
     }
 
@@ -109,7 +119,13 @@ public sealed partial class HistoricalOfflineSyncLicensingTests(PostgreSqlTestFi
         await AssertProblemAsync(denied, System.Net.HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
     }
 
-    private static async Task<JsonNode> IssuedInvoiceAsync(HttpClient client, Actor actor, DateTimeOffset start, DateTimeOffset end, string scenario, DateTimeOffset? soldAtOverride = null)
+    private static async Task<JsonNode> IssuedInvoiceAsync(
+        HttpClient client,
+        Actor actor,
+        DateTimeOffset start,
+        DateTimeOffset end,
+        string scenario,
+        DateTimeOffset? soldAtOverride = null)
     {
         var lease = await ReserveHttpAsync(client);
         var grant = RequireLicenceEvidence(lease);
@@ -119,26 +135,58 @@ public sealed partial class HistoricalOfflineSyncLicensingTests(PostgreSqlTestFi
         Assert.Equal(end, delivery.GetProperty("validUntil").GetDateTimeOffset());
         var evidence = JsonSerializer.SerializeToNode(new
         {
-            version = 1, permitId = delivery.GetProperty("permitId"), grantId = grant.GetProperty("grantId"),
-            grantSha256 = grant.GetProperty("grantSha256"), leaseId = lease.GetProperty("leaseId"),
-            snapshotId = stream.Metadata.GetProperty("snapshotId"), keyId = delivery.GetProperty("keyId"),
+            version = 1,
+            permitId = delivery.GetProperty("permitId"),
+            grantId = grant.GetProperty("grantId"),
+            grantSha256 = grant.GetProperty("grantSha256"),
+            leaseId = lease.GetProperty("leaseId"),
+            snapshotId = stream.Metadata.GetProperty("snapshotId"),
+            keyId = delivery.GetProperty("keyId"),
             signedPermit = delivery.GetProperty("signedPermit"),
         })!;
-        var soldAt = soldAtOverride ?? scenario switch { "start" => start, "before" => start.AddMicroseconds(-1), "deadline" => end, _ => end.AddMicroseconds(-1) };
-        var number = lease.GetProperty("prefix").GetString() + lease.GetProperty("rangeStart").GetInt32().ToString("D6", CultureInfo.InvariantCulture);
+        var soldAt = soldAtOverride ?? scenario switch
+        {
+            "start" => start,
+            "before" => start.AddMicroseconds(
+            -1),
+            "deadline" => end,
+            _ => end.AddMicroseconds(-1)
+        };
+        var number = lease.GetProperty(
+            "prefix").GetString() + lease.GetProperty("rangeStart").GetInt32().ToString("D6", CultureInfo.InvariantCulture);
         var sale = Invoice(number, actor.User, soldAt, stream);
         switch (scenario)
         {
-            case "digest": evidence["grantSha256"] = new string('0', 64); break;
-            case "signature": evidence["signedPermit"] = "invalid-local-fixture"; break;
-            case "key": evidence["keyId"] = "unknown"; break;
-            case "lease": evidence["leaseId"] = Guid.NewGuid(); break;
-            case "unsupported": evidence["version"] = 2; break;
-            case "issuer": sale["issuedByUserId"] = Guid.NewGuid(); break;
-            case "expiry": sale["items"]![0]!["expiryEvidence"]!["policyVersion"] = 77; break;
-            case "arithmetic": sale["items"]![0]!["taxableAmount"] = 100; break;
+            case "digest":
+                evidence["grantSha256"] = new string('0', 64);
+                break;
+            case "signature":
+                evidence["signedPermit"] = "invalid-local-fixture";
+                break;
+            case "key":
+                evidence["keyId"] = "unknown";
+                break;
+            case "lease":
+                evidence["leaseId"] = Guid.NewGuid();
+                break;
+            case "unsupported":
+                evidence["version"] = 2;
+                break;
+            case "issuer":
+                sale["issuedByUserId"] = Guid.NewGuid();
+                break;
+            case "expiry":
+                sale["items"]![0]!["expiryEvidence"]!["policyVersion"] = 77;
+                break;
+            case "arithmetic":
+                sale["items"]![0]!["taxableAmount"] = 100;
+                break;
         }
-        if (scenario != "missing") sale["licenceEvidence"] = scenario == "shape" ? new JsonArray(1) : evidence;
+        if (scenario != "missing")
+        {
+            sale["licenceEvidence"] = scenario == "shape" ? new JsonArray(1) : evidence;
+        }
+
         return sale;
     }
 
@@ -147,9 +195,17 @@ public sealed partial class HistoricalOfflineSyncLicensingTests(PostgreSqlTestFi
         var batch = stream.Records.Single(x => x.GetProperty("type").GetString() == "batch").GetProperty("batch");
         return JsonSerializer.SerializeToNode(new
         {
-            clientSaleId = Guid.NewGuid().ToString("N"), invoiceNumber = number, soldAt, issuedByUserId = user, calculationVersion = 1,
-            paymentMethod = (int)PaymentMethod.Cash, paidAmount = 2, subtotalBeforeDiscount = 2,
-            totalBeforeDiscount = 2, totalAmount = 2, items = new[] { new
+            clientSaleId = Guid.NewGuid().ToString("N"),
+            invoiceNumber = number,
+            soldAt,
+            issuedByUserId = user,
+            calculationVersion = 1,
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 2,
+            subtotalBeforeDiscount = 2,
+            totalBeforeDiscount = 2,
+            totalAmount = 2,
+            items = new[] { new
             {
                 barcode = batch.GetProperty("barcode"), batchNumber = "LOT", itemName = "Fixture stock", quantity = 1,
                 costPrice = 1, salesPrice = 2, mrp = 2, inventoryBatchId = batch.GetProperty("batchId"),
@@ -157,7 +213,8 @@ public sealed partial class HistoricalOfflineSyncLicensingTests(PostgreSqlTestFi
                 expiryEvidence = new { evidenceId = batch.GetProperty("expiryEvidenceId"),
                     catalogVersion = stream.Metadata.GetProperty("catalogVersion"),
                     policyVersion = batch.GetProperty("effectivePolicy").GetProperty("version"),
-                    businessDate = soldAt.ToOffset(TimeSpan.FromMinutes(330)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), decisionCode = "Allowed" },
+                    businessDate = soldAt.ToOffset(
+                        TimeSpan.FromMinutes(330)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), decisionCode = "Allowed" },
             } },
         })!;
     }

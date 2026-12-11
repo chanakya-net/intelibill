@@ -27,7 +27,9 @@ public sealed class ApproveBillingContactCommandHandler(
         }
 
         if (!IsValidApproveRequest(request))
+        {
             return Errors.Notifications.ContactInvalid;
+        }
 
         return await access.ExecuteAsync(
             delegation,

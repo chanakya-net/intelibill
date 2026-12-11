@@ -33,7 +33,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         // Preserve original completion instant across waits and retries.
         _clock.Now = emptyDone.CompletedAt.AddMinutes(5);
         var emptyPermit = Issued(await IssueAsync(host, emptyActor, emptyGrant, emptyDone));
-        var emptyProven = Issued(await VerifyAsync(host, emptyActor, emptyPermit.SignedPermit, ScopeOf(emptyActor, emptyLease), _clock.Now));
+        var emptyProven = Issued(
+            await VerifyAsync(host, emptyActor, emptyPermit.SignedPermit, ScopeOf(emptyActor, emptyLease), _clock.Now));
         Assert.Equal((emptyDone.CompletedAt, _clock.Now), (emptyProven.SnapshotCompletedAt, emptyProven.NotBefore));
         _clock.Now = emptyDone.CompletedAt.AddMinutes(10);
         Assert.Equal(emptyPermit.SignedPermit, Issued(await IssueAsync(host, emptyActor, emptyGrant, emptyDone)).SignedPermit);
@@ -68,7 +69,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         var issue1At = t2.AddSeconds(15);
         _clock.Now = issue1At;
         var permit1 = Issued(await IssueAsync(host, actor, grant1, comp1));
-        var proven1 = Issued(await VerifyAsync(host, actor, permit1.SignedPermit, ScopeOf(actor, lease1, "offline-permit-issuance-res-1"), issue1At));
+        var proven1 = Issued(
+            await VerifyAsync(host, actor, permit1.SignedPermit, ScopeOf(actor, lease1, "offline-permit-issuance-res-1"), issue1At));
         Assert.Equal((t1, issue1At), (proven1.SnapshotCompletedAt, proven1.NotBefore));
 
         _clock.Now = issue1At.AddSeconds(30);
@@ -78,7 +80,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         await RefusedAsync(actor.Shop, "OfflinePermit.SnapshotIncomplete", () => IssueAsync(host, actor, grant1, alteredTime));
 
         var permit2 = Issued(await IssueAsync(host, actor, grant2, comp2));
-        var proven2 = Issued(await VerifyAsync(host, actor, permit2.SignedPermit, ScopeOf(actor, lease2, "offline-permit-issuance-res-2"), _clock.Now));
+        var proven2 = Issued(
+            await VerifyAsync(host, actor, permit2.SignedPermit, ScopeOf(actor, lease2, "offline-permit-issuance-res-2"), _clock.Now));
         Assert.Equal((t2, _clock.Now), (proven2.SnapshotCompletedAt, proven2.NotBefore));
     }
 
@@ -88,8 +91,11 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         OfflineSnapshotCapture unstarted;
         using (AmbientSessionContext.Enter(actor.User, actor.Shop))
         await using (var scope = host.Services.CreateAsyncScope())
+        {
             unstarted = scope.ServiceProvider.GetRequiredService<IOfflineLicencePermitIssuer>()
                 .StartSnapshotCapture(actor.Claims, grant, lease, "offline-permit-issuance-res-1");
+        }
+
         Assert.Null(unstarted.Completion);
         await RefusedAsync(actor.Shop, "OfflinePermit.SnapshotIncomplete", () => IssueAsync(host, actor, grant, unstarted.Completion));
 
@@ -106,15 +112,24 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
             partialStartedAt = capture.StartedAt;
             await foreach (var record in capture.StreamAsync(Ct))
             {
-                if (record is OfflineSalesSnapshotMetadataRecord meta) partialCatalog = meta.Metadata.CatalogVersion ?? 0;
-                if (record is OfflineSalesSnapshotBatchRecord) break;
+                if (record is OfflineSalesSnapshotMetadataRecord meta)
+                {
+                    partialCatalog = meta.Metadata.CatalogVersion ?? 0;
+                }
+
+                if (record is OfflineSalesSnapshotBatchRecord)
+                {
+                    break;
+                }
             }
             Assert.Null(capture.Completion);
             await RefusedAsync(actor.Shop, "OfflinePermit.SnapshotIncomplete", () => IssueAsync(host, actor, grant, capture.Completion));
         }
 
         await using (var db = Open(Migrator))
+        {
             Assert.True(await db.OfflineExpiryEvidence.AnyAsync(x => x.SnapshotId == partialSnapshotId, Ct));
+        }
 
         var forgedPartial = new OfflineSnapshotCompletion(partialSnapshotId, grant, actor.Shop, actor.User, actor.Session,
             "offline-permit-issuance-res-1", lease, partialCatalog, 1, partialStartedAt, _clock.Now);
@@ -178,7 +193,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         await RefusedAsync(actor.Shop, "OfflinePermit.SnapshotIncomplete", () => IssueAsync(host, actor, grant, copy));
     }
 
-    /// <summary>Other shops' captures begin and are abandoned, a few of this shop's complete and are dropped, then a full collection.</summary>
+    /// <summary>Other shops' captures begin and are abandoned, a few of this shop's complete and are dropped, then a full
+    /// collection.</summary>
     private static async Task ChurnCapturesAsync(ApiWebApplicationFactory host, Actor actor, Guid grant, Guid lease, int started,
         int completed)
     {
@@ -186,12 +202,17 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         {
             var issuer = scope.ServiceProvider.GetRequiredService<IOfflineLicencePermitIssuer>();
             for (var i = 0; i < started; i++)
+            {
                 issuer.StartSnapshotCapture(new(Guid.NewGuid(), Guid.NewGuid(), 1, 1, Guid.NewGuid(), "Owner"),
                     Guid.NewGuid(), Guid.NewGuid(), "offline-permit-issuance-churn");
+            }
         }
 
         for (var i = 0; i < completed; i++)
+        {
             await SnapshotAsync(host, actor, grant, lease);
+        }
+
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
@@ -212,7 +233,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
             var inner = services.Last(x => x.ServiceType == typeof(IOfflinePermitSigner));
             services.AddSingleton<IOfflinePermitSigner>(provider => new WaitingSigner(
                 (IOfflinePermitSigner)inner.ImplementationFactory!(provider),
-                () => { if (stepBackDuringSign) _clock.Now = signStepTarget; }));
+                () => { if (stepBackDuringSign) { _clock.Now = signStepTarget; } }));
         });
         await host.InitializeAsync();
         using var client = CreateClient(host);

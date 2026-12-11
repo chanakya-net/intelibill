@@ -28,13 +28,17 @@ public sealed partial class DevicePermitObservationTests
             path: OfflineDeviceObservationsV1.Path);
         var token = signed.Headers.Authorization!.Parameter;
         using var first = await run.Fixture.LicensingApi.SendAsync(signed);
-        using var replayed = await run.Fixture.LicensingApi.SendAsync(EntitlementDeliveryTransport.Request(body, OfflineDeviceObservationsV1.Path, token));
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
+        using var replayed = await run.Fixture.LicensingApi.SendAsync(
+            EntitlementDeliveryTransport.Request(body, OfflineDeviceObservationsV1.Path, token));
+#pragma warning restore CA2000
         using var resigned = await run.PostAsync(newer);
         Assert.Equal((HttpStatusCode.NoContent, HttpStatusCode.Unauthorized, HttpStatusCode.NoContent),
             (first.StatusCode, replayed.StatusCode, resigned.StatusCode));
 
         // The same event with another body, and the same permit under another event, both conflict.
-        using var changed = await run.PostAsync(newer with { Permit = newer.Permit! with { ValidUntil = newer.Permit.ValidUntil.AddDays(30) } });
+        using var changed = await run.PostAsync(
+            newer with { Permit = newer.Permit! with { ValidUntil = newer.Permit.ValidUntil.AddDays(30) } });
         using var renamed = await run.PostAsync(newer with { EventId = Guid.NewGuid() });
         Assert.Equal((HttpStatusCode.Conflict, HttpStatusCode.Conflict), (changed.StatusCode, renamed.StatusCode));
         using var late = await run.PostAsync(older);
@@ -52,8 +56,14 @@ public sealed partial class DevicePermitObservationTests
         // Deliveries racing each other and a provider read all finish; every observation is kept once.
         var racing = Enumerable.Range(0, 6).Select(index => index % 2 == 0
             ? Window(template, device, issued.NotBefore.AddHours(4 + index), issued.NotBefore.AddHours(31 + index))
-            : template with { EventId = Guid.NewGuid(), DeviceRef = device, Observation = OfflineDeviceObservationsV1.OfflineSync,
-                ObservedAt = issued.NotBefore.AddHours(4 + index), Permit = null }).ToArray();
+            : template with
+            {
+                EventId = Guid.NewGuid(),
+                DeviceRef = device,
+                Observation = OfflineDeviceObservationsV1.OfflineSync,
+                ObservedAt = issued.NotBefore.AddHours(4 + index),
+                Permit = null
+            }).ToArray();
         var posts = racing.Select(async observation =>
         {
             using var response = await run.PostAsync(observation);
@@ -73,7 +83,9 @@ public sealed partial class DevicePermitObservationTests
     private static OfflineDeviceObservationV1 Window(OfflineDeviceObservationV1 template, string device, DateTimeOffset from,
         DateTimeOffset until) => template with
         {
-            EventId = Guid.NewGuid(), DeviceRef = device, ObservedAt = from,
+            EventId = Guid.NewGuid(),
+            DeviceRef = device,
+            ObservedAt = from,
             Permit = template.Permit! with { PermitId = Guid.NewGuid(), NotBefore = from, ValidUntil = until },
         };
 }

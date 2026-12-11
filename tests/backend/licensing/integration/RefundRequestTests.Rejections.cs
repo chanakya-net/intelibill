@@ -54,13 +54,16 @@ public sealed partial class RefundRequestTests
         }
 
         using var fractionalContent = new StringContent(
-            $$"""{"operationKey":"{{Guid.NewGuid():D}}","orderId":"{{purchase.OrderId:D}}","confirmationId":"{{confirmation:D}}","amountPaise":12.5,"reason":"Fractional check"}""",
+            $"{{\"operationKey\":\"{Guid.NewGuid():D}\",\"orderId\":\"{purchase.OrderId:D}\"," +
+            $"\"confirmationId\":\"{confirmation:D}\",\"amountPaise\":12.5,\"reason\":\"Fractional check\"}}",
             Encoding.UTF8, "application/json");
         using var fractional = await package.Payer.Client.PostAsync(RefundsPath(package.Account), fractionalContent);
         Assert.Equal(HttpStatusCode.BadRequest, fractional.StatusCode);
 
         // Invalid reasons and empty identities.
-        foreach (var badReason in new[] { "", "   ", new string('x', RefundRequestsV1.MaxReasonLength + 1), "line1\nline2", "bad\u0085control" })
+        foreach (var badReason in new[] { "", "   ", new string(
+            'x',
+            RefundRequestsV1.MaxReasonLength + 1), "line1\nline2", "bad\u0085control" })
         {
             using var bad = await PostRefundAsync(package.Payer.Client, package.Account,
                 RequestBody(purchase.OrderId, confirmation, 1000L, badReason));
@@ -110,7 +113,9 @@ public sealed partial class RefundRequestTests
         var confirmation = await ConfirmationIdAsync(package.Payer.Client, package.Account, purchase.OrderId);
 
         var oversizedReason = new string('अ', 700);
-        var oversizedJson = $$"""{"operationKey":"{{Guid.NewGuid():D}}","orderId":"{{purchase.OrderId:D}}","confirmationId":"{{confirmation:D}}","amountPaise":1000,"reason":"{{oversizedReason}}"}""";
+        var oversizedJson =
+            $"{{\"operationKey\":\"{Guid.NewGuid():D}\",\"orderId\":\"{purchase.OrderId:D}\"," +
+            $"\"confirmationId\":\"{confirmation:D}\",\"amountPaise\":1000,\"reason\":\"{oversizedReason}\"}}";
         Assert.True(Encoding.UTF8.GetByteCount(oversizedJson) <= RefundRequestsV1.MaxCreateBytes);
         using var oversizedContent = new StringContent(oversizedJson, Encoding.UTF8, "application/json");
         using var oversized = await package.Payer.Client.PostAsync(RefundsPath(package.Account), oversizedContent);
@@ -119,7 +124,9 @@ public sealed partial class RefundRequestTests
         Assert.Equal(0L, await fixture.CountAsync("refund_requests"));
 
         var maxMultilingual = new string('अ', RefundRequestsV1.MaxReasonLength);
-        var validJson = $$"""{"operationKey":"{{Guid.NewGuid():D}}","orderId":"{{purchase.OrderId:D}}","confirmationId":"{{confirmation:D}}","amountPaise":1000,"reason":"{{maxMultilingual}}"}""";
+        var validJson =
+            $"{{\"operationKey\":\"{Guid.NewGuid():D}\",\"orderId\":\"{purchase.OrderId:D}\"," +
+            $"\"confirmationId\":\"{confirmation:D}\",\"amountPaise\":1000,\"reason\":\"{maxMultilingual}\"}}";
         using var validContent = new StringContent(validJson, Encoding.UTF8, "application/json");
         using var valid = await package.Payer.Client.PostAsync(RefundsPath(package.Account), validContent);
         Assert.Equal(HttpStatusCode.OK, valid.StatusCode);

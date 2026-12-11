@@ -12,7 +12,10 @@ public sealed partial class CataloguePublicationTests
         var mfaSettings = MfaEnrollmentTests.SignInMfaSettings();
         var bootstrapSettings = LocalSettings();
         foreach (var (key, value) in mfaSettings)
+        {
             bootstrapSettings[key] = value;
+        }
+
         bootstrapSettings["AdminSessions:SigningKey"] = signingKey;
         await using var fixture = await CatalogueAdminFixture.StartAsync(database, bootstrapSettings);
         var (manager, _) = await fixture.ManagerAsync();
@@ -148,12 +151,14 @@ public sealed partial class CataloguePublicationTests
         string signingKey,
         Dictionary<string, string?> mfaSettings)
     {
-        var settings = new Dictionary<string, string?>(mfaSettings, StringComparer.Ordinal);
-        settings["AdminSessions:SigningKey"] = signingKey;
-        settings["CataloguePublication:Mode"] = "Live";
-        settings["CataloguePublication:Revision"] = "live-v1";
-        settings["CataloguePublication:PriceBasis"] = "TaxInclusiveFinal";
-        settings["CataloguePublication:AccountingTreatmentReference"] = "live-accounting";
+        var settings = new Dictionary<string, string?>(mfaSettings, StringComparer.Ordinal)
+        {
+            ["AdminSessions:SigningKey"] = signingKey,
+            ["CataloguePublication:Mode"] = "Live",
+            ["CataloguePublication:Revision"] = "live-v1",
+            ["CataloguePublication:PriceBasis"] = "TaxInclusiveFinal",
+            ["CataloguePublication:AccountingTreatmentReference"] = "live-accounting"
+        };
         return settings;
     }
 

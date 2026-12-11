@@ -37,7 +37,9 @@ public sealed partial class EnforcementAcceptanceLicensingTests
     private async Task<Func<Task<HttpResponseMessage>>> SeedCutoffSourceAsync(HttpClient client, string action)
     {
         if (action == "discount-disable")
+        {
             return (await PrepareDefinitionAsync(client, action)).Item2;
+        }
 
         if (action == "purchase-order-cancel")
         {

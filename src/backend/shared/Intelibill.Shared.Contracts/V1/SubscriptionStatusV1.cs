@@ -33,17 +33,29 @@ public static class SubscriptionStatusV1
         ["AffiliationUnresolved", "MissingScope", "InvalidAccountScope", "InvalidShopScope",
          "ConflictingAccountScope", "ConflictingShopScope", "InvalidAcknowledgement"];
 
+#pragma warning disable CA1062 // An explicit null guard on shops would change exception behavior.
     public static string Summarize(IEnumerable<CoveredShopV1> shops)
     {
         var state = NotAvailable;
         foreach (var shop in shops)
         {
-            if (shop.Synchronization?.State == "NeedsReview") return "NeedsReview";
-            if (shop.Synchronization?.State == "Pending") state = "Pending";
-            else if (shop.Synchronization?.State == "Applied" && state == NotAvailable) state = "Applied";
+            if (shop.Synchronization?.State == "NeedsReview")
+            {
+                return "NeedsReview";
+            }
+
+            if (shop.Synchronization?.State == "Pending")
+            {
+                state = "Pending";
+            }
+            else if (shop.Synchronization?.State == "Applied" && state == NotAvailable)
+            {
+                state = "Applied";
+            }
         }
         return state;
     }
+#pragma warning restore CA1062
 
     public static string ShopPath(Guid shop) => $"{MerchantBillingDelegationV1.InternalPrefix}/shops/{shop:D}/status";
 

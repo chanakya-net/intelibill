@@ -21,14 +21,16 @@ public sealed partial class BillingDelegationTests
         await using var fixture = await BillingDelegationFixture.CreateAsync(database);
         await database.PrepareMerchantAsync(fixture.Slot!);
         var merchantOwner = fixture.MerchantBootstrap;
-        var counter = new LocalTransport(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var counter = new LocalTransport(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var calls = 0;
         await using var merchant = fixture.MerchantApi(handler: () => counter, configure: services =>
             services.AddScoped<ILiveSessionAuthority>(provider =>
                 new RecheckingAuthority(provider.GetRequiredService<LiveSessionValidator>(), async claims =>
                 {
                     if (Interlocked.Increment(ref calls) != 2)
+                    {
                         return;
+                    }
 
                     // The first check already authenticated the HTTP request. Persist the
                     // revocation just before the issuer asks the same live authority again.
@@ -59,17 +61,19 @@ public sealed partial class BillingDelegationTests
         await using var fixture = await BillingDelegationFixture.CreateAsync(database);
         await database.PrepareMerchantAsync(fixture.Slot!);
         var owner = fixture.MerchantBootstrap;
-        var counter = new LocalTransport(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var counter = new LocalTransport(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var calls = 0;
         await using var merchant = fixture.MerchantApi(handler: () => counter, configure: services =>
             services.AddScoped<ILiveSessionAuthority>(provider =>
                 new RecheckingAuthority(provider.GetRequiredService<LiveSessionValidator>(), async claims =>
                 {
                     if (Interlocked.Increment(ref calls) == 2)
+                    {
                         await LicensingPostgreSqlFixture.ExecuteAsync(owner, $"""
                             UPDATE users SET is_phone_verified = false, phone_verified_at = NULL
                             WHERE id = '{claims.UserId:D}'
                             """);
+                    }
                 })));
         using var client = merchant.CreateClient();
         var actor = await SeedMerchantAsync(merchant.Services);

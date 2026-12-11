@@ -33,56 +33,8 @@ builder.Services.Configure<ApiKeySettings>(builder.Configuration.GetSection("Api
 builder.Services.Configure<CacheSettings>(builder.Configuration.GetSection("Cache"));
 builder.Services.Configure<RateLimitSettings>(builder.Configuration.GetSection("RateLimit"));
 
-builder.Services.AddRateLimiter();
-builder.Services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitSettings>>((options, settings) =>
-{
-    var limits = settings.Value;
-    var permitLimit = limits.PermitLimit > 0 ? limits.PermitLimit : 10;
-    var windowSeconds = limits.WindowSeconds > 0 ? limits.WindowSeconds : 60;
-
-    options.OnRejected = async (context, token) =>
-    {
-        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-        await context.HttpContext.Response.WriteAsync("Rate limit exceeded. Try again later.", token);
-    };
-
-    options.AddPolicy("api-key-policy", LookupRateLimit);
-    options.AddPolicy("gst-lookup-policy", LookupRateLimit);
-
-    RateLimitPartition<string> LookupRateLimit(HttpContext context)
-    {
-        var apiKey = context.Request.Headers["X-Api-Key"].ToString();
-
-        return RateLimitPartition.GetFixedWindowLimiter(
-            apiKey,
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = permitLimit,
-                Window = TimeSpan.FromSeconds(windowSeconds),
-                QueueLimit = 0,
-                QueueProcessingOrder = QueueProcessingOrder.OldestFirst
-            });
-    }
-});
-
-builder.Services.AddSingleton(sp =>
-{
-    var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("AiResilience");
-    var pipelineBuilder = new ResiliencePipelineBuilder();
-
-    pipelineBuilder.AddRetry(new RetryStrategyOptions
-    {
-        MaxRetryAttempts = 2,
-        BackoffType = DelayBackoffType.Exponential,
-        OnRetry = args =>
-        {
-            logger.LogWarning("Retrying AI provider call, attempt {Attempt}", args.AttemptNumber + 1);
-            return ValueTask.CompletedTask;
-        }
-    });
-
-    return pipelineBuilder.Build();
-});
+LookupStartup.AddRateLimiting(builder);
+LookupStartup.AddRetryPipeline(builder);
 
 builder.Services.AddScoped<IHsnLookupService, HsnLookupService>();
 builder.Services.AddTransient<ApiKeyMiddleware>();
@@ -99,4 +51,62 @@ app.MapControllers();
 
 app.Run();
 
-public partial class Program;
+file static class LookupStartup
+{
+    internal static void AddRateLimiting(WebApplicationBuilder builder)
+    {
+        builder.Services.AddRateLimiter();
+        builder.Services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitSettings>>((options, settings) =>
+        {
+            var limits = settings.Value;
+            var permitLimit = limits.PermitLimit > 0 ? limits.PermitLimit : 10;
+            var windowSeconds = limits.WindowSeconds > 0 ? limits.WindowSeconds : 60;
+
+            options.OnRejected = async (context, token) =>
+            {
+                context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                await context.HttpContext.Response.WriteAsync("Rate limit exceeded. Try again later.", token);
+            };
+
+            options.AddPolicy("api-key-policy", LookupRateLimit);
+            options.AddPolicy("gst-lookup-policy", LookupRateLimit);
+
+            RateLimitPartition<string> LookupRateLimit(HttpContext context)
+            {
+                var apiKey = context.Request.Headers["X-Api-Key"].ToString();
+
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    apiKey,
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = permitLimit,
+                        Window = TimeSpan.FromSeconds(windowSeconds),
+                        QueueLimit = 0,
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst
+                    });
+            }
+        });
+    }
+
+    internal static void AddRetryPipeline(WebApplicationBuilder builder)
+    {
+        builder.Services.AddSingleton(sp =>
+        {
+            var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("AiResilience");
+            var pipelineBuilder = new ResiliencePipelineBuilder();
+
+            pipelineBuilder.AddRetry(new RetryStrategyOptions
+            {
+                MaxRetryAttempts = 2,
+                BackoffType = DelayBackoffType.Exponential,
+                OnRetry = args =>
+                {
+                    logger.LogWarning("Retrying AI provider call, attempt {Attempt}", args.AttemptNumber + 1);
+                    return ValueTask.CompletedTask;
+                }
+            });
+
+            return pipelineBuilder.Build();
+        });
+    }
+}

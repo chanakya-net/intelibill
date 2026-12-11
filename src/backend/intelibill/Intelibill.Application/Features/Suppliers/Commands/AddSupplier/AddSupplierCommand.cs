@@ -1,7 +1,8 @@
-namespace Intelibill.Application.Features.Suppliers.Commands.AddSupplier;
 
 using Intelibill.Application.Common.Security;
 using Intelibill.Domain.Enums;
+
+namespace Intelibill.Application.Features.Suppliers.Commands.AddSupplier;
 
 public sealed record AddSupplierCommand(
     SessionClaims Session,

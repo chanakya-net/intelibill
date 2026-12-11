@@ -71,18 +71,23 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
             await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot),
                 "TRUNCATE public.rate_limit_buckets");
             var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync(slot);
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var signing = new BillingDelegationFixture(database, runtime.Database!, slot);
+#pragma warning restore CA2000
             using var delivery = RSA.Create(2048);
             var lifecycle = new BillingDelegationClock { Now = ShopTrialFixture.Start };
             var settings = CataloguePublicationBrowserTests.Settings(signing);
             settings[$"{ShopTrialsV1.DeliverySection}:PublicKeys:trial-fixture"] = delivery.ExportSubjectPublicKeyInfoPem();
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
             var licensing = new LicensingApiFactory(runtime, settings: settings, configure: services =>
             {
                 services.AddKeyedSingleton<TimeProvider>(StatusClockKey, lifecycle);
                 services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, lifecycle);
             });
+#pragma warning restore CA2000
             licensing.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
             using var client = licensing.CreateClient();
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var merchant = signing.MerchantApi(client.BaseAddress!.AbsoluteUri,
                 configure: services =>
                 {
@@ -95,6 +100,7 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
                     [$"{ShopTrialsV1.DeliverySection}:LocalPrivateKeyPem"] = delivery.ExportPkcs8PrivateKeyPem(),
                     [$"{ShopTrialsV1.DeliverySection}:LocalKeyId"] = "trial-fixture",
                 });
+#pragma warning restore CA2000
             merchant.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
             return new Hosts(signing, licensing, merchant, lifecycle, database, Slot: slot, OwnsSlot: true);
         }
@@ -107,9 +113,14 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
 
     private async Task RunAsync(BrowserRun run, string phase, CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in new[] { "x", "playwright", "test", "--config", Config, "--grep", "@" + phase })
+        {
             start.ArgumentList.Add(argument);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(run.Root, "node_modules");
         start.Environment["ADMIN_RECOVERY_ADMIN_WEB"] = run.Admin;
         start.Environment["ADMIN_RECOVERY_PROOF_FILE"] = Path.Combine(run.Temporary, "proof");
@@ -151,8 +162,11 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
         Assert.Equal(1L, stock);
         await WriteEvidenceAsync(run, "postgres-evidence.json", new
         {
-            environment = "Local Testcontainers PostgreSQL", persisted, originalFactsUnchanged = true,
-            merchantMembershipsUnchanged = true, observeOnlyStockBatchesAtExpiry = stock,
+            environment = "Local Testcontainers PostgreSQL",
+            persisted,
+            originalFactsUnchanged = true,
+            merchantMembershipsUnchanged = true,
+            observeOnlyStockBatchesAtExpiry = stock,
         }, ct);
         await RecordBuildAsync(run, ct);
         var observations = new Dictionary<string, JsonElement>();
@@ -178,7 +192,8 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
         var adminIndex = Path.Combine(run.Root, "dist/ADMIN/browser/index.html");
         await WriteEvidenceAsync(run, "build-evidence.json", new
         {
-            sha, merchantBuildId = worker.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
+            sha,
+            merchantBuildId = worker.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
             adminIndexSha256 = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(adminIndex, ct))),
             lifecycleClock = new { start = ShopTrialFixture.Start, originalEnd = OriginalEnd, extendedEnd = ExtendedEnd },
             provenance = "Local Chromium, shipping web builds, real Kestrel applications and PostgreSQL fixtures.",
@@ -207,6 +222,8 @@ internal sealed class TrialExtensionBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("TRIAL_EXTENSION_RUN_BROWSER") != "1")
+        {
             Skip = "Set TRIAL_EXTENSION_RUN_BROWSER=1 after building both shipping applications.";
+        }
     }
 }

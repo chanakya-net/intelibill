@@ -171,9 +171,13 @@ public sealed class PooledConnectionTenantContextTests(PostgreSqlTestFixture fix
                 // Inside the transaction the context covers everything on the connection, EF or not.
                 Assert.Equal(_session.ExpectedShopSetting, (await ReadLeftOnConnectionAsync(context)).Shop);
                 if (commit)
+                {
                     await transaction.CommitAsync();
+                }
                 else
+                {
                     await transaction.RollbackAsync();
+                }
             }
 
             Assert.Equal((string.Empty, string.Empty), await ReadLeftOnConnectionAsync(context));

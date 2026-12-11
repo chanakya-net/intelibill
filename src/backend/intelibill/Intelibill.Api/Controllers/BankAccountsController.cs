@@ -27,7 +27,10 @@ public sealed class BankAccountsController : AuthenticatedControllerBase
     public async Task<IActionResult> GetBankAccounts(CancellationToken cancellationToken)
     {
         var shop = CheckShop();
-        if (shop is not null) return shop;
+        if (shop is not null)
+        {
+            return shop;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<IReadOnlyList<BankAccountDto>>>(
             new GetBankAccountsQuery(ActiveShopId!.Value),
@@ -36,6 +39,7 @@ public sealed class BankAccountsController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -43,7 +47,10 @@ public sealed class BankAccountsController : AuthenticatedControllerBase
     public async Task<IActionResult> AddBankAccount([FromBody] AddBankAccountRequest request, CancellationToken cancellationToken)
     {
         var shop = CheckShop();
-        if (shop is not null) return shop;
+        if (shop is not null)
+        {
+            return shop;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<BankAccountDto>>(
             new AddBankAccountCommand(
@@ -52,20 +59,29 @@ public sealed class BankAccountsController : AuthenticatedControllerBase
                 request.AccountNumber,
                 request.AccountType,
                 request.IfscCode,
-                request.AccountHolderName) { Session = SessionClaims.TryRead(User) },
+                request.AccountHolderName)
+            { Session = SessionClaims.TryRead(User) },
             cancellationToken);
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{id:guid}")]
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
-    public async Task<IActionResult> UpdateBankAccount(Guid id, [FromBody] UpdateBankAccountRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateBankAccount(
+        Guid id,
+        [FromBody] UpdateBankAccountRequest request,
+        CancellationToken cancellationToken)
     {
         var shop = CheckShop();
-        if (shop is not null) return shop;
+        if (shop is not null)
+        {
+            return shop;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<BankAccountDto>>(
             new UpdateBankAccountCommand(
@@ -75,11 +91,13 @@ public sealed class BankAccountsController : AuthenticatedControllerBase
                 request.AccountNumber,
                 request.AccountType,
                 request.IfscCode,
-                request.AccountHolderName) { Session = SessionClaims.TryRead(User) },
+                request.AccountHolderName)
+            { Session = SessionClaims.TryRead(User) },
             cancellationToken);
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpDelete("{id:guid}")]
     [Authorize(Policy = "OwnerOnly")]
@@ -88,7 +106,10 @@ public sealed class BankAccountsController : AuthenticatedControllerBase
     public async Task<IActionResult> DeleteBankAccount(Guid id, CancellationToken cancellationToken)
     {
         var shop = CheckShop();
-        if (shop is not null) return shop;
+        if (shop is not null)
+        {
+            return shop;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<Deleted>>(
             new DeleteBankAccountCommand(id, ActiveShopId!.Value) { Session = SessionClaims.TryRead(User) },

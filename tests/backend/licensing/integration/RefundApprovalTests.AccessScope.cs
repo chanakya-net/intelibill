@@ -15,7 +15,10 @@ public sealed partial class RefundApprovalTests
         var purchase = await fixture.Checkout.AcceptedQuoteAsync(1);
         using var billing = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
         var path = ManualPaymentTests.Path(purchase.Quote);
-        using var fulfilled = await ComplimentaryGrantFixture.PostAsync(billing, path, ManualPaymentTests.Receipt(purchase.Quote, ShopTrialFixture.Start));
+        using var fulfilled = await ComplimentaryGrantFixture.PostAsync(
+            billing,
+            path,
+            ManualPaymentTests.Receipt(purchase.Quote, ShopTrialFixture.Start));
         Assert.Equal(HttpStatusCode.Created, fulfilled.StatusCode);
         var funded = await RefundRequestTests.ConfirmationIdAsync(purchase.Payer.Client, purchase.Account, purchase.Quote.OrderId);
         var duplicate = await ReadAsync(await ComplimentaryGrantFixture.PostAsync(billing, path,
@@ -117,7 +120,9 @@ public sealed partial class RefundApprovalTests
         var preview = await PreviewAsync(billing, package.Account, request, order.AmountPaise, "EndAt", at);
         Assert.Equal(term, preview.GetProperty("access").GetProperty("termId").GetGuid());
         Assert.Equal(2, preview.GetProperty("access").GetProperty("shops").GetArrayLength());
-        Assert.Equal(CapacityIncreaseQuoteTests.February29, preview.GetProperty("access").GetProperty("previousPaidThrough").GetDateTimeOffset());
+        Assert.Equal(
+            CapacityIncreaseQuoteTests.February29,
+            preview.GetProperty("access").GetProperty("previousPaidThrough").GetDateTimeOffset());
         await ReadAsync(await ApproveAsync(billing, package.Account, request,
             Command(preview, order.AmountPaise, "EndAt", at)), HttpStatusCode.Created);
         Assert.Equal(1L, await fixture.CountAsync("refund_access_decisions", $"term_id = '{term:D}' AND treatment = 'EndAt'"));
@@ -130,7 +135,9 @@ public sealed partial class RefundApprovalTests
         await RefundReconciliationTests.PumpRefundsAsync(fixture);
         // The applied capacity and the purchased calendar are retained; only access ends at the reviewed instant.
         Assert.Equal(1L, await fixture.CountAsync("capacity_increases", "state = 'Applied'"));
-        Assert.Equal(at, (await CapacityIncreaseQuoteTests.AccountTermAsync(package, term)).GetProperty("accessEndsAt").GetDateTimeOffset());
+        Assert.Equal(
+            at,
+            (await CapacityIncreaseQuoteTests.AccountTermAsync(package, term)).GetProperty("accessEndsAt").GetDateTimeOffset());
         await AssertChainedRuntimeDecisionAsync(fixture, package, billing, originalRequest, term, at);
     }
 
@@ -143,7 +150,9 @@ public sealed partial class RefundApprovalTests
         Assert.Equal(at, impact.GetProperty("previousPaidThrough").GetDateTimeOffset());
         Assert.Equal(at, impact.GetProperty("previousAccessEndsAt").GetDateTimeOffset());
         var shops = impact.GetProperty("shops");
-        Assert.Equal(package.Shops.Select(s => s.ShopId).Order(), shops.EnumerateArray().Select(s => s.GetProperty("shopId").GetGuid()).Order());
+        Assert.Equal(
+            package.Shops.Select(s => s.ShopId).Order(),
+            shops.EnumerateArray().Select(s => s.GetProperty("shopId").GetGuid()).Order());
         var receipt = await ReadAsync(await ApproveAsync(billing, package.Account, originalRequest,
             Command(reviewed, 500, "EndAt", end)), HttpStatusCode.Created);
         // The later decision is the term's next revision and follows the applied one it was reviewed against.
@@ -156,6 +165,8 @@ public sealed partial class RefundApprovalTests
             """));
         await RefundReconciliationTests.PumpRefundsAsync(fixture);
         Assert.Equal(2L, await fixture.CountAsync("refund_approvals"));
-        Assert.Equal(end, (await CapacityIncreaseQuoteTests.AccountTermAsync(package, term)).GetProperty("accessEndsAt").GetDateTimeOffset());
+        Assert.Equal(
+            end,
+            (await CapacityIncreaseQuoteTests.AccountTermAsync(package, term)).GetProperty("accessEndsAt").GetDateTimeOffset());
     }
 }

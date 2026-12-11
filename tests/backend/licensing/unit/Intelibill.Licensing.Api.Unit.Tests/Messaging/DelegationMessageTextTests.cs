@@ -21,7 +21,9 @@ public sealed class DelegationMessageTextTests
         Guid.NewGuid(), Guid.NewGuid(), Secret, Guid.NewGuid(), Guid.NewGuid(), Secret,
         DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, Secret, Secret, Secret);
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private static readonly Dictionary<string, Func<object>> Messages = new(StringComparer.Ordinal)
+#pragma warning restore CA1506
     {
         [nameof(ReadBillingAccountAccessQuery)] = () => new ReadBillingAccountAccessQuery(Proof),
         [nameof(CreateBillingAccountCommand)] = () =>
@@ -70,7 +72,7 @@ public sealed class DelegationMessageTextTests
             Proof, Guid.NewGuid(), Guid.NewGuid(), Body<ReopeningOwnerRequestV1>()),
     };
 
-    public static TheoryData<string> Cases => new(Messages.Keys);
+    public static TheoryData<string> Cases => [with(Messages.Keys)];
 
     [Theory]
     [MemberData(nameof(Cases))]

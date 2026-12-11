@@ -17,11 +17,19 @@ public static class AdminCapabilityNames
     public static bool TryParse(string?[]? names, out AdminCapability grants)
     {
         grants = AdminCapability.None;
-        if (names is null || names.Length > Known.Length) return false;
+        if (names is null || names.Length > Known.Length)
+        {
+            return false;
+        }
+
         foreach (var name in names)
         {
             var (grant, _) = Array.Find(Known, item => item.Name == name);
-            if (grant == AdminCapability.None || grants.HasFlag(grant)) return false;
+            if (grant == AdminCapability.None || grants.HasFlag(grant))
+            {
+                return false;
+            }
+
             grants |= grant;
         }
         return true;

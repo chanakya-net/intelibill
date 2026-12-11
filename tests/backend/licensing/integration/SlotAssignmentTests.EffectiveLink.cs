@@ -18,14 +18,17 @@ public sealed partial class SlotAssignmentTests
         SyncAt(fixture, February20);
         var assignment = await AcceptSlotAsync(p, monthly, named);
         await delivery.DrainAsync(false);
-        Assert.Equal("Applied", await fixture.ScalarAsync($"SELECT state FROM coverage_slot_assignments WHERE assignment_id='{assignment}'"));
+        Assert.Equal(
+            "Applied",
+            await fixture.ScalarAsync($"SELECT state FROM coverage_slot_assignments WHERE assignment_id='{assignment}'"));
 
         var term = await ShopTermAsync(p, named);
         Assert.Equal(monthly, term.GetProperty("termId").GetGuid());
         Assert.Equal("Active", term.GetProperty("state").GetString());
         Assert.Equal(February20, term.GetProperty("startsAt").GetDateTimeOffset());
         Assert.Equal(February29, term.GetProperty("paidThrough").GetDateTimeOffset());
-        var listed = await p.Payer.Client.GetFromJsonAsync<CheckoutShopPageV1>(CheckoutQuoteTests.OrdersPath(p.Account) + "/eligible-shops");
+        var listed = await p.Payer.Client.GetFromJsonAsync<CheckoutShopPageV1>(
+            CheckoutQuoteTests.OrdersPath(p.Account) + "/eligible-shops");
         Assert.Equal(monthly, Assert.Single(listed!.Items, shop => shop.ShopId == named.ShopId).TermId);
 
         var signed = await delivery.LatestSnapshotAsync(named.ShopId);

@@ -12,8 +12,10 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class ExportQueryBudgetTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task TallyPayments_ReversePriorPeriodReceiptAndKeepItsRecordedBillReferences()
+#pragma warning restore CA1506
     {
         var seed = await SeedAsync(1);
         var receipt = await AddReversedCustomerReceiptAsync(seed);
@@ -122,8 +124,12 @@ public sealed partial class ExportQueryBudgetTests
             new TenderLine(ReceiptTenderMethod.Card, 20m, null, null, null, null), "Refund of overpayment");
         var corrected = Expense.CreateCorrection(seed.Shop.Id, category.Id, 80m, "Landlord", null,
             June.From, seed.User.Id, original.Id, ExpenseTreatment.Operating, settlementEvidence: card);
-        var supplierSettlement = Expense.CreateFromSupplierPayment(seed.Shop.Id, category.Id, 200m, "Supplier", null,
-            June.From, seed.User.Id, null);
+        var supplierSettlement = Expense.CreateFromSupplierPayment(
+            seed.Shop.Id,
+            category.Id,
+            (200m, "Supplier", null, June.From),
+            seed.User.Id,
+            null);
         original.MarkVoided();
         db.AddRange(category, original, corrected, supplierSettlement);
         await db.SaveChangesAsync();

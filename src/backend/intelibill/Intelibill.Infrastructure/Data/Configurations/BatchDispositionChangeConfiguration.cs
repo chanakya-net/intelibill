@@ -2,6 +2,7 @@ using Intelibill.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Intelibill.Infrastructure.Data.Configurations;
+
 internal sealed class BatchDispositionChangeConfiguration : IEntityTypeConfiguration<BatchDispositionChange>
 {
     public void Configure(EntityTypeBuilder<BatchDispositionChange> b)
@@ -10,8 +11,17 @@ internal sealed class BatchDispositionChangeConfiguration : IEntityTypeConfigura
         {
             t.HasCheckConstraint("ck_batch_disposition_quantity", "quantity > 0");
             t.HasCheckConstraint("ck_batch_disposition_reason", "length(btrim(reason)) BETWEEN 1 AND 500");
-            t.HasCheckConstraint("ck_batch_disposition_source", "source_kind IN ('SaleReturn','SaleCancellation') AND source_id <> '00000000-0000-0000-0000-000000000000' AND source_line_id <> '00000000-0000-0000-0000-000000000000'");
-            t.HasCheckConstraint("ck_batch_disposition_action", "(root_change_id IS NULL AND action = 'Quarantine' AND stock_movement_id IS NOT NULL AND inventory_adjustment_id IS NULL) OR (root_change_id IS NOT NULL AND ((action = 'Release' AND stock_movement_id IS NULL AND inventory_adjustment_id IS NULL) OR (action = 'Dispose' AND stock_movement_id IS NOT NULL AND inventory_adjustment_id IS NOT NULL) OR (action = 'Reverse' AND stock_movement_id IS NOT NULL AND inventory_adjustment_id IS NULL)))");
+            t.HasCheckConstraint(
+                "ck_batch_disposition_source",
+                "source_kind IN ('SaleReturn','SaleCancellation') AND source_id <> "
+                    + "'00000000-0000-0000-0000-000000000000' AND source_line_id <> '00000000-0000-0000-0000-000000000000'");
+            t.HasCheckConstraint(
+                "ck_batch_disposition_action",
+                "(root_change_id IS NULL AND action = 'Quarantine' AND stock_movement_id IS NOT NULL AND "
+                    + "inventory_adjustment_id IS NULL) OR (root_change_id IS NOT NULL AND ((action = 'Release' AND "
+                    + "stock_movement_id IS NULL AND inventory_adjustment_id IS NULL) OR (action = 'Dispose' AND "
+                    + "stock_movement_id IS NOT NULL AND inventory_adjustment_id IS NOT NULL) OR (action = 'Reverse' AND "
+                    + "stock_movement_id IS NOT NULL AND inventory_adjustment_id IS NULL)))");
             t.HasCheckConstraint("ck_batch_disposition_cause", "reason_code IN ('Expiry.Expired','Expiry.RequiredDateMissing')");
         });
         b.HasKey(x => x.Id);

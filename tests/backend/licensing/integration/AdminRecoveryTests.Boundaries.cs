@@ -34,7 +34,8 @@ public sealed partial class AdminRecoveryTests
         Assert.Equal(HttpStatusCode.OK, await fixture.SignInStatusAsync(OwnerEmail, fixture.Password, fixture.Seed));
 
         fixture.Clock.Advance(TimeSpan.FromMinutes(15));
-        using var recovered = await PostAsync(fixture.Browser(), RecoveryCode,
+        using var recoveredBrowser = fixture.Browser();
+        using var recovered = await PostAsync(recoveredBrowser, RecoveryCode,
             new { email = OwnerEmail, password = fixture.Password, recoveryCode = fixture.Codes[5] });
         Assert.Equal(HttpStatusCode.OK, recovered.StatusCode);
     }

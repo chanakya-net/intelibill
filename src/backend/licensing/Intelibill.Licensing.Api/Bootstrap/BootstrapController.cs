@@ -32,12 +32,17 @@ public sealed class BootstrapController(
         var query = new ReadBootstrapContextQuery(Request.Host.Value, BootstrapHttp.AllowsLoopbackHttp(environment));
         var view = await bus.InvokeAsync<BootstrapContextView>(query, HttpContext.RequestAborted);
         if (!view.HostMatches)
+        {
             return Results.Ok(new { available = false, canResume = false });
+        }
 
         var (_, available, canResume, adminOrigin) = view;
         var tokens = available || canResume ? antiforgery.GetTokens(HttpContext) : null;
         if (tokens?.CookieToken is { } cookie)
+        {
             Response.Cookies.Append(BootstrapHttp.CsrfCookieName, cookie, BootstrapHttp.Cookie(adminOrigin!, BootstrapHttp.Path));
+        }
+
         return Results.Ok(new { available, canResume, requestToken = tokens?.RequestToken });
     }
 
@@ -79,12 +84,20 @@ public sealed class BootstrapController(
     {
         var origin = Request.Headers.Origin.ToString();
         var rejection = await gate.CheckAsync(HttpContext, origin, isResume);
-        if (rejection is not null) return rejection;
+        if (rejection is not null)
+        {
+            return rejection;
+        }
 
         if (Request.ContentLength > MaxRequestBytes)
+        {
             return LicensingProblems.Problem(HttpContext, 413, Errors.Bootstrap.RequestTooLarge);
+        }
+
         if (HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
+        {
             size.MaxRequestBodySize = MaxRequestBytes;
+        }
 
         var result = await submit(origin);
         if (result.IsError)
@@ -104,7 +117,11 @@ public sealed class BootstrapController(
 
     private static async Task<T?> ReadAsync<T>(HttpContext context) where T : class
     {
-        if (!context.Request.HasJsonContentType()) return null;
+        if (!context.Request.HasJsonContentType())
+        {
+            return null;
+        }
+
         try
         {
             return await context.Request.ReadFromJsonAsync<T>(context.RequestAborted);

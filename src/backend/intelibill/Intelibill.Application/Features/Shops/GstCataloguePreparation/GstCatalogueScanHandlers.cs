@@ -53,10 +53,13 @@ public sealed record RetryGstCatalogueScanCommand(
 
 public static class GstCataloguePreparationMappers
 {
+#pragma warning disable CA1062 // An early guard on scan and shop would change handler failure order.
     public static bool MatchesActiveProfile(GstCatalogueScan scan, Shop shop)
     {
         if (shop.TaxRegime is not (TaxRegime.Regular or TaxRegime.Composition))
+        {
             return false;
+        }
 
         if (scan.TargetMode == GstCatalogueScanTargetMode.Committed
             && scan.TargetTaxProfileRevision.HasValue
@@ -69,7 +72,9 @@ public static class GstCataloguePreparationMappers
             && string.Equals(scan.TargetGstin, shop.GstNumber, StringComparison.Ordinal)
             && string.Equals(scan.TargetStateCode, shop.StateCode, StringComparison.Ordinal);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An early guard on scan would change handler failure order.
     public static GstCatalogueScanSummaryDto ToSummary(GstCatalogueScan scan, Shop shop) =>
         new(
             scan.Id,
@@ -91,7 +96,9 @@ public static class GstCataloguePreparationMappers
             scan.LastErrorCode,
             scan.CreatedAt,
             scan.CompletedAt);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An early guard on row would change handler failure order.
     public static GstCatalogueScanRowDto ToRowDto(GstCatalogueScanRow row) =>
         new(
             row.Id,
@@ -117,17 +124,20 @@ public static class GstCataloguePreparationMappers
             row.GroupKey,
             row.EvaluatedAt,
             row.RowVersion);
+#pragma warning restore CA1062
 
     public static string BuildFingerprint(
         GstCatalogueScanTargetMode mode,
         int? revision,
-        TaxRegime regime,
-        string? gstin,
-        string stateCode,
+        (TaxRegime Regime, string? Gstin, string StateCode) profile,
         DateOnly effectiveDate,
         int minHsnDigits)
     {
-        var raw = $"{mode}|{revision?.ToString(CultureInfo.InvariantCulture) ?? "draft"}|{regime}|{gstin ?? ""}|{stateCode}|{effectiveDate:yyyy-MM-dd}|{minHsnDigits}";
+        var (regime, gstin, stateCode) = profile;
+
+        var raw =
+            $"{mode}|{revision?.ToString(
+                CultureInfo.InvariantCulture) ?? "draft"}|{regime}|{gstin ?? ""}|{stateCode}|{effectiveDate:yyyy-MM-dd}|{minHsnDigits}";
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
     }
 }
@@ -139,6 +149,7 @@ public sealed class StartGstCatalogueScanCommandHandler(
     IBusinessClock businessClock,
     IGstCatalogueScanSignal wakeupSignal)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<GstCatalogueScanSummaryDto>> HandleAsync(
         StartGstCatalogueScanCommand command,
@@ -154,27 +165,29 @@ public sealed class StartGstCatalogueScanCommandHandler(
             async (shop, lease, token) =>
             {
                 if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denied)
+                {
                     return denied;
+                }
 
                 var resolved = await ResolveTargetAsync(shop, command.Request, now, token);
                 if (resolved.IsError)
+                {
                     return resolved.Errors;
+                }
 
                 var target = resolved.Value;
                 var existing = await repository.FindActiveScanByFingerprintAsync(shop.Id, target.Fingerprint, token);
                 if (existing is not null)
+                {
                     return GstCataloguePreparationMappers.ToSummary(existing, shop);
+                }
 
                 var scan = GstCatalogueScan.Create(
                     shop.Id,
                     command.UserId,
-                    target.Mode,
-                    target.Revision,
-                    target.Regime,
-                    target.Gstin,
-                    target.StateCode,
-                    target.EffectiveDate,
-                    target.MinHsnDigits,
+                    (target.Mode, target.Revision, target.Regime),
+                    (target.Gstin, target.StateCode),
+                    (target.EffectiveDate, target.MinHsnDigits),
                     target.Fingerprint);
                 await repository.AddScanAsync(scan, token);
                 shouldSignal = true;
@@ -183,10 +196,13 @@ public sealed class StartGstCatalogueScanCommandHandler(
             ct);
 
         if (!result.IsError && shouldSignal)
+        {
             wakeupSignal.Signal();
+        }
 
         return result;
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ResolvedTarget>> ResolveTargetAsync(
         Shop shop,
@@ -207,9 +223,7 @@ public sealed class StartGstCatalogueScanCommandHandler(
             var fingerprint = GstCataloguePreparationMappers.BuildFingerprint(
                 GstCatalogueScanTargetMode.Committed,
                 shop.TaxProfileRevision,
-                shop.TaxRegime,
-                shop.GstNumber,
-                shop.StateCode ?? string.Empty,
+                (shop.TaxRegime, shop.GstNumber, shop.StateCode ?? string.Empty),
                 effectiveDate,
                 minDigits);
             return new ResolvedTarget(
@@ -224,23 +238,28 @@ public sealed class StartGstCatalogueScanCommandHandler(
         }
 
         if (request.TargetTaxRegime is not (TaxRegime.Regular or TaxRegime.Composition))
+        {
             return Errors.GstCataloguePreparation.DraftTargetRequired;
+        }
 
         var gstin = Gstin.Normalize(request.TargetGstin);
         var state = string.IsNullOrWhiteSpace(request.TargetStateCode) ? null : request.TargetStateCode.Trim();
         if (gstin is null || !Gstin.IsValid(gstin) || !GstStateCodes.IsKnown(state))
+        {
             return Errors.GstCataloguePreparation.DraftTargetRequired;
+        }
+
         if (!string.Equals(Gstin.StateCodeOf(gstin), state, StringComparison.Ordinal))
+        {
             return Domain.Common.Errors.TaxProfile.GstinStateMismatch;
+        }
 
         var draftDate = request.TargetEffectiveDate ?? today;
         var draftMinDigits = request.TargetTaxRegime.Value == TaxRegime.Regular ? 4 : 0;
         var draftFingerprint = GstCataloguePreparationMappers.BuildFingerprint(
             GstCatalogueScanTargetMode.Draft,
             null,
-            request.TargetTaxRegime.Value,
-            gstin,
-            state!,
+            (request.TargetTaxRegime.Value, gstin, state!),
             draftDate,
             draftMinDigits);
         return new ResolvedTarget(
@@ -270,6 +289,7 @@ public sealed class GetLatestGstCatalogueScanQueryHandler(
     IShopRepository shops,
     IGstCataloguePreparationRepository repository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public Task<ErrorOr<GstCatalogueScanSummaryDto?>> HandleAsync(
         GetLatestGstCatalogueScanQuery query,
@@ -281,11 +301,15 @@ public sealed class GetLatestGstCatalogueScanQueryHandler(
             async (role, token) =>
             {
                 if (role != ShopRole.Owner)
+                {
                     return (ErrorOr<GstCatalogueScanSummaryDto?>)Errors.Shop.UserIsNotOwner;
+                }
 
                 var shop = await shops.GetByIdAsync(query.ShopId, token);
                 if (shop is null)
+                {
                     return Errors.Shop.ShopNotFound;
+                }
 
                 var latest = await repository.GetLatestScanAsync(shop.Id, token);
                 return latest is null
@@ -294,6 +318,7 @@ public sealed class GetLatestGstCatalogueScanQueryHandler(
             },
             (summary, _) => summary,
             ct);
+#pragma warning restore CA1062
 }
 
 public sealed class GetGstCatalogueScanQueryHandler(
@@ -301,6 +326,7 @@ public sealed class GetGstCatalogueScanQueryHandler(
     IShopRepository shops,
     IGstCataloguePreparationRepository repository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public Task<ErrorOr<GstCatalogueScanDetailsDto>> HandleAsync(
         GetGstCatalogueScanQuery query,
@@ -315,15 +341,21 @@ public sealed class GetGstCatalogueScanQueryHandler(
             async (role, token) =>
             {
                 if (role != ShopRole.Owner)
+                {
                     return (ErrorOr<GstCatalogueScanDetailsDto>)Errors.Shop.UserIsNotOwner;
+                }
 
                 var shop = await shops.GetByIdAsync(query.ShopId, token);
                 if (shop is null)
+                {
                     return Errors.Shop.ShopNotFound;
+                }
 
                 var scan = await repository.GetScanByIdAsync(shop.Id, query.ScanId, token);
                 if (scan is null)
+                {
                     return Errors.GstCataloguePreparation.ScanNotFound;
+                }
 
                 var (rows, total) = await repository.GetRowsPageAsync(
                     shop.Id,
@@ -344,6 +376,7 @@ public sealed class GetGstCatalogueScanQueryHandler(
             (details, _) => details,
             ct);
     }
+#pragma warning restore CA1062
 }
 
 public sealed class RetryGstCatalogueScanCommandHandler(
@@ -351,6 +384,7 @@ public sealed class RetryGstCatalogueScanCommandHandler(
     IGstCataloguePreparationRepository repository,
     IGstCatalogueScanSignal wakeupSignal)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<GstCatalogueScanSummaryDto>> HandleAsync(
         RetryGstCatalogueScanCommand command,
@@ -365,11 +399,15 @@ public sealed class RetryGstCatalogueScanCommandHandler(
             async (shop, lease, token) =>
             {
                 if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denied)
+                {
                     return denied;
+                }
 
                 var scan = await repository.GetScanByIdAsync(shop.Id, command.ScanId, token);
                 if (scan is null)
+                {
                     return Errors.GstCataloguePreparation.ScanNotFound;
+                }
 
                 var retryable = await repository.GetRetryableRowsAsync(
                     shop.Id,
@@ -392,8 +430,11 @@ public sealed class RetryGstCatalogueScanCommandHandler(
             ct);
 
         if (!result.IsError && requeued)
+        {
             wakeupSignal.Signal();
+        }
 
         return result;
     }
+#pragma warning restore CA1062
 }

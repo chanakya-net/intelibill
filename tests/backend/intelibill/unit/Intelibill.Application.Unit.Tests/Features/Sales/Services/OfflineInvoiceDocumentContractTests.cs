@@ -20,7 +20,10 @@ public class OfflineInvoiceDocumentContractTests
         using var contract = LoadContract();
         var names = new TheoryData<string>();
         foreach (var testCase in contract.RootElement.GetProperty("cases").EnumerateArray())
+        {
             names.Add(testCase.GetProperty("name").GetString()!);
+        }
+
         return names;
     }
 
@@ -42,11 +45,15 @@ public class OfflineInvoiceDocumentContractTests
         for (var i = 0; i < lines.Count; i++)
         {
             if (lines[i].ItemId is { } itemId && OptionalString(inputs[i], "documentUnit") is { } unit)
+            {
                 documentUnits[itemId] = unit;
+            }
 
             var classKey = lines[i].LineType == SaleLineType.Service ? lines[i].ServiceId : lines[i].ItemId;
             if (classKey is { } key && OptionalString(inputs[i], "supplyClass") is { } rawClass)
+            {
                 supplyClasses[key] = Enum.Parse<GstSupplyClass>(rawClass);
+            }
         }
 
         var sale = Sale.Record(
@@ -97,10 +104,31 @@ public class OfflineInvoiceDocumentContractTests
         Assert.Equal(profile.Seller, document.Seller);
         Assert.Equal(profile.SeriesCode, document.SeriesCode);
 
+        AssertSharedInvoice(testCase, sale, document, expected);
+    }
+
+    private static void AssertSharedInvoice(
+        JsonElement testCase,
+        ErrorOr.ErrorOr<Sale> sale,
+        IssuedInvoiceSnapshot document,
+        JsonElement expected)
+    {
         var buyer = expected.GetProperty("buyer");
         Assert.Equal(
-            (OptionalString(buyer, "name"), OptionalString(buyer, "phone"), OptionalString(buyer, "address"), OptionalString(buyer, "gstin"), OptionalString(buyer, "stateCode"), OptionalString(buyer, "stateName")),
-            (document.Buyer.Name, document.Buyer.Phone, document.Buyer.Address, document.Buyer.Gstin, document.Buyer.StateCode, document.Buyer.StateName));
+            (OptionalString(
+                buyer,
+                "name"), OptionalString(
+                    buyer,
+                    "phone"), OptionalString(
+                        buyer,
+                        "address"), OptionalString(buyer, "gstin"), OptionalString(buyer, "stateCode"), OptionalString(buyer, "stateName")),
+            (
+                document.Buyer.Name,
+                document.Buyer.Phone,
+                document.Buyer.Address,
+                document.Buyer.Gstin,
+                document.Buyer.StateCode,
+                document.Buyer.StateName));
 
         Assert.Equal(
             expected.GetProperty("declarations").EnumerateArray().Select(d => d.GetString()),
@@ -203,7 +231,8 @@ public class OfflineInvoiceDocumentContractTests
             .Select(c => (c[0].GetString()!, c[1].GetDecimal(), c[2].GetDecimal(), c[3].GetDecimal()))
             .ToList();
 
-    private static List<(string Kind, decimal Rate, decimal Base, decimal Amount)> Components(IEnumerable<InvoiceTaxComponent> components) =>
+    private static List<(string Kind, decimal Rate, decimal Base, decimal Amount)> Components(
+        IEnumerable<InvoiceTaxComponent> components) =>
         components.Select(c => (c.Kind.ToString(), c.RatePercent, c.TaxableBase, c.Amount)).ToList();
 
     private static string? OptionalString(JsonElement element, string name) =>

@@ -59,7 +59,9 @@ internal sealed class ExternalProductLookupService(
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(barcode))
+        {
             return (ExternalProductLookupResult?)null;
+        }
 
         HttpResponseMessage response;
         try
@@ -135,15 +137,21 @@ internal sealed class ExternalProductLookupService(
         foreach (var product in productsArray.EnumerateArray())
         {
             if (product.ValueKind != JsonValueKind.Object)
+            {
                 continue;
+            }
 
             var candidateBarcode = GetStringProperty(product, "barcode");
             if (!string.Equals(candidateBarcode, normalizedBarcode, StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
 
             var productName = GetStringProperty(product, "name");
             if (string.IsNullOrWhiteSpace(productName))
+            {
                 return (ExternalProductLookupResult?)null;
+            }
 
             return new ExternalProductLookupResult(
                 productName.Trim(),
@@ -172,10 +180,14 @@ internal sealed class ExternalProductLookupService(
         foreach (var property in root.EnumerateObject())
         {
             if (!string.Equals(property.Name, "products", StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
 
             if (property.Value.ValueKind != JsonValueKind.Array)
+            {
                 return false;
+            }
 
             products = property.Value;
             return true;
@@ -190,10 +202,14 @@ internal sealed class ExternalProductLookupService(
         foreach (var property in root.EnumerateObject())
         {
             if (!string.Equals(property.Name, "notFound", StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
 
             if (property.Value.ValueKind != JsonValueKind.Array)
+            {
                 return false;
+            }
 
             notFound = property.Value;
             return true;
@@ -205,12 +221,16 @@ internal sealed class ExternalProductLookupService(
     private static string? GetStringProperty(JsonElement element, string propertyName)
     {
         if (element.ValueKind != JsonValueKind.Object)
+        {
             return null;
+        }
 
         foreach (var property in element.EnumerateObject())
         {
             if (!string.Equals(property.Name, propertyName, StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
 
             return property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() : null;
         }
@@ -226,7 +246,9 @@ internal sealed class ExternalProductLookupService(
         };
 
         if (!string.IsNullOrWhiteSpace(authorizationHeader))
+        {
             request.Headers.TryAddWithoutValidation("Authorization", authorizationHeader);
+        }
 
         request.Headers.TryAddWithoutValidation("X-API-Key", _options.ApiKey);
         return request;

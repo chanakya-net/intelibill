@@ -9,20 +9,27 @@ namespace Intelibill.Application.Features.Users.Queries.GetShopUsers;
 
 public sealed class GetShopUsersQueryHandler(IUserRepository userRepository, IShopRepository shopRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<IReadOnlyList<ShopUserDto>>> HandleAsync(GetShopUsersQuery query, CancellationToken cancellationToken)
     {
         var caller = await userRepository.GetByIdWithDetailsAsync(query.UserId, cancellationToken);
         if (caller is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var membership = caller.ShopMemberships.FirstOrDefault(sm => sm.ShopId == query.ShopId);
         if (membership is null || !membership.IsActive)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var shop = await shopRepository.GetByIdWithMembersAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         // Only shops this caller owns may appear in a member's shop list. A member's memberships
         // in shops the caller has no authority over — including shops that member owns — are not
@@ -66,6 +73,7 @@ public sealed class GetShopUsersQueryHandler(IUserRepository userRepository, ISh
 
         return users;
     }
+#pragma warning restore CA1062
 
     private static int GetRoleOrder(ShopRole role)
     {

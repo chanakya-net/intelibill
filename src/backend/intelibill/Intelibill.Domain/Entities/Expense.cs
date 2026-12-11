@@ -24,6 +24,7 @@ public sealed class Expense : BaseEntity
 
     private Expense() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static Expense Create(
         Guid shopId,
         Guid categoryId,
@@ -34,14 +35,15 @@ public sealed class Expense : BaseEntity
         Guid actorUserId,
         ExpenseTreatment treatment = ExpenseTreatment.Unclassified,
         TillSettlementEvidence? settlementEvidence = null)
+#pragma warning restore IB1004
     {
         var expense = CreateCore(
             shopId,
             categoryId,
-            amount,
+            (amount,
             paidTo,
             description,
-            expenseDate,
+            expenseDate),
             actorUserId,
             treatment,
             settlementEvidence);
@@ -55,6 +57,7 @@ public sealed class Expense : BaseEntity
         return expense;
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static Expense CreateCorrection(
         Guid shopId,
         Guid categoryId,
@@ -67,14 +70,15 @@ public sealed class Expense : BaseEntity
         ExpenseTreatment treatment = ExpenseTreatment.Unclassified,
         Guid? supplierLedgerEntryId = null,
         TillSettlementEvidence? settlementEvidence = null)
+#pragma warning restore IB1004
     {
         var expense = CreateCore(
             shopId,
             categoryId,
-            amount,
+            (amount,
             paidTo,
             description,
-            expenseDate,
+            expenseDate),
             actorUserId,
             treatment,
             settlementEvidence);
@@ -95,20 +99,18 @@ public sealed class Expense : BaseEntity
     public static Expense CreateFromSupplierPayment(
         Guid shopId,
         Guid categoryId,
-        decimal amount,
-        string paidTo,
-        string? description,
-        DateOnly expenseDate,
+        (decimal Amount, string PaidTo, string? Description, DateOnly ExpenseDate) details,
         Guid actorUserId,
         Guid? supplierLedgerEntryId)
     {
+        var (amount, paidTo, description, expenseDate) = details;
         var expense = CreateCore(
             shopId,
             categoryId,
-            amount,
+            (amount,
             paidTo,
             description,
-            expenseDate,
+            expenseDate),
             actorUserId,
             ExpenseTreatment.SupplierSettlement,
             settlementEvidence: null);
@@ -119,14 +121,12 @@ public sealed class Expense : BaseEntity
     private static Expense CreateCore(
         Guid shopId,
         Guid categoryId,
-        decimal amount,
-        string paidTo,
-        string? description,
-        DateOnly expenseDate,
+        (decimal Amount, string PaidTo, string? Description, DateOnly ExpenseDate) details,
         Guid actorUserId,
         ExpenseTreatment treatment,
         TillSettlementEvidence? settlementEvidence)
     {
+        var (amount, paidTo, description, expenseDate) = details;
         return new Expense
         {
             Treatment = treatment,

@@ -25,13 +25,18 @@ public sealed class GstInwardCarryForwardTests(PostgreSqlTestFixture fixture) : 
         var filedOn = kind == GstPeriodKind.Quarter ? new DateOnly(2026, 10, 2) : new DateOnly(2026, 11, 2);
         Clock.Set(Utc(booking.Year, booking.Month, booking.Day, 8, 0));
         if (type == GstReturnType.Iff || kind == GstPeriodKind.Quarter)
+        {
             await DeclareQrmpAsync(shop, starts);
+        }
+
         var supplier = await AddSupplierAsync(shop);
 
         Clock.Set(Utc(filedOn.Year, filedOn.Month, filedOn.Day, 10, 0));
         await FilePeriodAsync(shop, slug, type, kind, starts, filedOn);
         if (type != GstReturnType.Iff)
+        {
             await ReopenMonthAsync(shop, booking);
+        }
 
         var postingPeriodsBefore = await PostingMonthCountAsync(shop);
         var payload = Bill(supplier, "IN-0001", booking: booking);
@@ -154,8 +159,15 @@ public sealed class GstInwardCarryForwardTests(PostgreSqlTestFixture fixture) : 
     {
         await CheckAsync(await SendAsync(shop, HttpMethod.Post, "/api/inventory/inbound", new
         {
-            itemName = "Inward GST fixture", barcode = $"GST-{Guid.NewGuid():N}", hsnCode = "1006", uom = "pcs",
-            batchNumber = "GST-FILING", quantity = 2m, totalPurchaseCost = 200m, mrp = 150m, salesPrice = 120m,
+            itemName = "Inward GST fixture",
+            barcode = $"GST-{Guid.NewGuid():N}",
+            hsnCode = "1006",
+            uom = "pcs",
+            batchNumber = "GST-FILING",
+            quantity = 2m,
+            totalPurchaseCost = 200m,
+            mrp = 150m,
+            salesPrice = 120m,
             supplierId = supplier,
         }));
         using var lots = await GetJsonAsync(shop, $"/api/supplier-bills/unbilled-lots?supplierId={supplier}");
@@ -259,8 +271,14 @@ public sealed class GstInwardCarryForwardTests(PostgreSqlTestFixture fixture) : 
         operationKey = Guid.NewGuid().ToString(),
         gst = new
         {
-            supplierId = supplier, billNumber = number, billDate = Booking, hsnSac = "998313", supplyClass = "Taxable",
-            taxableValue = 100m, ratePercent = 18m, itcEligibility = "Eligible",
+            supplierId = supplier,
+            billNumber = number,
+            billDate = Booking,
+            hsnSac = "998313",
+            supplyClass = "Taxable",
+            taxableValue = 100m,
+            ratePercent = 18m,
+            itcEligibility = "Eligible",
         },
     };
 

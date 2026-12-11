@@ -13,6 +13,7 @@ public sealed class LoginCommandHandler(
     IAuthSessionService sessions,
     TimeProvider clock)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<AuthResult>> HandleAsync(
         LoginCommand command,
@@ -25,10 +26,14 @@ public sealed class LoginCommandHandler(
             : await userRepository.GetByPhoneAsync(trimmedIdentifier, cancellationToken);
 
         if (user is null || user.PasswordHash is null || !passwordHasher.Verify(command.Password, user.PasswordHash))
+        {
             return Errors.Auth.InvalidCredentials;
+        }
 
         if (!user.IsLoginEnabled)
+        {
             return Errors.Auth.UserLoginDisabled;
+        }
 
         // The proof names the account version the password was actually checked against. Password
         // verification is deliberately slow, so a reset or a disablement can commit while it runs;
@@ -39,4 +44,5 @@ public sealed class LoginCommandHandler(
             preferredShopId: null,
             cancellationToken);
     }
+#pragma warning restore CA1062
 }

@@ -24,7 +24,9 @@ public sealed class SaleReplayReader(
     {
         // The prior attempt may have held this key while this device lost its authority.
         if (!await sessionAuthority.IsValidAsync(command.Session, cancellationToken))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         return await TryGetReplayForIdempotentSaleAsync(
             command, normalizedIdempotencyKey, requestHash, cancellationToken);
@@ -45,7 +47,9 @@ public sealed class SaleReplayReader(
             cancellationToken);
 
         if (replayResult.HasValue)
+        {
             return replayResult.Value;
+        }
 
         return refusal;
     }
@@ -56,24 +60,42 @@ public sealed class SaleReplayReader(
         string requestHash,
         CancellationToken cancellationToken)
     {
-        var concurrentSale = await saleRepository.GetByIdempotencyKeyAsync(command.ShopId, command.ActorUserId, idempotencyKey, cancellationToken);
+        var concurrentSale = await saleRepository.GetByIdempotencyKeyAsync(
+            command.ShopId,
+            command.ActorUserId,
+            idempotencyKey,
+            cancellationToken);
         if (concurrentSale is null)
+        {
             return null;
+        }
 
         if (!await sessionAuthority.IsValidAsync(command.Session, cancellationToken))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         if (await suspensionAccess.ReadActiveShopDenialAsync(command.ShopId, LicenceAction.Recovery, cancellationToken) is { } denied)
+        {
             return denied;
+        }
 
         if (!string.Equals(concurrentSale.RequestHash, requestHash, StringComparison.Ordinal))
+        {
             return Errors.Sale.IdempotencyConflict;
+        }
 
         var concurrentRedemptions = await LoadCreditNoteRedemptionsAsync(concurrentSale.ShopId, concurrentSale.Id, cancellationToken);
         if (concurrentRedemptions.IsError)
+        {
             return concurrentRedemptions.Errors;
+        }
 
-        return await saleDtoBuilder.BuildSaleDtoAsync(concurrentSale, concurrentSale.Warnings, concurrentRedemptions.Value, cancellationToken);
+        return await saleDtoBuilder.BuildSaleDtoAsync(
+            concurrentSale,
+            concurrentSale.Warnings,
+            concurrentRedemptions.Value,
+            cancellationToken);
     }
 
     private async Task<ErrorOr<IReadOnlyList<SaleCreditNoteRedemptionSummaryDto>>> LoadCreditNoteRedemptionsAsync(

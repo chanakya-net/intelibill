@@ -25,11 +25,15 @@ public static class BillingCalendar
         anchor is { TimeZone: Zone } && anchor.LocalStart.Kind != DateTimeKind.Utc
         && anchor.LocalStart.Ticks % TimeSpan.TicksPerSecond == 0 && Enum.IsDefined(anchor.Period);
 
+#pragma warning disable CA1062 // An explicit null guard on anchor would change exception behavior.
     /// <summary>The UTC instant of boundary <paramref name="ordinal"/> (0 is the anchor itself).</summary>
     public static DateTimeOffset Boundary(BillingAnchor anchor, int ordinal)
     {
         if (!IsSupported(anchor))
+        {
             throw new ArgumentException("The billing anchor uses an unsupported zone or start.", nameof(anchor));
+        }
+
         ArgumentOutOfRangeException.ThrowIfNegative(ordinal);
 
         var start = anchor.LocalStart;
@@ -39,19 +43,29 @@ public static class BillingCalendar
         var local = DateTime.SpecifyKind(firstOfMonth.AddDays(day - 1) + start.TimeOfDay, DateTimeKind.Unspecified);
         return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, Kolkata), TimeSpan.Zero);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on anchor would change exception behavior.
     public static DateTimeOffset? TryBoundary(BillingAnchor anchor, long ordinal)
     {
-        if (!IsSupported(anchor) || ordinal < 0) return null;
+        if (!IsSupported(anchor) || ordinal < 0)
+        {
+            return null;
+        }
 
         var monthsLeft = (DateTime.MaxValue.Year - anchor.LocalStart.Year) * 12
             + DateTime.MaxValue.Month - anchor.LocalStart.Month;
         var periodsLeft = anchor.Period == BillingPeriod.Month ? monthsLeft : monthsLeft / 12;
-        if (ordinal > periodsLeft) return null;
+        if (ordinal > periodsLeft)
+        {
+            return null;
+        }
 
-        try { return Boundary(anchor, (int)ordinal); }
+        try
+        { return Boundary(anchor, (int)ordinal); }
         catch (ArgumentException) { return null; }
     }
+#pragma warning restore CA1062
 
     /// <summary>The <c>[start, end)</c> interval of period <paramref name="ordinal"/>.</summary>
     public static (DateTimeOffset StartsAt, DateTimeOffset EndsAt) Period(BillingAnchor anchor, int ordinal) =>

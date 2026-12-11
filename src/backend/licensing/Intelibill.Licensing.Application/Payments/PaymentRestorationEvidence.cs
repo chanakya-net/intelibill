@@ -17,9 +17,11 @@ public sealed record PaymentRestorationEvidence(DateTimeOffset At, AccountRestri
         _ => PaymentRestorationState.EvidenceUnavailable,
     };
 
+#pragma warning disable CA1062 // An explicit null guard on hold would change exception behavior.
     public bool Resolves(PaymentRestorationHold hold) => State == PaymentRestorationState.Ready &&
         At >= hold.HeldAt && (hold.Restriction is "Trading" or "Security"
             ? Head!.ReleasedRevision >= hold.AccountRevision : hold.Restriction is null or "Unrestricted");
+#pragma warning restore CA1062
 }
 
 public sealed record PaymentRestorationHold(Guid? AttemptId, Guid? ManualReceiptId,

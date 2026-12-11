@@ -39,7 +39,9 @@ internal sealed partial class AuditShipperWorker(
         {
             // Worker is stopping.
         }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             LogShipperFailure(logger, ex.GetType().Name);
         }
@@ -57,7 +59,9 @@ internal sealed partial class AuditShipperWorker(
         {
             // Worker is stopping.
         }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             LogIdentityShipperFailure(logger, ex.GetType().Name);
         }

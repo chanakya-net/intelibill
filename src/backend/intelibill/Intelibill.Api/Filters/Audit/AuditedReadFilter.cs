@@ -119,7 +119,9 @@ internal sealed partial class AuditedReadFilter(
             await outboxWriter.WriteAsync(serialized, context.HttpContext.RequestAborted);
             return true;
         }
+#pragma warning disable CA1031 // Keep the existing audit failure policy for unexpected exceptions.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             LogRecordingFailed(logger, audited.Action, ex.GetType().Name);
             return false;
@@ -154,7 +156,9 @@ internal sealed partial class AuditedReadFilter(
             await identityOutboxWriter.WriteAsync(serialized, context.HttpContext.RequestAborted);
             return true;
         }
+#pragma warning disable CA1031 // Keep the existing audit failure policy for unexpected exceptions.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             LogRecordingFailed(logger, audited.Action, ex.GetType().Name);
             return false;

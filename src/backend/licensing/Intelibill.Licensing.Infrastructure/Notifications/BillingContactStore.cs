@@ -35,30 +35,28 @@ internal sealed partial class BillingContactStore(
         var payloadHash = HashOperationPayload(
             ActionApprove,
             ownerActorId,
-            accountId,
-            contactId: Guid.Empty,
-            request.MerchantUserId,
+            (accountId, Guid.Empty, request.MerchantUserId),
             normalizedEmail,
-            optedIn: null,
-            locale,
+            preferences: (null, locale),
             proofDigestHex: null);
 
         var replay = await CheckExistingApproveAsync(accountId, ownerActorId, request, payloadHash, ct);
         if (replay is not null)
+        {
             return replay.Value;
+        }
 
         if (await HasActiveConflictAsync(accountId, destinationHash, request.MerchantUserId, ct))
+        {
             return Errors.Notifications.ContactConflict;
+        }
 
         return await InsertApprovedContactAsync(
             accountId,
             ownerActorId,
             request,
-            normalizedEmail,
-            destinationHash,
-            locale,
-            payloadHash,
-            now,
+            (normalizedEmail, destinationHash, locale),
+            (payloadHash, now),
             ct);
     }
 
@@ -75,7 +73,10 @@ internal sealed partial class BillingContactStore(
                 .Select(persistedRow => persistedRow.ApprovedAt)
                 .ToListAsync(ct);
             if (found is not [var value])
+            {
                 return Errors.Notifications.InvalidCursor;
+            }
+
             cursorApprovedAt = value;
         }
 
@@ -115,7 +116,9 @@ internal sealed partial class BillingContactStore(
     {
         var existingOp = await ReadOperationAsync(accountId, ActionApprove, request.OperationKey, ct);
         if (existingOp is null)
+        {
             return null;
+        }
 
         if (existingOp.ActorId != ownerActorId
             || !CryptographicOperations.FixedTimeEquals(existingOp.PayloadHash, payloadHash))
@@ -151,13 +154,12 @@ internal sealed partial class BillingContactStore(
         Guid accountId,
         Guid ownerActorId,
         ApproveBillingContactRequestV1 request,
-        string normalizedEmail,
-        byte[] destinationHash,
-        string locale,
-        byte[] payloadHash,
-        DateTimeOffset now,
+        (string NormalizedEmail, byte[] DestinationHash, string Locale) destination,
+        (byte[] PayloadHash, DateTimeOffset Now) approval,
         CancellationToken ct)
     {
+        var (normalizedEmail, destinationHash, locale) = destination;
+        var (payloadHash, now) = approval;
         var contactId = Guid.CreateVersion7(now);
         var protectedDestination = protector.ProtectContactDestination(accountId, contactId, normalizedEmail);
         var hint = NotificationPlanner.MaskEmail(normalizedEmail);
@@ -180,12 +182,15 @@ internal sealed partial class BillingContactStore(
                 {proofHash}, {proofExpiry}, NULL, NULL, NULL, NULL, 1)
             """, ct);
 
-        await AppendEventAsync(contactId, accountId, "Approved", ownerActorId, revision: 1, now, ct);
+        await AppendEventAsync((contactId, accountId), "Approved", ownerActorId, revision: 1, now, ct);
         await RecordOperationAsync(
-            accountId, ActionApprove, request.OperationKey, contactId, ownerActorId, payloadHash, 1, now, ct);
+            accountId, (ActionApprove, request.OperationKey), (contactId, ownerActorId), payloadHash, (1, now), ct);
 
         if (proofToken is not null)
+        {
             await EnqueueProofAsync(accountId, contactId, proofToken, now, ct);
+        }
+
         return new BillingContactV1(
             contactId, accountId, request.MerchantUserId, hint, locale, now, null, null, null, 1, false);
     }
@@ -198,7 +203,9 @@ internal sealed partial class BillingContactStore(
         DateTimeOffset now)
     {
         if (merchantUserId is not null)
+        {
             return (null, null, null);
+        }
 
         var (proofToken, createdHash) = protector.CreateStandaloneProof(accountId, contactId, destinationHash);
         var expiry = now.Add(ProofLifetime);
@@ -292,49 +299,52 @@ internal sealed partial class BillingContactStore(
     // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
     private Task<int> RecordOperationAsync(
         Guid accountId,
-        string action,
-        Guid operationKey,
-        Guid contactId,
-        Guid? actorId,
+        (string Action, Guid OperationKey) operation,
+        (Guid ContactId, Guid? ActorId) participants,
         byte[] payloadHash,
-        int resultingRevision,
-        DateTimeOffset recordedAt,
-        CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"""
+        (int ResultingRevision, DateTimeOffset RecordedAt) result,
+        CancellationToken ct)
+    {
+        var (action, operationKey) = operation;
+        var (contactId, actorId) = participants;
+        var (resultingRevision, recordedAt) = result;
+        return db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_notice_contact_operations
                 (account_id, action, operation_key, contact_id, actor_id, payload_hash, resulting_revision, recorded_at)
             VALUES (
                 {accountId}, {action}, {operationKey}, {contactId}, {actorId},
                 {payloadHash}, {resultingRevision}, {recordedAt})
             """, ct);
+    }
 
     // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
     private Task<int> AppendEventAsync(
-        Guid contactId,
-        Guid accountId,
+        (Guid ContactId, Guid AccountId) contact,
         string kind,
         Guid? actorId,
         int revision,
         DateTimeOffset recordedAt,
-        CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"""
+        CancellationToken ct)
+    {
+        var (contactId, accountId) = contact;
+        return db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_notice_contact_events
                 (id, contact_id, account_id, event_kind, actor_id, revision, recorded_at)
             VALUES
                 ({Guid.CreateVersion7(recordedAt)}, {contactId}, {accountId}, {kind}, {actorId}, {revision}, {recordedAt})
             """, ct);
+    }
 
     private static byte[] HashOperationPayload(
         string action,
         Guid? actorId,
-        Guid accountId,
-        Guid contactId,
-        Guid? merchantUserId,
+        (Guid AccountId, Guid ContactId, Guid? MerchantUserId) contact,
         string? normalizedEmail,
-        bool? optedIn,
-        string? normalizedLocaleToken,
+        (bool? OptedIn, string? NormalizedLocaleToken) preferences,
         string? proofDigestHex)
     {
+        var (accountId, contactId, merchantUserId) = contact;
+        var (optedIn, normalizedLocaleToken) = preferences;
         var raw = string.Join(
             '|',
             action,

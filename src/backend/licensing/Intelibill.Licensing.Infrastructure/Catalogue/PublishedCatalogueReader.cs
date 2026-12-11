@@ -17,7 +17,11 @@ internal sealed class PublishedCatalogueReader(LicensingDbContext db) : IPublish
     {
         await EnterReadAsync(replayId, token);
         var offers = Offers(developmentFixture);
-        if (after is { } id) offers = offers.Where(offer => offer.PlanId.CompareTo(id) > 0);
+        if (after is { } id)
+        {
+            offers = offers.Where(offer => offer.PlanId.CompareTo(id) > 0);
+        }
+
         var rows = await offers.Where(candidate => !offers.Any(newer =>
                 newer.PlanId == candidate.PlanId && newer.VersionNumber > candidate.VersionNumber)
                 && !db.Set<WithdrawnCatalogueOffer>().Any(withdrawn => withdrawn.VersionId == candidate.VersionId))

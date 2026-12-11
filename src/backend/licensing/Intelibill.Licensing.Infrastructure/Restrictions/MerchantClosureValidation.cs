@@ -37,7 +37,9 @@ internal sealed class MerchantClosureValidation(LicensingEntitlementTransport tr
         var path = ShopClosuresV1.ValidationPath;
         var body = JsonSerializer.SerializeToUtf8Bytes(validation, EntitlementSnapshotsV1.Json);
         if (transport.Origin is not { } origin || await transport.SignAsync(body, ct, path) is not { } signature)
+        {
             return Errors.Closure.MerchantValidationUnavailable;
+        }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(origin, path)) { Content = new ByteArrayContent(body) };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", signature);
@@ -45,24 +47,35 @@ internal sealed class MerchantClosureValidation(LicensingEntitlementTransport tr
         using var client = clients.CreateClient(LeasedHttpDeliveryPump.ClientName);
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         if (response.StatusCode == HttpStatusCode.Conflict && await IsStaleReviewAsync(response, ct))
+        {
             return Errors.Closure.OwnerReviewChanged;
+        }
+
         if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentType?.MediaType != "application/json" ||
             !response.Headers.TryGetValues(ShopClosuresV1.ProofHeader, out var signatures) || signatures.ToArray() is not [var proof])
+        {
             return Errors.Closure.MerchantValidationUnavailable;
+        }
 
         await response.Content.LoadIntoBufferAsync(ShopClosuresV1.BodyLimit, ct);
         var bytes = await response.Content.ReadAsByteArrayAsync(ct);
         if (transport.Verify(path, proof, bytes) is null ||
             JsonSerializer.Deserialize<ClosureValidatedV1>(bytes, EntitlementSnapshotsV1.Json) is not { } saved ||
             !Matches(validation, saved))
+        {
             return Errors.Closure.MerchantValidationUnavailable;
+        }
+
         return saved;
     }
 
     private static async Task<bool> IsStaleReviewAsync(HttpResponseMessage response, CancellationToken ct)
     {
         if (response.Content.Headers.ContentType?.MediaType != "application/problem+json")
+        {
             return false;
+        }
+
         await response.Content.LoadIntoBufferAsync(ShopClosuresV1.BodyLimit, ct);
         using var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         return problem.RootElement.ValueKind == JsonValueKind.Object &&

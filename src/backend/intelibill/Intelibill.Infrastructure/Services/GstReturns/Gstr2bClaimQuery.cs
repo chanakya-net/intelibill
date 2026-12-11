@@ -18,7 +18,8 @@ internal static class Gstr2bClaimQuery
         var cases = context.Gstr2bMatchCases.AsNoTracking()
             .Where(item => item.ShopId == key.ShopId && item.RecipientGstin == key.RecipientGstin);
 
-        return from match in context.Gstr2bMatches.AsNoTracking()
+        var matched =
+               from match in context.Gstr2bMatches.AsNoTracking()
                join import in currentImports on match.ImportId equals import.Id
                join line in context.Gstr2bLines.AsNoTracking() on match.Gstr2bLineId equals line.Id
                join bill in context.SupplierBills.AsNoTracking() on match.SupplierBillId equals bill.Id
@@ -37,23 +38,42 @@ internal static class Gstr2bClaimQuery
                        || line.DocumentKind == Gstr2bDocumentKind.DebitNote && bill.DocumentType == SupplierBillDocumentType.DebitNote)
                    && (match.Outcome == Gstr2bMatchOutcome.Matched || match.IsUserConfirmed
                        && match.Outcome == Gstr2bMatchOutcome.MatchedWithDifference)
-                   && !cases.Any(item => item.ReturnPeriodValue == match.ReturnPeriodValue
+               select new MatchedBill { Match = match, Import = import, Line = line, Bill = bill };
+        return ApplyCaseResolutions(matched, cases);
+    }
+
+    private static IQueryable<Gstr2bClaimEvidence> ApplyCaseResolutions(
+        IQueryable<MatchedBill> matched,
+        IQueryable<Gstr2bMatchCase> cases)
+    {
+        return from entry in matched
+               where !cases.Any(item => item.ReturnPeriodValue == entry.Match.ReturnPeriodValue
                        && item.Status == Gstr2bCaseStatus.Resolved
-                       && (item.MatchKey == match.MatchKey || item.Gstr2bLineId == line.Id || item.SupplierBillId == bill.Id)
+                       && (item.MatchKey == entry.Match.MatchKey || item.Gstr2bLineId == entry.Line.Id
+                           || item.SupplierBillId == entry.Bill.Id)
                        && (item.Resolution == Gstr2bCaseAction.MarkIneligible || item.Resolution == Gstr2bCaseAction.Defer))
-                   && (!match.IsUserConfirmed || cases.Any(item => item.ReturnPeriodValue == match.ReturnPeriodValue && item.IsCurrent
-                       && item.LinkedGstr2bLineId == line.Id && item.LinkedSupplierBillId == bill.Id
+                   && (!entry.Match.IsUserConfirmed || cases.Any(item => item.ReturnPeriodValue == entry.Match.ReturnPeriodValue
+                       && item.IsCurrent
+                       && item.LinkedGstr2bLineId == entry.Line.Id && item.LinkedSupplierBillId == entry.Bill.Id
                        && item.Status == Gstr2bCaseStatus.Resolved
                        && (item.Resolution == Gstr2bCaseAction.LinkToBill || item.Resolution == Gstr2bCaseAction.BookNewBill)))
                select new Gstr2bClaimEvidence
                {
-                   SupplierBillId = bill.Id,
-                   Gstr2bLineId = line.Id,
-                   Month = import.ReturnPeriodValue,
-                   Outcome = match.Outcome,
-                   IsUserConfirmed = match.IsUserConfirmed,
-                   ReverseCharge = bill.ReverseCharge,
+                   SupplierBillId = entry.Bill.Id,
+                   Gstr2bLineId = entry.Line.Id,
+                   Month = entry.Import.ReturnPeriodValue,
+                   Outcome = entry.Match.Outcome,
+                   IsUserConfirmed = entry.Match.IsUserConfirmed,
+                   ReverseCharge = entry.Bill.ReverseCharge,
                };
+    }
+
+    private sealed class MatchedBill
+    {
+        public required Gstr2bMatch Match { get; init; }
+        public required Gstr2bImport Import { get; init; }
+        public required Gstr2bLine Line { get; init; }
+        public required SupplierBill Bill { get; init; }
     }
 
     internal static IQueryable<GstInwardLine> EligibleBookLines(ApplicationDbContext context, Gstr2bPeriodKey key) =>
@@ -84,7 +104,8 @@ internal static class Gstr2bClaimQuery
             && period.Gstin == key.RecipientGstin && period.ReturnType == GstReturnType.Gstr3b
             && (period.Status == GstReturnStatus.Prepared || period.Status == GstReturnStatus.Filed)
             && period.PeriodEnd < filingPeriodStart
-            && (!forMatching || period.PreparedFiguresJson == null || !EF.Functions.JsonExists(period.PreparedFiguresJson, "claimedCredits")));
+            && (!forMatching
+                || period.PreparedFiguresJson == null || !EF.Functions.JsonExists(period.PreparedFiguresJson, "claimedCredits")));
         var eligibleBookLines = EligibleBookLines(context, key);
 
         // Inside one return, the earliest eligible statement owns the credit regardless of preparation status.

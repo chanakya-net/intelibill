@@ -18,7 +18,11 @@ public sealed class ReadAccountClosuresQueryHandler(ISubscriptionStatusStore sto
         return store.InProviderTransactionAsync<ProviderClosureV1[]>(async token =>
         {
             var grant = await ProviderStatusAuthority.LockAndAuthorizeAsync(store, sessionClock, caller, token);
-            if (grant.IsError) return grant.Errors;
+            if (grant.IsError)
+            {
+                return grant.Errors;
+            }
+
             await store.UseAccountAsync(account, token);
             return await closures.ReadProviderClosuresAsync(account, token);
         }, ct);

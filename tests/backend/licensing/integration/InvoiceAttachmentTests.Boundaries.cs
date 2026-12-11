@@ -42,16 +42,42 @@ public sealed partial class InvoiceAttachmentTests
         using var form = new MultipartFormDataContent();
         var bytes = scenario == "wrong-xref" ? InvalidCrossReference() : Pdf();
         var command = Command(Metadata(bytes), new string('a', 64));
-        if (scenario == "unknown-json-member") command["ignored"] = true;
+        if (scenario == "unknown-json-member")
+        {
+            command["ignored"] = true;
+        }
+
         var json = System.Text.Json.JsonSerializer.Serialize(command);
-        if (scenario == "duplicate-json-member") json = "{\"confirmed\":false," + json[1..];
+        if (scenario == "duplicate-json-member")
+        {
+            json = "{\"confirmed\":false," + json[1..];
+        }
+
         using var metadata = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         using var file = new ByteArrayContent(bytes);
         file.Headers.ContentType = new("application/pdf");
-        if (scenario != "reordered") form.Add(metadata, "command");
-        if (scenario != "missing") form.Add(file, "content", scenario == "different-file-name" ? "other.pdf" : "fixture-invoice.pdf");
-        if (scenario == "extra") form.Add(new StringContent("extra"), "extra");
-        if (scenario == "reordered") form.Add(metadata, "command");
+        if (scenario != "reordered")
+        {
+            form.Add(metadata, "command");
+        }
+
+        if (scenario != "missing")
+        {
+            form.Add(file, "content", scenario == "different-file-name" ? "other.pdf" : "fixture-invoice.pdf");
+        }
+
+        if (scenario == "extra")
+        {
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
+            form.Add(new StringContent("extra"), "extra");
+#pragma warning restore CA2000
+        }
+
+        if (scenario == "reordered")
+        {
+            form.Add(metadata, "command");
+        }
+
         var content = scenario == "non-multipart" ? (HttpContent)metadata : form;
         using var upload = await billing.SendAsync(HttpMethod.Post, path, content, await CatalogueAdminFixture.ProofAsync(billing));
         var expected = scenario switch
@@ -68,6 +94,7 @@ public sealed partial class InvoiceAttachmentTests
     private static byte[] InvalidCrossReference()
     {
         var valid = System.Text.Encoding.ASCII.GetString(Pdf());
-        return System.Text.Encoding.ASCII.GetBytes(valid[..valid.LastIndexOf("startxref", StringComparison.Ordinal)] + "startxref\n9\n%%EOF\n");
+        return System.Text.Encoding.ASCII.GetBytes(
+            valid[..valid.LastIndexOf("startxref", StringComparison.Ordinal)] + "startxref\n9\n%%EOF\n");
     }
 }

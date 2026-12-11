@@ -34,7 +34,10 @@ internal sealed class SwappableHttpMessageHandler : HttpMessageHandler
     {
         var handler = Volatile.Read(ref _current);
         if (handler is null)
+        {
             return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable));
+        }
+
         using var invoker = new HttpMessageInvoker(handler, disposeHandler: false);
         return invoker.SendAsync(request, cancellationToken);
     }
@@ -85,6 +88,7 @@ internal sealed class SwappableBootstrapRateBudget(SwappableLicensingDatabase da
         return reset;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<DateTimeOffset?> TakeBucketAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
@@ -93,6 +97,7 @@ internal sealed class SwappableBootstrapRateBudget(SwappableLicensingDatabase da
         DateTimeOffset now,
         TimeSpan duration,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         await using var command = new NpgsqlCommand("""
             INSERT INTO public.bootstrap_rate_buckets (id, window_ends_at, attempts)

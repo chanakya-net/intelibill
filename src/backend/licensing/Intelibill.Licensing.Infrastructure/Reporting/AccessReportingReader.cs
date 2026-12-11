@@ -41,7 +41,9 @@ internal sealed partial class AccessReportingReader(LicensingDbContext db) : IAc
         if (shop is not null
                 && afterShop is null
                 && shops.Count == 0)
+        {
             return null;
+        }
         // Raw SQL reason: Pending EF conversion: preserve the ordered PostgreSQL evidence digest within the existing statement snapshot.
         var fingerprint = await db.Database.SqlQuery<string>(
                 $"""

@@ -70,7 +70,9 @@ internal sealed class ComplimentaryGrantFixture(CatalogueAdminFixture provider, 
     {
         var preview = await PreviewAsync(manager, account, draft);
         using var response = await PostAsync(manager, Base(account), Confirm(preview, key ?? Guid.NewGuid()));
-        Assert.True(response.StatusCode == HttpStatusCode.Created, $"{(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+        Assert.True(
+            response.StatusCode == HttpStatusCode.Created,
+            $"{(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
         return await CatalogueAdminFixture.BodyAsync(response);
     }
 
@@ -78,13 +80,13 @@ internal sealed class ComplimentaryGrantFixture(CatalogueAdminFixture provider, 
 
     internal static object Draft(Guid[] shops, DateTimeOffset? starts = null, DateTimeOffset? ends = null,
         int memberAllowance = 4, string reason = "Launch partner courtesy access") => new
-    {
-        shopIds = shops,
-        startsAt = (starts ?? Starts).ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-        endsAt = (ends ?? Ends).ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-        memberAllowance,
-        reason,
-    };
+        {
+            shopIds = shops,
+            startsAt = (starts ?? Starts).ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            endsAt = (ends ?? Ends).ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            memberAllowance,
+            reason,
+        };
 
     internal static object Confirm(JsonElement preview, Guid operationKey, bool confirmed = true) => new
     {

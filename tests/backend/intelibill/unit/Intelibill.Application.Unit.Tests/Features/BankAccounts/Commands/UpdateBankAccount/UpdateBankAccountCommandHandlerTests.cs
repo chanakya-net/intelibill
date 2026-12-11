@@ -35,7 +35,8 @@ public class UpdateBankAccountCommandHandlerTests
             "New Acc",
             "Current",
             "SBIN0002222",
-            "New Holder") { Session = _setup.Owner(shopId) }, CancellationToken.None);
+            "New Holder")
+        { Session = _setup.Owner(shopId) }, CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal("New Bank", result.Value.BankName);
@@ -56,7 +57,8 @@ public class UpdateBankAccountCommandHandlerTests
         var handler = new UpdateBankAccountCommandHandler(_bankAccountRepository, _setup.Access);
 
         var result = await handler.HandleAsync(new UpdateBankAccountCommand(
-            accountId, shopId, "Bank", "Acc", "Savings", null, null) { Session = _setup.Owner(shopId) }, CancellationToken.None);
+            accountId, shopId, "Bank", "Acc", "Savings", null, null)
+        { Session = _setup.Owner(shopId) }, CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("BankAccount.NotFound", result.FirstError.Code);
@@ -76,7 +78,8 @@ public class UpdateBankAccountCommandHandlerTests
         var handler = new UpdateBankAccountCommandHandler(_bankAccountRepository, _setup.Access);
 
         var result = await handler.HandleAsync(new UpdateBankAccountCommand(
-            accountId, wrongShopId, "New Bank", "New Acc", "Savings", null, null) { Session = _setup.Owner(wrongShopId) }, CancellationToken.None);
+            accountId, wrongShopId, "New Bank", "New Acc", "Savings", null, null)
+        { Session = _setup.Owner(wrongShopId) }, CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("BankAccount.NotFound", result.FirstError.Code);
@@ -93,7 +96,8 @@ public class UpdateBankAccountCommandHandlerTests
         var handler = new UpdateBankAccountCommandHandler(_bankAccountRepository, _setup.Access);
 
         var result = await handler.HandleAsync(new UpdateBankAccountCommand(
-            accountId, shopId, "", " ", "Savings", null, null) { Session = _setup.Owner(shopId) }, CancellationToken.None);
+            accountId, shopId, "", " ", "Savings", null, null)
+        { Session = _setup.Owner(shopId) }, CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("BankAccount.Required", result.FirstError.Code);

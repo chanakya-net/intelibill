@@ -4,12 +4,14 @@ namespace Intelibill.Application.Common.Audit;
 
 public sealed class DomainEventAndExcludedAuditManifestProvider : IAuditManifestProvider
 {
+#pragma warning disable CA1062 // An explicit null guard on builder would change exception behavior.
     public void Configure(AuditManifestBuilder builder)
     {
         ConfigureExplicitAndDomainEventRoots(builder);
         ConfigureNotAuditedChildAndLedgerEntities(builder);
         ConfigureNotAuditedOperationalAndIdentityEntities(builder);
     }
+#pragma warning restore CA1062
 
     private static void ConfigureExplicitAndDomainEventRoots(AuditManifestBuilder builder)
     {
@@ -93,9 +95,12 @@ public sealed class DomainEventAndExcludedAuditManifestProvider : IAuditManifest
         builder.NotAudited<TallyPartyLedger>("Immutable exported party ledger name mapping cache.");
         builder.NotAudited<OfflineExpiryEvidence>("Immutable offline expiry verification evidence row.");
         builder.NotAudited<LicenseHistoryReviewObservation>("Immutable offline licence history review evidence row.");
-        builder.NotAudited<GstCatalogueScan>("Operational GST catalogue scan cursor and progress; owner approvals are audited on Item and Service.");
-        builder.NotAudited<GstCatalogueScanRow>("Staged GST catalogue scan suggestion row; owner approvals are audited on Item and Service.");
-        builder.NotAudited<GstCatalogueBulkApply>("Idempotent bulk GST catalogue apply ledger; per-sellable approvals are audited on Item and Service.");
+        builder.NotAudited<GstCatalogueScan>(
+            "Operational GST catalogue scan cursor and progress; owner approvals are audited on Item and Service.");
+        builder.NotAudited<GstCatalogueScanRow>(
+            "Staged GST catalogue scan suggestion row; owner approvals are audited on Item and Service.");
+        builder.NotAudited<GstCatalogueBulkApply>(
+            "Idempotent bulk GST catalogue apply ledger; per-sellable approvals are audited on Item and Service.");
     }
 
     private static void ConfigureNotAuditedOperationalAndIdentityEntities(AuditManifestBuilder builder)

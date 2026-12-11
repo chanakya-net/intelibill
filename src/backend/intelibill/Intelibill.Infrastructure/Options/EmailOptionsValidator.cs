@@ -11,7 +11,9 @@ namespace Intelibill.Infrastructure.Options;
 /// startup instead of surfacing later as a 503 on every recovery request. Failure text names the
 /// configuration key only, never its value.
 /// </remarks>
-internal sealed class EmailOptionsValidator(IHostEnvironment? environment = null, IConfiguration? configuration = null) : IValidateOptions<EmailOptions>
+internal sealed class EmailOptionsValidator(
+    IHostEnvironment? environment = null,
+    IConfiguration? configuration = null) : IValidateOptions<EmailOptions>
 {
     public ValidateOptionsResult Validate(string? name, EmailOptions options)
     {
@@ -19,13 +21,17 @@ internal sealed class EmailOptionsValidator(IHostEnvironment? environment = null
         if (!options.Enabled)
         {
             return deployed
-                ? ValidateOptionsResult.Fail("Email:Enabled must be true outside Development and Testing: enrollment, recovery and invitations depend on mail delivery.")
+                ? ValidateOptionsResult.Fail(
+                    "Email:Enabled must be true outside Development and Testing: enrollment, recovery and invitations "
+                        + "depend on mail delivery.")
                 : ValidateOptionsResult.Success;
         }
 
         List<string> errors = [];
         if (options.LocalCapture && deployed)
+        {
             errors.Add("Email:LocalCapture is allowed only in Development or Testing environments.");
+        }
 
         EnsureRequired(options.Host, "Email:Host", errors);
         EnsurePortRange(options.Port, errors);
@@ -35,7 +41,10 @@ internal sealed class EmailOptionsValidator(IHostEnvironment? environment = null
             EnsureRequired(options.Password, "Email:Password", errors);
         }
         else if (options.Host is not ("localhost" or "127.0.0.1" or "::1" or "mailpit"))
+        {
             errors.Add("Email:LocalCapture is restricted to localhost or the mailpit development container.");
+        }
+
         EnsureRequired(options.FromEmail, "Email:FromEmail", errors);
         EnsureRequired(options.FromName, "Email:FromName", errors);
 
@@ -44,9 +53,15 @@ internal sealed class EmailOptionsValidator(IHostEnvironment? environment = null
             // Links in recovery mail are built from this origin; plain HTTP would carry the bearer
             // token in the clear, and a relative or malformed value would produce unusable mail.
             if (!Uri.TryCreate(configuration["App:BaseUrl"], UriKind.Absolute, out var baseUrl) || baseUrl.Scheme != Uri.UriSchemeHttps)
+            {
                 errors.Add("Configuration key 'App:BaseUrl' must be an absolute https URL when email delivery is enabled.");
+            }
+
             if (!IsOutboxKey(configuration["Identity:OutboxKey"]))
-                errors.Add("Configuration key 'Identity:OutboxKey' must contain a base64-encoded 32-byte key when email delivery is enabled.");
+            {
+                errors.Add(
+                    "Configuration key 'Identity:OutboxKey' must contain a base64-encoded 32-byte key when email delivery is enabled.");
+            }
         }
 
         return errors.Count > 0 ? ValidateOptionsResult.Fail(errors) : ValidateOptionsResult.Success;
@@ -61,12 +76,16 @@ internal sealed class EmailOptionsValidator(IHostEnvironment? environment = null
     private static void EnsureRequired(string value, string key, List<string> errors)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             errors.Add($"Configuration key '{key}' is required when email delivery is enabled.");
+        }
     }
 
     private static void EnsurePortRange(int port, List<string> errors)
     {
         if (port is < 1 or > 65535)
+        {
             errors.Add("Configuration key 'Email:Port' must be between 1 and 65535.");
+        }
     }
 }

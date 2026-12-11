@@ -57,11 +57,16 @@ public class MakeSupplierPaymentCommandHandlerTests
             _paymentReceiptRepository,
             new PaymentTransactionRunner(_executor, _unitOfWork), _postingPeriods, _unitOfWork,
             BusinessTestDoubles.DisabledTillPosting(),
-            Substitute.For<IShopLicenceFence>(), new PaymentCompletionPolicy(_balanceReader, Substitute.For<ICustomerLedgerEntryRepository>(),
+            Substitute.For<IShopLicenceFence>(),
+            new PaymentCompletionPolicy(_balanceReader, Substitute.For<ICustomerLedgerEntryRepository>(),
                 Substitute.For<ISupplierLedgerEntryRepository>(), BusinessTestDoubles.AnyShop(), BusinessTestDoubles.RealClock()),
             new PaymentReceiptPoster(_paymentReceiptRepository, new PaymentAllocationPlanner(_balanceReader),
                 BusinessTestDoubles.DisabledTillPosting(), BusinessTestDoubles.RealClock()),
-            new SupplierPaymentExpensePoster(_expenseCategoryRepository, _expenseRepository, _ledgerRepository, BusinessTestDoubles.RealClock()));
+            new SupplierPaymentExpensePoster(
+                _expenseCategoryRepository,
+                _expenseRepository,
+                _ledgerRepository,
+                BusinessTestDoubles.RealClock()));
 
     private static (User owner, Shop shop, Supplier supplier) BuildOwnerShopSupplier()
     {
@@ -70,7 +75,15 @@ public class MakeSupplierPaymentCommandHandlerTests
         var membership = ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true);
         owner.AddShopMembership(membership);
         shop.AddMembership(membership);
-        var supplier = Supplier.Create(shop.Id, "Fresh Foods", null, null, new("42 MG Road", "Bengaluru", "560001"), TestSupplierProfiles.Karnataka, true, false);
+        var supplier = Supplier.Create(
+            shop.Id,
+            "Fresh Foods",
+            null,
+            null,
+            new("42 MG Road", "Bengaluru", "560001"),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
         return (owner, shop, supplier);
     }
 
@@ -109,7 +122,10 @@ public class MakeSupplierPaymentCommandHandlerTests
         var (owner, shop, supplier) = BuildOwnerShopSupplier();
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _supplierRepository.GetByIdAsync(supplier.Id, Arg.Any<CancellationToken>()).Returns(supplier);
-        _expenseCategoryRepository.GetByNameAsync(shop.Id, "Supplier Payments", Arg.Any<CancellationToken>()).Returns((ExpenseCategory?)null);
+        _expenseCategoryRepository.GetByNameAsync(
+            shop.Id,
+            "Supplier Payments",
+            Arg.Any<CancellationToken>()).Returns((ExpenseCategory?)null);
 
         var result = await CreateHandler().HandleAsync(BuildCommand(owner.Id, shop.Id, supplier.Id), CancellationToken.None);
 
@@ -127,7 +143,7 @@ public class MakeSupplierPaymentCommandHandlerTests
     [Fact]
     public async Task HandleAsync_ManagerRole_ReturnsSuccess()
     {
-        var (owner, shop, supplier) = BuildOwnerShopSupplier();
+        var (_, shop, supplier) = BuildOwnerShopSupplier();
         var manager = User.CreateWithEmail("manager@test.com", "hash", "Manager", "User");
         manager.AddShopMembership(ShopMembership.Create(shop.Id, manager.Id, ShopRole.Manager, false));
 
@@ -142,7 +158,7 @@ public class MakeSupplierPaymentCommandHandlerTests
     [Fact]
     public async Task HandleAsync_StaffRole_ReturnsForbidden()
     {
-        var (owner, shop, supplier) = BuildOwnerShopSupplier();
+        var (_, shop, supplier) = BuildOwnerShopSupplier();
         var staff = User.CreateWithEmail("staff@test.com", "hash", "Staff", "User");
         staff.AddShopMembership(ShopMembership.Create(shop.Id, staff.Id, ShopRole.Staff, false));
 
@@ -195,7 +211,15 @@ public class MakeSupplierPaymentCommandHandlerTests
     public async Task HandleAsync_SupplierBelongsToDifferentShop_ReturnsSupplierNotFound()
     {
         var (owner, shop, _) = BuildOwnerShopSupplier();
-        var foreignSupplier = Supplier.Create(Guid.NewGuid(), "Other Foods", null, null, new("1 Main St", "Chennai", "600001"), TestSupplierProfiles.Karnataka, true, false);
+        var foreignSupplier = Supplier.Create(
+            Guid.NewGuid(),
+            "Other Foods",
+            null,
+            null,
+            new("1 Main St", "Chennai", "600001"),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
 
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _supplierRepository.GetByIdAsync(foreignSupplier.Id, Arg.Any<CancellationToken>()).Returns(foreignSupplier);
@@ -233,7 +257,15 @@ public class MakeSupplierPaymentCommandHandlerTests
     public async Task HandleAsync_SupplierInOtherShopWithOperationKey_NeverReachesReceipt()
     {
         var (owner, shop, _) = BuildOwnerShopSupplier();
-        var foreign = Supplier.Create(Guid.NewGuid(), "Other", null, null, new("1 Road", "Pune", "411001"), TestSupplierProfiles.Karnataka, true, false);
+        var foreign = Supplier.Create(
+            Guid.NewGuid(),
+            "Other",
+            null,
+            null,
+            new("1 Road", "Pune", "411001"),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _supplierRepository.GetByIdAsync(foreign.Id, Arg.Any<CancellationToken>()).Returns(foreign);
 
@@ -283,7 +315,13 @@ public class MakeSupplierPaymentCommandHandlerTests
 
         Assert.True(result.IsError);
         Assert.Equal("PostingPeriod.Closed", result.FirstError.Code);
-        await _paymentReceiptRepository.DidNotReceiveWithAnyArgs().LockPartyAndTargetsAsync(default, default, default, default!, default!, default);
+        await _paymentReceiptRepository.DidNotReceiveWithAnyArgs().LockPartyAndTargetsAsync(
+            default,
+            default,
+            default,
+            default!,
+            default!,
+            default);
         await _ledgerRepository.DidNotReceive().AddAsync(Arg.Any<SupplierLedgerEntry>(), Arg.Any<CancellationToken>());
         await _expenseRepository.DidNotReceive().AddAsync(Arg.Any<Expense>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());

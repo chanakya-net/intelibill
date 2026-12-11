@@ -20,11 +20,16 @@ public sealed class AcceptAdminInvitationCommandHandler(IAdminInvitationStore st
     {
         var (token, email, password) = command;
         if (!BootstrapValidation.IsInvitationValid(token) || !BootstrapValidation.IsPasswordValid(password))
+        {
             return Errors.Invitation.Invalid;
+        }
 
         var digest = secrets.Secrets.HashInvitation(token!);
         var invitedEmail = await store.FindInvitedEmailAsync(digest, cancellationToken);
-        if (invitedEmail is null) return Errors.Invitation.Invalid;
+        if (invitedEmail is null)
+        {
+            return Errors.Invitation.Invalid;
+        }
 
         // Hash before taking locks; the clock is read again under the lock.
         var passwordHash = secrets.Secrets.HashPassword(password!);
@@ -34,14 +39,22 @@ public sealed class AcceptAdminInvitationCommandHandler(IAdminInvitationStore st
             await store.LockEmailAsync(invitedEmail, transaction);
             var invitation = await store.LockInvitationAsync(digest, transaction);
             var now = clock.Time.GetUtcNow();
-            if (invitation is null || !invitation.IsOpen(now)) return Errors.Invitation.Unavailable;
+            if (invitation is null || !invitation.IsOpen(now))
+            {
+                return Errors.Invitation.Unavailable;
+            }
+
             if (!string.Equals(claimed, invitation.Email, StringComparison.Ordinal))
             {
                 await RecordMismatchAsync(invitation, now, transaction);
                 return Errors.Invitation.Invalid;
             }
 
-            if (await store.AdminExistsAsync(invitation.Email, transaction)) return Errors.Invitation.Unavailable;
+            if (await store.AdminExistsAsync(invitation.Email, transaction))
+            {
+                return Errors.Invitation.Unavailable;
+            }
+
             return await EnrollAsync(invitation, passwordHash, now, transaction);
         }, cancellationToken);
     }

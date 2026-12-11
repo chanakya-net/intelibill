@@ -18,11 +18,17 @@ public sealed class PreviewComplimentaryGrantCommandHandler(IComplimentaryGrantS
         {
             if (await ComplimentaryGrantAuthority.LockProviderAndAuthorizeAsync(store, clocks.Session, caller, recentMfa: false, token)
                 is { } denied)
+            {
                 return denied;
+            }
+
             var facts = draft is null ? null
                 : ComplimentaryGrantFacts.From(draft.ShopIds, draft.StartsAt, draft.EndsAt, draft.MemberAllowance,
                     draft.Reason, draft.PaymentOrderId);
-            if (account == Guid.Empty || facts is null) return Errors.Grant.Invalid;
+            if (account == Guid.Empty || facts is null)
+            {
+                return Errors.Grant.Invalid;
+            }
 
             await store.EnterAsync(caller.AdminId, account, token);
             var instant = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);

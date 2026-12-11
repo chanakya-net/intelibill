@@ -70,7 +70,11 @@ public sealed partial class PaidCapacityIncreaseTests(LicensingPostgreSqlFixture
         await delivery.DrainAsync(true);
         await delivery.DrainAsync(false);
         Assert.Equal(1L, await fixture.CountAsync("entitlement_messages", "kind = 'CapacityConsume'"));
-        if (expireAtBoundary) fixture.At(February14.AddMinutes(5));
+        if (expireAtBoundary)
+        {
+            fixture.At(February14.AddMinutes(5));
+        }
+
         await delivery.DrainAsync(true);
         await delivery.DrainAsync(false);
         var paid = await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, order);
@@ -82,7 +86,10 @@ public sealed partial class PaidCapacityIncreaseTests(LicensingPostgreSqlFixture
         Assert.Equal(February29, status.GetProperty("paidThrough").GetDateTimeOffset());
         Assert.Equal(original, await SubscriptionRenewalTests.TermRowAsync(fixture, term));
         Assert.Equal(1L, await fixture.CountAsync("payment_confirmations", $"order_id='{order.OrderId:D}'"));
-        if (expireAtBoundary) await AssertOnlineReviewReplayAsync(fixture, order);
+        if (expireAtBoundary)
+        {
+            await AssertOnlineReviewReplayAsync(fixture, order);
+        }
     }
 
     private static async Task AssertOnlineReviewReplayAsync(SubscriptionRenewalFixture fixture, CheckoutQuoteV1 order)
@@ -90,7 +97,11 @@ public sealed partial class PaidCapacityIncreaseTests(LicensingPostgreSqlFixture
         var delivery = fixture.Checkout.Delivery;
         var eventId = await fixture.ScalarAsync($"SELECT consume_event FROM capacity_increases WHERE order_id='{order.OrderId}'");
         var bytes = (byte[])(await delivery.MerchantScalarAsync($"SELECT payload FROM entitlement_messages WHERE event_id='{eventId}'"))!;
-        using var signed = await delivery.Transport.SignedAsync(bytes, delivery.AuthClock, merchant: true, path: CapacityReservationV1.ReceiptPath);
+        using var signed = await delivery.Transport.SignedAsync(
+            bytes,
+            delivery.AuthClock,
+            merchant: true,
+            path: CapacityReservationV1.ReceiptPath);
         using var replay = await delivery.LicensingApi.SendAsync(signed);
         Assert.Equal(HttpStatusCode.NoContent, replay.StatusCode);
         var orderFilter = $"order_id='{order.OrderId}'";

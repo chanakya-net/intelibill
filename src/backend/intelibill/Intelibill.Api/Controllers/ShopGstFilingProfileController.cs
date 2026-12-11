@@ -32,6 +32,7 @@ public sealed class ShopGstFilingProfileController(IMessageBus bus) : Authentica
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut]
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.BasicShopSetup)]
@@ -64,6 +65,7 @@ public sealed class ShopGstFilingProfileController(IMessageBus bus) : Authentica
             cancellationToken);
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 }
 
 public sealed record DeclareGstFilingProfileRequest(

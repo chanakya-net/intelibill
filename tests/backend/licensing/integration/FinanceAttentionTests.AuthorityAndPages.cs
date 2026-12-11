@@ -54,15 +54,25 @@ public sealed partial class FinanceAttentionTests
             HttpStatusCode.Forbidden, "Reporting.AccessDenied");
         foreach (var role in NonFinanceRoles)
         {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             using var admin = await AccessTimelineTests.SignInRoleAsync(delivery, platform, role, $"finance-attention-{role}@example.test");
+#pragma warning restore CA2000
             await AssertRefusedAsync(admin, Route + "?kind=BadKind&after=not-a-cursor",
                 HttpStatusCode.Forbidden, "Reporting.FinanceDenied");
             await AssertRefusedAsync(admin, Route + "?accountId=not-a-guid",
                 HttpStatusCode.Forbidden, "Reporting.FinanceDenied");
         }
 
-        using var billing = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "billing", "finance-attention-billing@example.test");
-        using var otherBilling = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "billing", "finance-attention-billing2@example.test");
+        using var billing = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "billing",
+            "finance-attention-billing@example.test");
+        using var otherBilling = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "billing",
+            "finance-attention-billing2@example.test");
 
         await AssertInvalidFiltersAsync(billing);
         await AssertPagingAndFencesAsync(fixture, billing, otherBilling, paidOne, paidOneQuote, paidTwo, paidTwoQuote,
@@ -72,6 +82,7 @@ public sealed partial class FinanceAttentionTests
         await AssertRestrictedSqlAndPlansAsync(fixture);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task AssertPagingAndFencesAsync(
         SubscriptionRenewalFixture fixture,
         SessionRefreshCookieBrowser billing,
@@ -83,6 +94,7 @@ public sealed partial class FinanceAttentionTests
         (Package Package, Shared.Contracts.V1.CheckoutQuoteV1 Quote) claimed,
         Guid claimedAttempt,
         (Package Package, Shared.Contracts.V1.CheckoutQuoteV1 Quote) replacement)
+#pragma warning restore IB1004
     {
         var full = await ReadAttentionAsync(billing, Route);
         AssertContractShape(full);
@@ -144,6 +156,15 @@ public sealed partial class FinanceAttentionTests
         await AssertRefusedAsync(billing, $"{Route}?limit=2&after={Uri.EscapeDataString(freshCursor)}",
             HttpStatusCode.Conflict, "Reporting.Restart");
 
+        await VerifyResolvedInvoicePagingAsync(billing, paidOneQuote, paidTwo, paidTwoQuote);
+    }
+
+    private static async Task VerifyResolvedInvoicePagingAsync(
+        SessionRefreshCookieBrowser billing,
+        Shared.Contracts.V1.CheckoutQuoteV1 paidOneQuote,
+        Package paidTwo,
+        Shared.Contracts.V1.CheckoutQuoteV1 paidTwoQuote)
+    {
         // Resolving one missing invoice also changes the fence and removes only that order.
         var afterUploadCursor = (await ReadAttentionAsync(billing, $"{Route}?limit=2")).GetProperty("nextCursor").GetString()!;
         var pdf = InvoiceAttachmentTests.Pdf();

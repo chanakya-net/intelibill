@@ -85,7 +85,11 @@ public sealed partial class FreshPaidStartTests
         var preview = JsonSerializer.Deserialize<JsonElement>(await reviewed.Content.ReadAsStringAsync());
         var command = new
         {
-            endsAt, reason, reviewReference, operationKey = Guid.NewGuid(), confirmed = true,
+            endsAt,
+            reason,
+            reviewReference,
+            operationKey = Guid.NewGuid(),
+            confirmed = true,
             currentVersion = preview.GetProperty("currentVersion").GetInt64(),
             sourceHash = preview.GetProperty("sourceHash").GetString(),
         };

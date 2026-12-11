@@ -29,7 +29,11 @@ public sealed class SaleCancellationCompletionPolicy(
 
     internal SaleCancellationReasonDto? SourceRefusal(LicenceDecision decision, Shop shop, Sale sale)
     {
-        if (!RequiresProof(decision)) return null;
+        if (!RequiresProof(decision))
+        {
+            return null;
+        }
+
         var now = clock.UtcNow;
         return sale.ShopId == shop.Id && sale.SoldAt <= now && sale.InvoiceDocument?.IssuedAt <= now &&
             sale.BusinessTimeZoneId == shop.BusinessTimeZoneId &&
@@ -40,11 +44,22 @@ public sealed class SaleCancellationCompletionPolicy(
     internal Error? PostingRefusal(ShopLicenceLease lease, Shop shop, Sale sale, BusinessDay day)
     {
         var decision = lease.CurrentDecision();
-        if (Denial(decision) is { } denial) return denial;
+        if (Denial(decision) is { } denial)
+        {
+            return denial;
+        }
+
         var currentDate = clock.Today(day.TimeZoneId);
         if (PostingPeriod.MonthOf(currentDate) != PostingPeriod.MonthOf(day.Date))
+        {
             return Errors.SaleCancellation.OtherMonthBlocked;
-        if (currentDate != day.Date) return Errors.SaleCancellation.Busy;
+        }
+
+        if (currentDate != day.Date)
+        {
+            return Errors.SaleCancellation.Busy;
+        }
+
         return SourceRefusal(decision, shop, sale) is { } invalid
             ? Error.Conflict(invalid.Code, invalid.Message) : null;
     }

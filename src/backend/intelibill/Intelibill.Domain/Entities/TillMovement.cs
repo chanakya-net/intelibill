@@ -30,16 +30,35 @@ public sealed class TillMovement : BaseEntity
     public string? OverrideReason { get; private set; }
     public Guid? ReversesMovementId { get; private set; }
     private TillMovement() { }
-    public static ErrorOr<TillMovement> Record(TillSession session, TillSourceRecord source, int lineNumber, TenderLine tender,
-        decimal direction, Guid actorId, DateTimeOffset recordedAt, Guid? reversesMovementId)
+#pragma warning disable CA1062 // An explicit null guard on session and source and tender would change exception behavior.
+    public static ErrorOr<TillMovement> Record(
+        TillSession session,
+        TillSourceRecord source,
+        int lineNumber,
+        (TenderLine Tender, decimal Direction) tenderMovement,
+        (Guid ActorId, DateTimeOffset RecordedAt) audit,
+        Guid? reversesMovementId)
     {
+        var (tender, direction) = tenderMovement;
+        var (actorId, recordedAt) = audit;
         var valid = tender.Validate();
-        if (valid.IsError) return valid.Errors;
+        if (valid.IsError)
+        {
+            return valid.Errors;
+        }
+
         if (source.ShopId != session.ShopId || source.SessionId != session.Id || lineNumber != 1 || direction is not (1m or -1m) ||
             actorId == Guid.Empty || actorId != source.ActorUserId || reversesMovementId == Guid.Empty || recordedAt < source.OccurredAt)
+        {
             return Error.Validation("Till.MovementInvalid", "A movement must belong to this session and have one signed external tender.");
+        }
+
         var sequence = session.NextSequence();
-        if (sequence.IsError) return sequence.Errors;
+        if (sequence.IsError)
+        {
+            return sequence.Errors;
+        }
+
         var movement = new TillMovement
         {
             ShopId = session.ShopId,
@@ -78,4 +97,5 @@ public sealed class TillMovement : BaseEntity
 
         return movement;
     }
+#pragma warning restore CA1062
 }

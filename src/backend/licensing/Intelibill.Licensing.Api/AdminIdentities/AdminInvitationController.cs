@@ -40,8 +40,16 @@ public sealed partial class AdminInvitationController(
     public async Task<IResult> ReadOwnerContextAsync()
     {
         var authority = await AuthorizeAsync();
-        if (authority.IsError) return Problem(HttpContext, authority.FirstError);
-        if (!BootstrapHttp.MatchesHost(HttpContext, authority.Value, environment)) return InvitationRequestGate.Refused(HttpContext);
+        if (authority.IsError)
+        {
+            return Problem(HttpContext, authority.FirstError);
+        }
+
+        if (!BootstrapHttp.MatchesHost(HttpContext, authority.Value, environment))
+        {
+            return InvitationRequestGate.Refused(HttpContext);
+        }
+
         return Results.Ok(new { requestToken = IssueRequestToken(authority.Value, OwnerPath) });
     }
 
@@ -51,12 +59,19 @@ public sealed partial class AdminInvitationController(
     public async Task<IResult> InviteAsync()
     {
         var authority = await AuthorizeAsync();
-        if (authority.IsError) return await RefuseAuthorityAsync(HttpContext, authority.FirstError);
+        if (authority.IsError)
+        {
+            return await RefuseAuthorityAsync(HttpContext, authority.FirstError);
+        }
+
         var rejection = await CheckAsync(authority.Value, isAcceptance: false);
         if (rejection is not null)
         {
             if (rejection is IStatusCodeHttpResult { StatusCode: 403 or 429 } status)
+            {
                 await AuditRefusalAsync(HttpContext, status.StatusCode == 403 ? AuditReason.RequestRejected : AuditReason.RequestThrottled);
+            }
+
             return rejection;
         }
 
@@ -64,11 +79,14 @@ public sealed partial class AdminInvitationController(
         var command = new InviteAdminCommand(ProviderSessions.ToActor(User)!, request?.Email);
         var result = await bus.InvokeAsync<ErrorOr<IssuedInvitation>>(command, HttpContext.RequestAborted);
         if (result.IsError)
+        {
             return result.FirstError.Type == ErrorType.Forbidden
                 ? await RefuseAuthorityAsync(
                     HttpContext,
                     result.FirstError)
                 : Problem(HttpContext, result.FirstError, inviteLogger);
+        }
+
         LogIssued(inviteLogger, result.Value.InvitationId);
         return Results.Json(
             new { invitationId = result.Value.InvitationId, expiresAt = result.Value.ExpiresAt },
@@ -81,7 +99,10 @@ public sealed partial class AdminInvitationController(
     {
         var origin = await gate.ReadProviderOriginAsync(HttpContext);
         if (origin is null || !BootstrapHttp.MatchesHost(HttpContext, origin, environment))
+        {
             return Results.Ok(new { available = false });
+        }
+
         return Results.Ok(new { available = true, requestToken = IssueRequestToken(origin, AcceptancePath) });
     }
 
@@ -90,14 +111,25 @@ public sealed partial class AdminInvitationController(
     public async Task<IResult> AcceptAsync()
     {
         var origin = await gate.ReadProviderOriginAsync(HttpContext);
-        if (origin is null) return InvitationRequestGate.Refused(HttpContext);
+        if (origin is null)
+        {
+            return InvitationRequestGate.Refused(HttpContext);
+        }
+
         var rejection = await CheckAsync(origin, isAcceptance: true);
-        if (rejection is not null) return rejection;
+        if (rejection is not null)
+        {
+            return rejection;
+        }
 
         var request = await ReadAsync<AcceptRequest>(HttpContext);
         var command = new AcceptAdminInvitationCommand(request?.InvitationToken, request?.Email, request?.Password);
         var result = await bus.InvokeAsync<ErrorOr<EnrollmentGrant>>(command, HttpContext.RequestAborted);
-        if (result.IsError) return Problem(HttpContext, result.FirstError, acceptLogger);
+        if (result.IsError)
+        {
+            return Problem(HttpContext, result.FirstError, acceptLogger);
+        }
+
         LogAccepted(acceptLogger);
         return BootstrapHttp.Enrollment(HttpContext, origin, result.Value);
     }
@@ -130,11 +162,21 @@ public sealed partial class AdminInvitationController(
     {
         var context = HttpContext;
         var rejection = await gate.CheckAsync(context, origin, isAcceptance);
-        if (rejection is not null) return rejection;
+        if (rejection is not null)
+        {
+            return rejection;
+        }
+
         if (context.Request.ContentLength > MaxRequestBytes)
+        {
             return LicensingProblems.Problem(context, 413, Errors.Admin.RequestTooLarge);
+        }
+
         if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
+        {
             size.MaxRequestBodySize = MaxRequestBytes;
+        }
+
         return null;
     }
 
@@ -144,7 +186,10 @@ public sealed partial class AdminInvitationController(
     {
         var tokens = antiforgery.GetTokens(HttpContext);
         if (tokens.CookieToken is { } cookie)
+        {
             Response.Cookies.Append(BootstrapHttp.CsrfCookieName, cookie, BootstrapHttp.Cookie(origin, path));
+        }
+
         return tokens.RequestToken;
     }
 
@@ -174,7 +219,11 @@ public sealed partial class AdminInvitationController(
 
     private static async Task<T?> ReadAsync<T>(HttpContext context) where T : class
     {
-        if (!context.Request.HasJsonContentType()) return null;
+        if (!context.Request.HasJsonContentType())
+        {
+            return null;
+        }
+
         try
         {
             return await context.Request.ReadFromJsonAsync<T>(context.RequestAborted);

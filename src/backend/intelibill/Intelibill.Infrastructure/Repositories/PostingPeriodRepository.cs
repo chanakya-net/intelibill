@@ -19,7 +19,9 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
             // context only; it is written with the caller's own save.
             var tracked = context.PostingPeriods.Local.Any(p => p.ShopId == shopId && p.StartDate == startDate);
             if (!tracked && !await context.PostingPeriods.AnyAsync(p => p.ShopId == shopId && p.StartDate == startDate, cancellationToken))
+            {
                 context.PostingPeriods.Add(PostingPeriod.Open(shopId, startDate));
+            }
 
             return;
         }
@@ -53,11 +55,15 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
                     && p.StartDate == startDate) ?? await context.PostingPeriods
                 .FirstOrDefaultAsync(p => p.ShopId == shopId
                     && p.StartDate == startDate, cancellationToken);
-            return found is null ? new PostingPeriodLock(RowLockOutcome.NotFound, null) : new PostingPeriodLock(RowLockOutcome.Acquired, found);
+            return found is null ? new PostingPeriodLock(
+                RowLockOutcome.NotFound,
+                null) : new PostingPeriodLock(RowLockOutcome.Acquired, found);
         }
 
         if (context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("The posting period lock must be taken inside a transaction.");
+        }
         // The caller may already hold a budget of its own; put back exactly what was in force.
         var previousTimeout = await context.ReadLockTimeoutAsync(cancellationToken);
         await context.SetLockTimeoutAsync(LockWait.Standard, cancellationToken);
@@ -74,14 +80,17 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
                 .ToListAsync(cancellationToken);
         }
         // Npgsql counts a lock timeout as transient, so the execution strategy hands it back wrapped.
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             // The statement failed, so the transaction is now aborted; the caller rolls it back.
             return new PostingPeriodLock(RowLockOutcome.TimedOut, null);
         }
 
         await context.SetLocalConfigAsync("lock_timeout", previousTimeout, cancellationToken);
-        return rows.Count == 0 ? new PostingPeriodLock(RowLockOutcome.NotFound, null) : new PostingPeriodLock(RowLockOutcome.Acquired, rows[0]);
+        return rows.Count == 0 ? new PostingPeriodLock(
+            RowLockOutcome.NotFound,
+            null) : new PostingPeriodLock(RowLockOutcome.Acquired, rows[0]);
     }
 
     public async Task<RowLockOutcome> LockForShareAsync(
@@ -96,7 +105,10 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
         }
 
         if (context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("The posting period share lock must be taken inside a transaction.");
+        }
+
         var previousTimeout = await context.ReadLockTimeoutAsync(cancellationToken);
         await context.SetLockTimeoutAsync(LockWait.Standard, cancellationToken);
         List<Guid> ids;
@@ -110,7 +122,8 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
                 .Select(row => row.Id)
                 .ToListAsync(cancellationToken);
         }
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             return RowLockOutcome.TimedOut;
         }
@@ -119,14 +132,21 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
         return ids.Count == 0 ? RowLockOutcome.NotFound : RowLockOutcome.Acquired;
     }
 
-    public async Task<IReadOnlyList<PostingPeriod>> GetRangeAsync(Guid shopId, DateOnly fromDate, DateOnly toDate, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<PostingPeriod>> GetRangeAsync(
+        Guid shopId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        CancellationToken cancellationToken = default) =>
         await context.PostingPeriods
             .AsNoTracking()
             .Where(p => p.ShopId == shopId && p.StartDate >= fromDate && p.StartDate <= toDate)
             .OrderBy(p => p.StartDate)
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<PostingPeriodEvent>> GetEventsAsync(Guid shopId, IReadOnlyCollection<Guid> periodIds, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<PostingPeriodEvent>> GetEventsAsync(
+        Guid shopId,
+        IReadOnlyCollection<Guid> periodIds,
+        CancellationToken cancellationToken = default) =>
         await context.PostingPeriodEvents
             .AsNoTracking()
             .Where(e => e.ShopId == shopId && periodIds.Contains(e.PostingPeriodId))

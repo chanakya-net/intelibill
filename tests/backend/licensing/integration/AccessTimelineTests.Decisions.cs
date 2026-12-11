@@ -39,17 +39,28 @@ public sealed partial class AccessTimelineTests
         using var key = TestRsaKeys.Create(TestRsaKeyPurpose.General);
         var start = capacityIncrease ? CapacityIncreaseQuoteTests.January31 : CapacityIncreaseQuoteTests.January31.AddMonths(-1);
         await using var f = await CoverageExceptionTests.StartPermitFixtureAsync(database, key, start);
-        var (package, term) = capacityIncrease ? await CoverageExceptionTests.PrepareWithTradingNorthAsync(f) : await RenewThreeShopsAsync(f);
+        var (package, term) = capacityIncrease ? await CoverageExceptionTests.PrepareWithTradingNorthAsync(
+            f) : await RenewThreeShopsAsync(f);
         var manager = f.Checkout.Trial.CatalogueManager!;
         var account = package.Account;
         var north = package.Shops[2].ShopId;
         var south = package.Shops[3].ShopId;
-        if (capacityIncrease) await IncreaseAsync(f, package, term);
-        else await CancelAndWithdrawAsync(package, term);
+        if (capacityIncrease)
+        {
+            await IncreaseAsync(f, package, term);
+        }
+        else
+        {
+            await CancelAndWithdrawAsync(package, term);
+        }
+
         var before = await FrozenDecisionsAsync(manager, account);
         var expected = package.Shops.Take(3).Select(shop => shop.ShopId).Order().ToArray();
         Assert.All(before, row => Assert.Equal(expected, row.GetProperty("shopIds").EnumerateArray().Select(id => id.GetGuid())));
-        if (!capacityIncrease) await AssertWithdrawalRevisionAsync(manager, account, north, before);
+        if (!capacityIncrease)
+        {
+            await AssertWithdrawalRevisionAsync(manager, account, north, before);
+        }
 
         var permit = await CoverageExceptionTests.IssueRealPermitAsync(f, package.Shops[2], CoverageExceptionTests.EarlyStart, true);
         var id = await CoverageExceptionTests.CreateConsentedExceptionAsync(f, package, term, CoverageExceptionTests.EarlyStart,
@@ -60,7 +71,10 @@ public sealed partial class AccessTimelineTests
         await CoverageExceptionTests.DrainExceptionProtocolAsync(f);
         f.At(permit.ValidUntil);
         foreach (var rows in new[] { await FrozenDecisionsAsync(manager, account), await FrozenDecisionsAsync(manager, account, north) })
+        {
             Assert.Equal(before.Select(row => row.GetRawText()), rows.Select(row => row.GetRawText()));
+        }
+
         var incoming = await ItemsAsync(manager, TimelinePath(account, south));
         Assert.Contains(incoming, row => Kind(row) == "CoverageHandoff" && row.GetProperty("exceptionId").GetGuid() == id);
         Assert.DoesNotContain(incoming, IsFrozenDecision);
@@ -68,7 +82,12 @@ public sealed partial class AccessTimelineTests
 
     private static async Task IncreaseAsync(SubscriptionRenewalFixture f, Package package, Guid term)
     {
-        var order = await PaidCapacityIncreaseTests.IncreaseSeatsAsync(f, package, term, CapacityIncreaseQuoteTests.February29, capacity: 3);
+        var order = await PaidCapacityIncreaseTests.IncreaseSeatsAsync(
+            f,
+            package,
+            term,
+            CapacityIncreaseQuoteTests.February29,
+            capacity: 3);
         await FreshPaidStartTests.DrainAsync(f);
         await PayAsync(package, order);
         await FreshPaidStartTests.DrainAsync(f);
@@ -94,7 +113,9 @@ public sealed partial class AccessTimelineTests
         foreach (var grants in new[] { new[] { "billing" }, new[] { "billing", "licensing-manager" } })
         {
             await CatalogueAdminFixture.GrantAsync(owner, email, grants);
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             using var finance = await catalogue.SignInOperatorAsync(seed, email);
+#pragma warning restore CA2000
             var decision = Assert.Single(await ItemsAsync(finance, TimelinePath(account)), row => Kind(row) == "CapacityIncreased");
             Assert.Equal(order, decision.GetProperty("commercial").GetProperty("orderId").GetGuid());
             Assert.Equal(Id(change), Id(decision));
@@ -110,7 +131,11 @@ public sealed partial class AccessTimelineTests
         Assert.Equal(HttpStatusCode.OK, withdrawn.StatusCode);
     }
 
-    private static async Task AssertWithdrawalRevisionAsync(SessionRefreshCookieBrowser manager, Guid account, Guid north, JsonElement[] before)
+    private static async Task AssertWithdrawalRevisionAsync(
+        SessionRefreshCookieBrowser manager,
+        Guid account,
+        Guid north,
+        JsonElement[] before)
     {
         var withdrawal = Assert.Single(before, row => Kind(row) == "CancellationWithdrawn");
         var revision = (await ShopAccessAsync(manager, account, north)).Body.GetProperty("revision").GetProperty("decisions");

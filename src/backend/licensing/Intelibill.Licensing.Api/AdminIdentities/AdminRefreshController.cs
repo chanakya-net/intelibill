@@ -22,8 +22,14 @@ public sealed class AdminRefreshController(AdminSignInHttp http, AdminAccessToke
     {
         var origin = await http.ReadOriginAsync(HttpContext);
         if (origin is null || !tokens.IsConfigured)
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SignInUnavailable);
-        if (!http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
+        }
+
+        if (!http.AcceptsMutation(HttpContext, origin))
+        {
+            return InvitationRequestGate.Refused(HttpContext);
+        }
 
         var command = new RefreshAdminSessionCommand(AdminSignInHttp.ReadRefresh(HttpContext, origin));
         var result = await bus.InvokeAsync<ErrorOr<AdminSessionGrant>>(command, HttpContext.RequestAborted);

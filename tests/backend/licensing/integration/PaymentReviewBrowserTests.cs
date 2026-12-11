@@ -32,11 +32,14 @@ public sealed class PaymentReviewBrowserTests(LicensingPostgreSqlFixture databas
 
     private async Task RunAsync(string evidence, string scratch)
     {
-        await using var fixture = await SubscriptionRenewalFixture.StartAsync(database, new DateTimeOffset(2027, 1, 31, 4, 30, 0, TimeSpan.Zero),
+        await using var fixture = await SubscriptionRenewalFixture.StartAsync(
+            database,
+            new DateTimeOffset(2027, 1, 31, 4, 30, 0, TimeSpan.Zero),
             ManualPaymentTests.Settings, browser: true);
         var held = await HoldRenewalAsync(fixture, manual: false);
         await SimulatorPurchaseFixture.CaptureAsync(held.Package.Payer.Client, held.Quote, held.Attempt!.Value);
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.VerifyAsync(held.Package.Payer.Client, held.Quote, held.Attempt.Value),
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.VerifyAsync(held.Package.Payer.Client, held.Quote, held.Attempt.Value),
             "Verified", "NeedsReview", "NotApplicable");
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
         var ct = timeout.Token;
@@ -64,24 +67,45 @@ public sealed class PaymentReviewBrowserTests(LicensingPostgreSqlFixture databas
         await RecordAsync(fixture, held, root, frontend, evidence, ct);
     }
 
-    private static async Task WriteSecretsAsync(string scratch, SubscriptionRenewalFixture fixture, HeldRenewal held, string seed, CancellationToken ct)
+    private static async Task WriteSecretsAsync(
+        string scratch,
+        SubscriptionRenewalFixture fixture,
+        HeldRenewal held,
+        string seed,
+        CancellationToken ct)
     {
         var fileOptions = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) fileOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        if (!OperatingSystem.IsWindows())
+        {
+            fileOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, "sessions.json"), fileOptions);
         await JsonSerializer.SerializeAsync(file, new
         {
-            admin = ManualPaymentTests.BillingEmail, adminPassword = AuditHistoryTests.InviteePassword, seed,
-            adminTime = fixture.Hosts.Fixture.Clock.Now.ToUnixTimeSeconds(), merchant = held.Package.Payer.Email,
+            admin = ManualPaymentTests.BillingEmail,
+            adminPassword = AuditHistoryTests.InviteePassword,
+            seed,
+            adminTime = fixture.Hosts.Fixture.Clock.Now.ToUnixTimeSeconds(),
+            merchant = held.Package.Payer.Email,
             merchantPassword = BillingDelegationTests.Password,
         }, cancellationToken: ct);
     }
 
-    private static ProcessStartInfo BrowserStart(string root, string admin, string merchant, string scratch, string evidence, HeldRenewal held)
+    private static ProcessStartInfo BrowserStart(
+        string root,
+        string admin,
+        string merchant,
+        string scratch,
+        string evidence,
+        HeldRenewal held)
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Config })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(root, "node_modules");
         start.Environment["PAYMENT_REVIEW_ADMIN_WEB"] = admin;
         start.Environment["PAYMENT_REVIEW_MERCHANT_WEB"] = merchant;
@@ -92,17 +116,37 @@ public sealed class PaymentReviewBrowserTests(LicensingPostgreSqlFixture databas
         return start;
     }
 
-    private static async Task CoordinateAsync(Process process, SubscriptionRenewalFixture fixture, HeldRenewal held, string scratch, CancellationToken ct)
+    private static async Task CoordinateAsync(
+        Process process,
+        SubscriptionRenewalFixture fixture,
+        HeldRenewal held,
+        string scratch,
+        CancellationToken ct)
     {
-        if (!await WaitMarkerAsync(process, scratch, "held", ct)) return;
+        if (!await WaitMarkerAsync(process, scratch, "held", ct))
+        {
+            return;
+        }
+
         await WithdrawAsync(held);
         await File.WriteAllTextAsync(Path.Combine(scratch, "withdrawn"), "", ct);
-        if (!await WaitMarkerAsync(process, scratch, "age", ct)) return;
+        if (!await WaitMarkerAsync(process, scratch, "age", ct))
+        {
+            return;
+        }
+
         var clock = fixture.Hosts.Fixture.Clock;
         clock.Now = clock.Now.AddMinutes(5);
         fixture.Checkout.Delivery.Transport.LeaseClock.Now = clock.Now.AddMinutes(1);
-        await File.WriteAllTextAsync(Path.Combine(scratch, "aged"), clock.Now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture), ct);
-        if (!await WaitMarkerAsync(process, scratch, "applying", ct)) return;
+        await File.WriteAllTextAsync(
+            Path.Combine(scratch, "aged"),
+            clock.Now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+            ct);
+        if (!await WaitMarkerAsync(process, scratch, "applying", ct))
+        {
+            return;
+        }
+
         await fixture.Checkout.Delivery.DrainAsync(source: true);
         await fixture.Checkout.Delivery.DrainAsync(source: false);
         await File.WriteAllTextAsync(Path.Combine(scratch, "delivered"), "", ct);
@@ -111,11 +155,20 @@ public sealed class PaymentReviewBrowserTests(LicensingPostgreSqlFixture databas
     private static async Task<bool> WaitMarkerAsync(Process process, string scratch, string marker, CancellationToken ct)
     {
         while (!process.HasExited && !File.Exists(Path.Combine(scratch, marker)))
+        {
             await Task.Delay(50, ct);
+        }
+
         return !process.HasExited;
     }
 
-    private static async Task RecordAsync(SubscriptionRenewalFixture fixture, HeldRenewal held, string admin, string merchant, string evidence, CancellationToken ct)
+    private static async Task RecordAsync(
+        SubscriptionRenewalFixture fixture,
+        HeldRenewal held,
+        string admin,
+        string merchant,
+        string evidence,
+        CancellationToken ct)
     {
         var where = $"order_id = '{held.Quote.OrderId:D}'";
         var verified = await fixture.Checkout.CountAsync("verified_payments", where);
@@ -123,14 +176,24 @@ public sealed class PaymentReviewBrowserTests(LicensingPostgreSqlFixture databas
         var fulfilments = await fixture.Checkout.CountAsync("payment_fulfilments", where);
         var decisions = await fixture.Checkout.CountAsync("payment_review_decisions", "disposition = 'AcceptedTermsRecovered'");
         Assert.Equal((1L, 1L, 1L, 1L), (verified, attempts, fulfilments, decisions));
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.StatusAsync(held.Package.Payer.Client, held.Quote), "Verified", "Fulfilled", "Applied");
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.StatusAsync(held.Package.Payer.Client, held.Quote),
+            "Verified",
+            "Fulfilled",
+            "Applied");
         var adminHash = SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(admin, "dist/ADMIN/browser/index.html"), ct));
         var merchantHash = SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(merchant, "dist/INVENTORY/browser/ngsw.json"), ct));
         await File.WriteAllTextAsync(Path.Combine(evidence, "browser-postgres.json"), JsonSerializer.Serialize(new
         {
-            verified, attempts, fulfilments, decisions, access = "Applied",
-            adminIndexSha = Convert.ToHexStringLower(adminHash), merchantManifestSha = Convert.ToHexStringLower(merchantHash),
-            boundary = "Real admin and merchant routes and PostgreSQL with the development simulator; browser dropped one decision response.",
+            verified,
+            attempts,
+            fulfilments,
+            decisions,
+            access = "Applied",
+            adminIndexSha = Convert.ToHexStringLower(adminHash),
+            merchantManifestSha = Convert.ToHexStringLower(merchantHash),
+            boundary =
+                "Real admin and merchant routes and PostgreSQL with the development simulator; browser dropped one decision response.",
         }), ct);
     }
 }
@@ -143,6 +206,8 @@ internal sealed class PaymentReviewBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("PAYMENT_REVIEW_RUN_BROWSER") != "1")
+        {
             Skip = "Set PAYMENT_REVIEW_RUN_BROWSER=1 after building both shipping apps.";
+        }
     }
 }

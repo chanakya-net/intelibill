@@ -39,8 +39,12 @@ public sealed partial class RefundApprovalTests
         Assert.Equal(1L, await fixture.CountAsync("refund_requests", "amount_paise = 6000"));
         await RecordAsync("immutability", new
         {
-            forcedRlsTables = 2, runtimeRoleSuperuserOrBypassRls = false, updateDeleteTruncateSqlState = "55000",
-            statementsRefused = 6, approvalsRetained = 1, decisionsRetained = 1,
+            forcedRlsTables = 2,
+            runtimeRoleSuperuserOrBypassRls = false,
+            updateDeleteTruncateSqlState = "55000",
+            statementsRefused = 6,
+            approvalsRetained = 1,
+            decisionsRetained = 1,
         });
     }
 
@@ -92,11 +96,20 @@ public sealed partial class RefundApprovalTests
         Assert.Equal(7000L, (decimal)(await fixture.ScalarAsync("SELECT sum(amount_paise) FROM public.refund_approvals"))!);
         await RecordAsync("direct-sql-contenders", new
         {
-            role = "licensing_runtime", accountFenceTaken = false, secondWriterBlockedByFirst = true,
-            amountWithoutDecisionCommitSqlState = incomplete.SqlState, survivingApprovalPaise = 7000,
-            uncoveredAmountSqlState = "23514", reusedRevisionSqlState = "23505", attempts = 2,
-            otherAccountVisibleApprovals = 0, otherAccountVisibleDecisions = 0, memberScopeVisibleApprovals = 0,
-            memberScopeVisibleDecisions = 1, memberScopeInsertSqlState = unscoped.SqlState, reservedTotalPaise = 7000,
+            role = "licensing_runtime",
+            accountFenceTaken = false,
+            secondWriterBlockedByFirst = true,
+            amountWithoutDecisionCommitSqlState = incomplete.SqlState,
+            survivingApprovalPaise = 7000,
+            uncoveredAmountSqlState = "23514",
+            reusedRevisionSqlState = "23505",
+            attempts = 2,
+            otherAccountVisibleApprovals = 0,
+            otherAccountVisibleDecisions = 0,
+            memberScopeVisibleApprovals = 0,
+            memberScopeVisibleDecisions = 1,
+            memberScopeInsertSqlState = unscoped.SqlState,
+            reservedTotalPaise = 7000,
         });
     }
 
@@ -109,8 +122,10 @@ public sealed partial class RefundApprovalTests
         var third = await RequestRefundAsync(package, order, confirmation, 1500L);
         using var billing = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
         foreach (var (request, paise) in new[] { (first, 4500L), (second, 6000L) })
+        {
             await ReadAsync(await ApproveAsync(billing, package.Account, request, Command(
                 await PreviewAsync(billing, package.Account, request, paise, "Preserve"), paise, "Preserve")), HttpStatusCode.Created);
+        }
 
         // 12,000 verified, 4,500 and 6,000 held: the production balance leaves 1,500.
         var before = await PreviewAsync(billing, package.Account, third, 1500L, "Preserve");
@@ -143,9 +158,15 @@ public sealed partial class RefundApprovalTests
         Assert.Equal(3L, await fixture.CountAsync("refund_approvals"));
         await RecordAsync("confirmed-plus-held", new
         {
-            verifiedPaise = 12000, classifiedConfirmedPaise = 4500, heldPaise = 6000, reservations = 2,
-            distinctReservationIds = 2, remainingBeforeClassificationPaise = 1500, remainingAfterClassificationPaise = 1500,
-            occupiedFunctionPaise = 10500, note = "Test-only classification keyed by reservation id; no provider confirmation is observed in RefundApproval.",
+            verifiedPaise = 12000,
+            classifiedConfirmedPaise = 4500,
+            heldPaise = 6000,
+            reservations = 2,
+            distinctReservationIds = 2,
+            remainingBeforeClassificationPaise = 1500,
+            remainingAfterClassificationPaise = 1500,
+            occupiedFunctionPaise = 10500,
+            note = "Test-only classification keyed by reservation id; no provider confirmation is observed in RefundApproval.",
         });
     }
 
@@ -153,23 +174,34 @@ public sealed partial class RefundApprovalTests
     private sealed class SqlScope(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid account,
         Guid adminId, Guid sessionId, DateTime mfaVerifiedAt) : IAsyncDisposable
     {
-        internal static async Task<SqlScope> OpenAsync(SubscriptionRenewalFixture fixture, Guid account, bool admin = true, Guid? actorOverride = null, Guid? session = null)
+        internal static async Task<SqlScope> OpenAsync(
+            SubscriptionRenewalFixture fixture,
+            Guid account,
+            bool admin = true,
+            Guid? actorOverride = null,
+            Guid? session = null)
         {
             var latest = session is { } id ? $"FROM public.admin_sessions WHERE id='{id:D}'"
                 : "FROM public.admin_sessions ORDER BY mfa_verified_at DESC LIMIT 1";
             var adminId = (Guid)(await fixture.ScalarAsync($"SELECT admin_id {latest}"))!;
             var sessionId = (Guid)(await fixture.ScalarAsync($"SELECT id {latest}"))!;
             var mfa = (DateTime)(await fixture.ScalarAsync($"SELECT mfa_verified_at {latest}"))!;
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
             var connection = new NpgsqlConnection(fixture.Hosts.Database.Login(
                 fixture.Hosts.Fixture.Owner.Database!, "licensing_runtime").ConnectionString);
+#pragma warning restore CA2000
             await connection.OpenAsync();
             var transaction = await connection.BeginTransactionAsync();
             await using var scope = new NpgsqlCommand("""
                 SELECT set_config('app.billing_account_id', $1, true), set_config('app.manual_admin_id', $2, true),
                     set_config('app.manual_session_id', $3, true)
                 """, connection, transaction);
-            foreach (var value in new[] { account.ToString("D"), admin ? (actorOverride ?? adminId).ToString("D") : "", admin ? sessionId.ToString("D") : "" })
+            foreach (var value in new[] { account.ToString(
+                "D"), admin ? (actorOverride ?? adminId).ToString("D") : "", admin ? sessionId.ToString("D") : "" })
+            {
                 scope.Parameters.AddWithValue(value);
+            }
+
             await scope.ExecuteNonQueryAsync();
             return new(connection, transaction, account, adminId, sessionId, mfa);
         }
@@ -194,7 +226,10 @@ public sealed partial class RefundApprovalTests
                 """, connection, transaction);
             foreach (var value in new object[] { account, id, paise, remainingBefore, (long)revision, request, adminId,
                 sessionId, DateTime.SpecifyKind(mfaVerifiedAt, DateTimeKind.Utc) })
+            {
                 insert.Parameters.AddWithValue(value);
+            }
+
             Assert.Equal(rows, await insert.ExecuteNonQueryAsync());
             return id;
         }
@@ -234,7 +269,11 @@ public sealed partial class RefundApprovalTests
             {
                 await using var probe = new NpgsqlCommand("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))", connection, transaction);
                 probe.Parameters.AddWithValue(other.Pid);
-                if ((bool)(await probe.ExecuteScalarAsync())!) return true;
+                if ((bool)(await probe.ExecuteScalarAsync())!)
+                {
+                    return true;
+                }
+
                 await Task.Delay(20);
             }
             return false;

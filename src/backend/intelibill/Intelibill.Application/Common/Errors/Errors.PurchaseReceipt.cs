@@ -13,10 +13,15 @@ public static partial class Errors
             Error.NotFound("PurchaseReceipt.NotFound", "Purchase receipt was not found.");
 
         public static Error EvidenceMissing =>
-            Error.Validation("PurchaseReceipt.EvidenceMissing", "The original total of this receipt is not on record, so its cost cannot be corrected. Record the difference with the supplier as a separate adjustment.");
+            Error.Validation(
+                "PurchaseReceipt.EvidenceMissing",
+                "The original total of this receipt is not on record, so its cost cannot be "
+                + "corrected. Record the difference with the supplier as a separate adjustment.");
 
         public static Error VersionConflict =>
-            Error.Conflict("PurchaseReceipt.VersionConflict", "This receipt changed after it was loaded. Refresh it and enter the correction again.");
+            Error.Conflict(
+                "PurchaseReceipt.VersionConflict",
+                "This receipt changed after it was loaded. Refresh it and enter the correction again.");
 
         public static Error VersionRequired =>
             Error.Validation("PurchaseReceipt.VersionRequired", "The receipt version the correction was entered against is required.");
@@ -25,7 +30,9 @@ public static partial class Errors
             Error.Validation("PurchaseReceipt.CostUnchanged", "The revised total equals the current receipt total.");
 
         public static Error TotalCostInvalid =>
-            Error.Validation("PurchaseReceipt.TotalCostInvalid", "Receipt total must be between 0 and 99,999,999.99 with at most two decimals.");
+            Error.Validation(
+                "PurchaseReceipt.TotalCostInvalid",
+                "Receipt total must be between 0 and 99,999,999.99 with at most two decimals.");
 
         public static Error ReasonRequired =>
             Error.Validation("PurchaseReceipt.ReasonRequired", "A reason is required for a receipt cost correction.");

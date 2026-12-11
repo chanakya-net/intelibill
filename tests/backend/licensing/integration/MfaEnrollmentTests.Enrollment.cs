@@ -26,7 +26,10 @@ public sealed partial class MfaEnrollmentTests
         var setupSecret = await SetupSecretAsync(browser, csrf);
         var otp = AuthenticatorCode(setupSecret, clock.GetUtcNow());
         using (var invalid = await VerifyAsync(browser, csrf, "invalid"))
+        {
             Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        }
+
         await AssertStatusAsync(browser, Business, HttpStatusCode.Forbidden);
 
         var secondCsrf = await BindEnrollmentAsync(secondBrowser, cookie);
@@ -43,7 +46,11 @@ public sealed partial class MfaEnrollmentTests
 
         await AssertSeparatedKeysAsync(runtime, settings["AdminMfa:Keys:fixture"]!, setupSecret, recoveryCodes[0]);
         await AssertNoPlaintextAsync(runtime, [setupSecret, .. recoveryCodes], logs);
-        Assert.True(!logs.Events.Any(entry => entry.Contains(otp, StringComparison.Ordinal)), "Diagnostic output contained an authenticator code.");
+#pragma warning disable xUnit2022 // Keep the original assertion and its failure diagnostics.
+        Assert.True(
+#pragma warning restore xUnit2022
+            !logs.Events.Any(entry => entry.Contains(otp, StringComparison.Ordinal)),
+            "Diagnostic output contained an authenticator code.");
     }
 
     private static async Task<string[]> CompleteRaceAsync(HttpClient first, string firstCsrf,
@@ -66,7 +73,10 @@ public sealed partial class MfaEnrollmentTests
         }
         finally
         {
-            foreach (var response in responses) response.Dispose();
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
         }
     }
 

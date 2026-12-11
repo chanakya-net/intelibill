@@ -19,7 +19,11 @@ public interface IMerchantBillingInvitations
     Task<ErrorOr<BillingInvitationAcknowledgementV1>> IssueAsync(MerchantBillingCaller caller, Guid accountId,
         MerchantBillingInvitation request, CancellationToken cancellationToken);
     Task<ErrorOr<BillingInvitationInboxV1>> InboxAsync(MerchantBillingCaller caller, Guid? after, CancellationToken cancellationToken);
-    Task<ErrorOr<BillingRosterV1>> RosterAsync(MerchantBillingCaller caller, Guid accountId, Guid? after, CancellationToken cancellationToken);
+    Task<ErrorOr<BillingRosterV1>> RosterAsync(
+        MerchantBillingCaller caller,
+        Guid accountId,
+        Guid? after,
+        CancellationToken cancellationToken);
     Task<ErrorOr<BillingManagerRemovalV1>> RemoveManagerAsync(MerchantBillingCaller caller, Guid accountId,
         Guid memberId, RemoveBillingManagerV1 request, CancellationToken cancellationToken);
     Task<ErrorOr<BillingMemberV1>> EditOwnMemberNameAsync(MerchantBillingCaller caller, Guid accountId,

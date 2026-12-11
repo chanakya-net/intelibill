@@ -45,8 +45,11 @@ public sealed partial class CapabilityDelegationTests
         await AuditHistoryTests.IssueAsync(delegated, "delegated-invitation@example.test");
         using var review = await delegated.SendAsync(HttpMethod.Post, "/api/admin/recovery/resets", new
         {
-            email = BootstrapEmail, reason = "authenticator-lost", verification = "video-call",
-            evidenceReference = "SEC-843", confirmed = true,
+            email = BootstrapEmail,
+            reason = "authenticator-lost",
+            verification = "video-call",
+            evidenceReference = "SEC-843",
+            confirmed = true,
         }, await ProofAsync(delegated));
         Assert.Equal(HttpStatusCode.Created, review.StatusCode);
         await AssertEndedAsync(first);
@@ -138,7 +141,8 @@ public sealed partial class CapabilityDelegationTests
             new { email = BootstrapEmail, password = fixture.Password, recoveryCode = fixture.Codes[0] }, recoveryProof);
         await WaitForFenceAsync(fixture, 1);
         var demote = SendUpdateAsync(second, secondRow, [], ownerProof);
-        try { await WaitForFenceAsync(fixture); }
+        try
+        { await WaitForFenceAsync(fixture); }
         finally { await tx.RollbackAsync(); }
         return (await ReadOutcomeAsync(recover), await ReadOutcomeAsync(demote));
     }

@@ -48,7 +48,9 @@ public sealed class BatchVoidPoster(
             command.ActorUserId);
 
         if (stockTransactionResult.IsError)
+        {
             return stockTransactionResult.Errors;
+        }
 
         await stockTransactionRepository.AddAsync(stockTransactionResult.Value, cancellationToken);
 
@@ -58,12 +60,13 @@ public sealed class BatchVoidPoster(
     internal async Task<ErrorOr<LedgerReversal>> StageLedgerReversalAsync(
         VoidBatchCommand command,
         Shop shop,
-        InventoryBatch batch,
-        PurchaseReceiptValue receiptValue,
+        (InventoryBatch Batch, PurchaseReceiptValue ReceiptValue) source,
         Guid? supplierId,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        var (batch, receiptValue) = source;
+
         Guid? reversalLedgerId = null;
         decimal? ledgerReversalAmount = null;
         var reversalAmount = -receiptValue.EffectiveTotalCost;
@@ -82,7 +85,9 @@ public sealed class BatchVoidPoster(
                 command.ActorUserId);
 
             if (ledgerResult.IsError)
+            {
                 return Errors.Inventory.SupplierLedgerEntryInvalid;
+            }
 
             reversalLedgerId = ledgerResult.Value.Id;
             await supplierLedgerEntryRepository.AddAsync(ledgerResult.Value, cancellationToken);
@@ -95,11 +100,12 @@ public sealed class BatchVoidPoster(
         VoidBatchCommand command,
         Shop shop,
         PurchaseReceiptValue receiptValue,
-        Guid stockTransactionId,
-        Guid? reversalLedgerId,
+        (Guid StockTransactionId, Guid? ReversalLedgerId) movements,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        var (stockTransactionId, reversalLedgerId) = movements;
+
         var exactAmount = receiptValue.EffectiveTotalCost;
         var fact = PurchaseReceiptReversal.Create(
             command.ActiveShopId,
@@ -117,7 +123,9 @@ public sealed class BatchVoidPoster(
             $"RR-{Guid.NewGuid():N}",
             receiptValue.PayableBasis);
         if (fact.IsError)
+        {
             return fact.Errors;
+        }
 
         await receiptReversals.AddAsync(fact.Value, cancellationToken);
 
@@ -133,11 +141,15 @@ public sealed class BatchVoidPoster(
         // Written against the version it was read at, like the batch: a cost correction committing in
         // between fails this save, so the void never reverses a stale total.
         if (receiptValue is not null)
+        {
             purchaseReceiptValueRepository.Update(receiptValue);
+        }
 
         var subtractResult = inventory.SubtractQuantity(remainingQuantity, command.ActorUserId);
         if (subtractResult.IsError)
+        {
             return subtractResult.Errors;
+        }
 
         inventoryRepository.Update(inventory);
 

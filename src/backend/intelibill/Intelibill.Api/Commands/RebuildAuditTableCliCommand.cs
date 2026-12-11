@@ -19,6 +19,7 @@ public sealed class RebuildAuditTableCliInput : NetCoreInput
 [Description("Rebuild daily audit Azure Tables from the immutable Blob archive", Name = "audit-rebuild-table")]
 public sealed class RebuildAuditTableCliCommand : JasperFxAsyncCommand<RebuildAuditTableCliInput>
 {
+#pragma warning disable CA1062 // An explicit null guard on input would change exception behavior.
     public override async Task<bool> Execute(RebuildAuditTableCliInput input)
     {
         if (!TryParseDay(input.FromDayFlag, out var fromDay))
@@ -72,6 +73,7 @@ public sealed class RebuildAuditTableCliCommand : JasperFxAsyncCommand<RebuildAu
                 $"eventsIndexed={result.EventsIndexed}, duplicatesSkipped={result.DuplicateEventsSkipped}."));
         return true;
     }
+#pragma warning restore CA1062
 
     private static bool TryParseDay(string? value, out DateOnly day) =>
         DateOnly.TryParseExact(

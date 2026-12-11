@@ -26,12 +26,23 @@ public sealed class SaleCancellationStockRestorer(
         foreach (var line in lines)
         {
             var batch = line.InventoryBatchId is { } id ? await batches.GetByIdAsync(id, ct) : null;
-            if (batch is null || batch.ShopId != shopId) { preview.Add(line);
-            continue; }
+            if (batch is null || batch.ShopId != shopId)
+            {
+                preview.Add(line);
+                continue;
+            }
             var disposition = await dispositions.EvaluateAsync(batch, date, line.Quantity, ct);
-            if (disposition.IsError) return disposition.Errors;
-            preview.Add(line with { PhysicalRestorationQuantity = disposition.Value.PhysicalQuantity,
-                QuarantinedQuantity = disposition.Value.QuarantinedQuantity, DispositionReasonCode = disposition.Value.ReasonCode });
+            if (disposition.IsError)
+            {
+                return disposition.Errors;
+            }
+
+            preview.Add(line with
+            {
+                PhysicalRestorationQuantity = disposition.Value.PhysicalQuantity,
+                QuarantinedQuantity = disposition.Value.QuarantinedQuantity,
+                DispositionReasonCode = disposition.Value.ReasonCode
+            });
         }
         return preview;
     }
@@ -41,8 +52,10 @@ public sealed class SaleCancellationStockRestorer(
     /// and stages its cancellation movement.
     /// </summary>
     internal async Task<ErrorOr<StockRestoration>> LockHeldBatchesAndStageStockAsync(Sale sale, Guid actorUserId, string reason,
-        BusinessDay day, DateTimeOffset now, SaleCancellationEvaluation e, CancellationToken token)
+        (BusinessDay Day, DateTimeOffset Now) posting, SaleCancellationEvaluation e, CancellationToken token)
     {
+        var (day, now) = posting;
+
         var shopId = sale.ShopId;
         List<SaleCancellationLineInput> lines = [];
         List<(InventoryBatch Batch, Guid SaleItemId, StockTransaction Movement)> restorations = [];
@@ -51,8 +64,15 @@ public sealed class SaleCancellationStockRestorer(
         {
             var originalBatch = await batches.GetByIdAsync(line.InventoryBatchId!.Value, token);
             var restored = await dispositions.EvaluateAsync(originalBatch!, day.Date, line.Quantity, token);
-            if (restored.IsError) return restored.Errors;
-            if (restored.Value.QuarantinedQuantity > 0) heldBatchIds.Add(originalBatch!.Id);
+            if (restored.IsError)
+            {
+                return restored.Errors;
+            }
+
+            if (restored.Value.QuarantinedQuantity > 0)
+            {
+                heldBatchIds.Add(originalBatch!.Id);
+            }
         }
         await dispositions.LockBatchesAsync(shopId, heldBatchIds, token);
         foreach (var line in sale.Items.OrderBy(x => x.ItemId).ThenBy(x => x.InventoryBatchId).ThenBy(x => x.Id))
@@ -60,7 +80,11 @@ public sealed class SaleCancellationStockRestorer(
             var batch = await batches.GetByIdAsync(line.InventoryBatchId!.Value, token);
             var stock = await inventory.GetByItemAsync(shopId, line.ItemId!.Value, token);
             var added = stock!.AddQuantity(line.Quantity, actorUserId);
-            if (added.IsError) return added.Errors;
+            if (added.IsError)
+            {
+                return added.Errors;
+            }
+
             var movement = StockTransaction.Create(
                 shopId,
                 line.ItemId.Value,
@@ -72,7 +96,11 @@ public sealed class SaleCancellationStockRestorer(
                 now,
                 actorUserId,
                 actorUserId);
-            if (movement.IsError) return movement.Errors;
+            if (movement.IsError)
+            {
+                return movement.Errors;
+            }
+
             await movements.AddAsync(movement.Value, token);
             restorations.Add((batch!, line.Id, movement.Value));
             inventory.Update(stock);
@@ -106,10 +134,19 @@ public sealed class SaleCancellationStockRestorer(
         {
             var recoveredLine = fact.Lines.Single(x => x.SaleItemId == stock.SaleItemId);
             var disposition = await dispositions.EvaluateAsync(stock.Batch, day.Date, recoveredLine.Quantity, token);
-            if (disposition.IsError) return disposition.Errors;
-            var staged = await dispositions.StageRestorationAsync(actorUserId, stock.Batch, recoveredLine, stock.Movement,
-                disposition.Value, day.Date, now, token);
-            if (staged.IsError) return staged.Errors;
+            if (disposition.IsError)
+            {
+                return disposition.Errors;
+            }
+
+            var staged = await dispositions.StageRestorationAsync(actorUserId, stock.Batch, (
+                    recoveredLine,
+                    stock.Movement,
+                    disposition.Value), (day.Date, now), token);
+            if (staged.IsError)
+            {
+                return staged.Errors;
+            }
         }
         return Result.Success;
     }

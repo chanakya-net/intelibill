@@ -154,8 +154,28 @@ public sealed class VoidAdjustmentCommandHandlerTests
         var actor = User.CreateWithEmail("owner@test.com", "hash", "Owner", "User");
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
-        var batch = InventoryBatch.Create(shop.Id, Guid.NewGuid(), "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, null, actor.Id).Value;
-        var adjustment = CreateAdjustment(shop.Id, batch.ItemId, batch.Id, actor.Id, InventoryAdjustmentDirection.Decrease, InventoryAdjustmentReason.Damaged, 3m);
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            Guid.NewGuid(),
+            "B-1",
+            10m,
+            80m,
+            120m,
+            110m,
+            5m,
+            false,
+            null,
+            null,
+            null,
+            actor.Id).Value;
+        var adjustment = CreateAdjustment(
+            shop.Id,
+            batch.ItemId,
+            batch.Id,
+            actor.Id,
+            InventoryAdjustmentDirection.Decrease,
+            InventoryAdjustmentReason.Damaged,
+            3m);
         adjustment.Void(DateTimeOffset.UtcNow, actor.Id, "Already fixed", Guid.NewGuid());
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
@@ -178,8 +198,28 @@ public sealed class VoidAdjustmentCommandHandlerTests
         var activeShop = Shop.Create("Active", "Address", "City", "State", "560001", null, null, null);
         var otherShop = Shop.Create("Other", "Address", "City", "State", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(activeShop.Id, actor.Id, ShopRole.Owner, true));
-        var batch = InventoryBatch.Create(otherShop.Id, Guid.NewGuid(), "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, null, actor.Id).Value;
-        var adjustment = CreateAdjustment(otherShop.Id, batch.ItemId, batch.Id, actor.Id, InventoryAdjustmentDirection.Decrease, InventoryAdjustmentReason.Damaged, 3m);
+        var batch = InventoryBatch.Create(
+            otherShop.Id,
+            Guid.NewGuid(),
+            "B-1",
+            10m,
+            80m,
+            120m,
+            110m,
+            5m,
+            false,
+            null,
+            null,
+            null,
+            actor.Id).Value;
+        var adjustment = CreateAdjustment(
+            otherShop.Id,
+            batch.ItemId,
+            batch.Id,
+            actor.Id,
+            InventoryAdjustmentDirection.Decrease,
+            InventoryAdjustmentReason.Damaged,
+            3m);
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _adjustmentRepository.GetByIdAsync(adjustment.Id, Arg.Any<CancellationToken>()).Returns(adjustment);
@@ -255,6 +295,7 @@ public sealed class VoidAdjustmentCommandHandlerTests
             BusinessTestDoubles.RealClock(),
             _unitOfWork, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static InventoryAdjustment CreateAdjustment(
         Guid shopId,
         Guid itemId,
@@ -263,6 +304,7 @@ public sealed class VoidAdjustmentCommandHandlerTests
         InventoryAdjustmentDirection direction,
         InventoryAdjustmentReason reason,
         decimal quantity)
+#pragma warning restore IB1004
     {
         const decimal quantityBefore = 7m;
         var quantityAfter = direction == InventoryAdjustmentDirection.Increase
@@ -289,8 +331,10 @@ public sealed class VoidAdjustmentCommandHandlerTests
             actorId).Value;
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ClosedOriginalMonth_RefusesVoid_AndLeavesTheAdjustmentActive()
+#pragma warning restore CA1506
     {
         var actor = User.CreateWithEmail("owner@test.com", "hash", "Owner", "User");
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);

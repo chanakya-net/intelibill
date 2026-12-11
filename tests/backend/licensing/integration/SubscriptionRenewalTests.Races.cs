@@ -32,7 +32,9 @@ public sealed partial class SubscriptionRenewalTests
         Assert.Equal(1L, await fixture.CountAsync("verified_payments", $"order_id = '{online.OrderId:D}'"));
         Assert.Equal(1L, await fixture.CountAsync("payment_fulfilments", $"predecessor_term_id = '{first:D}'"));
         using (var stale = await TryRenewalQuoteAsync(package, first, "Month"))
+        {
             Assert.Equal(HttpStatusCode.BadRequest, stale.StatusCode);
+        }
 
         // Funds awaiting finance review keep blocking a new online charge for the same shops.
         var renewed = (Guid)(await fixture.ScalarAsync(

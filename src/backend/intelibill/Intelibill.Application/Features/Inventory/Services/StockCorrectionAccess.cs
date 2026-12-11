@@ -8,18 +8,25 @@ using Intelibill.Domain.Interfaces.Repositories;
 
 namespace Intelibill.Application.Features.Inventory.Services;
 
-/// <summary>Decides whether an Owner or Manager may correct stock now: enters the GeneralStock licence and re-checks session and role.</summary>
+/// <summary>Decides whether an Owner or Manager may correct stock now: enters the GeneralStock licence and re-checks
+/// session and role.</summary>
 public sealed class StockCorrectionAccess(
     IShopRepository shopRepository,
     IShopLicenceFence licenceFence,
     ILiveSessionAuthority sessions)
 {
-    internal async Task<Error?> CheckAuthorityAsync(Guid actorUserId, Guid activeShopId, SessionClaims? commandSession, CancellationToken ct)
+    internal async Task<Error?> CheckAuthorityAsync(
+        Guid actorUserId,
+        Guid activeShopId,
+        SessionClaims? commandSession,
+        CancellationToken ct)
     {
         if (commandSession is { } session &&
             (session.UserId != actorUserId || session.ActiveShopId != activeShopId ||
              !await sessions.IsValidAsync(session, ct)))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         return await shopRepository.GetActiveRoleAsync(actorUserId, activeShopId, ct) switch
         {
@@ -38,12 +45,20 @@ public sealed class StockCorrectionAccess(
     {
         var licence = await licenceFence.EnterAsync(activeShopId, LicenceAction.GeneralStock, cancellationToken);
         if (licence.IsError)
+        {
             return licence.Errors;
+        }
+
         retainLease?.Invoke(licence.Value);
         if (licence.Value.CurrentDecision().EnforcedDenial() is { } denied)
+        {
             return denied;
+        }
+
         if (await CheckAuthorityAsync(actorUserId, activeShopId, session, cancellationToken) is { } admissionDenied)
+        {
             return admissionDenied;
+        }
 
         return licence;
     }

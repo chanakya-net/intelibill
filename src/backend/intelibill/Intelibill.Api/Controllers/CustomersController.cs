@@ -37,7 +37,10 @@ public sealed class CustomersController : AuthenticatedControllerBase
     public async Task<IActionResult> GetCustomers(CancellationToken cancellationToken)
     {
         var shop = CheckShop();
-        if (shop is not null) return shop;
+        if (shop is not null)
+        {
+            return shop;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<IReadOnlyList<CustomerDto>>>(
             new GetCustomersQuery(ActiveShopId!.Value),
@@ -53,9 +56,15 @@ public sealed class CustomersController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var result = await Bus.InvokeAsync<ErrorOr<CustomerDirectoryDto>>(
-            new GetCustomerDirectoryQuery(ActiveShopId!.Value, new PartyDirectoryQuery(search, status, pageNumber, pageSize)), cancellationToken);
+            new GetCustomerDirectoryQuery(
+                ActiveShopId!.Value,
+                new PartyDirectoryQuery(search, status, pageNumber, pageSize)), cancellationToken);
         return result.ToActionResult(Ok);
     }
 
@@ -64,22 +73,33 @@ public sealed class CustomersController : AuthenticatedControllerBase
     public async Task<IActionResult> GetById(Guid customerId, CancellationToken cancellationToken)
     {
         var auth = CheckShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var result = await Bus.InvokeAsync<ErrorOr<CustomerDto>>(
             new GetCustomerQuery(ActiveShopId!.Value, customerId), cancellationToken);
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource(CheckRecovery = true)]
     public async Task<IActionResult> AddCustomer([FromBody] AddCustomerRequest request, CancellationToken cancellationToken)
     {
         var shop = CheckShop();
-        if (shop is not null) return shop;
+        if (shop is not null)
+        {
+            return shop;
+        }
 
         var session = SessionClaims.TryRead(User);
-        if (session is null) return Unauthorized();
+        if (session is null)
+        {
+            return Unauthorized();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<CustomerDto>>(
             new AddCustomerCommand(
@@ -103,13 +123,21 @@ public sealed class CustomersController : AuthenticatedControllerBase
 
         return result.ToActionResult(customer => CreatedAtAction(nameof(GetCustomers), customer));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{customerId:guid}")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
-    public async Task<IActionResult> EditCustomer(Guid customerId, [FromBody] EditCustomerRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> EditCustomer(
+        Guid customerId,
+        [FromBody] EditCustomerRequest request,
+        CancellationToken cancellationToken)
     {
         var shop = CheckShop();
-        if (shop is not null) return shop;
+        if (shop is not null)
+        {
+            return shop;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<CustomerDto>>(
             new EditCustomerCommand(
@@ -132,6 +160,7 @@ public sealed class CustomersController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpGet("{customerId:guid}/account")]
     [Authorize(Policy = "OwnerOrManager")]
@@ -148,7 +177,10 @@ public sealed class CustomersController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<CustomerAccountDto>>(
             new GetCustomerAccountQuery(UserId!.Value, ActiveShopId!.Value, customerId, from, to),
@@ -164,7 +196,10 @@ public sealed class CustomersController : AuthenticatedControllerBase
     public async Task<IActionResult> GetCustomerCredit(Guid customerId, CancellationToken cancellationToken)
     {
         var shop = CheckShop();
-        if (shop is not null) return shop;
+        if (shop is not null)
+        {
+            return shop;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<CustomerCreditStatusDto>>(
             new GetCustomerCreditQuery(ActiveShopId!.Value, customerId),
@@ -173,13 +208,20 @@ public sealed class CustomersController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{customerId:guid}/payments")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.DueSettlement)]
-    public async Task<IActionResult> RecordPayment(Guid customerId, [FromBody] RecordCustomerPaymentRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> RecordPayment(
+        Guid customerId,
+        [FromBody] RecordCustomerPaymentRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<CustomerLedgerEntryDto>>(
             new RecordCustomerPaymentCommand(
@@ -198,6 +240,7 @@ public sealed class CustomersController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 }
 
 /// <param name="CreditPolicyMode">Required; a request without one is refused as invalid.</param>

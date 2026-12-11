@@ -12,15 +12,21 @@ internal sealed partial class TallyInventoryExport
     {
         var customerReturns = await ReadCustomerReturnsAsync(period, budget, ct);
         if (customerReturns.IsError)
+        {
             return customerReturns.Errors;
+        }
 
         var cancellations = await ReadCancellationsAsync(period, budget, ct);
         if (cancellations.IsError)
+        {
             return cancellations.Errors;
+        }
 
         var shipments = await ReadSupplierShipmentsAsync(period, budget, ct);
         if (shipments.IsError)
+        {
             return shipments.Errors;
+        }
 
         return customerReturns.Value.Concat(cancellations.Value).Concat(shipments.Value).ToList();
     }
@@ -42,18 +48,21 @@ internal sealed partial class TallyInventoryExport
             select new PhysicalReturn(saleReturn.Id, saleReturn.ReturnNumber, saleReturn.BusinessDate, saleReturn.VoidedBusinessDate,
                 item.Id, sold.InventoryBatchId!.Value, item.UnitCode, item.QuantityScale, line.Quantity, line.OriginalCostPrice), ct);
         if (rows.IsError)
+        {
             return rows.Errors;
+        }
 
-        return rows.Value.GroupBy(row => new { row.Id, row.Number, row.Date, row.VoidDate })
-            .SelectMany(group => CustomerReturnJournals(group, period)).ToList();
+        return rows.Value.GroupBy(row => (row.Id, row.Number, row.Date, row.VoidDate))
+            .SelectMany(group => CustomerReturnJournals(group.Key, group, period)).ToList();
     }
 
     private static IEnumerable<AccountingVoucher> CustomerReturnJournals(
-        IEnumerable<PhysicalReturn> lines, InventoryPeriod period)
+        (Guid Id, string Number, DateOnly Date, DateOnly? VoidDate) original,
+        IEnumerable<PhysicalReturn> lines,
+        InventoryPeriod period)
     {
-        var original = lines.First();
         var journalLines = lines.Select(row => Movement(
-            row.ItemId, row.BatchId, row.Unit, row.Scale, row.Quantity, row.Cost, Round(row.Cost * row.Quantity), true)).ToArray();
+            (row.ItemId, row.BatchId), (row.Unit, row.Scale), row.Quantity, row.Cost, Round(row.Cost * row.Quantity), true)).ToArray();
         if (original.Date >= period.From && original.Date <= period.To)
         {
             yield return StockJournal(
@@ -82,12 +91,14 @@ internal sealed partial class TallyInventoryExport
                 line.InventoryBatchId, item.UnitCode, item.QuantityScale, line.Quantity, line.OriginalCostPrice,
                 line.RecordedCostAmount), ct);
         if (rows.IsError)
+        {
             return rows.Errors;
+        }
 
         return rows.Value.GroupBy(row => new { row.Id, row.Number, row.Date })
             .Select(group => StockJournal(
                 $"{group.Key.Id:D}-stock", group.Key.Number, group.Key.Date, "Goods restored on sale cancellation",
-                group.Select(row => Movement(row.ItemId, row.BatchId, row.Unit, row.Scale, row.Quantity, row.Cost, row.Amount, true))
+                group.Select(row => Movement((row.ItemId, row.BatchId), (row.Unit, row.Scale), row.Quantity, row.Cost, row.Amount, true))
                     .ToArray())).ToList();
     }
 
@@ -111,12 +122,14 @@ internal sealed partial class TallyInventoryExport
                 item.Id, line.InventoryBatchId, item.UnitCode, item.QuantityScale, line.Quantity,
                 line.ReceivedQuantity, line.EffectiveTotalCost), ct);
         if (rows.IsError)
+        {
             return rows.Errors;
+        }
 
         return ApplyShipmentCosts(rows.Value, period.From).GroupBy(row => new { row.Id, row.Number, row.Date })
             .Select(group => StockJournal(
                 $"{group.Key.Id:D}-stock", group.Key.Number, group.Key.Date, "Goods shipped on supplier return",
-                group.Select(row => Movement(row.ItemId, row.BatchId, row.Unit, row.Scale, row.Quantity, row.Cost, row.Amount, false))
+                group.Select(row => Movement((row.ItemId, row.BatchId), (row.Unit, row.Scale), row.Quantity, row.Cost, row.Amount, false))
                     .ToArray())).ToList();
     }
 
@@ -141,9 +154,17 @@ internal sealed partial class TallyInventoryExport
     private static decimal Round(decimal value) => decimal.Round(value, 2, MidpointRounding.AwayFromZero);
 
     private static AccountingInventoryLine Movement(
-        Guid itemId, Guid batchId, string? unit, int scale, decimal quantity, decimal cost, decimal amount, bool stockIn) =>
-        new(TallyStockNames.Item(itemId), TallyStockNames.Batch(batchId), TallyStockNames.Unit(unit, scale),
-            scale, quantity, cost, amount, stockIn, null, false);
+        (Guid ItemId, Guid BatchId) stock,
+        (string? Unit, int Scale) measurement,
+        decimal quantity,
+        decimal cost,
+        decimal amount,
+        bool stockIn) =>
+        new(
+            TallyStockNames.Item(stock.ItemId),
+            TallyStockNames.Batch(stock.BatchId),
+            TallyStockNames.Unit(measurement.Unit, measurement.Scale),
+            measurement.Scale, quantity, cost, amount, stockIn, null, false);
 
     private sealed record PhysicalReturn(Guid Id, string Number, DateOnly Date, DateOnly? VoidDate,
         Guid ItemId, Guid BatchId, string? Unit, int Scale, decimal Quantity, decimal Cost);

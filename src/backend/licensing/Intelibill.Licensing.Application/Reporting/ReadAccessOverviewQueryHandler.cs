@@ -22,17 +22,40 @@ public sealed class ReadAccessOverviewQueryHandler(ISubscriptionStatusStore stor
         return store.InReportingTransactionAsync<AccessOverviewV1>(async token =>
         {
             var partitions = await ReportingReadScope.AuthorizeAsync(store, clocks.Session, caller, token);
-            if (partitions.IsError) return partitions.Errors;
+            if (partitions.IsError)
+            {
+                return partitions.Errors;
+            }
+
             var cursor = ReportingCursor.Decode(cursors.Protector, after, Kind, account, shop);
             if (!ReportingReadScope.ValidPage(account, shop, limit) || cursor.IsError
                 || cursor.Value is { Fingerprint: null or "" } or { LastShop: null })
+            {
                 return Errors.Reporting.InvalidPage;
-            if (cursor.Value is { } prior && !prior.SameView(partitions.Value)) return Errors.Reporting.Restart;
+            }
+
+            if (cursor.Value is { } prior && !prior.SameView(partitions.Value))
+            {
+                return Errors.Reporting.Restart;
+            }
+
             await store.UseAccountAsync(account, token);
-            if (!await reader.AccountExistsAsync(account, token)) return Errors.Reporting.NotFound;
+            if (!await reader.AccountExistsAsync(account, token))
+            {
+                return Errors.Reporting.NotFound;
+            }
+
             var roster = await reader.ReadRosterAsync(account, shop, cursor.Value?.LastShop, limit + 1, token);
-            if (roster is null) return Errors.Reporting.NotFound;
-            if (cursor.Value is { } seen && seen.Fingerprint != roster.Fingerprint) return Errors.Reporting.Restart;
+            if (roster is null)
+            {
+                return Errors.Reporting.NotFound;
+            }
+
+            if (cursor.Value is { } seen && seen.Fingerprint != roster.Fingerprint)
+            {
+                return Errors.Reporting.Restart;
+            }
+
             return await BuildAsync(new(account, shop, partitions.Value, limit, roster), token);
         }, ct);
     }
@@ -88,13 +111,21 @@ public sealed class ReadAccessOverviewQueryHandler(ISubscriptionStatusStore stor
     private async Task AttachRevisionsAsync(Guid account, List<ShopAccessV1> items, CancellationToken ct)
     {
         var terms = items.Select(shop => shop.Access?.TermId).OfType<Guid>().Distinct().ToArray();
-        if (terms.Length == 0) return;
+        if (terms.Length == 0)
+        {
+            return;
+        }
+
         var changes = (await reader.ReadAgreementDecisionsAsync(account, terms, ct))
             .ToLookup(row => row.TermId, row => new AgreementDecisionV1(row.Source, row.Id, row.Revision));
         for (var index = 0; index < items.Count; index++)
         {
             var shop = items[index];
-            if (shop.Access is not { Revision: { } revision } access) continue;
+            if (shop.Access is not { Revision: { } revision } access)
+            {
+                continue;
+            }
+
             items[index] = shop with { Access = access with { Revision = revision with { Decisions = [.. changes[revision.TermId]] } } };
         }
     }
@@ -117,9 +148,21 @@ public sealed class ReadAccessOverviewQueryHandler(ISubscriptionStatusStore stor
     private static ShopAccessV1 Shop(Request request, RosterShop item, DateTimeOffset at, bool restricted, ShopFacts facts)
     {
         var blocked = new List<string>();
-        if (request.May(ReportingPartitions.Access) && !AgreementBasis.AllowsTrading(facts.Status)) blocked.Add("Agreement");
-        if (restricted) blocked.Add("Restriction");
-        if (facts.Closure is not null) blocked.Add("Closure");
+        if (request.May(ReportingPartitions.Access) && !AgreementBasis.AllowsTrading(facts.Status))
+        {
+            blocked.Add("Agreement");
+        }
+
+        if (restricted)
+        {
+            blocked.Add("Restriction");
+        }
+
+        if (facts.Closure is not null)
+        {
+            blocked.Add("Closure");
+        }
+
         var known = request.May(ReportingPartitions.Access) && request.May(ReportingPartitions.Closures);
         var trading = blocked.Count > 0 ? "Blocked" : known ? "Allowed" : "Unknown";
         return new(item.ShopId, item.ShopName, trading, [.. blocked],

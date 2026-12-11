@@ -17,23 +17,31 @@ public sealed class FrozenLicenceEvidence(JsonElement value)
     internal string? SafeKeyId()
     {
         var keyId = Text("keyId");
-        if (keyId is not { Length: >= 1 and <= 128 }) return null;
+        if (keyId is not { Length: >= 1 and <= 128 })
+        {
+            return null;
+        }
+
         foreach (var ch in keyId)
         {
             if (ch is not ((>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_'))
+            {
                 return null;
+            }
         }
         return keyId;
     }
 
-    private JsonElement? Field(string name) => value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out var field) ? field : null;
+    private JsonElement? Field(
+        string name) => value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out var field) ? field : null;
     public override string ToString() => "Frozen offline licence evidence";
 
     internal bool IsStorable
     {
         get
         {
-            try { return Storable(value); }
+            try
+            { return Storable(value); }
             catch (InvalidOperationException) { return false; } // An escaped unpaired surrogate cannot be decoded.
         }
     }
@@ -58,8 +66,10 @@ public sealed class FrozenLicenceEvidence(JsonElement value)
         public override FrozenLicenceEvidence Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
             new(JsonElement.ParseValue(ref reader));
 
+#pragma warning disable CA1062 // An explicit null guard on evidence would change exception behavior.
         public override void Write(Utf8JsonWriter writer, FrozenLicenceEvidence evidence, JsonSerializerOptions options) =>
             evidence.WriteTo(writer);
+#pragma warning restore CA1062
     }
 
     // jsonb may reorder properties. Stable ordering keeps replay and a device resend on the same hash.
@@ -80,9 +90,16 @@ public sealed class FrozenLicenceEvidence(JsonElement value)
         else if (node.ValueKind == JsonValueKind.Array)
         {
             writer.WriteStartArray();
-            foreach (var item in node.EnumerateArray()) WriteSorted(writer, item);
+            foreach (var item in node.EnumerateArray())
+            {
+                WriteSorted(writer, item);
+            }
+
             writer.WriteEndArray();
         }
-        else node.WriteTo(writer);
+        else
+        {
+            node.WriteTo(writer);
+        }
     }
 }

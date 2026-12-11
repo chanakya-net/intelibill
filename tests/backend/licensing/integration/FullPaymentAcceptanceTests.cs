@@ -5,8 +5,10 @@ using static Intelibill.Licensing.Integration.Tests.SimulatorPurchaseFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 /// <summary>Composed acceptance over real PostgreSQL and signed delivery. Simulator funds, never live-provider proof.</summary>
 public sealed partial class FullPaymentAcceptanceTests(LicensingPostgreSqlFixture database) : IClassFixture<LicensingPostgreSqlFixture>
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task InterruptedFullPaymentRetriesOneCompletePackageBeforeAcknowledgement()
@@ -37,10 +39,15 @@ public sealed partial class FullPaymentAcceptanceTests(LicensingPostgreSqlFixtur
             "ALTER TABLE public.entitlement_snapshots ADD CONSTRAINT fixture_full_payment_acceptance_refuse CHECK (false) NOT VALID");
         try
         {
-            using var failed = await purchase.Payer.Client.PostAsJsonAsync(VerifyPath(purchase.Quote, attempt), new { launcherOutcome = "Success" });
+            using var failed = await purchase.Payer.Client.PostAsJsonAsync(
+                VerifyPath(purchase.Quote, attempt),
+                new { launcherOutcome = "Success" });
             Assert.Equal(CheckoutPaymentsV1.Unavailable, await CatalogueAdminFixture.CodeAsync(failed));
             foreach (var table in new[] { "verified_payments", "payment_fulfilments", "payment_fulfilment_shops", "payment_confirmations" })
+            {
                 Assert.Equal(0L, await fixture.CountAsync(table));
+            }
+
             Assert.Equal(0L, await fixture.CountAsync("subscription_term_facts", "basis = 'Paid'"));
             Assert.Equal(outbox, await fixture.CountAsync("entitlement_outbox"));
             Assert.Equal(1L, await fixture.CountAsync("development_gateway_payments", "state = 'Captured'"));

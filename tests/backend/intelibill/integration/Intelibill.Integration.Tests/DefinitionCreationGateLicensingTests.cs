@@ -109,7 +109,10 @@ public sealed partial class DefinitionCreationGateLicensingTests
             string barcode, string? authorizationHeader, CancellationToken cancellationToken)
         {
             if (beforeLookup is not null)
+            {
                 await beforeLookup(barcode).WaitAsync(cancellationToken);
+            }
+
             return barcode == "unknown"
                 ? (ExternalProductLookupResult?)null
                 : new ExternalProductLookupResult("Fixture catalogue product", "Fixture description", "pcs");
@@ -119,7 +122,8 @@ public sealed partial class DefinitionCreationGateLicensingTests
     private static async Task AssertExistingServiceOperationsAsync(HttpClient client)
     {
         using var history = await client.GetAsync("/api/services", Ct);
-        var existing = (await ReadSuccessAsync(history)).GetProperty("services").EnumerateArray().Single(x => x.GetProperty("name").GetString() == "Repair");
+        var existing = (await ReadSuccessAsync(
+            history)).GetProperty("services").EnumerateArray().Single(x => x.GetProperty("name").GetString() == "Repair");
         var id = existing.GetProperty("serviceId").GetGuid();
         using var updated = await client.PatchAsJsonAsync($"/api/services/{id}", ServiceRequest("Repair updated"), Ct);
         Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);

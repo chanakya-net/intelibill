@@ -25,7 +25,10 @@ public sealed class CustomerBillingDocumentController(IMessageBus bus) : Control
     {
         var proof = ReadProof(account, BillingDocumentsV1.List, BillingDocumentsV1.ListPath(account, order));
         if (proof is null)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
+
         var result = await bus.InvokeAsync<ErrorOr<BillingDocumentListV1>>(
 
             new ListCustomerBillingDocumentsQuery(proof, account, order, null),
@@ -41,7 +44,10 @@ public sealed class CustomerBillingDocumentController(IMessageBus bus) : Control
     {
         var proof = ReadProof(account, BillingDocumentsV1.List, BillingDocumentsV1.ListBeforePath(account, order, beforeVersion));
         if (proof is null)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
+
         var result = await bus.InvokeAsync<ErrorOr<BillingDocumentListV1>>(
 
             new ListCustomerBillingDocumentsQuery(proof, account, order, beforeVersion),
@@ -57,13 +63,19 @@ public sealed class CustomerBillingDocumentController(IMessageBus bus) : Control
     {
         var proof = ReadProof(account, BillingDocumentsV1.Download, BillingDocumentsV1.ContentPath(account, order, version));
         if (proof is null)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
+
         var result = await bus.InvokeAsync<ErrorOr<BillingDocumentContent>>(
 
             new ReadCustomerBillingDocumentContentQuery(proof, account, order, version),
             HttpContext.RequestAborted);
         if (result.IsError)
+        {
             return LicensingProblems.MerchantFailure(HttpContext, result.FirstError);
+        }
+
         Response.Headers.CacheControl = "no-store";
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers[BillingDocumentsV1.DigestHeader] = result.Value.Sha256;

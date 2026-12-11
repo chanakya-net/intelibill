@@ -21,6 +21,7 @@ public sealed class ReplaceDiscountRuleCommandHandler(
     IShopLicenceFence licenceFence,
     ILiveSessionAuthority authority)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<DiscountRuleDto>> HandleAsync(
         ReplaceDiscountRuleCommand command,
@@ -28,36 +29,57 @@ public sealed class ReplaceDiscountRuleCommandHandler(
     {
         var user = await userRepository.GetByIdAsync(command.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(command.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(command.UserId, command.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
+
         if (membership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Shop.PermissionDenied;
+        }
 
         var result = await PostingTransaction.RunAndSaveAsync<DiscountRule>(unitOfWork,
             ct => WriteAsync(command, ct), cancellationToken);
         return result.IsError ? result.Errors : ToDto(result.Value);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<DiscountRule>> WriteAsync(ReplaceDiscountRuleCommand command, CancellationToken cancellationToken)
     {
         var lease = await licenceFence.EnterForSessionAsync(authority, command.Session, command.UserId,
             command.ShopId, LicenceAction.OperationalCapacity, cancellationToken);
-        if (lease.IsError) return lease.Errors;
-        if (lease.Value.CurrentDecision().EnforcedDenial() is { } denial) return denial;
+        if (lease.IsError)
+        {
+            return lease.Errors;
+        }
+
+        if (lease.Value.CurrentDecision().EnforcedDenial() is { } denial)
+        {
+            return denial;
+        }
 
         var existing = await discountRuleRepository.GetByIdAsync(command.RuleId, cancellationToken);
         if (existing is null || existing.ShopId != command.ShopId)
+        {
             return Errors.Discount.DiscountRuleNotFound;
+        }
 
         if (!existing.IsActive)
+        {
             return Errors.Discount.DiscountRuleAlreadyDisabled;
+        }
 
         var preview = await validationService.PreviewAsync(
             command.ShopId,
@@ -72,13 +94,29 @@ public sealed class ReplaceDiscountRuleCommandHandler(
             cancellationToken);
 
         if (preview.Errors.Count > 0)
+        {
             return Errors.Discount.InvalidDiscountRule(preview.Errors);
+        }
 
-        if (preview.BelowCostSample.Count > 0 && command.BelowCostConfirmed && string.IsNullOrWhiteSpace(command.BelowCostConfirmationReason))
+        if (preview.BelowCostSample.Count > 0
+            && command.BelowCostConfirmed && string.IsNullOrWhiteSpace(command.BelowCostConfirmationReason))
+        {
             return Errors.Discount.BelowCostConfirmationReasonRequired;
+        }
 
-        if (lease.Value.CurrentDecision().EnforcedDenial() is { } currentDenial) return currentDenial;
+        if (lease.Value.CurrentDecision().EnforcedDenial() is { } currentDenial)
+        {
+            return currentDenial;
+        }
 
+        return await StageReplacementAsync(command, existing, cancellationToken);
+    }
+
+    private async Task<ErrorOr<DiscountRule>> StageReplacementAsync(
+        ReplaceDiscountRuleCommand command,
+        DiscountRule existing,
+        CancellationToken cancellationToken)
+    {
         var newRuleResult = DiscountRule.Create(
             command.ShopId,
             command.RuleType,
@@ -94,7 +132,9 @@ public sealed class ReplaceDiscountRuleCommandHandler(
             command.UserId);
 
         if (newRuleResult.IsError)
+        {
             return newRuleResult.Errors;
+        }
 
         var now = DateTimeOffset.UtcNow;
 

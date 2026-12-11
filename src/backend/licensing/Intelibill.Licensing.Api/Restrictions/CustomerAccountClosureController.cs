@@ -52,7 +52,9 @@ public sealed class CustomerAccountClosureController(IMessageBus bus) : Controll
             proof,
             ShopClosuresV1.BodyLimit,
             ct) is not { } input)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new ProposeAccountClosureCommand(proof, account, input);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<AccountClosureProposalV1>>(command, ct));
@@ -76,7 +78,9 @@ public sealed class CustomerAccountClosureController(IMessageBus bus) : Controll
             proof,
             ShopClosuresV1.BodyLimit,
             ct) is not { } input)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new ConfirmAccountClosureCommand(proof, account, proposal, input);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ClosureSavedV1>>(command, ct));

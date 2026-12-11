@@ -30,7 +30,11 @@ internal sealed class AdminRecoveryStore(LicensingDbContext context, AdminMfaSto
 
     public async Task<AdminIdentity?> LockByEmailAsync(string? normalizedEmail, CancellationToken cancellationToken)
     {
-        if (normalizedEmail is null) return null;
+        if (normalizedEmail is null)
+        {
+            return null;
+        }
+
         var rows = await context.Set<AdminIdentity>().Where(row => row.Email == normalizedEmail).ForUpdate().ToListAsync(cancellationToken);
         return rows.SingleOrDefault();
     }
@@ -56,12 +60,24 @@ internal sealed class AdminRecoveryStore(LicensingDbContext context, AdminMfaSto
         DateTimeOffset now, CancellationToken cancellationToken)
     {
         var totp = await mfa.ReadTotpAsync(adminId, cancellationToken);
-        if (totp is null || keys.HashRecovery(totp, normalizedCode) is not { } digest) return RecoveryCodeUse.Invalid;
+        if (totp is null || keys.HashRecovery(totp, normalizedCode) is not { } digest)
+        {
+            return RecoveryCodeUse.Invalid;
+        }
+
         var code = await mfa.ReadRecoveryAsync(adminId, digest, cancellationToken);
-        if (code is null) return RecoveryCodeUse.Invalid;
+        if (code is null)
+        {
+            return RecoveryCodeUse.Invalid;
+        }
+
         var final = !await context.Set<AdminRecoveryCode>().AnyAsync(candidate =>
             candidate.AdminId == adminId && candidate.Digest != digest && candidate.ConsumedAt == null, cancellationToken);
-        if (final && !hasContinuation) return RecoveryCodeUse.ContinuationRequired;
+        if (final && !hasContinuation)
+        {
+            return RecoveryCodeUse.ContinuationRequired;
+        }
+
         code.Consume(now);
         return final ? RecoveryCodeUse.FinalCodeConsumed : RecoveryCodeUse.Consumed;
     }
@@ -85,11 +101,22 @@ internal sealed class AdminRecoveryStore(LicensingDbContext context, AdminMfaSto
     {
         var sessions = await AdminAuthorityLocks.LockOpenSessionsAsync(context, admin.Id, cancellationToken);
         foreach (var session in sessions)
-            await AdminSessionRevocation.StageAsync(context, audit, session, now, BootstrapAuditAction.DeviceSessionRevoked,
-                AuditReason.RecoveryReset, cancellationToken, AuditActor.System);
+        {
+            await AdminSessionRevocation.StageAsync(
+                context,
+                audit,
+                (session, now),
+                (BootstrapAuditAction.DeviceSessionRevoked, AuditReason.RecoveryReset),
+                cancellationToken,
+                AuditActor.System);
+        }
 
         (await mfa.ReadTotpAsync(admin.Id, cancellationToken))?.Retire(now);
-        if (!keepRecoveryCodes) await mfa.VoidRecoveryCodesAsync(admin.Id, now, cancellationToken);
+        if (!keepRecoveryCodes)
+        {
+            await mfa.VoidRecoveryCodesAsync(admin.Id, now, cancellationToken);
+        }
+
         await context.Set<AdminRecovery>()
             .Where(open => open.AdminId == admin.Id && open.Kind == AdminRecoveryKind.ReviewedReset
                 && open.RedeemedAt == null && open.RetiredAt == null)

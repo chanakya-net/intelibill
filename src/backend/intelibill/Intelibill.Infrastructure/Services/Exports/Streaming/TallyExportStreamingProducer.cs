@@ -57,18 +57,18 @@ internal sealed class TallyExportStreamingProducer(
             return Errors.Shop.ShopNotFound;
         }
 
-        return await RenderUntrackedAsync(shop, settings, parameters, now, transaction, destination, cancellationToken);
+        return await RenderUntrackedAsync((shop, settings), parameters, now, transaction, destination, cancellationToken);
     }
 
     private async Task<ErrorOr<ExportJobProducedArtifact>> RenderUntrackedAsync(
-        Shop shop,
-        ShopTallySettings settings,
+        (Shop Shop, ShopTallySettings Settings) merchant,
         TallyJobParameters parameters,
         DateTimeOffset now,
         IDbContextTransaction transaction,
         Stream destination,
         CancellationToken cancellationToken)
     {
+        var (shop, settings) = merchant;
         var context = await PrepareLedgersAsync(shop.Id, settings, parameters.Scope, cancellationToken);
         if (context.IsError)
         {

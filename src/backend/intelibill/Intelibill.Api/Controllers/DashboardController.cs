@@ -27,7 +27,10 @@ public sealed class DashboardController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<DashboardDto>>(
             new GetDashboardQuery(UserId!.Value, ActiveShopId!.Value, from, to, ActiveShopRole!),

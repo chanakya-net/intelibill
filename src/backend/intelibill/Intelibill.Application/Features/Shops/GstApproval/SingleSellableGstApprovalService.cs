@@ -25,6 +25,7 @@ public sealed class SingleSellableGstApprovalService(
     IGstFilingProfileReader filingProfileReader,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An explicit null guard on request and shop would change exception behavior.
     public async Task<ErrorOr<StagedSellableApproval>> StageItemApprovalAsync(
         Shop shop,
         Guid actorUserId,
@@ -40,14 +41,21 @@ public sealed class SingleSellableGstApprovalService(
             request.DefaultTaxRatePercent,
             ct);
         if (guard.IsError)
+        {
             return guard.Errors;
+        }
 
         var (normalizedHsn, minHsnDigits) = guard.Value;
         var item = await itemRepository.LockForEditAsync(shop.Id, request.ItemId, ct);
         if (item is null || item.ShopId != shop.Id)
+        {
             return Errors.Item.ItemNotFound;
+        }
+
         if (item.Version != request.ExpectedItemVersion)
+        {
             return Errors.GstApproval.SellableVersionConflict;
+        }
 
         var batches = (await batchRepository.GetByItemAsync(shop.Id, item.Id, ct))
             .Where(b => !b.IsVoided)
@@ -56,7 +64,9 @@ public sealed class SingleSellableGstApprovalService(
 
         var overrideMap = BuildOverrideMap(request.LotOverrides, batches);
         if (overrideMap.IsError)
+        {
             return overrideMap.Errors;
+        }
 
         var defaultPricing = SalesGstPricePolicyCalculator.Resolve(0m, request.DefaultTaxRatePercent, request.PricePolicy);
         var stagedLots = new List<StagedLotApproval>(batches.Count);
@@ -65,13 +75,15 @@ public sealed class SingleSellableGstApprovalService(
             var lotResult = await ApplyLotApprovalAsync(
                 shop,
                 batch,
-                request,
-                overrideMap.Value,
+                (request, overrideMap.Value),
                 minHsnDigits,
                 actorUserId,
                 ct);
             if (lotResult.IsError)
+            {
                 return lotResult.Errors;
+            }
+
             stagedLots.Add(lotResult.Value);
         }
 
@@ -85,7 +97,9 @@ public sealed class SingleSellableGstApprovalService(
 
         return StagedSellableApproval.ForItem(item, stagedLots);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on request and shop would change exception behavior.
     public async Task<ErrorOr<StagedSellableApproval>> StageServiceApprovalAsync(
         Shop shop,
         Guid actorUserId,
@@ -101,16 +115,25 @@ public sealed class SingleSellableGstApprovalService(
             request.TaxRatePercent,
             ct);
         if (guard.IsError)
+        {
             return guard.Errors;
+        }
 
         if (request.Price is < 0m)
+        {
             return Errors.GstApproval.InvalidSellingPrice;
+        }
 
         var service = await serviceRepository.GetByIdAsync(request.ServiceId, ct);
         if (service is null || service.ShopId != shop.Id)
+        {
             return Errors.Service.NotFound;
+        }
+
         if (service.Version != request.ExpectedServiceVersion)
+        {
             return Errors.GstApproval.SellableVersionConflict;
+        }
 
         var pricing = SalesGstPricePolicyCalculator.Resolve(
             service.Price,
@@ -132,6 +155,7 @@ public sealed class SingleSellableGstApprovalService(
 
         return StagedSellableApproval.ForService(service, pricing.CustomerFinalPrice);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<(string? NormalizedHsn, int? MinHsnDigits)>> ValidateShopAndTaxSettingsAsync(
         Shop shop,
@@ -142,14 +166,21 @@ public sealed class SingleSellableGstApprovalService(
         CancellationToken ct)
     {
         if (shop.TaxRegime is not (TaxRegime.Regular or TaxRegime.Composition))
+        {
             return Errors.GstApproval.ConversionNotActive;
+        }
+
         if (shop.TaxProfileRevision != expectedActivationRevision)
+        {
             return Errors.GstApproval.ActivationRevisionMismatch;
+        }
 
         var minHsnDigits = await GstGapRules.ResolveMinimumHsnDigitsAsync(shop, filingProfileReader, businessClock, ct);
         var validation = ValidateTaxRule(shop.TaxRegime, hsnCode, supplyClass, taxRatePercent, minHsnDigits);
         if (validation.IsError)
+        {
             return validation.Errors;
+        }
 
         return (validation.Value, minHsnDigits);
     }
@@ -162,30 +193,44 @@ public sealed class SingleSellableGstApprovalService(
         int? minHsnDigits)
     {
         if (!SaleLineValidator.IsValidTaxRatePercent(taxRatePercent))
+        {
             return Errors.GstApproval.InvalidTaxRate;
+        }
 
         if (!Enum.IsDefined(supplyClass))
+        {
             return Errors.GstApproval.SupplyClassRequiredForZeroRate;
+        }
 
         if (regime == TaxRegime.Composition && taxRatePercent > 0m)
+        {
             return Errors.GstApproval.TaxRateNotAllowedForComposition;
+        }
 
         var normalizedHsn = HsnCode.Normalize(hsnCode);
         if (!string.IsNullOrWhiteSpace(hsnCode) && normalizedHsn is null)
+        {
             return Errors.GstApproval.InvalidHsnCode;
+        }
 
         if (supplyClass != GstSupplyClass.Taxable && taxRatePercent > 0m)
+        {
             return Errors.GstApproval.SupplyClassRequiresZeroRate;
+        }
 
         if (regime == TaxRegime.Regular)
         {
             if (supplyClass == GstSupplyClass.Taxable && taxRatePercent == 0m)
+            {
                 return Errors.GstApproval.SupplyClassRequiredForZeroRate;
+            }
 
             if (supplyClass != GstSupplyClass.NonGst && minHsnDigits.HasValue)
             {
                 if (normalizedHsn is null || !HsnCode.HasAtLeastDigits(normalizedHsn, minHsnDigits.Value))
+                {
                     return Errors.GstApproval.HsnInsufficientDigits(minHsnDigits.Value);
+                }
             }
         }
 
@@ -198,17 +243,27 @@ public sealed class SingleSellableGstApprovalService(
     {
         var map = new Dictionary<Guid, ApproveLotGstOverride>();
         if (overrides is null || overrides.Count == 0)
+        {
             return map;
+        }
 
         var byId = batches.ToDictionary(b => b.Id);
         foreach (var lotOverride in overrides)
         {
             if (!byId.TryGetValue(lotOverride.BatchId, out var batch))
+            {
                 return Errors.GstApproval.LotNotFound;
+            }
+
             if (batch.Version != lotOverride.ExpectedBatchVersion)
+            {
                 return Errors.GstApproval.SellableVersionConflict;
+            }
+
             if (lotOverride.SalesPrice is < 0m)
+            {
                 return Errors.GstApproval.InvalidSellingPrice;
+            }
 
             map[lotOverride.BatchId] = lotOverride;
         }
@@ -219,19 +274,22 @@ public sealed class SingleSellableGstApprovalService(
     private async Task<ErrorOr<StagedLotApproval>> ApplyLotApprovalAsync(
         Shop shop,
         InventoryBatch batch,
-        ApproveItemGstRequest request,
-        Dictionary<Guid, ApproveLotGstOverride> overrides,
+        (ApproveItemGstRequest Request, Dictionary<Guid, ApproveLotGstOverride> Overrides) approval,
         int? minHsnDigits,
         Guid actorUserId,
         CancellationToken ct)
     {
+        var (request, overrides) = approval;
+
         overrides.TryGetValue(batch.Id, out var lotOverride);
         var rate = lotOverride?.TaxRatePercent ?? request.DefaultTaxRatePercent;
         var policy = lotOverride?.PricePolicy ?? request.PricePolicy;
 
         var rateCheck = ValidateTaxRule(shop.TaxRegime, request.HsnCode, request.SupplyClass, rate, minHsnDigits);
         if (rateCheck.IsError)
+        {
             return rateCheck.Errors;
+        }
 
         var pricing = SalesGstPricePolicyCalculator.Resolve(batch.SalesPrice, rate, policy, lotOverride?.SalesPrice);
         var revised = await retailTermsReviser.ReviseAsync(
@@ -248,22 +306,26 @@ public sealed class SingleSellableGstApprovalService(
             actorUserId,
             ct);
         if (revised.IsError)
+        {
             return revised.Errors;
+        }
 
         return new StagedLotApproval(batch, pricing.CustomerFinalPrice);
     }
 
     internal static async Task<bool> CanAutoApproveNewSellableAsync(
         Shop shop,
-        string? hsnCode,
-        GstSupplyClass supplyClass,
-        decimal taxRatePercent,
+        (string? HsnCode, GstSupplyClass SupplyClass, decimal TaxRatePercent) tax,
         IGstFilingProfileReader? filingProfileReader,
         IBusinessClock? businessClock,
         CancellationToken ct)
     {
+        var (hsnCode, supplyClass, taxRatePercent) = tax;
+
         if (shop.GstConversionRevision is null || SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst)
+        {
             return false;
+        }
 
         var minHsnDigits = filingProfileReader is not null && businessClock is not null
             ? await GstGapRules.ResolveMinimumHsnDigitsAsync(shop, filingProfileReader, businessClock, ct)

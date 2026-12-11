@@ -3,7 +3,8 @@ using Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
-using static Intelibill.Application.Features.OfflineReconciliation.Commands.ResolveReconciliationCase.ResolveReconciliationCaseCommandHandler;
+using static Intelibill.Application.Features.OfflineReconciliation.Commands.ResolveReconciliationCase
+    .ResolveReconciliationCaseCommandHandler;
 
 namespace Intelibill.Application.Features.OfflineReconciliation.Commands.ResolveReconciliationCase;
 
@@ -35,7 +36,11 @@ public sealed class ReconciliationExpiryReviewVerifier(
                 await tillEligibility.CanReconcileAsync(command.ShopId, payload!, issuer, now, cancellationToken);
             var posted = command.LinkedOperationId is { } linked
                 ? await saleRepository.GetByIdAsync(linked, command.ShopId, cancellationToken)
-                : await saleRepository.GetByClientSaleIdAsync(command.ShopId, submission.DeviceId, submission.ClientSaleId, cancellationToken);
+                : await saleRepository.GetByClientSaleIdAsync(
+                    command.ShopId,
+                    submission.DeviceId,
+                    submission.ClientSaleId,
+                    cancellationToken);
             expiryLinkVerified = posted is not null && await expiryAuthority.VerifiesPostedSaleAsync(submission, posted, cancellationToken);
         }
 

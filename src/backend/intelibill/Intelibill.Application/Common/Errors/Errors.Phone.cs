@@ -11,7 +11,9 @@ public static partial class Errors
     {
         /// <summary>Phone authentication is switched off for this deployment.</summary>
         public static Error AuthenticationDisabled =>
-            Error.Failure("Auth.PhoneEnrollmentUnavailable", "Phone sign-in is unavailable. Use your email address to sign in or recover your account.");
+            Error.Failure(
+                "Auth.PhoneEnrollmentUnavailable",
+                "Phone sign-in is unavailable. Use your email address to sign in or recover your account.");
 
         public static Error InvalidPhoneNumber =>
             Error.Validation("Auth.InvalidPhoneNumber", "Enter a mobile number in international format, for example +919876543210.");
@@ -30,10 +32,15 @@ public static partial class Errors
         /// recycles numbers, so proving the number today is not proof of owning that account.
         /// </summary>
         public static Error RecoverySupportRequired =>
-            Error.Conflict("Auth.RecoverySupportRequired", "This number belongs to an established account. Contact support for an ownership review; the account's data has been preserved.");
+            Error.Conflict(
+                "Auth.RecoverySupportRequired",
+                "This number belongs to an established account. Contact support for an ownership "
+                + "review; the account's data has been preserved.");
 
         public static Error ChangeRequiresProof =>
-            Error.Conflict("Auth.PhoneChangeRequiresProof", "A verified phone number can only be changed by proving the new number. Use the phone change flow.");
+            Error.Conflict(
+                "Auth.PhoneChangeRequiresProof",
+                "A verified phone number can only be changed by proving the new number. Use the phone change flow.");
 
         public static Error ReauthenticationRequired =>
             Error.Unauthorized("Auth.ReauthenticationRequired", "Please authenticate again.");

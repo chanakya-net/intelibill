@@ -79,7 +79,8 @@ internal static class OfflineSaleSyncIdempotencyHasher
             sale.CalculationVersion,
             sale.IssuedByUserId,
             sale.Till is null ? null : sale.Till with { OverrideReason = Normalize(sale.Till.OverrideReason) },
-            sale.TenderLines?.Select(line => line is null ? null! : line with { ExternalReference = Normalize(line.ExternalReference) }).ToArray(),
+            sale.TenderLines?.Select(
+                line => line is null ? null! : line with { ExternalReference = Normalize(line.ExternalReference) }).ToArray(),
             sale.TillBusinessDate, sale.TillCashierId, sale.LicenceEvidence, sale.FrozenReceipt);
 
         var json = JsonSerializer.Serialize(payload, SerializerOptions);

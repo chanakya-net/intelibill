@@ -9,7 +9,11 @@ namespace Intelibill.Infrastructure.Services.SupplierReturns;
 
 internal sealed class SupplierReturnMutationLock(ApplicationDbContext context) : ISupplierReturnMutationLock
 {
-    public Task<RowLockOutcome> LockAsync(Guid shopId, Guid supplierId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+    public Task<RowLockOutcome> LockAsync(
+        Guid shopId,
+        Guid supplierId,
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken) =>
         WithTimeoutAsync(() => LockSourceAsync(shopId, supplierId, ids, cancellationToken), cancellationToken);
 
     public Task<RowLockOutcome> LockReturnAsync(Guid shopId, Guid id, CancellationToken cancellationToken) =>
@@ -35,9 +39,14 @@ internal sealed class SupplierReturnMutationLock(ApplicationDbContext context) :
             .Select(row => row.Id)
             .ToListAsync(ct);
         if (supplier.Count == 0)
+        {
             return RowLockOutcome.NotFound;
+        }
+
         if (ids.Count == 0)
+        {
             return RowLockOutcome.Acquired;
+        }
 
         var selected = ids.ToArray();
         // Resolve the receipt's current original after taking the supplier lock. Bill posting and void use the same order.
@@ -66,9 +75,15 @@ internal sealed class SupplierReturnMutationLock(ApplicationDbContext context) :
     private async Task<RowLockOutcome> WithTimeoutAsync(Func<Task<RowLockOutcome>> action, CancellationToken ct)
     {
         if (!context.Database.IsNpgsql())
+        {
             return RowLockOutcome.Acquired;
+        }
+
         if (context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Supplier return locks require a transaction.");
+        }
+
         var prior = await context.ReadLockTimeoutAsync(ct);
         await context.SetLockTimeoutAsync(LockWait.Standard, ct);
         try
@@ -77,7 +92,8 @@ internal sealed class SupplierReturnMutationLock(ApplicationDbContext context) :
             await context.SetLocalConfigAsync("lock_timeout", prior, ct);
             return result;
         }
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             return RowLockOutcome.TimedOut;
         }

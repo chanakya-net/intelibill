@@ -25,7 +25,9 @@ using Wolverine;
 
 namespace Intelibill.Api.Unit.Tests.Infrastructure;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed class AuditSearchExportJobTests
+#pragma warning restore CA1506
 {
     private static readonly Guid ShopA = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ShopB = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -54,7 +56,8 @@ public sealed class AuditSearchExportJobTests
         await sut.TryRecordViewAsync(ShopA, OwnerA, Now.AddMinutes(30), CancellationToken.None);
         await sut.TryRecordViewAsync(ShopA, OwnerA, Now.AddMinutes(59).AddSeconds(59), CancellationToken.None);
         await outboxWriter.Received(1).WriteAsync(
-            Arg.Is<SerializedAuditEvent>(e => e.ShopId == ShopA && e.PayloadJson.Contains(AuditActions.AuditLogViewed, StringComparison.Ordinal)),
+            Arg.Is<SerializedAuditEvent>(
+                e => e.ShopId == ShopA && e.PayloadJson.Contains(AuditActions.AuditLogViewed, StringComparison.Ordinal)),
             Arg.Any<CancellationToken>());
 
         // After 1 hour -> records again.
@@ -178,7 +181,7 @@ public sealed class AuditSearchExportJobTests
     public async Task AuditSearchProducer_ScansMultiDayMultiMemberBlobsFiltersDeduplicatesAndWritesZipCsvAndNdjson()
     {
         var day1 = new DateOnly(2026, 11, 1);
-        var day2 = new DateOnly(2026, 11, 2); // Missing day (404)
+        // The second day is missing (404).
         var day3 = new DateOnly(2026, 11, 3);
 
         var t1 = new DateTimeOffset(2026, 11, 1, 9, 0, 0, TimeSpan.Zero);
@@ -251,6 +254,11 @@ public sealed class AuditSearchExportJobTests
             csvText = await reader.ReadToEndAsync();
         }
 
+        await AssertExportedAuditCsvAsync(sut, csvText);
+    }
+
+    private static async Task AssertExportedAuditCsvAsync(AuditSearchExportStreamingProducer sut, string csvText)
+    {
         var csvLines = csvText.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(3, csvLines.Length);
         Assert.StartsWith("occurredAt,id,action,category,", csvLines[0], StringComparison.Ordinal);

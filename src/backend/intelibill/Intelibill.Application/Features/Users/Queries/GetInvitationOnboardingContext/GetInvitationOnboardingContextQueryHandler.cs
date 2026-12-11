@@ -12,6 +12,7 @@ public sealed class GetInvitationOnboardingContextQueryHandler(
 {
     private const int MaxTokenLength = 100;
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<InvitationOnboardingContextDto>> HandleAsync(
         GetInvitationOnboardingContextQuery query,
@@ -27,7 +28,9 @@ public sealed class GetInvitationOnboardingContextQueryHandler(
         var now = clock.GetUtcNow();
         var offer = await authority.PeekInvitationAsync(query.InvitationId, cancellationToken);
         if (offer is null || !offer.IsPending(now) || !InvitationTokens.Matches(offer.TokenHash, query.Token))
+        {
             return Errors.Users.InvitationOnboardingUnavailable;
+        }
 
         var inviter = await authority.FindMembershipAsync(offer.ShopId, offer.InvitedByUserId, cancellationToken);
         if (inviter is null
@@ -39,7 +42,9 @@ public sealed class GetInvitationOnboardingContextQueryHandler(
         }
 
         if (await authority.FindUserByEmailAsync(offer.Email, cancellationToken) is not null)
+        {
             return new InvitationOnboardingContextDto(InvitationOnboardingAction.SignIn);
+        }
 
         if (offer.PendingUserId is { } pendingUserId)
         {
@@ -53,4 +58,5 @@ public sealed class GetInvitationOnboardingContextQueryHandler(
 
         return new InvitationOnboardingContextDto(InvitationOnboardingAction.SignIn);
     }
+#pragma warning restore CA1062
 }

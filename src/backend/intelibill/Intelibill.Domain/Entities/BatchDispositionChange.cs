@@ -28,19 +28,18 @@ public sealed class BatchDispositionChange : BaseEntity
     public Guid ActorUserId { get; private set; }
     public DateTimeOffset RecordedAt { get; private set; }
     private BatchDispositionChange() { }
+#pragma warning disable CA1062 // An explicit null guard on batch would change exception behavior.
     public static BatchDispositionChange Quarantine(
         InventoryBatch batch,
-        string sourceKind,
-        Guid sourceId,
-        Guid sourceLineId,
+        (string SourceKind, Guid SourceId, Guid SourceLineId) source,
         Guid movementId,
         decimal quantity,
-        string reasonCode,
-        ExpiryPolicy policy,
-        DateOnly date,
-        Guid actor,
-        DateTimeOffset now)
+        (string ReasonCode, ExpiryPolicy Policy) decision,
+        (DateOnly Date, Guid Actor, DateTimeOffset Now) audit)
     {
+        var (sourceKind, sourceId, sourceLineId) = source;
+        var (reasonCode, policy) = decision;
+        var (date, actor, now) = audit;
         var change = new BatchDispositionChange
         {
             ShopId = batch.ShopId,
@@ -64,14 +63,22 @@ public sealed class BatchDispositionChange : BaseEntity
         change.RecordAuditEvent();
         return change;
     }
+#pragma warning restore CA1062
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on root would change exception behavior.
     /// <summary>A child copies its root's source, cause, dates and policy, so it can never consume another root's goods.</summary>
     public static BatchDispositionChange Consume(BatchDispositionChange root, string action, decimal quantity, string reason,
         Guid? movementId, Guid? adjustmentId, DateOnly date, Guid actor, DateTimeOffset now)
     {
         if (!root.IsQuarantineRoot)
+        {
             throw new InvalidOperationException("A disposition must consume an original quarantine root.");
-        return ConsumeRoot(root, action, quantity, reason, movementId, adjustmentId, date, actor, now);
+        }
+
+        return ConsumeRoot(root, action, quantity, reason, (movementId, adjustmentId), (date, actor, now));
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     /// <summary>
     /// True when this is the original quarantine root recorded for exactly <paramref name="source"/> and holds no more
@@ -93,12 +100,11 @@ public sealed class BatchDispositionChange : BaseEntity
         string action,
         decimal quantity,
         string reason,
-        Guid? movementId,
-        Guid? adjustmentId,
-        DateOnly date,
-        Guid actor,
-        DateTimeOffset now)
+        (Guid? MovementId, Guid? AdjustmentId) references,
+        (DateOnly Date, Guid Actor, DateTimeOffset Now) audit)
     {
+        var (movementId, adjustmentId) = references;
+        var (date, actor, now) = audit;
         var change = new BatchDispositionChange
         {
             ShopId = root.ShopId,

@@ -129,7 +129,14 @@ public sealed class GetSaleReturnCreditNoteQueryHandlerTests
     {
         var (user, shop, saleReturn) = ArrangeWithoutCreditNote();
         var saleItemId = saleReturn.Items[0].SaleItemId;
-        var seller = new InvoiceSeller("Main Shop Pvt Ltd", "Main Shop", "42 MG Road", "29", "Karnataka", "29AAPFU0939F1ZR", TaxRegime.Regular);
+        var seller = new InvoiceSeller(
+            "Main Shop Pvt Ltd",
+            "Main Shop",
+            "42 MG Road",
+            "29",
+            "Karnataka",
+            "29AAPFU0939F1ZR",
+            TaxRegime.Regular);
         var buyer = new InvoiceBuyer("Ravi", "9876543210", null, null, null, null);
         var components = new List<InvoiceTaxComponent>
         {
@@ -152,7 +159,19 @@ public sealed class GetSaleReturnCreditNoteQueryHandlerTests
             false,
             new OriginalInvoiceReference("A/2627/000001", new DateOnly(2026, 11, 4), InvoiceDocumentType.TaxInvoice, 2026, 118m),
             CreditNoteReason.SalesReturn,
-            [new CreditNoteDocumentLine(1, 1, saleItemId, "Steel Bottle", "7323", "NOS", 1m, 100m, 18m, GstSupplyClass.Taxable, components, 118m)],
+            [new CreditNoteDocumentLine(
+                1,
+                1,
+                saleItemId,
+                "Steel Bottle",
+                "7323",
+                "NOS",
+                1m,
+                100m,
+                18m,
+                GstSupplyClass.Taxable,
+                components,
+                118m)],
             new CreditNoteTotals(100m, 0m, components, 18m, 118m),
             "per-line-tax-split/1");
 

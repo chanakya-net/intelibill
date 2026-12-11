@@ -29,11 +29,12 @@ public abstract class PurchaseOrdersControllerTestBase(PostgreSqlTestFixture fix
         GC.SuppressFinalize(this);
     }
 
-    private protected HttpClient CreateClient() => _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
-    {
-        BaseAddress = new Uri("https://localhost"),
-        AllowAutoRedirect = false,
-    });
+    private protected HttpClient CreateClient() => _factory.CreateClient(
+        new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+        });
 
     private protected static string UniqueEmail() => $"po-{Guid.NewGuid():N}@test.com";
 
@@ -95,7 +96,11 @@ public abstract class PurchaseOrdersControllerTestBase(PostgreSqlTestFixture fix
         return body.EnumerateArray().First().GetProperty("shopId").GetGuid();
     }
 
-    private protected static async Task<(string Email, string Password)> AddUserAsync(HttpClient client, string ownerToken, Guid shopId, string role)
+    private protected static async Task<(string Email, string Password)> AddUserAsync(
+        HttpClient client,
+        string ownerToken,
+        Guid shopId,
+        string role)
     {
         var userEmail = UniqueEmail();
         var userPassword = "Pass123!Aa";
@@ -113,7 +118,7 @@ public abstract class PurchaseOrdersControllerTestBase(PostgreSqlTestFixture fix
             confirmPassword = userPassword,
             role,
         });
-        var response = await client.SeedVerifiedStaffAsync(request);
+        using var response = await client.SeedVerifiedStaffAsync(request);
         response.EnsureSuccessStatusCode();
 
         return (userEmail, userPassword);
@@ -122,7 +127,10 @@ public abstract class PurchaseOrdersControllerTestBase(PostgreSqlTestFixture fix
     private protected static async Task<(string Email, string Password)> AddStaffAsync(HttpClient client, string ownerToken, Guid shopId) =>
         await AddUserAsync(client, ownerToken, shopId, "Staff");
 
-    private protected static async Task<(string Email, string Password)> AddManagerAsync(HttpClient client, string ownerToken, Guid shopId) =>
+    private protected static async Task<(string Email, string Password)> AddManagerAsync(
+        HttpClient client,
+        string ownerToken,
+        Guid shopId) =>
         await AddUserAsync(client, ownerToken, shopId, "Manager");
 
     private protected static async Task<Guid> CreateItemAsync(HttpClient client, string token, string name)
@@ -338,7 +346,16 @@ public abstract class PurchaseOrdersControllerTestBase(PostgreSqlTestFixture fix
         return response;
     }
 
-    private protected async Task AssertPostingAsync(Guid poId, Guid supplierId, int receiptCount, int lotCount, decimal quantity, decimal value, int operations)
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+    private protected async Task AssertPostingAsync(
+        Guid poId,
+        Guid supplierId,
+        int receiptCount,
+        int lotCount,
+        decimal quantity,
+        decimal value,
+        int operations)
+#pragma warning restore IB1004
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -351,7 +368,9 @@ public abstract class PurchaseOrdersControllerTestBase(PostgreSqlTestFixture fix
         Assert.Equal(lotCount, await db.PurchaseReceiptValues.CountAsync());
         Assert.Equal(value, await db.PurchaseReceiptValues.SumAsync(v => v.OriginalTotalCost));
         Assert.Equal(value, await db.SupplierLedgerEntries.Where(e => e.SupplierId == supplierId).SumAsync(e => e.Amount));
-        Assert.Equal(operations, await db.OperationReceipts.CountAsync(r => r.OperationType == FinancialOperationType.PurchaseOrderReceipt));
+        Assert.Equal(
+            operations,
+            await db.OperationReceipts.CountAsync(r => r.OperationType == FinancialOperationType.PurchaseOrderReceipt));
         Assert.Equal(quantity, await db.PurchaseOrderLines.Where(l => l.PurchaseOrderId == poId).SumAsync(l => l.ReceivedQuantity));
     }
 }

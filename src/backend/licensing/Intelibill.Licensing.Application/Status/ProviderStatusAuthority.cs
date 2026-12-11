@@ -23,8 +23,15 @@ internal static class ProviderStatusAuthority
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
+        {
             return Errors.Admin.SessionEnded;
-        if ((actor.Capabilities & Readers) == 0) return Errors.Status.AccessDenied;
+        }
+
+        if ((actor.Capabilities & Readers) == 0)
+        {
+            return Errors.Status.AccessDenied;
+        }
+
         return (actor.Capabilities & Commercial) != 0;
     }
 }

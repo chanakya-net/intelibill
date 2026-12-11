@@ -33,11 +33,19 @@ internal static partial class DelegatedActionDiscovery
                 .FirstOrDefault(value => value is not null);
             var probe = route.FirstOrDefault(item => item["case"]!.GetValue<string>() == RouteBadInputCases.WellFormed);
             if (action is null && probe is not null)
+            {
                 action = await FindAsync(callers, probe["request"]!.AsObject());
+            }
+
             if (action is null)
+            {
                 continue;
+            }
+
             foreach (var item in route)
+            {
                 item["request"]!["action"] = action;
+            }
         }
     }
 
@@ -49,7 +57,9 @@ internal static partial class DelegatedActionDiscovery
             attempt["action"] = action;
             using var response = await callers.SendAsync(attempt, RouteBadInputCases.MerchantDelegation);
             if (response.StatusCode != HttpStatusCode.Unauthorized || await CodeAsync(response) != Invalid)
+            {
                 return action;
+            }
         }
 
         return null;
@@ -59,7 +69,10 @@ internal static partial class DelegatedActionDiscovery
     {
         var text = await response.Content.ReadAsStringAsync();
         if (text.Length == 0)
+        {
             return null;
+        }
+
         using var body = JsonDocument.Parse(text);
         return body.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
     }

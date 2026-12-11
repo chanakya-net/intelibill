@@ -23,10 +23,13 @@ internal sealed partial class ShopRepository
         var reference = previous?.ShopReference ?? await ReserveAsync(shop.Id, ct);
         var revision = (previous?.Revision ?? 0) + 1;
         if (previous is not null)
+        {
             await _context.Set<Intelibill.Infrastructure.Data.Records.ShopRegistrationRecord>()
                 .Where(row => row.ShopId == shop.Id)
                 .ExecuteUpdateAsync(setters => setters
                 .SetProperty(row => row.Revision, revision), ct);
+        }
+
         var snapshot = new ShopRegistrationV1(1, Guid.NewGuid(), shop.Id, revision, shop.Name, shop.City, reference);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, EntitlementSnapshotsV1.Json);
         var digest = SignedServiceAssertion.Digest(bytes);
@@ -49,7 +52,10 @@ internal sealed partial class ShopRepository
                 INSERT INTO public.shop_registrations (shop_id, shop_reference, revision) VALUES ({shopId}, {reference}, 1)
                 ON CONFLICT (shop_reference) DO NOTHING
                 """, ct);
-            if (inserted == 1) return reference;
+            if (inserted == 1)
+            {
+                return reference;
+            }
         }
     }
 

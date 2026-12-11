@@ -12,7 +12,9 @@ internal sealed partial class MerchantBillingClient : IMerchantRefundRequests
         CreateRefundRequestV1 request, CancellationToken ct)
     {
         if (!TrySerializeCreateRefundRequest(request, out var body))
+        {
             return Task.FromResult<ErrorOr<RefundRequestV1>>(InvalidRefundRequestError());
+        }
 
         return RunAsync<RefundRequestV1>(caller, new(RefundRequestsV1.Create, HttpMethod.Post, RefundRequestsV1.Path(account),
             account, body), RefundRequestsV1.MaxRequestBytes,
@@ -55,8 +57,16 @@ internal sealed partial class MerchantBillingClient : IMerchantRefundRequests
 
     private static bool ValidRefundOutcome(RefundRequestV1 row)
     {
-        if (row is { ApprovedAmountPaise: null, ProviderState: null, AccessDisposition: null }) return true;
-        if (row.ApprovedAmountPaise is not > 0 || row.ApprovedAmountPaise > row.AmountPaise) return false;
+        if (row is { ApprovedAmountPaise: null, ProviderState: null, AccessDisposition: null })
+        {
+            return true;
+        }
+
+        if (row.ApprovedAmountPaise is not > 0 || row.ApprovedAmountPaise > row.AmountPaise)
+        {
+            return false;
+        }
+
         return row.ProviderState switch
         {
             "Manual" or "Historical" => row.Status == "Pending" && row.AccessDisposition == "Applied",
@@ -71,17 +81,26 @@ internal sealed partial class MerchantBillingClient : IMerchantRefundRequests
     {
         if (page is null || page.SchemaVersion != 1 || page.AccountId != account ||
             page.Items is not { Length: <= RefundRequestsV1.PageSize } items)
+        {
             return false;
+        }
+
         DateTimeOffset? previousAt = null;
         Guid? previousId = null;
         var seen = new HashSet<Guid>(items.Length);
         foreach (var item in items)
         {
             if (!IsRefundRequestValid(item, account) || !seen.Add(item.RefundRequestId) || item.RefundRequestId == after)
+            {
                 return false;
+            }
+
             if (previousAt is { } lastAt && (item.RequestedAt < lastAt || (item.RequestedAt == lastAt &&
                     string.CompareOrdinal(item.RefundRequestId.ToString("D"), previousId!.Value.ToString("D")) <= 0)))
+            {
                 return false;
+            }
+
             previousAt = item.RequestedAt;
             previousId = item.RefundRequestId;
         }

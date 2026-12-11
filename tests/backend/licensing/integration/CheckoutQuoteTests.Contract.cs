@@ -15,7 +15,8 @@ public sealed partial class CheckoutQuoteTests
     [Fact]
     public void CheckoutContractPinsPathsCanonicalHashesAndExpiry()
     {
-        using var corpus = JsonDocument.Parse(File.ReadAllText(Path.Combine(ProjectPaths.Root, "tests/contracts/licensing/checkout-orders-v1.json")));
+        using var corpus = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(ProjectPaths.Root, "tests/contracts/licensing/checkout-orders-v1.json")));
         var input = corpus.RootElement;
         var account = input.GetProperty("accountId").GetGuid();
         var order = input.GetProperty("orderId").GetGuid();
@@ -35,7 +36,9 @@ public sealed partial class CheckoutQuoteTests
         Assert.Equal(paths.GetProperty("recover").GetString(), CheckoutOrdersV1.OperationPath(account, "accept", accept.OperationKey));
         Assert.Equal(paths.GetProperty("shops").GetString(), CheckoutOrdersV1.ShopsPath(account, order, create.ShopIds![0]));
         Assert.Equal(hashes.GetProperty("create").GetString(), CheckoutOrdersV1.CreateHash(create));
-        Assert.Equal(CheckoutOrdersV1.CreateHash(create), CheckoutOrdersV1.CreateHash(create with { ShopIds = [.. create.ShopIds.Reverse()] }));
+        Assert.Equal(
+            CheckoutOrdersV1.CreateHash(create),
+            CheckoutOrdersV1.CreateHash(create with { ShopIds = [.. create.ShopIds.Reverse()] }));
         Assert.Equal(hashes.GetProperty("accept").GetString(), CheckoutOrdersV1.AcceptHash(order, accept));
         Assert.Equal(hashes.GetProperty("shops").GetString(), CheckoutOrdersV1.ShopHash(create.ShopIds));
         var expiry = evaluation.GetProperty("expiresAt").GetDateTimeOffset();
@@ -106,6 +109,7 @@ public sealed partial class CheckoutQuoteTests
     private sealed class QuoteTransport(Func<string> response) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(response(), Encoding.UTF8, "application/json") });
+            Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(response(), Encoding.UTF8, "application/json") });
     }
 }

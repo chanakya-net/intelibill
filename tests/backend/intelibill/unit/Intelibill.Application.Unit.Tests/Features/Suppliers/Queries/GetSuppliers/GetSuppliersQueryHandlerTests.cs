@@ -38,7 +38,15 @@ public class GetSuppliersQueryHandlerTests
 
         _userRepository.GetByIdWithDetailsAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
 
-        var supplier = Supplier.Create(shop.Id, "Test Supplier", null, null, new("Addr", "City", "560001"), TestSupplierProfiles.Karnataka, true, false);
+        var supplier = Supplier.Create(
+            shop.Id,
+            "Test Supplier",
+            null,
+            null,
+            new("Addr", "City", "560001"),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
         _supplierRepository.GetByShopIdAsync(shop.Id, false, Arg.Any<CancellationToken>())
             .Returns(new[] { supplier });
 
@@ -49,8 +57,8 @@ public class GetSuppliersQueryHandlerTests
         var result = await handler.HandleAsync(new GetSuppliersQuery(caller.Id, shop.Id), CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Single(result.Value);
-        Assert.Equal(6600m, result.Value[0].BalanceDue);
+        var supplierBalance = Assert.Single(result.Value);
+        Assert.Equal(6600m, supplierBalance.BalanceDue);
     }
 
     [Fact]
@@ -66,8 +74,24 @@ public class GetSuppliersQueryHandlerTests
 
         var suppliers = new[]
         {
-            Supplier.Create(shop.Id, "A Supplier", null, null, new("Address", "City", "560001"), TestSupplierProfiles.Karnataka, true, false),
-            Supplier.Create(shop.Id, "B Supplier", "Person", "+919999999999", new("Address 2", "City", "560002"), TestSupplierProfiles.Karnataka, true, true),
+            Supplier.Create(
+                shop.Id,
+                "A Supplier",
+                null,
+                null,
+                new("Address", "City", "560001"),
+                TestSupplierProfiles.Karnataka,
+                true,
+                false),
+            Supplier.Create(
+                shop.Id,
+                "B Supplier",
+                "Person",
+                "+919999999999",
+                new("Address 2", "City", "560002"),
+                TestSupplierProfiles.Karnataka,
+                true,
+                true),
         };
         _supplierRepository.GetByShopIdAsync(shop.Id, false, Arg.Any<CancellationToken>()).Returns(suppliers);
 

@@ -68,6 +68,7 @@ public sealed class Gstr3bController(IMessageBus bus) : AuthenticatedControllerB
         return File(export.Content, export.ContentType, export.FileName);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{period}/adjustments")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<IActionResult> Record(string period, [FromBody] RecordGstr3bAdjustmentRequest request, CancellationToken ct)
@@ -99,7 +100,9 @@ public sealed class Gstr3bController(IMessageBus bus) : AuthenticatedControllerB
         var result = await Bus.InvokeAsync<ErrorOr<Gstr3bAdjustmentDto>>(command, ct);
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("adjustments/{adjustmentId:guid}/reverse")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<IActionResult> Reverse(Guid adjustmentId, [FromBody] ReverseGstr3bAdjustmentRequest request, CancellationToken ct)
@@ -113,6 +116,7 @@ public sealed class Gstr3bController(IMessageBus bus) : AuthenticatedControllerB
         var result = await Bus.InvokeAsync<ErrorOr<Gstr3bAdjustmentDto>>(command, ct);
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     private Gstr3bActor Actor() => new(ActiveShopId!.Value, UserId!.Value, SessionClaims.TryRead(User));
 

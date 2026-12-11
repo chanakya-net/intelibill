@@ -90,7 +90,8 @@ public sealed class LicensingTelemetryRedactionTests : IAsyncLifetime
         };
         call.Headers.Add("Authorization", "Bearer " + Sentinel);
         call.Headers.Add("X-Intelibill-Coverage-Transfer-Proof", Sentinel);
-        using var answer = await clients.CreateClient().SendAsync(call);
+        using var client = clients.CreateClient();
+        using var answer = await client.SendAsync(call);
         return Results.StatusCode((int)answer.StatusCode);
     }
 

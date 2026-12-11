@@ -56,7 +56,9 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
             LicenseNoticesV1.AccountContactsPath(account),
             ct);
         if (body is not { } verified)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new ApproveBillingContactCommand(verified.Proof, account, verified.Payload);
         var result = await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct);
@@ -80,7 +82,9 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
             LicenseNoticesV1.ContactOwnerRevokePath(account, contactId),
             ct);
         if (body is not { } verified)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new RevokeBillingContactByOwnerCommand(verified.Proof, account, contactId, verified.Payload);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct));
@@ -97,7 +101,9 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
             LicenseNoticesV1.ContactSelfConsentPath(contactId),
             ct);
         if (body is not { } verified)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new ConfirmBillingContactSelfConsentCommand(verified.Proof, contactId, verified.Payload);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct));
@@ -114,7 +120,9 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
             LicenseNoticesV1.ContactSelfRevokePath(contactId),
             ct);
         if (body is not { } verified)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new RevokeBillingContactByHolderCommand(verified.Proof, contactId, verified.Payload);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct));
@@ -197,11 +205,15 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
         var buffer = new byte[MaxRequestBytes + 1];
         var read = await Request.Body.ReadAtLeastAsync(buffer, buffer.Length, false, ct);
         if (read == 0 || read > MaxRequestBytes)
+        {
             return null;
+        }
 
         var bytes = buffer.AsSpan(0, read).ToArray();
         if (!string.Equals(SignedServiceAssertion.Digest(bytes), proof.BodySha256, StringComparison.Ordinal))
+        {
             return null;
+        }
 
         try
         {

@@ -6,7 +6,9 @@ using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class PaymentWebhooksTests(LicensingPostgreSqlFixture database) : IClassFixture<LicensingPostgreSqlFixture>
+#pragma warning restore CA1506
 {
     internal const string Secret = "fixture-webhook-secret-868";
     internal const string Account = "acc_fixture868";
@@ -30,7 +32,10 @@ public sealed partial class PaymentWebhooksTests(LicensingPostgreSqlFixture data
         var duplicates = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => SendAsync(client, body, "event_1")));
         foreach (var duplicate in duplicates)
         {
-            using (duplicate) Assert.Equal(HttpStatusCode.NoContent, duplicate.StatusCode);
+            using (duplicate)
+            {
+                Assert.Equal(HttpStatusCode.NoContent, duplicate.StatusCode);
+            }
         }
         Assert.Equal(1L, await rig.Fixture.CountAsync("gateway_inbox_events"));
         Assert.Equal(1L, await rig.Fixture.CountAsync("gateway_inbox_work", "status = 'Pending'"));
@@ -58,9 +63,14 @@ public sealed partial class PaymentWebhooksTests(LicensingPostgreSqlFixture data
             variant == "missing-signature" ? null : variant == "api-secret" ? FakeRazorpay.KeySecret :
             variant == "forged" ? "wrong-secret" : Secret);
         if (variant == "tampered")
+        {
             request.Content = new StringContent(body + " ", Encoding.UTF8, "application/json");
+        }
+
         if (variant == "duplicate-signature")
+        {
             request.Headers.Add("X-Razorpay-Signature", Sign(body, Secret));
+        }
 
         using var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -78,7 +88,13 @@ public sealed partial class PaymentWebhooksTests(LicensingPostgreSqlFixture data
             ["Payments:Razorpay:WebhookAccountId"] = Account
         };
         if (extra is not null)
-            foreach (var (key, value) in extra) settings[key] = value;
+        {
+            foreach (var (key, value) in extra)
+            {
+                settings[key] = value;
+            }
+        }
+
         return RazorpayCheckoutTests.Rig.StartAsync(database, extraSettings: settings, configure: configure);
     }
 
@@ -87,25 +103,34 @@ public sealed partial class PaymentWebhooksTests(LicensingPostgreSqlFixture data
 
     internal static string Body(long amount, DateTimeOffset at, string order, string payment, string kind = "payment.captured",
         string account = Account) => System.Text.Json.JsonSerializer.Serialize(new
-    {
-        entity = "event", account_id = account, @event = kind,
-        created_at = at.ToUnixTimeSeconds(),
-        payload = new
         {
-            order = kind == "order.paid" ? new { entity = new { entity = "order", id = order } } : null,
-            payment = new
+            entity = "event",
+            account_id = account,
+            @event = kind,
+            created_at = at.ToUnixTimeSeconds(),
+            payload = new
             {
-                entity = new
+                order = kind == "order.paid" ? new { entity = new { entity = "order", id = order } } : null,
+                payment = new
                 {
-                    entity = "payment", id = payment, order_id = order,
-                    amount, currency = "INR", status = "captured", captured = true,
-                    created_at = at.ToUnixTimeSeconds(), email = PayerMarker,
-                    contact = "fixture-private-868-phone", vpa = "fixture-private-868@upi",
-                    card = new { name = "fixture-private-868-cardholder" }
+                    entity = new
+                    {
+                        entity = "payment",
+                        id = payment,
+                        order_id = order,
+                        amount,
+                        currency = "INR",
+                        status = "captured",
+                        captured = true,
+                        created_at = at.ToUnixTimeSeconds(),
+                        email = PayerMarker,
+                        contact = "fixture-private-868-phone",
+                        vpa = "fixture-private-868@upi",
+                        card = new { name = "fixture-private-868-cardholder" }
+                    }
                 }
             }
-        }
-    });
+        });
 
     internal static async Task<HttpResponseMessage> SendAsync(HttpClient client, string body, string eventId,
         string secret = Secret)
@@ -120,8 +145,16 @@ public sealed partial class PaymentWebhooksTests(LicensingPostgreSqlFixture data
         {
             Content = new StringContent(body, Encoding.UTF8, "application/json")
         };
-        if (eventId is not null) request.Headers.Add("X-Razorpay-Event-Id", eventId);
-        if (secret is not null) request.Headers.Add("X-Razorpay-Signature", Sign(body, secret));
+        if (eventId is not null)
+        {
+            request.Headers.Add("X-Razorpay-Event-Id", eventId);
+        }
+
+        if (secret is not null)
+        {
+            request.Headers.Add("X-Razorpay-Signature", Sign(body, secret));
+        }
+
         return request;
     }
 

@@ -10,18 +10,25 @@ namespace Intelibill.Application.Common.Behaviours;
 /// </summary>
 public sealed class W3COutboundEnvelopeModifier : IEnvelopeRule
 {
+#pragma warning disable CA1062 // An explicit null guard on envelope would change exception behavior.
     public void Modify(Envelope envelope)
     {
         var activity = Activity.Current;
-        if (activity is null) return;
+        if (activity is null)
+        {
+            return;
+        }
 
         var flags = activity.ActivityTraceFlags.HasFlag(ActivityTraceFlags.Recorded) ? "01" : "00";
         var traceparent = $"00-{activity.TraceId}-{activity.SpanId}-{flags}";
         envelope.Headers["traceparent"] = traceparent;
 
         if (!string.IsNullOrEmpty(activity.TraceStateString))
+        {
             envelope.Headers["tracestate"] = activity.TraceStateString;
+        }
     }
+#pragma warning restore CA1062
 }
 
 /// <summary>
@@ -34,6 +41,7 @@ public sealed class W3CInboundEnvelopeMiddleware
 {
     private static readonly ActivitySource Source = new("InteliBill.Wolverine", "1.0.0");
 
+#pragma warning disable CA1062 // An explicit null guard on envelope would change exception behavior.
     /// <summary>
     /// Wolverine injects the <see cref="Envelope"/> automatically.
     /// Returning <see cref="Activity?"/> makes it available to <see cref="After"/>.
@@ -41,12 +49,16 @@ public sealed class W3CInboundEnvelopeMiddleware
     public static (HandlerContinuation, Activity?) Before(Envelope envelope)
     {
         if (!envelope.Headers.TryGetValue("traceparent", out var traceparent) || traceparent is null)
+        {
             return (HandlerContinuation.Continue, null);
+        }
 
         envelope.Headers.TryGetValue("tracestate", out var tracestate);
 
         if (!ActivityContext.TryParse(traceparent, tracestate, isRemote: true, out var parentContext))
+        {
             return (HandlerContinuation.Continue, null);
+        }
 
         var activity = Source.StartActivity(
             $"wolverine.consume {envelope.MessageType ?? "unknown"}",
@@ -55,6 +67,7 @@ public sealed class W3CInboundEnvelopeMiddleware
 
         return (HandlerContinuation.Continue, activity);
     }
+#pragma warning restore CA1062
 
     public static void After(Activity? activity) => activity?.Stop();
 }

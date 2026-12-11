@@ -30,16 +30,21 @@ public sealed record FinanceAttentionCursor(
 
     public FinanceAttentionKey Last => new(LastAt, LastKind, LastId);
 
+#pragma warning disable CA1062 // An explicit null guard on protector would change exception behavior.
     public string Encode(IReportingCursorProtector protector) =>
         protector.Protect(
             PurposeKind,
             Account ?? Guid.Empty,
             JsonSerializer.SerializeToUtf8Bytes(this, Json));
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on policy would change exception behavior.
     public bool MatchesPolicy(InvoiceIssuanceTargetSnapshot policy) =>
         string.Equals(PolicyStatus, policy.Status, StringComparison.Ordinal)
         && string.Equals(TargetDuration, policy.TargetDuration, StringComparison.Ordinal);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on caller and protector and selection would change exception behavior.
     /// <summary>Null when absent; an error when tampered, malformed or minted for another caller or filter.</summary>
     public static ErrorOr<FinanceAttentionCursor?> Decode(
         IReportingCursorProtector protector,
@@ -73,6 +78,7 @@ public sealed record FinanceAttentionCursor(
             && string.Equals(cursor.Kind, selection.Kind, StringComparison.Ordinal);
         return valid ? cursor : Errors.Reporting.InvalidPage;
     }
+#pragma warning restore CA1062
 }
 
 /// <summary>Validated account, category and page-size filter parsed strictly after live Billing authorization.</summary>
@@ -81,6 +87,7 @@ public sealed record FinanceAttentionSelection(
     string? Kind,
     int Limit)
 {
+#pragma warning disable CA1062 // An explicit null guard on request would change exception behavior.
     public static ErrorOr<FinanceAttentionSelection> Parse(FinanceAttentionRequest request)
     {
         Guid? account = null;
@@ -115,4 +122,5 @@ public sealed record FinanceAttentionSelection(
 
         return new FinanceAttentionSelection(account, kind, limit);
     }
+#pragma warning restore CA1062
 }

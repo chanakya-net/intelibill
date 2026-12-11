@@ -17,7 +17,9 @@ public sealed partial class SimulatorPurchaseTests
     [InlineData("Disabled")]
     public async Task LegacyBootstrapIsUnavailableOutsideLocalSimulatorMode(string? mode)
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start },
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start },
             settings: new Dictionary<string, string?> { ["Payments:Mode"] = mode });
         var (payer, _, _, quote) = await fixture.AcceptedQuoteAsync(1);
 
@@ -36,7 +38,9 @@ public sealed partial class SimulatorPurchaseTests
     [Fact]
     public async Task ProviderIdentifiersAndStatusesStayInsideAdapters()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start });
         var (payer, _, _, quote) = await fixture.AcceptedQuoteAsync(1);
         var started = await StartAsync(payer.Client, quote, HttpStatusCode.Created);
         var attempt = started.GetProperty("attemptId").GetGuid();
@@ -60,6 +64,7 @@ public sealed partial class SimulatorPurchaseTests
         Assert.Equal(1L, await fixture.CountAsync("payment_attempt_sessions", "provider_order_reference LIKE 'dev_order_%'"));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     /// <summary>
     /// A local historical attempt survives a change of Mode. Production refuses simulator recovery and exposes
     /// unpaid routing review without inventing verified funds or offering another attempt.
@@ -68,8 +73,11 @@ public sealed partial class SimulatorPurchaseTests
     [InlineData("Testing", "Disabled")]
     [InlineData("Production", "LocalSimulator")]
     public async Task PersistedSimulatorRecoveryFollowsItsPinAndLocalEnvironment(string environment, string mode)
+#pragma warning restore CA1506
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start });
         var (payer, _, _, quote) = await fixture.AcceptedQuoteAsync(1);
         var started = await StartAsync(payer.Client, quote, HttpStatusCode.Created);
         var attempt = started.GetProperty("attemptId").GetGuid();

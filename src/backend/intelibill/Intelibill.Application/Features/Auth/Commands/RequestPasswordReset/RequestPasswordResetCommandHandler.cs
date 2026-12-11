@@ -22,6 +22,7 @@ public sealed class RequestPasswordResetCommandHandler(
     IEmailOwnershipRepository ownership,
     IIdentityAuditRecorder? identityAudit = null)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<bool>> HandleAsync(
         RequestPasswordResetCommand command,
@@ -29,25 +30,38 @@ public sealed class RequestPasswordResetCommandHandler(
     {
         // Checked before any lookup, so the 503 says nothing about whether the account exists.
         if (!mail.Enabled)
+        {
             return Errors.Auth.EmailDeliveryUnavailable;
+        }
+
         var user = await userRepository.GetByEmailAsync(command.Email, cancellationToken);
 
         // Always return success to avoid revealing whether the email exists.
         if (user is null || !user.IsEmailVerified || !user.IsLoginEnabled || user.PasswordHash is null)
+        {
             return true;
+        }
 
         await using (var transaction = await ownership.BeginAsync(cancellationToken))
         {
             // The initial lookup is only a snapshot: recheck under the same locks as
             // email changes before minting authority for its destination/version.
-            if (!await ownership.LockCurrentCredentialAsync(user.Id, user.SecurityVersion, user.Email!, cancellationToken)) return true;
+            if (!await ownership.LockCurrentCredentialAsync(user.Id, user.SecurityVersion, user.Email!, cancellationToken))
+            {
+                return true;
+            }
             // Invalidate any existing tokens before issuing a new one; their queued mail is
             // dropped by the worker once it sees them used.
             await passwordResetTokenRepository.InvalidateAllForUserAsync(user.Id, cancellationToken);
 
             var (rawToken, tokenHash) = GenerateToken();
 
-            var resetToken = PasswordResetToken.Create(user.Id, tokenHash, expiryMinutes: 15, securityVersion: user.SecurityVersion, destination: user.Email!);
+            var resetToken = PasswordResetToken.Create(
+                user.Id,
+                tokenHash,
+                expiryMinutes: 15,
+                securityVersion: user.SecurityVersion,
+                destination: user.Email!);
             await passwordResetTokenRepository.AddAsync(resetToken, cancellationToken);
             mail.QueuePasswordReset(resetToken.Id, resetToken.Destination, rawToken, resetToken.ExpiresAt);
             identityAudit?.Stage(new StagedIdentityAuditEvent(
@@ -67,6 +81,7 @@ public sealed class RequestPasswordResetCommandHandler(
         // whether an account exists or whether a message was queued.
         return true;
     }
+#pragma warning restore CA1062
 
     private static (string RawToken, string TokenHash) GenerateToken()
     {

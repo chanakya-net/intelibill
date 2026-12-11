@@ -28,7 +28,10 @@ public sealed class FinancialOperationsController : AuthenticatedControllerBase
     public async Task<IActionResult> GetFinancialOperation(string operationType, string operationKey, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<FinancialOperationDto>>(
             new GetFinancialOperationQuery(UserId!.Value, ActiveShopId!.Value, operationType, operationKey, SessionClaims.TryRead(User)),

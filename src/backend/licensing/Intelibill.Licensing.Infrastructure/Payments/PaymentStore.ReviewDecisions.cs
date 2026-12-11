@@ -15,7 +15,7 @@ internal sealed partial class PaymentStore
 {
     public Task<ErrorOr<T>> InReviewScopeAsync<T>(AdminSessionCaller caller, Guid account, bool write,
         Func<DateTimeOffset, CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken ct) =>
-        InManualScopeAsync(caller, account, Guid.Empty, true, write, operation, ct);
+        InManualScopeAsync(caller, (account, Guid.Empty), true, write, operation, ct);
 
     public Task<UnmatchedPayment?> FindCaseAsync(Guid account, Guid id, CancellationToken ct) =>
         ReviewCases(account).SingleOrDefaultAsync(row => row.CaseId == id, ct);
@@ -24,7 +24,10 @@ internal sealed partial class PaymentStore
     {
         var row = await FindReviewDecisionRowAsync(account, key, byOperation, ct);
         if (row is null)
+        {
             return null;
+        }
+
         var command = JsonSerializer.Deserialize<ReviewPaymentCommand>(
             ReviewProtector(account, row.CaseId, row.OperationKey).Unprotect(row.ProtectedPayload))
             ?? throw new CryptographicException("Payment review evidence cannot be read.");
@@ -32,7 +35,11 @@ internal sealed partial class PaymentStore
             row.MfaVerifiedAt, command.Reason, command.Evidence, row.TermId);
     }
 
-    public async Task<bool> SameDecisionAsync(Guid account, PaymentReviewDecision decision, ReviewPaymentCommand command, CancellationToken ct)
+    public async Task<bool> SameDecisionAsync(
+        Guid account,
+        PaymentReviewDecision decision,
+        ReviewPaymentCommand command,
+        CancellationToken ct)
     {
         var row = await FindReviewDecisionRowAsync(account, decision.OperationKey, true, ct);
         return row is not null && CryptographicOperations.FixedTimeEquals(
@@ -41,15 +48,15 @@ internal sealed partial class PaymentStore
     }
 
     public async Task SaveDecisionAsync(
-        Guid account,
-        Guid order,
+        (Guid Account, Guid Order) target,
         AdminSessionCaller caller,
         PaymentReviewDecision decision,
         ReviewPaymentCommand command,
-        string? acceptedSourceHash,
-        string? recoveryPolicy,
+        (string? AcceptedSourceHash, string? RecoveryPolicy) recovery,
         CancellationToken ct)
     {
+        var (account, order) = target;
+        var (acceptedSourceHash, recoveryPolicy) = recovery;
         var protectedPayload = ReviewProtector(account, decision.CaseId, decision.OperationKey).Protect(Canonical(command));
         {
             var statementRow = new Intelibill.Licensing.Infrastructure.Data.Records.PaymentReviewDecisionRecord

@@ -22,9 +22,17 @@ public sealed class ApproveCoverageExceptionCommandHandler(
         return store.InAdminTransactionAsync<CoverageExceptionApprovalOutcome>(async token =>
         {
             var initial = await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token);
-            if (initial.Error is { } denied) return denied;
+            if (initial.Error is { } denied)
+            {
+                return denied;
+            }
+
             var reason = ValidateRequest(account, exceptionId, request);
-            if (reason is null) return Errors.Coverage.ExceptionInvalid;
+            if (reason is null)
+            {
+                return Errors.Coverage.ExceptionInvalid;
+            }
+
             var digest = PayloadDigest(account, exceptionId, request!, reason);
 
             await store.EnterAdminAsync(caller.AdminId, caller.SessionId, account, token);
@@ -35,23 +43,41 @@ public sealed class ApproveCoverageExceptionCommandHandler(
                 caller,
                 recentMfa: true,
                 token);
-            if (afterLock.Error is { } expired) return expired;
+            if (afterLock.Error is { } expired)
+            {
+                return expired;
+            }
 
             var now = BusinessNow();
             if (await store.FindApprovalByKeyAsync(account, request!.OperationKey, now, token) is { } prior)
+            {
                 return prior.AdminId == caller.AdminId && prior.ExceptionId == exceptionId && prior.PayloadDigest == digest
                     ? new CoverageExceptionApprovalOutcome(prior.View, Created: false)
                     : Errors.Coverage.ExceptionPayloadMismatch;
+            }
 
             var previewResult = await store.PreviewAdminAsync(account, exceptionId, now, token);
-            if (previewResult.IsError) return previewResult.Errors;
-            var preview = previewResult.Value;
-            if (!MatchesPreview(preview, request)) return Errors.Coverage.ExceptionChanged;
-            if (!preview.CanApprove) return Errors.Coverage.ExceptionConsentsRequired;
+            if (previewResult.IsError)
+            {
+                return previewResult.Errors;
+            }
 
-            var saved = await store.RecordApprovalAndQueuePrepareAsync(account, exceptionId, caller,
-                afterLock.MfaVerifiedAt!.Value, afterLock.AuthorizedAt!.Value, now, request, reason, digest, preview, token);
-            if (saved.IsError) return saved.Errors;
+            var preview = previewResult.Value;
+            if (PreviewRefusal(preview, request) is { } refusal)
+            {
+                return refusal;
+            }
+
+            var saved = await store.RecordApprovalAndQueuePrepareAsync(
+                (account, exceptionId),
+                (caller, afterLock.MfaVerifiedAt!.Value, afterLock.AuthorizedAt!.Value, now),
+                (request, reason, digest),
+                preview,
+                token);
+            if (saved.IsError)
+            {
+                return saved.Errors;
+            }
 
             var finalAuth = await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(
                 store,
@@ -59,9 +85,28 @@ public sealed class ApproveCoverageExceptionCommandHandler(
                 caller,
                 recentMfa: true,
                 token);
-            if (finalAuth.Error is { } lost) return lost;
+            if (finalAuth.Error is { } lost)
+            {
+                return lost;
+            }
+
             return new CoverageExceptionApprovalOutcome(saved.Value, Created: true);
         }, ct);
+    }
+
+    private static Error? PreviewRefusal(AdminCoverageExceptionPreviewV1 preview, ApproveCoverageReplacementRequestV1 request)
+    {
+        if (!MatchesPreview(preview, request))
+        {
+            return Errors.Coverage.ExceptionChanged;
+        }
+
+        if (!preview.CanApprove)
+        {
+            return Errors.Coverage.ExceptionConsentsRequired;
+        }
+
+        return null;
     }
 
     private static string? ValidateRequest(Guid account, Guid exceptionId, ApproveCoverageReplacementRequestV1? r)
@@ -72,7 +117,10 @@ public sealed class ApproveCoverageExceptionCommandHandler(
             !EntitlementSnapshotsV1.IsDigest(r.ExpectedSourceHash) ||
             !EntitlementSnapshotsV1.IsDigest(r.ExpectedTermsDigest) ||
             !CoverageReplacementExceptionsV1.IsDisposition(r.Disposition))
+        {
             return null;
+        }
+
         return CoverageReplacementExceptionsV1.NormalizeReason(r.Reason);
     }
 

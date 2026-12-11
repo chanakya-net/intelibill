@@ -106,13 +106,19 @@ public sealed partial class SynchronizationStatusTests
     [InlineData("Unknown")]
     public async Task MerchantRelayRejectsIncoherentConfirmation(string state)
     {
-        var transport = new IncoherentStatusTransport(state);
-        await using var hosts = await StartAsync(database, ShopTrialFixture.Start, inner => { transport.InnerHandler = inner; return transport; });
+        using var transport = new IncoherentStatusTransport(state);
+        await using var hosts = await StartAsync(database, ShopTrialFixture.Start, inner =>
+        {
+            transport.InnerHandler = inner;
+            return transport;
+        });
         var owner = await SignInAsync(hosts, ShopRole.Owner);
         transport.Path = SubscriptionStatusV1.ShopPath(owner.ShopId);
         using var response = await ShopStatusAsync(owner.Client, owner.ShopId);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        Assert.Equal("Billing.DelegationUnavailable", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+        Assert.Equal(
+            "Billing.DelegationUnavailable",
+            (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
     }
 
     [Fact]
@@ -122,22 +128,38 @@ public sealed partial class SynchronizationStatusTests
             "tests/contracts/licensing/subscription-status-v1.json")));
         var contract = document.RootElement;
         var sync = contract.GetProperty("synchronizationExample").Deserialize<EntitlementSynchronizationV1>()!;
-        Assert.Equal(SubscriptionStatusV1.SynchronizationStates, contract.GetProperty("synchronizationStates").EnumerateArray().Select(x => x.GetString()));
-        Assert.Equal(SubscriptionStatusV1.DeliveryStates, contract.GetProperty("deliveryStates").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(
+            SubscriptionStatusV1.SynchronizationStates,
+            contract.GetProperty("synchronizationStates").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(
+            SubscriptionStatusV1.DeliveryStates,
+            contract.GetProperty("deliveryStates").EnumerateArray().Select(x => x.GetString()));
         Assert.True(JsonElement.DeepEquals(contract.GetProperty("synchronizationExample"), JsonSerializer.SerializeToElement(sync)));
         var legacy = contract.GetProperty("example").Deserialize<ShopSubscriptionStatusV1>()!;
         Assert.Null(legacy.Synchronization);
 
-        var large = sync with { State = "NeedsReview", Delivery = "Acknowledged", SavedAccountRevision = long.MaxValue,
-            SavedShopRevision = long.MaxValue, AppliedAccountRevision = long.MaxValue - 10, AppliedShopRevision = long.MaxValue - 10,
-            SavedVerifiedAt = ShopTrialFixture.Start, LastSynchronizedAt = ShopTrialFixture.Start, Attention = "InvalidAcknowledgement" };
+        var large = sync with
+        {
+            State = "NeedsReview",
+            Delivery = "Acknowledged",
+            SavedAccountRevision = long.MaxValue,
+            SavedShopRevision = long.MaxValue,
+            AppliedAccountRevision = long.MaxValue - 10,
+            AppliedShopRevision = long.MaxValue - 10,
+            SavedVerifiedAt = ShopTrialFixture.Start,
+            LastSynchronizedAt = ShopTrialFixture.Start,
+            Attention = "InvalidAcknowledgement"
+        };
         var covered = new CoveredShopV1(Guid.NewGuid(), new string('\u0915', 250), large);
         var item = new AccountTermStatusV1(legacy.Term!, Enumerable.Repeat(covered, SubscriptionStatusV1.MaximumCoveredShops).ToArray(),
             SubscriptionStatusV1.MaximumCoveredShops);
         var page = new AccountSubscriptionStatusV1(1, Guid.NewGuid(), ShopTrialFixture.Start,
             Enumerable.Repeat(item, SubscriptionStatusV1.PageSize).ToArray(), null, true, "NeedsReview", "NotAvailable");
         Assert.InRange(JsonSerializer.SerializeToUtf8Bytes(page).Length, 1, SubscriptionStatusV1.AccountResponseLimit);
-        Assert.InRange(JsonSerializer.SerializeToUtf8Bytes(legacy with { Synchronization = large }).Length, 1, SubscriptionStatusV1.ShopResponseLimit);
+        Assert.InRange(
+            JsonSerializer.SerializeToUtf8Bytes(legacy with { Synchronization = large }).Length,
+            1,
+            SubscriptionStatusV1.ShopResponseLimit);
     }
 
     private sealed class IncoherentStatusTransport(string state) : DelegatingHandler
@@ -147,7 +169,11 @@ public sealed partial class SynchronizationStatusTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var response = await base.SendAsync(request, ct);
-            if (request.RequestUri?.AbsolutePath != Path || !response.IsSuccessStatusCode) return response;
+            if (request.RequestUri?.AbsolutePath != Path || !response.IsSuccessStatusCode)
+            {
+                return response;
+            }
+
             var status = (await response.Content.ReadFromJsonAsync<ShopSubscriptionStatusV1>(ct))!;
             response.Content.Dispose();
             response.Content = JsonContent.Create(status with

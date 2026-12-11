@@ -65,7 +65,9 @@ public sealed partial class SynchronizationStatusTests
         await SendAcknowledgementAsync(fixture, ack with { Outcome = "NeedsReview", Disposition = "ConflictingShopScope" });
         var review = await BothAsync(owner, manager, account, "NeedsReview", "Acknowledged");
         Assert.Equal("ConflictingShopScope", review.GetProperty("attention").GetString());
-        Assert.Equal(late.GetProperty("lastSynchronizedAt").GetDateTimeOffset(), review.GetProperty("lastSynchronizedAt").GetDateTimeOffset());
+        Assert.Equal(
+            late.GetProperty("lastSynchronizedAt").GetDateTimeOffset(),
+            review.GetProperty("lastSynchronizedAt").GetDateTimeOffset());
 
         var replacement = await ScanAtBoundaryAsync(fixture, underReview);
         await fixture.DrainAsync(source: true);
@@ -121,7 +123,8 @@ public sealed partial class SynchronizationStatusTests
             Assert.Equal(EntitlementSnapshotsV1.AcknowledgementPath, request.RequestUri!.AbsolutePath);
             throw new HttpRequestException("Local fixture dropped acknowledgement before receipt.");
         };
-        try { Assert.True(await fixture.DeliverAsync(source: false)); }
+        try
+        { Assert.True(await fixture.DeliverAsync(source: false)); }
         finally { fixture.Transport.BeforeSend = null; }
         Assert.Equal("Pending", await MerchantOutboxAsync(fixture, snapshot.EventId));
         Assert.Equal(0L, await fixture.SourceScalarAsync(

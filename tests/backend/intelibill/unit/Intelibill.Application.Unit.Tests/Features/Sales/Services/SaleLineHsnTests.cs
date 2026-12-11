@@ -64,7 +64,9 @@ public class SaleLineHsnTests
             false);
         var mismatchResult = SaleLineHsn.CheckClientAgrees([matching, mismatched]);
         Assert.Equal(Errors.Sale.HsnCodeMismatch.Code, mismatchResult.FirstError.Code);
+#pragma warning disable xUnit2032 // Keep the original assertion and its failure diagnostics.
         var affected = Assert.IsAssignableFrom<IReadOnlyList<AffectedSaleLine>>(
+#pragma warning restore xUnit2032
             mismatchResult.FirstError.Metadata?[ErrorLineMetadata.Key]);
         Assert.Equal([new AffectedSaleLine(2, "Laptop", "BC-1")], affected);
     }

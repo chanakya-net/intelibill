@@ -18,9 +18,11 @@ namespace Intelibill.Licensing.Integration.Tests;
 public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture database, ITestOutputHelper output)
     : IClassFixture<LicensingPostgreSqlFixture>
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [BillingAccountsBrowserFact]
     [Trait("Category", "Browser")]
     public async Task MerchantWeb_CreatesAndListsBillingAccounts()
+#pragma warning restore CA1506
     {
         await using var fixture = await BillingDelegationFixture.CreateAsync(database);
         await database.PrepareMerchantAsync(fixture.Slot!);
@@ -72,17 +74,31 @@ public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture datab
             observations.GetProperty("deliberatelyLostResponses").GetInt32();
         Assert.InRange(traffic.AccountRequests, minimum, observations.GetProperty("accountRequestsStarted").GetInt32());
         Assert.True(traffic.Observations > 0);
-        output.WriteLine($"Local fixture verification: {traffic.AccountRequests} delegated licensing requests; four accounts owned by A; 101 by C, including a creation beyond page one retained after reload.");
+        output.WriteLine(
+            $"Local fixture verification: {traffic.AccountRequests} delegated licensing requests; four accounts " +
+            $"owned by A; 101 by C, including a creation beyond page one retained after reload.");
         output.WriteLine($"Sanitized browser output directory {evidence}");
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task<JsonElement> RunPlaywrightAsync(string merchantWeb, Uri licensingOrigin, string emailA,
         string emailB, string emailC, Guid shopB, string evidence, CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         var adminRoot = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
-        var playwright = new ProcessStartInfo("bun") { WorkingDirectory = adminRoot, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.billing-accounts.config.ts" })
+        var playwright = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = adminRoot, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.billing-accounts.config.ts" })
+        {
             playwright.ArgumentList.Add(argument);
+        }
+
         playwright.Environment["NODE_PATH"] = Path.Combine(adminRoot, "node_modules");
         playwright.Environment["BILLING_ACCOUNTS_MERCHANT_WEB"] = merchantWeb;
         playwright.Environment["BILLING_ACCOUNTS_LICENSING_API"] = licensingOrigin.AbsoluteUri;
@@ -102,12 +118,17 @@ public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture datab
         var errors = await stderr;
         var browserArtifacts = Path.Combine(evidence, "browser");
         if (Directory.Exists(browserArtifacts))
+        {
             Directory.Delete(browserArtifacts, recursive: true);
+        }
 
         var file = Path.Combine(evidence, "observations.json");
         Assert.True(run.Process.ExitCode == 0 && File.Exists(file), errors);
         if (!OperatingSystem.IsWindows())
+        {
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
+        }
+
         var text = await File.ReadAllTextAsync(file, cancellationToken);
         Assert.DoesNotContain("Bearer", text, StringComparison.Ordinal);
         Assert.DoesNotContain(BillingDelegationTests.Password, text, StringComparison.Ordinal);
@@ -139,6 +160,8 @@ internal sealed class BillingAccountsBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("BILLING_ACCOUNTS_RUN_BROWSER") != "1")
+        {
             Skip = "Set BILLING_ACCOUNTS_RUN_BROWSER=1 after building the shipping merchant web application.";
+        }
     }
 }

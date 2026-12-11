@@ -134,8 +134,10 @@ public sealed partial class CoverageTransferConsentTests(LicensingPostgreSqlFixt
     internal static async Task<Scenario> StartAsync(LicensingPostgreSqlFixture db, RSA key, bool browser = false,
         bool sameOwner = false, IReadOnlyDictionary<string, string?>? licensingSettings = null, bool observeDelegation = false)
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var f = await CoverageExceptionTests.StartPermitFixtureAsync(db, key, January31, browser, licensingSettings,
             observeDelegation);
+#pragma warning restore CA2000
         var (p, term) = await CoverageExceptionTests.PrepareWithTradingNorthAsync(f);
         var payer = sameOwner ? p.Payer : await AccessStatusFixture.SignInAsync(f.Hosts, ShopRole.Owner);
         var account = await AccessStatusFixture.CreateAccountAsync(payer.Client, "Destination Company");
@@ -174,14 +176,20 @@ public sealed partial class CoverageTransferConsentTests(LicensingPostgreSqlFixt
         {
             var parts = new List<string> { await CoverageReplacementTests.OriginalHistoryDigestAsync(F, Source, Term) };
             if (DestinationTerm != Guid.Empty)
+            {
                 parts.Add(await CoverageReplacementTests.OriginalHistoryDigestAsync(F, Destination, DestinationTerm));
+            }
+
             foreach (var table in new[] { "subscription_coverage_terms", "payment_fulfilment_shops", "shop_affiliations",
                 "complimentary_grants", "paid_slot_handoffs", "refund_requests", "billing_document_versions",
                 "entitlement_snapshots", "entitlement_messages", "coverage_replacement_exceptions" })
+            {
                 parts.Add($"{table}={await F.ScalarAsync($"""
                     SELECT coalesce(encode(sha256(convert_to(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t))::text,'UTF8')),'hex'),'-')
                     FROM public.{table} t
                     """)}");
+            }
+
             parts.Add($"states={await F.Checkout.Delivery.MerchantScalarAsync("""
                 SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t))::text,''),'UTF8')),'hex')
                 FROM public.shop_license_states t
@@ -216,9 +224,11 @@ public sealed partial class CoverageTransferConsentTests(LicensingPostgreSqlFixt
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     /// <summary>One decision bound to the proposal revision, terms digest and authority revision the caller was shown.</summary>
     internal static Task<HttpResponseMessage> DecideAsync(HttpClient client, string consentPath, string decision,
         JsonElement shown, Guid? key = null, long? authorityRevision = null, string? termsDigest = null) =>
+#pragma warning restore IB1004
         client.PostAsJsonAsync($"{consentPath}/{decision}", new
         {
             operationKey = key ?? Guid.NewGuid(),

@@ -26,44 +26,86 @@ public sealed class SaleCancellationPolicy(
     IInvoiceBalanceReader balances,
     ICustomerLedgerEntryRepository ledger)
 {
+#pragma warning disable CA1062 // An explicit null guard on sale would change exception behavior.
     public async Task<SaleCancellationEvaluation> EvaluateAsync(Guid shopId, Sale sale, BusinessDay day, CancellationToken ct)
     {
         List<SaleCancellationReasonDto> reasons = [];
         void Block(string code, string message) => reasons.Add(new($"SaleCancellation.{code}", message));
-        if (sale.Status == SaleStatus.Cancelled) Block("AlreadyCancelled", "This sale has already been cancelled.");
+        if (sale.Status == SaleStatus.Cancelled)
+        {
+            Block("AlreadyCancelled", "This sale has already been cancelled.");
+        }
+
         if (sale.Source != SaleSource.Online)
+        {
             Block("OfflineOriginBlocked", "Offline-origin invoices cannot be cancelled here.");
+        }
+
         var d = sale.InvoiceDocument;
         var validShape = HasValidShape(d);
         var matched = validShape ? MatchLines(sale, d) : null;
         if (d is null || !validShape)
+        {
             Block(
                 "SnapshotMismatch",
                 "The stored receipt is missing frozen seller, buyer, line or amount facts. Review the original receipt.");
+        }
         else
         {
             if (d.DocumentType != InvoiceDocumentType.Receipt || d.Seller.TaxRegime != TaxRegime.Unregistered)
+            {
                 Block("TaxInvoiceBlocked", "Only a receipt issued by an unregistered seller can be cancelled here.");
+            }
+
             if (!Consistent(sale, d) || matched is null)
+            {
                 Block(
                     "SnapshotMismatch",
                     "The frozen receipt and sale facts do not reconcile or line attribution is ambiguous. Review the original receipt.");
+            }
         }
         if (sale.BusinessDate.Year != day.Date.Year || sale.BusinessDate.Month != day.Date.Month)
+        {
             Block("OtherMonthBlocked", "Use the return or financial adjustment workflow for a sale from another month.");
+        }
+
         var month = PostingPeriod.MonthOf(day.Date);
         if ((await periods.GetRangeAsync(shopId, month.Start, month.End, ct)).Any(x => x.State == PostingPeriodState.Closed))
+        {
             Block("ClosedMonthBlocked", "The posting month is closed.");
+        }
+
         if ((await returns.GetBySaleAsync(shopId, sale.Id, ct)).Count > 0)
+        {
             Block("ReturnHistoryBlocked", "A sale with any return history, including voided returns, cannot be cancelled.");
+        }
+
         var redemptionRows = await redemptions.FindAsync(x => x.ShopId == shopId && x.SaleId == sale.Id, ct);
         var credit = Math.Max(sale.CreditNoteAppliedAmount, redemptionRows.Sum(x => x.Amount));
         if (credit > 0)
+        {
             Block(
                 "CreditRestorationRequired",
                 $"Applied credit of {credit:0.00} requires review. No credit balance is restored by cancellation.");
+        }
+
+        await CheckSettlementAsync(shopId, sale, Block, ct);
+        var lines = await CheckStockLinksAsync(shopId, sale, matched, Block, ct);
+        return new(reasons, lines, credit);
+    }
+#pragma warning restore CA1062
+
+    private async Task CheckSettlementAsync(
+        Guid shopId,
+        Sale sale,
+        Action<string, string> block,
+        CancellationToken ct)
+    {
         if (await payments.HasActiveAllocationsAsync(shopId, PaymentAllocationTargetType.CustomerInvoice, sale.Id, ct))
-            Block("CollectionsRequireReview", "Active collections allocated to this invoice require review.");
+        {
+            block("CollectionsRequireReview", "Active collections allocated to this invoice require review.");
+        }
+
         if (sale.DueAmount > 0)
         {
             var safe = false;
@@ -77,14 +119,31 @@ public sealed class SaleCancellationPolicy(
                     && x.UnallocatedAmount > 0);
             }
             if (!safe)
-                Block(
+            {
+                block(
                     "CollectionsRequireReview",
-                    "Original due cannot be fully reduced: invoice outstanding, account balance or unallocated collections require review.");
+                    "Original due cannot be fully reduced: invoice outstanding, account balance or "
+                    + "unallocated collections require review.");
+            }
         }
         if (sale.PaidAmount > 0 && sale.PaymentMethod != PaymentMethod.Cash)
-            Block("ExternalRefundWorkflowRequired", "External refund is not recorded by this cancellation workflow.");
+        {
+            block("ExternalRefundWorkflowRequired", "External refund is not recorded by this cancellation workflow.");
+        }
+
         if (sale.TotalAmount < 0 || sale.PaidAmount < 0 || sale.DueAmount < 0 || sale.PaidAmount + sale.DueAmount != sale.TotalAmount)
-            Block("SettlementMismatch", "Original paid and due amounts must exactly settle the receipt total.");
+        {
+            block("SettlementMismatch", "Original paid and due amounts must exactly settle the receipt total.");
+        }
+    }
+
+    private async Task<List<SaleCancellationPreviewLineDto>> CheckStockLinksAsync(
+        Guid shopId,
+        Sale sale,
+        Dictionary<Guid, InvoiceDocumentLine>? matched,
+        Action<string, string> block,
+        CancellationToken ct)
+    {
         List<SaleCancellationPreviewLineDto> lines = [];
         for (var i = 0; i < sale.Items.Count; i++)
         {
@@ -98,8 +157,11 @@ public sealed class SaleCancellationPolicy(
                     line.Quantity,
                     frozen?.Description ?? line.LineName,
                     frozen?.Uom ?? string.Empty));
-            if (line.LineType != SaleLineType.Goods) { Block("ServiceBlocked", "Every line must be recoverable inventory goods.");
-            continue; }
+            if (line.LineType != SaleLineType.Goods)
+            {
+                block("ServiceBlocked", "Every line must be recoverable inventory goods.");
+                continue;
+            }
             var batch = line.InventoryBatchId is { } batchId ? await batches.GetByIdAsync(batchId, ct) : null;
             var aggregate = line.ItemId is { } itemId ? await inventory.GetByItemAsync(shopId, itemId, ct) : null;
             if (line.Quantity <= 0
@@ -109,11 +171,18 @@ public sealed class SaleCancellationPolicy(
                 || batch.IsVoided
                 || aggregate is null
                 || aggregate.ShopId != shopId)
-                Block("StockLinksInvalid", "Original goods must have an existing nonvoided batch and inventory aggregate in this shop.");
+            {
+                block("StockLinksInvalid", "Original goods must have an existing nonvoided batch and inventory aggregate in this shop.");
+            }
         }
-        if (lines.Count == 0) Block("StockLinksInvalid", "No original inventory goods were found.");
-        return new(reasons, lines, credit);
+        if (lines.Count == 0)
+        {
+            block("StockLinksInvalid", "No original inventory goods were found.");
+        }
+
+        return lines;
     }
+
     private static bool HasValidShape(IssuedInvoiceSnapshot? d) =>
         d is { Seller: not null, Buyer: not null, Totals.Components: not null, Lines: not null } &&
         d.Totals.Components.All(c => c is not null) &&
@@ -135,14 +204,22 @@ public sealed class SaleCancellationPolicy(
                 || d.Totals.Components.Any(x => x.Amount != 0 || x.RatePercent != 0)
                 || d.Totals.TaxableValue + d.Totals.ExemptValue != s.TotalAmount
                 || s.Items.Sum(x => x.TotalAmount) != s.TotalAmount
-                || d.Lines.Sum(x => x.LineTotal) != s.TotalAmount) return false;
+                || d.Lines.Sum(x => x.LineTotal) != s.TotalAmount)
+        {
+            return false;
+        }
+
         return true;
     }
     private static Dictionary<Guid, InvoiceDocumentLine>? MatchLines(Sale sale, IssuedInvoiceSnapshot? document)
     {
         if (document is null || document.Lines.Count != sale.Items.Count ||
             document.Lines.Select(x => x.LineNumber).Distinct().Count() != document.Lines.Count ||
-            document.Lines.Any(x => x.LineNumber < 1 || x.LineNumber > document.Lines.Count)) return null;
+            document.Lines.Any(x => x.LineNumber < 1 || x.LineNumber > document.Lines.Count))
+        {
+            return null;
+        }
+
         var remaining = document.Lines.ToList();
         Dictionary<Guid, InvoiceDocumentLine> result = [];
         foreach (var line in sale.Items)
@@ -161,7 +238,10 @@ public sealed class SaleCancellationPolicy(
                 && f.TaxComponents.All(c => c.Amount == 0 && c.RatePercent == 0)
                 && !string.IsNullOrWhiteSpace(f.Uom)).ToList();
             if (matches.Count == 0 || matches.Select(f => (f.Description, f.Uom, f.IsExempt)).Distinct().Count() != 1)
+            {
                 return null;
+            }
+
             var frozen = matches[0];
             result.Add(line.Id, frozen);
             remaining.Remove(frozen);

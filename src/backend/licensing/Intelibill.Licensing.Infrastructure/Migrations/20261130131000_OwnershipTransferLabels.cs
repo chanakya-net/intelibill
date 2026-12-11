@@ -8,6 +8,7 @@ namespace Intelibill.Licensing.Infrastructure.Migrations;
 [Migration("20261130131000_OwnershipTransferLabels")]
 public sealed class OwnershipTransferLabels : Migration
 {
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         CREATE TABLE public.billing_ownership_proposal_labels (
             transfer_id uuid PRIMARY KEY REFERENCES public.billing_ownership_proposals(id),
@@ -35,7 +36,10 @@ public sealed class OwnershipTransferLabels : Migration
             ON public.billing_ownership_proposal_labels FOR EACH STATEMENT
             EXECUTE FUNCTION public.refuse_billing_account_evidence_loss();
         """);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Down(MigrationBuilder migrationBuilder) =>
         migrationBuilder.Sql("DROP TABLE public.billing_ownership_proposal_labels;");
+#pragma warning restore CA1062
 }

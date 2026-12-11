@@ -25,7 +25,10 @@ public sealed partial class ProviderSwitchTests(LicensingPostgreSqlFixture datab
     [Fact]
     public async Task RetainedProfilesResolveExactPinsAndIsolateSimulatorState()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new() { Now = SimulatorPurchaseFixture.WholeSecondStart }, Settings());
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new() { Now = SimulatorPurchaseFixture.WholeSecondStart },
+            Settings());
         using var scope = fixture.Hosts.Licensing.Services.CreateScope();
         var resolver = scope.ServiceProvider.GetRequiredService<IPaymentGatewayResolver>();
         var first = resolver.ForPin(A);

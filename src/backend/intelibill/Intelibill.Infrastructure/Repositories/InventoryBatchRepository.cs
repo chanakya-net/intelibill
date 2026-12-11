@@ -8,7 +8,10 @@ namespace Intelibill.Infrastructure.Repositories;
 internal sealed class InventoryBatchRepository(ApplicationDbContext context)
     : RepositoryBase<InventoryBatch>(context), IInventoryBatchRepository
 {
-    public async Task<IReadOnlyList<InventoryBatch>> GetForCostUpdateAsync(Guid shopId, IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+    public async Task<IReadOnlyList<InventoryBatch>> GetForCostUpdateAsync(
+        Guid shopId,
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct) =>
         await DbSet.Where(batch => batch.ShopId == shopId && ids.Contains(batch.Id)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<ExpiringBatchAlertReadModel>> GetExpiringBatchAlertsAsync(
@@ -57,14 +60,21 @@ internal sealed class InventoryBatchRepository(ApplicationDbContext context)
             .ThenBy(b => b.BatchNumber)
             .AsAsyncEnumerable();
 
-    public async Task<IReadOnlyList<InventoryBatch>> GetByItemAsync(Guid shopId, Guid itemId, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<InventoryBatch>> GetByItemAsync(
+        Guid shopId,
+        Guid itemId,
+        CancellationToken cancellationToken = default) =>
         await DbSet
             .Where(b => b.ShopId == shopId && b.ItemId == itemId)
             .OrderBy(b => b.ExpiryDate)
             .ThenBy(b => b.BatchNumber)
             .ToListAsync(cancellationToken);
 
-    public async Task<InventoryBatch?> GetByBatchNumberAsync(Guid shopId, Guid itemId, string batchNumber, CancellationToken cancellationToken = default)
+    public async Task<InventoryBatch?> GetByBatchNumberAsync(
+        Guid shopId,
+        Guid itemId,
+        string batchNumber,
+        CancellationToken cancellationToken = default)
     {
         var normalizedBatchNumber = batchNumber.Trim();
         // A voided batch may share its number with the active one; callers checking uniqueness
@@ -88,13 +98,25 @@ internal sealed class InventoryBatchRepository(ApplicationDbContext context)
     {
         var query = DbSet.AsNoTracking().Where(batch => batch.ShopId == filter.ShopId);
         if (filter.BatchId is { } batchId)
+        {
             query = query.Where(batch => batch.Id == batchId);
+        }
+
         if (filter.IsVoided is { } isVoided)
+        {
             query = query.Where(batch => batch.IsVoided == isVoided);
+        }
+
         if (filter.From is { } from)
+        {
             query = query.Where(batch => batch.CreatedAt >= from);
+        }
+
         if (filter.To is { } to)
+        {
             query = query.Where(batch => batch.CreatedAt < to);
+        }
+
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var pattern = "%" + EscapeLikePattern(filter.Search.Trim()) + "%";
@@ -106,7 +128,9 @@ internal sealed class InventoryBatchRepository(ApplicationDbContext context)
 
         var totalCount = await query.CountAsync(cancellationToken);
         if (totalCount == 0)
+        {
             return new([], 0, 1);
+        }
 
         // A refresh can remove the last row from a filtered page.
         var lastPage = (totalCount - 1) / filter.PageSize + 1;
@@ -210,7 +234,14 @@ internal sealed class InventoryBatchRepository(ApplicationDbContext context)
     public async Task<QuarantineStockValuation> GetQuarantineStockValuationAsync(Guid shopId, CancellationToken cancellationToken = default)
     {
         var value = await DbSet.AsNoTracking().Where(x => x.ShopId == shopId && !x.IsVoided).GroupBy(x => 1)
-            .Select(x => new { Quantity = x.Sum(b => b.QuarantinedQuantity), Value = x.Sum(b => b.QuarantinedQuantity * b.CostPrice) }).SingleOrDefaultAsync(cancellationToken);
+            .Select(
+                x => new
+                {
+                    Quantity = x.Sum(
+                    b => b.QuarantinedQuantity),
+                    Value = x.Sum(
+                        b => b.QuarantinedQuantity * b.CostPrice)
+                }).SingleOrDefaultAsync(cancellationToken);
         return new(value?.Quantity ?? 0m, value?.Value ?? 0m);
     }
     public async Task<decimal> GetStockValueAtCostByShopAsync(

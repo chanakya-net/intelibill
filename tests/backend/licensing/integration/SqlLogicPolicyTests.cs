@@ -70,7 +70,10 @@ public sealed class SqlLogicPolicyTests(LicensingPostgreSqlFixture database) : I
             await using var reader = await command.ExecuteReaderAsync();
             var names = new HashSet<string>(StringComparer.Ordinal);
             while (await reader.ReadAsync())
+            {
                 names.Add(reader.GetString(0));
+            }
+
             return names;
         }
         finally

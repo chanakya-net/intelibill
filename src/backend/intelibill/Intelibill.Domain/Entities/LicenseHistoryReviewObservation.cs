@@ -30,6 +30,8 @@ public sealed class LicenseHistoryReviewObservation
 
     private LicenseHistoryReviewObservation() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on reasonCode and subreason would change exception behavior.
     public static LicenseHistoryReviewObservation Create(
         Guid shopId,
         Guid caseId,
@@ -85,7 +87,10 @@ public sealed class LicenseHistoryReviewObservation
             Fingerprint = fingerprint,
         };
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static string ComputeFingerprint(
         Guid? offlineSubmissionId,
         string reasonCode,
@@ -97,6 +102,7 @@ public sealed class LicenseHistoryReviewObservation
         long? observedShopRevision,
         DateTimeOffset? sourceCompletionCutoff,
         Guid? competingSubmissionId)
+#pragma warning restore IB1004
     {
         var canonical = string.Join('|',
             offlineSubmissionId?.ToString("D") ?? string.Empty,

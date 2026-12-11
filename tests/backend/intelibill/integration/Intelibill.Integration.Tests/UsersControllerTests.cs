@@ -114,7 +114,11 @@ public sealed class UsersControllerTests(PostgreSqlTestFixture fixture) : IAsync
 
         var response = await client.PutAsJsonAsync("/api/users/me", new
         {
-            email = UniqueEmail(), phoneNumber = (string?)null, firstName = "Test", lastName = "User", language = "en-IN"
+            email = UniqueEmail(),
+            phoneNumber = (string?)null,
+            firstName = "Test",
+            lastName = "User",
+            language = "en-IN"
         });
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -183,7 +187,8 @@ public sealed class UsersControllerTests(PostgreSqlTestFixture fixture) : IAsync
 
         var response = await client.PostAsJsonAsync("/api/users/me/change-password", new
         {
-            currentPassword = "Pass123!Aa", newPassword = "NewPass456!"
+            currentPassword = "Pass123!Aa",
+            newPassword = "NewPass456!"
         });
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -196,7 +201,10 @@ public sealed class UsersControllerTests(PostgreSqlTestFixture fixture) : IAsync
         var email = UniqueEmail();
         var registerResponse = await client.EnrollAsync(new
         {
-            email, password = "Pass123!Aa", firstName = "Test", lastName = "User",
+            email,
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "User",
             phoneNumber = $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}"
         });
         var body = await registerResponse.Content.ReadFromJsonAsync<JsonElement>();
@@ -223,7 +231,10 @@ public sealed class UsersControllerTests(PostgreSqlTestFixture fixture) : IAsync
         var email = UniqueEmail();
         var registerResponse = await client.EnrollAsync(new
         {
-            email, password = "Pass123!Aa", firstName = "Test", lastName = "User",
+            email,
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "User",
             phoneNumber = $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}"
         });
         var body = await registerResponse.Content.ReadFromJsonAsync<JsonElement>();

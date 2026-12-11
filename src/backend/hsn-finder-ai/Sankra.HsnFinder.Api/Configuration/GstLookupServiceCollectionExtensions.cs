@@ -6,6 +6,7 @@ namespace HsnFinder.Api.Configuration;
 
 public static class GstLookupServiceCollectionExtensions
 {
+#pragma warning disable CA1062 // An explicit null guard on configuration would change exception behavior.
     public static IServiceCollection AddGstLookup(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<GstLookupSettings>()
@@ -32,4 +33,5 @@ public static class GstLookupServiceCollectionExtensions
 
         return services;
     }
+#pragma warning restore CA1062
 }

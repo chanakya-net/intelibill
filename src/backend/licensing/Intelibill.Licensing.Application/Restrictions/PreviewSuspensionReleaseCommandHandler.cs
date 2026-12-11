@@ -15,12 +15,24 @@ public sealed class PreviewSuspensionReleaseCommandHandler(ISuspensionStore stor
         {
             var authority = await SuspensionAuthority.LockProviderAndAuthorizeAsync(scope, clocks.Session, caller, write: true,
                 recentMfa: false, token);
-            if (authority.IsError) return authority.Errors;
+            if (authority.IsError)
+            {
+                return authority.Errors;
+            }
+
             await scope.UseAccountAsync(account, token);
             await store.LockAccountAsync(account, token);
             var saved = await store.ReadAsync(account, id, token);
-            if (saved is null) return Errors.Suspension.NotFound;
-            if (await store.ReadReleaseAsync(account, id, token) is not null) return Errors.Suspension.VersionConflict;
+            if (saved is null)
+            {
+                return Errors.Suspension.NotFound;
+            }
+
+            if (await store.ReadReleaseAsync(account, id, token) is not null)
+            {
+                return Errors.Suspension.VersionConflict;
+            }
+
             return await SuspensionReleaseImpacts.ReadAsync(store, terms, scope, clocks.Status, saved, token);
         }, ct);
     }

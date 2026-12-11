@@ -95,7 +95,9 @@ public sealed partial class SupplierCreationGateLicensingTests
         await EnforceAsync(shop);
 
         if (stale)
+        {
             _clock.Now = verified.AddHours(48);
+        }
 
         await AssertProblemAsync(await CreateSupplierAsync(client, "Refused"), status, code);
         await AssertSupplierCountAsync(shop, 0);
@@ -113,9 +115,14 @@ public sealed partial class SupplierCreationGateLicensingTests
         using var client = CreateClient(host);
         var shop = await CreateShopAsync(client);
         if (state is not null)
+        {
             await ApplyAsync(await BindAsync(shop), _clock.Now.AddDays(1), state: state, basis: basis!);
+        }
+
         if (enrolled)
+        {
             await EnforceAsync(shop);
+        }
 
         using var created = await CreateSupplierAsync(client, "Allowed", isActive: false);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
@@ -173,7 +180,14 @@ public sealed partial class SupplierCreationGateLicensingTests
 
     private static object SupplierInput(string name, bool isActive) => new
     {
-        name, isActive, isPreferred = true, contactPersonName = "Sales", contactPersonPhone = "+919111111111",
-        address = "42 MG Road", city = "Bengaluru", stateCode = "29", pin = "560001",
+        name,
+        isActive,
+        isPreferred = true,
+        contactPersonName = "Sales",
+        contactPersonPhone = "+919111111111",
+        address = "42 MG Road",
+        city = "Bengaluru",
+        stateCode = "29",
+        pin = "560001",
     };
 }

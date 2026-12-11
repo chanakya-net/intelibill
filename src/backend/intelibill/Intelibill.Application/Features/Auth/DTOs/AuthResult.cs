@@ -13,7 +13,8 @@ public sealed record AuthResult(
 {
     /// <summary>Leaves both bearer credentials out, so logging a result cannot leak them.</summary>
     public override string ToString() =>
-        $"{nameof(AuthResult)} {{ UserId = {User.Id}, SessionId = {SessionId}, ActiveShopId = {ActiveShopId}, AccessTokenExpiresAt = {AccessTokenExpiresAt:O}, RefreshTokenExpiresAt = {RefreshTokenExpiresAt:O} }}";
+        $"{nameof(AuthResult)} {{ UserId = {User.Id}, SessionId = {SessionId}, ActiveShopId = {ActiveShopId}, "
+        + $"AccessTokenExpiresAt = {AccessTokenExpiresAt:O}, RefreshTokenExpiresAt = {RefreshTokenExpiresAt:O} }}";
 }
 
 public sealed record UserDto(

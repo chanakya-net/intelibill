@@ -16,7 +16,14 @@ public sealed partial class CoverageExceptionTests
         // Order 1: Exception requested & approved assuming no active permit (observedPermitDeadline = null),
         // while a real offline permit is issued on Merchant whose device observation has NOT been delivered to Licensing.
         var cutover = EarlyStart.AddHours(4);
-        var withheldId = await CreateConsentedExceptionAsync(f, p, term, EarlyStart, cutover, "CourtesyBridge", observedPermitDeadline: null);
+        var withheldId = await CreateConsentedExceptionAsync(
+            f,
+            p,
+            term,
+            EarlyStart,
+            cutover,
+            "CourtesyBridge",
+            observedPermitDeadline: null);
         var hiddenPermit = await IssueRealPermitAsync(f, p.Shops[2], EarlyStart, deliverObservation: false);
 
         var (manager, _) = await f.Checkout.Trial.Catalogue.ManagerAsync("race.manager@example.test");
@@ -70,6 +77,16 @@ public sealed partial class CoverageExceptionTests
         Assert.Equal(0L, await f.Checkout.Delivery.MerchantScalarAsync(
             $"SELECT count(*) FROM public.merchant_coverage_exception_cutoffs WHERE account_id='{p.Account}'"));
 
+        await VerifyConsumedPermitAsync(f, p, term, manager, secondPermit);
+    }
+
+    private static async Task VerifyConsumedPermitAsync(
+        SubscriptionRenewalFixture f,
+        SubscriptionRenewalFixture.Package p,
+        Guid term,
+        SessionRefreshCookieBrowser manager,
+        DevicePermitObservationTests.Permit secondPermit)
+    {
         // Order 3: Consume wins -> durable cutoff committed on Merchant -> late permit issuance capped at <= cutoff.
         await DrainAtAsync(f, EarlyStart.AddMinutes(10), licensing: false);
         var finalCutover = secondPermit.ValidUntil;

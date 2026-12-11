@@ -155,7 +155,9 @@ internal sealed class ItemRepository(ApplicationDbContext context)
             TotalStockValueAtSalesPrice: rows.Sum(r => r.StockValueAtSalesPrice));
 
         if (minimumHsnDigits is not { } minDigits)
+        {
             return (summary, GstGapCounts.Zero);
+        }
 
         var gstGaps = new GstGapCounts(
             MissingHsn: rows.Count(r => r.IsActive && r.SupplyClass != GstSupplyClass.NonGst && HsnCode.Normalize(r.HsnCode) is null),
@@ -205,7 +207,9 @@ internal sealed class ItemRepository(ApplicationDbContext context)
     private static IQueryable<Item> ApplySearchFilter(IQueryable<Item> query, string? search)
     {
         if (string.IsNullOrWhiteSpace(search))
+        {
             return query;
+        }
 
         var pattern = $"%{search.Trim()}%";
 
@@ -223,10 +227,14 @@ internal sealed class ItemRepository(ApplicationDbContext context)
         int? minimumHsnDigits)
     {
         if (gstGap is null)
+        {
             return query;
+        }
 
         if (minimumHsnDigits is not { } minDigits)
+        {
             return query.Where(_ => false);
+        }
 
         return gstGap.Value switch
         {
@@ -258,7 +266,9 @@ internal sealed class ItemRepository(ApplicationDbContext context)
     private IQueryable<Item> ApplyStatusFilter(IQueryable<Item> query, string? status)
     {
         if (string.IsNullOrWhiteSpace(status) || status == "all")
+        {
             return query;
+        }
 
         return status switch
         {
@@ -301,13 +311,19 @@ internal sealed class ItemRepository(ApplicationDbContext context)
     private static string DeriveStockStatus(bool isActive, decimal currentStock, decimal reorderLevel)
     {
         if (!isActive)
+        {
             return "inactive";
+        }
 
         if (currentStock <= 0m)
+        {
             return "critical";
+        }
 
         if (currentStock <= reorderLevel)
+        {
             return "runningLow";
+        }
 
         return "inStock";
     }

@@ -24,9 +24,16 @@ public sealed class SessionsController(IMessageBus bus, IAuthSessionService sess
     public async Task<IActionResult> GetMySessions(CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var session = CheckSession();
-        if (session is not null) return session;
+        if (session is not null)
+        {
+            return session;
+        }
 
         var result = await sessions.ListAsync(UserId!.Value, SessionId!.Value, cancellationToken);
 
@@ -42,7 +49,10 @@ public sealed class SessionsController(IMessageBus bus, IAuthSessionService sess
     public async Task<IActionResult> RevokeSession(Guid sessionId, CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await sessions.RevokeAsync(UserId!.Value, sessionId, cancellationToken);
 
@@ -58,7 +68,10 @@ public sealed class SessionsController(IMessageBus bus, IAuthSessionService sess
     public async Task<IActionResult> RevokeAllSessions(CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await sessions.RevokeAllAsync(UserId!.Value, cancellationToken);
 

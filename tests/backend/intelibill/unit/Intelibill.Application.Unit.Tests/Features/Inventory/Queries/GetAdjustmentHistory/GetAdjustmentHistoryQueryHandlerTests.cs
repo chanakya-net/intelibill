@@ -85,16 +85,7 @@ public sealed class GetAdjustmentHistoryQueryHandlerTests
         Assert.Equal(adjustmentId, dto.AdjustmentId);
         Assert.Equal("ADJ-20260501-0001", dto.AdjustmentNumber);
         Assert.Equal(itemId, dto.ItemId);
-        Assert.Equal("Toor Dal", dto.ItemName);
-        Assert.Equal("TOOR-001", dto.Barcode);
-        Assert.Equal(batchId, dto.BatchId);
-        Assert.Equal("B-001", dto.BatchNumber);
-        Assert.Equal("Decrease", dto.Direction);
-        Assert.Equal("Damaged", dto.Reason);
-        Assert.Equal(3m, dto.Quantity);
-        Assert.Equal(80m, dto.UnitCost);
-        Assert.Equal(240m, dto.CostImpact);
-        Assert.Equal("Damaged in storage", dto.Notes);
+        AssertAdjustmentItem(batchId, dto);
         Assert.Equal(performedAt, dto.PerformedAt);
         Assert.Equal(createdAt, dto.CreatedAt);
         Assert.Equal(userId, dto.PerformedByUserId);
@@ -105,6 +96,22 @@ public sealed class GetAdjustmentHistoryQueryHandlerTests
         Assert.Equal("owner@test.com", dto.VoidedByDisplayName);
         Assert.Equal("Wrong count", dto.VoidReason);
         Assert.Equal(reversalTransactionId, dto.ReversalStockTransactionId);
+    }
+
+    private static void AssertAdjustmentItem(
+        Guid batchId,
+        Application.Features.Inventory.DTOs.InventoryAdjustmentHistoryDto dto)
+    {
+        Assert.Equal("Toor Dal", dto.ItemName);
+        Assert.Equal("TOOR-001", dto.Barcode);
+        Assert.Equal(batchId, dto.BatchId);
+        Assert.Equal("B-001", dto.BatchNumber);
+        Assert.Equal("Decrease", dto.Direction);
+        Assert.Equal("Damaged", dto.Reason);
+        Assert.Equal(3m, dto.Quantity);
+        Assert.Equal(80m, dto.UnitCost);
+        Assert.Equal(240m, dto.CostImpact);
+        Assert.Equal("Damaged in storage", dto.Notes);
     }
 
     [Fact]

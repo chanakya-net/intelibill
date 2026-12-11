@@ -9,9 +9,15 @@ public sealed record TillSettlementEvidence(TillSettlementDisposition Dispositio
     public ErrorOr<Success> Validate()
     {
         if (!Enum.IsDefined(Disposition) || string.IsNullOrWhiteSpace(Reason) || Reason.Trim().Length > 500)
+        {
             return Errors.Till.SettlementEvidenceInvalid;
+        }
+
         if (Disposition == TillSettlementDisposition.NoPhysicalMovement)
+        {
             return Tender is null ? Result.Success : Errors.Till.SettlementEvidenceInvalid;
+        }
+
         return Tender is null ? Errors.Till.TenderRequired : Tender.Validate();
     }
 }

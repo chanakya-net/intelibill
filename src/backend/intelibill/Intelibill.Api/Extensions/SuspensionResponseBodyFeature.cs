@@ -18,7 +18,6 @@ internal sealed class SuspensionResponseBodyFeature(
     private const int ChunkSize = 64 * 1024;
     private readonly KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues>[] _initialHeaders =
         http.Response.Headers.ToArray();
-    private Stream? _stream;
     private PipeWriter? _writer;
     private ArrayBufferWriter<byte>? _json;
     private bool _dataFreeResult;
@@ -32,7 +31,7 @@ internal sealed class SuspensionResponseBodyFeature(
 
     public void ConfirmMemberRemoval() => _action = LicenceAction.MemberRemoval;
 
-    public Stream Stream => _stream ??= new GuardedStream(this);
+    public Stream Stream => field ??= new GuardedStream(this);
     public PipeWriter Writer => _writer ??= PipeWriter.Create(Stream, new StreamPipeWriterOptions(leaveOpen: true));
     public void DisableBuffering() => inner.DisableBuffering();
 
@@ -69,7 +68,10 @@ internal sealed class SuspensionResponseBodyFeature(
         {
             var read = await file.ReadAsync(buffer.AsMemory(0, (int)Math.Min(remaining, buffer.Length)), cancellationToken);
             if (read == 0)
+            {
                 throw new EndOfStreamException();
+            }
+
             await WriteAsync(buffer.AsMemory(0, read), cancellationToken);
             remaining -= read;
         }
@@ -95,7 +97,9 @@ internal sealed class SuspensionResponseBodyFeature(
             _json.Write(chunk.Span);
             buffer = buffer[chunk.Length..];
             if (_json.WrittenCount == ChunkSize)
+            {
                 await FlushJsonAsync(ct);
+            }
         }
     }
 
@@ -105,7 +109,10 @@ internal sealed class SuspensionResponseBodyFeature(
     private async Task FlushJsonAsync(CancellationToken ct)
     {
         if (_json is not { WrittenCount: > 0 })
+        {
             return;
+        }
+
         await WriteChunksAsync(_json.WrittenMemory, ct);
         _json.Clear();
     }
@@ -123,7 +130,9 @@ internal sealed class SuspensionResponseBodyFeature(
     private async Task HandoffAsync(Func<CancellationToken, Task> send, CancellationToken ct)
     {
         if (Stopped)
+        {
             throw new SuspensionResponseStoppedException();
+        }
 
         if (_dataFreeResult)
         {
@@ -151,7 +160,9 @@ internal sealed class SuspensionResponseBodyFeature(
         }
 
         if (refusal is { } denied)
+        {
             await RefuseAsync(denied, lifetime.Token);
+        }
     }
 
     private async Task RefuseAsync(Error denied, CancellationToken ct)
@@ -166,7 +177,9 @@ internal sealed class SuspensionResponseBodyFeature(
         var response = http.Response;
         response.Headers.Clear();
         foreach (var (name, value) in _initialHeaders)
+        {
             response.Headers[name] = value;
+        }
 
         response.Headers.CacheControl = "no-store";
         var (status, code, title) = DeliveryProblem(denied);

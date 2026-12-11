@@ -134,7 +134,8 @@ public sealed class ShopSwitchingUnderRlsTests(PostgreSqlTestFixture fixture) : 
         Assert.NotNull(afterSwitch.LastUsedAt);
         Assert.True(
             afterSwitch.LastUsedAt > beforeSwitch.LastUsedAt,
-            $"Switching must persist last_used_at on the target shop's membership (was {beforeSwitch.LastUsedAt:O}, now {afterSwitch.LastUsedAt:O}).");
+            $"Switching must persist last_used_at on the target shop's membership (was {beforeSwitch.LastUsedAt:O}," +
+            $" now {afterSwitch.LastUsedAt:O}).");
 
         // The reissued token works, and it is scoped to the shop that was switched into.
         var afterRequest = await GetAsync(client, reissued, $"/api/shops/{first}");

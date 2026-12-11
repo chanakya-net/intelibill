@@ -22,7 +22,10 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
         new(ProviderId, "local-simulator", "Development", "development-simulator/1");
 
     public PaymentProviderPin Pin => configuredPin ?? LocalPin;
-    public PaymentGatewayCapabilities Capabilities => new(FullPaymentOnly: true, Refunds: true, Webhooks: WebhookSignature.Secret(webhook.WebhookSecret));
+    public PaymentGatewayCapabilities Capabilities => new(
+        FullPaymentOnly: true,
+        Refunds: true,
+        Webhooks: WebhookSignature.Secret(webhook.WebhookSecret));
 
     public async Task<GatewayResult<CheckoutSession>> CreateCheckoutAsync(CheckoutRequest request, CancellationToken ct)
     {
@@ -60,7 +63,10 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
             .ToListAsync(token),
                 ct);
         if (rows is not [{ OrderId: { } order } row])
+        {
             return new(GatewayOutcome.NotFound, null);
+        }
+
         var session = new CheckoutSession(
                 row.ProviderOrderReference,
                 CheckoutPaymentsV1.SimulatorFlow,
@@ -77,14 +83,23 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
         {
             var reference = request.ProviderOrderReference;
             if (await LockSessionAsync(reference, token) is not { } session)
+            {
                 return new GatewayResult<PaymentObservation>(GatewayOutcome.NotFound, null);
+            }
+
             var control = await ReadControlAsync(reference, token);
             await MaterializeCaptureAsync(session, control, token);
             var captured = await Payments().SingleOrDefaultAsync(p => p.ProviderOrderReference == reference, token);
             if (captured is not null)
+            {
                 return GatewayResult.Success(captured.ToObservation(Pin));
+            }
+
             if (control?.Outcome == "Timeout")
+            {
                 return GatewayResult.Unavailable<PaymentObservation>();
+            }
+
             var failed = control?.Outcome == "Failed";
             return GatewayResult.Success(new PaymentObservation(Pin, reference, null,
                 failed ? ObservedPaymentState.Failed : ObservedPaymentState.Pending, session.AmountPaise, session.Currency, null,
@@ -114,15 +129,26 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
         InGatewayAsync(async token =>
         {
             if (await LockSessionAsync(providerOrderReference, token) is not { } session)
+            {
                 return false;
+            }
+
             var control = await ReadControlAsync(providerOrderReference, token);
             await MaterializeCaptureAsync(session, control, token);
             if (control?.Outcome == "Failed" || await Payments().AnyAsync(p => p.ProviderOrderReference == providerOrderReference, token))
+            {
                 return false;
+            }
+
             if (outcome == "Captured")
+            {
                 await CaptureAsync(session, Now(), token);
+            }
             else if (outcome != control?.Outcome)
+            {
                 await SetControlAsync(providerOrderReference, outcome, token);
+            }
+
             return true;
         }, ct);
 
@@ -170,19 +196,19 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
         control?.CaptureAt is { } due && Now() >= due ? CaptureAsync(session, due.ToUniversalTime(), ct) : Task.CompletedTask;
 
     /// <summary>Records one full capture at the session amount. A repeat keeps the first capture.</summary>
-     // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
+    // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
     private Task<int> CaptureAsync(
         SessionRow session,
         DateTimeOffset capturedAt,
         CancellationToken ct) =>
         db.Database.ExecuteSqlAsync(
             $"""
-                            INSERT INTO public.development_gateway_payments (provider_payment_reference, provider_order_reference,
-                                amount_paise, currency, state, captured_at)
-                            VALUES ({"dev_pay_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12))}, {session.ProviderOrderReference},
-                                {session.AmountPaise}, {session.Currency}, 'Captured', {capturedAt})
-                            ON CONFLICT (provider_order_reference) DO NOTHING
-                            """,
+            INSERT INTO public.development_gateway_payments (provider_payment_reference, provider_order_reference,
+                amount_paise, currency, state, captured_at)
+            VALUES ({"dev_pay_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12))}, {session.ProviderOrderReference},
+                {session.AmountPaise}, {session.Currency}, 'Captured', {capturedAt})
+            ON CONFLICT (provider_order_reference) DO NOTHING
+            """,
             ct);
 
     // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.

@@ -157,6 +157,7 @@ public sealed class GstReturnsController(IMessageBus bus) : AuthenticatedControl
         return File(export.Content, export.ContentType, export.FileName);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     /// <param name="returnType">One of <c>gstr1</c>, <c>iff</c> or <c>gstr3b</c>.</param>
     /// <param name="period">First month of the return period, written <c>yyyy-MM</c>.</param>
     [HttpPost("{returnType}/{period}/prepare")]
@@ -196,7 +197,9 @@ public sealed class GstReturnsController(IMessageBus bus) : AuthenticatedControl
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     /// <param name="returnType">One of <c>gstr1</c>, <c>iff</c> or <c>gstr3b</c>.</param>
     /// <param name="period">First month of the return period, written <c>yyyy-MM</c>.</param>
     [HttpPost("{returnType}/{period}/file")]
@@ -238,6 +241,7 @@ public sealed class GstReturnsController(IMessageBus bus) : AuthenticatedControl
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     private static bool TryParseGstr1ReturnType(string value, out GstReturnType returnType)
     {

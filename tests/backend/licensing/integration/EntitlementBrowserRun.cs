@@ -7,8 +7,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 internal sealed record EntitlementBrowserRun(string Suite, ITestOutputHelper Output, string Root, string Evidence,
     string Admin, string MerchantOrigin, string OwnerEmail, string StaffEmail, Guid Account, string Proof, string ProviderState)
 {
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task WithWebAsync(EntitlementDeliveryFixture fixture, Merchant owner, Merchant staff, Guid account,
         string evidence, string suite, ITestOutputHelper output, Func<EntitlementBrowserRun, CancellationToken, Task> exercise)
+#pragma warning restore IB1004
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
         var adminRoot = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
@@ -20,7 +22,15 @@ internal sealed record EntitlementBrowserRun(string Suite, ITestOutputHelper Out
         {
             var proof = await CataloguePublicationBrowserTests.WriteBootstrapProofAsync(fixture.Hosts.Licensing.Services, secrets.FullName,
                 adminWeb.Origin, timeout.Token);
-            var run = new EntitlementBrowserRun(suite, output, adminRoot, evidence, adminWeb.Origin, merchantWeb.Origin, owner.Email, staff.Email,
+            var run = new EntitlementBrowserRun(
+                suite,
+                output,
+                adminRoot,
+                evidence,
+                adminWeb.Origin,
+                merchantWeb.Origin,
+                owner.Email,
+                staff.Email,
                 account, proof, Path.Combine(secrets.FullName, "browser-state.json"));
             await exercise(run, timeout.Token);
         }
@@ -34,9 +44,17 @@ internal sealed record EntitlementBrowserRun(string Suite, ITestOutputHelper Out
     {
         var before = (fixture.MerchantTraffic.Count, fixture.LicensingTraffic.Count);
         var start = new ProcessStartInfo("bun") { WorkingDirectory = Root, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var arg in new[] { "x", "playwright", "test", "--config", $"../../../tests/backend/licensing/browser/playwright.{Suite}.config.ts",
+        foreach (var arg in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            $"../../../tests/backend/licensing/browser/playwright.{Suite}.config.ts",
             "--grep", "@" + phase })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(Root, "node_modules");
         start.Environment["ADMIN_RECOVERY_ADMIN_WEB"] = Admin;
         start.Environment["ENTITLEMENT_DELIVERY_MERCHANT_WEB"] = MerchantOrigin;

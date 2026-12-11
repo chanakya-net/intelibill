@@ -32,7 +32,7 @@ public sealed class IdentityMessageTextTests
             new ReviewRecoveryResetCommand(Caller, new AdminRecoveryReview(Secret, Secret, Secret, Secret, Confirmed: true)),
     };
 
-    public static TheoryData<string> Cases => new(Messages.Keys);
+    public static TheoryData<string> Cases => [with(Messages.Keys)];
 
     [Theory]
     [MemberData(nameof(Cases))]

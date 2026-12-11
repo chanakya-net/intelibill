@@ -49,7 +49,11 @@ public sealed partial class BillingDelegationTests(LicensingPostgreSqlFixture da
         await using var licensing = fixture.LicensingApi(membership: false);
         using var client = licensing.CreateClient();
         var assertion = CreateAssertion(fixture, Guid.NewGuid(), Guid.NewGuid());
-        using var response = await BillingDelegationFixture.SendAssertionAsync(client, assertion.Account, assertion.Request, assertion.Token);
+        using var response = await BillingDelegationFixture.SendAssertionAsync(
+            client,
+            assertion.Account,
+            assertion.Request,
+            assertion.Token);
         await AssertProblemAsync(response, HttpStatusCode.ServiceUnavailable, "Billing.MembershipUnavailable");
     }
 
@@ -72,7 +76,9 @@ public sealed partial class BillingDelegationTests(LicensingPostgreSqlFixture da
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var existing = await db.Users.SingleOrDefaultAsync(user => user.Email == email);
         if (existing is not null)
+        {
             return existing.Id;
+        }
 
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
         var actor = User.CreateWithEmail(email, hasher.Hash(Password), "Billing", "Fixture");

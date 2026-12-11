@@ -6,7 +6,9 @@ using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ShopAccountClosureTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task AccountClosureRequiresEveryCurrentOwner()
@@ -117,15 +119,21 @@ public sealed partial class ShopAccountClosureTests
     {
         using var offered = await original.Client.PostAsJsonAsync($"/api/billing/accounts/{account:D}/ownership-transfers", new
         {
-            operationKey = Guid.NewGuid(), expectedVersion = 1, recipientKind = "email", recipient = successor.Email,
-            reason = "Responsibility handover", confirmTransfer = true,
+            operationKey = Guid.NewGuid(),
+            expectedVersion = 1,
+            recipientKind = "email",
+            recipient = successor.Email,
+            reason = "Responsibility handover",
+            confirmTransfer = true,
         });
         Assert.Equal(HttpStatusCode.Accepted, offered.StatusCode);
         var inbox = await successor.Client.GetFromJsonAsync<JsonElement>("/api/billing/ownership-transfers");
         var transfer = Assert.Single(inbox.GetProperty("transfers").EnumerateArray()).GetProperty("transferId").GetGuid();
         using var accepted = await successor.Client.PostAsJsonAsync($"/api/billing/ownership-transfers/{transfer:D}/accept", new
         {
-            operationKey = Guid.NewGuid(), expectedVersion = 1, responsibilityPolicyVersion = "prospective-billing-owner/1",
+            operationKey = Guid.NewGuid(),
+            expectedVersion = 1,
+            responsibilityPolicyVersion = "prospective-billing-owner/1",
             acceptResponsibility = true,
         });
         Assert.True(accepted.IsSuccessStatusCode, await accepted.Content.ReadAsStringAsync());
@@ -143,7 +151,8 @@ public sealed partial class ShopAccountClosureTests
             expectedVersion = preview.GetProperty("closureVersion").GetInt64(),
             ownerVersion = preview.GetProperty("ownerVersion").GetInt64(),
             workDigest = preview.GetProperty("workDigest").GetString(),
-            reviewedKnownWork = true, consideredDeviceQueues = true,
+            reviewedKnownWork = true,
+            consideredDeviceQueues = true,
             financialTreatment = "NoFinancialChange",
         });
         Assert.True(consent.IsSuccessStatusCode, await consent.Content.ReadAsStringAsync());

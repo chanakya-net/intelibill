@@ -28,11 +28,17 @@ public sealed class ExtendTrialCommandHandler(ITrialExtensionStore store, ISubsc
             clocks.Session,
             caller,
             true,
-            token) is { } denied) return denied;
+            token) is { } denied)
+        {
+            return denied;
+        }
+
         if (command is not { Confirmed: true, CurrentVersion: >= 0, SourceHash: { Length: 64 } hash }
             || !hash.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f')
             || command.OperationKey == Guid.Empty || Parse(command.EndsAt, command.Reason, command.ReviewReference) is not { } facts)
+        {
             return Errors.TrialExtension.Invalid;
+        }
 
         var digest = Hash(TrialExtensionPolicy.Version, account, shop, command.OperationKey, command.CurrentVersion,
             hash, Format(facts.EndsAt), facts.Reason, facts.ReviewReference);
@@ -44,16 +50,33 @@ public sealed class ExtendTrialCommandHandler(ITrialExtensionStore store, ISubsc
             clocks.Session,
             caller,
             true,
-            token) is { } expired) return expired;
+            token) is { } expired)
+        {
+            return expired;
+        }
+
         if (await store.ReadAsync(account, command.OperationKey, token) is { } previous)
+        {
             return previous.AdminId == caller.AdminId && previous.PayloadDigest == digest
                 ? new TrialExtensionOutcome(previous.Result, Created: false) : Errors.TrialExtension.PayloadMismatch;
+        }
 
         var version = await store.ReadVersionAsync(account, shop, token);
-        if (version != command.CurrentVersion) return Errors.TrialExtension.VersionConflict;
-        var preview = await TrialExtensionPreviews.ReadAsync(store, reader, clocks.Status, account, shop, version, facts, token);
-        if (preview.IsError) return preview.Errors;
-        if (preview.Value.SourceHash != hash) return Errors.TrialExtension.VersionConflict;
+        if (version != command.CurrentVersion)
+        {
+            return Errors.TrialExtension.VersionConflict;
+        }
+
+        var preview = await TrialExtensionPreviews.ReadAsync(store, reader, clocks.Status, (account, shop, version), facts, token);
+        if (preview.IsError)
+        {
+            return preview.Errors;
+        }
+
+        if (preview.Value.SourceHash != hash)
+        {
+            return Errors.TrialExtension.VersionConflict;
+        }
 
         var result = Result(preview.Value, command.OperationKey);
         await store.SaveAsync(new(result, caller.AdminId, caller.SessionId, digest),
@@ -63,7 +86,11 @@ public sealed class ExtendTrialCommandHandler(ITrialExtensionStore store, ISubsc
             clocks.Session,
             caller,
             true,
-            token) is { } lost) return lost;
+            token) is { } lost)
+        {
+            return lost;
+        }
+
         return new TrialExtensionOutcome(result, Created: true);
     }
 

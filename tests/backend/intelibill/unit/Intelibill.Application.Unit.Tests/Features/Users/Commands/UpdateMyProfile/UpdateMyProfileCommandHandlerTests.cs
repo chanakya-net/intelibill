@@ -49,7 +49,13 @@ public class UpdateMyProfileCommandHandlerTests
     public async Task HandleAsync_PhoneConflict_ReturnsConflictError()
     {
         var user = User.CreateWithEmail("current@test.com", "hash", "First", "Last");
-        var command = new UpdateMyProfileCommand(user.Id, "current@test.com", "+15551234567", "First", "Last", SecurityVersion: user.SecurityVersion);
+        var command = new UpdateMyProfileCommand(
+            user.Id,
+            "current@test.com",
+            "+15551234567",
+            "First",
+            "Last",
+            SecurityVersion: user.SecurityVersion);
 
         _userRepository.GetByIdWithDetailsAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _userRepository.ExistsByPhoneAsync(command.PhoneNumber!, Arg.Any<CancellationToken>()).Returns(true);
@@ -64,7 +70,13 @@ public class UpdateMyProfileCommandHandlerTests
     public async Task HandleAsync_ValidRequest_UpdatesProfileAndReturnsTheSavedProfile()
     {
         var user = User.CreateWithEmail("current@test.com", "hash", "First", "Last");
-        var command = new UpdateMyProfileCommand(user.Id, "current@test.com", "+15551234567", "Updated", "User", SecurityVersion: user.SecurityVersion);
+        var command = new UpdateMyProfileCommand(
+            user.Id,
+            "current@test.com",
+            "+15551234567",
+            "Updated",
+            "User",
+            SecurityVersion: user.SecurityVersion);
 
         _userRepository.GetByIdWithDetailsAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _userRepository.ExistsByEmailAsync("current@test.com", Arg.Any<CancellationToken>()).Returns(false);

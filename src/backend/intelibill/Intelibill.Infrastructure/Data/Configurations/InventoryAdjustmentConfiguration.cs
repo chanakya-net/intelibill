@@ -9,26 +9,46 @@ internal sealed class InventoryAdjustmentConfiguration : IEntityTypeConfiguratio
 {
     public void Configure(EntityTypeBuilder<InventoryAdjustment> builder)
     {
+        ConfigureTableConstraints(builder);
+        ConfigureAdjustmentProperties(builder);
+        ConfigureIndexesAndRelationships(builder);
+    }
+
+    private static void ConfigureTableConstraints(EntityTypeBuilder<InventoryAdjustment> builder)
+    {
         builder.ToTable("inventory_adjustments", tableBuilder =>
         {
             tableBuilder.HasCheckConstraint("ck_inventory_adjustments_quantity_positive", "quantity > 0");
             tableBuilder.HasCheckConstraint("ck_inventory_adjustments_cost_impact_non_negative", "cost_impact >= 0");
             tableBuilder.HasCheckConstraint("ck_inventory_adjustments_unit_cost_non_negative", "unit_cost >= 0");
-            tableBuilder.HasCheckConstraint("ck_inventory_adjustments_quantity_snapshots_non_negative", "batch_quantity_before >= 0 AND batch_quantity_after >= 0 AND inventory_quantity_before >= 0 AND inventory_quantity_after >= 0");
+            tableBuilder.HasCheckConstraint(
+                "ck_inventory_adjustments_quantity_snapshots_non_negative",
+                "batch_quantity_before >= 0 AND batch_quantity_after >= 0 AND inventory_quantity_before >= 0 AND "
+                    + "inventory_quantity_after >= 0");
             tableBuilder.HasCheckConstraint(
                 "ck_inventory_adjustments_direction_reason",
-                "((direction = 'Decrease' AND reason IN ('Damaged', 'Expired', 'Stolen', 'MissingLost', 'StockCountCorrection', 'OtherLoss')) OR (direction = 'Increase' AND reason IN ('FoundStock', 'StockCountCorrection', 'ReturnRestockCorrection', 'OtherGain')))");
+                "((direction = 'Decrease' AND reason IN ('Damaged', 'Expired', 'Stolen', 'MissingLost', "
+                    + "'StockCountCorrection', 'OtherLoss')) OR (direction = 'Increase' AND reason IN ('FoundStock', "
+                    + "'StockCountCorrection', 'ReturnRestockCorrection', 'OtherGain')))");
             tableBuilder.HasCheckConstraint(
                 "ck_inventory_adjustments_other_reason_notes",
                 "(reason NOT IN ('OtherLoss', 'OtherGain')) OR (notes IS NOT NULL AND length(btrim(notes)) > 0)");
             tableBuilder.HasCheckConstraint(
                 "ck_inventory_adjustments_quantity_snapshots",
-                "((direction = 'Decrease' AND batch_quantity_before - quantity = batch_quantity_after AND inventory_quantity_before - quantity = inventory_quantity_after) OR (direction = 'Increase' AND batch_quantity_before + quantity = batch_quantity_after AND inventory_quantity_before + quantity = inventory_quantity_after))");
+                "((direction = 'Decrease' AND batch_quantity_before - quantity = batch_quantity_after AND "
+                    + "inventory_quantity_before - quantity = inventory_quantity_after) OR (direction = 'Increase' AND "
+                    + "batch_quantity_before + quantity = batch_quantity_after AND inventory_quantity_before + quantity = "
+                    + "inventory_quantity_after))");
             tableBuilder.HasCheckConstraint(
                 "ck_inventory_adjustments_void_audit",
-                "(is_voided = false AND voided_at IS NULL AND voided_by IS NULL AND void_reason IS NULL AND reversal_stock_transaction_id IS NULL) OR (is_voided = true AND voided_at IS NOT NULL AND voided_by IS NOT NULL AND void_reason IS NOT NULL AND reversal_stock_transaction_id IS NOT NULL)");
+                "(is_voided = false AND voided_at IS NULL AND voided_by IS NULL AND void_reason IS NULL AND "
+                    + "reversal_stock_transaction_id IS NULL) OR (is_voided = true AND voided_at IS NOT NULL AND voided_by "
+                    + "IS NOT NULL AND void_reason IS NOT NULL AND reversal_stock_transaction_id IS NOT NULL)");
         });
+    }
 
+    private static void ConfigureAdjustmentProperties(EntityTypeBuilder<InventoryAdjustment> builder)
+    {
         builder.HasKey(a => a.Id);
 
         builder.Property(a => a.ShopId)
@@ -102,7 +122,10 @@ internal sealed class InventoryAdjustmentConfiguration : IEntityTypeConfiguratio
             .IsRequired();
 
         builder.Property(a => a.UpdatedBy);
+    }
 
+    private static void ConfigureIndexesAndRelationships(EntityTypeBuilder<InventoryAdjustment> builder)
+    {
         builder.HasIndex(a => new { a.ShopId, a.AdjustmentNumber })
             .IsUnique();
 

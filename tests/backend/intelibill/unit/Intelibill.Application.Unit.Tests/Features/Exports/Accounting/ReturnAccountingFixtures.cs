@@ -7,7 +7,12 @@ namespace Intelibill.Application.Unit.Tests.Features.Exports.Accounting;
 /// <summary>A ₹118 (₹100 + 18%) one-unit sale and returns of it, posted the way the return handler posts them.</summary>
 internal static class ReturnAccountingFixtures
 {
-    public static Sale Sale(Guid shopId, string invoiceNumber = "INV-001", Guid? customerId = null, DateTimeOffset? soldAt = null, decimal quantity = 1m)
+    public static Sale Sale(
+        Guid shopId,
+        string invoiceNumber = "INV-001",
+        Guid? customerId = null,
+        DateTimeOffset? soldAt = null,
+        decimal quantity = 1m)
     {
         var saleItem = SaleItem.CreateGoods(
             shopId,
@@ -39,6 +44,7 @@ internal static class ReturnAccountingFixtures
             [saleItem]);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     /// <summary>A return of one unit, posted with the given split and settlement legs, or left unposted.</summary>
     public static SaleReturn Return(
         Sale sale,
@@ -53,6 +59,7 @@ internal static class ReturnAccountingFixtures
         string returnNumber = "RET-001",
         SaleReturnCondition condition = SaleReturnCondition.Restockable,
         bool post = true)
+#pragma warning restore IB1004
     {
         var saleItem = sale.Items[0];
         var payout = approved - dueReduction;
@@ -61,7 +68,8 @@ internal static class ReturnAccountingFixtures
             sale.Id,
             returnNumber,
             processedAt ?? new DateTimeOffset(2026, 6, 12, 9, 0, 0, TimeSpan.Zero),
-            global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(processedAt ?? new DateTimeOffset(2026, 6, 12, 9, 0, 0, TimeSpan.Zero)),
+            global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(
+                processedAt ?? new DateTimeOffset(2026, 6, 12, 9, 0, 0, TimeSpan.Zero)),
             Guid.NewGuid(),
             notes: null,
             totalRefundAmount: approved,
@@ -88,11 +96,16 @@ internal static class ReturnAccountingFixtures
                 Notes: approved == 118m ? null : "Adjusted refund")]).Value;
 
         if (!post)
+        {
             return saleReturn;
+        }
 
         var settlements = new List<ReturnSettlementInput>();
         if (dueReduction > 0m)
+        {
             settlements.Add(new ReturnSettlementInput(ReturnSettlementKind.ReceivableReduction, dueReduction, sale.CustomerId));
+        }
+
         if (payout > 0m)
         {
             settlements.Add(destination == ReturnPayoutDestination.CreditNote
@@ -106,12 +119,15 @@ internal static class ReturnAccountingFixtures
             settlements).Value;
         var posted = saleReturn.PostAccounting(snapshot);
         if (posted.IsError)
+        {
             throw new InvalidOperationException(posted.FirstError.Description);
+        }
 
         return saleReturn;
     }
 
-    /// <summary>Posts a recorded return the way the return handler does: each line split pro rata to its recorded tax share, settled where it says.</summary>
+    /// <summary>Posts a recorded return the way the return handler does: each line split pro rata to its recorded tax share, settled
+    /// where it says.</summary>
     public static SaleReturn Posted(this SaleReturn saleReturn, Guid? customerId = null)
     {
         var lines = saleReturn.Items.Select(item =>
@@ -124,7 +140,10 @@ internal static class ReturnAccountingFixtures
 
         var settlements = new List<ReturnSettlementInput>();
         if (saleReturn.DueReductionAmount > 0m)
+        {
             settlements.Add(new ReturnSettlementInput(ReturnSettlementKind.ReceivableReduction, saleReturn.DueReductionAmount, customerId));
+        }
+
         if (saleReturn.PayoutAmount > 0m)
         {
             settlements.Add(saleReturn.PayoutDestination == ReturnPayoutDestination.CreditNote
@@ -134,7 +153,9 @@ internal static class ReturnAccountingFixtures
 
         var posted = saleReturn.PostAccounting(ReturnAccountingSnapshot.Create("proportional-line-tax/1", lines, settlements).Value);
         if (posted.IsError)
+        {
             throw new InvalidOperationException(posted.FirstError.Description);
+        }
 
         return saleReturn;
     }

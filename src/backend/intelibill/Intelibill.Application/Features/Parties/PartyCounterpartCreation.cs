@@ -10,6 +10,7 @@ namespace Intelibill.Application.Features.Parties;
 
 public sealed class PartyCounterpartCreation(ICustomerRepository customers, ISupplierRepository suppliers)
 {
+#pragma warning disable CA1062 // An explicit null guard on customer would change exception behavior.
     public async Task<ErrorOr<Success>> StageSupplierAsync(
         Customer customer,
         string? city,
@@ -26,7 +27,9 @@ public sealed class PartyCounterpartCreation(ICustomerRepository customers, ISup
             _ => (SupplierRegistrationType?)null,
         };
         if (registrationType is null)
+        {
             return Errors.Party.CounterpartRegistrationUnsupported;
+        }
 
         var pan = customer.Gstin is { Length: Gstin.Length } gstin ? gstin[2..12] : null;
         var boundedLegalName = legalName?.Trim() is { Length: > 0 } trimmed
@@ -35,9 +38,14 @@ public sealed class PartyCounterpartCreation(ICustomerRepository customers, ISup
         var profile = SupplierGstProfile.Create(
             registrationType.Value, customer.Gstin, customer.StateCode, pan, boundedLegalName);
         if (profile.IsError)
+        {
             return profile.Errors;
+        }
+
         if (await SupplierGstinExistsAsync(customer.ShopId, profile.Value.Gstin, ct))
+        {
             return Errors.Supplier.GstinAlreadyUsed;
+        }
 
         var supplier = Supplier.Create(
             customer.ShopId, customer.Name, null, customer.PhoneNumber,
@@ -45,7 +53,9 @@ public sealed class PartyCounterpartCreation(ICustomerRepository customers, ISup
         await suppliers.AddAsync(supplier, ct);
         return Result.Success;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on supplier would change exception behavior.
     public async Task<ErrorOr<Success>> StageCustomerAsync(Supplier supplier, CancellationToken ct)
     {
         var registrationType = supplier.RegistrationType switch
@@ -57,18 +67,26 @@ public sealed class PartyCounterpartCreation(ICustomerRepository customers, ISup
             _ => (CustomerRegistrationType?)null,
         };
         if (registrationType is null)
+        {
             return Errors.Party.CounterpartRegistrationUnsupported;
+        }
+
         if (supplier.ContactPersonPhone is not { } phone)
+        {
             return Errors.Customer.PhoneNumberRequired;
+        }
 
         var customer = Customer.Create(supplier.ShopId, supplier.Name, phone, supplier.Address, supplier.IsActive);
         var registration = customer.SetGstRegistration(registrationType, supplier.Gstin, supplier.StateCode);
         if (registration.IsError)
+        {
             return registration.Errors;
+        }
 
         await customers.AddAsync(customer, ct);
         return Result.Success;
     }
+#pragma warning restore CA1062
 
     public async Task<bool> SupplierGstinExistsAsync(Guid shopId, string? gstin, CancellationToken ct) =>
         gstin is not null && await suppliers.FindByGstinAsync(shopId, gstin, null, ct) is not null;

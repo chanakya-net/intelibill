@@ -17,6 +17,7 @@ public sealed class GetReconciliationCaseQueryHandler(
     IOfflineSubmissionRepository submissionRepository,
     ReconciliationCaseMapper mapper)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.Recovery)]
     public async Task<ErrorOr<ReconciliationCaseDto>> HandleAsync(
         GetReconciliationCaseQuery query,
@@ -24,21 +25,30 @@ public sealed class GetReconciliationCaseQueryHandler(
     {
         var role = await ReconciliationActor.ResolveRoleAsync(userRepository, query.ActorUserId, query.ShopId, cancellationToken);
         if (role.IsError)
+        {
             return role.Errors;
+        }
 
         var issue = await issueRepository.GetAsync(query.ShopId, query.CaseId, cancellationToken);
         if (issue is null)
+        {
             return Errors.Reconciliation.CaseNotFound;
+        }
 
         if (ReconciliationActor.VisibleCreator(role.Value, query.ActorUserId) is { } creator && issue.CreatedBy != creator)
+        {
             return Errors.Reconciliation.CaseNotFound;
+        }
 
         var submission = issue.OfflineSubmissionId is { } submissionId
             ? await submissionRepository.GetByIdAsync(submissionId, cancellationToken)
             : null;
         if (submission is not null && submission.ShopId != query.ShopId)
+        {
             submission = null;
+        }
 
         return await mapper.ToDetailOrErrorAsync(issue, submission, role.Value, query.ActorUserId, cancellationToken);
     }
+#pragma warning restore CA1062
 }

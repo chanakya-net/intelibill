@@ -35,6 +35,8 @@ public sealed class ShopInvitation : BaseEntity
 
     private ShopInvitation() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on email would change exception behavior.
     public static ShopInvitation Create(
         Guid shopId,
         string email,
@@ -69,6 +71,8 @@ public sealed class ShopInvitation : BaseEntity
 
         return invitation;
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     public void ClearPendingUser()
     {

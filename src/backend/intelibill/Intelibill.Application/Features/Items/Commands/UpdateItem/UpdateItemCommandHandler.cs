@@ -22,47 +22,73 @@ public sealed class UpdateItemCommandHandler(
     IShopLicenceFence licenceFence,
     ILiveSessionAuthority authority)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<Success>> HandleAsync(UpdateItemCommand command, CancellationToken cancellationToken)
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Item.UserIsNotOwnerOrManager;
+        }
 
         var result = await PostingTransaction.RunAsync<bool>(unitOfWork,
             ct => UpdateAsync(command, ct), cancellationToken);
-        if (result.IsError) return result.Errors;
+        if (result.IsError)
+        {
+            return result.Errors;
+        }
 
         if (result.Value)
+        {
             await messageBus.PublishAsync(new ItemApplicabilityChangedDomainEvent(command.ActiveShopId, command.ItemId));
+        }
 
         return Result.Success;
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<bool>> UpdateAsync(UpdateItemCommand command, CancellationToken cancellationToken)
     {
         var lease = await licenceFence.EnterForSessionAsync(authority, command.Session, command.ActorUserId,
             command.ActiveShopId, LicenceAction.OperationalCapacity, cancellationToken);
-        if (lease.IsError) return lease.Errors;
-        if (lease.Value.SuspensionDenial() is { } suspension) return suspension;
+        if (lease.IsError)
+        {
+            return lease.Errors;
+        }
+
+        if (lease.Value.SuspensionDenial() is { } suspension)
+        {
+            return suspension;
+        }
 
         var item = await itemRepository.LockForEditAsync(command.ActiveShopId, command.ItemId, cancellationToken);
         if (item is null)
+        {
             return Errors.Item.ItemNotFound;
+        }
 
         if (item.ShopId != command.ActiveShopId)
+        {
             return Errors.Item.ItemNotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var preserveGst = command.DefaultTaxRatePercent is null || SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
 
@@ -71,7 +97,9 @@ public sealed class UpdateItemCommandHandler(
         var normalizedUom = command.Uom.Trim();
         var targetIsActive = command.IsActive ?? item.IsActive;
         if (!item.IsActive && targetIsActive && lease.Value.CurrentDecision().EnforcedDenial() is { } denial)
+        {
             return denial;
+        }
 
         var isRenamed = normalizedName != item.Name;
         var isDeactivated = item.IsActive && !targetIsActive;
@@ -80,7 +108,9 @@ public sealed class UpdateItemCommandHandler(
         {
             var existingBarcode = await itemRepository.GetByBarcodeAsync(command.ActiveShopId, normalizedBarcode, cancellationToken);
             if (existingBarcode is not null)
+            {
                 return Errors.Item.BarcodeAlreadyExists;
+            }
         }
 
         var history = item.WouldChangeUnit(normalizedUom, command.QuantityScale)
@@ -89,8 +119,26 @@ public sealed class UpdateItemCommandHandler(
 
         var unitChange = item.ChangeUnit(normalizedUom, command.QuantityScale, history);
         if (unitChange.IsError)
+        {
             return unitChange.Errors;
+        }
 
+        ApplyItemDetails(command, item, shop, preserveGst, (normalizedName, normalizedBarcode), targetIsActive);
+
+        itemRepository.Update(item);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return isRenamed || isDeactivated;
+    }
+
+    private static void ApplyItemDetails(
+        UpdateItemCommand command,
+        Domain.Entities.Item item,
+        Domain.Entities.Shop shop,
+        bool preserveGst,
+        (string Name, string Barcode) normalized,
+        bool targetIsActive)
+    {
         var targetHsn = preserveGst ? item.HsnCode : command.HsnCode;
         var targetTaxRate = preserveGst ? item.DefaultTaxRatePercent : command.DefaultTaxRatePercent.GetValueOrDefault();
         var targetTaxIncluded = item.DefaultTaxIncluded;
@@ -101,9 +149,9 @@ public sealed class UpdateItemCommandHandler(
                 || item.SupplyClass != targetSupplyClass);
 
         item.Update(
-            normalizedName,
+            normalized.Name,
             command.Description,
-            normalizedBarcode,
+            normalized.Barcode,
             targetIsActive,
             command.ActorUserId,
             targetHsn,
@@ -112,11 +160,8 @@ public sealed class UpdateItemCommandHandler(
             supplyClass: targetSupplyClass);
 
         if (gstChanged && shop.GstConversionRevision.HasValue)
+        {
             item.ClearSalesGstApproval();
-
-        itemRepository.Update(item);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return isRenamed || isDeactivated;
+        }
     }
 }

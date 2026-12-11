@@ -73,7 +73,13 @@ public sealed record ClosureValidatedV1(Guid AccountId, Guid ProposalId, Guid Ch
 
 public sealed record ClosureValidatedTargetV1(Guid ShopId, Guid ConsentId, string WorkDigest);
 
-public sealed record ClosureSavedV1(Guid Id, Guid AccountId, Guid OperationKey, string Scope, DateTimeOffset SavedAt, string FinancialTreatment,
+public sealed record ClosureSavedV1(
+    Guid Id,
+    Guid AccountId,
+    Guid OperationKey,
+    string Scope,
+    DateTimeOffset SavedAt,
+    string FinancialTreatment,
     ClosureTargetV1[] Shops);
 
 public sealed record ProposeAccountClosureV1(

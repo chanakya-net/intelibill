@@ -101,8 +101,10 @@ public sealed class CapacityChangeEvidenceTests
             ScheduledReductionLifecycle.Applying));
         Assert.False(ScheduledReductionLifecycle.CanMove(ScheduledReductionLifecycle.Funded, ScheduledReductionLifecycle.Scheduled));
         foreach (var final in new[] { ScheduledReductionLifecycle.Applied, ScheduledReductionLifecycle.NeedsReview })
+        {
             Assert.Throws<InvalidOperationException>(() =>
                 ScheduledReductionLifecycle.From(final, ScheduledReductionLifecycle.Applying));
+        }
     }
 
     [Fact]

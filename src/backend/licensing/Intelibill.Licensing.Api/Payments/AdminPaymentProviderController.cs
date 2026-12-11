@@ -32,8 +32,16 @@ public sealed class AdminPaymentProviderController(IMessageBus bus, AdminSignInH
     [HttpPost(Providers + "/selection")]
     public async Task<IResult> SelectAsync()
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refusal) return refusal;
-        if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refusal)
+        {
+            return refusal;
+        }
+
+        if (Caller(HttpContext) is not { } caller)
+        {
+            return SessionEnded(HttpContext);
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<SelectPaymentProvider>(HttpContext, 4096);
         // A started selection completes even if the client disconnects, so a confirmed change is never half-applied: it
         // ignores the request token.

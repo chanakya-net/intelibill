@@ -21,21 +21,29 @@ public static class ProrationPolicy
 {
     public const string Version = "proration/1";
 
+#pragma warning disable CA1062 // An explicit null guard on input would change exception behavior.
     public static ProrationResult? Prorate(ProrationInput input)
     {
         if (!Coherent(input))
+        {
             return null;
+        }
+
         var total = (input.EndsAt - input.StartsAt).Ticks / TimeSpan.TicksPerSecond;
         var remaining = (input.EndsAt - input.EvaluatedAt).Ticks / TimeSpan.TicksPerSecond;
         var difference = input.TargetGrossPaise - input.PurchasedGrossPaise;
         return new(total, remaining, difference, difference > 0 ? Charge(difference, remaining, total) : 0);
     }
+#pragma warning restore CA1062
 
     /// <summary>Credit the purchased gross less the rounded value consumed within the actual paid interval.</summary>
     public static long? UnusedCredit(long gross, DateTimeOffset start, DateTimeOffset end, DateTimeOffset at)
     {
         if (gross <= 0 || !Coherent(new(0, gross, start, end, at)))
+        {
             return null;
+        }
+
         var total = (end - start).Ticks / TimeSpan.TicksPerSecond;
         var remaining = (end - at).Ticks / TimeSpan.TicksPerSecond;
         return gross - Charge(gross, total - remaining, total);

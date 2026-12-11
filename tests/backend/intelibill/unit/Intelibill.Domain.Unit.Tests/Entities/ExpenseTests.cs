@@ -96,10 +96,7 @@ public class ExpenseTests
         var expense = Expense.CreateFromSupplierPayment(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            250m,
-            "Supplier A",
-            "Payment",
-            new DateOnly(2026, 4, 20),
+            (250m, "Supplier A", "Payment", new DateOnly(2026, 4, 20)),
             Guid.NewGuid(),
             ledgerEntryId);
 
@@ -113,10 +110,7 @@ public class ExpenseTests
         var expense = Expense.CreateFromSupplierPayment(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            250m,
-            "Supplier A",
-            "Payment",
-            new DateOnly(2026, 4, 20),
+            (250m, "Supplier A", "Payment", new DateOnly(2026, 4, 20)),
             Guid.NewGuid(),
             null);
 

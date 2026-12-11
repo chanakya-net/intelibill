@@ -21,13 +21,15 @@ internal sealed partial class TallyInventoryExport
             select new FreeSaleStock(sale.Id, sale.InvoiceNumber, sale.BusinessDate, item.Id, line.InventoryBatchId!.Value,
                 item.UnitCode, item.QuantityScale, line.Quantity, line.CostPrice), ct);
         if (rows.IsError)
+        {
             return rows.Errors;
+        }
 
         return rows.Value.GroupBy(row => new { row.Id, row.Number, row.Date })
             .Select(group => StockJournal(
                 $"{group.Key.Id:D}-stock", group.Key.Number, group.Key.Date, "Goods issued on zero-value sale",
                 group.Select(row => Movement(
-                    row.ItemId, row.BatchId, row.Unit, row.Scale, row.Quantity, row.Cost, Round(row.Cost * row.Quantity), false))
+                    (row.ItemId, row.BatchId), (row.Unit, row.Scale), row.Quantity, row.Cost, Round(row.Cost * row.Quantity), false))
                     .ToArray()))
             .ToList();
     }
@@ -39,7 +41,9 @@ internal sealed partial class TallyInventoryExport
             && bill.BookingDate >= period.From && bill.BookingDate <= period.To && bill.DocumentTotal == 0m);
         var stock = await ReadPurchaseStockAsync(period, bills, budget, ct);
         if (stock.IsError)
+        {
             return stock.Errors;
+        }
 
         return stock.Value.GroupBy(row => new { row.Bill.Id, row.Bill.SupplierDocumentNumber, row.Bill.BookingDate })
             .Select(group => StockJournal(
@@ -51,7 +55,7 @@ internal sealed partial class TallyInventoryExport
     private static AccountingInventoryLine FreePurchaseMovement(PurchaseStockLine row)
     {
         var amount = TallySupplementalVouchers.PurchaseBaseAmount(row.Bill, row.Line);
-        return Movement(row.Lot.ItemId, row.Lot.InventoryBatchId, row.Unit, row.Scale, row.Lot.ReceivedQuantity,
+        return Movement((row.Lot.ItemId, row.Lot.InventoryBatchId), (row.Unit, row.Scale), row.Lot.ReceivedQuantity,
             amount / row.Lot.ReceivedQuantity, amount, true);
     }
 

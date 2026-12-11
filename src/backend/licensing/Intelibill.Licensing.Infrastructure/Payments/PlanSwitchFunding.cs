@@ -47,11 +47,16 @@ internal sealed class PlanSwitchFunding
             """).ToListAsync(ct);
         if (receipts.Count == 0 || receipts.Any(r => r.ConfirmationId is null || r.VerifiedAmount is null or <= 0
             || r.ConfirmedAmount != r.VerifiedAmount || r.HasRefund || r.AllocatedOrder is not null && r.AllocatedOrder != allocationOrder))
+        {
             return null;
+        }
+
         var purchase = receipts[^1];
         if (purchase.BaseGross is not { } gross || purchase.VerifiedAmount is not { } paid
             || paid > gross || !purchase.Switched && paid != gross)
+        {
             return null;
+        }
         // A fulfilled switch bought its full base package with this receipt plus credit already reserved on earlier receipts.
         return new(receipts, gross - paid);
     }
@@ -62,7 +67,10 @@ internal sealed class PlanSwitchFunding
         foreach (var receipt in receipts)
         {
             if (remaining == 0)
+            {
                 yield break;
+            }
+
             var amount = Math.Min(remaining, receipt.VerifiedAmount!.Value);
             yield return (receipt.ConfirmationId!.Value, amount);
             remaining -= amount;

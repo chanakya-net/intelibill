@@ -23,13 +23,18 @@ internal sealed class MinimalApiBindingParityFilter(IOptions<RouteHandlerOptions
         ArgumentNullException.ThrowIfNull(context);
         // Not IsValid: it looks only 32 levels down, and a JSON body's error is recorded under its path.
         if (context.ModelState.ErrorCount == 0)
+        {
             return;
+        }
 
         var status = HasUnsupportedMediaType(context.ModelState)
             ? StatusCodes.Status415UnsupportedMediaType
             : StatusCodes.Status400BadRequest;
         if (routeHandlers.Value.ThrowOnBadRequest)
+        {
             throw new BadHttpRequestException("The request could not be bound.", status);
+        }
+
         context.Result = new StatusCodeResult(status);
     }
 

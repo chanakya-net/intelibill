@@ -7,11 +7,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Licensing.Infrastructure.Payments;
 
+#pragma warning disable CA1506 // Keep the existing scoped dependencies and transaction boundary.
 internal sealed partial class PaymentStore : IPaymentConfirmationStore
+#pragma warning restore CA1506
 {
     private static readonly JsonSerializerOptions ConfirmationJson = new(JsonSerializerDefaults.Web);
 
-    public async Task IssueAsync(Guid account, Guid order, Guid? attempt, Guid? manualReceipt, DateTimeOffset issuedAt, CancellationToken ct)
+    public async Task IssueAsync(
+        Guid account,
+        Guid order,
+        Guid? attempt,
+        Guid? manualReceipt,
+        DateTimeOffset issuedAt,
+        CancellationToken ct)
     {
         var id = Guid.NewGuid();
         var count = await ReferenceInsert.RunAsync(db, "payment_confirmations", () =>
@@ -35,7 +43,10 @@ internal sealed partial class PaymentStore : IPaymentConfirmationStore
                 """, ct);
         }, ct);
         if (count != 1)
+        {
             throw new InvalidOperationException("The confirmation could not be bound to its source.");
+        }
+
         await BillingChangeVersions.OrderAsync(db, account, order, ct);
     }
 

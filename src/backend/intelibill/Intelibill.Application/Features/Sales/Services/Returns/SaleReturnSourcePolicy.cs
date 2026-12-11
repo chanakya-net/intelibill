@@ -16,8 +16,15 @@ internal static class SaleReturnSourcePolicy
     internal static Error? Check(ShopLicenceLease lease, Sale sale, IBusinessClock clock, SaleReturn? reversal = null)
     {
         var decision = lease.CurrentDecision();
-        if (Denial(decision) is { } denial) return denial;
-        if (!decision.Enforced || decision.Outcome != LicenceOutcome.RequiresProvenSource) return null;
+        if (Denial(decision) is { } denial)
+        {
+            return denial;
+        }
+
+        if (!decision.Enforced || decision.Outcome != LicenceOutcome.RequiresProvenSource)
+        {
+            return null;
+        }
 
         var now = clock.UtcNow;
         if (sale.ShopId != lease.ShopId || sale.Status != SaleStatus.Posted
@@ -25,7 +32,9 @@ internal static class SaleReturnSourcePolicy
             || sale.BusinessDate > clock.GetBusinessDate(now, sale.BusinessTimeZoneId)
             || string.IsNullOrWhiteSpace(sale.InvoiceNumber)
             || (decision.SourceCompletionCutoff is { } cutoff && sale.SoldAt >= cutoff))
+        {
             return Errors.Sale.ReturnSourceIneligible;
+        }
 
         return reversal is null || IsLinkedReturn(reversal, sale, now)
             ? null : Errors.Sale.ReturnSourceIneligible;
@@ -35,7 +44,9 @@ internal static class SaleReturnSourcePolicy
     {
         if (priorReturn.ShopId != sale.ShopId || priorReturn.SaleId != sale.Id
             || priorReturn.ProcessedAt < sale.SoldAt || priorReturn.ProcessedAt > now || priorReturn.Items.Count == 0)
+        {
             return false;
+        }
 
         var saleItems = sale.Items.ToDictionary(item => item.Id);
         return priorReturn.Items.All(item => item.ShopId == sale.ShopId

@@ -90,7 +90,10 @@ public sealed class WolverineMessageLogSafetyTests : IAsyncLifetime
     {
         string? Find() => _anySource.FirstOrDefault(activity => activity.Text.Contains(route, StringComparison.Ordinal)).TraceId;
         for (var attempt = 0; attempt < 50 && Find() is null; attempt++)
+        {
             await Task.Delay(100);
+        }
+
         return Find() ?? throw new InvalidOperationException($"No activity named {route}.");
     }
 
@@ -103,7 +106,10 @@ public sealed class WolverineMessageLogSafetyTests : IAsyncLifetime
         public async Task WaitForAsync(Func<LogEvent, bool> predicate)
         {
             for (var attempt = 0; attempt < 50 && !_events.Any(predicate); attempt++)
+            {
                 await Task.Delay(100);
+            }
+
             Assert.Contains(_events, logEvent => predicate(logEvent));
         }
 
@@ -138,7 +144,10 @@ public sealed class WolverineMessageLogSafetyTests : IAsyncLifetime
         {
             bool Ended() => _spans.Any(span => span.TraceId == traceId && span.Kind == ActivityKind.Server);
             for (var attempt = 0; attempt < 50 && !Ended(); attempt++)
+            {
                 await Task.Delay(100);
+            }
+
             Assert.True(Ended(), $"No server span for trace {traceId} reached the exporter position.");
             return string.Join('\n', _spans.Where(span => span.TraceId == traceId).Select(span => span.Text));
         }

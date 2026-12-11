@@ -11,25 +11,39 @@ public static class ImsAdviceRules
         Gstr2bIneligibilityReason? reason)
     {
         if (outcome == Gstr2bMatchOutcome.OnlyInBooks || portal is null)
+        {
             return (ImsAdvice.NoAction, "NoPortalDocument");
+        }
 
         if (portal.Value.ReverseCharge)
+        {
             return (ImsAdvice.NoAction, "ReverseChargeOutsideIms");
+        }
 
         if (portal.Value.Availability != Gstr2bItcAvailability.Available)
+        {
             return (ImsAdvice.NoAction, "ReviewPortalAvailability");
+        }
 
         if (resolution == Gstr2bCaseAction.MarkIneligible)
+        {
             return AdviseForIneligibility(reason);
+        }
 
         if (resolution == Gstr2bCaseAction.Defer)
+        {
             return (ImsAdvice.Pending, "Deferred");
+        }
 
         if (outcome == Gstr2bMatchOutcome.GstinMismatch)
+        {
             return (ImsAdvice.Pending, "VerifySupplierGstin");
+        }
 
         if (resolution is Gstr2bCaseAction.LinkToBill or Gstr2bCaseAction.BookNewBill)
+        {
             return (ImsAdvice.Accept, "PairConfirmed");
+        }
 
         return outcome == Gstr2bMatchOutcome.Matched
             ? (ImsAdvice.Accept, "Matched")

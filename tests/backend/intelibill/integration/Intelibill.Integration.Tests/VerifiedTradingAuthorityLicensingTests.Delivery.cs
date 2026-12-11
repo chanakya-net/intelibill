@@ -21,9 +21,14 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         await GrantDeliveryWorkerAsync();
         var warm = await SeedAsync();
         await using (var projection = CreateDb())
+        {
             await ApplyAsync(projection, warm, VerifiedAt, VerifiedAt, VerifiedAt.AddDays(10));
+        }
+
         for (var index = 0; index < 20; index++)
+        {
             await SeedAsync();
+        }
 
         await using var owner = CreateDb(owner: true);
         await using (var scoped = CreateDb())
@@ -39,7 +44,8 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         await Task.WhenAll(ScanAsync(host), ScanAsync(host));
         Assert.Equal(21, await RequestCountAsync(owner));
         var dueAt = await owner.Database.SqlQuery<DateTimeOffset>(
-            $"SELECT next_check_at AS \"Value\" FROM public.entitlement_reconciliation_requests WHERE shop_id = {warm.ShopId}").SingleAsync(Ct);
+            $"SELECT next_check_at AS \"Value\" FROM public.entitlement_reconciliation_requests WHERE shop_id = {warm.ShopId}").SingleAsync(
+                Ct);
         Assert.InRange(dueAt, now.AddSeconds(900), now.AddSeconds(990));
         Assert.Equal(now, await owner.Database.SqlQuery<DateTimeOffset>($"""
             SELECT last_queued_at AS "Value" FROM public.entitlement_reconciliation_requests WHERE shop_id = {warm.ShopId}

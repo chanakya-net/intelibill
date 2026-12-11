@@ -294,8 +294,16 @@ public sealed partial class SupplierBillRecordingTests : IAsyncLifetime
         var barcode = $"B-{Guid.NewGuid():N}";
         var intake = await JsonAsync(await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = $"Bill test item {barcode}", barcode, hsnCode = "1006", uom = "pcs", batchNumber = "Intake",
-            quantity = 1, totalPurchaseCost = 100, mrp = 150, salesPrice = 120, supplierId = supplier,
+            itemName = $"Bill test item {barcode}",
+            barcode,
+            hsnCode = "1006",
+            uom = "pcs",
+            batchNumber = "Intake",
+            quantity = 1,
+            totalPurchaseCost = 100,
+            mrp = 150,
+            salesPrice = 120,
+            supplierId = supplier,
         }));
         var itemId = intake.GetProperty("itemId").GetGuid();
         var draft = await JsonAsync(await client.PostAsJsonAsync("/api/purchase-orders", new
@@ -322,9 +330,11 @@ public sealed partial class SupplierBillRecordingTests : IAsyncLifetime
         return detail.GetProperty("receipts")[0].GetProperty("lines")[0].GetProperty("receiptValueId").GetGuid();
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static object Bill(Guid supplierId, string number, Guid key,
         decimal total = 118m, Guid? lot = null, DateOnly? bookingDate = null, int quantity = 1,
         string documentType = "Invoice", DateOnly? supplierDocumentDate = null, string itcEligibility = "Eligible") => new
+#pragma warning restore IB1004
         {
             supplierId,
             documentType,

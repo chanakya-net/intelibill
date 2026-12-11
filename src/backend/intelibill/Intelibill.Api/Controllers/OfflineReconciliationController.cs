@@ -38,7 +38,10 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<ReconciliationCasePageDto>>(
             new GetReconciliationCasesQuery(UserId!.Value, ActiveShopId!.Value, status, page, pageSize),
@@ -52,7 +55,10 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
     public async Task<IActionResult> GetCase(Guid caseId, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<ReconciliationCaseDto>>(
             new GetReconciliationCaseQuery(UserId!.Value, ActiveShopId!.Value, caseId),
@@ -73,10 +79,15 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         if (request is null)
+        {
             return new List<Error> { Errors.Reconciliation.UnknownAction }.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<ReconciliationCaseDto>>(
             new ResolveReconciliationCaseCommand(
@@ -95,6 +106,7 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     /// <summary>
     /// Files the invoices of a support recovery bundle (exported from a retired or revoked cashier's
     /// browser) as review cases; nothing posts until a case is approved. Owners and managers only.
@@ -113,11 +125,16 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var bundle = request is null ? null : ReadBundle(request.Bundle);
         if (bundle is null)
+        {
             return new List<Error> { Errors.Recovery.BundleInvalid }.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<RecoverySubmissionResultDto>>(
             new SubmitRecoveryBundleCommand(
@@ -130,18 +147,28 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     /// <summary>The bundle's members, or null when one is missing or of the wrong JSON type.</summary>
     private static RecoveryBundle? ReadBundle(JsonElement bundle)
     {
         if (bundle.ValueKind != JsonValueKind.Object)
+        {
             return null;
+        }
 
         if (!TryGetString(bundle, "format", out var format)
-            || !bundle.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var versionNumber)
-            || !bundle.TryGetProperty("shopId", out var shopId) || shopId.ValueKind != JsonValueKind.String || !shopId.TryGetGuid(out var shopGuid)
+            || !bundle.TryGetProperty(
+                "version",
+                out var version) || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var versionNumber)
+            || !bundle.TryGetProperty(
+                "shopId",
+                out var shopId) || shopId.ValueKind != JsonValueKind.String || !shopId.TryGetGuid(out var shopGuid)
             || !TryGetString(bundle, "deviceId", out var deviceId)
-            || !bundle.TryGetProperty("exportedAt", out var exportedAt) || exportedAt.ValueKind != JsonValueKind.String || !exportedAt.TryGetDateTimeOffset(out var exportedAtValue)
+            || !bundle.TryGetProperty(
+                "exportedAt",
+                out var exportedAt)
+                    || exportedAt.ValueKind != JsonValueKind.String || !exportedAt.TryGetDateTimeOffset(out var exportedAtValue)
             || !TryGetString(bundle, "checksum", out var checksum)
             || !bundle.TryGetProperty("invoices", out var invoices) || invoices.ValueKind != JsonValueKind.Array)
         {
@@ -156,7 +183,9 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
     {
         value = string.Empty;
         if (!element.TryGetProperty(name, out var property) || property.ValueKind != JsonValueKind.String)
+        {
             return false;
+        }
 
         value = property.GetString()!;
         return true;

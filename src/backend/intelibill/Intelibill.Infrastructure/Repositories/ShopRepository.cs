@@ -33,7 +33,9 @@ internal sealed partial class ShopRepository(ApplicationDbContext context)
         CancellationToken cancellationToken = default) =>
         await _context.ShopMemberships
             .Include(sm => sm.Shop)
-            .FirstOrDefaultAsync(sm => sm.UserId == userId && sm.ShopId == shopId && sm.Status == MembershipStatus.Active, cancellationToken);
+            .FirstOrDefaultAsync(
+                sm => sm.UserId == userId && sm.ShopId == shopId && sm.Status == MembershipStatus.Active,
+                cancellationToken);
 
     public async Task<ShopMembership?> GetDefaultMembershipAsync(
         Guid userId,
@@ -61,7 +63,11 @@ internal sealed partial class ShopRepository(ApplicationDbContext context)
     public async Task<Shop?> GetCurrentForSetupAsync(Guid shopId, CancellationToken cancellationToken = default)
     {
         var shop = await DbSet.SingleOrDefaultAsync(row => row.Id == shopId, cancellationToken);
-        if (shop is not null) await _context.Entry(shop).ReloadAsync(cancellationToken);
+        if (shop is not null)
+        {
+            await _context.Entry(shop).ReloadAsync(cancellationToken);
+        }
+
         return shop;
     }
 

@@ -16,11 +16,15 @@ internal static class PaymentAuthorization
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(actorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var membership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == shopId);
         if (membership is null || !membership.IsActive)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         return membership.Role;
     }
@@ -33,7 +37,9 @@ internal static class PaymentAuthorization
     {
         var role = await RoleAsync(userRepository, actorUserId, shopId, cancellationToken);
         if (role.IsError)
+        {
             return role.Errors;
+        }
 
         return role.Value is ShopRole.Owner or ShopRole.Manager
             ? Result.Success

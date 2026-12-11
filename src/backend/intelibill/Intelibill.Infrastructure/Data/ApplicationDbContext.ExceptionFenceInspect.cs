@@ -6,6 +6,7 @@ namespace Intelibill.Infrastructure.Data;
 public partial class ApplicationDbContext
 {
 
+#pragma warning disable IB1004 // Keep the database function signature and parameter order.
     [DbFunction("exception_fence_inspect", "public")]
     internal IQueryable<ExceptionFenceInspectResult> ExceptionFenceInspect(
         Guid? argument0,
@@ -21,6 +22,7 @@ public partial class ApplicationDbContext
         Guid? argument10,
         int? argument11,
         DateTimeOffset? argument12) =>
+#pragma warning restore IB1004
         FromExpression(
             () => ExceptionFenceInspect(
             argument0,

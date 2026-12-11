@@ -10,7 +10,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 /// In-process stand-in for the documented Razorpay order and payment endpoints. It is the only transport the
 /// adapter sees in tests: nothing here reaches api.razorpay.com and every credential is a fixture value.
 /// </summary>
-internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.KeyId, string fixtureKeySecret = FakeRazorpay.KeySecret, int sequenceStart = 0) : HttpMessageHandler
+internal sealed partial class FakeRazorpay(
+    string fixtureKeyId = FakeRazorpay.KeyId,
+    string fixtureKeySecret = FakeRazorpay.KeySecret,
+    int sequenceStart = 0) : HttpMessageHandler
 {
     internal const string KeyId = "rzp_test_fixture";
     internal const string KeySecret = "fixture-secret";
@@ -47,7 +50,7 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
     internal TaskCompletionSource StallReached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     internal TaskCompletionSource ReleaseHeld { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     internal List<string> Calls { get; } = [];
-    internal int Posts { get { lock (gate) return Calls.Count(c => c.StartsWith("POST ", StringComparison.Ordinal)); } }
+    internal int Posts { get { lock (gate) { return Calls.Count(c => c.StartsWith("POST ", StringComparison.Ordinal)); } } }
 
     internal static Dictionary<string, string?> Settings(string? methods = null) => new()
     {
@@ -63,9 +66,27 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
         ["Payments:Razorpay:Methods:1"] = "upi",
     };
 
-    internal JsonObject Payment(string id) { lock (gate) return payments.Single(p => p["id"]!.GetValue<string>() == id); }
-    internal string[] OrderIds() { lock (gate) return [.. orders.Keys.Order(StringComparer.Ordinal)]; }
-    internal string OrderId() { lock (gate) return orders.Keys.Single(); }
+    internal JsonObject Payment(string id)
+    {
+        lock (gate)
+        {
+            return payments.Single(p => p["id"]!.GetValue<string>() == id);
+        }
+    }
+    internal string[] OrderIds()
+    {
+        lock (gate)
+        {
+            return [.. orders.Keys.Order(StringComparer.Ordinal)];
+        }
+    }
+    internal string OrderId()
+    {
+        lock (gate)
+        {
+            return orders.Keys.Single();
+        }
+    }
 
     /// <summary>Changes one field of a payment only as the order's payment collection reports it, not its own entity.</summary>
     internal void PatchCollectionEntry(string paymentId, string field, JsonNode? value)
@@ -73,7 +94,10 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
         lock (gate)
         {
             if (!collectionPatches.TryGetValue(paymentId, out var patch))
+            {
                 collectionPatches[paymentId] = patch = [];
+            }
+
             patch[field] = value;
         }
     }
@@ -83,20 +107,49 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
         lock (gate)
         {
             if (!collectionOmissions.TryGetValue(paymentId, out var omitted))
+            {
                 collectionOmissions[paymentId] = omitted = [];
+            }
+
             omitted.Add(field);
         }
     }
-    internal JsonObject Order(string id) { lock (gate) return orders[id]; }
+    internal JsonObject Order(string id)
+    {
+        lock (gate)
+        {
+            return orders[id];
+        }
+    }
 
     /// <summary>Leaves a payment out of its order's payment collection while the order still counts its attempt.</summary>
-    internal void HideFromCollection(string paymentId) { lock (gate) hiddenFromCollection.Add(paymentId); }
-    internal void RevealInCollection(string paymentId) { lock (gate) hiddenFromCollection.Remove(paymentId); }
+    internal void HideFromCollection(string paymentId)
+    {
+        lock (gate)
+        {
+            hiddenFromCollection.Add(paymentId);
+        }
+    }
+    internal void RevealInCollection(string paymentId)
+    {
+        lock (gate)
+        {
+            hiddenFromCollection.Remove(paymentId);
+        }
+    }
     /// <summary>Lists a payment twice in its order's payment collection, as a repeated page entry would.</summary>
-    internal void DuplicateInCollection(string paymentId) { lock (gate) duplicatedInCollection.Add(paymentId); }
+    internal void DuplicateInCollection(string paymentId)
+    {
+        lock (gate)
+        {
+            duplicatedInCollection.Add(paymentId);
+        }
+    }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal string AddPayment(string orderId, string status, long? amount = null, string? currency = null, string? onOrder = null,
         string method = "upi", long? createdAt = null, bool withAmountCaptured = true)
+#pragma warning restore IB1004
     {
         lock (gate)
         {
@@ -104,9 +157,14 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
             var id = $"pay_fixture{++sequence:D6}";
             payments.Add(new JsonObject
             {
-                ["id"] = id, ["entity"] = "payment", ["order_id"] = onOrder ?? orderId, ["status"] = status,
-                ["captured"] = status == "captured", ["method"] = method,
-                ["amount"] = amount ?? order["amount"]!.GetValue<long>(), ["currency"] = currency ?? order["currency"]!.GetValue<string>(),
+                ["id"] = id,
+                ["entity"] = "payment",
+                ["order_id"] = onOrder ?? orderId,
+                ["status"] = status,
+                ["captured"] = status == "captured",
+                ["method"] = method,
+                ["amount"] = amount ?? order["amount"]!.GetValue<long>(),
+                ["currency"] = currency ?? order["currency"]!.GetValue<string>(),
                 ["created_at"] = createdAt ?? Clock().ToUnixTimeSeconds(),
             });
             // Payment fetches document amount_refunded and refund_status; amount_captured is not always present.
@@ -114,13 +172,18 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
             added["amount_refunded"] = 0;
             added["refund_status"] = null;
             if (status == "captured" && withAmountCaptured)
+            {
                 added["amount_captured"] = added["amount"]!.GetValue<long>();
+            }
+
             if (onOrder is null)
             {
                 // Razorpay counts every payment attempt on the order and marks a created order attempted.
                 order["attempts"] = (order["attempts"]?.GetValue<int>() ?? 0) + 1;
                 if (order["status"]?.GetValue<string>() == "created")
+                {
                     order["status"] = "attempted";
+                }
             }
             if (status == "captured" && onOrder is null)
             {
@@ -140,7 +203,10 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
             var payment = payments.Single(p => p["id"]!.GetValue<string>() == paymentId);
             (payment["status"], payment["captured"]) = (status, status == "captured");
             if (status != "captured")
+            {
                 return;
+            }
+
             var order = orders[payment["order_id"]!.GetValue<string>()];
             payment["amount_captured"] = payment["amount"]!.GetValue<long>();
             (order["amount_paid"], order["amount_due"], order["status"]) = (order["amount"]!.GetValue<long>(), 0, "paid");
@@ -154,7 +220,10 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
     {
         var expected = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{fixtureKeyId}:{fixtureKeySecret}"));
         if (request.Headers.Authorization is not { Scheme: "Basic", Parameter: { } given } || given != expected)
-            return Json(HttpStatusCode.Unauthorized, new JsonObject());
+        {
+            return Json(HttpStatusCode.Unauthorized, []);
+        }
+
         var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(ct);
         HttpResponseMessage response;
         bool hold, stall;
@@ -163,10 +232,18 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
             var call = $"{request.Method} {request.RequestUri!.PathAndQuery}";
             Calls.Add(call);
             if (LengthlessOversize)
+            {
                 return Oversize();
+            }
+
             if (Redirect)
+            {
                 return new HttpResponseMessage(HttpStatusCode.Redirect) { Headers = { Location = new Uri("https://attacker.example/") } };
+            }
+
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             response = Route(request, body);
+#pragma warning restore CA2000
             if (TruncateWhen?.Invoke(call) == true)
             {
                 TruncateWhen = null;
@@ -174,7 +251,10 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
             }
             hold = HoldWhen?.Invoke(call) == true;
             if (hold)
+            {
                 HoldWhen = null;
+            }
+
             stall = StallWhen?.Invoke(call) == true;
         }
         if (stall)
@@ -224,7 +304,9 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
         public override void Flush() { }
         public override int Read(byte[] buffer, int offset, int count) => Fill(buffer.AsSpan(offset, count));
         public override int Read(Span<byte> buffer) => Fill(buffer);
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default) => ValueTask.FromResult(Fill(buffer.Span));
+        public override ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken ct = default) => ValueTask.FromResult(Fill(buffer.Span));
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
@@ -244,13 +326,28 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
         var path = request.RequestUri!.AbsolutePath.TrimEnd('/');
         var query = request.RequestUri.Query;
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (RefundRoute(request, parts, body) is { } refund) return refund;
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
+        if (RefundRoute(request, parts, body) is { } refund)
+        {
+            return refund;
+        }
+#pragma warning restore CA2000
+
         if (request.Method == HttpMethod.Post && path == "/v1/orders")
+        {
             return Create(JsonNode.Parse(body!)!.AsObject());
+        }
+
         if (request.Method != HttpMethod.Get)
-            return Json(HttpStatusCode.BadRequest, new JsonObject());
+        {
+            return Json(HttpStatusCode.BadRequest, []);
+        }
+
         if (path == "/v1/orders")
+        {
             return Collection(orders.Values.Where(o => query.Contains($"receipt={o["receipt"]}", StringComparison.Ordinal)));
+        }
+
         return parts switch
         {
             ["v1", "orders", var id] when orders.ContainsKey(id) && FailOrderReads > 0 => FailOrderRead(),
@@ -261,7 +358,7 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
                 FailPaymentRead(),
             ["v1", "payments", var id] when payments.SingleOrDefault(p => p["id"]!.GetValue<string>() == id) is { } payment =>
                 Json(HttpStatusCode.OK, Copy(payment)),
-            _ => Json(HttpStatusCode.NotFound, new JsonObject()),
+            _ => Json(HttpStatusCode.NotFound, []),
         };
     }
 
@@ -272,24 +369,34 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
     private HttpResponseMessage FailOrderRead()
     {
         FailOrderReads--;
-        return Json(HttpStatusCode.ServiceUnavailable, new JsonObject());
+        return Json(HttpStatusCode.ServiceUnavailable, []);
     }
 
     private HttpResponseMessage FailPaymentRead()
     {
         FailPaymentReads--;
-        return Json(HttpStatusCode.ServiceUnavailable, new JsonObject());
+        return Json(HttpStatusCode.ServiceUnavailable, []);
     }
 
     private JsonObject Patched(JsonObject payment)
     {
         var copy = Copy(payment);
         if (collectionPatches.TryGetValue(payment["id"]!.GetValue<string>(), out var patch))
+        {
             foreach (var (field, value) in patch)
+            {
                 copy[field] = value?.DeepClone();
+            }
+        }
+
         if (collectionOmissions.TryGetValue(payment["id"]!.GetValue<string>(), out var omitted))
+        {
             foreach (var field in omitted)
+            {
                 copy.Remove(field);
+            }
+        }
+
         return copy;
     }
 
@@ -298,14 +405,25 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
         var id = $"order_fixture{++sequence:D6}";
         var order = new JsonObject
         {
-            ["id"] = id, ["entity"] = "order", ["amount"] = input["amount"]!.GetValue<long>(),
-            ["currency"] = input["currency"]!.GetValue<string>(), ["receipt"] = input["receipt"]!.GetValue<string>(),
-            ["partial_payment"] = input["partial_payment"]?.GetValue<bool>() ?? false, ["status"] = "created",
-            ["attempts"] = 0, ["amount_paid"] = 0, ["amount_due"] = input["amount"]!.GetValue<long>(), ["notes"] = input["notes"]!.DeepClone(), ["created_at"] = Clock().ToUnixTimeSeconds(),
+            ["id"] = id,
+            ["entity"] = "order",
+            ["amount"] = input["amount"]!.GetValue<long>(),
+            ["currency"] = input["currency"]!.GetValue<string>(),
+            ["receipt"] = input["receipt"]!.GetValue<string>(),
+            ["partial_payment"] = input["partial_payment"]?.GetValue<bool>() ?? false,
+            ["status"] = "created",
+            ["attempts"] = 0,
+            ["amount_paid"] = 0,
+            ["amount_due"] = input["amount"]!.GetValue<long>(),
+            ["notes"] = input["notes"]!.DeepClone(),
+            ["created_at"] = Clock().ToUnixTimeSeconds(),
         };
         orders[id] = order;
         if (LoseCreateResponse)
+        {
             throw new HttpRequestException("fixture: response lost after the provider created the order");
+        }
+
         return Json(HttpStatusCode.OK, Copy(order));
     }
 

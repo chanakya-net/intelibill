@@ -31,6 +31,7 @@ public sealed class RecordSaleReturnCommandHandler(
     BatchDispositionService dispositions,
     IInvoiceNumberAllocator invoiceNumberAllocator)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<Success>> HandleAsync(
         RecordSaleReturnCommand command,
@@ -77,6 +78,7 @@ public sealed class RecordSaleReturnCommandHandler(
 
         return await ExecuteAsync(command, ownsTransaction: true, cancellationToken);
     }
+#pragma warning restore CA1062
 
     private Task<ErrorOr<Success>> ExecuteAsync(
         RecordSaleReturnCommand command,
@@ -180,33 +182,13 @@ public sealed class RecordSaleReturnCommandHandler(
             return restored.Errors;
         }
 
-        var saleReturnOrError = BuildReturnAggregate(command, prepared, restored.Value, processedAt);
-        if (saleReturnOrError.IsError)
+        var stagedReturn = await StageReturnedStockAsync(command, session, processedAt, prepared, restored.Value, cancellationToken);
+        if (stagedReturn.IsError)
         {
-            return saleReturnOrError.Errors;
+            return stagedReturn.Errors;
         }
 
-        var saleReturn = saleReturnOrError.Value;
-        var stagedStock = await stockPoster.StageRestorationsUnderBatchLockAsync(
-            command,
-            saleReturn,
-            restored.Value.Restorations,
-            prepared.BusinessDay,
-            processedAt,
-            cancellationToken);
-        if (stagedStock.IsError)
-        {
-            return stagedStock.Errors;
-        }
-
-        if (session is not null)
-        {
-            var evidence = saleReturn.RecordRefundEvidence(command.RefundTender, command.RefundConfirmed == true);
-            if (evidence.IsError)
-            {
-                return evidence.Errors;
-            }
-        }
+        var saleReturn = stagedReturn.Value;
 
         var gstReporting = mutationCoordinator.GstReporting ?? GstReporting.Natural(prepared.BusinessDay.Date);
         var stagedCredits = await creditStaging.StageAsync(
@@ -231,6 +213,45 @@ public sealed class RecordSaleReturnCommandHandler(
         }
 
         return await SaveGuardedAsync(command, licence, validated.Sale, saleReturn.Id, recorded, cancellationToken);
+    }
+
+    private async Task<ErrorOr<SaleReturn>> StageReturnedStockAsync(
+        RecordSaleReturnCommand command,
+        TillSession? session,
+        DateTimeOffset processedAt,
+        SaleReturnPrepared prepared,
+        SaleReturnStockPoster.StockRestoration restored,
+        CancellationToken cancellationToken)
+    {
+        var saleReturnOrError = BuildReturnAggregate(command, prepared, restored, processedAt);
+        if (saleReturnOrError.IsError)
+        {
+            return saleReturnOrError.Errors;
+        }
+
+        var saleReturn = saleReturnOrError.Value;
+        var stagedStock = await stockPoster.StageRestorationsUnderBatchLockAsync(
+            command,
+            saleReturn,
+            restored.Restorations,
+            prepared.BusinessDay,
+            processedAt,
+            cancellationToken);
+        if (stagedStock.IsError)
+        {
+            return stagedStock.Errors;
+        }
+
+        if (session is not null)
+        {
+            var evidence = saleReturn.RecordRefundEvidence(command.RefundTender, command.RefundConfirmed == true);
+            if (evidence.IsError)
+            {
+                return evidence.Errors;
+            }
+        }
+
+        return saleReturn;
     }
 
     private async Task<ErrorOr<CreditNoteIssueContext?>> AllocateCreditNoteContextAsync(

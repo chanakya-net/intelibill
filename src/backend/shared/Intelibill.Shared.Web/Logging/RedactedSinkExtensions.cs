@@ -6,6 +6,7 @@ namespace Intelibill.Shared.Web.Logging;
 
 public static class RedactedSinkExtensions
 {
+#pragma warning disable CA1062 // An explicit null guard on writeTo would change exception behavior.
     /// <summary>
     /// Writes to the sinks <paramref name="configure"/> adds only after <paramref name="redactor"/>
     /// has rewritten each event.
@@ -15,6 +16,7 @@ public static class RedactedSinkExtensions
         LogEventRedactor redactor,
         Action<LoggerSinkConfiguration> configure) =>
         writeTo.Sink(LoggerSinkConfiguration.Wrap(sink => new RedactingSink(sink, redactor), configure));
+#pragma warning restore CA1062
 
     /// <summary>
     /// Puts every sink a host writes to behind <paramref name="redactor"/>: the host's own exporters
@@ -40,7 +42,9 @@ public static class RedactedSinkExtensions
             configuration.WriteTo.Redacted(redactor, redacted =>
             {
                 foreach (var sink in registeredSinks)
+                {
                     redacted.Sink(sink);
+                }
             });
         }
 

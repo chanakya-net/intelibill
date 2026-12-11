@@ -7,7 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class DefinitionCreationGateLicensingTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task Pending_shop_keeps_existing_stock_history_and_quantity_validation()
@@ -18,9 +20,17 @@ public sealed partial class DefinitionCreationGateLicensingTests
         var shop = await CreateShopAsync(client);
         using var received = await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = "Held rice", barcode = "held", uom = "kg", batchNumber = "LOT", quantity = 3.125m,
-            totalPurchaseCost = 6m, mrp = 2m, salesPrice = 2m, taxRatePercent = 0m,
-            taxIncluded = false, purchaseTaxIncluded = false,
+            itemName = "Held rice",
+            barcode = "held",
+            uom = "kg",
+            batchNumber = "LOT",
+            quantity = 3.125m,
+            totalPurchaseCost = 6m,
+            mrp = 2m,
+            salesPrice = 2m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
+            purchaseTaxIncluded = false,
         }, Ct);
         await ReadSuccessAsync(received);
         var before = await ReadStockAsync(shop);
@@ -29,8 +39,10 @@ public sealed partial class DefinitionCreationGateLicensingTests
         await EnforceAsync(shop);
 
         foreach (var writer in new[] { "item", "service", "import" })
+        {
             await AssertProblemAsync(await WriteAsync(client, writer, "pending"), HttpStatusCode.Forbidden,
                 "Licence.PendingActivation");
+        }
 
         using var list = await client.GetAsync("/api/items", Ct);
         await ReadSuccessAsync(list);
@@ -117,7 +129,9 @@ public sealed partial class DefinitionCreationGateLicensingTests
             await db.SaveChangesAsync(Ct);
         }
         using var switched = await staff.PostAsJsonAsync("/api/shops/switch", new { shopId = binding.Shop }, Ct);
-        staff.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(switched)).GetProperty("accessToken").GetString());
+        staff.DefaultRequestHeaders.Authorization = new(
+            "Bearer",
+            (await ReadSuccessAsync(switched)).GetProperty("accessToken").GetString());
 
         using var itemPost = await WriteAsync(staff, "item", "staff-post");
         using var servicePost = await WriteAsync(staff, "service", "staff-post");
@@ -167,7 +181,8 @@ public sealed partial class DefinitionCreationGateLicensingTests
         var quantity = await db.InventoryBatches.Where(x => x.ShopId == shop).Select(x => x.Quantity).SingleAsync(Ct);
         var movementCount = await db.StockTransactions.CountAsync(x => x.ShopId == shop, Ct);
         _output.WriteLine(
-            $"PostgreSQL items: 1; unit: {item.UnitCode}; scale: {item.QuantityScale}; batches: 1; quantity: {quantity}; stock movements: {movementCount}");
+            $"PostgreSQL items: 1; unit: {item.UnitCode}; scale: {item.QuantityScale}; batches: 1; quantity: " +
+            $"{quantity}; stock movements: {movementCount}");
         return new(item.Id, item.UnitCode, item.QuantityScale, quantity, movementCount);
     }
 

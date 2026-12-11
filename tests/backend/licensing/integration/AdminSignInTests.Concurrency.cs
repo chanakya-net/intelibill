@@ -45,7 +45,10 @@ public sealed partial class AdminSignInTests
         }
         finally
         {
-            foreach (var response in responses) response.Dispose();
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
         }
 
         Assert.Equal(1L, await LicensingPostgreSqlFixture.ReadScalarAsync(runtime, "SELECT count(*) FROM admin_sessions"));

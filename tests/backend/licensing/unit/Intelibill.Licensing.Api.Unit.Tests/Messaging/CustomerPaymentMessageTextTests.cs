@@ -53,7 +53,7 @@ public sealed class CustomerPaymentMessageTextTests
             new ReadCustomerBillingDocumentContentQuery(Proof, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()),
     };
 
-    public static TheoryData<string> Cases => new(Messages.Keys);
+    public static TheoryData<string> Cases => [with(Messages.Keys)];
 
     [Theory]
     [MemberData(nameof(Cases))]

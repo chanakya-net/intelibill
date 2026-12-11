@@ -4,6 +4,7 @@ using Intelibill.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Infrastructure.Repositories;
+
 internal sealed class SupplierReturnRepository(ApplicationDbContext context)
     : RepositoryBase<SupplierReturn>(context), ISupplierReturnRepository
 {
@@ -18,12 +19,12 @@ internal sealed class SupplierReturnRepository(ApplicationDbContext context)
         .ThenInclude(credit => credit!.Lines);
     public Task<SupplierReturn?> GetDetailAsync(Guid shopId, Guid id, CancellationToken cancellationToken) => Details(shopId)
         .AsNoTracking()
-        .FirstOrDefaultAsync(x=>x.Id==id,cancellationToken);
+        .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     public async Task<IReadOnlyList<SupplierReturn>> GetByReceiptsAsync(
         Guid shopId,
         IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken) => await Details(shopId)
-        .Where(x=>x.Lines.Any(l=>ids.Contains(l.ReceiptValueId)))
+        .Where(x => x.Lines.Any(l => ids.Contains(l.ReceiptValueId)))
         .ToListAsync(cancellationToken);
     public async Task<IReadOnlyDictionary<Guid, decimal>> GetShippedQuantitiesAsync(
         Guid shopId,
@@ -31,7 +32,9 @@ internal sealed class SupplierReturnRepository(ApplicationDbContext context)
         CancellationToken cancellationToken)
     {
         if (receiptIds.Count == 0)
+        {
             return new Dictionary<Guid, decimal>();
+        }
 
         return await Context.SupplierReturnLines.AsNoTracking()
             .Where(line => line.ShopId == shopId && receiptIds.Contains(line.ReceiptValueId))
@@ -59,13 +62,24 @@ internal sealed class SupplierReturnRepository(ApplicationDbContext context)
     {
         var rows = ShopReturns(shopId);
         if (filter.SupplierId is { } supplierId)
+        {
             rows = rows.Where(row => row.SupplierId == supplierId);
+        }
+
         if (filter.ReceiptId is { } receiptId)
+        {
             rows = rows.Where(row => row.Lines.Any(line => line.ReceiptValueId == receiptId));
+        }
+
         if (filter.Status is { } status)
+        {
             rows = rows.Where(row => row.Status == status);
+        }
+
         if (filter.Search is not { Length: > 0 } search)
+        {
             return rows;
+        }
 
         var pattern = PartyDirectorySearch.Pattern(search);
         return rows.Where(row =>
@@ -78,15 +92,19 @@ internal sealed class SupplierReturnRepository(ApplicationDbContext context)
 
     public async Task AddCreditAsync(
         SupplierReturnCredit credit,
-        CancellationToken cancellationToken) => await Context.SupplierReturnCredits.AddAsync(credit,cancellationToken);
+        CancellationToken cancellationToken) => await Context.SupplierReturnCredits.AddAsync(credit, cancellationToken);
     public async Task<IReadOnlyList<PurchaseReceiptValue>> GetReceiptsAsync(
         Guid shopId,
         IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken)
     {
         // Query after root locks; reload any entity the command may have resolved before locking.
-        var rows=await Context.PurchaseReceiptValues.Where(x=>x.ShopId==shopId && ids.Contains(x.Id)).ToListAsync(cancellationToken);
-        foreach(var row in rows) await Context.Entry(row).ReloadAsync(cancellationToken);
+        var rows = await Context.PurchaseReceiptValues.Where(x => x.ShopId == shopId && ids.Contains(x.Id)).ToListAsync(cancellationToken);
+        foreach (var row in rows)
+        {
+            await Context.Entry(row).ReloadAsync(cancellationToken);
+        }
+
         return rows;
     }
     public async Task<IReadOnlyList<PurchaseReceiptValue>> GetGroupReceiptsAsync(
@@ -94,12 +112,12 @@ internal sealed class SupplierReturnRepository(ApplicationDbContext context)
         Guid groupId,
         CancellationToken cancellationToken)
     {
-        var lineIds=await Context.PurchaseOrderReceiptLines.AsNoTracking()
-            .Where(line=>line.PurchaseOrderReceiptId==groupId
-                && Context.PurchaseOrderReceipts.Any(receipt=>receipt.Id==groupId && receipt.ShopId==shopId))
-            .Select(line=>line.Id).ToListAsync(cancellationToken);
+        var lineIds = await Context.PurchaseOrderReceiptLines.AsNoTracking()
+            .Where(line => line.PurchaseOrderReceiptId == groupId
+                && Context.PurchaseOrderReceipts.Any(receipt => receipt.Id == groupId && receipt.ShopId == shopId))
+            .Select(line => line.Id).ToListAsync(cancellationToken);
         return await Context.PurchaseReceiptValues.AsNoTracking()
-            .Where(receipt=>receipt.ShopId==shopId
+            .Where(receipt => receipt.ShopId == shopId
                 && receipt.PurchaseOrderReceiptLineId.HasValue
                 && lineIds.Contains(receipt.PurchaseOrderReceiptLineId.Value))
             .ToListAsync(cancellationToken);
@@ -109,19 +127,21 @@ internal sealed class SupplierReturnRepository(ApplicationDbContext context)
         IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken) => await Context.PurchaseReceiptValues
         .AsNoTracking()
-        .Where(x=>x.ShopId==shopId && x.PurchaseOrderReceiptLineId.HasValue && ids.Contains(x.PurchaseOrderReceiptLineId.Value))
+        .Where(x => x.ShopId == shopId && x.PurchaseOrderReceiptLineId.HasValue && ids.Contains(x.PurchaseOrderReceiptLineId.Value))
         .ToListAsync(cancellationToken);
     public async Task<IReadOnlyList<SupplierReturn>> GetByLedgerEntriesAsync(
         Guid shopId,
         IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken) => await Details(shopId)
-        .Where(x=>x.Credit!=null && x.Credit.Lines.Any(l=>l.SupplierLedgerEntryId.HasValue && ids.Contains(l.SupplierLedgerEntryId.Value)))
+        .Where(
+            x => x.Credit != null
+                && x.Credit.Lines.Any(l => l.SupplierLedgerEntryId.HasValue && ids.Contains(l.SupplierLedgerEntryId.Value)))
         .ToListAsync(cancellationToken);
     public Task<bool> HasCountHistoryAsync(
         Guid shopId,
         Guid batchId,
         CancellationToken cancellationToken) => Context.StockCounts
-        .AnyAsync(x=>x.ShopId==shopId && x.InventoryBatchId==batchId,cancellationToken);
+        .AnyAsync(x => x.ShopId == shopId && x.InventoryBatchId == batchId, cancellationToken);
 }
 internal sealed class PurchaseReceiptReversalRepository(ApplicationDbContext context)
     : RepositoryBase<PurchaseReceiptReversal>(context), IPurchaseReceiptReversalRepository
@@ -131,6 +151,6 @@ internal sealed class PurchaseReceiptReversalRepository(ApplicationDbContext con
         IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken) => await Context.PurchaseReceiptReversals
         .AsNoTracking()
-        .Where(x=>x.ShopId==shopId && ids.Contains(x.ReceiptValueId))
+        .Where(x => x.ShopId == shopId && ids.Contains(x.ReceiptValueId))
         .ToListAsync(cancellationToken);
 }

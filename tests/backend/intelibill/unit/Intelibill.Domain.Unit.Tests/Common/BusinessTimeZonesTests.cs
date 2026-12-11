@@ -11,7 +11,9 @@ public class BusinessTimeZonesTests
 
         Assert.Equal(TimeSpan.FromMinutes(330), zone.BaseUtcOffset);
         Assert.False(zone.SupportsDaylightSavingTime);
-        Assert.Equal(new DateOnly(2026, 10, 21), BusinessCalendar.DateOf(DateTimeOffset.Parse("2026-10-20T20:30:00Z", System.Globalization.CultureInfo.InvariantCulture), zone));
+        Assert.Equal(
+            new DateOnly(2026, 10, 21),
+            BusinessCalendar.DateOf(DateTimeOffset.Parse("2026-10-20T20:30:00Z", System.Globalization.CultureInfo.InvariantCulture), zone));
     }
 
     [Fact]

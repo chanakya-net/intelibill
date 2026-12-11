@@ -72,33 +72,33 @@ public static class Gstr1ReportAssembler
         IReadOnlyList<Gstr1CreditNote> cdnr,
         IReadOnlyList<Gstr1CreditNote> cdnur)
     {
-        var taxable = b2b.Sum(i => i.Items.Sum(x => x.TaxableValue))
-            + b2cl.Sum(i => i.Items.Sum(x => x.TaxableValue))
+        var taxable = b2b.Sum(decimal (Gstr1B2bInvoice i) => i.Items.Sum(x => x.TaxableValue))
+            + b2cl.Sum(decimal (Gstr1B2clInvoice i) => i.Items.Sum(x => x.TaxableValue))
             + b2cs.Sum(r => r.TaxableValue)
-            - cdnr.Sum(n => n.Items.Sum(x => x.TaxableValue))
-            - cdnur.Sum(n => n.Items.Sum(x => x.TaxableValue));
+            - cdnr.Sum(decimal (Gstr1CreditNote n) => n.Items.Sum(x => x.TaxableValue))
+            - cdnur.Sum(decimal (Gstr1CreditNote n) => n.Items.Sum(x => x.TaxableValue));
 
-        var igst = b2b.Sum(i => i.Items.Sum(x => x.Igst))
-            + b2cl.Sum(i => i.Items.Sum(x => x.Igst))
+        var igst = b2b.Sum(decimal (Gstr1B2bInvoice i) => i.Items.Sum(x => x.Igst))
+            + b2cl.Sum(decimal (Gstr1B2clInvoice i) => i.Items.Sum(x => x.Igst))
             + b2cs.Sum(r => r.Igst)
-            - cdnr.Sum(n => n.Items.Sum(x => x.Igst))
-            - cdnur.Sum(n => n.Items.Sum(x => x.Igst));
+            - cdnr.Sum(decimal (Gstr1CreditNote n) => n.Items.Sum(x => x.Igst))
+            - cdnur.Sum(decimal (Gstr1CreditNote n) => n.Items.Sum(x => x.Igst));
 
-        var cgst = b2b.Sum(i => i.Items.Sum(x => x.Cgst))
+        var cgst = b2b.Sum(decimal (Gstr1B2bInvoice i) => i.Items.Sum(x => x.Cgst))
             + b2cs.Sum(r => r.Cgst)
-            - cdnr.Sum(n => n.Items.Sum(x => x.Cgst))
-            - cdnur.Sum(n => n.Items.Sum(x => x.Cgst));
+            - cdnr.Sum(decimal (Gstr1CreditNote n) => n.Items.Sum(x => x.Cgst))
+            - cdnur.Sum(decimal (Gstr1CreditNote n) => n.Items.Sum(x => x.Cgst));
 
-        var sgst = b2b.Sum(i => i.Items.Sum(x => x.SgstUtgst))
+        var sgst = b2b.Sum(decimal (Gstr1B2bInvoice i) => i.Items.Sum(x => x.SgstUtgst))
             + b2cs.Sum(r => r.SgstUtgst)
-            - cdnr.Sum(n => n.Items.Sum(x => x.SgstUtgst))
-            - cdnur.Sum(n => n.Items.Sum(x => x.SgstUtgst));
+            - cdnr.Sum(decimal (Gstr1CreditNote n) => n.Items.Sum(x => x.SgstUtgst))
+            - cdnur.Sum(decimal (Gstr1CreditNote n) => n.Items.Sum(x => x.SgstUtgst));
 
-        var cess = b2b.Sum(i => i.Items.Sum(x => x.Cess))
-            + b2cl.Sum(i => i.Items.Sum(x => x.Cess))
+        var cess = b2b.Sum(decimal (Gstr1B2bInvoice i) => i.Items.Sum(x => x.Cess))
+            + b2cl.Sum(decimal (Gstr1B2clInvoice i) => i.Items.Sum(x => x.Cess))
             + b2cs.Sum(r => r.Cess)
-            - cdnr.Sum(n => n.Items.Sum(x => x.Cess))
-            - cdnur.Sum(n => n.Items.Sum(x => x.Cess));
+            - cdnr.Sum(decimal (Gstr1CreditNote n) => n.Items.Sum(x => x.Cess))
+            - cdnur.Sum(decimal (Gstr1CreditNote n) => n.Items.Sum(x => x.Cess));
 
         var documentCount = scopedDocs.Count(doc => !doc.IsCancelled && !doc.AlreadyReportedInIff);
         return new Gstr1Totals(taxable, igst, cgst, sgst, cess, documentCount);

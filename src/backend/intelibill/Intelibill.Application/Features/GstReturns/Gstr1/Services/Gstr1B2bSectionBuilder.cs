@@ -6,6 +6,7 @@ namespace Intelibill.Application.Features.GstReturns.Gstr1.Services;
 /// <summary>Builds Table 4A (B2B regular outward taxable invoices to registered buyers).</summary>
 public static class Gstr1B2bSectionBuilder
 {
+#pragma warning disable CA1062 // An explicit null guard on documents would change exception behavior.
     public static IReadOnlyList<Gstr1B2bInvoice> Build(IReadOnlyList<ClassifiedGstr1Document> documents)
     {
         var results = new List<Gstr1B2bInvoice>();
@@ -45,6 +46,7 @@ public static class Gstr1B2bSectionBuilder
             .ThenBy(inv => inv.InvoiceNumber, StringComparer.Ordinal)
             .ToArray();
     }
+#pragma warning restore CA1062
 
     internal static IReadOnlyList<Gstr1RateItem> BuildRateItems(
         IReadOnlyList<ClassifiedGstr1Line> lines,

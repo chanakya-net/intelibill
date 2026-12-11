@@ -21,26 +21,35 @@ public sealed class GetCustomerAccountQueryHandler(
     IShopRepository shopRepository,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<CustomerAccountDto>> HandleAsync(GetCustomerAccountQuery query, CancellationToken cancellationToken)
     {
         var authorization = await AuthorizeActorAsync(query, cancellationToken);
         if (authorization.IsError)
+        {
             return authorization.Errors;
+        }
 
         if (query.From is { } windowStart && query.To is { } windowEnd && windowStart > windowEnd)
+        {
             return Errors.Customer.StatementWindowInvalid;
+        }
 
         var customer = await customerRepository.GetByShopAndIdAsync(query.ActiveShopId, query.CustomerId, cancellationToken);
         if (customer is null)
+        {
             return Errors.Customer.CustomerNotFound;
+        }
 
         var data = await LoadAccountDataAsync(query, cancellationToken);
         var ledger = BuildLedger(query, data);
 
         var asOfOrError = await ResolveAsOfAsync(query, cancellationToken);
         if (asOfOrError.IsError)
+        {
             return asOfOrError.Errors;
+        }
 
         var asOf = asOfOrError.Value;
 
@@ -48,6 +57,7 @@ public sealed class GetCustomerAccountQueryHandler(
 
         return BuildAccountDto(query, customer, data, ledger, saleDtos, asOf);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Success>> AuthorizeActorAsync(
         GetCustomerAccountQuery query,
@@ -55,14 +65,20 @@ public sealed class GetCustomerAccountQueryHandler(
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(query.UserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == query.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Customer.UserIsNotOwnerOrManager;
+        }
 
         return Result.Success;
     }
@@ -73,10 +89,21 @@ public sealed class GetCustomerAccountQueryHandler(
     {
         var sales = await saleRepository.GetByCustomerAsync(query.ActiveShopId, query.CustomerId, cancellationToken);
         var ledgerEntries = await customerLedgerEntryRepository.GetByCustomerAsync(query.ActiveShopId, query.CustomerId, cancellationToken);
-        var outstandingDue = await customerLedgerEntryRepository.GetCustomerBalanceAsync(query.ActiveShopId, query.CustomerId, cancellationToken);
-        var invoiceBalances = (await invoiceBalanceReader.GetForCustomerAsync(query.ActiveShopId, query.CustomerId, null, cancellationToken))
+        var outstandingDue = await customerLedgerEntryRepository.GetCustomerBalanceAsync(
+            query.ActiveShopId,
+            query.CustomerId,
+            cancellationToken);
+        var invoiceBalances = (await invoiceBalanceReader.GetForCustomerAsync(
+            query.ActiveShopId,
+            query.CustomerId,
+            null,
+            cancellationToken))
             .ToDictionary(b => b.SaleId);
-        var receipts = await invoiceBalanceReader.GetReceiptsAsync(query.ActiveShopId, PaymentPartyType.Customer, query.CustomerId, cancellationToken);
+        var receipts = await invoiceBalanceReader.GetReceiptsAsync(
+            query.ActiveShopId,
+            PaymentPartyType.Customer,
+            query.CustomerId,
+            cancellationToken);
         var receiptByLedgerEntry = receipts.ToDictionary(r => r.LedgerEntryId, r => r.ReceiptId);
 
         return new AccountData(sales, ledgerEntries, outstandingDue, invoiceBalances, receipts, receiptByLedgerEntry);
@@ -141,7 +168,9 @@ public sealed class GetCustomerAccountQueryHandler(
 
         var shop = await shopRepository.GetByIdAsync(query.ActiveShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         return businessClock.Today(shop.BusinessTimeZoneId);
     }

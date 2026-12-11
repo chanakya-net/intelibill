@@ -13,6 +13,7 @@ public sealed class FileGstReturnCommandHandler(GstReturnTransitionRunner runner
 {
     private static readonly FileGstReturnCommandValidator Validator = new();
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<GstReturnPeriodDetailDto>> HandleAsync(
         FileGstReturnCommand command,
@@ -25,15 +26,12 @@ public sealed class FileGstReturnCommandHandler(GstReturnTransitionRunner runner
         }
 
         return await runner.FileAsync(
-            command.ShopId,
-            command.ActorUserId,
-            command.ReturnType,
-            command.PeriodStart,
+            new(command.ShopId, command.ActorUserId, command.ReturnType, command.PeriodStart),
             command.ExpectedHash,
-            command.Arn,
-            command.FiledOn,
+            (command.Arn, command.FiledOn),
             command.OperationKey,
             command.Session,
             cancellationToken);
     }
+#pragma warning restore CA1062
 }

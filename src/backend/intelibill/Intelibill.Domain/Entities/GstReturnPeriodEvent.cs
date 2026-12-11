@@ -17,6 +17,7 @@ public sealed class GstReturnPeriodEvent : BaseEntity
 
     private GstReturnPeriodEvent() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static GstReturnPeriodEvent Record(
         GstReturnPeriod period,
         GstReturnEventAction action,
@@ -25,6 +26,7 @@ public sealed class GstReturnPeriodEvent : BaseEntity
         string? reason,
         Guid actorUserId,
         DateTimeOffset occurredAt) =>
+#pragma warning restore IB1004
         new()
         {
             ShopId = period.ShopId,

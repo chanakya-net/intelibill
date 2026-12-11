@@ -29,12 +29,15 @@ public sealed class ReconciliationCaseMapper(
     OfflineTillReconciliationEligibility tillEligibility,
     LicenseHistoryReviewAssessment? historyAssessment = null)
 {
+#pragma warning disable CA1062 // An explicit null guard on issues would change exception behavior.
     public async Task<IReadOnlyList<ReconciliationCaseSummaryDto>> ToSummariesAsync(
         IReadOnlyList<ReconciliationIssue> issues,
         CancellationToken cancellationToken)
     {
         if (issues.Count == 0)
+        {
             return [];
+        }
 
         var names = await userRepository.GetDisplayNamesAsync(
             issues[0].ShopId,
@@ -59,7 +62,9 @@ public sealed class ReconciliationCaseMapper(
                 issue.ResolvedAt))
             .ToList();
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on issue would change exception behavior.
     public async Task<ErrorOr<ReconciliationCaseDto>> ToDetailOrErrorAsync(
         ReconciliationIssue issue,
         OfflineSubmission? submission,
@@ -70,10 +75,15 @@ public sealed class ReconciliationCaseMapper(
     {
         var (dto, denial) = await BuildDetailAsync(issue, submission, role, actorUserId, existingLicence, cancellationToken);
         if (denial is { } err)
+        {
             return err;
+        }
+
         return dto;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on issue would change exception behavior.
     /// <param name="issue">The case, as read (or as just saved).</param>
     /// <param name="submission">The case's envelope, when it has one.</param>
     /// <param name="role">The caller's live role, for the available actions.</param>
@@ -87,6 +97,7 @@ public sealed class ReconciliationCaseMapper(
         CancellationToken cancellationToken,
         ShopLicenceLease? existingLicence = null) =>
         (await BuildDetailAsync(issue, submission, role, actorUserId, existingLicence, cancellationToken)).Dto;
+#pragma warning restore CA1062
 
     private async Task<(ReconciliationCaseDto Dto, Error? Denial)> BuildDetailAsync(
         ReconciliationIssue issue,
@@ -108,7 +119,13 @@ public sealed class ReconciliationCaseMapper(
 
         LicenseHistoryCaseEvaluation? historyEval = historyAssessment is null
             ? null
-            : await historyAssessment.EvaluateAsync(issue, submission, lease, now, existingLicence, targetLinkedSaleId: null, cancellationToken);
+            : await historyAssessment.EvaluateAsync(
+                issue,
+                (submission, lease),
+                now,
+                existingLicence,
+                targetLinkedSaleId: null,
+                cancellationToken);
 
         var actions = AvailableActions(issue, submission, role, actorUserId, expiry, historyEval);
         var candidates = await LinkCandidatesAsync(issue, submission, actions, historyEval, cancellationToken);
@@ -117,7 +134,7 @@ public sealed class ReconciliationCaseMapper(
             ? await tillRepository.FindLatePostingAsync(issue.ShopId, submission.Id, posted, cancellationToken)
             : null;
 
-        var dto = ToCaseDto(issue, submission, lease, names, events, actions, candidates, late, historyEval);
+        var dto = ToCaseDto(issue, submission, lease, names, new CaseHistory(events, actions, candidates, late, historyEval));
         return (dto, historyEval?.Denial);
     }
 
@@ -128,16 +145,27 @@ public sealed class ReconciliationCaseMapper(
     {
         var people = new HashSet<Guid> { issue.CreatedBy };
         if (issue.ResolvedBy is { } resolvedBy)
+        {
             people.Add(resolvedBy);
+        }
+
         foreach (var caseEvent in events)
+        {
             people.Add(caseEvent.ActorUserId);
+        }
+
         if (submission is not null)
         {
             people.Add(submission.SubmittedByUserId);
             if (submission.AssertedIssuerUserId is { } asserted)
+            {
                 people.Add(asserted);
+            }
+
             if (submission.OriginalIssuerUserId is { } original)
+            {
                 people.Add(original);
+            }
         }
 
         return people;
@@ -152,7 +180,9 @@ public sealed class ReconciliationCaseMapper(
             ? await invoiceLeaseRepository.GetByIdAsync(leaseId, cancellationToken)
             : null;
         if (lease is not null && lease.ShopId != issue.ShopId)
+        {
             lease = null;
+        }
 
         return lease;
     }
@@ -206,17 +236,22 @@ public sealed class ReconciliationCaseMapper(
                 historyEval?.RetryEligible ?? false,
                 historyEval?.LinkEligible ?? false);
 
+    private readonly record struct CaseHistory(
+        IReadOnlyList<ReconciliationCaseEvent> Events,
+        IReadOnlyList<ReconciliationAction> Actions,
+        IReadOnlyList<ReconciliationLinkCandidateDto> Candidates,
+        TillLatePosting? Late,
+        LicenseHistoryCaseEvaluation? HistoryEval);
+
     private static ReconciliationCaseDto ToCaseDto(
         ReconciliationIssue issue,
         OfflineSubmission? submission,
         InvoiceLease? lease,
         IReadOnlyDictionary<Guid, string> names,
-        IReadOnlyList<ReconciliationCaseEvent> events,
-        IReadOnlyList<ReconciliationAction> actions,
-        IReadOnlyList<ReconciliationLinkCandidateDto> candidates,
-        TillLatePosting? late,
-        LicenseHistoryCaseEvaluation? historyEval) =>
-        new(
+        CaseHistory caseHistory)
+    {
+        var (events, actions, candidates, late, historyEval) = caseHistory;
+        return new(
             issue.Id,
             issue.Version,
             issue.InvoiceNumber,
@@ -273,6 +308,7 @@ public sealed class ReconciliationCaseMapper(
                     late.IncludedInCount,
                     late.EvidenceReason),
             historyEval?.Dto);
+    }
 
     private readonly record struct ExpiryReviewState(bool TillEligible, bool ExpiryVerified, bool ExpiryLinkVerified);
 
@@ -326,7 +362,9 @@ public sealed class ReconciliationCaseMapper(
             var clientSaleId = submission?.ClientSaleId ?? issue.ClientSaleId;
             var sales = new List<Sale>(2);
             if (await saleRepository.GetByClientSaleIdAsync(issue.ShopId, deviceId, clientSaleId, cancellationToken) is { } byIdentity)
+            {
                 sales.Add(byIdentity);
+            }
 
             // The sale holding a contested number is listed too, but only when the link would accept it.
             if (string.Equals(issue.Code, Errors.Sale.InvoiceNumberAlreadyUsed.Code, StringComparison.Ordinal)
@@ -339,7 +377,8 @@ public sealed class ReconciliationCaseMapper(
 
             foreach (var sale in sales)
             {
-                if ((issue.IssueType != ReconciliationIssueType.ExpiryReview || submission is not null && await expiryAuthority.VerifiesPostedSaleAsync(submission, sale, cancellationToken)) &&
+                if ((issue.IssueType != ReconciliationIssueType.ExpiryReview
+                    || submission is not null && await expiryAuthority.VerifiesPostedSaleAsync(submission, sale, cancellationToken)) &&
                     await ReconciliationLinkRules.CheckSaleAsync(issue, submission, sale, submissionRepository, cancellationToken) is null)
                 {
                     candidates.Add(new ReconciliationLinkCandidateDto(
@@ -362,7 +401,9 @@ public sealed class ReconciliationCaseMapper(
     {
         var invoice = ReadInvoice(submission.PayloadJson);
         if (invoice is null)
+        {
             return null;
+        }
 
         return new OfflineSubmissionDto(
             submission.Id,
@@ -394,7 +435,9 @@ public sealed class ReconciliationCaseMapper(
         }
 
         if (!OfflineSubmissionPayload.HasValidHasherInputs(sale))
+        {
             return null;
+        }
 
         return new OfflineInvoiceSnapshotDto(
             sale!.InvoiceNumber,

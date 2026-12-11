@@ -69,14 +69,19 @@ public sealed class Gstr1SectionBuilderTests
         var report = Gstr1ReportAssembler.Assemble(input);
 
         Assert.Equal("112026", report.Fp);
-        Assert.Single(report.B2b);
-        Assert.Equal(2, report.B2b[0].Items.Count);
+        var b2bInvoice = Assert.Single(report.B2b);
+        Assert.Equal(2, b2bInvoice.Items.Count);
         Assert.Single(report.B2cl);
         var b2cs = Assert.Single(report.B2cs);
         Assert.Equal(800m, b2cs.TaxableValue);
         Assert.Equal(72m, b2cs.Cgst);
         Assert.Equal(72m, b2cs.SgstUtgst);
 
+        AssertCreditNoteReport(report);
+    }
+
+    private static void AssertCreditNoteReport(Gstr1Report report)
+    {
         var cdnr = Assert.Single(report.Cdnr);
         Assert.Equal("CN/2627/000002", cdnr.NoteNumber);
         Assert.Equal(500m, cdnr.Items[0].TaxableValue);
@@ -323,6 +328,7 @@ public sealed class Gstr1SectionBuilderTests
         Assert.Equal(["GQ/2627/000007"], missingHsn.Samples);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static Gstr1OutwardRow MakeRow(
         string docNumber,
         DateOnly docDate,
@@ -343,6 +349,7 @@ public sealed class Gstr1SectionBuilderTests
         int returnPeriod = 202611,
         bool needsClassReview = false,
         string sellerGstin = SellerGstin) =>
+#pragma warning restore IB1004
         new(
             Guid.NewGuid(),
             sellerGstin,
@@ -380,6 +387,7 @@ public sealed class Gstr1SectionBuilderTests
             false,
             invoiceValue);
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static Gstr1OutwardRow MakeCreditNoteRow(
         string docNumber,
         DateOnly docDate,
@@ -401,6 +409,7 @@ public sealed class Gstr1SectionBuilderTests
         decimal invoiceValue,
         GstLedgerEntryKind entryKind = GstLedgerEntryKind.Original,
         int returnPeriod = 202611) =>
+#pragma warning restore IB1004
         new(
             Guid.NewGuid(),
             SellerGstin,

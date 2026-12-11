@@ -21,7 +21,9 @@ public sealed partial class ProviderIdentityContractTests
         await MatchAsync(goldens, "sign-in too large", await browser.SendAsync(HttpMethod.Post, SignInPath, Oversized(4097), csrf));
         await MatchAsync(goldens, "sign-in", await browser.SendAsync(HttpMethod.Post, SignInPath, new
         {
-            email = OwnerEmail, password = console.Password, otp = MfaEnrollmentTests.SignInOtp(console.Seed, console.Clock.GetUtcNow()),
+            email = OwnerEmail,
+            password = console.Password,
+            otp = MfaEnrollmentTests.SignInOtp(console.Seed, console.Clock.GetUtcNow()),
         }, csrf));
         await MatchAsync(goldens, "session", await browser.SendAsync(HttpMethod.Get, "/api/admin/auth/session"));
 
@@ -42,7 +44,10 @@ public sealed partial class ProviderIdentityContractTests
         var attempt = new { email = "unknown.admin@example.test", password = "Wrong-password-0000", otp = "000000" };
 
         for (var count = 0; count < 5; count++)
+        {
             (await browser.SendAsync(HttpMethod.Post, SignInPath, attempt, csrf)).Dispose();
+        }
+
         await MatchAsync(goldens, "sign-in throttled", await browser.SendAsync(HttpMethod.Post, SignInPath, attempt, csrf));
     }
 

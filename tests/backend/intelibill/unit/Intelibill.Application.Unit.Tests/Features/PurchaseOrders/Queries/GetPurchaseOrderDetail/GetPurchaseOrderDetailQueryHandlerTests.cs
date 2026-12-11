@@ -30,7 +30,11 @@ public class GetPurchaseOrderDetailQueryHandlerTests
             .Returns((PurchaseOrder?)null);
 
         var result = await CreateHandler().HandleAsync(
-            new GetPurchaseOrderDetailQuery(actor.Id, shop.Id, Guid.NewGuid(), Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+            new GetPurchaseOrderDetailQuery(
+                actor.Id,
+                shop.Id,
+                Guid.NewGuid(),
+                Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -70,8 +74,8 @@ public class GetPurchaseOrderDetailQueryHandlerTests
         Assert.Equal("PO-2026-000001", result.Value.PurchaseOrderNumber);
         Assert.Equal("SUP-1", result.Value.SupplierReferenceNumber);
         Assert.Equal("some notes", result.Value.Notes);
-        Assert.Single(result.Value.Lines);
-        Assert.Equal(itemId, result.Value.Lines[0].ItemId);
+        var returnLine = Assert.Single(result.Value.Lines);
+        Assert.Equal(itemId, returnLine.ItemId);
         Assert.Equal(150m, result.Value.ExpectedTotal);
 
         await _poRepository.Received(1).GetByShopAndIdAsync(
@@ -88,7 +92,11 @@ public class GetPurchaseOrderDetailQueryHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
 
         var result = await CreateHandler().HandleAsync(
-            new GetPurchaseOrderDetailQuery(actor.Id, shop.Id, Guid.NewGuid(), Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+            new GetPurchaseOrderDetailQuery(
+                actor.Id,
+                shop.Id,
+                Guid.NewGuid(),
+                Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -116,7 +124,11 @@ public class GetPurchaseOrderDetailQueryHandlerTests
             .Returns((PurchaseOrder?)null);
 
         var result = await CreateHandler().HandleAsync(
-            new GetPurchaseOrderDetailQuery(actor.Id, activeShop.Id, po.Id, Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, activeShop.Id)),
+            new GetPurchaseOrderDetailQuery(
+                actor.Id,
+                activeShop.Id,
+                po.Id,
+                Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, activeShop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);

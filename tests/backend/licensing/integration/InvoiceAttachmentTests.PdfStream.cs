@@ -116,7 +116,11 @@ public sealed partial class InvoiceAttachmentTests
     private static byte[] DamagedStreamWithStaleLength(bool truncateData)
     {
         var valid = CrossReferenceStreamPdf();
-        if (!truncateData) return ReplaceLatin1(valid, "/Length 49", "/Length 35");
+        if (!truncateData)
+        {
+            return ReplaceLatin1(valid, "/Length 49", "/Length 35");
+        }
+
         var marker = "\nendstream\n"u8;
         var end = valid.AsSpan().LastIndexOf(marker);
         Assert.True(end > 12);

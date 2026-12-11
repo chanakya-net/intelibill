@@ -79,10 +79,15 @@ public sealed partial class Gstr2bImportTests
         internal int Take() => Interlocked.Exchange(ref count, 0);
 
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
-            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
         {
             if (command.CommandText.Contains("gstr2b_", StringComparison.Ordinal))
+            {
                 Interlocked.Increment(ref count);
+            }
 
             return ValueTask.FromResult(result);
         }

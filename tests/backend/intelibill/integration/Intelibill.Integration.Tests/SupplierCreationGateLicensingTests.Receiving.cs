@@ -77,7 +77,8 @@ public sealed partial class SupplierCreationGateLicensingTests
         var batchNumber = $"PO-{Guid.NewGuid():N}";
         using var received = await client.PostAsJsonAsync(path + "/receipts", new
         {
-            supplierId = foreignSupplier, supplier = new { name = "Inline receiving supplier" },
+            supplierId = foreignSupplier,
+            supplier = new { name = "Inline receiving supplier" },
             lines = new[] { new
             {
                 purchaseOrderLineId = line, barcode, batchNumber, quantity = 1,
@@ -94,7 +95,8 @@ public sealed partial class SupplierCreationGateLicensingTests
     {
         using var created = await client.PostAsJsonAsync("/api/purchase-orders", new
         {
-            supplierId, supplierName = "Free-text supplier",
+            supplierId,
+            supplierName = "Free-text supplier",
             lines = new[] { new { itemId, description = "PO item", expectedQuantity = 1, unitCost = 10m } },
         }, Ct);
         return await ReadSuccessAsync(created);
@@ -135,11 +137,20 @@ public sealed partial class SupplierCreationGateLicensingTests
 
     private static object InboundInput(string name, Guid? supplierId, decimal totalPurchaseCost = 800m,
         (string Name, string Barcode)? existingItem = null) => new
-    {
-        clientRowId = name, itemName = existingItem?.Name ?? name, barcode = existingItem?.Barcode ?? Guid.NewGuid().ToString("N"), uom = "pcs",
-        batchNumber = $"B-{Guid.NewGuid():N}", quantity = 10m, totalPurchaseCost, mrp = 150m, salesPrice = 120m,
-        supplierId, supplierName = "Inline name", supplier = new { name = "Inline supplier", isActive = true },
-    };
+        {
+            clientRowId = name,
+            itemName = existingItem?.Name ?? name,
+            barcode = existingItem?.Barcode ?? Guid.NewGuid().ToString("N"),
+            uom = "pcs",
+            batchNumber = $"B-{Guid.NewGuid():N}",
+            quantity = 10m,
+            totalPurchaseCost,
+            mrp = 150m,
+            salesPrice = 120m,
+            supplierId,
+            supplierName = "Inline name",
+            supplier = new { name = "Inline supplier", isActive = true },
+        };
 
     private sealed record SupplierRow(Guid Id, bool IsSystem, bool IsActive);
 }

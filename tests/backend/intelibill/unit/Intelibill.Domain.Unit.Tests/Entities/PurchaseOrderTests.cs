@@ -71,8 +71,8 @@ public class PurchaseOrderTests
         var po = PurchaseOrder.CreateDraft(Guid.NewGuid(), "PO-2026-000001", null, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Free sample", 3, 0m);
 
-        Assert.Single(po.Lines);
-        Assert.Equal(0m, po.Lines[0].LineTotal);
+        var orderLine = Assert.Single(po.Lines);
+        Assert.Equal(0m, orderLine.LineTotal);
         Assert.Equal(0m, po.ExpectedTotal);
     }
 
@@ -220,7 +220,14 @@ public class PurchaseOrderTests
     [Fact]
     public void ReceiptLots_PreserveSuppliedIdentityAndGenerateLegacyFallback()
     {
-        var receipt = PurchaseOrderReceipt.Create(Guid.NewGuid(), Guid.NewGuid(), "POR-1", DateTimeOffset.UtcNow, null, null, Guid.NewGuid());
+        var receipt = PurchaseOrderReceipt.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "POR-1",
+            DateTimeOffset.UtcNow,
+            null,
+            null,
+            Guid.NewGuid());
         var poLineId = Guid.NewGuid();
         var itemId = Guid.NewGuid();
         var clientId = Guid.NewGuid();

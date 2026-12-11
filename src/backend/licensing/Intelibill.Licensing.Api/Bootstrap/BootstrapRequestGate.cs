@@ -15,16 +15,23 @@ public sealed class BootstrapRequestGate(IBootstrapStore store, IAntiforgery ant
     internal async Task<IResult?> CheckAsync(HttpContext context, string origin, bool isResume)
     {
         if (!BootstrapHttp.MatchesHost(context, origin, environment))
+        {
             return Refused(context);
+        }
 
         var state = await store.ReadAsync(context.RequestAborted);
         if (!string.Equals(origin, state.AdminOrigin, StringComparison.Ordinal)
             || !await antiforgery.IsRequestValidAsync(context))
+        {
             return Refused(context);
+        }
 
         var now = clock.GetUtcNow();
         var retryAt = await budget.TakeAsync(isResume, now, context.RequestAborted);
-        if (retryAt is null) return null;
+        if (retryAt is null)
+        {
+            return null;
+        }
 
         return BootstrapHttp.Throttled(context, retryAt.Value, now, Errors.Bootstrap.Throttled);
     }

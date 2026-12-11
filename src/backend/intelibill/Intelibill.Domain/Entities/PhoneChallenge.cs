@@ -41,6 +41,7 @@ public sealed class PhoneChallenge : BaseEntity
 
     private PhoneChallenge() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static PhoneChallenge Create(
         string purpose,
         string destination,
@@ -50,6 +51,7 @@ public sealed class PhoneChallenge : BaseEntity
         DateTimeOffset resendAllowedAt,
         Guid? userId = null,
         long version = 0) => new()
+#pragma warning restore IB1004
         {
             Purpose = purpose,
             Destination = destination,

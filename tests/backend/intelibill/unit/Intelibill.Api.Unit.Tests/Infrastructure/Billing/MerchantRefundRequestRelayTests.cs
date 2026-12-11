@@ -13,10 +13,14 @@ public sealed class MerchantRefundRequestRelayTests
     {
         var item = Item();
         foreach (var status in RefundRequestsV1.States)
+        {
             Assert.True(MerchantBillingClient.IsRefundRequestValid(item with { Status = status }, item.AccountId));
+        }
 
         foreach (var invalid in new[] { "", "Approved", "Refunded", "Suspended", "requested" })
+        {
             Assert.False(MerchantBillingClient.IsRefundRequestValid(item with { Status = invalid }, item.AccountId));
+        }
     }
 
     [Fact]
@@ -43,12 +47,20 @@ public sealed class MerchantRefundRequestRelayTests
     public void MixedPagesRetainLegacyRequestsAndRequireCoherentOnlineOutcomes()
     {
         var legacy = Item();
-        var confirmed = Item(legacy.AccountId) with { RequestedAt = legacy.RequestedAt.AddSeconds(1),
-            Status = "Confirmed", ApprovedAmountPaise = 2000, AccessDisposition = "NeedsReview", ProviderState = "Confirmed" };
+        var confirmed = Item(legacy.AccountId) with
+        {
+            RequestedAt = legacy.RequestedAt.AddSeconds(1),
+            Status = "Confirmed",
+            ApprovedAmountPaise = 2000,
+            AccessDisposition = "NeedsReview",
+            ProviderState = "Confirmed"
+        };
         Assert.True(MerchantBillingClient.IsRefundPageValid(new(legacy.AccountId, [legacy, confirmed], null), legacy.AccountId, null));
         foreach (var invalid in new[] { confirmed with { Status = "Failed" }, confirmed with { ApprovedAmountPaise = 4501 },
             confirmed with { AccessDisposition = "AwaitingConfirmation" }, confirmed with { ProviderState = null } })
+        {
             Assert.False(MerchantBillingClient.IsRefundRequestValid(invalid, legacy.AccountId));
+        }
     }
 
     [Fact]
@@ -104,9 +116,11 @@ public sealed class MerchantRefundRequestRelayTests
         Assert.False(MerchantBillingClient.IsRefundRequestValid(
             JsonSerializer.Deserialize<RefundRequestV1>(omittedReasonJson, WebJson), account));
         Assert.False(MerchantBillingClient.IsRefundPageValid(JsonSerializer.Deserialize<RefundRequestPageV1>(
-            $$"""{"schemaVersion":1,"accountId":"{{account:D}}","items":[{{nullReasonJson}}],"nextCursor":null}""", WebJson), account, null));
+            $$"""{"schemaVersion":1,"accountId":"{{account:D}}","items":[{{nullReasonJson}}],"nextCursor":null}""",
+            WebJson), account, null));
         Assert.False(MerchantBillingClient.IsRefundPageValid(JsonSerializer.Deserialize<RefundRequestPageV1>(
-            $$"""{"schemaVersion":1,"accountId":"{{account:D}}","items":[{{omittedReasonJson}}],"nextCursor":null}""", WebJson), account, null));
+            $$"""{"schemaVersion":1,"accountId":"{{account:D}}","items":[{{omittedReasonJson}}],"nextCursor":null}""",
+            WebJson), account, null));
     }
 
     [Fact]
@@ -128,5 +142,5 @@ public sealed class MerchantRefundRequestRelayTests
         Guid.NewGuid(), account ?? Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
         RefundRequestsV1.Requested, 4500L, 12000L, "INR", "Duplicate charge check",
         new DateTimeOffset(2028, 1, 31, 4, 30, 0, TimeSpan.Zero))
-        { Reference = "REF-8M7P-K9V2", ConfirmationReference = "RCT-8M7P-K9V2" };
+    { Reference = "REF-8M7P-K9V2", ConfirmationReference = "RCT-8M7P-K9V2" };
 }

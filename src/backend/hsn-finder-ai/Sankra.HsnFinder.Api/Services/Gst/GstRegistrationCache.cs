@@ -11,7 +11,7 @@ public sealed class GstRegistrationCache(TimeProvider clock) : IDisposable
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly Lock sync = new();
-    private readonly Dictionary<string, LinkedListNode<Entry>> entries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, LinkedListNode<Entry>> entries = [with(StringComparer.Ordinal)];
     private readonly LinkedList<Entry> recency = new();
     private readonly SemaphoreSlim[] lookupGates =
         Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
@@ -23,6 +23,7 @@ public sealed class GstRegistrationCache(TimeProvider clock) : IDisposable
         return payload is null ? null : JsonSerializer.Deserialize<GstRegistration>(payload, JsonOptions);
     }
 
+#pragma warning disable CA1062 // An explicit null guard on registration would change exception behavior.
     public void Store(GstRegistration registration)
     {
         // Serialized UTF-8 makes the retained payload size measurable, including filing history.
@@ -55,6 +56,7 @@ public sealed class GstRegistrationCache(TimeProvider clock) : IDisposable
             payloadBytes += payload.Length;
         }
     }
+#pragma warning restore CA1062
 
     public void Remove(string gstin)
     {

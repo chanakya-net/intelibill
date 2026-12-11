@@ -11,6 +11,7 @@ namespace Intelibill.Licensing.Application.Changes;
 /// </summary>
 public static class CapacityReductionEvidence
 {
+#pragma warning disable CA1062 // An explicit null guard on preview and source would change exception behavior.
     /// <summary>
     /// The preview names exactly the source shops and freezes the current capacity and paid interval of a paid term no
     /// renewal has superseded.
@@ -22,7 +23,9 @@ public static class CapacityReductionEvidence
         && preview.PriorCapacity == source.Capacity
         && preview.CurrentStartsAt == source.StartsAt
         && preview.CurrentPaidThrough == source.EndsAt;
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on preview and retained and schedule would change exception behavior.
     /// <summary>
     /// The schedule starts <c>Scheduled</c>, names the preview's source shops and a retained subset of them whose live
     /// members fit the target allowance, carries the preview's package, counts and boundaries unchanged, and is
@@ -35,6 +38,7 @@ public static class CapacityReductionEvidence
         && CapacityChangeQuoteEvidence.NamesShops(schedule.SourceShopCount, schedule.SourceShopHash, shops)
         && RetainsFittingShops(schedule, shops, retained, observed)
         && CarriesPreview(schedule, preview);
+#pragma warning restore CA1062
 
     // Every retained shop is a distinct source shop with at least one and at most the target allowance of members.
     private static bool RetainsFittingShops(ScheduledCapacityReductionV1 schedule, CapacityChangeSourceShop[] shops,

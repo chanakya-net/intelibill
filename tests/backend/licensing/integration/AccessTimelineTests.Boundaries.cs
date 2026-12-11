@@ -20,7 +20,11 @@ public sealed partial class AccessTimelineTests
         var (paidOwner, paid) = await OpenPaidShopAsync(fixture);
         using var platform = await SignInPlatformAsync(fixture);
         using var support = await SignInRoleAsync(fixture, platform, "support", "access-timeline-basis-support@example.test");
-        using var security = await SignInRoleAsync(fixture, platform, "security-administrator", "access-timeline-basis-security@example.test");
+        using var security = await SignInRoleAsync(
+            fixture,
+            platform,
+            "security-administrator",
+            "access-timeline-basis-security@example.test");
 
         var paidEnds = MonthAnchor(start).AddMonths(1).ToUniversalTime();
         await AssertBoundaryAsync(support, clock, paid, paidEnds, ("Active", "Paid"), ("Grace", "Paid"), "PaidThroughEnds");
@@ -57,7 +61,10 @@ public sealed partial class AccessTimelineTests
         for (var index = 1; index <= 12; index++)
         {
             var starts = CapacityIncreaseQuoteTests.January31.AddDays(index);
-            await ComplimentaryGrantFixture.GrantAsync(manager, package.Account, ComplimentaryGrantFixture.Draft([package.Payer.ShopId], starts, starts.AddHours(6)));
+            await ComplimentaryGrantFixture.GrantAsync(
+                manager,
+                package.Account,
+                ComplimentaryGrantFixture.Draft([package.Payer.ShopId], starts, starts.AddHours(6)));
         }
         var access = await ShopAccessAsync(manager, package.Account, package.Payer.ShopId);
         Assert.Equal("Paid", access.Basis);
@@ -66,7 +73,10 @@ public sealed partial class AccessTimelineTests
     }
 
     /// <summary>An expired agreement blocks trading for readers of Access; Security sees neither the cause nor Allowed.</summary>
-    private static async Task AssertExpiredHiddenFromSecurityAsync(SessionRefreshCookieBrowser support, SessionRefreshCookieBrowser security, Guid account)
+    private static async Task AssertExpiredHiddenFromSecurityAsync(
+        SessionRefreshCookieBrowser support,
+        SessionRefreshCookieBrowser security,
+        Guid account)
     {
         var visible = Assert.Single((await ReadAsync(await support.SendAsync(HttpMethod.Get, OverviewPath(account))))
             .GetProperty("items").EnumerateArray());
@@ -80,7 +90,11 @@ public sealed partial class AccessTimelineTests
     }
 
     /// <summary>The courtesy grant names its end exactly; at and after it the shop reads what the prediction said.</summary>
-    private static async Task AssertCourtesyEndsAsync(SessionRefreshCookieBrowser support, BillingDelegationClock clock, Guid courtesy, DateTimeOffset ends)
+    private static async Task AssertCourtesyEndsAsync(
+        SessionRefreshCookieBrowser support,
+        BillingDelegationClock clock,
+        Guid courtesy,
+        DateTimeOffset ends)
     {
         clock.Now = ends - Microsecond;
         var granted = await AccessAsync(support, courtesy);
@@ -97,9 +111,15 @@ public sealed partial class AccessTimelineTests
         }
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     /// <summary>One microsecond before, at and after the boundary, against the exact instant the server reports.</summary>
-    private static async Task AssertBoundaryAsync(SessionRefreshCookieBrowser admin, BillingDelegationClock clock, Guid account, DateTimeOffset boundary,
+    private static async Task AssertBoundaryAsync(
+        SessionRefreshCookieBrowser admin,
+        BillingDelegationClock clock,
+        Guid account,
+        DateTimeOffset boundary,
         (string State, string Basis) before, (string State, string Basis) after, string cause)
+#pragma warning restore IB1004
     {
         clock.Now = boundary - Microsecond;
         var early = await AccessAsync(admin, account);
@@ -115,16 +135,24 @@ public sealed partial class AccessTimelineTests
             Assert.Equal(after, (later.State, later.Basis));
             Assert.Equal(instant, later.EvaluatedAt);
             if (later.Next.ValueKind == JsonValueKind.Object)
+            {
                 Assert.True(later.Next.GetProperty("at").GetDateTimeOffset() > instant);
+            }
         }
     }
 
     /// <summary>An account suspension blocks trading without changing or extending the agreement it overlays.</summary>
-    private static async Task AssertRestrictionStaysBesideAgreementAsync(SessionRefreshCookieBrowser support, SessionRefreshCookieBrowser security,
+    private static async Task AssertRestrictionStaysBesideAgreementAsync(
+        SessionRefreshCookieBrowser support,
+        SessionRefreshCookieBrowser security,
         Guid account, Guid shop, DateTimeOffset paidEnds)
     {
         var previous = (await AccessAsync(support, account)).Body.GetProperty("revision");
-        var restriction = await RestrictionReleaseTests.SuspendAsync(security, $"/api/admin/accounts/{account:D}/restrictions", "Account", null);
+        var restriction = await RestrictionReleaseTests.SuspendAsync(
+            security,
+            $"/api/admin/accounts/{account:D}/restrictions",
+            "Account",
+            null);
         var overview = await ReadAsync(await support.SendAsync(HttpMethod.Get, OverviewPath(account)));
         var item = Assert.Single(overview.GetProperty("items").EnumerateArray());
         Assert.Equal(shop, item.GetProperty("shopId").GetGuid());
@@ -154,7 +182,11 @@ public sealed partial class AccessTimelineTests
         await using var fixture = await EntitlementDeliveryFixture.StartAsync(database, businessClock: clock);
         var (_, account) = await OpenPaidShopAsync(fixture);
         using var platform = await SignInPlatformAsync(fixture);
-        using var security = await SignInRoleAsync(fixture, platform, "security-administrator", "access-timeline-future-security@example.test");
+        using var security = await SignInRoleAsync(
+            fixture,
+            platform,
+            "security-administrator",
+            "access-timeline-future-security@example.test");
         using var support = await SignInRoleAsync(fixture, platform, "support", "access-timeline-future-support@example.test");
         var paidEnds = MonthAnchor(clock.Now).AddMonths(1).ToUniversalTime();
         var effective = clock.Now.AddSeconds(Math.Floor((paidEnds - clock.Now).TotalSeconds / 2));
@@ -189,22 +221,36 @@ public sealed partial class AccessTimelineTests
             next.GetProperty("causes").GetRawText(), next.GetProperty("stateAfter").GetString()));
         // The evaluation instant may coincide with the restriction start; only the reported facts must not name it.
         if (hidden)
+        {
             Assert.DoesNotContain(JsonSerializer.Serialize(restrictionStart).Trim('"'), item.GetRawText(), StringComparison.Ordinal);
+        }
+
         if (hidden)
+        {
             Assert.False(overview.GetProperty("account").TryGetProperty("restrictions", out _));
+        }
     }
 
     private static async Task<Guid> SuspendFromAsync(SessionRefreshCookieBrowser security, Guid account, DateTimeOffset effectiveAt)
     {
         var path = $"/api/admin/accounts/{account:D}/restrictions";
-        using var preview = await ComplimentaryGrantFixture.PostAsync(security, path + "/preview", new { scope = "Account", shopId = (Guid?)null });
+        using var preview = await ComplimentaryGrantFixture.PostAsync(
+            security,
+            path + "/preview",
+            new { scope = "Account", shopId = (Guid?)null });
         var impact = await preview.Content.ReadFromJsonAsync<JsonElement>();
         using var saved = await ComplimentaryGrantFixture.PostAsync(security, path, new
         {
-            scope = "Account", shopId = (Guid?)null, mode = "Trading", effectiveAt,
-            expectedVersion = impact.GetProperty("version").GetInt64(), impactDigest = impact.GetProperty("impactDigest").GetString(),
-            operationKey = Guid.NewGuid(), customerExplanation = "Trading pauses for a scheduled review.",
-            internalReason = "Scheduled review.", reviewReference = "CASE-927",
+            scope = "Account",
+            shopId = (Guid?)null,
+            mode = "Trading",
+            effectiveAt,
+            expectedVersion = impact.GetProperty("version").GetInt64(),
+            impactDigest = impact.GetProperty("impactDigest").GetString(),
+            operationKey = Guid.NewGuid(),
+            customerExplanation = "Trading pauses for a scheduled review.",
+            internalReason = "Scheduled review.",
+            reviewReference = "CASE-927",
         });
         Assert.True(saved.StatusCode == System.Net.HttpStatusCode.Created, await saved.Content.ReadAsStringAsync());
         return (await saved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();

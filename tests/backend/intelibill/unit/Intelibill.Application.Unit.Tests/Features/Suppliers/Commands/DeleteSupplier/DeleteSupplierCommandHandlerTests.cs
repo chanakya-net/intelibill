@@ -28,8 +28,15 @@ public class DeleteSupplierCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _supplierRepository.GetByIdAsync(systemSupplier.Id, Arg.Any<CancellationToken>()).Returns(systemSupplier);
 
-        var handler = new DeleteSupplierCommandHandler(_userRepository, _supplierRepository, _unitOfWork, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
-        var result = await handler.HandleAsync(new DeleteSupplierCommand(actor.Id, shop.Id, systemSupplier.Id, Session: null), CancellationToken.None);
+        var handler = new DeleteSupplierCommandHandler(
+            _userRepository,
+            _supplierRepository,
+            _unitOfWork,
+            LicenceTestDoubles.ObserveOnly(),
+            Substitute.For<ILiveSessionAuthority>());
+        var result = await handler.HandleAsync(
+            new DeleteSupplierCommand(actor.Id, shop.Id, systemSupplier.Id, Session: null),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Supplier.CannotModifySystemSupplier.Code, result.FirstError.Code);
@@ -44,13 +51,28 @@ public class DeleteSupplierCommandHandlerTests
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         var otherShopId = Guid.NewGuid();
-        var supplier = Supplier.Create(otherShopId, "Other Shop Supplier", null, null, new("Addr", "City", "560001"), TestSupplierProfiles.Karnataka, true, false);
+        var supplier = Supplier.Create(
+            otherShopId,
+            "Other Shop Supplier",
+            null,
+            null,
+            new("Addr", "City", "560001"),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _supplierRepository.GetByIdAsync(supplier.Id, Arg.Any<CancellationToken>()).Returns(supplier);
 
-        var handler = new DeleteSupplierCommandHandler(_userRepository, _supplierRepository, _unitOfWork, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
-        var result = await handler.HandleAsync(new DeleteSupplierCommand(actor.Id, shop.Id, supplier.Id, Session: null), CancellationToken.None);
+        var handler = new DeleteSupplierCommandHandler(
+            _userRepository,
+            _supplierRepository,
+            _unitOfWork,
+            LicenceTestDoubles.ObserveOnly(),
+            Substitute.For<ILiveSessionAuthority>());
+        var result = await handler.HandleAsync(
+            new DeleteSupplierCommand(actor.Id, shop.Id, supplier.Id, Session: null),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Supplier.SupplierNotFound.Code, result.FirstError.Code);

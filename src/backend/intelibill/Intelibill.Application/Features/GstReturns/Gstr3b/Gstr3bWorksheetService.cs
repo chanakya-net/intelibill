@@ -13,9 +13,11 @@ public sealed record GetGstr3bWorksheetQuery(Guid ShopId, Guid ActorUserId, Gstr
 
 public sealed class GetGstr3bWorksheetQueryHandler(Gstr3bWorksheetService worksheet)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.History)]
     public Task<ErrorOr<Gstr3bWorksheetDto>> HandleAsync(GetGstr3bWorksheetQuery query, CancellationToken ct) =>
         worksheet.GetAsync(query.ShopId, query.ActorUserId, query.Period, ct);
+#pragma warning restore CA1062
 }
 
 public sealed class Gstr3bWorksheetService(Gstr3bAccess access, IGstr3bSourceReader sources, Gstr3bWorksheetBuilder builder)

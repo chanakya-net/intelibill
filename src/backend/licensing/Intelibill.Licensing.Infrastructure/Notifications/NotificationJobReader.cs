@@ -30,17 +30,17 @@ internal sealed partial class NotificationJobReader(
         var terms = await NotificationPlanSourceQueries.ReadEffectiveTermSourcesAsync(
             db,
             factsReader,
-            accountId,
-            now,
-            termPageSize: 100,
-            filterTermIds: null,
+            (accountId, now),
+            query: (100, null),
             ct,
             displayActor: actorId);
         var sources = new List<CurrentCommercialSource>(terms.Count);
         foreach (var termSource in terms)
         {
             if (BuildCurrentCommercialSource(isAccountSuspended, termSource) is { } current)
+            {
                 sources.Add(current);
+            }
         }
 
         return sources;
@@ -50,11 +50,11 @@ internal sealed partial class NotificationJobReader(
         Guid accountId,
         Guid shopId,
         Guid actorId,
-        Guid sourceId,
-        string sourceRevision,
+        (Guid SourceId, string SourceRevision) source,
         DateTimeOffset now,
         CancellationToken ct)
     {
+        var (sourceId, sourceRevision) = source;
         // Select only the latest due InApp notice for this shop's current effective term revision.
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var rows = await db.Database.SqlQuery<JobRow>(
@@ -106,12 +106,14 @@ internal sealed partial class NotificationJobReader(
         Guid actorId,
         IReadOnlyList<CurrentCommercialSource> activeSources,
         DateTimeOffset now,
-        Guid? after,
-        int take,
+        (Guid? After, int Take) page,
         CancellationToken ct)
     {
+        var (after, take) = page;
         if (activeSources.Count == 0)
+        {
             return new NotificationReadPage([], null, false);
+        }
 
         var sourceIds = activeSources.Select(item => item.SourceId).ToArray();
         var revisions = activeSources.Select(item => item.SourceRevision).ToArray();
@@ -200,7 +202,10 @@ internal sealed partial class NotificationJobReader(
                 select (DateTimeOffset)persistedRow183.DueAt!)
                 .ToListAsync(ct);
             if (found is not [var value])
+            {
                 return Errors.Notifications.InvalidCursor;
+            }
+
             cursorDue = value;
         }
 
@@ -229,11 +234,15 @@ internal sealed partial class NotificationJobReader(
     {
         var facts = SubscriptionStatusProjection.ToFacts(termSource.Term);
         if (facts.Evidence != TermEvidenceState.Complete || facts.Basis is null || facts.RenewedAtEnd)
+        {
             return null;
+        }
 
         var activeShops = termSource.Shops.Where(shop => !shop.IsClosed).ToArray();
         if (termSource.Shops.Count > 0 && activeShops.Length == 0)
+        {
             return null;
+        }
 
         var restriction = NotificationPlanner.ResolveRestrictionScope(isAccountSuspended, activeShops, out var suspendedCount);
         var cancelVersion = SubscriptionStatusProjection.ActiveCancellation(termSource.Term)?.Version ?? 0L;
@@ -243,8 +252,7 @@ internal sealed partial class NotificationJobReader(
             facts,
             termSource.TrialExtensionRevision,
             cancelVersion,
-            termSource.Term.PricePaise,
-            termSource.Term.Currency);
+            (termSource.Term.PricePaise, termSource.Term.Currency));
         var sample = LicenseNoticesV1.BoundShopNameSample(activeShops.Select(shop => shop.ShopName));
         return new CurrentCommercialSource(
             termSource.Term.TermId,

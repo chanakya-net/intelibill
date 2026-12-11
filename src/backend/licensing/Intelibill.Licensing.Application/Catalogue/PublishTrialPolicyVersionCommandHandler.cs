@@ -20,9 +20,17 @@ public sealed class PublishTrialPolicyVersionCommandHandler(ICatalogueDraftStore
     {
         var draft = await drafts.LockTrialDraftAsync(token);
         var previous = await store.LockPublishedTrialAsync(token);
-        if (await operation.AuthorizeAsync(caller, token) is { } expired) return expired;
+        if (await operation.AuthorizeAsync(caller, token) is { } expired)
+        {
+            return expired;
+        }
+
         var snapshot = TrialPolicyPublicationSnapshots.Snapshot(approval, draft, prepared);
-        if (snapshot.IsError || snapshot.Value != prepared.Snapshot) return Errors.Catalogue.PublicationConflict;
+        if (snapshot.IsError || snapshot.Value != prepared.Snapshot)
+        {
+            return Errors.Catalogue.PublicationConflict;
+        }
+
         var now = clock.Time.GetUtcNow();
         previous?.RetireFor(draft!, caller.AdminId, now);
         await store.FlushAsync(token);

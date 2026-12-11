@@ -6,15 +6,16 @@ namespace Intelibill.Application.Common.Audit;
 /// </summary>
 public static class AuditFieldRedaction
 {
-    private static readonly HashSet<string> CredentialNames = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> CredentialNames =
+    [
+        with(StringComparer.Ordinal),
         "authorization", "proxyauthorization", "cookie", "setcookie", "querystring",
         "code", "verificationcode", "confirmationcode", "otp", "otpcode", "pin",
         "totpcode", "recoverycode", "recoverycodes",
         "token", "accesstoken", "refreshtoken", "idtoken", "rawtoken", "bearer",
         "password", "secret", "clientsecret", "apikey", "xapikey", "privatekey",
         "signature", "connectionstring", "credential", "credentials", "link", "resetlink",
-    };
+    ];
 
     private static readonly string[] CredentialSuffixes =
     [
@@ -22,12 +23,13 @@ public static class AuditFieldRedaction
         "cookie", "link", "otp", "credential", "credentials",
     ];
 
-    private static readonly HashSet<string> PersonalNames = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> PersonalNames =
+    [
+        with(StringComparer.Ordinal),
         "email", "emailaddress", "phone", "phonenumber", "mobile",
         "cardnumber", "aadhaar", "pan",
         "name", "fullname", "address", "bankaccountnumber", "accountnumber",
-    };
+    ];
 
     private static readonly string[] PersonalSuffixes =
     [

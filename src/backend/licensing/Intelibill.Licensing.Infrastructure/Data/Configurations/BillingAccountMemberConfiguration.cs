@@ -36,8 +36,13 @@ internal sealed class BillingAccountMemberConfiguration : IEntityTypeConfigurati
             .ValueGeneratedNever();
         builder.HasOne<BillingAccount>().WithMany().HasForeignKey(member => member.AccountId).OnDelete(DeleteBehavior.Restrict);
         // Exactly one active owner per account; a merchant user holds at most one active membership in it.
-        builder.HasIndex(member => member.AccountId).IsUnique().HasFilter("role = 1 AND status = 1").HasDatabaseName("ux_billing_account_members_active_owner");
-        builder.HasIndex(member => new { member.AccountId, member.MerchantUserId }).IsUnique().HasFilter("status = 1").HasDatabaseName("ux_billing_account_members_active_member");
-        builder.HasIndex(member => new { member.MerchantUserId, member.Status, member.CreatedAt }).HasDatabaseName("ix_billing_account_members_actor");
+        builder.HasIndex(
+            member => member.AccountId).IsUnique().HasFilter(
+                "role = 1 AND status = 1").HasDatabaseName("ux_billing_account_members_active_owner");
+        builder.HasIndex(
+            member => new { member.AccountId, member.MerchantUserId }).IsUnique().HasFilter(
+                "status = 1").HasDatabaseName("ux_billing_account_members_active_member");
+        builder.HasIndex(
+            member => new { member.MerchantUserId, member.Status, member.CreatedAt }).HasDatabaseName("ix_billing_account_members_actor");
     }
 }

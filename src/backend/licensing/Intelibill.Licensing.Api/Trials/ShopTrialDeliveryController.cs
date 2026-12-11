@@ -32,7 +32,9 @@ public sealed class ShopTrialDeliveryController(ITrialDeliveryVerifier verifier,
                 ct)
                 is not { } consent
             || !Valid(consent))
+        {
             return LicensingProblems.MerchantProblem(HttpContext, StatusCodes.Status401Unauthorized, Errors.Billing.DelegationInvalid);
+        }
 
         var result = await bus.InvokeAsync<ErrorOr<ShopTrialDeliveryResultV1>>(new ApplyShopTrialConsentCommand(consent, proof), ct);
         return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
@@ -51,7 +53,10 @@ public sealed class ShopTrialDeliveryController(ITrialDeliveryVerifier verifier,
                 "Bearer",
                 StringComparison.OrdinalIgnoreCase)
             || credential.Parameter is not { } token)
+        {
             return null;
+        }
+
         return verifier.VerifyTrialDelivery(token);
     }
 

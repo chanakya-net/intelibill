@@ -64,7 +64,9 @@ public sealed partial class ConsumerTests(SharedPostgreSqlFixture database)
             Assert.True(credential.Token.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'));
             Assert.Equal(64, Base64Url.DecodeFromChars(credential.Token).Length);
             Assert.Matches("^[0-9A-F]{64}$", credential.TokenHash);
-            Assert.True(string.Equals(tokens.Hash(credential.Token), credential.TokenHash, StringComparison.Ordinal), "The generated digest matches the exact token.");
+            Assert.True(
+                string.Equals(tokens.Hash(credential.Token), credential.TokenHash, StringComparison.Ordinal),
+                "The generated digest matches the exact token.");
             Assert.False(string.Equals(credential.Token, tokens.NewToken(), StringComparison.Ordinal));
             Assert.Equal(SecurityFixtures.LegacyHash, tokens.Hash(SecurityFixtures.LegacyToken));
             Assert.Equal("64F6B605BB139F5F5C8BCBEED9AC8695F2B4140328F6B09973B91849655311B5",

@@ -19,7 +19,11 @@ public sealed partial class ConsumerTests
         using var host = new MerchantHost(database.MerchantRuntime);
         using var client = SecurityFixtures.HttpsClient(host);
         var auth = await LoginAsync(client, merchant.Email!);
-        var parent = await StoreLegacyRefreshAsync(merchant, auth.SessionId!.Value, auth.RefreshTokenExpiresAt, SecurityFixtures.LegacyHash);
+        var parent = await StoreLegacyRefreshAsync(
+            merchant,
+            auth.SessionId!.Value,
+            auth.RefreshTokenExpiresAt,
+            SecurityFixtures.LegacyHash);
 
         using var result = await RefreshAsync(client, SecurityFixtures.LegacyToken);
         var successor = await ReadRenewalAsync(result);
@@ -110,7 +114,9 @@ public sealed partial class ConsumerTests
               AND wait_event_type = 'Lock' AND query LIKE '%FROM users%FOR UPDATE%'
             """, connection);
         while ((long?)await command.ExecuteScalarAsync(deadline.Token) != 2)
+        {
             await Task.Delay(TimeSpan.FromMilliseconds(20), deadline.Token);
+        }
     }
 
     private async Task<RefreshToken> StoreLegacyRefreshAsync(User user, Guid sessionId, DateTimeOffset expiry, string hash)

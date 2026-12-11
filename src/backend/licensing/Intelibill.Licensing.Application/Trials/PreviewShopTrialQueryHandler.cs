@@ -23,13 +23,19 @@ public sealed class PreviewShopTrialQueryHandler(
         var affiliation = await store.UseShopAsync(shop, ct);
         var policy = await policies.ReadAsync(replay, ct);
         if (affiliation is { } bound)
+        {
             await store.UseAccountAsync(bound.AccountId, ct);
+        }
+
         var at = SubscriptionStatusProjection.EvaluationInstant(clock.Time);
         var interval = ShopTrialCapacity.Interval(at);
         var reason = TrialEligibilityPolicy.Check(affiliation, await store.HasHistoryAsync(shop, ct),
             await store.HasPaidCoverageAsync(shop, ct), policy);
         if (reason is null)
+        {
             reason = await ShopTrialCapacity.ReasonAsync(store, affiliation!, policy!, interval, ct);
+        }
+
         return new ShopTrialPreviewV1(shop, policy, reason is null, reason, at, interval.EndsAt);
     }
 }

@@ -22,7 +22,9 @@ public sealed class ShopTrialController(IMessageBus bus) : ControllerBase
     {
         var proof = MerchantDelegationRequest.ReadGetProof(HttpContext, null, ShopTrialsV1.PreviewAction, ShopTrialsV1.PreviewPath(shop));
         if (proof is null || shop == Guid.Empty)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var result = await bus.InvokeAsync<ErrorOr<ShopTrialPreviewV1>>(new PreviewShopTrialQuery(proof, shop), HttpContext.RequestAborted);
         return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);

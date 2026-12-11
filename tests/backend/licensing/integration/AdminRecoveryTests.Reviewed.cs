@@ -56,7 +56,8 @@ public sealed partial class AdminRecoveryTests
 
     private static async Task RedeemResetAsync(Fixture fixture, string token, string oldSeed)
     {
-        using var wrongPassword = await PostAsync(fixture.Browser(), RecoveryReset,
+        using var wrongPasswordBrowser = fixture.Browser();
+        using var wrongPassword = await PostAsync(wrongPasswordBrowser, RecoveryReset,
             new { email = AuditHistoryTests.Invitee, password = "Wrong-password-0000", resetToken = token });
         Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
 
@@ -65,14 +66,17 @@ public sealed partial class AdminRecoveryTests
             new { email = AuditHistoryTests.Invitee, password = AuditHistoryTests.InviteePassword, resetToken = token });
         Assert.Equal(HttpStatusCode.OK, redeemed.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(recovering, HttpMethod.Get, Business));
-        using var replay = await PostAsync(fixture.Browser(), RecoveryReset,
+        using var replayBrowser = fixture.Browser();
+        using var replay = await PostAsync(replayBrowser, RecoveryReset,
             new { email = AuditHistoryTests.Invitee, password = AuditHistoryTests.InviteePassword, resetToken = token });
         Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
 
         var (seed, codes) = await EnrollAsync(recovering, fixture.Clock);
         Assert.NotEqual(oldSeed, seed);
         Assert.Equal(10, codes.Length);
-        Assert.Equal(HttpStatusCode.OK, await fixture.SignInStatusAsync(AuditHistoryTests.Invitee, AuditHistoryTests.InviteePassword, seed));
+        Assert.Equal(
+            HttpStatusCode.OK,
+            await fixture.SignInStatusAsync(AuditHistoryTests.Invitee, AuditHistoryTests.InviteePassword, seed));
         Assert.Equal(1L, await fixture.ScalarAsync("""
             SELECT count(*) FROM admin_recoveries WHERE kind = 2 AND redeemed_at IS NOT NULL
               AND reviewer_id IS NOT NULL AND evidence_reference = 'SEC-2026-0412'

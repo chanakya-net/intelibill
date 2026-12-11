@@ -43,11 +43,15 @@ public sealed class ReadAccountLicenseNoticesQueryHandler(
     {
         var now = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
         if (await closures.AccountClosedAsync(accountId, ct))
+        {
             return new AccountLicenseNoticesV1(LicenseNoticesV1.SchemaVersion, accountId, now, [], null, null);
+        }
 
         var activeSources = await reader.ReadCurrentAccountSourcesAsync(accountId, actorId, now, ct);
         if (activeSources.Count == 0)
+        {
             return new AccountLicenseNoticesV1(LicenseNoticesV1.SchemaVersion, accountId, now, [], null, null);
+        }
 
         var bySource = activeSources.ToDictionary(source => source.SourceId);
         var page = await reader.ReadCurrentDueAccountNoticesAsync(
@@ -55,8 +59,7 @@ public sealed class ReadAccountLicenseNoticesQueryHandler(
             actorId,
             activeSources,
             now,
-            after,
-            LicenseNoticesV1.PageSize,
+            (after, LicenseNoticesV1.PageSize),
             ct);
         var items = page.Rows
             .Select(row => LicenseNoticeProjections.ProjectAccountNotice(row, bySource.GetValueOrDefault(row.SourceId)))

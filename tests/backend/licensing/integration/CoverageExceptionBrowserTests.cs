@@ -26,17 +26,24 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
         Assert.False(string.IsNullOrWhiteSpace(evidence), "Set COVERAGE_EXCEPTION_EVIDENCE_DIR.");
         Directory.CreateDirectory(evidence);
         var scratch = Directory.CreateTempSubdirectory("intelibill-coverage-exception-");
-        try { await RunAsync(evidence, scratch.FullName); }
+        try
+        { await RunAsync(evidence, scratch.FullName); }
         finally { scratch.Delete(recursive: true); }
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task RunAsync(string evidence, string scratch)
+#pragma warning restore CA1506
     {
         using var key = TestRsaKeys.Create(TestRsaKeyPurpose.General);
         await using var f = await CoverageExceptionTests.StartPermitFixtureAsync(database, key, January31, browser: true);
         var (p, term) = await CoverageExceptionTests.PrepareWithTradingNorthAsync(f);
         var originalHistory = await CoverageReplacementTests.OriginalHistoryDigestAsync(f, p, term);
-        var permit = await CoverageExceptionTests.IssueRealPermitAsync(f, p.Shops[2], CoverageExceptionTests.EarlyStart, deliverObservation: true);
+        var permit = await CoverageExceptionTests.IssueRealPermitAsync(
+            f,
+            p.Shops[2],
+            CoverageExceptionTests.EarlyStart,
+            deliverObservation: true);
         var cutover = permit.ValidUntil;
 
         const string managerEmail = "browser.manager.coverage-exception@example.test";
@@ -61,12 +68,8 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
         await ManualPaymentBrowserTests.SetFixtureBrowserOriginAsync(f.Checkout, admin.Origin, ct);
 
         await WriteSecretsAsync(scratch, f, p, managerEmail, managerSeed, ct);
-        var start = new ProcessStartInfo("bun")
-        {
-            WorkingDirectory = adminRoot, RedirectStandardOutput = true, RedirectStandardError = true,
-        };
-        foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration })
-            start.ArgumentList.Add(arg);
+        var start = CreateAdminProcess(adminRoot);
+
         var env = new Dictionary<string, string>
         {
             ["COVERAGE_EXCEPTION_MERCHANT_WEB"] = merchant.Origin,
@@ -79,7 +82,10 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
             ["COVERAGE_EXCEPTION_INCOMING"] = p.Shops[3].ShopId.ToString("D"),
             ["NODE_PATH"] = Path.Combine(adminRoot, "node_modules"),
         };
-        foreach (var (k, v) in env) start.Environment[k] = v;
+        foreach (var (k, v) in env)
+        {
+            start.Environment[k] = v;
+        }
 
         await using var browser = new OwnedProcess(start);
         var stdout = browser.Process.StandardOutput.ReadToEndAsync(ct);
@@ -100,22 +106,47 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
         await WriteEvidenceAsync(f, p, term, cutover, originalHistory, evidence, merchantRoot, adminRoot, ct);
     }
 
+    private static ProcessStartInfo CreateAdminProcess(string adminRoot)
+    {
+        var start = new ProcessStartInfo("bun")
+        {
+            WorkingDirectory = adminRoot,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration })
+        {
+            start.ArgumentList.Add(arg);
+        }
+        return start;
+    }
+
     private static async Task PumpAsync(Process process, SubscriptionRenewalFixture f, SubscriptionRenewalFixture.Package p,
         DateTimeOffset cutover, string scratch, CancellationToken ct)
     {
         async Task<bool> WaitAsync(string name)
         {
             while (!process.HasExited && !File.Exists(Path.Combine(scratch, name + ".txt")))
+            {
                 await Task.Delay(50, ct);
+            }
+
             return !process.HasExited;
         }
         Task Signal(string name) => File.WriteAllTextAsync(Path.Combine(scratch, name + ".txt"), name, ct);
 
-        if (!await WaitAsync("consented")) return;
+        if (!await WaitAsync("consented"))
+        {
+            return;
+        }
+
         await f.Checkout.Delivery.DrainAsync(false);
         await Signal("ready-for-review");
 
-        if (!await WaitAsync("approved")) return;
+        if (!await WaitAsync("approved"))
+        {
+            return;
+        }
         // Drain Prepare -> Prepared -> Consume -> Consumed -> Snapshots to Merchant (without delivering Merchant acks yet).
         await CoverageExceptionTests.DrainAtAsync(f, CoverageExceptionTests.EarlyStart, licensing: true);
         await CoverageExceptionTests.DrainAtAsync(f, CoverageExceptionTests.EarlyStart, licensing: false);
@@ -124,13 +155,21 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
         await CoverageExceptionTests.DrainAtAsync(f, CoverageExceptionTests.EarlyStart, licensing: true);
         await Signal("applying");
 
-        if (!await WaitAsync("saw-applying")) return;
+        if (!await WaitAsync("saw-applying"))
+        {
+            return;
+        }
+
         await CoverageExceptionTests.DrainAtAsync(f, CoverageExceptionTests.EarlyStart, licensing: false);
         Assert.Equal("Allowed", await CoverageExceptionTests.FencedTradingAtAsync(f, p.Shops[2].ShopId, CoverageExceptionTests.EarlyStart));
         Assert.Equal("Allowed", await CoverageExceptionTests.FencedTradingAtAsync(f, p.Shops[3].ShopId, CoverageExceptionTests.EarlyStart));
         await Signal("courtesy-acked");
 
-        if (!await WaitAsync("advance-cutover")) return;
+        if (!await WaitAsync("advance-cutover"))
+        {
+            return;
+        }
+
         await CoverageReplacementTests.VerifyTradingAsync(f, p, cutover, "Licence.Expired", "Allowed", deliverReceipts: true);
         await Signal("cutover-acked");
     }
@@ -139,7 +178,11 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
         string managerEmail, string seed, CancellationToken ct)
     {
         var opts = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) opts.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        if (!OperatingSystem.IsWindows())
+        {
+            opts.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, "sessions.json"), opts);
         await JsonSerializer.SerializeAsync(file, new
         {
@@ -154,8 +197,14 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
         }, cancellationToken: ct);
     }
 
-    private static async Task WriteEvidenceAsync(SubscriptionRenewalFixture f, SubscriptionRenewalFixture.Package p, Guid term, DateTimeOffset cutover,
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+    private static async Task WriteEvidenceAsync(
+        SubscriptionRenewalFixture f,
+        SubscriptionRenewalFixture.Package p,
+        Guid term,
+        DateTimeOffset cutover,
         string originalHistoryDigest, string evidence, string merchantRoot, string adminRoot, CancellationToken ct)
+#pragma warning restore IB1004
     {
         using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(
             Path.Combine(merchantRoot, "dist/INVENTORY/browser/ngsw.json"), ct));
@@ -184,7 +233,9 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
             adminIndexSha,
             passed = 1,
             skipped = 0,
-            boundary = "Shipping local merchant/admin builds on real PostgreSQL with local payment simulator only; no live payment provider verified.",
+            boundary =
+                "Shipping local merchant/admin builds on real PostgreSQL with local payment simulator only; no " +
+                "live payment provider verified.",
         }, Indented), ct);
     }
 }
@@ -197,6 +248,8 @@ internal sealed class CoverageExceptionBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("COVERAGE_EXCEPTION_RUN_BROWSER") != "1")
+        {
             Skip = "Set COVERAGE_EXCEPTION_RUN_BROWSER=1 after building both shipping frontends.";
+        }
     }
 }

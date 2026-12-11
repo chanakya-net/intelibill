@@ -105,7 +105,11 @@ public sealed partial class AdminSignInTests
         await using var api = new LicensingApiFactory(runtime, clock: clock, settings: settings);
         var (browser, password, seed) = await MfaEnrollmentTests.EnrollSignInOwnerAsync(api, clock);
         using var owner = browser;
-        using var login = await PostAsync(browser, password, MfaEnrollmentTests.SignInOtp(seed, clock.GetUtcNow()), await ReadCsrfAsync(browser));
+        using var login = await PostAsync(
+            browser,
+            password,
+            MfaEnrollmentTests.SignInOtp(seed, clock.GetUtcNow()),
+            await ReadCsrfAsync(browser));
         var cookie = AccessCookie(login).Split('=', 2)[1];
         var token = new JwtSecurityTokenHandler().ReadJwtToken(cookie);
         var key = System.Security.Cryptography.HKDF.DeriveKey(System.Security.Cryptography.HashAlgorithmName.SHA256,
@@ -150,9 +154,15 @@ public sealed partial class AdminSignInTests
         var interval = recentlySeen ? "12 hours" : "30 minutes";
         var activity = recentlySeen ? "last_seen_at" : $"last_seen_at - interval '{interval}' + interval '1 second'";
         await LicensingPostgreSqlFixture.ExecuteAsync(runtime,
-            $"UPDATE admin_sessions SET created_at = created_at - interval '{interval}' + interval '1 second', mfa_verified_at = mfa_verified_at - interval '{interval}' + interval '1 second', last_seen_at = {activity}");
+            $"UPDATE admin_sessions SET created_at = created_at - interval '{interval}' + interval '1 second', " +
+            $"mfa_verified_at = mfa_verified_at - interval '{interval}' + interval '1 second', last_seen_at = " +
+            $"{activity}");
         // At the pre-boundary instant the idle case must avoid a successful read that would restart its timer.
-        if (recentlySeen) await AssertStatusAsync(browser, Session, HttpStatusCode.OK);
+        if (recentlySeen)
+        {
+            await AssertStatusAsync(browser, Session, HttpStatusCode.OK);
+        }
+
         clock.Advance(TimeSpan.FromSeconds(1));
         await AssertStatusAsync(browser, Session, HttpStatusCode.Unauthorized);
     }

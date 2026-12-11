@@ -44,6 +44,7 @@ public sealed class TwoHostsGeneratedHandlersTests(LicensingPostgreSqlFixture da
     public async Task A_missing_generated_handler_fails_startup_at_once()
     {
         var logs = new AdminInvitationTests.CapturedLogs();
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         var api = DispatchHosts.Licensing(services =>
         {
             services.AddSingleton<ILogEventSink>(logs);
@@ -54,6 +55,7 @@ public sealed class TwoHostsGeneratedHandlersTests(LicensingPostgreSqlFixture da
                 options.Production.AssertAllPreGeneratedTypesExist = true;
             });
         });
+#pragma warning restore CA2000
         var started = Stopwatch.StartNew();
         var standardError = Console.Error;
         using var errors = new CopyingWriter(standardError);
@@ -123,21 +125,29 @@ public sealed class TwoHostsGeneratedHandlersTests(LicensingPostgreSqlFixture da
             get
             {
                 lock (_copy)
+                {
                     return _copy.ToString();
+                }
             }
         }
 
         public override void Write(char value)
         {
             lock (_copy)
+            {
                 _copy.Append(value);
+            }
+
             inner.Write(value);
         }
 
         public override void Write(string? value)
         {
             lock (_copy)
+            {
                 _copy.Append(value);
+            }
+
             inner.Write(value);
         }
     }
@@ -147,6 +157,8 @@ public sealed class TwoHostsGeneratedHandlersTests(LicensingPostgreSqlFixture da
     /// <summary>Registered only by this test, so <c>codegen write</c> never generated a class for it.</summary>
     public sealed class UngeneratedProbeHandler
     {
+#pragma warning disable IDE0060 // Retain the parameter for caller and signature compatibility.
         public static ErrorOr<Success> Handle(UngeneratedProbe probe) => Result.Success;
+#pragma warning restore IDE0060
     }
 }

@@ -7,6 +7,7 @@ namespace Intelibill.Api.Middleware;
 
 public sealed class JwtContextEnrichmentMiddleware(RequestDelegate next)
 {
+#pragma warning disable CA1062 // An explicit null guard on context would change exception behavior.
     public async Task InvokeAsync(HttpContext context)
     {
         var user = context.User;
@@ -58,7 +59,10 @@ public sealed class JwtContextEnrichmentMiddleware(RequestDelegate next)
         finally
         {
             foreach (var d in disposables)
+            {
                 d.Dispose();
+            }
         }
     }
+#pragma warning restore CA1062
 }

@@ -15,11 +15,20 @@ internal static class CheckoutOrderAccess
         CancellationToken ct)
     {
         if (quote.PlanSwitch is not null)
+        {
             return orders.CanPurchasePlanSwitchAsync(quote, actor, ct);
+        }
+
         if (quote.Increase is not null)
+        {
             return orders.IsIncreaseOwnerAsync(quote.AccountId, quote.OrderId, actor, ct);
+        }
+
         if (quote.Reduction is not null)
+        {
             return orders.IsReductionOwnerAsync(quote.AccountId, quote.OrderId, actor, ct);
+        }
+
         return Task.FromResult(true);
     }
 }

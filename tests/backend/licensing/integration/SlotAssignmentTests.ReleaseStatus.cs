@@ -68,7 +68,13 @@ public sealed partial class SlotAssignmentTests
         await AssertViewsAsync(p, term, shop, assignment, activation: "Acknowledged", receipt: "Applied", owner: "Acknowledged");
 
         var security = await RestrictionPropagationTests.SignInSecurityAsync(delivery);
-        var restriction = await RestrictionPropagationTests.ApplySuspensionAsync(security, p.Account, "Shop", shop.ShopId, "Trading", February14);
+        var restriction = await RestrictionPropagationTests.ApplySuspensionAsync(
+            security,
+            p.Account,
+            "Shop",
+            shop.ShopId,
+            "Trading",
+            February14);
         await delivery.DrainAsync(true);
         await delivery.DrainAsync(false);
         await AssertViewsAsync(p, term, shop, assignment, activation: "Suspended", receipt: "Applied", owner: "Suspended");
@@ -78,12 +84,17 @@ public sealed partial class SlotAssignmentTests
     private static async Task ReleaseAsync(SessionRefreshCookieBrowser security, Guid account, Guid restriction)
     {
         var path = $"/api/admin/accounts/{account:D}/restrictions/{restriction:D}/release";
-        using var released = await ComplimentaryGrantFixture.PostAsync(security, path, await RestrictionReleaseTests.PreviewReleaseAsync(security, path));
+        using var released = await ComplimentaryGrantFixture.PostAsync(
+            security,
+            path,
+            await RestrictionReleaseTests.PreviewReleaseAsync(security, path));
         Assert.Equal(HttpStatusCode.Created, released.StatusCode);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task AssertViewsAsync(Package p, Guid term, AccessStatusFixture.Merchant shop, Guid assignment,
         string activation, string receipt, string owner)
+#pragma warning restore IB1004
     {
         var billing = await ReadAssignmentAsync(p.Payer.Client, Slots(p, term), assignment);
         var ownerView = await shop.Client.GetFromJsonAsync<JsonElement>(Consent(p, shop.ShopId, assignment));

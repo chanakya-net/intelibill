@@ -80,6 +80,7 @@ public abstract class GstReturnTestBase(
         return JsonElement.Parse(content).Clone();
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private protected static async Task<JsonElement> FileReturnAsync(
         Shop shop,
         string slug,
@@ -88,6 +89,7 @@ public abstract class GstReturnTestBase(
         DateOnly filedOn,
         string arn = ValidArn,
         string? operationKey = null)
+#pragma warning restore IB1004
     {
         using var response = await SendAsync(shop, HttpMethod.Post, $"/api/gst-returns/{slug}/{period}/file", new
         {
@@ -122,24 +124,24 @@ public abstract class GstReturnTestBase(
         DateTimeOffset soldAt,
         Guid issuer,
         Guid? customerId = null) => new
-    {
-        clientSaleId,
-        invoiceNumber,
-        customerId,
-        soldAt,
-        paymentMethod = (int)PaymentMethod.Cash,
-        paidAmount = 118m,
-        dueAmount = 0m,
-        subtotalBeforeDiscount = 100m,
-        totalBeforeDiscount = 118m,
-        totalDiscountAmount = 0m,
-        totalTaxAmount = 18m,
-        totalAmount = 118m,
-        saleDiscountOverrideType = (int)InstantDiscountType.None,
-        saleDiscountOverrideValue = 0m,
-        calculationVersion = 1,
-        issuedByUserId = issuer,
-        items = new[]
+        {
+            clientSaleId,
+            invoiceNumber,
+            customerId,
+            soldAt,
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 118m,
+            dueAmount = 0m,
+            subtotalBeforeDiscount = 100m,
+            totalBeforeDiscount = 118m,
+            totalDiscountAmount = 0m,
+            totalTaxAmount = 18m,
+            totalAmount = 118m,
+            saleDiscountOverrideType = (int)InstantDiscountType.None,
+            saleDiscountOverrideValue = 0m,
+            calculationVersion = 1,
+            issuedByUserId = issuer,
+            items = new[]
         {
             new
             {
@@ -164,7 +166,7 @@ public abstract class GstReturnTestBase(
                 itemDiscountOverrideValue = 0m,
             },
         },
-    };
+        };
 
     private protected static void AssertOfflineSynced(JsonElement syncResult)
     {

@@ -33,7 +33,9 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
         CancellationToken cancellationToken = default)
     {
         if (receiptIds.Count == 0)
+        {
             return [];
+        }
 
         return await Context.PaymentAllocations
             .AsNoTracking()
@@ -48,7 +50,9 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
         CancellationToken cancellationToken = default)
     {
         if (receiptIds.Count == 0)
+        {
             return [];
+        }
 
         return await Context.PaymentReversals
             .AsNoTracking()
@@ -63,7 +67,9 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
         CancellationToken cancellationToken = default)
     {
         if (targetIds.Count == 0)
+        {
             return new Dictionary<Guid, decimal>();
+        }
 
         var rows = await ActiveAllocations(shopId, targetType)
             .Where(a => targetIds.Contains(a.TargetId))
@@ -96,10 +102,14 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
         CancellationToken cancellationToken = default)
     {
         if (!Context.Database.IsNpgsql())
+        {
             return RowLockOutcome.Acquired;
+        }
 
         if (Context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Payment locks must be taken inside a transaction.");
+        }
 
         await Context.SetLocalConfigAsync("lock_timeout", DatabaseLockTimeouts.Value(Context, LockWait.Standard), cancellationToken);
 
@@ -108,23 +118,14 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
         {
             // Same order as a sale return: the party first, then its documents sorted by id. NO KEY
             // UPDATE, so inserts that only reference these rows do not queue behind the lock.
-            var party = partyType == PaymentPartyType.Customer
-                ? await Context
-                    .Set<Intelibill.Domain.Entities.Customer>()
-                    .Where(row => row.Id == partyId
-                    && row.ShopId == shopId)
-                    .ForNoKeyUpdate()
-                    .Select(row => row.Id)
-                    .ToListAsync(cancellationToken)
-                : await Context
-                    .Set<Intelibill.Domain.Entities.Supplier>()
-                    .Where(row => row.Id == partyId
-                    && row.ShopId == shopId)
-                    .ForNoKeyUpdate()
-                    .Select(row => row.Id)
-                    .ToListAsync(cancellationToken);
+            var partyQuery = partyType == PaymentPartyType.Customer
+                ? Context.Set<Customer>().Where(row => row.Id == partyId && row.ShopId == shopId).ForNoKeyUpdate().Select(row => row.Id)
+                : Context.Set<Supplier>().Where(row => row.Id == partyId && row.ShopId == shopId).ForNoKeyUpdate().Select(row => row.Id);
+            var party = await partyQuery.ToListAsync(cancellationToken);
             if (party.Count == 0)
+            {
                 return RowLockOutcome.NotFound;
+            }
 
             if (partyType == PaymentPartyType.Supplier && supplierBillIds.Count > 0)
             {
@@ -142,10 +143,8 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
                 // A missing target is not an error here: the planner reports it with its own code.
                 if (partyType == PaymentPartyType.Customer)
                 {
-                    _ = await Context
-                        .Set<Intelibill.Domain.Entities.Sale>()
-                        .Where(row => row.Id == targetId
-                        && row.ShopId == shopId)
+                    _ = await Context.Set<Sale>()
+                        .Where(row => row.Id == targetId && row.ShopId == shopId)
                         .ForNoKeyUpdate()
                         .Select(row => row.Id)
                         .ToListAsync(cancellationToken);
@@ -165,7 +164,8 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
             }
         }
         // Npgsql counts a lock timeout as transient, so the execution strategy hands it back wrapped.
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             return RowLockOutcome.TimedOut;
         }

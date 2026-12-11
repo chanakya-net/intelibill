@@ -15,6 +15,7 @@ public sealed partial class ReconcilePaymentOperation(
     TimeProvider clock,
     TimeProvider leaseClock)
 {
+#pragma warning disable CA1062 // An explicit null guard on attempt would change exception behavior.
     /// <summary>
     /// Reconciles one attempt. A request carrying a browser claim never resolves uncertainty; only a proof-free check
     /// may, and only on the adapter's fresh confirmation that the original order is unpaid.
@@ -23,7 +24,9 @@ public sealed partial class ReconcilePaymentOperation(
         IReadOnlyDictionary<string, string>? launcherProof = null, bool launcherClaim = false, bool successClaim = false) =>
         ReconcileAsync(attempt, false, null, new(launcherProof, launcherClaim || launcherProof is not null || successClaim,
             successClaim), ct);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on lease would change exception behavior.
     public async Task<ErrorOr<bool>> RunLeaseAsync(PendingPaymentLease lease, CancellationToken ct)
     {
         var loaded = await store.InAttemptScopeAsync<(StoredPaymentAttempt Attempt, bool Verified)>(lease.AccountId,
@@ -31,11 +34,15 @@ public sealed partial class ReconcilePaymentOperation(
             {
                 var attempt = await store.FindAttemptAsync(lease.AccountId, lease.AttemptId, false, token);
                 if (attempt is null)
+                {
                     return Errors.Billing.PaymentNotFound;
+                }
+
                 return (attempt, await store.HasVerifiedPaymentAsync(lease.AttemptId, token));
             }, ct);
         return loaded.IsError ? loaded.Errors : await ReconcileAsync(loaded.Value.Attempt, loaded.Value.Verified, lease, Claim.None, ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<bool>> ReconcileAsync(StoredPaymentAttempt attempt, bool verified, PendingPaymentLease? lease,
         Claim claim, CancellationToken ct)
@@ -47,7 +54,10 @@ public sealed partial class ReconcilePaymentOperation(
             var counted = await store.InAttemptScopeAsync<long>(attempt.AccountId, attempt.AttemptId, false,
                 async token => await store.CountVerificationRequestsAsync(attempt.AttemptId, token), ct);
             if (counted.IsError)
+            {
                 return counted.Errors;
+            }
+
             fence = counted.Value;
         }
         var gateway = verified ? null : gateways.ForPin(attempt.Pin);
@@ -57,26 +67,46 @@ public sealed partial class ReconcilePaymentOperation(
         {
             var now = leaseClock.GetUtcNow();
             if (lease is not null && !await pending.LockAsync(lease, now, token))
+            {
                 return false;
+            }
+
             if (missing || observed is not null)
+            {
                 await store.RecordRoutingAsync(attempt, missing ? PaymentRouting.Blocker(gateways, attempt.Pin) : null,
                     BillingAccountRules.StorageInstant(clock.GetUtcNow()), token);
+            }
+
             var result = await ApplyAsync(attempt, observed, fence, token);
             if (result.IsError)
+            {
                 return result;
+            }
+
             if (lease is not null)
+            {
                 await pending.FinishAsync(lease, now, result.Value, token);
+            }
             else if (result.Value)
+            {
                 await pending.CompleteAsync(token);
+            }
+
             return result;
         }, ct);
     }
 
-    private async Task<RecoveryObservation?> ObserveAsync(StoredPaymentAttempt attempt, Claim claim, CancellationToken ct, IPaymentGateway? gateway = null)
+    private async Task<RecoveryObservation?> ObserveAsync(
+        StoredPaymentAttempt attempt,
+        Claim claim,
+        CancellationToken ct,
+        IPaymentGateway? gateway = null)
     {
         gateway ??= gateways.ForPin(attempt.Pin);
         if (gateway is null || gateway.Pin != attempt.Pin)
+        {
             return null;
+        }
 
         CheckoutSession? session = null;
         var reference = attempt.ProviderOrderReference;
@@ -86,7 +116,10 @@ public sealed partial class ReconcilePaymentOperation(
             var lookup = await PaymentGatewayCall.RunAsync(token => gateway.LookupCheckoutAsync(request, token), ct);
             if (lookup is not { Outcome: GatewayOutcome.Succeeded, Value: { } found } ||
                 found.Pin != attempt.Pin || found.Request != request || !ValidSession(found.Session))
+            {
                 return null;
+            }
+
             session = found.Session;
             reference = session.ProviderOrderReference;
         }
@@ -103,18 +136,25 @@ public sealed partial class ReconcilePaymentOperation(
         CancellationToken ct)
     {
         if (observed is null)
+        {
             return await store.HasVerifiedPaymentAsync(attempt.AttemptId, ct) ||
                 await store.HasDefinitiveFailureAsync(attempt.AttemptId, ct);
+        }
 
         var stored = await store.FindAttemptAsync(attempt.AccountId, attempt.AttemptId, false, ct);
         if (stored is null)
+        {
             return Errors.Billing.PaymentNotFound;
+        }
 
         if (observed.Session is { } found && stored.ProviderOrderReference is null)
         {
             var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
             if (!await store.RecordSessionAsync(stored, found, now, ct))
+            {
                 return Errors.Billing.PaymentStorageBusy;
+            }
+
             await store.AppendEventAsync(stored, PaymentEventKinds.SessionRecorded, null, now, ct);
             stored = stored with { ProviderOrderReference = found.ProviderOrderReference };
         }
@@ -122,7 +162,10 @@ public sealed partial class ReconcilePaymentOperation(
         var existing = await store.FindVerifiedPaymentReferenceAsync(stored.AttemptId, ct);
         var review = await RecordReviewCapturesAsync(stored, observed, existing, null, ct);
         if (existing is not null)
+        {
             return true;
+        }
+
         if (review && (observed.Payment is null || observed.Captures.Count > 0))
         {
             await MarkUncertainAsync(stored, ct);
@@ -133,18 +176,32 @@ public sealed partial class ReconcilePaymentOperation(
         {
             var result = await fulfil.ApplyAsync(stored, payment, ct);
             if (!result.IsError && result.Value == FulfilmentOutcome.Rejected)
+            {
                 await MarkUncertainAsync(stored, ct);
+            }
+
             return result.IsError ? result.Errors : result.Value != FulfilmentOutcome.Rejected;
         }
         if (observed.Payment is not { State: ObservedPaymentState.Pending, FundingAmbiguous: false } pending)
+        {
             await MarkUncertainAsync(stored, ct);
+        }
         else if (fence is { } before && Resumable(stored, pending) && await ResumableSinceAsync(stored, before, ct))
+        {
             await store.AppendEventAsync(stored, PaymentEventKinds.ResumeConfirmed, null,
                 BillingAccountRules.StorageInstant(clock.GetUtcNow()), ct);
+        }
+
         if (await store.HasDefinitiveFailureAsync(attempt.AttemptId, ct))
+        {
             return true;
+        }
+
         if (!DefinitivelyFailed(stored, observed.Payment))
+        {
             return false;
+        }
+
         await store.AppendEventAsync(stored, PaymentEventKinds.CheckoutFailed, null,
             BillingAccountRules.StorageInstant(clock.GetUtcNow()), ct);
         return true;
@@ -161,15 +218,21 @@ public sealed partial class ReconcilePaymentOperation(
             BillingAccountRules.StorageInstant(clock.GetUtcNow()), ct);
 
     private static bool DefinitivelyFailed(StoredPaymentAttempt attempt, PaymentObservation? observation) =>
-        observation is { State: ObservedPaymentState.Failed, CheckoutDefinitivelyFailed: true,
-            ProviderPaymentReference: null, CapturedAt: null } &&
+        observation is
+        {
+            State: ObservedPaymentState.Failed, CheckoutDefinitivelyFailed: true,
+            ProviderPaymentReference: null, CapturedAt: null
+        } &&
         observation.Pin == attempt.Pin && observation.ProviderOrderReference == attempt.ProviderOrderReference &&
         observation.AmountPaise == attempt.AmountPaise && observation.Currency == attempt.Currency;
 
     /// <summary>The adapter proved this attempt's own order open and unpaid, on its own pin, for the full amount.</summary>
     private static bool Resumable(StoredPaymentAttempt attempt, PaymentObservation observation) =>
-        observation is { State: ObservedPaymentState.Pending, ConfirmedUnpaid: true, ProviderPaymentReference: null,
-            CapturedAt: null, CheckoutDefinitivelyFailed: false } &&
+        observation is
+        {
+            State: ObservedPaymentState.Pending, ConfirmedUnpaid: true, ProviderPaymentReference: null,
+            CapturedAt: null, CheckoutDefinitivelyFailed: false
+        } &&
         observation.Pin == attempt.Pin && observation.ProviderOrderReference == attempt.ProviderOrderReference &&
         observation.AmountPaise == attempt.AmountPaise && observation.Currency == attempt.Currency;
 

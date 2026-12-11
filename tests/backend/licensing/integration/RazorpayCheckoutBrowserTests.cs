@@ -130,7 +130,13 @@ public sealed partial class RazorpayCheckoutBrowserTests(LicensingPostgreSqlFixt
             fake.Clock = () => clock.Now;
             var settings = FakeRazorpay.Settings();
             if (extraSettings is not null)
-                foreach (var (key, value) in extraSettings) settings[key] = value;
+            {
+                foreach (var (key, value) in extraSettings)
+                {
+                    settings[key] = value;
+                }
+            }
+
             var fixture = await SimulatorPurchaseFixture.StartAsync(database, clock, settings,
                 services => services.AddHttpClient("razorpay-gateway").ConfigurePrimaryHttpMessageHandler(() => fake), browser: true);
             var session = new Session { Fixture = fixture, Fake = fake };
@@ -138,7 +144,9 @@ public sealed partial class RazorpayCheckoutBrowserTests(LicensingPostgreSqlFixt
             var other = withOtherAccount ? await OtherAccountQuoteAsync(fixture, payer) : null;
             session.Run = new Run(Path.Combine(ProjectPaths.Root, "src/frontend/intelibill"), evidence, payer.Email, quote, other);
             session.staged = new MerchantWebBuild(session.Run.Frontend);
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
             var started = await StartMerchantWebAsync(session.staged.Root, payer.Client.BaseAddress!, session.Timeout);
+#pragma warning restore CA2000
             (session.web, session.Origin) = (started, started.Origin);
             return session;
         }
@@ -146,7 +154,10 @@ public sealed partial class RazorpayCheckoutBrowserTests(LicensingPostgreSqlFixt
         public async ValueTask DisposeAsync()
         {
             if (web is not null)
+            {
                 await web.DisposeAsync();
+            }
+
             staged?.Dispose();
             await Fixture.DisposeAsync();
             timeout.Dispose();
@@ -162,7 +173,10 @@ public sealed partial class RazorpayCheckoutBrowserTests(LicensingPostgreSqlFixt
         await fixture.Delivery.DrainAsync(source: true);
         await fixture.Delivery.DrainAsync(source: false);
         var plan = await CheckoutQuoteTests.PublishPlanAsync(fixture.Trial);
-        var quote = await CheckoutQuoteTests.CreateQuoteAsync(payer.Client, account, new(Guid.NewGuid(), plan, "Month", [shop.ShopId], 0, 1));
+        var quote = await CheckoutQuoteTests.CreateQuoteAsync(
+            payer.Client,
+            account,
+            new(Guid.NewGuid(), plan, "Month", [shop.ShopId], 0, 1));
         using var accepted = await payer.Client.PostAsJsonAsync(CheckoutQuoteTests.AcceptPath(quote), CheckoutQuoteTests.Accept(quote));
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         return quote;
@@ -176,7 +190,10 @@ public sealed partial class RazorpayCheckoutBrowserTests(LicensingPostgreSqlFixt
         await fixture.Delivery.DrainAsync(source: true);
         await fixture.Delivery.DrainAsync(source: false);
         var plan = await CheckoutQuoteTests.PublishPlanAsync(fixture.Trial);
-        var quote = await CheckoutQuoteTests.CreateQuoteAsync(payer.Client, account, new(Guid.NewGuid(), plan, "Month", [payer.ShopId], 0, 1));
+        var quote = await CheckoutQuoteTests.CreateQuoteAsync(
+            payer.Client,
+            account,
+            new(Guid.NewGuid(), plan, "Month", [payer.ShopId], 0, 1));
         using var accepted = await payer.Client.PostAsJsonAsync(CheckoutQuoteTests.AcceptPath(quote), CheckoutQuoteTests.Accept(quote));
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         return (payer, quote);
@@ -188,9 +205,14 @@ public sealed partial class RazorpayCheckoutBrowserTests(LicensingPostgreSqlFixt
     internal static async Task RunAsync(ITestOutputHelper output, Run run, string origin, string phase, string configuration,
         CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", configuration, "--grep", "@" + phase })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(run.Frontend, "node_modules");
         start.Environment["RAZORPAY_CHECKOUT_MERCHANT_WEB"] = origin;
         start.Environment["RAZORPAY_CHECKOUT_OWNER"] = run.Owner;
@@ -218,8 +240,10 @@ public sealed partial class RazorpayCheckoutBrowserTests(LicensingPostgreSqlFixt
             && !report.Contains("skipped", StringComparison.OrdinalIgnoreCase), report + await stderr);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task RecordAsync(SimulatorPurchaseFixture fixture, Run run, FakeRazorpay fake, string file, string[] phases,
         CancellationToken ct, string configuration = Configuration)
+#pragma warning restore IB1004
     {
         using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(
             Path.Combine(run.Frontend, "dist/INVENTORY/browser/ngsw.json"), ct));
@@ -231,13 +255,18 @@ public sealed partial class RazorpayCheckoutBrowserTests(LicensingPostgreSqlFixt
         await process.Process.WaitForExitAsync(ct);
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, file), JsonSerializer.Serialize(new
         {
-            sha, buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
-            amountPaise = run.Quote.AmountPaise, providerOrderPosts = fake.Posts,
+            sha,
+            buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
+            amountPaise = run.Quote.AmountPaise,
+            providerOrderPosts = fake.Posts,
             verifiedPayments = await fixture.CountAsync("verified_payments"),
             fulfilments = await fixture.CountAsync("payment_fulfilments"),
             appliedOutbox = await fixture.CountAsync("entitlement_outbox", "status = 'Applied'"),
             providerCalls = fake.Calls.ToArray(),
-            command = "bun x playwright test --config " + configuration, phases, passed = phases.Length, skipped = 0,
+            command = "bun x playwright test --config " + configuration,
+            phases,
+            passed = phases.Length,
+            skipped = 0,
             boundary = "Fake Razorpay HTTP transport and fixture checkout script; no real provider contacted.",
         }), ct);
     }
@@ -253,6 +282,8 @@ internal sealed class RazorpayCheckoutBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("RAZORPAY_CHECKOUT_RUN_BROWSER") != "1")
+        {
             Skip = "Set RAZORPAY_CHECKOUT_RUN_BROWSER=1 after building the shipping merchant application.";
+        }
     }
 }

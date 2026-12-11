@@ -11,7 +11,10 @@ public sealed class ReceiveShopRegistrationCommandHandler(IShopRegistrationInbox
         var (shop, digest) = message;
         var receipt = await inbox.ReceiveAsync(shop, digest, ct);
         if (receipt is null)
+        {
             return Errors.ShopRegistration.Conflict;
+        }
+
         return receipt;
     }
 }

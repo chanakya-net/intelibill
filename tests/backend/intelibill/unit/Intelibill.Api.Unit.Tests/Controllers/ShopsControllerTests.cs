@@ -322,8 +322,25 @@ public class ShopsControllerTests
         var userId = Guid.NewGuid();
         var shopId = Guid.NewGuid();
         SetUserClaims(new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()));
-        var request = new UpdateShopRequest("Main", "42 MG Road", "Bengaluru", "Karnataka", "560001", "Chandra", "9876543210", "27AAPFU0939F1ZV");
-        var details = new ShopDetailsDto(shopId, request.Name, request.Address, request.City, request.State, request.Pincode, request.ContactPerson, request.MobileNumber, request.GstNumber);
+        var request = new UpdateShopRequest(
+            "Main",
+            "42 MG Road",
+            "Bengaluru",
+            "Karnataka",
+            "560001",
+            "Chandra",
+            "9876543210",
+            "27AAPFU0939F1ZV");
+        var details = new ShopDetailsDto(
+            shopId,
+            request.Name,
+            request.Address,
+            request.City,
+            request.State,
+            request.Pincode,
+            request.ContactPerson,
+            request.MobileNumber,
+            request.GstNumber);
         ArrangeBusResponse<ShopDetailsDto>(details);
 
         var result = await _controller.UpdateShop(shopId, request, CancellationToken.None);
@@ -403,7 +420,9 @@ public class ShopsControllerTests
     {
         // A real request always names its session; live token validation refuses one that does not.
         if (claims.Length > 0 && !claims.Any(c => c.Type == "sid"))
+        {
             claims = [.. claims, new Claim("sid", SessionId.ToString())];
+        }
 
         var identity = claims.Length == 0 ? new ClaimsIdentity() : new ClaimsIdentity(claims, "test");
         _controller.ControllerContext = new ControllerContext

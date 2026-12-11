@@ -29,7 +29,10 @@ public sealed partial class EnforcementAcceptanceTests
             var body = await ReadAsync(response, expected);
             Assert.True(response.Headers.CacheControl?.NoStore, route);
             if (expected == HttpStatusCode.Forbidden)
+            {
                 Assert.Equal("Licence.SecuritySuspended", body.GetProperty("code").GetString());
+            }
+
             using var sibling = await unrelated.GetAsync(route);
             Assert.True(sibling.StatusCode == HttpStatusCode.OK, $"{route}: {await sibling.Content.ReadAsStringAsync()}");
         }

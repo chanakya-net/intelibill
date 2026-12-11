@@ -39,14 +39,21 @@ public sealed class SalePostingContextReader(
         // Shared shop lock serializes online issuance against exclusive owner tax-profile writes.
         var shopLock = await membershipAuthority.TryLockShopAsync(command.ShopId, forShare: true, cancellationToken);
         if (shopLock == RowLockOutcome.TimedOut)
+        {
             return Errors.Licence.Busy;
+        }
+
         if (shopLock == RowLockOutcome.NotFound)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         // Reload after acquiring the shared shop lock so revision and regime reflect the latest committed save.
         var shop = await shopRepository.GetCurrentForSetupAsync(command.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         if (command.ExpectedTaxProfileRevision.HasValue
             && command.ExpectedTaxProfileRevision.Value != shop.TaxProfileRevision)
@@ -67,7 +74,9 @@ public sealed class SalePostingContextReader(
 
         var sellerProfileOrError = InvoiceSellerProfileCapture.Capture(shop, filingProfile?.TurnoverBand);
         if (sellerProfileOrError.IsError)
+        {
             return sellerProfileOrError.Errors;
+        }
 
         var sellerProfile = sellerProfileOrError.Value;
         var fiscalYear = FiscalYear.ForBusinessDate(businessDay.Date);

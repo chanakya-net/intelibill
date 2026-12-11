@@ -67,7 +67,9 @@ internal sealed class UserRepository(ApplicationDbContext context) : RepositoryB
         CancellationToken cancellationToken = default)
     {
         if (userIds.Count == 0)
+        {
             return new Dictionary<Guid, string>();
+        }
 
         var ids = userIds.Distinct().ToList();
         var members = Context.ShopMemberships
@@ -89,10 +91,14 @@ internal sealed class UserRepository(ApplicationDbContext context) : RepositoryB
     {
         var fullName = $"{firstName} {lastName}".Trim();
         if (!string.IsNullOrWhiteSpace(fullName))
+        {
             return fullName;
+        }
 
         if (!string.IsNullOrWhiteSpace(email))
+        {
             return email;
+        }
 
         return string.IsNullOrWhiteSpace(phoneNumber) ? userId.ToString() : phoneNumber;
     }

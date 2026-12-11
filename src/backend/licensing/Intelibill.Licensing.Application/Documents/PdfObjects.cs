@@ -25,7 +25,11 @@ internal sealed class PdfObjects(Dictionary<int, XRefEntry> entries)
         out Dictionary<string, PdfRange> dictionary)
     {
         dictionary = default!;
-        if (!TryResolve(content, reference, out value)) return false;
+        if (!TryResolve(content, reference, out value))
+        {
+            return false;
+        }
+
         var pos = value.Range.Start;
         return PdfTokens.TryParseDictionary(value.Source(content), ref pos, out dictionary)
             && pos == value.Range.Start + value.Range.Length;
@@ -34,7 +38,11 @@ internal sealed class PdfObjects(Dictionary<int, XRefEntry> entries)
     public bool TryResolve(ReadOnlySpan<byte> content, PdfRef reference, out PdfValue value)
     {
         value = default;
-        if (!entries.TryGetValue(reference.Number, out var entry)) return false;
+        if (!entries.TryGetValue(reference.Number, out var entry))
+        {
+            return false;
+        }
+
         return entry.Type switch
         {
             1 => entry.Field3 == reference.Generation && TryReadDirect(content, entry.Field2, reference, out value),
@@ -47,10 +55,22 @@ internal sealed class PdfObjects(Dictionary<int, XRefEntry> entries)
     {
         value = default;
         if (!PdfTokens.TryReadObjectHeader(content, offset, out var number, out var generation, out var pos)
-            || number != expected.Number || generation != expected.Generation) return false;
-        if (!PdfTokens.TryReadValue(content, ref pos, out var range)) return false;
+            || number != expected.Number || generation != expected.Generation)
+        {
+            return false;
+        }
+
+        if (!PdfTokens.TryReadValue(content, ref pos, out var range))
+        {
+            return false;
+        }
+
         PdfTokens.SkipSpaceAndComments(content, ref pos);
-        if (!PdfTokens.TryConsumeKeyword(content, ref pos, "endobj"u8)) return false;
+        if (!PdfTokens.TryConsumeKeyword(content, ref pos, "endobj"u8))
+        {
+            return false;
+        }
+
         value = new PdfValue(null, range);
         return true;
     }
@@ -60,15 +80,26 @@ internal sealed class PdfObjects(Dictionary<int, XRefEntry> entries)
         value = default;
         if (!streams.TryGetValue(container, out var stream))
         {
-            if (streams.Count >= MaxObjectStreams) return false;
+            if (streams.Count >= MaxObjectStreams)
+            {
+                return false;
+            }
+
             stream = TryLoadStream(content, container, out var loaded) ? loaded : null;
             streams[container] = stream;
         }
-        if (stream is null || index >= stream.Numbers.Length || stream.Numbers[index] != expectedNumber) return false;
+        if (stream is null || index >= stream.Numbers.Length || stream.Numbers[index] != expectedNumber)
+        {
+            return false;
+        }
 
         var pos = stream.First + stream.Offsets[index];
         var end = index + 1 < stream.Offsets.Length ? stream.First + stream.Offsets[index + 1] : stream.Data.Length;
-        if (!PdfTokens.TryReadValue(stream.Data.AsSpan(0, end), ref pos, out var range)) return false;
+        if (!PdfTokens.TryReadValue(stream.Data.AsSpan(0, end), ref pos, out var range))
+        {
+            return false;
+        }
+
         value = new PdfValue(stream.Data, range);
         return true;
     }
@@ -76,21 +107,59 @@ internal sealed class PdfObjects(Dictionary<int, XRefEntry> entries)
     private bool TryLoadStream(ReadOnlySpan<byte> content, int number, out ObjectStream stream)
     {
         stream = default!;
-        if (!entries.TryGetValue(number, out var entry) || entry.Type != 1 || entry.Field3 != 0) return false;
-        if (!PdfTokens.TryReadObjectHeader(content, entry.Field2, out var headerNumber, out var generation, out var pos)
-            || headerNumber != number || generation != 0) return false;
-        if (!PdfTokens.TryParseDictionary(content, ref pos, out var dict)) return false;
-        if (!dict.TryGetValue("/Type", out var type) || !type.Slice(content).SequenceEqual("/ObjStm"u8)) return false;
-        if (!TryReadInt(content, dict, "/N", out var count) || count < 1 || count > MaxMembers) return false;
-        if (!TryReadInt(content, dict, "/First", out var first) || first < 0) return false;
-        if (!dict.TryGetValue("/Length", out var lengthRange) || !TryResolveLength(content, lengthRange.Slice(content), out var length))
+        if (!entries.TryGetValue(number, out var entry) || entry.Type != 1 || entry.Field3 != 0)
+        {
             return false;
-        if (!PdfTokens.TryConsumeStream(content, pos, length, out var raw, out _)) return false;
+        }
+
+        if (!PdfTokens.TryReadObjectHeader(content, entry.Field2, out var headerNumber, out var generation, out var pos)
+            || headerNumber != number || generation != 0)
+        {
+            return false;
+        }
+
+        if (!PdfTokens.TryParseDictionary(content, ref pos, out var dict))
+        {
+            return false;
+        }
+
+        if (!dict.TryGetValue("/Type", out var type) || !type.Slice(content).SequenceEqual("/ObjStm"u8))
+        {
+            return false;
+        }
+
+        if (!TryReadInt(content, dict, "/N", out var count) || count < 1 || count > MaxMembers)
+        {
+            return false;
+        }
+
+        if (!TryReadInt(content, dict, "/First", out var first) || first < 0)
+        {
+            return false;
+        }
+
+        if (!dict.TryGetValue("/Length", out var lengthRange) || !TryResolveLength(content, lengthRange.Slice(content), out var length))
+        {
+            return false;
+        }
+
+        if (!PdfTokens.TryConsumeStream(content, pos, length, out var raw, out _))
+        {
+            return false;
+        }
 
         var budget = Math.Min(MaxStreamBytes, remainingBytes);
-        if (!PdfFilters.TryDecode(content, dict, raw, budget, 1, out var data) || first > data.Length) return false;
+        if (!PdfFilters.TryDecode(content, dict, raw, budget, 1, out var data) || first > data.Length)
+        {
+            return false;
+        }
+
         remainingBytes -= data.Length;
-        if (!TryReadDirectory(data.AsSpan(0, first), count, data.Length - first, out var numbers, out var offsets)) return false;
+        if (!TryReadDirectory(data.AsSpan(0, first), count, data.Length - first, out var numbers, out var offsets))
+        {
+            return false;
+        }
+
         stream = new ObjectStream(data, first, numbers, offsets);
         return true;
     }
@@ -106,7 +175,11 @@ internal sealed class PdfObjects(Dictionary<int, XRefEntry> entries)
         {
             if (!PdfTokens.TryReadToken(header, ref pos, out var numberToken) || !PdfTokens.TryNumber(numberToken, out numbers[i])
                 || !PdfTokens.TryReadToken(header, ref pos, out var offsetToken) || !PdfTokens.TryNumber(offsetToken, out offsets[i])
-                || numbers[i] < 1 || offsets[i] <= previous || offsets[i] >= bodyLength) return false;
+                || numbers[i] < 1 || offsets[i] <= previous || offsets[i] >= bodyLength)
+            {
+                return false;
+            }
+
             previous = offsets[i];
         }
         return true;
@@ -121,7 +194,11 @@ internal sealed class PdfObjects(Dictionary<int, XRefEntry> entries)
     // A stream length is a direct integer or a reference to a directly stored integer object.
     private bool TryResolveLength(ReadOnlySpan<byte> content, ReadOnlySpan<byte> value, out int length)
     {
-        if (PdfTokens.TryParseInt(value, out length)) return true;
+        if (PdfTokens.TryParseInt(value, out length))
+        {
+            return true;
+        }
+
         length = 0;
         return PdfTokens.TryParseIndirectRef(value, out var reference)
             && entries.TryGetValue(reference.Number, out var entry) && entry.Type == 1

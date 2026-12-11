@@ -4,7 +4,17 @@ namespace Intelibill.Application.Common.Audit;
 
 public sealed class SettingsAuditManifestProvider : IAuditManifestProvider
 {
+#pragma warning disable CA1062 // An explicit null guard on builder would change exception behavior.
     public void Configure(AuditManifestBuilder builder)
+    {
+        ConfigureShopAndBankAccounts(builder);
+        ConfigureTally(builder);
+        ConfigureTillSetupAndDiscounts(builder);
+        ConfigureGstAndExpiry(builder);
+    }
+#pragma warning restore CA1062
+
+    private static void ConfigureShopAndBankAccounts(AuditManifestBuilder builder)
     {
         builder.GenericCapture<Shop>(
             entityTypeName: "Shop",
@@ -56,7 +66,10 @@ public sealed class SettingsAuditManifestProvider : IAuditManifestProvider
                 new(nameof(BankAccount.IfscCode)),
                 new(nameof(BankAccount.AccountHolderName), IsPersonal: true),
             ]);
+    }
 
+    private static void ConfigureTally(AuditManifestBuilder builder)
+    {
         builder.GenericCapture<ShopTallySettings>(
             entityTypeName: "ShopTallySettings",
             category: AuditCategory.Settings,
@@ -89,7 +102,10 @@ public sealed class SettingsAuditManifestProvider : IAuditManifestProvider
                 new(nameof(TallyLedgerMapping.LedgerName)),
                 new(nameof(TallyLedgerMapping.ParentGroup)),
             ]);
+    }
 
+    private static void ConfigureTillSetupAndDiscounts(AuditManifestBuilder builder)
+    {
         builder.GenericCapture<ShopTillSetting>(
             entityTypeName: "ShopTillSetting",
             category: AuditCategory.Settings,
@@ -136,7 +152,10 @@ public sealed class SettingsAuditManifestProvider : IAuditManifestProvider
                 new(nameof(DiscountRule.ReplacesRuleId)),
                 new(nameof(DiscountRule.ReplacedByRuleId)),
             ]);
+    }
 
+    private static void ConfigureGstAndExpiry(AuditManifestBuilder builder)
+    {
         builder.NotAudited<ShopGstLookupSnapshot>(
             "Provider registration evidence can contain personal information and stays in its tenant-isolated record.");
 

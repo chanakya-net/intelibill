@@ -25,20 +25,19 @@ public sealed class SupplierPaymentExpensePoster(
     internal static Expense CreateExpense(
         Guid shopId,
         Guid categoryId,
-        decimal amount,
-        string? notes,
-        DateOnly paymentDate,
+        (decimal Amount, string? Notes, DateOnly PaymentDate) payment,
         Guid actorUserId,
-        Guid ledgerEntryId) =>
-        Expense.CreateFromSupplierPayment(
+        Guid ledgerEntryId)
+    {
+        var (amount, notes, paymentDate) = payment;
+
+        return Expense.CreateFromSupplierPayment(
             shopId,
             categoryId,
-            amount,
-            "Supplier",
-            notes,
-            paymentDate,
+            (amount, "Supplier", notes, paymentDate),
             actorUserId,
             ledgerEntryId);
+    }
 
     internal async Task StageAsync(
         ExpenseCategory category,
@@ -48,7 +47,10 @@ public sealed class SupplierPaymentExpensePoster(
         CancellationToken cancellationToken)
     {
         if (newCategory)
+        {
             await expenseCategoryRepository.AddAsync(category, cancellationToken);
+        }
+
         await ledgerRepository.AddAsync(entry, cancellationToken);
         await expenseRepository.AddAsync(expense, cancellationToken);
     }

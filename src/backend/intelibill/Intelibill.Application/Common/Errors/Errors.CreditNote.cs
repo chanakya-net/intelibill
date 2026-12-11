@@ -31,6 +31,8 @@ public static partial class Errors
             Error.Conflict("CreditNote.CannotVoidAfterRedemption", "Cannot void a credit note after it has been redeemed.");
 
         public static Error CustomerMismatchRequiresConfirmation =>
-            Error.Conflict("CreditNote.CustomerMismatchRequiresConfirmation", "Credit note is linked to a different customer. Confirmation is required to redeem.");
+            Error.Conflict(
+                "CreditNote.CustomerMismatchRequiresConfirmation",
+                "Credit note is linked to a different customer. Confirmation is required to redeem.");
     }
 }

@@ -18,13 +18,21 @@ internal static class SaleReturnCostAllocator
         foreach (var item in history)
         {
             events.Add(new(item.ProcessedAt, item, false));
-            if (item.IsVoided && item.VoidedAt is { } voidedAt) events.Add(new(voidedAt, item, true));
+            if (item.IsVoided && item.VoidedAt is { } voidedAt)
+            {
+                events.Add(new(voidedAt, item, true));
+            }
         }
-        foreach (var posting in events.OrderBy(e => e.At).ThenBy(e => e.Return.ReturnNumber, StringComparer.Ordinal).ThenBy(e => e.IsVoid).ThenBy(e => e.Return.Id))
+        foreach (var posting in events.OrderBy(
+            e => e.At).ThenBy(e => e.Return.ReturnNumber, StringComparer.Ordinal).ThenBy(e => e.IsVoid).ThenBy(e => e.Return.Id))
         {
             foreach (var line in posting.Return.Items)
             {
-                if (!soldItems.TryGetValue(line.SaleItemId, out var sold) || sold.Quantity <= 0m) continue;
+                if (!soldItems.TryGetValue(line.SaleItemId, out var sold) || sold.Quantity <= 0m)
+                {
+                    continue;
+                }
+
                 var state = states.GetValueOrDefault(sold.Id);
                 var key = (posting.Return.Id, sold.Id);
                 if (posting.IsVoid)

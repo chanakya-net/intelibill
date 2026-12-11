@@ -7,6 +7,7 @@ namespace Intelibill.Application.Features.Expenses.Queries.GetExpenseCategories;
 
 public sealed class GetExpenseCategoriesQueryHandler(IExpenseCategoryRepository expenseCategoryRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<IReadOnlyList<ExpenseCategoryDto>>> Handle(
         GetExpenseCategoriesQuery query,
@@ -18,4 +19,5 @@ public sealed class GetExpenseCategoriesQueryHandler(IExpenseCategoryRepository 
             .Select(c => new ExpenseCategoryDto(c.Id, c.Name))
             .ToList();
     }
+#pragma warning restore CA1062
 }

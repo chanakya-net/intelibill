@@ -109,47 +109,7 @@ internal static class SalesExcelSummaryRenderer
         var col = 1;
         var plan = new SummaryColumnPlan();
 
-        worksheet.Cell(startRow, col).Value = "Invoice #";
-        plan.InvoiceNumberColumn = col++;
-
-        worksheet.Cell(startRow, col).Value = "Date";
-        plan.DateColumn = col++;
-
-        worksheet.Cell(startRow, col).Value = "Customer";
-        plan.CustomerColumn = col++;
-
-        worksheet.Cell(startRow, col).Value = "Payment Method";
-        plan.PaymentMethodColumn = col++;
-
-        worksheet.Cell(startRow, col).Value = "Paid Amount";
-        plan.PaidAmountColumn = col;
-        plan.TotalFormulaColumns.Add(col++);
-
-        worksheet.Cell(startRow, col).Value = "Due Amount";
-        plan.DueAmountColumn = col;
-        plan.TotalFormulaColumns.Add(col++);
-
-        worksheet.Cell(startRow, col).Value = "Return #";
-        plan.ReturnNumbersColumn = col++;
-
-        worksheet.Cell(startRow, col).Value = "Return Amount";
-        plan.ReturnAmountColumn = col;
-        plan.TotalFormulaColumns.Add(col++);
-
-        worksheet.Cell(startRow, col).Value = "Credit Note Applied";
-        plan.CreditNoteAppliedAmountColumn = col;
-        plan.TotalFormulaColumns.Add(col++);
-
-        worksheet.Cell(startRow, col).Value = "Credit Note Issued";
-        plan.IssuedCreditNoteCodesColumn = col++;
-
-        worksheet.Cell(startRow, col).Value = "Credit Note Issued Amount";
-        plan.IssuedCreditNoteAmountColumn = col;
-        plan.TotalFormulaColumns.Add(col++);
-
-        worksheet.Cell(startRow, col).Value = "Sales Taxable";
-        plan.SalesTaxableColumn = col;
-        plan.TotalFormulaColumns.Add(col++);
+        RenderInvoiceAndSettlementHeaders(worksheet, startRow, plan, ref col);
 
         foreach (var rate in gstRates)
         {
@@ -206,6 +166,51 @@ internal static class SalesExcelSummaryRenderer
         plan.HeaderRow = startRow;
         plan.TotalColumnsEnd = col - 1;
         return plan;
+    }
+
+    private static void RenderInvoiceAndSettlementHeaders(IXLWorksheet worksheet, int startRow, SummaryColumnPlan plan, ref int col)
+    {
+        worksheet.Cell(startRow, col).Value = "Invoice #";
+        plan.InvoiceNumberColumn = col++;
+
+        worksheet.Cell(startRow, col).Value = "Date";
+        plan.DateColumn = col++;
+
+        worksheet.Cell(startRow, col).Value = "Customer";
+        plan.CustomerColumn = col++;
+
+        worksheet.Cell(startRow, col).Value = "Payment Method";
+        plan.PaymentMethodColumn = col++;
+
+        worksheet.Cell(startRow, col).Value = "Paid Amount";
+        plan.PaidAmountColumn = col;
+        plan.TotalFormulaColumns.Add(col++);
+
+        worksheet.Cell(startRow, col).Value = "Due Amount";
+        plan.DueAmountColumn = col;
+        plan.TotalFormulaColumns.Add(col++);
+
+        worksheet.Cell(startRow, col).Value = "Return #";
+        plan.ReturnNumbersColumn = col++;
+
+        worksheet.Cell(startRow, col).Value = "Return Amount";
+        plan.ReturnAmountColumn = col;
+        plan.TotalFormulaColumns.Add(col++);
+
+        worksheet.Cell(startRow, col).Value = "Credit Note Applied";
+        plan.CreditNoteAppliedAmountColumn = col;
+        plan.TotalFormulaColumns.Add(col++);
+
+        worksheet.Cell(startRow, col).Value = "Credit Note Issued";
+        plan.IssuedCreditNoteCodesColumn = col++;
+
+        worksheet.Cell(startRow, col).Value = "Credit Note Issued Amount";
+        plan.IssuedCreditNoteAmountColumn = col;
+        plan.TotalFormulaColumns.Add(col++);
+
+        worksheet.Cell(startRow, col).Value = "Sales Taxable";
+        plan.SalesTaxableColumn = col;
+        plan.TotalFormulaColumns.Add(col++);
     }
 
     internal static void RenderSummaryRow(
@@ -369,11 +374,11 @@ internal sealed class SummaryColumnPlan
 {
     public SummaryColumnPlan()
     {
-        SalesTaxableRateColumns = new Dictionary<decimal, int>();
-        SalesTaxRateColumns = new Dictionary<decimal, int>();
-        ReturnTaxableRateColumns = new Dictionary<decimal, int>();
-        ReturnTaxRateColumns = new Dictionary<decimal, int>();
-        TotalFormulaColumns = new List<int>();
+        SalesTaxableRateColumns = [];
+        SalesTaxRateColumns = [];
+        ReturnTaxableRateColumns = [];
+        ReturnTaxRateColumns = [];
+        TotalFormulaColumns = [];
     }
 
     public int StatusColumn { get; set; }

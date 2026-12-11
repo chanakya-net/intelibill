@@ -10,8 +10,12 @@ internal sealed class PurchaseReceiptCostAdjustmentConfiguration : IEntityTypeCo
     {
         builder.ToTable("purchase_receipt_cost_adjustments", tableBuilder =>
         {
-            tableBuilder.HasCheckConstraint("ck_purchase_receipt_cost_adjustments_totals_non_negative", "prior_total_cost >= 0 AND revised_total_cost >= 0");
-            tableBuilder.HasCheckConstraint("ck_purchase_receipt_cost_adjustments_delta", "delta = revised_total_cost - prior_total_cost AND delta <> 0");
+            tableBuilder.HasCheckConstraint(
+                "ck_purchase_receipt_cost_adjustments_totals_non_negative",
+                "prior_total_cost >= 0 AND revised_total_cost >= 0");
+            tableBuilder.HasCheckConstraint(
+                "ck_purchase_receipt_cost_adjustments_delta",
+                "delta = revised_total_cost - prior_total_cost AND delta <> 0");
             tableBuilder.HasCheckConstraint("ck_purchase_receipt_cost_adjustments_reason_required", "length(btrim(reason)) > 0");
         });
 

@@ -31,7 +31,12 @@ public sealed partial class SupplierReturnGateLicensingTests
         await EnforceAsync(source.Shop);
         _clock.Now = end;
         if (operation == "shipment")
-            await PostAsync(client, $"/api/supplier-returns/{original.GetProperty("returnId").GetGuid()}/credit", Credit(original, NewKey()));
+        {
+            await PostAsync(
+                client,
+                $"/api/supplier-returns/{original.GetProperty("returnId").GetGuid()}/credit",
+                Credit(original, NewKey()));
+        }
 
         var target = operation == "credit" ? original.GetProperty("returnId").GetGuid()
             : operation == "receipt" ? source.Receipt : source.Supplier;
@@ -43,8 +48,10 @@ public sealed partial class SupplierReturnGateLicensingTests
         Assert.Equal(before, await FactsAsync(source.Shop));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task AssertRecoveryAsync(HttpClient client, HttpClient foreign, string route, object body,
         string lookup, string slug, string key, Guid target, JsonElement original, JsonNode payload)
+#pragma warning restore IB1004
     {
         var saved = await GetAsync(client, lookup);
         Assert.Equal(slug, saved.GetProperty("operationType").GetString());
@@ -93,7 +100,9 @@ public sealed partial class SupplierReturnGateLicensingTests
 
         await AssertProblemAsync(await client.PostAsJsonAsync(route, body, Ct), HttpStatusCode.Forbidden, "SupplierReturn.Forbidden");
         var payload = JsonSerializer.SerializeToElement(body);
-        using var lookup = await client.GetAsync($"/api/financial-operations/purchase-receipt-reversal/{payload.GetProperty("operationKey").GetString()}", Ct);
+        using var lookup = await client.GetAsync(
+            $"/api/financial-operations/purchase-receipt-reversal/{payload.GetProperty("operationKey").GetString()}",
+            Ct);
         Assert.Equal(HttpStatusCode.Forbidden, lookup.StatusCode);
         Assert.Equal(before, await FactsAsync(source.Shop));
     }

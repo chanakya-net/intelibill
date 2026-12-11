@@ -33,7 +33,10 @@ public sealed class LicenseNoticeContractTests(LicensingPostgreSqlFixture databa
         async Task ObserveAsync(HttpRequestMessage request, HttpResponseMessage response, CancellationToken ct)
         {
             if (request.RequestUri?.AbsolutePath.Contains("/notice", StringComparison.Ordinal) != true)
+            {
                 return;
+            }
+
             await response.Content.LoadIntoBufferAsync(ct);
             observed.Add(await AdministrationAnswers.CaptureAsync(response));
         }

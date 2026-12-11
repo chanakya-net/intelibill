@@ -267,6 +267,7 @@ public class UpdateItemCommandHandlerTests
             .GetStockHistoryAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static UpdateItemCommand CreateCommand(
         Guid actorId,
         Guid shopId,
@@ -276,6 +277,7 @@ public class UpdateItemCommandHandlerTests
         string? description = "Premium",
         string uom = "kg",
         bool? isActive = null) =>
+#pragma warning restore IB1004
         new(
             actorId,
             shopId,

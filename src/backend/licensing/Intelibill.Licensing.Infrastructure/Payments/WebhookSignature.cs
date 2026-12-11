@@ -15,7 +15,9 @@ internal static class WebhookSignature
         Span<byte> supplied = stackalloc byte[32];
         if (signature is not { Length: 64 } ||
             Convert.FromHexString(signature, supplied, out _, out _) != System.Buffers.OperationStatus.Done)
+        {
             return false;
+        }
 
         Span<byte> expected = stackalloc byte[32];
         var matches = false;

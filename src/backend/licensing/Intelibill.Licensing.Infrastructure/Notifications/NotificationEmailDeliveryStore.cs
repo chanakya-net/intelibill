@@ -55,10 +55,16 @@ internal sealed partial class NotificationEmailDeliveryStore(
             // Each candidate is locked and rechecked under its own account's policies; another worker may hold it.
             await EnterAsync(candidate.AccountId, ct);
             if (await LockIfDueAsync(candidate, due, now, ct) is not [var row])
+            {
                 continue;
+            }
+
             var change = NotificationEmailDeliveryPolicy.Claim(row.Current, now, Guid.NewGuid());
             if (!await WriteClaimAsync(row, change.Next, ct))
+            {
                 return new(false, null);
+            }
+
             await RecordAsync(row, change.Event, ct);
             await tx.CommitAsync(ct);
             return new(true, change.Next.LeaseToken is { } token ? new(row.Id, row.AccountId, token) : null);
@@ -100,11 +106,20 @@ internal sealed partial class NotificationEmailDeliveryStore(
         CancellationToken ct)
     {
         if (await LockAsync(lease, ct) is not [var row])
+        {
             return false;
+        }
+
         if (NotificationEmailDeliveryPolicy.Advance(row.Current, lease.Token, from, to, now, reason) is not { } change)
+        {
             return false;
+        }
+
         if (!await WriteAdvanceAsync(lease, from, change.Next, now, ct))
+        {
             return false;
+        }
+
         await RecordAsync(row, change.Event, ct);
         return true;
     }

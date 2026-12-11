@@ -8,14 +8,19 @@ namespace Intelibill.Application.Common.Licensing;
 
 public sealed class LicenceActionPolicy : ILicenceActionPolicy
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public LicenceDecision Decide(LicenceAction action, ShopLicenseState? shop, AccountLicenseRestriction? account,
         LicenseProofIssuance? proofs, DateTimeOffset now, bool activationPending = false,
         bool enforcementEnabled = false)
+#pragma warning restore IB1004
     {
         var phase = GetPhase(shop, account, proofs, now);
         // An otherwise operating head stays in the pending row until this shop's own seat check activates its slot.
         if (activationPending && phase == Phase.Operating)
+        {
             phase = Phase.Pending;
+        }
+
         var row = ForAction(action);
         var outcome = phase switch
         {
@@ -64,10 +69,16 @@ public sealed class LicenceActionPolicy : ILicenceActionPolicy
 
         if (shop is { SuspensionMode: "Trading", SuspensionEffectiveAt: { } shopStart } && shopStart <= now
             && (cutoff is null || shopStart < cutoff))
+        {
             cutoff = shopStart;
+        }
+
         if (account is { Restriction: "Trading", SuspensionEffectiveAt: { } accountStart } && accountStart <= now
             && (cutoff is null || accountStart < cutoff))
+        {
             cutoff = accountStart;
+        }
+
         return cutoff;
     }
 
@@ -76,25 +87,44 @@ public sealed class LicenceActionPolicy : ILicenceActionPolicy
     {
         var suspension = LicenseProjectionPolicy.EffectiveSuspension(shop, account, now);
         if (suspension == "Security")
+        {
             return Phase.SecuritySuspended;
+        }
+
         if (suspension == "Trading" || shop?.State is "Suspended" or "Closed")
+        {
             return Phase.TradingRestricted;
+        }
+
         if (shop is null)
+        {
             return Phase.AwaitingVerification;
+        }
 
         var waiting = shop.State is "PendingActivation" or "Scheduled";
         var shopVerified = shop.UpstreamVerifiedAt <= now &&
             LicenseProjectionPolicy.PrecedesIssuance(shop.UpstreamVerifiedAt, proofs?.ShopIssuedAt);
         if (shopVerified && shop.State == "Expired")
+        {
             return Phase.Expired;
+        }
+
         if (!shopVerified || account is null || account.AccountId != shop.AccountId || account.UpstreamVerifiedAt > now ||
             !LicenseProjectionPolicy.PrecedesIssuance(account.UpstreamVerifiedAt, proofs?.AccountIssuedAt))
+        {
             return waiting ? Phase.AwaitingVerification : Phase.Unverified;
+        }
+
         if (waiting)
+        {
             return now < LicenseProjectionPolicy.ValidUntil(shop, account, EntitlementSnapshotsV1.Freshness)
                 ? Phase.Pending : Phase.AwaitingVerification;
+        }
+
         if (shop.State is not ("Active" or "Grace"))
+        {
             return Phase.Unverified;
+        }
 
         return LicenseProjectionPolicy.Evaluate(shop, account, now, EntitlementSnapshotsV1.Freshness) switch
         {
@@ -108,22 +138,22 @@ public sealed class LicenceActionPolicy : ILicenceActionPolicy
     {
         // Conditional outcomes require the owning operation to verify the stated condition.
         // Pending activation, trial/active/grace, expired/trading restricted, security suspended.
-        LicenceAction.Health              => new(Allowed, Allowed, Allowed, Allowed),
-        LicenceAction.Authentication      => new(Allowed, Allowed, Allowed, Allowed),
-        LicenceAction.Billing             => new(Allowed, Allowed, Allowed, Allowed),
-        LicenceAction.BasicShopSetup      => new(RequiresOwnerSetup, Allowed, RequiresRecoveryNecessity, Blocked),
-        LicenceAction.NewTrading          => new(Blocked, Allowed, Blocked, Blocked),
+        LicenceAction.Health => new(Allowed, Allowed, Allowed, Allowed),
+        LicenceAction.Authentication => new(Allowed, Allowed, Allowed, Allowed),
+        LicenceAction.Billing => new(Allowed, Allowed, Allowed, Allowed),
+        LicenceAction.BasicShopSetup => new(RequiresOwnerSetup, Allowed, RequiresRecoveryNecessity, Blocked),
+        LicenceAction.NewTrading => new(Blocked, Allowed, Blocked, Blocked),
         LicenceAction.OperationalCapacity => new(Blocked, Allowed, Blocked, Blocked),
-        LicenceAction.History             => new(Allowed, Allowed, Allowed, Blocked),
-        LicenceAction.TillCompletion      => new(RequiresProvenSource, Allowed, RequiresProvenSource, Blocked),
-        LicenceAction.DueSettlement       => new(RequiresProvenSource, Allowed, RequiresProvenSource, Blocked),
-        LicenceAction.ExistingPayment     => new(RequiresProvenSource, Allowed, RequiresProvenSource, Blocked),
-        LicenceAction.SourceCorrection     => new(RequiresProvenSource, Allowed, RequiresProvenSource, Blocked),
-        LicenceAction.GeneralStock        => new(Blocked, Allowed, Blocked, Blocked),
-        LicenceAction.SafetyDisposition   => new(RequiresProvenSource, Allowed, RequiresProvenSource, Blocked),
-        LicenceAction.Recovery            => new(RequiresProvenSource, Allowed, RequiresProvenSource, Blocked),
-        LicenceAction.MemberRemoval       => new(Allowed, Allowed, Allowed, Allowed),
-        LicenceAction.InternalService     => new(Allowed, Allowed, Allowed, Allowed),
+        LicenceAction.History => new(Allowed, Allowed, Allowed, Blocked),
+        LicenceAction.TillCompletion => new(RequiresProvenSource, Allowed, RequiresProvenSource, Blocked),
+        LicenceAction.DueSettlement => new(RequiresProvenSource, Allowed, RequiresProvenSource, Blocked),
+        LicenceAction.ExistingPayment => new(RequiresProvenSource, Allowed, RequiresProvenSource, Blocked),
+        LicenceAction.SourceCorrection => new(RequiresProvenSource, Allowed, RequiresProvenSource, Blocked),
+        LicenceAction.GeneralStock => new(Blocked, Allowed, Blocked, Blocked),
+        LicenceAction.SafetyDisposition => new(RequiresProvenSource, Allowed, RequiresProvenSource, Blocked),
+        LicenceAction.Recovery => new(RequiresProvenSource, Allowed, RequiresProvenSource, Blocked),
+        LicenceAction.MemberRemoval => new(Allowed, Allowed, Allowed, Allowed),
+        LicenceAction.InternalService => new(Allowed, Allowed, Allowed, Allowed),
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unclassified licence action."),
     };
 

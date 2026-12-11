@@ -22,9 +22,12 @@ internal sealed class BillingAccountStore(LicensingDbContext db) : IBillingAccou
                 (id, name, created_by_merchant_user_id, creation_key, creation_request_hash, created_at)
             VALUES ({account.Id}, {account.Name}, {account.CreatedByMerchantUserId}, {account.CreationKey},
                 {account.CreationRequestHash}, {account.CreatedAt})
-            """, cancellationToken), cancellationToken, ["pk_billing_accounts", "ix_billing_accounts_created_by_merchant_user_id_creation_key"]);
+            """,
+            cancellationToken), cancellationToken, ["pk_billing_accounts", "ix_billing_accounts_created_by_merchant_user_id_creation_key"]);
         if (inserted != 1)
+        {
             return false;
+        }
 
         // Raw SQL reason: Account bootstrap lacks SELECT authority until its owner exists; INSERT must not add a RETURNING read.
         await ReferenceInsert.RunAsync(db, "billing_account_members", () => db.Database.ExecuteSqlAsync($"""
@@ -78,7 +81,8 @@ internal sealed class BillingAccountStore(LicensingDbContext db) : IBillingAccou
         .AsNoTracking()
         .Where(
             persistedRow => ((persistedRow.MerchantUserId == actorId
-            && persistedRow.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus.Active))
+            && persistedRow.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus
+                .Active))
             && persistedRow.AccountId.CompareTo(after ?? Guid.Empty) > 0))
         .OrderBy(persistedRow => persistedRow.AccountId)
         .Take(limit)

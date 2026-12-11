@@ -40,7 +40,10 @@ internal sealed class RefundAttemptDispatcher(LicensingDbContext db, IPaymentGat
                 persistedRow.CandidateReference))
             .SingleOrDefaultAsync(ct);
         if (lease is null)
+        {
             return false;
+        }
+
         var observation = await EvaluateAsync(lease, token, ct);
         await FinishAsync(token, lease, observation, ct);
         return true;
@@ -50,12 +53,21 @@ internal sealed class RefundAttemptDispatcher(LicensingDbContext db, IPaymentGat
     {
         var request = lease.ToRequest();
         if (!lease.Sent && !CanDispatchRefund(request.Pin, environment))
+        {
             return new("Reserved", "LiveDispatchDisabled");
+        }
+
         var gateway = gateways.ForPin(request.Pin);
         if (gateway is null || gateway.Pin != request.Pin)
+        {
             return new(lease.Sent ? "Unknown" : "Reserved", "OriginalAdapterUnavailable");
+        }
+
         if (!gateway.SupportsRefund(request))
+        {
             return new(lease.Sent ? "Unknown" : "Reserved", UnsupportedReason(gateway, request));
+        }
+
         return await ObserveAsync(gateway, request, lease, token, ct);
     }
 
@@ -86,19 +98,27 @@ internal sealed class RefundAttemptDispatcher(LicensingDbContext db, IPaymentGat
             {
                 var preflight = await gateway.PreflightRefundAsync(request, budget.Token);
                 if (preflight != GatewayOutcome.Succeeded)
+                {
                     return new(
                             "Reserved",
                             preflight == GatewayOutcome.Unavailable ? "PreflightUnavailable" : "OriginalCaptureUnverified");
+                }
                 // No enclosing transaction. Revalidate the lease and commit the only send right immediately before the POST.
                 if (!await db.StartRefundSend(token, Now())
                     .AsNoTracking()
                     .Select(persistedRow => (bool)persistedRow.Value!)
                     .SingleAsync(ct))
+                {
                     return new("Unknown", "SendAlreadyClaimed");
+                }
+
                 sendStarted = true;
                 var post = await gateway.SendRefundAsync(request, budget.Token);
                 if (!Matches(post, request, null))
+                {
                     return new("Unknown", "DispatchUncertain");
+                }
+
                 candidate = post.Value!.ProviderRefundReference;
             }
 
@@ -123,10 +143,22 @@ internal sealed class RefundAttemptDispatcher(LicensingDbContext db, IPaymentGat
         if (candidate is not null)
         {
             var direct = await gateway.GetRefundAsync(request, candidate, ct);
-            if (Matches(direct, request, candidate)) return Observed(direct.Value!);
-            if (direct.Outcome == GatewayOutcome.Unavailable) return new("Unknown", "LookupUnavailable", candidate);
+            if (Matches(direct, request, candidate))
+            {
+                return Observed(direct.Value!);
+            }
+
+            if (direct.Outcome == GatewayOutcome.Unavailable)
+            {
+                return new("Unknown", "LookupUnavailable", candidate);
+            }
+
             var discovered = await gateway.GetRefundAsync(request, null, ct);
-            if (Matches(discovered, request, null)) return Observed(discovered.Value!);
+            if (Matches(discovered, request, null))
+            {
+                return Observed(discovered.Value!);
+            }
+
             return new("Unknown", direct is RefundReceiptMismatch ? "CandidateMismatch" : "LookupUnproven", candidate);
         }
         var listed = await gateway.GetRefundAsync(request, null, ct);
@@ -156,15 +188,20 @@ internal sealed class RefundAttemptDispatcher(LicensingDbContext db, IPaymentGat
             .Select(persistedRow => (Guid)persistedRow.Value!)
             .ToArrayAsync(ct);
         foreach (var shop in shops)
+        {
             await publisher.PublishAsync(lease.AccountId, shop, ct, now);
+        }
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var applied = await db.Database.SqlQuery<bool>(
                 $"""
-                            SELECT nullif(current_setting('app.billing_account_id', true),'')::uuid IS NOT DISTINCT FROM {lease.AccountId} AS "Value"
-                            """)
+                SELECT nullif(current_setting('app.billing_account_id', true),'')::uuid IS NOT DISTINCT FROM {lease.AccountId} AS "Value"
+                """)
             .SingleAsync(ct);
         if (applied)
+        {
             await BillingChangeVersions.OrderAsync(db, lease.AccountId, lease.OrderId, ct);
+        }
+
         await tx.CommitAsync(ct);
     }
 
@@ -176,6 +213,11 @@ internal sealed class RefundAttemptDispatcher(LicensingDbContext db, IPaymentGat
         long AmountPaise, long PaymentAmountPaise, string Currency, bool Sent, string? RefundReference, string? CandidateReference)
     {
         internal RefundRequest ToRequest() => new(new(ProviderId, ProviderAccountId, Environment, ConfigurationVersion),
-            PaymentReference, AmountPaise, Currency, ReservationId, OrderReference, new(AccountId, OrderId, AttemptId, PaymentAmountPaise, Currency));
+            PaymentReference,
+            AmountPaise,
+            Currency,
+            ReservationId,
+            OrderReference,
+            new(AccountId, OrderId, AttemptId, PaymentAmountPaise, Currency));
     }
 }

@@ -4,7 +4,9 @@ using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class MoneyReportingTests
+#pragma warning restore CA1506
 {
     private static readonly string[] NonFinanceRoles = ["support", "licensing-manager", "security-administrator"];
     private static readonly bool[] EntryPointOnly = [true, false, false];
@@ -33,18 +35,28 @@ public sealed partial class MoneyReportingTests
         await AssertRefusedAsync(platform, full + "&after=not-a-cursor", HttpStatusCode.Forbidden, "Reporting.AccessDenied");
         foreach (var role in NonFinanceRoles)
         {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             using var admin = await AccessTimelineTests.SignInRoleAsync(delivery, platform, role, $"money-reporting-{role}@example.test");
+#pragma warning restore CA2000
             await AssertRefusedAsync(admin, full + "&after=not-a-cursor", HttpStatusCode.Forbidden, "Reporting.FinanceDenied");
             await AssertRefusedAsync(admin, Route + "?from=bad", HttpStatusCode.Forbidden, "Reporting.FinanceDenied");
         }
 
-        using var billing = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "billing", "money-reporting-billing@example.test");
+        using var billing = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "billing",
+            "money-reporting-billing@example.test");
         await AssertInvalidInputsAsync(billing, full);
         Assert.Equal("1", (await ReadReportAsync(billing, full)).GetProperty("summary").GetProperty("verifiedGross")
             .GetProperty("count").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture));
         await AssertDowngradeDuringBlockedReadAsync(fixture, billing, full);
 
-        using var revoked = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "billing", "money-reporting-revoked@example.test");
+        using var revoked = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "billing",
+            "money-reporting-revoked@example.test");
         await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, """
             UPDATE admin_sessions SET revoked_at = created_at
             WHERE admin_id = (SELECT id FROM admin_identities WHERE email = 'MONEY-REPORTING-REVOKED@EXAMPLE.TEST')
@@ -65,13 +77,21 @@ public sealed partial class MoneyReportingTests
                      $"?from={from}&to=2028-02-01T00:00:00Z&currency=USD",
                      $"?from={from}&to=2028-02-01T00:00:00Z&currency=INR&accountId=not-a-guid",
                  })
+        {
             await AssertRefusedAsync(billing, Route + query, HttpStatusCode.BadRequest, "Reporting.InvalidFilter");
+        }
+
         foreach (var query in new[] { "&limit=0", "&limit=101", "&after=not-a-cursor" })
+        {
             await AssertRefusedAsync(billing, full + query, HttpStatusCode.BadRequest, "Reporting.InvalidPage");
+        }
     }
 
     /// <summary>A Billing grant narrowed to Support while the read waits on the identity lock yields no money.</summary>
-    private static async Task AssertDowngradeDuringBlockedReadAsync(SubscriptionRenewalFixture fixture, SessionRefreshCookieBrowser billing, string full)
+    private static async Task AssertDowngradeDuringBlockedReadAsync(
+        SubscriptionRenewalFixture fixture,
+        SessionRefreshCookieBrowser billing,
+        string full)
     {
         var owner = fixture.Hosts.LicensingOwner;
         await using var gate = new NpgsqlConnection(owner.ConnectionString);
@@ -102,23 +122,35 @@ public sealed partial class MoneyReportingTests
         await using var connection = new NpgsqlConnection(runtime.ConnectionString);
         await connection.OpenAsync();
         await using (var forge = new NpgsqlCommand("SELECT set_config('app.billing_money_report', 'on', false)", connection))
+        {
             await forge.ExecuteScalarAsync();
+        }
+
         await using var forged = new NpgsqlCommand("""
             SELECT (SELECT count(*) FROM verified_payments) + (SELECT count(*) FROM checkout_orders)
                 + (SELECT count(*) FROM refund_requests) + (SELECT count(*) FROM payment_events)
             """, connection);
         Assert.Equal(0L, (long)(await forged.ExecuteScalarAsync())!);
         await using (var forgeWriter = new NpgsqlCommand("SELECT set_config('app.billing_change_writer', 'on', false)", connection))
+        {
             await forgeWriter.ExecuteScalarAsync();
+        }
+
         await using (var cursor = new NpgsqlCommand("""
             SELECT (SELECT count(*) FROM public.billing_finance_cursor) + (SELECT count(*) FROM public.billing_change_versions)
                 + (SELECT count(*) FROM public.billing_actor_change_versions) + (SELECT count(*) FROM public.billing_order_actor_stamps)
             """, connection))
+        {
             Assert.Equal(0L, (long)(await cursor.ExecuteScalarAsync())!);
+        }
+
         await using (var sequence = new NpgsqlCommand("""
             SELECT has_sequence_privilege('public.billing_finance_cursor_revision_seq','SELECT, USAGE, UPDATE')
             """, connection))
+        {
             Assert.False((bool)(await sequence.ExecuteScalarAsync())!);
+        }
+
         await using var privileges = new NpgsqlCommand("""
             SELECT array[
                 has_function_privilege('billing_money_facts(uuid,uuid,uuid,text,timestamptz,timestamptz,timestamptz)', 'EXECUTE'),
@@ -129,7 +161,9 @@ public sealed partial class MoneyReportingTests
         // The switch forged above is itself a foreign context; a clean connection proves the stranger refusal alone.
         await using var clean = new NpgsqlConnection(runtime.ConnectionString);
         await clean.OpenAsync();
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var stranger = Facts(clean, Guid.NewGuid(), Guid.NewGuid());
+#pragma warning restore CA2000
         Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => stranger.ExecuteScalarAsync())).SqlState);
         await AssertSqlAuthorityAsync(fixture, clean);
     }

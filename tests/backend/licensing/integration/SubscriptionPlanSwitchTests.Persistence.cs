@@ -9,8 +9,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class SubscriptionPlanSwitchTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task SwitchMigrationRollsBackWhileExistingPaidEvidenceSurvives()
+#pragma warning restore CA1506
     {
         await using var fixture = await StartAsync(database, April1);
         var (package, prior) = await BuySingleAndPublishUpgradeAsync(fixture);

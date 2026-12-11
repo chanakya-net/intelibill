@@ -23,6 +23,7 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
     private static readonly DateTimeOffset EvaluatedAt = Utc("2027-03-02T00:00:00Z");
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [AccessStatusBrowserFact]
     [Trait("Category", "Browser")]
     public async Task MerchantAndProviderExplainTheSameAccessWithoutBlockingCommerce()
@@ -33,8 +34,13 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
             "TRUNCATE public.rate_limit_buckets");
         var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync(slot);
         using var signing = new BillingDelegationFixture(database, runtime.Database!, slot);
-        var licensing = new LicensingApiFactory(runtime, settings: CataloguePublicationBrowserTests.Settings(signing), configure: services =>
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
+        var licensing = new LicensingApiFactory(
+            runtime,
+            settings: CataloguePublicationBrowserTests.Settings(signing),
+            configure: services =>
             services.AddKeyedSingleton<TimeProvider>(StatusClockKey, new BillingDelegationClock { Now = EvaluatedAt }));
+#pragma warning restore CA2000
         var licensingStopped = false;
         try
         {
@@ -54,7 +60,11 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
             await using var merchantWeb = await StartMerchantWebAsync(staging.Root, merchantClient.BaseAddress!, timeout.Token);
             // The bootstrap proof is a local credential: it lives outside the evidence directory and is deleted after use.
             var secrets = Directory.CreateTempSubdirectory("intelibill-access-status-proof-");
-            var proof = await CataloguePublicationBrowserTests.WriteBootstrapProofAsync(licensing.Services, secrets.FullName, adminWeb.Origin, timeout.Token);
+            var proof = await CataloguePublicationBrowserTests.WriteBootstrapProofAsync(
+                licensing.Services,
+                secrets.FullName,
+                adminWeb.Origin,
+                timeout.Token);
             var browser = new BrowserRun(adminRoot, adminWeb.Origin, merchantWeb.Origin, proof, evidence, seeded);
             var termEvidence = await TermEvidenceAsync(database.Bootstrap(runtime.Database));
             try
@@ -88,9 +98,13 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
         }
         finally
         {
-            if (!licensingStopped) await licensing.DisposeAsync();
+            if (!licensingStopped)
+            {
+                await licensing.DisposeAsync();
+            }
         }
     }
+#pragma warning restore CA1506
 
     internal sealed record Seeded(Guid Shop, Guid Account, string OwnerEmail, string StaffEmail, string PayerEmail, string Authority)
     {
@@ -104,7 +118,10 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
         NpgsqlConnectionStringBuilder licensing,
         LicensingSlotLease slot)
     {
-        var (ownerEmail, staffEmail, payerEmail) = (BillingAccountsFixture.UniqueEmail(), BillingAccountsFixture.UniqueEmail(), BillingAccountsFixture.UniqueEmail());
+        var (ownerEmail, staffEmail, payerEmail) = (
+            BillingAccountsFixture.UniqueEmail(),
+            BillingAccountsFixture.UniqueEmail(),
+            BillingAccountsFixture.UniqueEmail());
         await BillingDelegationTests.SeedMerchantAsync(merchant.Services, ownerEmail);
         var staff = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, staffEmail);
         var payer = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, payerEmail);
@@ -112,10 +129,17 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
         var name = "Status Browser " + Guid.NewGuid().ToString("N")[..8];
         using (var created = await owner.PostAsJsonAsync("/api/shops", new
         {
-            name, address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name,
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         }))
+        {
             Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync());
+        }
+
         await using var db = MerchantDb(database, slot);
         var shop = await db.Shops.Where(row => row.Name == name).Select(row => row.Id).SingleAsync();
         var ownerId = await db.ShopMemberships.Where(row => row.ShopId == shop).Select(row => row.UserId).SingleAsync();
@@ -138,7 +162,9 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
     private static async Task<HttpClient> ClientAsync(MerchantStartupProbeFactory merchant, string email)
     {
         var client = merchant.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await BillingDelegationTests.LoginAsync(client, email));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await BillingDelegationTests.LoginAsync(client, email));
         return client;
     }
 
@@ -152,8 +178,10 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
     {
         await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(), $"""ALTER DATABASE "{name}" ALLOW_CONNECTIONS {allowed}""");
         if (!allowed)
+        {
             await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(),
                 $"SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE datname = '{name}'");
+        }
     }
 
     private async Task<string> MerchantAuthorityAsync(LicensingSlotLease slot) => (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(
@@ -204,16 +232,31 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
     {
         var configured = Environment.GetEnvironmentVariable("ACCESS_STATUS_EVIDENCE_DIR");
         if (string.IsNullOrWhiteSpace(configured))
+        {
             return Directory.CreateTempSubdirectory("intelibill-access-status-").FullName;
+        }
+
         Directory.CreateDirectory(configured);
         return configured;
     }
 
     private async Task RunPhaseAsync(BrowserRun run, string phase, CancellationToken token)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.access-status.config.ts", "--grep", "@" + phase })
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var arg in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.access-status.config.ts",
+            "--grep",
+            "@" + phase })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(run.Root, "node_modules");
         start.Environment["ADMIN_RECOVERY_ADMIN_WEB"] = run.Admin;
         start.Environment["ADMIN_RECOVERY_PROOF_FILE"] = run.Proof;
@@ -228,7 +271,11 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
         var stderr = browser.Process.StandardError.ReadToEndAsync(token);
         await browser.Process.WaitForExitAsync(token);
         var raw = Path.Combine(run.Evidence, "browser");
-        if (Directory.Exists(raw)) Directory.Delete(raw, recursive: true);
+        if (Directory.Exists(raw))
+        {
+            Directory.Delete(raw, recursive: true);
+        }
+
         var report = await stdout;
         output.WriteLine(report);
         Assert.True(browser.Process.ExitCode == 0 && File.Exists(Path.Combine(run.Evidence, $"observations-{phase}.json")),
@@ -244,6 +291,8 @@ internal sealed class AccessStatusBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("ACCESS_STATUS_RUN_BROWSER") != "1")
+        {
             Skip = "Set ACCESS_STATUS_RUN_BROWSER=1 after building both shipping applications.";
+        }
     }
 }

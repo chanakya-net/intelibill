@@ -50,7 +50,12 @@ public sealed record PaymentObservation(PaymentProviderPin Pin, string ProviderO
     bool CheckoutDefinitivelyFailed = false, DateTimeOffset? CreatedAt = null, bool ConfirmedUnpaid = false,
     bool FundingAmbiguous = false);
 
-public sealed record RefundRequest(PaymentProviderPin Pin, string ProviderPaymentReference, long AmountPaise, string Currency, Guid RefundId,
+public sealed record RefundRequest(
+    PaymentProviderPin Pin,
+    string ProviderPaymentReference,
+    long AmountPaise,
+    string Currency,
+    Guid RefundId,
     string? ProviderOrderReference = null, CheckoutRequest? Payment = null)
 {
     public string Receipt => RefundId.ToString("N");

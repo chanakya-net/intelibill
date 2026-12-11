@@ -5,6 +5,7 @@ namespace Intelibill.Application.Common.Audit;
 
 public sealed class PurchasingAuditActionMapProvider : IAuditDomainEventMapProvider
 {
+#pragma warning disable CA1062 // An explicit null guard on builder would change exception behavior.
     public void Configure(AuditActionMapBuilder builder)
     {
         ConfigureSupplierBills(builder);
@@ -12,6 +13,7 @@ public sealed class PurchasingAuditActionMapProvider : IAuditDomainEventMapProvi
         ConfigurePurchaseOrders(builder);
         ConfigureExpenses(builder);
     }
+#pragma warning restore CA1062
 
     private static void ConfigureSupplierBills(AuditActionMapBuilder builder)
     {

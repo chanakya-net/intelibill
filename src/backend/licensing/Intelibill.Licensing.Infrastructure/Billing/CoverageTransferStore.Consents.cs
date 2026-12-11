@@ -16,30 +16,48 @@ internal sealed partial class CoverageTransferStore
         Guid account,
         Guid actor,
         Guid transfer,
-        string purpose,
-        string kind,
+        (string Purpose, string Kind) consent,
         CoverageTransferDecisionV1 d,
         CancellationToken ct)
     {
+        var (purpose, kind) = consent;
         var now = EntitlementSnapshotsV1.Instant(clock);
         if (await ProposalAsync(transfer, now, ct) is not { } p)
+        {
             return Errors.Coverage.TransferNotFound;
+        }
+
         if (account != (purpose == SourceBillingOwner ? p.SourceAccountId : p.DestinationAccountId)
                 || await OwnerAsync(account, actor, ct) is not { } owner)
+        {
             return Errors.Coverage.TransferPurposeDenied;
+        }
+
         var hash = DecisionHash(transfer, purpose, kind, d);
         if (await LookupDecisionAsync(account, actor, d.OperationKey, ct) is { } prior)
+        {
             return Replay(prior, hash, owner) ?? await ViewAsync(transfer, account, actor, now, ct);
+        }
+
         if (p.ApprovalState is "Consuming" or "PendingActivation" or "Applied" or "NeedsReview")
+        {
             return Errors.Coverage.TransferChanged;
+        }
+
         if (d.ExpectedProposalRevision != p.ProposalRevision
                 || d.ExpectedTermsDigest != p.TermsDigest
                 || d.ExpectedAuthorityRevision != owner.Revision)
+        {
             return Errors.Coverage.TransferChanged;
+        }
+
         var status = Status(purpose, await ConsentsAsync(transfer, ct));
         var generation = Generation(kind, status, p.Blocker);
         if (generation.IsError)
+        {
             return generation.Errors;
+        }
+
         var name = await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccount>()
             .AsNoTracking()
             .Where(persistedRow => persistedRow.Id == account)
@@ -48,14 +66,14 @@ internal sealed partial class CoverageTransferStore
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var inserted = await db.Database.ExecuteSqlAsync(
                 $"""
-                                    INSERT INTO public.coverage_transfer_consents (event_id, transfer_id, source_account_id, destination_account_id,
-                                        purpose, generation, kind, account_id, account_name, actor_id, member_id, authority_revision,
-                                        proposal_revision, terms_digest, operation_key, request_hash, recorded_at)
-                                    VALUES ({Guid.NewGuid()}, {transfer}, {p.SourceAccountId}, {p.DestinationAccountId}, {purpose},
-                                        {generation.Value}, {kind}, {account}, {name}, {actor}, {owner.Id}, {owner.Revision},
-                                        {p.ProposalRevision}, {p.TermsDigest}, {d.OperationKey}, {hash}, {now})
-                                    ON CONFLICT DO NOTHING
-                                    """,
+                INSERT INTO public.coverage_transfer_consents (event_id, transfer_id, source_account_id, destination_account_id,
+                    purpose, generation, kind, account_id, account_name, actor_id, member_id, authority_revision,
+                    proposal_revision, terms_digest, operation_key, request_hash, recorded_at)
+                VALUES ({Guid.NewGuid()}, {transfer}, {p.SourceAccountId}, {p.DestinationAccountId}, {purpose},
+                    {generation.Value}, {kind}, {account}, {name}, {actor}, {owner.Id}, {owner.Revision},
+                    {p.ProposalRevision}, {p.TermsDigest}, {d.OperationKey}, {hash}, {now})
+                ON CONFLICT DO NOTHING
+                """,
                 ct);
         return inserted == 1 ? await ViewAsync(transfer, account, actor, now, ct) : Errors.Coverage.TransferConsentInvalid;
     }
@@ -65,7 +83,10 @@ internal sealed partial class CoverageTransferStore
     {
         if (await LookupDecisionAsync(account, actor, key, ct) is not { } prior || prior.TransferId != transfer ||
             prior.Purpose != purpose)
+        {
             return Errors.Coverage.TransferNotFound;
+        }
+
         return await OwnerAsync(account, actor, ct) is { } owner && owner.Id == prior.MemberId &&
             owner.Revision == prior.AuthorityRevision
             ? await ViewAsync(transfer, account, actor, EntitlementSnapshotsV1.Instant(clock), ct)

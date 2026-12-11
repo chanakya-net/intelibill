@@ -45,7 +45,9 @@ internal sealed partial class RealtimeRevocationWorker(
             {
                 break;
             }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception ex)
+#pragma warning restore CA1031
             {
                 LogSweepFailed(logger, ex);
             }
@@ -82,23 +84,31 @@ internal sealed partial class RealtimeRevocationWorker(
             {
                 throw;
             }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception ex)
+#pragma warning restore CA1031
             {
                 LogAuthorityUnavailable(logger, connection.ConnectionId, ex);
                 continue;
             }
 
             if (stillAllowed)
+            {
                 continue;
+            }
 
             if (tracker.Abort(connection.ConnectionId))
+            {
                 closed++;
+            }
 
             await registry.RemoveAsync(connection.ConnectionId, cancellationToken);
         }
 
         if (closed > 0)
+        {
             LogClosed(logger, closed);
+        }
 
         // Last, and guarded on its own. This removes what processes that are gone left behind, which
         // is bookkeeping — coupling it to the revocation above would let one broken DELETE keep every
@@ -115,7 +125,9 @@ internal sealed partial class RealtimeRevocationWorker(
         {
             throw;
         }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             LogCleanupFailed(logger, ex);
         }
@@ -130,7 +142,9 @@ internal sealed partial class RealtimeRevocationWorker(
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Could not re-check connection {ConnectionId}; it stays open until the next sweep. No payload reaches it meanwhile, because dispatch authorizes every recipient.")]
+        Message =
+            "Could not re-check connection {ConnectionId}; it stays open until the next sweep. No "
+                + "payload reaches it meanwhile, because dispatch authorizes every recipient.")]
     private static partial void LogAuthorityUnavailable(ILogger logger, string connectionId, Exception exception);
 
     [LoggerMessage(

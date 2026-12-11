@@ -3,12 +3,11 @@ using ErrorOr;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Normalization;
 using Intelibill.Application.Features.Sales.Services;
-using Intelibill.Application.Features.Sales.Services.Pricing;
 using Intelibill.Domain.Enums;
 
 namespace Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 
-internal static class OfflineSaleSyncHelpers
+internal static partial class OfflineSaleSyncHelpers
 {
     private const string StatusDuplicate = "duplicate";
     private const string StatusFailed = "failed";
@@ -35,11 +34,30 @@ internal static class OfflineSaleSyncHelpers
         clientSaleId = string.IsNullOrWhiteSpace(sale.ClientSaleId) ? string.Empty : sale.ClientSaleId.Trim();
         invoiceNumber = (sale.InvoiceNumber ?? string.Empty).Trim();
 
-        if (clientSaleId.Length == 0) return Errors.Sale.ClientSaleIdRequired;
-        if (clientSaleId.Length > MaxClientSaleIdLength) return Errors.Sale.ClientSaleIdTooLong;
-        if (invoiceNumber.Length == 0) return Errors.Sale.InvoiceNumberRequired;
-        if (invoiceNumber.Length > MaxInvoiceNumberLength) return Errors.Sale.InvoiceNumberTooLong;
-        if (ContainsUnstorableText(sale)) return Errors.Sale.OfflineTextInvalid;
+        if (clientSaleId.Length == 0)
+        {
+            return Errors.Sale.ClientSaleIdRequired;
+        }
+
+        if (clientSaleId.Length > MaxClientSaleIdLength)
+        {
+            return Errors.Sale.ClientSaleIdTooLong;
+        }
+
+        if (invoiceNumber.Length == 0)
+        {
+            return Errors.Sale.InvoiceNumberRequired;
+        }
+
+        if (invoiceNumber.Length > MaxInvoiceNumberLength)
+        {
+            return Errors.Sale.InvoiceNumberTooLong;
+        }
+
+        if (ContainsUnstorableText(sale))
+        {
+            return Errors.Sale.OfflineTextInvalid;
+        }
 
         return null;
     }
@@ -52,9 +70,12 @@ internal static class OfflineSaleSyncHelpers
     {
         var arithmetic = OfflineInvoiceArithmeticValidator.Validate(sale);
         if (arithmetic.IsConsistent)
+        {
             return null;
+        }
 
-        var error = arithmetic.IsUnsupportedVersion ? Errors.Sale.OfflineCalculationVersionUnsupported : Errors.Sale.OfflineArithmeticMismatch;
+        var error = arithmetic.IsUnsupportedVersion ? Errors.Sale.OfflineCalculationVersionUnsupported : Errors.Sale
+            .OfflineArithmeticMismatch;
         return new OfflineSalePostingOutcome.Held(
             ReconciliationIssueType.ArithmeticConflict,
             error,
@@ -115,240 +136,16 @@ internal static class OfflineSaleSyncHelpers
         || line.TaxAmount < 0
         || line.TotalAmount < 0;
 
-    /// <summary>
-    /// Files the review case for an offline due the customer's credit policy would refuse online.
-    /// The message carries amounts only (no customer details beyond the name the case already shows).
-    /// </summary>
-    internal static void AddCreditPolicyViolation(
-        Guid shopId,
-        Guid actorUserId,
-        string clientSaleId,
-        string deviceId,
-        Customer customer,
-        decimal exposureBefore,
-        decimal newDue,
-        Error refusal,
-        List<string> warnings,
-        List<ReconciliationIssue> issues)
-    {
-        var message = string.Create(
-            System.Globalization.CultureInfo.InvariantCulture,
-            $"Offline due {newDue:0.00} for '{customer.Name}' breaks the customer's credit policy ({refusal.Code}): balance before {exposureBefore:0.00}, limit {customer.CreditLimit:0.00}.");
-        warnings.Add(message);
-        issues.Add(ReconciliationIssue.Create(
-            shopId,
-            null,
-            clientSaleId,
-            deviceId,
-            ReconciliationIssueType.CustomerVariance,
-            "offline_sync.credit_policy_violation",
-            message,
-            actorUserId));
-    }
-
-    internal static void AddCustomerVarianceWarnings(
-        Guid shopId,
-        Guid actorUserId,
-        string clientSaleId,
-        string deviceId,
-        OfflineSaleSyncCommand sale,
-        Customer? resolvedCustomer,
-        List<string> warnings,
-        List<ReconciliationIssue> issues)
-    {
-        if (resolvedCustomer is null)
-            return;
-
-        if (!resolvedCustomer.IsActive)
-        {
-            var message = $"Offline customer '{resolvedCustomer.Name}' is inactive at sync time.";
-            warnings.Add(message);
-            issues.Add(ReconciliationIssue.Create(
-                shopId,
-                null,
-                clientSaleId,
-                deviceId,
-                ReconciliationIssueType.CustomerVariance,
-                "offline_sync.customer_inactive",
-                message,
-                actorUserId));
-        }
-
-        var printedName = NormalizeOptional(sale.CustomerName);
-        var printedPhone = NormalizeOptional(sale.CustomerPhone);
-        var nameChanged = printedName is not null
-            && !string.Equals(printedName, resolvedCustomer.Name, StringComparison.Ordinal);
-        var phoneChanged = printedPhone is not null
-            && !string.Equals(printedPhone, resolvedCustomer.PhoneNumber, StringComparison.Ordinal);
-
-        if (!nameChanged && !phoneChanged)
-            return;
-
-        var changedMessage = "Offline customer details changed at sync time; printed customer details were preserved.";
-        warnings.Add(changedMessage);
-        issues.Add(ReconciliationIssue.Create(
-            shopId,
-            null,
-            clientSaleId,
-            deviceId,
-            ReconciliationIssueType.CustomerVariance,
-            "offline_sync.customer_changed",
-            changedMessage,
-            actorUserId));
-    }
-
-    internal static void AddEconomicVarianceWarnings(
-        Guid shopId, Guid actorUserId, string clientSaleId, string deviceId,
-        IReadOnlyList<ValidatedSaleLine> validatedLines,
-        Dictionary<string, OfflineSaleSyncLineCommand> lineByKey,
-        List<string> warnings, List<ReconciliationIssue> issues)
-    {
-        foreach (var validated in validatedLines.Where(v => v.LineType == SaleLineType.Goods))
-        {
-            if (validated.Command.ClientLineKey is not { } key || !lineByKey.TryGetValue(key, out var frozen))
-                continue;
-            var cost = SaleEconomicsCalculator.RecordedCost(frozen.Quantity, frozen.CostPrice);
-            if (frozen.TaxableAmount < cost)
-                Add("offline_sync.below_recorded_cost", FormattableString.Invariant($"Issued offline invoice retained: net revenue {frozen.TaxableAmount:0.00}, recorded cost {cost:0.00}, loss {cost - frozen.TaxableAmount:0.00}."));
-            if (frozen.CostPrice != validated.Batch!.CostPrice)
-                Add("offline_sync.recorded_cost_variance", "Current recorded batch cost differs from the frozen invoice cost; the issued cost snapshot was preserved.");
-
-            void Add(string code, string message)
-            {
-                warnings.Add(message);
-                issues.Add(ReconciliationIssue.Create(shopId, null, clientSaleId, deviceId,
-                    ReconciliationIssueType.PricingVariance, code, message, actorUserId,
-                    validated.Item!.Id, validated.Batch!.Id));
-            }
-        }
-    }
-
-    internal static void AddPricingVarianceWarnings(
-        Guid shopId,
-        Guid actorUserId,
-        string clientSaleId,
-        string deviceId,
-        IReadOnlyList<ValidatedSaleLine> validatedLines,
-        Dictionary<string, OfflineSaleSyncLineCommand> lineByKey,
-        List<string> warnings,
-        List<ReconciliationIssue> issues)
-    {
-        foreach (var validated in validatedLines)
-        {
-            if (validated.LineType == SaleLineType.Service)
-                continue;
-
-            if (!validated.HasPriceMismatch)
-                continue;
-
-            var printedLine = !string.IsNullOrWhiteSpace(validated.Command.ClientLineKey)
-                && lineByKey.TryGetValue(validated.Command.ClientLineKey, out var line)
-                    ? line
-                    : null;
-            var printedPrice = printedLine?.SalesPrice ?? validated.Command.SalesPrice;
-            var message = $"Offline price variance for item '{validated.Item!.Name}' batch '{validated.Batch!.BatchNumber}': printed {printedPrice}, current {validated.Batch!.SalesPrice}.";
-            warnings.Add(message);
-            issues.Add(ReconciliationIssue.Create(
-                shopId,
-                null,
-                clientSaleId,
-                deviceId,
-                ReconciliationIssueType.PricingVariance,
-                "offline_sync.pricing_variance",
-                message,
-                actorUserId,
-                validated.Item!.Id,
-                validated.Batch!.Id));
-        }
-    }
-
-    internal static void AddDiscountVarianceWarnings(
-        Guid shopId,
-        Guid actorUserId,
-        string clientSaleId,
-        string deviceId,
-        OfflineSaleSyncCommand sale,
-        IEnumerable<OfflineSaleSyncLineCommand> lines,
-        IReadOnlyDictionary<Guid, DiscountRule> activeDiscountRulesById,
-        List<string> warnings,
-        List<ReconciliationIssue> issues)
-    {
-        if (sale.ConfiguredSaleRuleId.HasValue
-            && IsSaleDiscountRuleVariance(sale, activeDiscountRulesById))
-        {
-            var message = "Offline sale discount rule changed at sync time; printed sale discount was preserved.";
-            warnings.Add(message);
-            issues.Add(ReconciliationIssue.Create(
-                shopId,
-                null,
-                clientSaleId,
-                deviceId,
-                ReconciliationIssueType.DiscountVariance,
-                "offline_sync.discount_variance",
-                message,
-                actorUserId));
-        }
-
-        foreach (var line in lines)
-        {
-            if (line.IsServiceLine)
-                continue;
-
-            if (!line.ConfiguredBatchRuleId.HasValue
-                || !IsBatchDiscountRuleVariance(line, activeDiscountRulesById))
-            {
-                continue;
-            }
-
-            var message = $"Offline item discount rule changed for batch '{line.BatchNumber}'; printed item discount was preserved.";
-            warnings.Add(message);
-            issues.Add(ReconciliationIssue.Create(
-                shopId,
-                null,
-                clientSaleId,
-                deviceId,
-                ReconciliationIssueType.DiscountVariance,
-                "offline_sync.discount_variance",
-                message,
-                actorUserId,
-                inventoryBatchId: line.InventoryBatchId));
-        }
-    }
-
-    internal static void AddValidationVarianceIssues(
-        Guid shopId,
-        Guid actorUserId,
-        string clientSaleId,
-        string deviceId,
-        IEnumerable<string> validationWarnings,
-        List<ReconciliationIssue> issues)
-    {
-        foreach (var warning in validationWarnings)
-        {
-            if (warning.StartsWith("Price mismatch", StringComparison.Ordinal))
-                continue;
-
-            issues.Add(ReconciliationIssue.Create(
-                shopId,
-                null,
-                clientSaleId,
-                deviceId,
-                ReconciliationIssueType.ValidationConflict,
-                "offline_sync.validation_variance",
-                warning,
-                actorUserId));
-        }
-    }
-
     internal static List<OfflineStockConsumption> BuildStockConsumptionPlan(
         Guid shopId,
         Guid actorUserId,
-        string clientSaleId,
-        string deviceId,
+        (string ClientSaleId, string DeviceId) identity,
         IReadOnlyList<ValidatedSaleLine> validatedLines,
         List<string> warnings,
         List<ReconciliationIssue> issues)
     {
+        var (clientSaleId, deviceId) = identity;
+
         var remainingByBatchId = validatedLines
             .Where(line => line.LineType == SaleLineType.Goods)
             .Select(line => line.Batch!)
@@ -378,7 +175,9 @@ internal static class OfflineSaleSyncHelpers
 
             if (consumedQuantity < validated.Command.Quantity)
             {
-                var message = $"Offline stock shortage for item '{validated.Item!.Name}' batch '{validated.Batch!.BatchNumber}': printed {validated.Command.Quantity}, consumed {consumedQuantity}.";
+                var message =
+                    $"Offline stock shortage for item '{validated.Item!.Name}' batch '{validated.Batch!.BatchNumber}': "
+                    + $"printed {validated.Command.Quantity}, consumed {consumedQuantity}.";
                 warnings.Add(message);
                 issues.Add(ReconciliationIssue.Create(
                     shopId,
@@ -407,7 +206,9 @@ internal static class OfflineSaleSyncHelpers
         for (var current = exception; current is not null; current = current.InnerException)
         {
             if (current.Message.Contains(text, StringComparison.OrdinalIgnoreCase))
+            {
                 return true;
+            }
         }
 
         return false;

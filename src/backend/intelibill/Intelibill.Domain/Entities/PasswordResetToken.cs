@@ -18,7 +18,13 @@ public sealed class PasswordResetToken : BaseEntity
 
     private PasswordResetToken() { }
 
-    public static PasswordResetToken Create(Guid userId, string tokenHash, int expiryMinutes = 15, long securityVersion = -1, string destination = "")
+#pragma warning disable CA1062 // An explicit null guard on destination would change exception behavior.
+    public static PasswordResetToken Create(
+        Guid userId,
+        string tokenHash,
+        int expiryMinutes = 15,
+        long securityVersion = -1,
+        string destination = "")
     {
         return new PasswordResetToken
         {
@@ -29,6 +35,7 @@ public sealed class PasswordResetToken : BaseEntity
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(expiryMinutes),
         };
     }
+#pragma warning restore CA1062
 
     public void MarkAsUsed()
     {

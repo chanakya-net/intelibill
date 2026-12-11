@@ -71,7 +71,9 @@ public sealed class GatedRouteCheckOrderTests(LicensingPostgreSqlFixture databas
         using var owner = await AuditHistoryTests.SignInAsync(api, clock, OwnerEmail, password, seed);
 
         foreach (var route in Routes)
+        {
             await MatchVariantsAsync(api, superuser, route, route.AsOwner ? owner : null, prefix: "");
+        }
     }
 
     [Fact]
@@ -92,7 +94,9 @@ public sealed class GatedRouteCheckOrderTests(LicensingPostgreSqlFixture databas
         }
 
         foreach (var route in Routes.Where(route => route.ProofHeader == BootstrapCsrf && !route.AsOwner))
+        {
             await MatchVariantsAsync(api, superuser, route, owner: null, prefix: "prepared-unconsumed ");
+        }
     }
 
     private async Task MatchVariantsAsync(LicensingApiFactory api, NpgsqlConnectionStringBuilder superuser, GatedRoute route,
@@ -123,7 +127,9 @@ public sealed class GatedRouteCheckOrderTests(LicensingPostgreSqlFixture databas
         {
             var delta = attempts - before.GetValueOrDefault(bucket);
             if (delta != 0)
+            {
                 charged[bucket] = delta;
+            }
         }
 
         await goldens.Store.MatchAsync($"{route.Name} {variant}", response, new JsonObject { ["budgetsCharged"] = charged });
@@ -133,7 +139,10 @@ public sealed class GatedRouteCheckOrderTests(LicensingPostgreSqlFixture databas
     {
         using var response = await browser.SendAsync(HttpMethod.Get, contextPath);
         if (!response.IsSuccessStatusCode)
+        {
             return null;
+        }
+
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return body.RootElement.TryGetProperty("requestToken", out var token) && token.ValueKind == JsonValueKind.String
             ? token.GetString()
@@ -153,7 +162,10 @@ public sealed class GatedRouteCheckOrderTests(LicensingPostgreSqlFixture databas
             """, connection);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
+        {
             budgets[reader.GetString(0)] = reader.GetInt64(1);
+        }
+
         return budgets;
     }
 }

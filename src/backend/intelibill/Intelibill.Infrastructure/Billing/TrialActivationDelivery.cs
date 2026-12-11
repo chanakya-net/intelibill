@@ -28,7 +28,10 @@ internal sealed partial class TrialActivationDelivery(ApplicationDbContext db, I
         if (options.CurrentValue.GetOrigin(host) is not { } origin
                 || (settings.LocalPrivateKeyPem is null
                 && settings.KeyVaultKeyId is null))
+        {
             return;
+        }
+
         MerchantBillingSigningKey? key = null;
         HttpClient? client = null;
         try
@@ -42,17 +45,26 @@ internal sealed partial class TrialActivationDelivery(ApplicationDbContext db, I
                         persistedRow => new PendingRow((Guid)persistedRow.EventId!, persistedRow.Payload!))
                     .ToListAsync(ct);
                 if (rows.Count == 0)
+                {
                     return;
+                }
+
                 if (key is null)
                 {
                     key = await keys.ResolveAsync(ct);
                     if (key is null)
+                    {
                         return;
+                    }
+
                     client = clients.CreateClient(MerchantBillingRegistration.ClientName);
                 }
 
                 foreach (var row in rows)
+                {
                     await TryDeliverAsync(client!, origin, key, row, ct);
+                }
+
                 after = rows[^1].EventId;
             }
         }
@@ -69,7 +81,10 @@ internal sealed partial class TrialActivationDelivery(ApplicationDbContext db, I
         {
             var consent = JsonSerializer.Deserialize<ShopTrialConsentV1>(row.Payload, Json)!;
             if (await SendAsync(client, origin, key, consent, ct) is not { } result)
+            {
                 return;
+            }
+
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             await db.SetLocalConfigAsync("app.active_shop_id", consent.ShopId.ToString("D"), ct);
             // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.

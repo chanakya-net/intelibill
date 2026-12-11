@@ -17,7 +17,7 @@ public static class ShopTrialsV1
     public static string PreviewPath(Guid shop) => $"{MerchantBillingDelegationV1.InternalPrefix}/shops/{shop:D}/trial";
 
     public static bool Valid(ShopTrialAcceptanceV1? request) => request is
-        { TermsAccepted: true, PolicyRevision: > 0, TermsVersion.Length: > 0 and <= 80 }
+    { TermsAccepted: true, PolicyRevision: > 0, TermsVersion.Length: > 0 and <= 80 }
         && request.OperationKey != Guid.Empty && request.PolicyId != Guid.Empty
         && !string.IsNullOrWhiteSpace(request.TermsVersion) && !request.TermsVersion.Any(char.IsControl);
 }

@@ -68,13 +68,19 @@ public sealed partial class PaidCapacityIncreaseTests
         Assert.Equal(HttpStatusCode.Conflict, excess.StatusCode);
         Assert.Equal("Licence.MemberCapacityReached", await CatalogueAdminFixture.CodeAsync(excess));
         var paid = await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, order);
-        SimulatorPurchaseFixture.AssertStatus(paid, "Verified", consumeFirst ? "Fulfilled" : "NeedsReview", consumeFirst ? "Applied" : "NotApplicable");
+        SimulatorPurchaseFixture.AssertStatus(
+            paid,
+            "Verified",
+            consumeFirst ? "Fulfilled" : "NeedsReview",
+            consumeFirst ? "Applied" : "NotApplicable");
         Assert.Equal(consumeFirst ? 6L : 5L, await delivery.MerchantScalarAsync(
             $"SELECT count(*) FROM shop_memberships WHERE shop_id='{shop.ShopId}' AND status='Active'"));
     }
 
     private static Task<HttpResponseMessage> ActivateAsync(AccessStatusFixture.Merchant owner, Guid staff) =>
-        owner.Client.PatchAsJsonAsync($"/api/shops/{owner.ShopId}/members/{staff}", new { role = "Staff", status = "Active", expectedVersion = 1 });
+        owner.Client.PatchAsJsonAsync(
+            $"/api/shops/{owner.ShopId}/members/{staff}",
+            new { role = "Staff", status = "Active", expectedVersion = 1 });
 
     private static async Task<Guid[]> StaffAsync(SubscriptionRenewalFixture fixture, Guid shop, int active)
     {
@@ -82,7 +88,11 @@ public sealed partial class PaidCapacityIncreaseTests
         for (var i = 0; i < active + 2; i++)
         {
             var staff = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, shop);
-            if (i < active) continue;
+            if (i < active)
+            {
+                continue;
+            }
+
             await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Checkout.Delivery.MerchantDb,
                 $"UPDATE shop_memberships SET status='Suspended', authority_version=1 WHERE shop_id='{shop}' AND user_id='{staff.UserId}'");
             ids.Add(staff.UserId);
@@ -90,7 +100,12 @@ public sealed partial class PaidCapacityIncreaseTests
         return [.. ids];
     }
 
-    internal static async Task<CheckoutQuoteV1> IncreaseSeatsAsync(SubscriptionRenewalFixture fixture, Package package, Guid term, DateTimeOffset end, int capacity = 4)
+    internal static async Task<CheckoutQuoteV1> IncreaseSeatsAsync(
+        SubscriptionRenewalFixture fixture,
+        Package package,
+        Guid term,
+        DateTimeOffset end,
+        int capacity = 4)
     {
         var plan = (Guid)(await fixture.ScalarAsync($"SELECT plan_id FROM plan_versions WHERE id='{package.Plan}'"))!;
         var target = await CheckoutQuoteTests.PublishPlanAsync(fixture.Checkout.Trial, plan, package.Plan, 6, 18000);
@@ -113,7 +128,11 @@ public sealed partial class PaidCapacityIncreaseTests
                 SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event='advisory'
                     AND query LIKE '%take_merchant_licence_fence%' AND cardinality(pg_blocking_pids(pid))>0
                 """);
-            if ((long)n! >= count) return;
+            if ((long)n! >= count)
+            {
+                return;
+            }
+
             await Task.Delay(10, limit.Token);
         }
     }

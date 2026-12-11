@@ -64,10 +64,15 @@ public sealed class MailpitFixture : IAsyncLifetime
             foreach (var line in bodies.SelectMany(body => body.Split('\n')))
             {
                 if (!Uri.TryCreate(line.Trim(), UriKind.Absolute, out var uri) || uri.AbsolutePath != "/billing-contact/verify")
+                {
                     continue;
+                }
+
                 var fields = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Fragment.TrimStart('#'));
                 if (fields["contact"] == contact.ToString("D"))
+                {
                     return fields["proof"].ToString();
+                }
             }
         }
         throw new InvalidOperationException("No verification email captured for the approved contact.");

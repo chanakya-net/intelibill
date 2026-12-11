@@ -47,20 +47,31 @@ public sealed record CheckoutSource(CheckoutSourceShop[] Shops, CheckoutRenewalS
     public string PlanSwitchHash() => CheckoutOrdersV1.Digest(CheckoutOrdersV1.Policy, "plan-switch-source", Hash(),
         Prior?.PlanVersionId, Prior?.MemberAllowance, Prior?.PricePaise, Prior?.DevelopmentFixture, Prior?.SwitchFundingPaise);
 
+#pragma warning disable CA1062 // An explicit null guard on quote would change exception behavior.
     public bool Matches(CheckoutQuoteV1 quote) => quote.StartRule == CheckoutPlanSwitchV1.Rule || quote.PlanSwitch is not null
         ? CheckoutPlanSwitchPolicy.Matches(quote, this)
         : Hash() == quote.SourceHash && (quote.FreshStart is { } fresh ? fresh == FreshStart() : Trials is null or { Length: 0 });
+#pragma warning restore CA1062
 
     public string Hash()
     {
         var hash = OriginalHash();
         if (Prior is { CapacityRevision: > 0 } latest)
+        {
             hash = CheckoutOrdersV1.Digest(CheckoutOrdersV1.Policy, "capacity-revision", hash, latest.CapacityRevision);
+        }
+
         if (Prior is { ActiveReductionId: { } reductionId })
+        {
             hash = CheckoutOrdersV1.Digest(CheckoutOrdersV1.Policy, "reduction-schedule", hash, reductionId);
+        }
+
         if (Prior is { RefundAccessEndsAt: { } end } refunded)
+        {
             hash = CheckoutOrdersV1.Digest(CheckoutOrdersV1.Policy, "refund-boundary", hash,
                 refunded.RefundRevision, CheckoutOrdersV1.Instant(end));
+        }
+
         return hash;
     }
 
@@ -77,8 +88,13 @@ public sealed record StoredCheckoutAcceptance(Guid OrderId, Guid ActorId, string
 
 public interface ICheckoutOrderStore
 {
-    Task<CoverageReplacementOrderV1?> ReplacementAsync(Guid account, Guid term, int capacity, int allowance,
-        DateTimeOffset boundary, DateTimeOffset now, CancellationToken ct);
+    Task<CoverageReplacementOrderV1?> ReplacementAsync(
+        Guid account,
+        Guid term,
+        (int Capacity, int Allowance) package,
+        DateTimeOffset boundary,
+        DateTimeOffset now,
+        CancellationToken ct);
     Task<bool> IncreaseStillCurrentAsync(CheckoutQuoteV1 quote, DateTimeOffset now, CancellationToken ct);
     Task<CheckoutSource?> BindPlanSwitchAsync(Guid account, Guid term, CheckoutSource source, DateTimeOffset at, CancellationToken ct);
     Task<bool> CanPurchasePlanSwitchAsync(CheckoutQuoteV1 quote, Guid actor, CancellationToken ct);
@@ -94,13 +110,20 @@ public interface ICheckoutOrderStore
     /// when <see cref="CheckoutOrderEvidence"/> refuses the quote or a shop or trial source is no longer current;
     /// the caller must then commit nothing.
     /// </summary>
-    Task<bool> SaveAsync(CheckoutQuoteV1 quote, CheckoutSource source, Guid actor, Guid key, string requestHash, Guid replay,
+    Task<bool> SaveAsync(
+        CheckoutQuoteV1 quote,
+        CheckoutSource source,
+        (Guid Actor, Guid Key, string RequestHash, Guid Replay) operation,
         CancellationToken ct);
     Task<CheckoutShopPageV1> PageAsync(Guid account, Guid? order, Guid? after, CancellationToken ct);
     Task<ReviewSourceShop[]> ReviewShopsAsync(Guid account, Guid order, CancellationToken ct);
     Task<ReviewCancellationWithdrawal[]> WithdrawnRevisionsAsync(Guid account, Guid term, CancellationToken ct);
     Task<Guid[]> ShopIdsAsync(Guid account, Guid order, CancellationToken ct);
     Task<StoredCheckoutAcceptance?> FindAcceptanceAsync(Guid account, Guid key, CancellationToken ct);
-    Task<int> AcceptAsync(CheckoutQuoteV1 quote, CheckoutAcceptanceV1 acceptance, Guid actor, Guid request, Guid replay,
-        string requestHash, CancellationToken ct);
+    Task<int> AcceptAsync(
+        CheckoutQuoteV1 quote,
+        CheckoutAcceptanceV1 acceptance,
+        (Guid Actor, Guid Request, Guid Replay) delegation,
+        string requestHash,
+        CancellationToken ct);
 }

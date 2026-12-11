@@ -16,6 +16,7 @@ public sealed class GetProfitLossReportQueryHandler(
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 100;
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<ProfitLossReportResultDto>> Handle(
         GetProfitLossReportQuery query,
@@ -23,15 +24,21 @@ public sealed class GetProfitLossReportQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.UserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var today = businessClock.Today(shop.BusinessTimeZoneId);
         var to = query.To ?? today;
@@ -39,10 +46,8 @@ public sealed class GetProfitLossReportQueryHandler(
         var pageNumber = query.Page < 1 ? 1 : query.Page;
         var pageSize = query.PageSize < 1 ? DefaultPageSize : Math.Min(query.PageSize, MaxPageSize);
         var report = await reportBuilder.BuildAsync(
-            query.ShopId,
-            shop.BusinessTimeZoneId,
-            from,
-            to,
+            (query.ShopId, shop.BusinessTimeZoneId),
+            (from, to),
             query.Type,
             query.Search,
             shop.InventoryCostBasisSince,
@@ -61,4 +66,5 @@ public sealed class GetProfitLossReportQueryHandler(
             report.Summary,
             new ProfitLossAppliedFiltersDto(report.From, report.To, report.Type, report.Search, pageNumber, pageSize));
     }
+#pragma warning restore CA1062
 }

@@ -82,10 +82,13 @@ public sealed partial class RestrictionReleaseTests
             """));
     }
 
-    private static async Task<(SessionRefreshCookieBrowser Alpha, SessionRefreshCookieBrowser Beta)> TwoSecurityAdminsAsync(EntitlementDeliveryFixture fixture)
+    private static async Task<(SessionRefreshCookieBrowser Alpha, SessionRefreshCookieBrowser Beta)> TwoSecurityAdminsAsync(
+        EntitlementDeliveryFixture fixture)
     {
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var alpha = await SignInOperatorAsync(fixture, owner, "race.alpha@example.test", ["security-administrator"]);
+#pragma warning restore CA2000
         var beta = await SignInOperatorAsync(fixture, owner, "race.beta@example.test", ["security-administrator"]);
         return (alpha, beta);
     }
@@ -99,10 +102,15 @@ public sealed partial class RestrictionReleaseTests
         Assert.Equal(0L, impact.GetProperty("version").GetInt64());
         return new
         {
-            scope, shopId, mode, expectedVersion = 0L,
-            impactDigest = impact.GetProperty("impactDigest").GetString(), operationKey = Guid.NewGuid(),
+            scope,
+            shopId,
+            mode,
+            expectedVersion = 0L,
+            impactDigest = impact.GetProperty("impactDigest").GetString(),
+            operationKey = Guid.NewGuid(),
             customerExplanation = "Contact support about shop access.",
-            internalReason = "Concurrent review.", reviewReference = "CASE-RACE"
+            internalReason = "Concurrent review.",
+            reviewReference = "CASE-RACE"
         };
     }
 

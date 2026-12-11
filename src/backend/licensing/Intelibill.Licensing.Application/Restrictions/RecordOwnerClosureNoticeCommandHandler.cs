@@ -15,15 +15,26 @@ public sealed class RecordOwnerClosureNoticeCommandHandler(IBillingDelegationAcc
         return access.ExecuteAsync<OwnerClosureProposalV1>(proof, async (scope, token) =>
         {
             if (notice.AccountId == Guid.Empty || notice.ProposalId == Guid.Empty || notice.OperationKey == Guid.Empty ||
-                notice.ConsentId is not { } consent || consent == Guid.Empty) return Errors.Closure.ProposalUnavailable;
+                notice.ConsentId is not { } consent || consent == Guid.Empty)
+            {
+                return Errors.Closure.ProposalUnavailable;
+            }
+
             await scope.UseAccountAsync(notice.AccountId, token);
             await store.LockAccountAsync(notice.AccountId, token);
-            if (clock.Time.GetUtcNow() >= proof.ExpiresAt) return Errors.Billing.DelegationInvalid;
+            if (clock.Time.GetUtcNow() >= proof.ExpiresAt)
+            {
+                return Errors.Billing.DelegationInvalid;
+            }
+
             if (await store.FindConsentOutcomeAsync(notice, shop, scope.ActorId, notice.OperationKey, token))
             {
                 var affiliated = await store.TargetsAsync(notice.AccountId, shop, token);
                 if (affiliated is not [var current] || current.AffiliationRequestId != notice.AffiliationRequestId)
+                {
                     return Errors.Closure.ProposalUnavailable;
+                }
+
                 var saved = await store.ProposalAsync(notice.AccountId, notice.ProposalId, clock.Time.GetUtcNow(), token);
                 var target = saved?.Targets.SingleOrDefault(row =>
                     row.ShopId == shop && row.AffiliationRequestId == notice.AffiliationRequestId);
@@ -32,12 +43,23 @@ public sealed class RecordOwnerClosureNoticeCommandHandler(IBillingDelegationAcc
                         target, true)
                     : Errors.Closure.ReviewChanged;
             }
-            if (notice.RecoverOnly) return Errors.Closure.ReviewChanged;
+            if (notice.RecoverOnly)
+            {
+                return Errors.Closure.ReviewChanged;
+            }
+
             var proposal = await views.ReadOwnerProposalAsync(notice.AccountId, shop, notice.AffiliationRequestId, notice.ProposalId,
                 token);
             if (proposal.IsError)
+            {
                 return proposal.FirstError == Errors.Closure.ProposalUnavailable ? Errors.Closure.ReviewChanged : proposal.Errors;
-            if (proposal.Value.ScopeDigest != notice.ScopeDigest) return Errors.Closure.ReviewChanged;
+            }
+
+            if (proposal.Value.ScopeDigest != notice.ScopeDigest)
+            {
+                return Errors.Closure.ReviewChanged;
+            }
+
             await store.RecordNoticeAsync(notice.AccountId, notice.ProposalId, shop, scope.ActorId, notice.OperationKey, token);
             return proposal.Value with { ConsentRecorded = true };
         }, ct);

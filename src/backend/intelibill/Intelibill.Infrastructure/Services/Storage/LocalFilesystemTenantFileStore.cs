@@ -92,6 +92,7 @@ internal sealed class LocalFilesystemTenantFileStore : ITenantFileStore
         FileStream stream;
         try
         {
+#pragma warning disable CA2000 // The read result owns the stream on success. The failure path disposes it.
             stream = new FileStream(
                 targetPath,
                 FileMode.Open,
@@ -99,6 +100,7 @@ internal sealed class LocalFilesystemTenantFileStore : ITenantFileStore
                 FileShare.Read | FileShare.Delete,
                 BufferSize,
                 FileOptions.Asynchronous | FileOptions.SequentialScan);
+#pragma warning restore CA2000
         }
         catch (FileNotFoundException)
         {
@@ -109,8 +111,16 @@ internal sealed class LocalFilesystemTenantFileStore : ITenantFileStore
             return null;
         }
 
-        var contentType = await ReadContentTypeAsync(targetPath, cancellationToken);
-        return new TenantFileReadResult(stream, contentType, stream.Length);
+        try
+        {
+            var contentType = await ReadContentTypeAsync(targetPath, cancellationToken);
+            return new TenantFileReadResult(stream, contentType, stream.Length);
+        }
+        catch
+        {
+            await stream.DisposeAsync();
+            throw;
+        }
     }
 
     public Task DeleteAsync(

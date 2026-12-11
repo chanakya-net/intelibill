@@ -22,17 +22,30 @@ internal static class PaymentReviewRecoveryPolicy
             live.Shops.Length != frozen.Length ||
             live.Shops.Where((shop, index) => shop.ShopId != frozen[index].ShopId ||
                 shop.RequestId != frozen[index].AffiliationRequestId).Any())
+        {
             return null;
+        }
+
         if (live.Matches(quote))
+        {
             return live;
+        }
 
         // Rebuild the accepted digest using the sealed names and only actual cancellation history.
         var original = live with { Shops = live.Shops.Select((shop, index) => shop with { Name = frozen[index].Name }).ToArray() };
         if (original.Matches(quote))
+        {
             return live;
+        }
+
         if (original.Prior is not { } prior || !withdrawals.Any(w => w.Revision == prior.CancellationRevision))
+        {
             return null;
-        return withdrawals.Where(w => w.RecordedAt <= quote.CreatedAt).Select(w => w.Revision).Prepend(0).Any(candidate => candidate < prior.CancellationRevision &&
+        }
+
+        return withdrawals.Where(
+            w => w.RecordedAt <= quote.CreatedAt).Select(
+                w => w.Revision).Prepend(0).Any(candidate => candidate < prior.CancellationRevision &&
             (original with { Prior = prior with { CancellationRevision = candidate } }).Matches(quote)) ? live : null;
     }
 }

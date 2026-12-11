@@ -47,12 +47,24 @@ public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInH
         [FromRoute] Guid account,
         [FromRoute] Guid order)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
+        if (Caller(HttpContext) is not { } caller)
+        {
+            return SessionEnded(HttpContext);
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<BillingDocumentMetadata>(
             HttpContext,
             BillingDocumentMultipart.CommandLimit);
-        if (body.Refusal is not null) return body.Refusal;
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
         var preview = await bus.InvokeAsync<ErrorOr<BillingDocumentPreview>>(
 
             new PreviewBillingDocumentUploadCommand(caller, account, order, body.Value),
@@ -65,10 +77,22 @@ public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInH
         [FromRoute] Guid account,
         [FromRoute] Guid order)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
+        if (Caller(HttpContext) is not { } caller)
+        {
+            return SessionEnded(HttpContext);
+        }
+
         var body = await BillingDocumentMultipart.ReadAsync(HttpContext);
-        if (body.IsError) return Problem(HttpContext, body.FirstError);
+        if (body.IsError)
+        {
+            return Problem(HttpContext, body.FirstError);
+        }
+
         var input = body.Value;
         // A started upload completes even if the client disconnects, so a confirmed change is never half-applied: it
         // ignores the request token.
@@ -88,12 +112,24 @@ public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInH
         [FromRoute] Guid order,
         [FromRoute] Guid predecessor)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
+        if (Caller(HttpContext) is not { } caller)
+        {
+            return SessionEnded(HttpContext);
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<SupersedeBillingDocumentMetadata>(
             HttpContext,
             BillingDocumentMultipart.SupersedeCommandLimit);
-        if (body.Refusal is not null) return body.Refusal;
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
         var preview = await bus.InvokeAsync<ErrorOr<BillingDocumentSupersessionPreview>>(
 
             new PreviewBillingDocumentSupersessionCommand(caller, account, order, predecessor, body.Value),
@@ -107,10 +143,22 @@ public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInH
         [FromRoute] Guid order,
         [FromRoute] Guid predecessor)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
+        if (Caller(HttpContext) is not { } caller)
+        {
+            return SessionEnded(HttpContext);
+        }
+
         var body = await BillingDocumentMultipart.ReadSupersedeAsync(HttpContext);
-        if (body.IsError) return Problem(HttpContext, body.FirstError);
+        if (body.IsError)
+        {
+            return Problem(HttpContext, body.FirstError);
+        }
+
         var input = body.Value;
         // A started correction completes even if the client disconnects, so a confirmed change is never half-applied:
         // it ignores the request token.

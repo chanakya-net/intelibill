@@ -26,7 +26,9 @@ public sealed class CustomerBillingAccessController(IMessageBus bus) : Controlle
             HttpMethods.Get,
             MerchantBillingDelegationV1.AccountAccessPath(accountId));
         if (proof is null)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var result = await bus.InvokeAsync<ErrorOr<BillingAccountAccessV1>>(
 

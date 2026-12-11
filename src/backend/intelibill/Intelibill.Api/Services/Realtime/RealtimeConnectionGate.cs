@@ -77,7 +77,9 @@ public sealed partial class RealtimeConnectionGate(
             {
                 ct.ThrowIfCancellationRequested();
                 if (connection.ExpiresAt <= clock.GetUtcNow())
+                {
                     return;
+                }
 
                 // Track before the lease becomes visible to the periodic sweep.
                 tracker.Track(connection, context);
@@ -85,7 +87,10 @@ public sealed partial class RealtimeConnectionGate(
                 await registry.RegisterAsync(connection, ct);
             }, context.ConnectionAborted);
             if (denied is null && connection.ExpiresAt > clock.GetUtcNow() && !context.ConnectionAborted.IsCancellationRequested)
+            {
                 return;
+            }
+
             LogRefused(logger, hubName, "the session, licence or token no longer permits delivery");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -98,7 +103,9 @@ public sealed partial class RealtimeConnectionGate(
 
         context.Abort();
         if (registrationStarted)
+        {
             await ReleaseAsync(context);
+        }
     }
 
     public async Task ReleaseAsync(HubCallerContext context)
@@ -111,7 +118,9 @@ public sealed partial class RealtimeConnectionGate(
         {
             await registry.RemoveAsync(context.ConnectionId, CancellationToken.None);
         }
+#pragma warning disable CA1031 // Narrowing this catch would propagate previously handled failures.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             // A lease that outlives its socket is not a delivery risk: the dispatcher sends to a
             // connection id the transport layer no longer knows, and the sweep removes the row at

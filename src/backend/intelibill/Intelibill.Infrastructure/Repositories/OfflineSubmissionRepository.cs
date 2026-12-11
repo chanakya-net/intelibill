@@ -20,8 +20,12 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
     public async Task<RowLockOutcome> LockDeviceIntakeAsync(Guid shopId, string deviceId, CancellationToken cancellationToken)
     {
         if (!Context.Database.IsNpgsql())
+        {
             return RowLockOutcome.Acquired;
-        var transaction = Context.Database.CurrentTransaction ?? throw new InvalidOperationException("The device intake lock must be taken inside a transaction.");
+        }
+
+        var transaction = Context.Database.CurrentTransaction ?? throw new InvalidOperationException(
+            "The device intake lock must be taken inside a transaction.");
         var lockKey = ComputeDeviceLockKey(shopId, deviceId);
         await transaction.CreateSavepointAsync(IntakeLockSavepoint, cancellationToken);
         try
@@ -36,7 +40,8 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
             await transaction.ReleaseSavepointAsync(IntakeLockSavepoint, CancellationToken.None);
             return RowLockOutcome.Acquired;
         }
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             await transaction.RollbackToSavepointAsync(IntakeLockSavepoint, CancellationToken.None);
             await transaction.ReleaseSavepointAsync(IntakeLockSavepoint, CancellationToken.None);
@@ -82,7 +87,8 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
             INSERT INTO offline_submissions
                 (id, shop_id, device_id, client_sale_id, invoice_number, payload_hash, payload_json,
                  claimed_sold_at, received_at, source, submitted_by_user_id, asserted_issuer_user_id,
-                 original_issuer_user_id, original_lease_id, recovery_operation_id, sale_id, created_at, licence_permit_id, licence_grant_id)
+                 original_issuer_user_id, original_lease_id, recovery_operation_id, sale_id, created_at, licence_permit_id,
+                     licence_grant_id)
             SELECT {candidate.Id}, {candidate.ShopId}, {candidate.DeviceId}, {candidate.ClientSaleId},
                  {candidate.InvoiceNumber}, {candidate.PayloadHash}, receipt.payload,
                  {candidate.ClaimedSoldAt}, {candidate.ReceivedAt}, {(int)candidate.Source},
@@ -96,7 +102,9 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
 
         // The server received an upload from this device: reported with the receipt, never its content.
         if (observations is not null && candidate.Source == OfflineSubmissionSource.Sync)
+        {
             await observations.AppendSyncAsync(candidate.ShopId, candidate.DeviceId, candidate.ReceivedAt, cancellationToken);
+        }
 
         var stored = await DbSet.SingleAsync(
             s => s.ShopId == candidate.ShopId
@@ -141,7 +149,9 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
                 l => l.ShopId == shopId && l.DeviceId == deviceId && l.ReservedByUserId == userId,
                 cancellationToken);
         if (reserved)
+        {
             return true;
+        }
 
         return await DbSet
             .AsNoTracking()

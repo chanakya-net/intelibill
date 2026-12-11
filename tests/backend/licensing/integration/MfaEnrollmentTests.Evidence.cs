@@ -33,8 +33,14 @@ public sealed partial class MfaEnrollmentTests
         Assert.True(stored.Length > 0);
         foreach (var value in values)
         {
+#pragma warning disable xUnit2022 // Keep the original assertion and its failure diagnostics.
             Assert.True(!stored.Contains(value, StringComparison.Ordinal), "Persisted data contained a plaintext credential.");
-            Assert.True(!logs.Events.Any(entry => entry.Contains(value, StringComparison.Ordinal)), "Diagnostic output contained a plaintext credential.");
+#pragma warning restore xUnit2022
+#pragma warning disable xUnit2022 // Keep the original assertion and its failure diagnostics.
+            Assert.True(
+#pragma warning restore xUnit2022
+                !logs.Events.Any(entry => entry.Contains(value, StringComparison.Ordinal)),
+                "Diagnostic output contained a plaintext credential.");
         }
     }
 
@@ -59,7 +65,9 @@ public sealed partial class MfaEnrollmentTests
         var digest = Convert.ToHexString(HMACSHA256.HashData(recovery, Encoding.ASCII.GetBytes($"{adminId:N}:{raw}")));
         await using var databaseConnection = new NpgsqlConnection(runtime.ConnectionString);
         await databaseConnection.OpenAsync();
-        await using var check = new NpgsqlCommand("SELECT EXISTS (SELECT FROM admin_recovery_codes WHERE digest = @digest)", databaseConnection);
+        await using var check = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT FROM admin_recovery_codes WHERE digest = @digest)",
+            databaseConnection);
         check.Parameters.AddWithValue("digest", digest);
         Assert.True(await check.ExecuteScalarAsync() is true, "Recovery digest must use its own derived key.");
     }
@@ -87,7 +95,10 @@ public sealed partial class MfaEnrollmentTests
             var value = alphabet.IndexOf(setup[character], StringComparison.Ordinal) << 10
                 | alphabet.IndexOf(setup[character + 1], StringComparison.Ordinal) << 5;
             if (character + 2 < setup.Length)
+            {
                 value |= alphabet.IndexOf(setup[character + 2], StringComparison.Ordinal);
+            }
+
             return (byte)(value >> (7 - bit % 5));
         }).ToArray();
     }

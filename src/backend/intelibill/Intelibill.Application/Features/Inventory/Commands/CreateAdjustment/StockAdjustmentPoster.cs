@@ -28,29 +28,36 @@ public sealed class StockAdjustmentPoster(
 
         var batchUpdate = ApplyBatchAdjustment(batch, command);
         if (batchUpdate.IsError)
+        {
             return batchUpdate.Errors;
+        }
 
         var inventoryUpdate = ApplyInventoryAdjustment(inventory, command);
         if (inventoryUpdate.IsError)
+        {
             return inventoryUpdate.Errors;
+        }
 
         var adjustmentNumber = adjustmentNumberGenerator.Generate(
             businessClock.GetBusinessDate(performedAt, shop.BusinessTimeZoneId));
 
         var stockTransaction = BuildStockTransaction(command, batch, adjustmentNumber, performedAt);
         if (stockTransaction.IsError)
+        {
             return stockTransaction.Errors;
+        }
 
         var adjustment = BuildAdjustment(
             command,
             batch,
             inventory,
             adjustmentNumber,
-            batchQuantityBefore,
-            inventoryQuantityBefore,
+            (batchQuantityBefore, inventoryQuantityBefore),
             performedAt);
         if (adjustment.IsError)
+        {
             return adjustment.Errors;
+        }
 
         return (stockTransaction.Value, adjustment.Value);
     }
@@ -96,10 +103,11 @@ public sealed class StockAdjustmentPoster(
         InventoryBatch batch,
         Intelibill.Domain.Entities.Inventory inventory,
         string adjustmentNumber,
-        decimal batchQuantityBefore,
-        decimal inventoryQuantityBefore,
+        (decimal BatchQuantityBefore, decimal InventoryQuantityBefore) quantitiesBefore,
         DateTimeOffset performedAt)
     {
+        var (batchQuantityBefore, inventoryQuantityBefore) = quantitiesBefore;
+
         var costImpact = decimal.Round(command.Quantity * batch.CostPrice, 2, MidpointRounding.AwayFromZero);
 
         return InventoryAdjustment.Create(
@@ -129,7 +137,9 @@ public sealed class StockAdjustmentPoster(
             : batch.SubtractQuantity(command.Quantity, command.ActorUserId);
     }
 
-    private static ErrorOr<Success> ApplyInventoryAdjustment(Intelibill.Domain.Entities.Inventory inventory, CreateAdjustmentCommand command)
+    private static ErrorOr<Success> ApplyInventoryAdjustment(
+        Intelibill.Domain.Entities.Inventory inventory,
+        CreateAdjustmentCommand command)
     {
         return command.Direction == InventoryAdjustmentDirection.Increase
             ? inventory.AddQuantity(command.Quantity, command.ActorUserId)
@@ -141,7 +151,9 @@ public sealed class StockAdjustmentPoster(
         InventoryAdjustmentReason reason)
     {
         if (direction == InventoryAdjustmentDirection.Increase)
+        {
             return StockTransactionType.In;
+        }
 
         return reason switch
         {

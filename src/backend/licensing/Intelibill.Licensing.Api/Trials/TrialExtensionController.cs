@@ -26,10 +26,22 @@ public sealed class TrialExtensionController(IMessageBus bus, AdminSignInHttp ht
         [FromRoute] Guid account,
         [FromRoute] Guid shop)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<TrialExtensionDraftV1>(HttpContext, MaxRequestBytes);
-        if (body.Refusal is not null) return body.Refusal;
-        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!))
+        {
+            return Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var command = new PreviewTrialExtensionCommand(body.Caller!, account, shop, body.Value);
         // Previews and extensions ignore the request token, as these routes always did: a confirmed extension completes
         // even if the client disconnects, and a preview confirms nothing.
@@ -41,13 +53,29 @@ public sealed class TrialExtensionController(IMessageBus bus, AdminSignInHttp ht
         [FromRoute] Guid account,
         [FromRoute] Guid shop)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<ConfirmTrialExtensionV1>(HttpContext, MaxRequestBytes);
-        if (body.Refusal is not null) return body.Refusal;
-        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!))
+        {
+            return Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var command = new ExtendTrialCommand(body.Caller!, account, shop, body.Value);
         var result = await bus.InvokeAsync<ErrorOr<TrialExtensionOutcome>>(command, CancellationToken.None);
-        if (result.IsError) return Problem(HttpContext, result.FirstError);
+        if (result.IsError)
+        {
+            return Problem(HttpContext, result.FirstError);
+        }
+
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value.Result, statusCode: result.Value.Created ? 201 : 200);
     }
@@ -59,7 +87,10 @@ public sealed class TrialExtensionController(IMessageBus bus, AdminSignInHttp ht
         [FromRoute] Guid operationKey)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !ProviderConsoleRequests.MatchesSession(HttpContext, caller))
+        {
             return Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new RecoverTrialExtensionQuery(caller, account, shop, operationKey);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TrialExtensionResultV1>>(query, HttpContext.RequestAborted));
     }
@@ -68,7 +99,11 @@ public sealed class TrialExtensionController(IMessageBus bus, AdminSignInHttp ht
         HttpContext context,
         ErrorOr<T> result)
     {
-        if (result.IsError) return Problem(context, result.FirstError);
+        if (result.IsError)
+        {
+            return Problem(context, result.FirstError);
+        }
+
         context.Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value);
     }

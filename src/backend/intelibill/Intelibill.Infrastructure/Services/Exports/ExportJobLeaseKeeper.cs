@@ -100,7 +100,9 @@ internal sealed partial class ExportJobLeaseKeeper(
             {
                 return;
             }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception ex)
+#pragma warning restore CA1031
             {
                 // A transient database failure must not stop the export: the lease still has two
                 // thirds of its duration left, so the next tick can renew it.

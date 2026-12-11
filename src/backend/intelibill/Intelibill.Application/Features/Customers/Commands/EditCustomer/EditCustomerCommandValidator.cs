@@ -64,7 +64,9 @@ public sealed class EditCustomerCommandValidator : AbstractValidator<EditCustome
         {
             var registration = CustomerGstRegistration.Validate(command.RegistrationType, command.Gstin, command.StateCode, command.Uin);
             if (registration.IsError)
+            {
                 PartyGstValidation.AddFailures(context, registration.Errors);
+            }
         });
     }
 }

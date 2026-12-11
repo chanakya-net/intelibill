@@ -65,6 +65,7 @@ public sealed record TallySupplementalResult(
 
 public interface ITallySupplementalVouchers
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     Task<ErrorOr<TallySupplementalResult>> ReadAsync(
         Guid shopId,
         DateOnly from,
@@ -73,4 +74,5 @@ public interface ITallySupplementalVouchers
         TallyLedgerResolver ledgers,
         int remainingSourceRows,
         CancellationToken ct);
+#pragma warning restore IB1004
 }

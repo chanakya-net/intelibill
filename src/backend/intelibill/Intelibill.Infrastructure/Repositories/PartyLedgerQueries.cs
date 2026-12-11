@@ -15,7 +15,9 @@ internal static class PartyLedgerQueries
 
     internal static IQueryable<Balance> Customers(IQueryable<CustomerLedgerEntry> entries) => entries
         .GroupBy(e => e.CustomerId)
-        .Select(g => new Balance { PartyId = g.Key,
+        .Select(g => new Balance
+        {
+            PartyId = g.Key,
             Amount = g.Sum(e => e.EntryType == CustomerLedgerEntryType.SaleDue
                 || e.EntryType == CustomerLedgerEntryType.ReturnCreditReversal
                 || e.EntryType == CustomerLedgerEntryType.PaymentReversal ? e.Amount
@@ -27,14 +29,25 @@ internal static class PartyLedgerQueries
                 || e.EntryType == CustomerLedgerEntryType.PaymentReversal
                 || e.EntryType == CustomerLedgerEntryType.PaymentReceived
                 || e.EntryType == CustomerLedgerEntryType.ReturnCredit
-                || e.EntryType == CustomerLedgerEntryType.SaleCancellationCredit ? 0 : 1) });
+                || e.EntryType == CustomerLedgerEntryType.SaleCancellationCredit ? 0 : 1)
+        });
 
     internal static IQueryable<Balance> Suppliers(IQueryable<SupplierLedgerEntry> entries) => entries
         .GroupBy(e => e.SupplierId)
-        .Select(g => new Balance { PartyId = g.Key, Amount = g.Sum(e => e.EntryType == SupplierLedgerEntryType.PaymentMade ? -e.Amount : e.Amount), UnknownTypes = 0 });
+        .Select(
+            g => new Balance
+            {
+                PartyId = g.Key,
+                Amount = g.Sum(
+                e => e.EntryType == SupplierLedgerEntryType.PaymentMade ? -e.Amount : e.Amount),
+                UnknownTypes = 0
+            });
 
     internal static void RejectUnknown(int count)
     {
-        if (count != 0) throw new ArgumentOutOfRangeException(nameof(count), "Unknown customer ledger entry type.");
+        if (count != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), "Unknown customer ledger entry type.");
+        }
     }
 }

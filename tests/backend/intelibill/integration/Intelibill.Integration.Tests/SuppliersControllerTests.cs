@@ -249,7 +249,7 @@ public sealed class SuppliersControllerTests(PostgreSqlTestFixture fixture) : IA
             isActive = false,
             isPreferred = false,
         });
-        
+
         var editResponse = await client.SendAsync(editRequest);
         Assert.Equal(HttpStatusCode.OK, editResponse.StatusCode);
 
@@ -257,7 +257,7 @@ public sealed class SuppliersControllerTests(PostgreSqlTestFixture fixture) : IA
         verifyRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
         var verifyResponse = await client.SendAsync(verifyRequest);
         var verifiedSuppliers = await verifyResponse.Content.ReadFromJsonAsync<JsonElement>();
-        
+
         Assert.True(verifiedSuppliers.GetArrayLength() >= 1);
         Assert.Equal("Fresh Foods Updated", verifiedSuppliers[0].GetProperty("name").GetString());
         Assert.Equal("Suresh", verifiedSuppliers[0].GetProperty("contactPersonName").GetString());
@@ -313,7 +313,7 @@ public sealed class SuppliersControllerTests(PostgreSqlTestFixture fixture) : IA
 
         var ledgerEntries = await ledgerResponse.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(ledgerEntries.GetArrayLength() >= 1);
-        
+
         var paymentEntry = ledgerEntries[0];
         Assert.Equal(1500.50m, paymentEntry.GetProperty("amount").GetDecimal());
         Assert.Equal("Advance payment", paymentEntry.GetProperty("notes").GetString());

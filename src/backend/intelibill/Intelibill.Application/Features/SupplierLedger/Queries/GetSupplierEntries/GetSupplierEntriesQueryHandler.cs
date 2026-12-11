@@ -12,24 +12,36 @@ public sealed class GetSupplierEntriesQueryHandler(
     ISupplierLedgerEntryRepository ledgerRepository,
     ISupplierReturnRepository? supplierReturns = null)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
-    public async Task<ErrorOr<IReadOnlyList<SupplierLedgerEntryDto>>> HandleAsync(GetSupplierEntriesQuery query, CancellationToken cancellationToken)
+    public async Task<ErrorOr<IReadOnlyList<SupplierLedgerEntryDto>>> HandleAsync(
+        GetSupplierEntriesQuery query,
+        CancellationToken cancellationToken)
     {
         var caller = await userRepository.GetByIdWithDetailsAsync(query.UserId, cancellationToken);
         if (caller is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var callerMembership = caller.ShopMemberships.FirstOrDefault(sm => sm.ShopId == query.ActiveShopId);
         if (callerMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var supplier = await supplierRepository.GetByIdAsync(query.SupplierId, cancellationToken);
         if (supplier is null || supplier.ShopId != query.ActiveShopId)
+        {
             return Errors.Supplier.SupplierNotFound;
+        }
 
         var entries = await ledgerRepository.GetBySupplierAsync(query.ActiveShopId, query.SupplierId, cancellationToken);
 
-        var documents=supplierReturns is null?[]:await supplierReturns.GetByLedgerEntriesAsync(query.ActiveShopId,entries.Select(x=>x.Id).ToArray(),cancellationToken);
+        var documents = supplierReturns is null ? [] : await supplierReturns.GetByLedgerEntriesAsync(
+            query.ActiveShopId,
+            entries.Select(x => x.Id).ToArray(),
+            cancellationToken);
         var links = documents.SelectMany(document => document.Credit!.Lines
             .Where(line => line.SupplierLedgerEntryId.HasValue)
             .Select(line => new { LedgerId = line.SupplierLedgerEntryId!.Value, ReturnId = document.Id }))
@@ -44,7 +56,8 @@ public sealed class GetSupplierEntriesQueryHandler(
                 e.Amount,
                 e.EntryDate,
                 e.Notes,
-                SupplierReturnId:links.GetValueOrDefault(e.Id)))
+                SupplierReturnId: links.GetValueOrDefault(e.Id)))
             .ToList();
     }
+#pragma warning restore CA1062
 }

@@ -17,9 +17,12 @@ internal sealed partial class IdentityMailWorker(IServiceScopeFactory scopes, IL
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            try { await DeliverOneAsync(stoppingToken); }
+            try
+            { await DeliverOneAsync(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception) { LogDeliveryFailure(logger); } // Never log exceptions carrying URLs, payloads or SMTP secrets.
+#pragma warning restore CA1031
         }
     }
     internal async Task DeliverOneAsync(CancellationToken ct)
@@ -28,14 +31,21 @@ internal sealed partial class IdentityMailWorker(IServiceScopeFactory scopes, IL
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var repository = scope.ServiceProvider.GetRequiredService<IEmailOwnershipRepository>();
         var queue = scope.ServiceProvider.GetRequiredService<IdentityMailOutbox>();
-        if (!queue.Enabled) return;
+        if (!queue.Enabled)
+        {
+            return;
+        }
+
         IdentityMail? mail;
         await using (var transaction = await repository.BeginAsync(ct))
         {
             var now = DateTimeOffset.UtcNow;
             mail = await db.Set<IdentityMail>().Where(x => x.CompletedAt == null && x.NextAttemptAt <= now && x.Attempts < 5)
                 .OrderBy(x => x.CreatedAt).FirstOrDefaultAsync(ct);
-            if (mail is null) return;
+            if (mail is null)
+            {
+                return;
+            }
             // Each id is resolved against its own table. Treating an invitation id as a challenge
             // id made every lookup miss, and the miss was read as "superseded" and discarded.
             var challenge = mail.ChallengeId is { } challengeId ? await repository.FindAsync(challengeId, ct) : null;
@@ -61,10 +71,15 @@ internal sealed partial class IdentityMailWorker(IServiceScopeFactory scopes, IL
         var content = queue.Decrypt(mail);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        await scope.ServiceProvider.GetRequiredService<IEmailService>().SendIdentityAsync(mail.Destination, content.Subject, content.Body, timeout.Token);
+        await scope.ServiceProvider.GetRequiredService<IEmailService>().SendIdentityAsync(
+            mail.Destination,
+            content.Subject,
+            content.Body,
+            timeout.Token);
         mail.Complete(DateTimeOffset.UtcNow);
         await db.SaveChangesAsync(ct);
     }
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Identity email delivery failed; durable bounded retry remains scheduled. Inspect queue attempt counts.")]
+    [LoggerMessage(Level = LogLevel
+        .Warning, Message = "Identity email delivery failed; durable bounded retry remains scheduled. Inspect queue attempt counts.")]
     private static partial void LogDeliveryFailure(ILogger logger);
 }

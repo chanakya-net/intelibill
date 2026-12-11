@@ -18,8 +18,10 @@ public sealed record GrantShopCoverage(Guid ShopId, bool Affiliated, bool GrantO
 /// </summary>
 public static class ComplimentaryGrantShopPolicy
 {
+#pragma warning disable CA1062 // An explicit null guard on shops would change exception behavior.
     public static Error? Check(IReadOnlyList<GrantShopCoverage> shops, int named) =>
         shops.Count != named || shops.Any(shop => !shop.Affiliated) ? Errors.Grant.ShopNotAffiliated
         : shops.Any(shop => shop.GrantOverlaps || shop.CourtesyBridgeInFlight) ? Errors.Grant.Overlap
         : null;
+#pragma warning restore CA1062
 }

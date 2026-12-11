@@ -70,10 +70,16 @@ public sealed partial class InvoiceAttachmentTests
 
     private sealed class DocumentSql(NpgsqlConnection connection, NpgsqlTransaction transaction) : IAsyncDisposable
     {
-        internal static async Task<DocumentSql> OpenAsync(SimulatorPurchaseFixture fixture, CheckoutQuoteV1 quote, Actor? actor, Guid account)
+        internal static async Task<DocumentSql> OpenAsync(
+            SimulatorPurchaseFixture fixture,
+            CheckoutQuoteV1 quote,
+            Actor? actor,
+            Guid account)
         {
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
             var connection = new NpgsqlConnection(fixture.Hosts.Database.Login(fixture.Hosts.Fixture.Owner.Database!,
                 "licensing_runtime").ConnectionString);
+#pragma warning restore CA2000
             await connection.OpenAsync();
             var transaction = await connection.BeginTransactionAsync();
             await using var scope = new NpgsqlCommand("""
@@ -82,7 +88,10 @@ public sealed partial class InvoiceAttachmentTests
                 """, connection, transaction);
             foreach (var value in new[] { account.ToString("D"), quote.OrderId.ToString("D"),
                 actor?.Admin.ToString("D") ?? "", actor?.Session.ToString("D") ?? "" })
+            {
                 scope.Parameters.AddWithValue(value);
+            }
+
             await scope.ExecuteNonQueryAsync();
             return new(connection, transaction);
         }
@@ -108,7 +117,10 @@ public sealed partial class InvoiceAttachmentTests
             foreach (var value in new object[] { quote.AccountId, quote.OrderId, fault == "version" ? 2 : 1,
                 bytes.Length + (fault == "length" ? 1 : 0), fault == "hash" ? new string('b', 64) : Hash(bytes),
                 bytes, IssueDate, actor.Admin, actor.Session, actor.Mfa, Instant })
+            {
                 insert.Parameters.AddWithValue(value);
+            }
+
             Assert.Equal(1, await insert.ExecuteNonQueryAsync());
         }
 

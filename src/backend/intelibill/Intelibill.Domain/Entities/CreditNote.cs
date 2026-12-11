@@ -24,6 +24,7 @@ public sealed class CreditNote : BaseEntity
 
     private CreditNote() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<CreditNote> Issue(
         Guid shopId,
         Guid saleReturnId,
@@ -32,6 +33,7 @@ public sealed class CreditNote : BaseEntity
         string? code,
         DateTimeOffset? expiresAt,
         Guid? linkedCustomerId = null)
+#pragma warning restore IB1004
     {
         if (amount <= 0)
         {
@@ -95,7 +97,9 @@ public sealed class CreditNote : BaseEntity
 
         if (amount > AvailableBalance)
         {
-            return Error.Conflict("CreditNote.InsufficientBalance", $"Redemption amount {amount} exceeds available balance {AvailableBalance}.");
+            return Error.Conflict(
+                "CreditNote.InsufficientBalance",
+                $"Redemption amount {amount} exceeds available balance {AvailableBalance}.");
         }
 
         var result = CreditNoteRedemption.Create(Id, shopId, saleId, amount);

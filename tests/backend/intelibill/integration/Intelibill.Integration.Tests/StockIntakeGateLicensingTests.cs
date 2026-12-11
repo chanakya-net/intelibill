@@ -42,8 +42,13 @@ public sealed partial class StockIntakeGateLicensingTests
         var (shop, binding, end) = await OpenIntakeAsync(client);
         var supplierId = (await PostAsync(client, "/api/suppliers", new
         {
-            name = "Stock supplier", address = "42 MG Road", city = "Bengaluru", stateCode = "29",
-            pin = "560001", isActive = true, isPreferred = false,
+            name = "Stock supplier",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            stateCode = "29",
+            pin = "560001",
+            isActive = true,
+            isPreferred = false,
         })).GetProperty("supplierId").GetGuid();
         var rows = new[] { Row("A", _clock.Now.AddDays(-1), supplierId), Row("B", _clock.Now.AddDays(-1), supplierId) };
         var request = new { operationKey = "two-rows", items = rows };
@@ -72,11 +77,13 @@ public sealed partial class StockIntakeGateLicensingTests
     private Task<TillPostgresBarrier> PauseSecondRowAsync(Guid shop, string stage)
     {
         const string rowReceipt = "NEW.operation_type = 4 AND NEW.operation_key = '8:two-rows:B'";
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         return stage switch
         {
             "reserve-keyed" => TillPostgresBarrier.CreateAsync(Migrator, "operation_receipts", shop, rowReceipt, "BEFORE INSERT"),
             _ => TillPostgresBarrier.CreateAsync(Migrator, "operation_receipts", shop, rowReceipt, "AFTER UPDATE"),
         };
+#pragma warning restore CA2000
     }
 
     private async Task AssertRecoveryAsync(HttpClient client, Binding binding, IntakeRow[] rows, JsonElement original)
@@ -121,7 +128,9 @@ public sealed partial class StockIntakeGateLicensingTests
     private static async Task<JsonElement> AssertPartialAsync(HttpResponseMessage response, string code)
     {
         var body = await response.Content.ReadAsStringAsync(Ct);
-        Assert.True(response.StatusCode == HttpStatusCode.MultiStatus, $"Expected 207 with {code}, received {(int)response.StatusCode}: {body}");
+        Assert.True(
+            response.StatusCode == HttpStatusCode.MultiStatus,
+            $"Expected 207 with {code}, received {(int)response.StatusCode}: {body}");
         var result = JsonSerializer.Deserialize<JsonElement>(body);
         Assert.Equal(1, result.GetProperty("successCount").GetInt32());
         Assert.Equal(1, result.GetProperty("failedCount").GetInt32());

@@ -25,7 +25,8 @@ public sealed class ExpiryPolicyTests(PostgreSqlTestFixture fixture) : IAsyncLif
         Assert.Equal("Ignore", policy.GetProperty("effectivePolicy").GetProperty("mode").GetString());
         using var updated = await client.PutAsJsonAsync("/api/expiry-policies", new
         {
-            expectedCatalogVersion = 1, policy = new { mode = "Block", expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false },
+            expectedCatalogVersion = 1,
+            policy = new { mode = "Block", expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false },
             reason = "Owner tested dates",
         });
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
@@ -38,12 +39,24 @@ public sealed class ExpiryPolicyTests(PostgreSqlTestFixture fixture) : IAsyncLif
     public async Task Readiness_IsBoundedAndReportsPhysicalMissingAndExpiredLots()
     {
         using var client = await CreateShopAsync();
-        foreach (var (number, expiry) in new[] { ("missing", (DateOnly?)null), ("expired", (DateOnly?)new DateOnly(2020, 1, 1)), ("future", (DateOnly?)new DateOnly(2030, 1, 1)) })
+        foreach (var (number, expiry) in new[] { ("missing", (DateOnly?)null), ("expired", (DateOnly?)new DateOnly(
+            2020,
+            1,
+            1)), ("future", (DateOnly?)new DateOnly(2030, 1, 1)) })
         {
             using var inbound = await client.PostAsJsonAsync("/api/inventory/inbound", new
             {
-                itemName = $"Readiness {number} {Guid.NewGuid():N}", barcode = Guid.NewGuid().ToString(), uom = "pcs", batchNumber = number,
-                quantity = 10m, totalPurchaseCost = 100m, mrp = 20m, salesPrice = 15m, taxRatePercent = 0m, taxIncluded = false, purchaseTaxIncluded = false,
+                itemName = $"Readiness {number} {Guid.NewGuid():N}",
+                barcode = Guid.NewGuid().ToString(),
+                uom = "pcs",
+                batchNumber = number,
+                quantity = 10m,
+                totalPurchaseCost = 100m,
+                mrp = 20m,
+                salesPrice = 15m,
+                taxRatePercent = 0m,
+                taxIncluded = false,
+                purchaseTaxIncluded = false,
                 expiryDate = expiry,
             });
             Assert.True(inbound.IsSuccessStatusCode, await inbound.Content.ReadAsStringAsync());
@@ -70,7 +83,9 @@ public sealed class ExpiryPolicyTests(PostgreSqlTestFixture fixture) : IAsyncLif
         using var client = await CreateShopAsync();
         using var response = await client.PutAsJsonAsync("/api/expiry-policies", new
         {
-            expectedCatalogVersion = expected, policy = new { mode, expiryRequired = false, sellThroughExpiryDate = true, warningDays, overrideAllowed = false }, reason,
+            expectedCatalogVersion = expected,
+            policy = new { mode, expiryRequired = false, sellThroughExpiryDate = true, warningDays, overrideAllowed = false },
+            reason,
         });
         Assert.True(response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict);
         var state = await client.GetFromJsonAsync<JsonElement>("/api/expiry-policies");
@@ -80,11 +95,20 @@ public sealed class ExpiryPolicyTests(PostgreSqlTestFixture fixture) : IAsyncLif
     private async Task<HttpClient> CreateShopAsync()
     {
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
-        using var enrollment = await client.EnrollAsync(new { email = $"expiry-api-{Guid.NewGuid():N}@example.test", password = "Pass123!Aa", firstName = "Expiry", lastName = "Owner" });
+        using var enrollment = await client.EnrollAsync(
+            new
+            {
+                email = $"expiry-api-{Guid.NewGuid():N}@example.test",
+                password = "Pass123!Aa",
+                firstName = "Expiry",
+                lastName = "Owner"
+            });
         Assert.True(enrollment.IsSuccessStatusCode, await enrollment.Content.ReadAsStringAsync());
         var signed = await enrollment.Content.ReadFromJsonAsync<JsonElement>();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", signed.GetProperty("accessToken").GetString());
-        using var created = await client.PostAsJsonAsync("/api/shops", new { name = "Expiry API", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001" });
+        using var created = await client.PostAsJsonAsync(
+            "/api/shops",
+            new { name = "Expiry API", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001" });
         Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync());
         var shop = await created.Content.ReadFromJsonAsync<JsonElement>();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", shop.GetProperty("accessToken").GetString());

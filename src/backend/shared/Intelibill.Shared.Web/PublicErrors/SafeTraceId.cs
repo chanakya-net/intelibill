@@ -20,11 +20,15 @@ public static partial class SafeTraceId
         ArgumentNullException.ThrowIfNull(context);
 
         if (Activity.Current is { IdFormat: ActivityIdFormat.W3C } activity)
+        {
             return activity.TraceId.ToHexString();
+        }
 
         var identifier = context.TraceIdentifier;
         if (!string.IsNullOrEmpty(identifier) && WellFormed().IsMatch(identifier))
+        {
             return identifier;
+        }
 
         var generated = ActivityTraceId.CreateRandom().ToHexString();
         context.TraceIdentifier = generated;

@@ -17,6 +17,9 @@ internal sealed partial class PaymentStore
             WHERE coalesce((SELECT kind FROM public.payment_routing_events WHERE attempt_id = {attempt.AttemptId}
                 ORDER BY sequence DESC LIMIT 1), 'Restored') <> {kind}
             """, ct);
-        if (changed > 0) await BillingChangeVersions.OrderAsync(db, attempt.AccountId, attempt.OrderId, ct);
+        if (changed > 0)
+        {
+            await BillingChangeVersions.OrderAsync(db, attempt.AccountId, attempt.OrderId, ct);
+        }
     }
 }

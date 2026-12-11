@@ -35,21 +35,42 @@ public sealed partial class BillingContactProofContractTests(LicensingPostgreSql
         var api = fixture.LicensingApi;
         var confirmation = new
         {
-            accountId = account, contactId = contact.ContactId, operationKey = Guid.NewGuid(), verifiedEmail = address,
-            proofToken = proof, optedIn = false, locale = "ta-IN",
+            accountId = account,
+            contactId = contact.ContactId,
+            operationKey = Guid.NewGuid(),
+            verifiedEmail = address,
+            proofToken = proof,
+            optedIn = false,
+            locale = "ta-IN",
         };
 
         await MatchAsync(goldens, "page", await api.GetAsync(Path + "?lang=ta-IN"));
         await MatchAsync(goldens, "page without a language", await api.GetAsync(Path));
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         await MatchAsync(goldens, "other origin", await ConfirmAsync(api, JsonContent.Create(confirmation), "https://wrong.example.test"));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         await MatchAsync(goldens, "not json", await ConfirmAsync(api, new StringContent("{}", Encoding.UTF8, "text/plain")));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         await MatchAsync(goldens, "too long", await ConfirmAsync(api, Json(new string(' ', 2049))));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         await MatchAsync(goldens, "malformed", await ConfirmAsync(api, Json("{\"accountId\":")));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         await MatchAsync(goldens, "without a proof", await ConfirmAsync(api, JsonContent.Create(confirmation with { proofToken = "" })));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         await MatchAsync(goldens, "wrong email", await ConfirmAsync(api,
             JsonContent.Create(confirmation with { verifiedEmail = BillingAccountsFixture.UniqueEmail() })));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         await MatchAsync(goldens, "confirmed", await ConfirmAsync(api, JsonContent.Create(confirmation)));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         await MatchAsync(goldens, "confirmation replay", await ConfirmAsync(api, JsonContent.Create(confirmation)));
+#pragma warning restore CA2000
     }
 
     private static async Task<HttpResponseMessage> ConfirmAsync(HttpClient api, HttpContent content, string origin = Origin)
@@ -65,7 +86,9 @@ public sealed partial class BillingContactProofContractTests(LicensingPostgreSql
     private static async Task MatchAsync(ScenarioGoldens goldens, string caseName, HttpResponseMessage response)
     {
         using (response)
+        {
             await goldens.MatchAsync(caseName, (JsonObject)ScrubNonce(await WireResponseSnapshot.CaptureAsync(response))!);
+        }
     }
 
     private static JsonNode? ScrubNonce(JsonNode? node)
@@ -74,7 +97,10 @@ public sealed partial class BillingContactProofContractTests(LicensingPostgreSql
         {
             case JsonObject obj:
                 foreach (var (name, value) in obj.ToArray())
+                {
                     obj[name] = ScrubNonce(value?.DeepClone());
+                }
+
                 return obj;
             case JsonValue value when value.TryGetValue<string>(out var text):
                 return JsonValue.Create(Nonce().Replace(text, "{nonce}"));

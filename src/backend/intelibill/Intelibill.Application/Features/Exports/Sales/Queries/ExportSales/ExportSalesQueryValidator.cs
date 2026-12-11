@@ -31,10 +31,14 @@ public sealed class ExportSalesQueryValidator : AbstractValidator<ExportSalesQue
             .Custom((query, context) =>
             {
                 if (query.StartDate is not { } start || query.EndDate is not { } end)
+                {
                     return;
+                }
 
                 if (SalesExportRange.Validate(start, end) is not { } failure)
+                {
                     return;
+                }
 
                 context.AddFailure(new ValidationFailure(nameof(query.StartDate), failure.Description)
                 {

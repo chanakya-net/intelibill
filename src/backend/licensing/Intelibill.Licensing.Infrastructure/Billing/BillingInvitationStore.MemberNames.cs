@@ -26,9 +26,15 @@ internal sealed partial class BillingInvitationStore
                 (string?)null))
             .SingleOrDefaultAsync(ct);
         if (row is null)
+        {
             return null;
+        }
+
         if (await SaveDisplayNameAsync(accountId, row.MemberId, displayName, ct) == 1)
+        {
             await BillingChangeVersions.AccountAsync(db, accountId, ct);
+        }
+
         return (row with
         {
             DisplayName = displayName

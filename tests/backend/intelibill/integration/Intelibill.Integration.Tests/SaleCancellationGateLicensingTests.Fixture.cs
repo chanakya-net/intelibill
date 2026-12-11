@@ -49,7 +49,11 @@ public sealed partial class SaleCancellationGateLicensingTests(PostgreSqlTestFix
         await RegisterAsync(client);
         using var created = await client.PostAsJsonAsync("/api/shops", new
         {
-            name = "SaleCancellationGate merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name = "SaleCancellationGate merchant",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         }, Ct);
         var token = (await ReadSuccessAsync(created)).GetProperty("accessToken").GetString()!;
@@ -59,8 +63,13 @@ public sealed partial class SaleCancellationGateLicensingTests(PostgreSqlTestFix
 
     private static async Task RegisterAsync(HttpClient client, string? email = null)
     {
-        using var enroll = await client.EnrollAsync(new { email = email ?? $"sale-cancellation-gate-{Guid.NewGuid():N}@fixture.test",
-            password = "Pass123!Aa", firstName = "Test", lastName = "Owner" });
+        using var enroll = await client.EnrollAsync(new
+        {
+            email = email ?? $"sale-cancellation-gate-{Guid.NewGuid():N}@fixture.test",
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "Owner"
+        });
         client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString());
     }
 
@@ -87,6 +96,7 @@ public sealed partial class SaleCancellationGateLicensingTests(PostgreSqlTestFix
         var binding = new Binding(shop, account ?? Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -95,6 +105,8 @@ public sealed partial class SaleCancellationGateLicensingTests(PostgreSqlTestFix
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {binding.Term}, {"SaleCancellationGate merchant"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
+        }
+
         return binding;
     }
 
@@ -107,9 +119,11 @@ public sealed partial class SaleCancellationGateLicensingTests(PostgreSqlTestFix
             """, Ct));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task ApplyAsync(Binding binding, DateTimeOffset end, long revision = 1,
         string restriction = "Unrestricted",
         ApplicationDbContext? connection = null, DateTimeOffset? effective = null, long? released = null)
+#pragma warning restore IB1004
     {
         await using var owned = connection is null ? Open(RestrictedRuntimeRole.ConnectionStringFor(Migrator)) : null;
         var db = connection ?? owned!;
@@ -152,10 +166,14 @@ public sealed partial class SaleCancellationGateLicensingTests(PostgreSqlTestFix
     private static SaleCancellationOptions Rollout(ApiWebApplicationFactory host) =>
         host.Services.GetRequiredService<IOptionsMonitor<SaleCancellationOptions>>().CurrentValue;
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task<Receipt> SeedReceiptAsync(ApiWebApplicationFactory host, HttpClient client,
         PaymentMethod method = PaymentMethod.Cash, InvoiceDocumentType documentType = InvoiceDocumentType.Receipt,
         DateTimeOffset? soldAt = null, bool service = false, bool offline = false, decimal tax = 0m,
         decimal paid = 80m)
+#pragma warning restore CA1506
+#pragma warning restore IB1004
     {
         var shop = await CreateShopAsync(client);
         var actor = Guid.Parse(new JwtSecurityToken(client.DefaultRequestHeaders.Authorization!.Parameter).Subject);
@@ -169,33 +187,112 @@ public sealed partial class SaleCancellationGateLicensingTests(PostgreSqlTestFix
         var total = 200m + 2 * tax;
         var soldService = service ? Service.Create(shop, "SUGAR", "Frozen sugar", null, 100m, null,
             tax, false, true, actor) : null;
-        if (soldService is not null) db.Add(soldService);
+        if (soldService is not null)
+        {
+            db.Add(soldService);
+        }
+
         var line = new SaleLineInput(shop, service ? SaleLineType.Service : SaleLineType.Goods,
             service ? null : item.Id, service ? null : batch.Id, soldService?.Id, "Frozen sugar", "SUGAR",
             1m, service ? 0m : cost, 100m, service ? 0m : 100m, tax, false, false);
-        var sale = Sale.Record(shop, actor, Guid.NewGuid().ToString("N"), "HASH", "A/2627/000001", [line, line], customer.Id, "Buyer", null, method, paid, total - paid, now, BusinessDay.InDefaultZone(now)).Value;
-        sale.AttachInvoiceDocument(
-            new(2, documentType, now, sale.BusinessDate, 2026, "A", sale.InvoiceNumber,
-            new("Frozen seller", "Shop", "Address", "29", "Karnataka", null, TaxRegime.Unregistered), new("Frozen buyer", null, null, null, null, null), "29", "Karnataka", false, false,
-            sale.Items.Select((x, i) => new InvoiceDocumentLine(i + 1, "Frozen sugar", null, "KGS", x.Quantity, 100m, 0m, 100m, tax, tax == 0m, [], x.TotalAmount)).ToArray(),
-            new(0m, 200m, [], 2 * tax, 0m, total), [InvoiceDeclaration.NotRegisteredUnderGst], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
-            GstReturnMonth.Of(sale.BusinessDate));
+        var sale = Sale.Record(
+            shop,
+            actor,
+            Guid.NewGuid().ToString("N"),
+            "HASH",
+            "A/2627/000001",
+            [line, line],
+            customer.Id,
+            "Buyer",
+            null,
+            method,
+            paid,
+            total - paid,
+            now,
+            BusinessDay.InDefaultZone(now)).Value;
+        AttachReceiptDocument(documentType, tax, now, total, sale);
         db.AddRange(customer, item, batch, stock, sale);
-        if (offline) db.Entry(sale).Property(x => x.Source).CurrentValue = SaleSource.Offline;
-        if (paid < total) db.Add(CustomerLedgerEntry.Create(shop, customer.Id, sale.Id, CustomerLedgerEntryType.SaleDue, total - paid, sale.BusinessDate, null, actor).Value);
+        if (offline)
+        {
+            db.Entry(sale).Property(x => x.Source).CurrentValue = SaleSource.Offline;
+        }
+
+        if (paid < total)
+        {
+            db.Add(
+                CustomerLedgerEntry.Create(
+                    shop,
+                    customer.Id,
+                    sale.Id,
+                    CustomerLedgerEntryType.SaleDue,
+                    total - paid,
+                    sale.BusinessDate,
+                    null,
+                    actor).Value);
+        }
+
         await db.SaveChangesAsync();
         var rollout = Rollout(host);
         rollout.Enabled = true;
         rollout.AllowedShopIds = [.. rollout.AllowedShopIds, shop];
         return new(shop, actor, sale, batch.Id);
     }
+
+    private static void AttachReceiptDocument(
+        InvoiceDocumentType documentType,
+        decimal tax,
+        DateTimeOffset now,
+        decimal total,
+        Sale sale)
+    {
+        sale.AttachInvoiceDocument(
+            new(2, documentType, now, sale.BusinessDate, 2026, "A", sale.InvoiceNumber,
+            new(
+                "Frozen seller",
+                "Shop",
+                "Address",
+                "29",
+                "Karnataka",
+                null,
+                TaxRegime.Unregistered), new("Frozen buyer", null, null, null, null, null), "29", "Karnataka", false, false,
+            sale.Items.Select(
+                (
+                    x,
+                    i) => new InvoiceDocumentLine(
+                        i + 1,
+                        "Frozen sugar",
+                        null,
+                        "KGS",
+                        x.Quantity,
+                        100m,
+                        0m,
+                        100m,
+                        tax,
+                        tax == 0m,
+                        [],
+                        x.TotalAmount)).ToArray(),
+            new(
+                0m,
+                200m,
+                [],
+                2 * tax,
+                0m,
+                total), [InvoiceDeclaration.NotRegisteredUnderGst], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
+            GstReturnMonth.Of(sale.BusinessDate));
+    }
     private sealed record Receipt(Guid Shop, Guid Actor, Sale Sale, Guid Batch)
     {
         public string Path => $"/api/sales/{Sale.Id}";
         public object Command(string key = "cancel-892", bool goods = true, bool cash = true, uint? version = null,
             string reason = "Recovered all goods") =>
-            new { operationKey = key, expectedVersion = version ?? Sale.Version, reason,
-                goodsRecoveredConfirmed = goods, cashRefundConfirmed = cash };
+            new
+            {
+                operationKey = key,
+                expectedVersion = version ?? Sale.Version,
+                reason,
+                goodsRecoveredConfirmed = goods,
+                cashRefundConfirmed = cash
+            };
     }
 
     private sealed record Binding(Guid Shop, Guid Account, Guid Request, Guid Term);

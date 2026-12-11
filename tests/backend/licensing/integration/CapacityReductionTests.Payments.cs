@@ -26,14 +26,30 @@ public sealed partial class CapacityReductionTests
 
         // Scheduling fences ordinary renewals (both standard renewal and cheaper seat allowance at same slot count).
         using var ordinaryRenewal = await package.Payer.Client.PostAsJsonAsync($"/api/billing/accounts/{package.Account:D}/orders",
-            new { operationKey = Guid.NewGuid(), planVersionId = package.Plan, period = "Month", shopIds = Array.Empty<Guid>(),
-                extraShops = 0, expectedRevision = 1, termId = term });
+            new
+            {
+                operationKey = Guid.NewGuid(),
+                planVersionId = package.Plan,
+                period = "Month",
+                shopIds = Array.Empty<Guid>(),
+                extraShops = 0,
+                expectedRevision = 1,
+                termId = term
+            });
         Assert.Equal(HttpStatusCode.Conflict, ordinaryRenewal.StatusCode);
         Assert.Equal(CheckoutOrdersV1.SourceChanged, await CatalogueAdminFixture.CodeAsync(ordinaryRenewal));
 
         using var sameSlotLowerSeat = await package.Payer.Client.PostAsJsonAsync($"/api/billing/accounts/{package.Account:D}/orders",
-            new { operationKey = Guid.NewGuid(), planVersionId = cheaperSameSlots, period = "Month", shopIds = Array.Empty<Guid>(),
-                extraShops = 0, expectedRevision = 1, termId = term });
+            new
+            {
+                operationKey = Guid.NewGuid(),
+                planVersionId = cheaperSameSlots,
+                period = "Month",
+                shopIds = Array.Empty<Guid>(),
+                extraShops = 0,
+                expectedRevision = 1,
+                termId = term
+            });
         Assert.Equal(HttpStatusCode.Conflict, sameSlotLowerSeat.StatusCode);
 
         // Manager and foreign owner are denied on order creation before lookup/replay.
@@ -59,9 +75,20 @@ public sealed partial class CapacityReductionTests
 
         // Manager cannot start payment on a reduction order.
         var accepted = await AcceptAsync(package, order);
-        using var managerStart = await manager.Client.PostAsJsonAsync(SimulatorPurchaseFixture.AttemptsPath(accepted), SimulatorPurchaseFixture.Start(accepted));
+        using var managerStart = await manager.Client.PostAsJsonAsync(
+            SimulatorPurchaseFixture.AttemptsPath(accepted),
+            SimulatorPurchaseFixture.Start(accepted));
         Assert.Equal(HttpStatusCode.Forbidden, managerStart.StatusCode);
 
+        await VerifyPendingPaymentAsync(fixture, package, term, accepted);
+    }
+
+    private static async Task VerifyPendingPaymentAsync(
+        SubscriptionRenewalFixture fixture,
+        Package package,
+        Guid term,
+        CheckoutQuoteV1 accepted)
+    {
         // Browser-only unverified return creates no funding or successor.
         var attempt = await StartPaymentAsync(package, accepted);
         var unverified = await SimulatorPurchaseFixture.VerifyAsync(package.Payer.Client, accepted, attempt);
@@ -89,8 +116,10 @@ public sealed partial class CapacityReductionTests
         Assert.Equal(5, liveTerm.GetProperty("memberAllowance").GetInt32());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task EarlyManualReceiptFundsReductionAndStalePaidOrderGoesToFinanceReview()
+#pragma warning restore CA1506
     {
         await using var fixture = await StartAsync(database, January31, ManualPaymentTests.Settings);
         var package = await fixture.PackageAsync(2, ShopNames);
@@ -137,7 +166,9 @@ public sealed partial class CapacityReductionTests
         Assert.Equal("NeedsReview", reviewed.State);
         Assert.Equal("SourceChanged", reviewed.Reason);
         Assert.Equal(1L, await fixture.CountAsync("subscription_coverage_terms"));
-        using var financeAtBoundary = await fixture.Checkout.Trial.Catalogue.SignInOperatorAsync(billingSeed, ManualPaymentTests.BillingEmail);
+        using var financeAtBoundary = await fixture.Checkout.Trial.Catalogue.SignInOperatorAsync(
+            billingSeed,
+            ManualPaymentTests.BillingEmail);
         using var reviews = await financeAtBoundary.SendAsync(HttpMethod.Get, $"/api/admin/accounts/{package.Account:D}/payment-reviews");
         reviews.EnsureSuccessStatusCode();
         var reviewCase = Assert.Single((await reviews.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());

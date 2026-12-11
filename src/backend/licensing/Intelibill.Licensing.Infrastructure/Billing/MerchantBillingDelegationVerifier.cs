@@ -14,7 +14,8 @@ public interface IMerchantBillingDelegationVerifier
 }
 
 internal sealed partial class MerchantBillingDelegationVerifier(
-    IOptionsMonitor<MerchantBillingVerificationOptions> options, TimeProvider clock) : IMerchantBillingDelegationVerifier, IShopAffiliationDeliveryVerifier, ITrialDeliveryVerifier
+    IOptionsMonitor<MerchantBillingVerificationOptions> options,
+    TimeProvider clock) : IMerchantBillingDelegationVerifier, IShopAffiliationDeliveryVerifier, ITrialDeliveryVerifier
 {
     private static readonly string[] HeaderNames = ["alg", "typ", "kid"];
     private static readonly string[] PayloadNames =
@@ -30,7 +31,9 @@ internal sealed partial class MerchantBillingDelegationVerifier(
         if (token.Length > MerchantBillingDelegationV1.MaximumTokenLength ||
             token.Split('.') is not [var headerPart, var payloadPart, var signaturePart] ||
             !IsBase64Url(headerPart) || !IsBase64Url(payloadPart) || !IsBase64Url(signaturePart))
+        {
             return null;
+        }
 
         try
         {
@@ -38,7 +41,9 @@ internal sealed partial class MerchantBillingDelegationVerifier(
             var keyId = ReadKeyId(header.RootElement);
             if (keyId is null || !options.CurrentValue.PublicKeys.TryGetValue(keyId, out var pem) ||
                 !VerifySignature(pem, headerPart + "." + payloadPart, Base64UrlEncoder.DecodeBytes(signaturePart)))
+            {
                 return null;
+            }
 
             using var payload = JsonDocument.Parse(Base64UrlEncoder.DecodeBytes(payloadPart));
             return ReadPayload(payload.RootElement, keyId, clock.GetUtcNow().ToUnixTimeSeconds());
@@ -59,7 +64,9 @@ internal sealed partial class MerchantBillingDelegationVerifier(
     {
         if (!PemEncoding.TryFind(pem, out var fields) ||
             !pem.AsSpan()[fields.Label].SequenceEqual("PUBLIC KEY"))
+        {
             return false;
+        }
 
         var der = Convert.FromBase64String(pem[fields.Base64Data]);
         using var rsa = RSA.Create();
@@ -71,21 +78,21 @@ internal sealed partial class MerchantBillingDelegationVerifier(
     private static VerifiedBillingDelegation? ReadPayload(JsonElement data, string keyId, long now)
     {
         if (data.ValueKind != JsonValueKind.Object)
+        {
             return null;
+        }
 
         var accountScoped = data.TryGetProperty("account_id", out _);
         Guid account = Guid.Empty;
-        if (!HasExactFields(data, accountScoped ? PayloadNames : ActorPayloadNames) ||
-            ReadString(data, "iss") != MerchantBillingDelegationV1.Issuer ||
-            ReadString(data, "aud") != MerchantBillingDelegationV1.Audience ||
-            !ReadInteger(data, "v", out var version) || version != MerchantBillingDelegationV1.Version ||
-            data.GetProperty("verified_identity").ValueKind != JsonValueKind.True ||
+        if (HasInvalidHeader(data, accountScoped) ||
             !ReadGuid(data, "sub", out var actor) || (accountScoped && !ReadGuid(data, "account_id", out account)) ||
             !ReadGuid(data, "request_id", out var request) || !ReadGuid(data, "jti", out var replay) || request == replay ||
             !ReadInteger(data, "iat", out var issued) || !ReadInteger(data, "nbf", out var start) ||
             !ReadInteger(data, "exp", out var expiry) || issued < 0 || start != issued ||
             issued > now || expiry <= now || expiry - issued > MerchantBillingDelegationV1.LifetimeSeconds)
+        {
             return null;
+        }
 
         var action = ReadString(data, "action");
         var method = ReadString(data, "method");
@@ -94,16 +101,27 @@ internal sealed partial class MerchantBillingDelegationVerifier(
         // The scope must match the action: an account read names its account, creation and listing never do.
         if (action is null || method is null || path is null || digest is null ||
             accountScoped == MerchantBillingDelegationV1.IsActorScoped(action))
+        {
             return null;
+        }
 
         return new VerifiedBillingDelegation(actor, accountScoped ? account : null, action, request, replay, keyId,
             DateTimeOffset.FromUnixTimeSeconds(issued), DateTimeOffset.FromUnixTimeSeconds(expiry), method, path, digest);
     }
 
+    private static bool HasInvalidHeader(JsonElement data, bool accountScoped) =>
+        !HasExactFields(data, accountScoped ? PayloadNames : ActorPayloadNames) ||
+        ReadString(data, "iss") != MerchantBillingDelegationV1.Issuer ||
+        ReadString(data, "aud") != MerchantBillingDelegationV1.Audience ||
+        !ReadInteger(data, "v", out var version) || version != MerchantBillingDelegationV1.Version ||
+        data.GetProperty("verified_identity").ValueKind != JsonValueKind.True;
+
     private static bool HasExactFields(JsonElement element, string[] names)
     {
         if (element.ValueKind != JsonValueKind.Object)
+        {
             return false;
+        }
 
         var remaining = new HashSet<string>(names, StringComparer.Ordinal);
         return element.EnumerateObject().All(property => remaining.Remove(property.Name)) && remaining.Count == 0;

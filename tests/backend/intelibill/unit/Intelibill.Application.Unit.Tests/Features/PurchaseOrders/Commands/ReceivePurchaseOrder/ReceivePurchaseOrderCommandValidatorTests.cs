@@ -4,7 +4,19 @@ namespace Intelibill.Application.Unit.Tests.Features.PurchaseOrders.Commands.Rec
 
 public class ReceivePurchaseOrderCommandValidatorTests
 {
-    private static ReceivePurchaseOrderLineInput Lot() => new(Guid.NewGuid(), "PRODUCT", "LOT-A", 1, 10, 20, 15, 5, false, true, null, null);
+    private static ReceivePurchaseOrderLineInput Lot() => new(
+        Guid.NewGuid(),
+        "PRODUCT",
+        "LOT-A",
+        1,
+        10,
+        20,
+        15,
+        5,
+        false,
+        true,
+        null,
+        null);
     [Fact]
     public void SamePurchaseOrderLine_WithDistinctLotsAndRepeatedBarcode_IsValid()
     {
@@ -17,14 +29,17 @@ public class ReceivePurchaseOrderCommandValidatorTests
     public void ExplicitEmptyClientIdentity_IsRejected()
     {
         var lot = Lot() with { ClientLineId = Guid.Empty };
-        Assert.False(new ReceivePurchaseOrderCommandValidator().Validate(new ReceivePurchaseOrderCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, null, null, [lot])).IsValid);
+        Assert.False(
+            new ReceivePurchaseOrderCommandValidator().Validate(
+                new ReceivePurchaseOrderCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, null, null, [lot])).IsValid);
     }
     [Fact]
     public void DuplicateExplicitClientIdentity_IsRejected()
     {
         var id = Guid.NewGuid();
         var lot = Lot() with { ClientLineId = id };
-        var result = new ReceivePurchaseOrderCommandValidator().Validate(new ReceivePurchaseOrderCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, null, null,
+        var result = new ReceivePurchaseOrderCommandValidator().Validate(
+            new ReceivePurchaseOrderCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, null, null,
             [lot, lot with { PurchaseOrderLineId = Guid.NewGuid(), BatchNumber = "LOT-B" }]));
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.PropertyName == "Lines[0].ClientLineId");
@@ -59,6 +74,8 @@ public class ReceivePurchaseOrderCommandValidatorTests
             "batch" => lot with { BatchNumber = " " },
             _ => lot with { BatchNumber = new string('x', 81) },
         };
-        Assert.False(new ReceivePurchaseOrderCommandValidator().Validate(new ReceivePurchaseOrderCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, null, null, [lot])).IsValid);
+        Assert.False(
+            new ReceivePurchaseOrderCommandValidator().Validate(
+                new ReceivePurchaseOrderCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, null, null, [lot])).IsValid);
     }
 }

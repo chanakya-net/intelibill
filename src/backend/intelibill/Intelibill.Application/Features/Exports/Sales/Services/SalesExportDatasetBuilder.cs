@@ -7,6 +7,8 @@ namespace Intelibill.Application.Features.Exports.Sales.Services;
 
 public sealed class SalesExportDatasetBuilder : ISalesExportDatasetBuilder
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
+#pragma warning disable CA1062 // An explicit null guard on generatedBy and shop and snapshot would change exception behavior.
     public async Task<SalesExportDatasetDto> BuildAsync(
         IExportReadSnapshot snapshot, Shop shop, User generatedBy, DateOnly startDate, DateOnly endDate,
         string level, CancellationToken cancellationToken)
@@ -20,22 +22,37 @@ public sealed class SalesExportDatasetBuilder : ISalesExportDatasetBuilder
         do
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var page = await snapshot.ReadPageAsync(shop.Id, new(startDate, endDate), level, cursor, ExportReadLimits.PageSize, cancellationToken);
+            var page = await snapshot.ReadPageAsync(
+                shop.Id,
+                new(startDate, endDate),
+                level,
+                cursor,
+                ExportReadLimits.PageSize,
+                cancellationToken);
             summaries.AddRange(page.SummaryRows);
             lines.AddRange(page.LineItemRows);
             taxes.AddRange(page.TaxBreakup);
             returns.AddRange(page.ReturnAdjustments);
             cancellations.AddRange(page.CancellationAdjustments);
-            if (page.IsComplete) break;
+            if (page.IsComplete)
+            {
+                break;
+            }
+
             cursor = page.NextCursor ?? throw new InvalidOperationException("An incomplete export page requires a cursor.");
         } while (true);
 
-        returns = returns.OrderBy(a => a.PostedAt).ThenBy(a => a.ReturnNumber, StringComparer.Ordinal).ThenBy(a => a.Kind).ThenBy(a => a.SaleReturnId).ToList();
+        returns = returns.OrderBy(
+            a => a.PostedAt).ThenBy(a => a.ReturnNumber, StringComparer.Ordinal).ThenBy(a => a.Kind).ThenBy(a => a.SaleReturnId).ToList();
         var byInvoice = returns.GroupBy(a => a.InvoiceNumber).ToDictionary(g => g.Key, g => g.ToList());
         for (var index = 0; index < summaries.Count; index++)
         {
             var row = summaries[index];
-            if (!byInvoice.TryGetValue(row.InvoiceNumber, out var adjustments)) continue;
+            if (!byInvoice.TryGetValue(row.InvoiceNumber, out var adjustments))
+            {
+                continue;
+            }
+
             var credits = adjustments.SelectMany(a => a.Settlements).Where(s => s.Kind == ReturnSettlementKind.StoreCreditIssued).ToList();
             var codes = credits.Select(s => s.CreditNoteCode).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
             summaries[index] = row with
@@ -52,9 +69,12 @@ public sealed class SalesExportDatasetBuilder : ISalesExportDatasetBuilder
         }
         var taxBreakup = taxes.GroupBy(t => t.TaxRatePercent).OrderBy(g => g.Key)
             .Select(g => new SalesExportTaxBreakupDto(g.Key, g.Sum(t => t.SaleTaxableAmount), g.Sum(t => t.SaleTaxAmount),
-                g.Sum(t => t.ReturnTaxableAmount), g.Sum(t => t.ReturnTaxAmount)) { CancellationTaxableAmount = g.Sum(t => t.CancellationTaxableAmount) }).ToList();
+                g.Sum(t => t.ReturnTaxableAmount), g.Sum(t => t.ReturnTaxAmount))
+            { CancellationTaxableAmount = g.Sum(t => t.CancellationTaxableAmount) }).ToList();
         var metadata = new SalesExportMetadataDto(shop.Name, $"{shop.Address}, {shop.City}, {shop.State} - {shop.Pincode}", shop.GstNumber,
             $"{generatedBy.FirstName} {generatedBy.LastName}".Trim(), DateTimeOffset.UtcNow, startDate, endDate, level);
         return new(metadata, summaries, lines, taxBreakup, returns) { CancellationAdjustments = cancellations };
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 }

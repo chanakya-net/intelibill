@@ -120,7 +120,8 @@ public sealed class ExportJobLeaseIntegrationTests(PostgreSqlTestFixture fixture
         {
             using var response = await client.PostAsJsonAsync("/api/exports/jobs", new
             {
-                operationKey = $"overlapping-claim-{index}", kind = "Gstr1",
+                operationKey = $"overlapping-claim-{index}",
+                kind = "Gstr1",
                 parameters = new { returnType = "gstr1", period = "2026-04", format = "json" }
             });
             Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
@@ -189,7 +190,10 @@ public sealed class ExportJobLeaseIntegrationTests(PostgreSqlTestFixture fixture
             configureTestServices: services =>
             {
                 if (interceptor is not null)
+                {
                     services.AddSingleton(interceptor);
+                }
+
                 services.RemoveAll<IExportStreamingProducer>();
                 services.AddSingleton(producer);
                 services.RemoveAll<IShopUpdatesNotifier>();

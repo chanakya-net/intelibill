@@ -19,7 +19,9 @@ public static partial class Errors
             Error.Validation("Supplier.PinRequired", "Supplier pin is required.");
 
         public static Error ContactPersonPhoneInvalid =>
-            Error.Validation("Supplier.ContactPersonPhoneInvalid", "Contact person phone must contain 7 to 15 digits and may include leading +.");
+            Error.Validation(
+                "Supplier.ContactPersonPhoneInvalid",
+                "Contact person phone must contain 7 to 15 digits and may include leading +.");
 
         public static Error GstinAlreadyUsed =>
             Error.Conflict("Supplier.GstinAlreadyUsed", "Another supplier in this shop already uses this GSTIN.");
@@ -43,7 +45,9 @@ public static partial class Errors
             Error.Conflict("Supplier.CannotModifySystemSupplier", "System supplier cannot be modified.");
 
         public static Error CannotReassignFromRealSupplier =>
-            Error.Conflict("Supplier.CannotReassignFromRealSupplier", "Reassignment is only allowed when current supplier is system-generated.");
+            Error.Conflict(
+                "Supplier.CannotReassignFromRealSupplier",
+                "Reassignment is only allowed when current supplier is system-generated.");
 
         public static Error SystemSupplierNotFound =>
             Error.Unexpected("Supplier.SystemSupplierNotFound", "System supplier not found for user. User registration may be incomplete.");

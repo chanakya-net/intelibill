@@ -22,7 +22,9 @@ public sealed class SupplierBillsController(IMessageBus bus) : AuthenticatedCont
     public async Task<IActionResult> Record(SupplierBillRequest request, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denied)
+        {
             return denied;
+        }
 
         var command = new RecordSupplierBillCommand(UserId!.Value, ActiveShopId!.Value, request, SessionClaims.TryRead(User));
         var result = await Bus.InvokeAsync<ErrorOr<SupplierBillResultDto>>(command, ct);
@@ -34,7 +36,9 @@ public sealed class SupplierBillsController(IMessageBus bus) : AuthenticatedCont
     public async Task<IActionResult> Preview(SupplierBillRequest request, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denied)
+        {
             return denied;
+        }
 
         var query = new PreviewSupplierBillQuery(UserId!.Value, ActiveShopId!.Value, request);
         var result = await Bus.InvokeAsync<ErrorOr<SupplierBillDto>>(query, ct);
@@ -46,7 +50,9 @@ public sealed class SupplierBillsController(IMessageBus bus) : AuthenticatedCont
     public async Task<IActionResult> List([FromQuery] SupplierBillListRequest request, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denied)
+        {
             return denied;
+        }
 
         var query = new GetSupplierBillsQuery(UserId!.Value, ActiveShopId!.Value, request);
         var result = await Bus.InvokeAsync<ErrorOr<SupplierBillPageDto>>(query, ct);
@@ -58,7 +64,9 @@ public sealed class SupplierBillsController(IMessageBus bus) : AuthenticatedCont
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denied)
+        {
             return denied;
+        }
 
         var query = new GetSupplierBillDetailQuery(UserId!.Value, ActiveShopId!.Value, id);
         var result = await Bus.InvokeAsync<ErrorOr<SupplierBillDto>>(query, ct);
@@ -72,7 +80,9 @@ public sealed class SupplierBillsController(IMessageBus bus) : AuthenticatedCont
     public async Task<IActionResult> Void(Guid id, SupplierBillVoidRequest request, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denied)
+        {
             return denied;
+        }
 
         var command = new VoidSupplierBillCommand(UserId!.Value, ActiveShopId!.Value, id, request, SessionClaims.TryRead(User));
         var result = await Bus.InvokeAsync<ErrorOr<SupplierBillResultDto>>(command, ct);
@@ -88,7 +98,9 @@ public sealed class SupplierBillsController(IMessageBus bus) : AuthenticatedCont
         CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denied)
+        {
             return denied;
+        }
 
         var query = new GetUnbilledReceiptLotsQuery(
             UserId!.Value, ActiveShopId!.Value, supplierId, purchaseOrderId, purchaseOrderReceiptId);
@@ -96,6 +108,7 @@ public sealed class SupplierBillsController(IMessageBus bus) : AuthenticatedCont
         return result.ToActionResult(page => Ok(page.Items));
     }
 
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     [HttpGet("unbilled-lots/page")]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> GetUnbilledLotPage(
@@ -106,9 +119,12 @@ public sealed class SupplierBillsController(IMessageBus bus) : AuthenticatedCont
         [FromQuery] Guid? cursor,
         [FromQuery] int pageSize = 50,
         CancellationToken ct = default)
+#pragma warning restore IB1004
     {
         if (CheckAuthAndShop() is { } denied)
+        {
             return denied;
+        }
 
         var query = new GetUnbilledReceiptLotsQuery(
             UserId!.Value, ActiveShopId!.Value, supplierId, purchaseOrderId, purchaseOrderReceiptId, receiptValueIds, cursor, pageSize);

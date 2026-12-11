@@ -9,7 +9,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class TillSessionGateLicensingTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData(23, 54, 59)]
@@ -41,7 +43,10 @@ public sealed partial class TillSessionGateLicensingTests
         var options = host.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
         options.Enabled = true;
         options.AllowedShopIds = [shop];
-        using var settings = await client.PutAsJsonAsync($"/api/shops/{shop}/till-settings", new { enabled = true, expectedVersion = 0, reason = "Daily counts", confirmed = true }, Ct);
+        using var settings = await client.PutAsJsonAsync(
+            $"/api/shops/{shop}/till-settings",
+            new { enabled = true, expectedVersion = 0, reason = "Daily counts", confirmed = true },
+            Ct);
         await ReadSuccessAsync(settings);
         var binding = await BindAsync(shop);
         var end = _clock.Now.Add(ExpiryDelay);
@@ -50,19 +55,40 @@ public sealed partial class TillSessionGateLicensingTests
         using var created = await client.PostAsJsonAsync("/api/tills", new { name = "Front", operationKey = "create" }, Ct);
         var till = (await ReadSuccessAsync(created)).GetProperty("id").GetGuid();
         var draft = new { cashierId = owner, openingFloat = 1000m, operationKey = "old-draft" };
-        using var opened = await client.PostAsJsonAsync($"/api/tills/{till}/sessions", new { cashierId = owner, openingFloat = 1000m, operationKey = "open" }, Ct);
+        using var opened = await client.PostAsJsonAsync(
+            $"/api/tills/{till}/sessions",
+            new { cashierId = owner, openingFloat = 1000m, operationKey = "open" },
+            Ct);
         var session = await ReadSuccessAsync(opened);
         Assert.Equal(BusinessDateOf(end), session.GetProperty("businessDate").Deserialize<DateOnly>());
         _clock.Now = end;
         options.Enabled = false;
-        await AssertProblemAsync(await client.PostAsJsonAsync($"/api/tills/sessions/{session.GetProperty("id").GetGuid()}/close", new { countedCash = 1000m, expectedVersion = session.GetProperty("version").GetUInt32(), operationKey = "disabled-close" }, Ct), HttpStatusCode.Conflict, "Till.Disabled");
+        await AssertProblemAsync(
+            await client.PostAsJsonAsync(
+                $"/api/tills/sessions/{session.GetProperty("id").GetGuid()}/close",
+                new { countedCash = 1000m, expectedVersion = session.GetProperty("version").GetUInt32(), operationKey = "disabled-close" },
+                Ct),
+            HttpStatusCode.Conflict,
+            "Till.Disabled");
         options.Enabled = true;
-        using var closed = await client.PostAsJsonAsync($"/api/tills/sessions/{session.GetProperty("id").GetGuid()}/close", new { countedCash = 1000m, expectedVersion = session.GetProperty("version").GetUInt32(), operationKey = "close" }, Ct);
+        using var closed = await client.PostAsJsonAsync(
+            $"/api/tills/sessions/{session.GetProperty("id").GetGuid()}/close",
+            new { countedCash = 1000m, expectedVersion = session.GetProperty("version").GetUInt32(), operationKey = "close" },
+            Ct);
         await ReadSuccessAsync(closed);
-        using var replay = await client.PostAsJsonAsync($"/api/tills/{till}/sessions", new { cashierId = owner, openingFloat = 1000m, operationKey = "open" }, Ct);
+        using var replay = await client.PostAsJsonAsync(
+            $"/api/tills/{till}/sessions",
+            new { cashierId = owner, openingFloat = 1000m, operationKey = "open" },
+            Ct);
         Assert.Equal(session.GetProperty("id").GetGuid(), (await ReadSuccessAsync(replay)).GetProperty("id").GetGuid());
-        await AssertProblemAsync(await client.PostAsJsonAsync($"/api/tills/{till}/sessions", draft, Ct), HttpStatusCode.Forbidden, "Licence.Expired");
-        await AssertProblemAsync(await client.PostAsJsonAsync("/api/tills", new { name = "Another", operationKey = "old-create" }, Ct), HttpStatusCode.Forbidden, "Licence.Expired");
+        await AssertProblemAsync(
+            await client.PostAsJsonAsync($"/api/tills/{till}/sessions", draft, Ct),
+            HttpStatusCode.Forbidden,
+            "Licence.Expired");
+        await AssertProblemAsync(
+            await client.PostAsJsonAsync("/api/tills", new { name = "Another", operationKey = "old-create" }, Ct),
+            HttpStatusCode.Forbidden,
+            "Licence.Expired");
         await using var db = Open(Migrator);
         Assert.Equal(1, await db.TillSessions.CountAsync(x => x.ShopId == shop, Ct));
         Assert.Equal(1, await db.TillCloses.CountAsync(x => x.ShopId == shop, Ct));
@@ -74,11 +100,15 @@ public sealed partial class TillSessionGateLicensingTests
         await host.InitializeAsync();
         using var client = CreateClient(host);
         var shop = await CreateShopAsync(client);
-        var owner = Guid.Parse(new JwtSecurityToken(client.DefaultRequestHeaders.Authorization!.Parameter!).Claims.Single(x => x.Type == "sub").Value);
+        var owner = Guid.Parse(
+            new JwtSecurityToken(client.DefaultRequestHeaders.Authorization!.Parameter!).Claims.Single(x => x.Type == "sub").Value);
         var options = host.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
         options.Enabled = true;
         options.AllowedShopIds = [shop];
-        using var settings = await client.PutAsJsonAsync($"/api/shops/{shop}/till-settings", new { enabled = true, expectedVersion = 0, reason = "Daily counts", confirmed = true }, Ct);
+        using var settings = await client.PutAsJsonAsync(
+            $"/api/shops/{shop}/till-settings",
+            new { enabled = true, expectedVersion = 0, reason = "Daily counts", confirmed = true },
+            Ct);
         await ReadSuccessAsync(settings);
         await ApplyAsync(await BindAsync(shop), _clock.Now.AddHours(1));
         await EnforceAsync(shop);
@@ -87,7 +117,13 @@ public sealed partial class TillSessionGateLicensingTests
         await using var holder = Open(RestrictedRuntimeRole.ConnectionStringFor(Migrator));
         await using var tx = await holder.Database.BeginTransactionAsync(Ct);
         await holder.Database.ExecuteSqlAsync($"SELECT public.take_merchant_licence_fence(NULL::uuid, {shop}, false)", Ct);
-        await AssertProblemAsync(await client.PostAsJsonAsync($"/api/tills/{till}/sessions", new { cashierId = owner, openingFloat = 0m, operationKey = "blocked" }, Ct), HttpStatusCode.Conflict, "Licence.Busy");
+        await AssertProblemAsync(
+            await client.PostAsJsonAsync(
+                $"/api/tills/{till}/sessions",
+                new { cashierId = owner, openingFloat = 0m, operationKey = "blocked" },
+                Ct),
+            HttpStatusCode.Conflict,
+            "Licence.Busy");
         await tx.RollbackAsync(Ct);
         await using var db = Open(Migrator);
         Assert.Equal(0, await db.TillSessions.CountAsync(x => x.ShopId == shop, Ct));
@@ -114,11 +150,13 @@ public sealed partial class TillSessionGateLicensingTests
         Assert.Equal("Till.Overdue", overdue.FirstError.Code);
         Assert.Equal(session.BusinessDate.AddDays(1), BusinessDateOf(app.Time.Now));
         app.Time.Now = end;
-        var closed = TillTestContext.Success(await app.Lifecycle.CloseAsync(new(shop, cashier, session.Id, 990m, "Counted", session.Version, "close"), Ct));
+        var closed = TillTestContext.Success(
+            await app.Lifecycle.CloseAsync(new(shop, cashier, session.Id, 990m, "Counted", session.Version, "close"), Ct));
         Assert.True(closed.AwaitingReview);
         var refused = await app.Lifecycle.ReviewAsync(new(shop, cashier, session.Id, "Checked", closed.Version, "staff-review"), Ct);
         Assert.Equal("Till.Forbidden", refused.FirstError.Code);
-        var reviewed = TillTestContext.Success(await app.Lifecycle.ReviewAsync(new(shop, owner, session.Id, "Checked", closed.Version, "manager-review"), Ct));
+        var reviewed = TillTestContext.Success(
+            await app.Lifecycle.ReviewAsync(new(shop, owner, session.Id, "Checked", closed.Version, "manager-review"), Ct));
         Assert.False(reviewed.AwaitingReview);
     }
 

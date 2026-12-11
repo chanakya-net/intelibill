@@ -5,7 +5,9 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ShopAffiliationTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData(true)]
@@ -44,7 +46,8 @@ public sealed partial class ShopAffiliationTests
     {
         var deliveryStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resumeDelivery = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var host = await StartAsync(inner => new LoseFirstAcknowledgement(deliveryStarted, resumeDelivery) { InnerHandler = inner });
+        await using var host = await StartAsync(
+            inner => new LoseFirstAcknowledgement(deliveryStarted, resumeDelivery) { InnerHandler = inner });
         using var payer = host.Merchant.CreateClient();
         using var owner = host.Merchant.CreateClient();
         await SignInAsync(host, payer);
@@ -61,9 +64,13 @@ public sealed partial class ShopAffiliationTests
         var hosting = database.Bootstrap(host.Fixture.Owner.Database);
         Assert.Equal(0L, (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(hosting,
             "SELECT authority_version FROM public.shop_affiliations"))!);
-        Assert.Equal(1L, await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM public.shop_affiliation_inbox"));
+        Assert.Equal(
+            1L,
+            await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM public.shop_affiliation_inbox"));
         await WaitForConsentAsync(owner, path, "Applied");
-        Assert.Equal(2L, await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM public.shop_affiliation_delivery_uses"));
+        Assert.Equal(
+            2L,
+            await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM public.shop_affiliation_delivery_uses"));
     }
 
     private static Task ChangeOwnerAuthorityAsync(Hosts host, Guid shop) => LicensingPostgreSqlFixture.ExecuteAsync(
@@ -82,7 +89,10 @@ public sealed partial class ShopAffiliationTests
         {
             var result = await owner.GetFromJsonAsync<JsonElement>(path, deadline.Token);
             if (result.GetProperty("status").GetString() == status)
+            {
                 return;
+            }
+
             await Task.Delay(TimeSpan.FromMilliseconds(10), deadline.Token);
         }
     }
@@ -95,7 +105,9 @@ public sealed partial class ShopAffiliationTests
         {
             if (request.RequestUri?.AbsolutePath != ShopAffiliationsV1.DeliveryPath ||
                 Interlocked.Increment(ref _deliveryAttempts) != 1)
+            {
                 return await base.SendAsync(request, cancellationToken);
+            }
 
             started.SetResult();
             await resume.Task.WaitAsync(cancellationToken);
@@ -120,7 +132,10 @@ public sealed partial class ShopAffiliationTests
         {
             var list = await payer.GetFromJsonAsync<JsonElement>(path, deadline.Token);
             if (list.GetProperty("requests").EnumerateArray().Any(row => row.GetProperty("status").GetString() == expected))
+            {
                 return;
+            }
+
             await Task.Delay(TimeSpan.FromMilliseconds(50), deadline.Token);
         }
         Assert.Fail($"No affiliation reached {expected}.");

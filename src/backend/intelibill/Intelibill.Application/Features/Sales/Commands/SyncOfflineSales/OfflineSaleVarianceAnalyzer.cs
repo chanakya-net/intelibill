@@ -15,24 +15,24 @@ internal sealed class OfflineSaleVarianceAnalyzer(
     // A resend of a held sale that fails the same way reuses the open case filed for its envelope
     // instead of filing another.
     public async Task<Guid> AddReviewIssueAsync(
-        Guid shopId,
-        Guid? saleId,
-        string clientSaleId,
-        string deviceId,
-        ReconciliationIssueType issueType,
-        string code,
-        string message,
+        OfflineSaleReference offlineSaleReference,
+        (ReconciliationIssueType IssueType, string Code, string Message) issueDetails,
         Guid actorUserId,
         CancellationToken cancellationToken,
         string? invoiceNumber = null,
         Guid? offlineSubmissionId = null)
     {
+        var (shopId, saleId, clientSaleId, deviceId) = offlineSaleReference;
+        var (issueType, code, message) = issueDetails;
+
         if (issueType == ReconciliationIssueType.LicenseHistoryReview && offlineSubmissionId is { } typedEnvelope)
         {
             var canonical = await reconciliationIssueRepository.FindCanonicalHistoryCaseAsync(
                 shopId, typedEnvelope, includeResolvedTypedCase: true, cancellationToken);
             if (canonical is not null)
+            {
                 return canonical.Id;
+            }
         }
 
         var openIssueId = await reconciliationIssueRepository.FindOpenIssueIdAsync(
@@ -65,25 +65,32 @@ internal sealed class OfflineSaleVarianceAnalyzer(
     }
 
     public async Task<ReconciliationIssue> OpenOrAttachLicenceHistoryAsync(
-        Guid shopId,
-        Guid? saleId,
-        string clientSaleId,
-        string deviceId,
-        string invoiceNumber,
-        Guid offlineSubmissionId,
+        OfflineSaleReference offlineSaleReference,
+        (string InvoiceNumber, Guid OfflineSubmissionId) submission,
         Guid createdBy,
-        Error reason,
-        OfflineLicenceObservationFact? observation,
-        DateTimeOffset observedAt,
+        (Error Reason, OfflineLicenceObservationFact? Observation, DateTimeOffset ObservedAt) observationDetails,
         CancellationToken cancellationToken)
     {
+        var (shopId, saleId, clientSaleId, deviceId) = offlineSaleReference;
+        var (invoiceNumber, offlineSubmissionId) = submission;
+        var (reason, observation, observedAt) = observationDetails;
+
         var existing = await reconciliationIssueRepository.FindCanonicalHistoryCaseAsync(
                 shopId, offlineSubmissionId, includeResolvedTypedCase: true, cancellationToken)
             ?? await reconciliationIssueRepository.FindUnresolvedPrePostingByEnvelopeAsync(shopId, offlineSubmissionId, cancellationToken);
         if (existing is not null)
         {
             if (existing.Status != ReconciliationCaseStatus.Resolved && observation is not null)
-                await AttachLicenceObservationAsync(existing, offlineSubmissionId, observation, observedAt, advanceVersionOnNewObservation: true, cancellationToken);
+            {
+                await AttachLicenceObservationAsync(
+                    existing,
+                    offlineSubmissionId,
+                    observation,
+                    observedAt,
+                    advanceVersionOnNewObservation: true,
+                    cancellationToken);
+            }
+
             return existing;
         }
 
@@ -100,10 +107,20 @@ internal sealed class OfflineSaleVarianceAnalyzer(
             offlineSubmissionId: offlineSubmissionId);
         await reconciliationIssueRepository.AddAsync(issue, cancellationToken);
         if (unitOfWork is not null)
+        {
             await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
 
         if (observation is not null)
-            await AttachLicenceObservationAsync(issue, offlineSubmissionId, observation, observedAt, advanceVersionOnNewObservation: false, cancellationToken);
+        {
+            await AttachLicenceObservationAsync(
+                issue,
+                offlineSubmissionId,
+                observation,
+                observedAt,
+                advanceVersionOnNewObservation: false,
+                cancellationToken);
+        }
 
         return issue;
     }
@@ -117,7 +134,9 @@ internal sealed class OfflineSaleVarianceAnalyzer(
         CancellationToken cancellationToken)
     {
         if (observationRepository is null)
+        {
             return;
+        }
 
         var entity = LicenseHistoryReviewObservation.Create(
             existingCase.ShopId,
@@ -136,7 +155,9 @@ internal sealed class OfflineSaleVarianceAnalyzer(
 
         var inserted = await observationRepository.RecordAsync(entity, cancellationToken);
         if (inserted && advanceVersionOnNewObservation)
+        {
             existingCase.Touch(observedAt);
+        }
     }
 
     public async Task PersistReviewIssuesAsync(

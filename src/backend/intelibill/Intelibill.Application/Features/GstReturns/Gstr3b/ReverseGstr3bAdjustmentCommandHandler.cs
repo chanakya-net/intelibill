@@ -21,6 +21,7 @@ public sealed class ReverseGstr3bAdjustmentCommandHandler(
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<Gstr3bAdjustmentDto>> HandleAsync(ReverseGstr3bAdjustmentCommand command, CancellationToken ct)
     {
@@ -66,6 +67,7 @@ public sealed class ReverseGstr3bAdjustmentCommandHandler(
         return await operations.ExecuteAsync(scope, command.Actor.UserId, command.AdjustmentId, hash,
             token => ReverseAsync(command, source.Adjustment, target.Value, now, active => lease = active, token), ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Gstr3bAdjustmentDto>> ReverseAsync(
         ReverseGstr3bAdjustmentCommand command, Gstr3bAdjustment original, Gstr3bTarget target, DateTimeOffset now,

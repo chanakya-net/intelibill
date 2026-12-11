@@ -34,7 +34,10 @@ public sealed partial class CancellationWithdrawalTests
         await AssertWithdrawalRollsBackAsync(fixture, owner, account, term, command, scheduled.EventId);
 
         using (var withdrawn = await owner.Client.PostAsJsonAsync(WithdrawalPath(account, term), command))
+        {
             await ReadAsync(withdrawn);
+        }
+
         var snapshot = await fixture.LatestSnapshotAsync(owner.ShopId);
         Assert.Equal(scheduled.Shop.Revision + 1, snapshot.Shop!.Revision);
         Assert.Equal(end.AddDays(7), snapshot.Shop.AccessEndsAt);

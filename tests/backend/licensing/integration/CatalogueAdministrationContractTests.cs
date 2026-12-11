@@ -41,8 +41,14 @@ public sealed class CatalogueAdministrationContractTests(LicensingPostgreSqlFixt
         var created = await SendAsync(manager, HttpMethod.Put, CatalogueAdminFixture.Trial,
             new { expectedVersion = 0, activeMemberCap = 4, maxConcurrentTrialShops = 2, trialTermsVersion = "trial-local-1" });
         var id = await MatchAsync("trial-draft created", created, body => body.GetProperty("draft").GetProperty("versionId").GetGuid());
-        var revised = new { expectedVersion = 1, expectedDraftVersionId = id, activeMemberCap = 5, maxConcurrentTrialShops = 2,
-            trialTermsVersion = "trial-local-1" };
+        var revised = new
+        {
+            expectedVersion = 1,
+            expectedDraftVersionId = id,
+            activeMemberCap = 5,
+            maxConcurrentTrialShops = 2,
+            trialTermsVersion = "trial-local-1"
+        };
         await MatchAsync("trial-draft revised", await SendAsync(manager, HttpMethod.Put, CatalogueAdminFixture.Trial, revised));
         await MatchAsync("trial-draft version-conflict",
             await SendAsync(manager, HttpMethod.Put, CatalogueAdminFixture.Trial, revised));
@@ -85,8 +91,13 @@ public sealed class CatalogueAdministrationContractTests(LicensingPostgreSqlFixt
     private async Task PublishPlanAsync(SessionRefreshCookieBrowser manager, Guid plan, Guid version, Guid trial)
     {
         var path = $"/api/admin/plans/{plan:D}/versions/{version:D}";
-        var preview = new { operationKey = Guid.NewGuid(), expectedVersion = 2, trialPolicyVersionId = trial,
-            reason = "Local verification" };
+        var preview = new
+        {
+            operationKey = Guid.NewGuid(),
+            expectedVersion = 2,
+            trialPolicyVersionId = trial,
+            reason = "Local verification"
+        };
         var prepared = await MatchAsync("plan publish-preview",
             await SendAsync(manager, HttpMethod.Post, path + "/publish-preview", preview), body => body);
         await MatchAsync("plan publish missing-otp",
@@ -114,7 +125,9 @@ public sealed class CatalogueAdministrationContractTests(LicensingPostgreSqlFixt
     private async Task MatchAsync(string caseName, HttpResponseMessage response)
     {
         using (response)
+        {
             await AdministrationAnswers.MatchAsync(goldens.Store, caseName, response);
+        }
     }
 
     /// <summary>Matches the answer, then reads what the scenario needs next from its unstabilised body.</summary>

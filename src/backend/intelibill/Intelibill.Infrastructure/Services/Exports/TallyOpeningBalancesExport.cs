@@ -15,32 +15,44 @@ internal sealed partial class TallyOpeningBalancesExport(ApplicationDbContext db
         var scope = new OpeningRead(shopId, asOf, cutoff, new TallySourceBudget(remainingSourceRows));
         var netAllocations = await ReadActiveAllocationsAsync(scope, ct);
         if (netAllocations.IsError)
+        {
             return netAllocations.Errors;
+        }
 
         var customers = await ReadCustomersAsync(scope, netAllocations.Value, ct);
         if (customers.IsError)
+        {
             return customers.Errors;
+        }
 
         var suppliers = await ReadSuppliersAsync(scope, netAllocations.Value, ct);
         if (suppliers.IsError)
+        {
             return suppliers.Errors;
+        }
 
         var cash = await ReadCashAsync(scope, cutoff, ct);
         if (cash.IsError)
+        {
             return cash.Errors;
+        }
 
         var banks = await scope.Budget.ReadAsync(db.BankAccounts.AsNoTracking()
             .Where(bank => bank.ShopId == shopId && bank.CreatedAt < cutoff)
             .OrderBy(bank => bank.Id)
             .Select(bank => new { bank.Id, bank.BankName, bank.AccountNumber }), ct);
         if (banks.IsError)
+        {
             return banks.Errors;
+        }
 
         var stock = includeStock
             ? await TallyOpeningStock.ReadAsync(db, shopId, cutoff, scope.Budget, ct)
             : new List<TallyOpeningStockBatch>();
         if (stock.IsError)
+        {
             return stock.Errors;
+        }
 
         var parties = customers.Value.Concat(suppliers.Value).ToArray();
         var bankMasters = banks.Value.Select(bank => new TallyOpeningBank(

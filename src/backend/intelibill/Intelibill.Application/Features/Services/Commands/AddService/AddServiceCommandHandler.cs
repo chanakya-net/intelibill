@@ -21,25 +21,33 @@ public sealed class AddServiceCommandHandler(
     IGstFilingProfileReader? filingProfileReader = null,
     IBusinessClock? businessClock = null)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<ServiceDto>> HandleAsync(AddServiceCommand command, CancellationToken cancellationToken)
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Service.UserIsNotOwnerOrManager;
+        }
 
         return await creation.RunAsync<ServiceDto>(command.Session, (lease, ct) =>
             lease.Decision.EnforcedDenial() is { } denial
                 ? Task.FromResult<ErrorOr<ServiceDto>>(denial)
                 : AddDefinitionAsync(command, ct), cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ServiceDto>> AddDefinitionAsync(AddServiceCommand command, CancellationToken cancellationToken)
     {
@@ -47,14 +55,20 @@ public sealed class AddServiceCommandHandler(
         var code = await serviceRepository.GetNextCodeAsync(command.ActiveShopId, cancellationToken);
         var normalizedName = command.Name.Trim();
         if (await serviceRepository.GetByNameAsync(command.ActiveShopId, normalizedName, cancellationToken) is not null)
+        {
             return Errors.Service.NameAlreadyExists;
+        }
 
         if (await serviceRepository.GetByCodeAsync(command.ActiveShopId, code, cancellationToken) is not null)
+        {
             return Errors.Service.CodeAlreadyExists;
+        }
 
         var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var noGst = SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
 
@@ -74,9 +88,7 @@ public sealed class AddServiceCommandHandler(
         if (shop.GstConversionRevision is { } conversionRevision
             && await SingleSellableGstApprovalService.CanAutoApproveNewSellableAsync(
                 shop,
-                service.HsnCode,
-                service.SupplyClass,
-                service.TaxRatePercent,
+                (service.HsnCode, service.SupplyClass, service.TaxRatePercent),
                 filingProfileReader,
                 businessClock,
                 cancellationToken))

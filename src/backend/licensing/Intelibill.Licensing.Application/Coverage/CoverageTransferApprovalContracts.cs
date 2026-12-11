@@ -20,9 +20,13 @@ public sealed record TransferReview(Guid TransferId, long ProposalRevision, stri
 public interface ICoverageTransferApprovalStore
 {
     Task<StoredTransferApproval?> LookupAsync(Guid source, Guid key, CancellationToken ct);
-    Task<ErrorOr<StoredTransferApproval>> DecideAsync(AdminSessionCaller caller, TransferReview shown,
-        CoverageTransferReviewObservation checkedAtMerchant, TransferApprovalRequest request, string hash,
-        DateTimeOffset mfa, CancellationToken ct);
+    Task<ErrorOr<StoredTransferApproval>> DecideAsync(
+        AdminSessionCaller caller,
+        TransferReview shown,
+        CoverageTransferReviewObservation checkedAtMerchant,
+        (TransferApprovalRequest Request, string Hash) submission,
+        DateTimeOffset mfa,
+        CancellationToken ct);
     Task<TransferSummary[]> ListAdminAsync(Guid source, CancellationToken ct);
     Task<ErrorOr<TransferReview>> ReviewAsync(Guid source, Guid transfer, CancellationToken ct);
 }
@@ -33,7 +37,9 @@ public interface ICoverageTransferApprovalStore
 /// </summary>
 public static class CoverageTransferApprovals
 {
+#pragma warning disable CA1062 // An explicit null guard on caller and prior would change exception behavior.
     public static ErrorOr<StoredTransferApproval> Replay(StoredTransferApproval prior, AdminSessionCaller caller,
         Guid transfer, string hash) => prior.Actor == caller.AdminId && prior.Hash == hash && prior.Approval.TransferId == transfer
         ? prior : Errors.Billing.OperationPayloadMismatch;
+#pragma warning restore CA1062
 }

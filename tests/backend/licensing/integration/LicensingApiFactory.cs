@@ -23,13 +23,19 @@ internal sealed class LicensingApiFactory(
     IReadOnlyDictionary<string, string?>? settings = null,
     SwappableLicensingDatabase? databaseSlot = null) : WebApplicationFactory<Api.Program>
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     protected override void ConfigureWebHost(IWebHostBuilder builder)
+#pragma warning restore CA1506
     {
         builder.UseContentRoot(Path.Combine(ProjectPaths.Root, "src/backend/licensing/Intelibill.Licensing.Api"));
         builder.UseEnvironment(environment);
         builder.ConfigureTestServices(services =>
         {
-            if (clock is not null) services.AddSingleton(clock);
+            if (clock is not null)
+            {
+                services.AddSingleton(clock);
+            }
+
             if (databaseSlot is not null)
             {
                 services.RemoveAll<IDbContextOptionsConfiguration<LicensingDbContext>>();
@@ -66,8 +72,14 @@ internal sealed class LicensingApiFactory(
             configuration.AddInMemoryCollection(DatabaseSettings("LicensingDatabase", runtime));
             configuration.AddInMemoryCollection(TestDatabaseBudgets.Licensing);
             if (migrator is not null)
+            {
                 configuration.AddInMemoryCollection(DatabaseSettings("LicensingMigrationDatabase", migrator));
-            if (settings is not null) configuration.AddInMemoryCollection(settings);
+            }
+
+            if (settings is not null)
+            {
+                configuration.AddInMemoryCollection(settings);
+            }
         });
     }
 

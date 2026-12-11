@@ -47,6 +47,8 @@ public sealed class OfflineSubmission : BaseEntity
 
     private OfflineSubmission() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on these inputs would change exception behavior.
     public static OfflineSubmission Record(
         Guid shopId,
         string deviceId,
@@ -88,6 +90,8 @@ public sealed class OfflineSubmission : BaseEntity
         submission.EmitReceivedEvent();
         return submission;
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     /// <summary>
     /// Emits <see cref="OfflineSubmissionReceivedDomainEvent"/> once for a freshly recorded submission

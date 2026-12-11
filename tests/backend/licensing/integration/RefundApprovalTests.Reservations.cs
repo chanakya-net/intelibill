@@ -109,10 +109,18 @@ public sealed partial class RefundApprovalTests
         Assert.Equal(12000L, (decimal)(await fixture.ScalarAsync("SELECT sum(amount_paise) FROM public.refund_approvals"))!);
         await RecordAsync("concurrent-approvals", new
         {
-            verifiedPaise = 12000, firstRequestedPaise = 8000, secondRequestedPaise = 7000, backendsBlockedByReceiptHolder = blocked,
-            firstStatus = (int)a.StatusCode, secondStatus = (int)b.StatusCode, loserCode = "Refund.PreviewStale",
-            loserAfterRefresh = "Refund.AmountExceedsRemaining", exactRemainderApprovedPaise = remaining,
-            extraPaisaRefused = true, approvals = await fixture.CountAsync("refund_approvals"), reservedTotalPaise = 12000,
+            verifiedPaise = 12000,
+            firstRequestedPaise = 8000,
+            secondRequestedPaise = 7000,
+            backendsBlockedByReceiptHolder = blocked,
+            firstStatus = (int)a.StatusCode,
+            secondStatus = (int)b.StatusCode,
+            loserCode = "Refund.PreviewStale",
+            loserAfterRefresh = "Refund.AmountExceedsRemaining",
+            exactRemainderApprovedPaise = remaining,
+            extraPaisaRefused = true,
+            approvals = await fixture.CountAsync("refund_approvals"),
+            reservedTotalPaise = 12000,
         });
     }
 
@@ -142,26 +150,38 @@ public sealed partial class RefundApprovalTests
     }
 
     /// <summary>Two independent live sessions of two different Billing operators.</summary>
-    internal static async Task<(SessionRefreshCookieBrowser Alpha, SessionRefreshCookieBrowser Beta)> TwoSessionsAsync(SubscriptionRenewalFixture fixture)
+    internal static async Task<(SessionRefreshCookieBrowser Alpha, SessionRefreshCookieBrowser Beta)> TwoSessionsAsync(
+        SubscriptionRenewalFixture fixture)
     {
         var sessions = await BillingSessionsAsync(fixture, ManualPaymentTests.BillingEmail, "second.billing@example.test");
         return (sessions[0], sessions[1]);
     }
 
     /// <summary>Enrols every operator under one owner session, then signs each in (password + TOTP).</summary>
-    internal static async Task<SessionRefreshCookieBrowser[]> BillingSessionsAsync(SubscriptionRenewalFixture fixture, params string[] emails)
+    internal static async Task<SessionRefreshCookieBrowser[]> BillingSessionsAsync(
+        SubscriptionRenewalFixture fixture,
+        params string[] emails)
     {
         var catalogue = fixture.Checkout.Trial.Catalogue;
         var seeds = new List<string>();
         using (var owner = await catalogue.SignInOwnerAsync())
+        {
             foreach (var email in emails)
             {
                 seeds.Add(await catalogue.EnrollOperatorAsync(owner, email));
-                await CatalogueAdminFixture.GrantAsync(owner, email, email.StartsWith("support", StringComparison.Ordinal) ? "support" : "billing");
+                await CatalogueAdminFixture.GrantAsync(
+                    owner,
+                    email,
+                    email.StartsWith("support", StringComparison.Ordinal) ? "support" : "billing");
             }
+        }
+
         var sessions = new List<SessionRefreshCookieBrowser>();
         foreach (var (email, seed) in emails.Zip(seeds))
+        {
             sessions.Add(await catalogue.SignInOperatorAsync(seed, email));
+        }
+
         return [.. sessions];
     }
 
@@ -174,7 +194,9 @@ public sealed partial class RefundApprovalTests
 
     private static async Task<ReceiptHold> HoldAsync(SubscriptionRenewalFixture fixture, string lockSql, Guid key)
     {
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         var connection = new NpgsqlConnection(fixture.Hosts.LicensingOwner.ConnectionString);
+#pragma warning restore CA2000
         await connection.OpenAsync();
         var transaction = await connection.BeginTransactionAsync();
         await using var take = new NpgsqlCommand($"{lockSql}, pg_backend_pid()", connection, transaction);
@@ -185,7 +207,11 @@ public sealed partial class RefundApprovalTests
     }
 
     /// <summary>An open transaction holding one refund advisory lock until disposed.</summary>
-    internal sealed class ReceiptHold(SubscriptionRenewalFixture fixture, NpgsqlConnection connection, NpgsqlTransaction transaction, int pid)
+    internal sealed class ReceiptHold(
+        SubscriptionRenewalFixture fixture,
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        int pid)
         : IAsyncDisposable
     {
         /// <summary>Waits until at least <paramref name="expected"/> other backends are blocked by this holder.</summary>
@@ -196,7 +222,11 @@ public sealed partial class RefundApprovalTests
             {
                 blocked = (long)(await fixture.ScalarAsync(
                     $"SELECT count(*) FROM pg_stat_activity WHERE {pid} = ANY(pg_blocking_pids(pid))"))!;
-                if (blocked >= expected) return blocked;
+                if (blocked >= expected)
+                {
+                    return blocked;
+                }
+
                 await Task.Delay(20);
             }
             return blocked;
@@ -214,7 +244,10 @@ public sealed partial class RefundApprovalTests
     {
         public void Dispose()
         {
-            foreach (var item in items) item.Dispose();
+            foreach (var item in items)
+            {
+                item.Dispose();
+            }
         }
     }
 }

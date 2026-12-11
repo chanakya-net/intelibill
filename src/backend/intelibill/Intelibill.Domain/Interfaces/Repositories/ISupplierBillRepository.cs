@@ -18,7 +18,12 @@ public interface ISupplierBillRepository : IRepository<SupplierBill>
     Task<string[]> GetRecipientGstinsAsync(Guid shopId, Guid[] billIds, CancellationToken ct);
 
     Task<bool> ExistsDocumentAsync(
-        Guid shopId, Guid supplierId, DateOnly fiscalYearStart, SupplierBillDocumentType type, string documentIdentity, CancellationToken ct);
+        Guid shopId,
+        Guid supplierId,
+        DateOnly fiscalYearStart,
+        SupplierBillDocumentType type,
+        string documentIdentity,
+        CancellationToken ct);
 
     Task<bool> HasActiveAllocationsAsync(Guid shopId, Guid billId, CancellationToken ct);
 

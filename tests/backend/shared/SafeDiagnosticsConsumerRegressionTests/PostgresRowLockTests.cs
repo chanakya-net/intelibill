@@ -67,7 +67,10 @@ public sealed class PostgresRowLockTests(PostgresPersistenceFixture database) : 
         var stale = await db.Rows.SingleAsync(row => row.Id == 1);
         var freshValue = Guid.NewGuid().ToString();
         await using (var writer = CreateSut())
+        {
             await writer.Rows.Where(row => row.Id == 1).ExecuteUpdateAsync(update => update.SetProperty(row => row.Value, freshValue));
+        }
+
         var staleVersion = stale.Version;
         stale.Value = "unsaved stale value";
         await using var transaction = await db.Database.BeginTransactionAsync();

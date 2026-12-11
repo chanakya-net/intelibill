@@ -21,12 +21,14 @@ public class DeleteBankAccountCommandHandlerTests
         var shopId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
         var existingAccount = BankAccount.Create(shopId, "Bank", "Acc", BankAccountType.Savings, null, null);
-        
+
         _bankAccountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(existingAccount);
 
         var handler = new DeleteBankAccountCommandHandler(_bankAccountRepository, _setup.Access);
 
-        var result = await handler.HandleAsync(new DeleteBankAccountCommand(accountId, shopId) { Session = _setup.Owner(shopId) }, CancellationToken.None);
+        var result = await handler.HandleAsync(
+            new DeleteBankAccountCommand(accountId, shopId) { Session = _setup.Owner(shopId) },
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal(Result.Deleted, result.Value);
@@ -44,7 +46,9 @@ public class DeleteBankAccountCommandHandlerTests
 
         var handler = new DeleteBankAccountCommandHandler(_bankAccountRepository, _setup.Access);
 
-        var result = await handler.HandleAsync(new DeleteBankAccountCommand(accountId, shopId) { Session = _setup.Owner(shopId) }, CancellationToken.None);
+        var result = await handler.HandleAsync(
+            new DeleteBankAccountCommand(accountId, shopId) { Session = _setup.Owner(shopId) },
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("BankAccount.NotFound", result.FirstError.Code);
@@ -63,7 +67,9 @@ public class DeleteBankAccountCommandHandlerTests
 
         var handler = new DeleteBankAccountCommandHandler(_bankAccountRepository, _setup.Access);
 
-        var result = await handler.HandleAsync(new DeleteBankAccountCommand(accountId, wrongShopId) { Session = _setup.Owner(wrongShopId) }, CancellationToken.None);
+        var result = await handler.HandleAsync(
+            new DeleteBankAccountCommand(accountId, wrongShopId) { Session = _setup.Owner(wrongShopId) },
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("BankAccount.NotFound", result.FirstError.Code);

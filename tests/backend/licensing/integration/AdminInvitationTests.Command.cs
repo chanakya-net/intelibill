@@ -22,7 +22,10 @@ public sealed partial class AdminInvitationTests
             "--verified-email", "fixture.owner@example.test", "--verification-reference", "AdminInvitation-fixture-attestation",
             "--admin-origin", "http://localhost:4001",
         })
+        {
             start.ArgumentList.Add(argument);
+        }
+
         start.Environment["DOTNET_ENVIRONMENT"] = "Development";
         start.Environment["LicensingMigrationDatabase__Host"] = migrator.Host;
         start.Environment["LicensingMigrationDatabase__Port"] = migrator.Port.ToString(CultureInfo.InvariantCulture);

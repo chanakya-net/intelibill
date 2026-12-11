@@ -38,7 +38,8 @@ internal sealed partial class SubscriptionStatusStore(LicensingDbContext db, ILo
             .Where(
                 persistedRow => ((persistedRow.AccountId == account
                 && persistedRow.MerchantUserId == actor)
-                && persistedRow.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus.Active)))
+                && persistedRow.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus
+                    .Active)))
             .ForShare()
             .Select(persistedRow => (int)persistedRow.Role)
             .ToListAsync(ct);
@@ -53,7 +54,11 @@ internal sealed partial class SubscriptionStatusStore(LicensingDbContext db, ILo
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             await db.SetLockTimeoutAsync(LockWait.Brief, ct);
             var result = await operation(ct);
-            if (!result.IsError) await transaction.CommitAsync(ct);
+            if (!result.IsError)
+            {
+                await transaction.CommitAsync(ct);
+            }
+
             return result;
         }
         catch (Exception exception) when (exception is NpgsqlException or TimeoutException or InvalidOperationException

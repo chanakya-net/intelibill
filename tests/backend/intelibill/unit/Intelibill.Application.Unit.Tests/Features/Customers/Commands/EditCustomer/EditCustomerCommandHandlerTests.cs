@@ -20,7 +20,12 @@ public class EditCustomerCommandHandlerTests
 
     public EditCustomerCommandHandlerTests()
     {
-        _handler = new EditCustomerCommandHandler(_customerRepository, _unitOfWork, _userRepository, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
+        _handler = new EditCustomerCommandHandler(
+            _customerRepository,
+            _unitOfWork,
+            _userRepository,
+            LicenceTestDoubles.ObserveOnly(),
+            Substitute.For<ILiveSessionAuthority>());
     }
 
     [Fact]
@@ -30,7 +35,16 @@ public class EditCustomerCommandHandlerTests
         _customerRepository.GetByShopAndIdAsync(shopId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns((Customer?)null);
 
-        var command = new EditCustomerCommand(shopId, Guid.NewGuid(), "New Name", "+919876543210", null, true, 0m, CreditPolicyMode.NoCredit, Session: null);
+        var command = new EditCustomerCommand(
+            shopId,
+            Guid.NewGuid(),
+            "New Name",
+            "+919876543210",
+            null,
+            true,
+            0m,
+            CreditPolicyMode.NoCredit,
+            Session: null);
 
         var result = await _handler.HandleAsync(command, CancellationToken.None);
 
@@ -46,7 +60,16 @@ public class EditCustomerCommandHandlerTests
         _customerRepository.GetByShopAndIdAsync(shopId, customer.Id, Arg.Any<CancellationToken>())
             .Returns(customer);
 
-        var command = new EditCustomerCommand(shopId, customer.Id, "New Name", "+919999999999", "12 MG Road", false, 750m, CreditPolicyMode.NoCredit, Session: null);
+        var command = new EditCustomerCommand(
+            shopId,
+            customer.Id,
+            "New Name",
+            "+919999999999",
+            "12 MG Road",
+            false,
+            750m,
+            CreditPolicyMode.NoCredit,
+            Session: null);
 
         var result = await _handler.HandleAsync(command, CancellationToken.None);
 
@@ -70,10 +93,29 @@ public class EditCustomerCommandHandlerTests
         _customerRepository.GetByShopAndIdAsync(shopId, cleared.Id, Arg.Any<CancellationToken>()).Returns(cleared);
 
         var resent = await _handler.HandleAsync(
-            new EditCustomerCommand(shopId, kept.Id, "Buyer Renamed", "+911234567890", "4 Market St", true, 0m, CreditPolicyMode.NoCredit, Session: null, Gstin: "33AABCT1332L1ZL"),
+            new EditCustomerCommand(
+                shopId,
+                kept.Id,
+                "Buyer Renamed",
+                "+911234567890",
+                "4 Market St",
+                true,
+                0m,
+                CreditPolicyMode.NoCredit,
+                Session: null,
+                Gstin: "33AABCT1332L1ZL"),
             CancellationToken.None);
         var omitted = await _handler.HandleAsync(
-            new EditCustomerCommand(shopId, cleared.Id, "Other", "+911234567891", "4 Market St", true, 0m, CreditPolicyMode.NoCredit, Session: null),
+            new EditCustomerCommand(
+                shopId,
+                cleared.Id,
+                "Other",
+                "+911234567891",
+                "4 Market St",
+                true,
+                0m,
+                CreditPolicyMode.NoCredit,
+                Session: null),
             CancellationToken.None);
 
         Assert.False(resent.IsError);
@@ -92,7 +134,18 @@ public class EditCustomerCommandHandlerTests
         _customerRepository.GetByShopAndIdAsync(shopId, customer.Id, Arg.Any<CancellationToken>()).Returns(customer);
 
         var result = await _handler.HandleAsync(
-            new EditCustomerCommand(shopId, customer.Id, "Buyer", "+911234567890", "4 Market St", true, 0m, CreditPolicyMode.NoCredit, Gstin: "", StateCode: "29", Session: null),
+            new EditCustomerCommand(
+                shopId,
+                customer.Id,
+                "Buyer",
+                "+911234567890",
+                "4 Market St",
+                true,
+                0m,
+                CreditPolicyMode.NoCredit,
+                Gstin: "",
+                StateCode: "29",
+                Session: null),
             CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -115,7 +168,9 @@ public class EditCustomerCommandHandlerTests
         Assert.False(customer.SetCreditPolicy(CreditPolicyMode.Enforced, null).IsError);
         _customerRepository.GetByShopAndIdAsync(shopId, customer.Id, Arg.Any<CancellationToken>()).Returns(customer);
 
-        var result = await _handler.HandleAsync(new EditCustomerCommand(shopId, customer.Id, "A", "+911234567890", null, true, 0m, CreditPolicyMode.Enforced, Session: null), CancellationToken.None);
+        var result = await _handler.HandleAsync(
+            new EditCustomerCommand(shopId, customer.Id, "A", "+911234567890", null, true, 0m, CreditPolicyMode.Enforced, Session: null),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("Customer.EnforcedCreditRequiresLimit", result.FirstError.Code);
@@ -132,11 +187,41 @@ public class EditCustomerCommandHandlerTests
         _customerRepository.GetByShopAndIdAsync(shopId, customer.Id, Arg.Any<CancellationToken>()).Returns(customer);
 
         var raise = await _handler.HandleAsync(
-            new EditCustomerCommand(shopId, customer.Id, "A", "+911234567890", null, true, 5000m, CreditPolicyMode.NoCredit, ActorUserId: staff.Id, Session: null), CancellationToken.None);
+            new EditCustomerCommand(
+                shopId,
+                customer.Id,
+                "A",
+                "+911234567890",
+                null,
+                true,
+                5000m,
+                CreditPolicyMode.NoCredit,
+                ActorUserId: staff.Id,
+                Session: null), CancellationToken.None);
         var enforce = await _handler.HandleAsync(
-            new EditCustomerCommand(shopId, customer.Id, "A", "+911234567890", null, true, 500m, CreditPolicyMode.Enforced, ActorUserId: staff.Id, Session: null), CancellationToken.None);
+            new EditCustomerCommand(
+                shopId,
+                customer.Id,
+                "A",
+                "+911234567890",
+                null,
+                true,
+                500m,
+                CreditPolicyMode.Enforced,
+                ActorUserId: staff.Id,
+                Session: null), CancellationToken.None);
         var rename = await _handler.HandleAsync(
-            new EditCustomerCommand(shopId, customer.Id, "Renamed", "+911234567890", null, true, 500m, CreditPolicyMode.NoCredit, ActorUserId: staff.Id, Session: null), CancellationToken.None);
+            new EditCustomerCommand(
+                shopId,
+                customer.Id,
+                "Renamed",
+                "+911234567890",
+                null,
+                true,
+                500m,
+                CreditPolicyMode.NoCredit,
+                ActorUserId: staff.Id,
+                Session: null), CancellationToken.None);
 
         Assert.Equal(Errors.CustomerCredit.SettingsChangeNotPermitted.Code, raise.FirstError.Code);
         Assert.Equal(Errors.CustomerCredit.SettingsChangeNotPermitted.Code, enforce.FirstError.Code);
@@ -157,9 +242,29 @@ public class EditCustomerCommandHandlerTests
         _customerRepository.GetByShopAndIdAsync(shopId, active.Id, Arg.Any<CancellationToken>()).Returns(active);
 
         var reactivate = await _handler.HandleAsync(
-            new EditCustomerCommand(shopId, inactive.Id, "A", "+911234567890", null, true, 500m, CreditPolicyMode.Enforced, ActorUserId: staff.Id, Session: null), CancellationToken.None);
+            new EditCustomerCommand(
+                shopId,
+                inactive.Id,
+                "A",
+                "+911234567890",
+                null,
+                true,
+                500m,
+                CreditPolicyMode.Enforced,
+                ActorUserId: staff.Id,
+                Session: null), CancellationToken.None);
         var deactivate = await _handler.HandleAsync(
-            new EditCustomerCommand(shopId, active.Id, "B", "+911234567891", null, false, 500m, CreditPolicyMode.Enforced, ActorUserId: staff.Id, Session: null), CancellationToken.None);
+            new EditCustomerCommand(
+                shopId,
+                active.Id,
+                "B",
+                "+911234567891",
+                null,
+                false,
+                500m,
+                CreditPolicyMode.Enforced,
+                ActorUserId: staff.Id,
+                Session: null), CancellationToken.None);
 
         Assert.Equal(Errors.CustomerCredit.SettingsChangeNotPermitted.Code, reactivate.FirstError.Code);
         Assert.False(deactivate.IsError);
@@ -175,7 +280,18 @@ public class EditCustomerCommandHandlerTests
         _customerRepository.GetByShopAndIdAsync(shopId, customer.Id, Arg.Any<CancellationToken>()).Returns(customer);
 
         var result = await _handler.HandleAsync(
-            new EditCustomerCommand(shopId, customer.Id, "A", "+911234567890", null, true, 2000m, CreditPolicyMode.Enforced, Session: null, CreditTermsDays: 15, ActorUserId: manager.Id),
+            new EditCustomerCommand(
+                shopId,
+                customer.Id,
+                "A",
+                "+911234567890",
+                null,
+                true,
+                2000m,
+                CreditPolicyMode.Enforced,
+                Session: null,
+                CreditTermsDays: 15,
+                ActorUserId: manager.Id),
             CancellationToken.None);
 
         Assert.False(result.IsError);

@@ -63,10 +63,15 @@ internal sealed class MerchantBillingDelegationKeys(
             var settings = options.Get(optionsName);
             var reference = ParseVaultReference(settings, merchantJwt.Value.KeyVaultKeyId);
             if (reference is null)
+            {
                 return null;
+            }
 
             if (_vault?.Reference != reference)
+            {
                 _vault = new VaultKeyCache(reference, createVaultClient(reference.Vault, reference.ManagedIdentityClientId));
+            }
+
             return await ResolveVersionAsync(_vault, cancellationToken);
         }
         finally
@@ -79,17 +84,25 @@ internal sealed class MerchantBillingDelegationKeys(
     {
         var reference = cache.Reference;
         if (reference.Version is { } pinned)
+        {
             return cache.SigningKey ??= new VaultSigningKey(pinned, cache.Client.GetCryptographyClient(reference.Name, pinned));
+        }
 
         if (clock.GetUtcNow() < cache.RefreshAt)
+        {
             return cache.SigningKey;
+        }
 
         var key = await cache.Client.GetKeyAsync(reference.Name, cancellationToken: cancellationToken);
         var version = key.Value.Properties.Version;
         if (!MerchantBillingDelegationV1.IsKeyId(version) || key.Value.Properties.Enabled == false)
+        {
             cache.SigningKey = null;
+        }
         else if (cache.SigningKey?.Id != version)
+        {
             cache.SigningKey = new VaultSigningKey(version, cache.Client.GetCryptographyClient(reference.Name, version));
+        }
 
         cache.RefreshAt = clock.GetUtcNow() + VersionRefreshInterval;
         return cache.SigningKey;
@@ -100,15 +113,22 @@ internal sealed class MerchantBillingDelegationKeys(
         if (!string.IsNullOrEmpty(settings.LocalPrivateKeyPem) ||
             !Uri.TryCreate(settings.KeyVaultKeyId, UriKind.Absolute, out var uri) || !uri.IsWellFormedOriginalString() ||
             uri.Scheme != Uri.UriSchemeHttps || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+        {
             return null;
+        }
 
         var segments = uri.AbsolutePath.Split('/');
         if (segments.Length is < 3 or > 4 || segments[1] != "keys" || !MerchantBillingDelegationV1.IsKeyId(segments[2]))
+        {
             return null;
+        }
+
         var name = segments[2];
         var version = segments.Length == 4 ? segments[3] : null;
         if ((version is not null && !MerchantBillingDelegationV1.IsKeyId(version)) || SharesJwtKey(uri, name, ordinaryKey))
+        {
             return null;
+        }
 
         return new VaultKeyReference(new Uri(uri.GetLeftPart(UriPartial.Authority)), name, version, settings.ManagedIdentityClientId);
     }
@@ -117,7 +137,9 @@ internal sealed class MerchantBillingDelegationKeys(
     {
         if (!Uri.TryCreate(ordinaryKey, UriKind.Absolute, out var jwtUri) || jwtUri.Port != billingUri.Port ||
             !string.Equals(jwtUri.IdnHost.TrimEnd('.'), billingUri.IdnHost.TrimEnd('.'), StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         var segments = jwtUri.AbsolutePath.Trim('/').Split('/');
         return segments.Length >= 2 &&
@@ -139,19 +161,26 @@ internal sealed class MerchantBillingDelegationKeys(
 
     private static LocalSigningKey? ReadLocalKey(string id, string pem)
     {
-        var rsa = RSA.Create();
+        RSA? rsa = RSA.Create();
         try
         {
             rsa.ImportFromPem(pem);
             if (rsa.KeySize >= 2048)
-                return new LocalSigningKey(id, rsa);
+            {
+                var key = new LocalSigningKey(id, rsa);
+                rsa = null; // The key now owns the RSA instance.
+                return key;
+            }
         }
         catch (Exception exception) when (exception is ArgumentException or CryptographicException)
         {
             // An unusable test key leaves this boundary unavailable.
         }
+        finally
+        {
+            rsa?.Dispose();
+        }
 
-        rsa.Dispose();
         return null;
     }
 

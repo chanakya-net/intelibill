@@ -27,9 +27,7 @@ public sealed class GstFilingProfileHistoryTests
             effectiveFrom,
             frequency,
             band,
-            ActorId,
-            Now,
-            reason);
+            (ActorId, Now, reason));
 
     private static Shop CreateShopWithRegime(TaxRegime regime)
     {
@@ -151,7 +149,11 @@ public sealed class GstFilingProfileHistoryTests
         var empty = CreateSut();
         var midQuarterFirst = empty.Declare(
             ShopId,
-            new GstFilingDeclaration(new DateOnly(2026, 5, 1), GstFilingFrequency.Quarterly, AggregateTurnoverBand.UpToFiveCrore, "New GSTIN"),
+            new GstFilingDeclaration(
+                new DateOnly(2026, 5, 1),
+                GstFilingFrequency.Quarterly,
+                AggregateTurnoverBand.UpToFiveCrore,
+                "New GSTIN"),
             TaxRegime.Regular,
             new DateOnly(2026, 5, 12),
             Today,
@@ -162,7 +164,11 @@ public sealed class GstFilingProfileHistoryTests
 
         var midQuarterWithoutRegMonth = empty.Declare(
             ShopId,
-            new GstFilingDeclaration(new DateOnly(2026, 5, 1), GstFilingFrequency.Quarterly, AggregateTurnoverBand.UpToFiveCrore, "Not reg month"),
+            new GstFilingDeclaration(
+                new DateOnly(2026, 5, 1),
+                GstFilingFrequency.Quarterly,
+                AggregateTurnoverBand.UpToFiveCrore,
+                "Not reg month"),
             TaxRegime.Regular,
             new DateOnly(2026, 2, 10),
             Today,
@@ -170,12 +176,21 @@ public sealed class GstFilingProfileHistoryTests
             Now);
         Assert.Equal(Errors.GstFilingProfile.FrequencyChangeNotAtQuarterStart.Code, midQuarterWithoutRegMonth.FirstError.Code);
 
+        VerifyMonthlyRevisionChange();
+    }
+
+    private static void VerifyMonthlyRevisionChange()
+    {
         var existingMonthly = CreateSut(
             MakeRevision(1, new DateOnly(2026, 4, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.UpToFiveCrore));
 
         var optInAtQuarterStart = existingMonthly.Declare(
             ShopId,
-            new GstFilingDeclaration(new DateOnly(2026, 7, 1), GstFilingFrequency.Quarterly, AggregateTurnoverBand.UpToFiveCrore, "Opt into QRMP"),
+            new GstFilingDeclaration(
+                new DateOnly(2026, 7, 1),
+                GstFilingFrequency.Quarterly,
+                AggregateTurnoverBand.UpToFiveCrore,
+                "Opt into QRMP"),
             TaxRegime.Regular,
             null,
             Today,
@@ -186,7 +201,11 @@ public sealed class GstFilingProfileHistoryTests
 
         var optInMidQuarter = existingMonthly.Declare(
             ShopId,
-            new GstFilingDeclaration(new DateOnly(2026, 8, 1), GstFilingFrequency.Quarterly, AggregateTurnoverBand.UpToFiveCrore, "Invalid opt-in"),
+            new GstFilingDeclaration(
+                new DateOnly(2026, 8, 1),
+                GstFilingFrequency.Quarterly,
+                AggregateTurnoverBand.UpToFiveCrore,
+                "Invalid opt-in"),
             TaxRegime.Regular,
             null,
             Today,
@@ -198,7 +217,11 @@ public sealed class GstFilingProfileHistoryTests
             MakeRevision(1, new DateOnly(2026, 4, 1), GstFilingFrequency.Quarterly, AggregateTurnoverBand.UpToFiveCrore));
         var optOutMidQuarter = existingQuarterly.Declare(
             ShopId,
-            new GstFilingDeclaration(new DateOnly(2026, 5, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.UpToFiveCrore, "Mid-quarter opt-out"),
+            new GstFilingDeclaration(
+                new DateOnly(2026, 5, 1),
+                GstFilingFrequency.Monthly,
+                AggregateTurnoverBand.UpToFiveCrore,
+                "Mid-quarter opt-out"),
             TaxRegime.Regular,
             null,
             Today,
@@ -215,7 +238,11 @@ public sealed class GstFilingProfileHistoryTests
 
         var onMay = sut.Declare(
             ShopId,
-            new GstFilingDeclaration(new DateOnly(2026, 5, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.AboveFiveCrore, "Crossed 5 Cr"),
+            new GstFilingDeclaration(
+                new DateOnly(2026, 5, 1),
+                GstFilingFrequency.Monthly,
+                AggregateTurnoverBand.AboveFiveCrore,
+                "Crossed 5 Cr"),
             TaxRegime.Regular,
             null,
             Today,
@@ -225,7 +252,11 @@ public sealed class GstFilingProfileHistoryTests
 
         var onApril = sut.Declare(
             ShopId,
-            new GstFilingDeclaration(new DateOnly(2026, 4, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.AboveFiveCrore, "FY 2025-26 AATO > 5 Cr"),
+            new GstFilingDeclaration(
+                new DateOnly(2026, 4, 1),
+                GstFilingFrequency.Monthly,
+                AggregateTurnoverBand.AboveFiveCrore,
+                "FY 2025-26 AATO > 5 Cr"),
             TaxRegime.Regular,
             null,
             Today,
@@ -276,7 +307,11 @@ public sealed class GstFilingProfileHistoryTests
 
         var beforeRegistration = sut.Declare(
             ShopId,
-            new GstFilingDeclaration(new DateOnly(2026, 4, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.UpToFiveCrore, "Too early"),
+            new GstFilingDeclaration(
+                new DateOnly(2026, 4, 1),
+                GstFilingFrequency.Monthly,
+                AggregateTurnoverBand.UpToFiveCrore,
+                "Too early"),
             TaxRegime.Regular,
             new DateOnly(2026, 5, 10),
             Today,
@@ -286,7 +321,11 @@ public sealed class GstFilingProfileHistoryTests
 
         var exactlyTwelveMonths = sut.Declare(
             ShopId,
-            new GstFilingDeclaration(new DateOnly(2027, 6, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.UpToFiveCrore, "Boundary ok"),
+            new GstFilingDeclaration(
+                new DateOnly(2027, 6, 1),
+                GstFilingFrequency.Monthly,
+                AggregateTurnoverBand.UpToFiveCrore,
+                "Boundary ok"),
             TaxRegime.Regular,
             null,
             Today,
@@ -321,7 +360,11 @@ public sealed class GstFilingProfileHistoryTests
 
         var nullByteReason = empty.Declare(
             ShopId,
-            new GstFilingDeclaration(new DateOnly(2026, 4, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.UpToFiveCrore, "Bad\0reason"),
+            new GstFilingDeclaration(
+                new DateOnly(2026, 4, 1),
+                GstFilingFrequency.Monthly,
+                AggregateTurnoverBand.UpToFiveCrore,
+                "Bad\0reason"),
             TaxRegime.Regular,
             null,
             Today,
@@ -331,7 +374,11 @@ public sealed class GstFilingProfileHistoryTests
 
         var tooLongReason = empty.Declare(
             ShopId,
-            new GstFilingDeclaration(new DateOnly(2026, 4, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.UpToFiveCrore, new string('R', 501)),
+            new GstFilingDeclaration(
+                new DateOnly(2026, 4, 1),
+                GstFilingFrequency.Monthly,
+                AggregateTurnoverBand.UpToFiveCrore,
+                new string('R', 501)),
             TaxRegime.Regular,
             null,
             Today,
@@ -343,7 +390,11 @@ public sealed class GstFilingProfileHistoryTests
             MakeRevision(1, new DateOnly(2026, 4, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.UpToFiveCrore));
         var unchanged = existing.Declare(
             ShopId,
-            new GstFilingDeclaration(new DateOnly(2026, 7, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.UpToFiveCrore, "No actual change"),
+            new GstFilingDeclaration(
+                new DateOnly(2026, 7, 1),
+                GstFilingFrequency.Monthly,
+                AggregateTurnoverBand.UpToFiveCrore,
+                "No actual change"),
             TaxRegime.Regular,
             null,
             Today,

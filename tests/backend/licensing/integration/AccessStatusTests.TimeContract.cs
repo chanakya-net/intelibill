@@ -29,9 +29,14 @@ public sealed partial class AccessStatusTests
         }
 
         foreach (var row in contract.GetProperty("access").EnumerateArray())
+        {
             AssertAccess(contract, row);
+        }
+
         foreach (var row in contract.GetProperty("renewal").EnumerateArray())
+        {
             AssertRenewal(contract, row);
+        }
     }
 
     [Fact]
@@ -55,16 +60,24 @@ public sealed partial class AccessStatusTests
         var shop = Guid.NewGuid();
         var account = Guid.NewGuid();
         Assert.Equal(Shared.Contracts.V1.SubscriptionStatusV1.ShopRead, actions.GetProperty("shop").GetProperty("action").GetString());
-        Assert.Equal(Shared.Contracts.V1.SubscriptionStatusV1.AccountRead, actions.GetProperty("account").GetProperty("action").GetString());
+        Assert.Equal(
+            Shared.Contracts.V1.SubscriptionStatusV1.AccountRead,
+            actions.GetProperty("account").GetProperty("action").GetString());
         Assert.True(Shared.Contracts.V1.MerchantBillingDelegationV1.IsActorScoped(Shared.Contracts.V1.SubscriptionStatusV1.ShopRead));
         Assert.False(Shared.Contracts.V1.MerchantBillingDelegationV1.IsActorScoped(Shared.Contracts.V1.SubscriptionStatusV1.AccountRead));
-        Assert.Equal(actions.GetProperty("shop").GetProperty("path").GetString()!.Replace("{shopId}", shop.ToString("D"), StringComparison.Ordinal),
+        Assert.Equal(
+            actions.GetProperty("shop").GetProperty("path").GetString()!.Replace("{shopId}", shop.ToString("D"), StringComparison.Ordinal),
             Shared.Contracts.V1.SubscriptionStatusV1.ShopPath(shop));
         Assert.Equal(actions.GetProperty("account").GetProperty("continuation").GetString()!
-            .Replace("{accountId}", account.ToString("D"), StringComparison.Ordinal).Replace("{termId}", shop.ToString("D"), StringComparison.Ordinal),
+            .Replace(
+                "{accountId}",
+                account.ToString("D"),
+                StringComparison.Ordinal).Replace("{termId}", shop.ToString("D"), StringComparison.Ordinal),
             Shared.Contracts.V1.SubscriptionStatusV1.AccountPath(account, shop));
         Assert.Equal(Shared.Contracts.V1.SubscriptionStatusV1.PageSize, contract.GetProperty("pageSize").GetInt32());
-        Assert.Equal(Shared.Contracts.V1.SubscriptionStatusV1.States, contract.GetProperty("states").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(
+            Shared.Contracts.V1.SubscriptionStatusV1.States,
+            contract.GetProperty("states").EnumerateArray().Select(x => x.GetString()));
         Assert.Equal(Enum.GetNames<SubscriptionAccessState>(), contract.GetProperty("states").EnumerateArray().Select(x => x.GetString()));
         Assert.Equal(Enum.GetNames<SubscriptionBasis>(), contract.GetProperty("bases").EnumerateArray().Select(x => x.GetString()));
         var example = contract.GetProperty("example").Deserialize<Shared.Contracts.V1.ShopSubscriptionStatusV1>()!;
@@ -78,7 +91,10 @@ public sealed partial class AccessStatusTests
         var term = contract.GetProperty("terms").GetProperty(row.GetProperty("term").GetString()!);
         var basis = row.TryGetProperty("basis", out var overridden) ? overridden : term.GetProperty("basis");
         var facts = basis.ValueKind == JsonValueKind.Null
-            ? new SubscriptionAccessFacts(Instant(term.GetProperty("startsAt")), Instant(term.GetProperty("endsAt")), TermEvidenceState.Incomplete)
+            ? new SubscriptionAccessFacts(
+                Instant(term.GetProperty("startsAt")),
+                Instant(term.GetProperty("endsAt")),
+                TermEvidenceState.Incomplete)
             : new SubscriptionAccessFacts(Instant(term.GetProperty("startsAt")), Instant(term.GetProperty("endsAt")),
                 TermEvidenceState.Complete, Enum.Parse<SubscriptionBasis>(basis.GetString()!),
                 Anchor(term.GetProperty("anchorLocal"), term.GetProperty("period")), term.GetProperty("ordinal").GetInt32(),
@@ -123,16 +139,29 @@ public sealed partial class AccessStatusTests
         Assert.True(expect.GetProperty("start").GetString() == decision.Start.ToString(), $"{name}: {decision}");
         AssertOptional(expect, "startsAt", decision.StartsAt, name);
         AssertOptional(expect, "endsAt", decision.EndsAt, name);
-        if (expect.TryGetProperty("ordinal", out var ordinal)) Assert.True(ordinal.GetInt32() == decision.Ordinal, $"{name}: {decision}");
+        if (expect.TryGetProperty("ordinal", out var ordinal))
+        {
+            Assert.True(ordinal.GetInt32() == decision.Ordinal, $"{name}: {decision}");
+        }
+
         if (expect.TryGetProperty("includedGraceDays", out var days))
+        {
             Assert.True(days.GetInt32() == decision.IncludedGraceDays, $"{name}: {decision}");
+        }
+
         if (expect.TryGetProperty("anchorLocal", out var local))
+        {
             Assert.True(LocalAnchor(local) == decision.Anchor?.LocalStart, $"{name}: {decision}");
+        }
     }
 
     private static void AssertOptional(JsonElement expect, string field, DateTimeOffset? actual, string? name)
     {
-        if (!expect.TryGetProperty(field, out var value)) return;
+        if (!expect.TryGetProperty(field, out var value))
+        {
+            return;
+        }
+
         var expected = value.ValueKind == JsonValueKind.Null ? (DateTimeOffset?)null : Instant(value);
         Assert.True(expected == actual, $"{name}.{field}: expected {expected:O}, actual {actual:O}");
     }

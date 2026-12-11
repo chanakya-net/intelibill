@@ -38,7 +38,10 @@ public sealed partial class OwnershipTransferTests
         await QueueAtAccountFenceAsync(connection, fence, primaryArrival, replicaArrival);
         await using (var owners = new NpgsqlCommand(
             "SELECT count(*) FROM billing_account_members WHERE role = 1 AND status = 1", connection, fence))
+        {
             Assert.Equal(1L, await owners.ExecuteScalarAsync());
+        }
+
         await fence.CommitAsync();
 
         using var answerA = await resultA;
@@ -63,9 +66,17 @@ public sealed partial class OwnershipTransferTests
             "ALTER TABLE billing_ownership_acceptances ADD CONSTRAINT fixture_failure CHECK (false)");
         using var failed = await AcceptAsync(recipient.Client, proposal, key);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
-        Assert.Equal(1L, await CountAsync(host, $"SELECT count(*) FROM billing_account_members WHERE role = 1 AND revision = 1 AND merchant_user_id = '{owner.Actor:D}'"));
+        Assert.Equal(
+            1L,
+            await CountAsync(
+                host,
+                $"SELECT count(*) FROM billing_account_members WHERE role = 1 AND revision = 1 AND merchant_user_id = '{owner.Actor:D}'"));
         Assert.Equal(0L, await CountAsync(host, "SELECT count(*) FROM billing_ownership_acceptances"));
-        Assert.Equal(0L, await CountAsync(host, "SELECT count(*) FROM merchant_billing_delegation_uses WHERE action = 'billing.ownership-transfer.accept'"));
+        Assert.Equal(
+            0L,
+            await CountAsync(
+                host,
+                "SELECT count(*) FROM merchant_billing_delegation_uses WHERE action = 'billing.ownership-transfer.accept'"));
         Assert.Single(await InboxAsync(recipient.Client));
 
         await LicensingPostgreSqlFixture.ExecuteAsync(bootstrap,
@@ -119,7 +130,9 @@ public sealed partial class OwnershipTransferTests
         var path = BillingOwnershipTransfersV1.AcceptPath(transfer);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new AcceptBillingOwnershipTransferV1(key, 1,
             BillingOwnershipTransfersV1.Policy, true));
-        return BillingAccountsFixture.SendAsync(client, BillingAccountsFixture.Sign(host.Fixture, actor, BillingAccountsFixture.Create, bytes, claims =>
+        return BillingAccountsFixture.SendAsync(
+            client,
+            BillingAccountsFixture.Sign(host.Fixture, actor, BillingAccountsFixture.Create, bytes, claims =>
         {
             claims["action"] = BillingOwnershipTransfersV1.Accept;
             claims["path"] = path;

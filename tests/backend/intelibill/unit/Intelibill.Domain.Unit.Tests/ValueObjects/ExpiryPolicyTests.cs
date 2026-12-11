@@ -5,8 +5,14 @@ namespace Intelibill.Domain.Unit.Tests.ValueObjects;
 public class ExpiryPolicyTests
 {
     private static readonly DateOnly Today = new(2026, 10, 21);
-    private static ExpiryBatchFacts Facts(DateOnly? expiry = null) => new(Guid.NewGuid(), Guid.NewGuid(), expiry, null, 10m, 3m, false, true, 1);
-    private static ExpiryPolicy Policy(ExpiryMode mode = ExpiryMode.Block, bool required = false, bool inclusive = true, int days = 7, bool approval = false) => new(2, mode, required, inclusive, days, approval);
+    private static ExpiryBatchFacts Facts(
+        DateOnly? expiry = null) => new(Guid.NewGuid(), Guid.NewGuid(), expiry, null, 10m, 3m, false, true, 1);
+    private static ExpiryPolicy Policy(
+        ExpiryMode mode = ExpiryMode.Block,
+        bool required = false,
+        bool inclusive = true,
+        int days = 7,
+        bool approval = false) => new(2, mode, required, inclusive, days, approval);
 
     [Theory]
     [InlineData(ExpiryMode.Ignore, false, false, true, null)]
@@ -45,7 +51,10 @@ public class ExpiryPolicyTests
     {
         var decision = ExpiryPolicyEvaluator.Evaluate(Facts(Today), Policy(inclusive: inclusive), 2, Today.AddDays(elapsed));
         Assert.Equal(allowed, decision.Allowed);
-        if (!allowed) Assert.Equal("Expiry.Expired", decision.ReasonCode);
+        if (!allowed)
+        {
+            Assert.Equal("Expiry.Expired", decision.ReasonCode);
+        }
     }
 
     [Theory]
@@ -81,7 +90,9 @@ public class ExpiryPolicyTests
     [InlineData(false, true, 0, 0)]
     public void StockAndItemRefusals_WinOverWarningApproval(bool voided, bool active, int physical, int held)
     {
-        var batch = Facts(Today.AddDays(-1)) with { IsVoided = voided, ItemActive = active, PhysicalQuantity = physical, QuarantinedQuantity = held };
+        var batch = Facts(
+            Today.AddDays(-1)) with
+        { IsVoided = voided, ItemActive = active, PhysicalQuantity = physical, QuarantinedQuantity = held };
         var result = ExpiryPolicyEvaluator.Evaluate(batch, Policy(ExpiryMode.Warn, approval: true), 2, Today);
         Assert.False(result.Allowed);
         Assert.False(result.RequiresApproval);

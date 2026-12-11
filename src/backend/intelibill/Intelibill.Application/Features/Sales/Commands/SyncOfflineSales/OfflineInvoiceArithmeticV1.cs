@@ -58,14 +58,12 @@ internal static class OfflineInvoiceArithmeticV1
             itemDiscount[i] = line.IsServiceLine ? BigInteger.Zero : ItemDiscount(line, preTax[i]);
             beforeSale[i] = preTax[i] - itemDiscount[i];
             if (!line.IsServiceLine)
+            {
                 eligible += beforeSale[i];
+            }
         }
 
-        var saleDiscount = SaleDiscount(sale, eligible);
-        var weights = new BigInteger[count];
-        for (var i = 0; i < count; i++)
-            weights[i] = sale.Items[i].IsServiceLine || beforeSale[i] <= 0 ? BigInteger.Zero : beforeSale[i];
-        var allocation = AllocateLargestRemainder(saleDiscount, weights);
+        var allocation = AllocateSaleDiscount(sale, eligible, beforeSale);
 
         var lines = new List<OfflineExpectedLine>(count);
         var subtotal = BigInteger.Zero;
@@ -127,7 +125,10 @@ internal static class OfflineInvoiceArithmeticV1
     {
         var quotient = BigInteger.DivRem(BigInteger.Abs(numerator), denominator, out var remainder);
         if (remainder * 2 >= denominator)
+        {
             quotient += 1;
+        }
+
         return numerator.Sign < 0 ? -quotient : quotient;
     }
 
@@ -136,15 +137,24 @@ internal static class OfflineInvoiceArithmeticV1
         var allocation = new BigInteger[weights.Count];
         var weightSum = BigInteger.Zero;
         foreach (var weight in weights)
+        {
             weightSum += weight;
+        }
+
         if (total <= 0 || weightSum <= 0)
+        {
             return allocation;
+        }
 
         var remainders = new BigInteger[weights.Count];
         var remaining = total;
         for (var i = 0; i < weights.Count; i++)
         {
-            if (weights[i] <= 0) continue;
+            if (weights[i] <= 0)
+            {
+                continue;
+            }
+
             var share = BigInteger.DivRem(total * weights[i], weightSum, out remainders[i]);
             allocation[i] = BigInteger.Min(share, weights[i]);
             remaining -= allocation[i];
@@ -160,14 +170,25 @@ internal static class OfflineInvoiceArithmeticV1
             var progressed = false;
             foreach (var i in order)
             {
-                if (remaining == 0) break;
-                if (allocation[i] >= weights[i]) continue;
+                if (remaining == 0)
+                {
+                    break;
+                }
+
+                if (allocation[i] >= weights[i])
+                {
+                    continue;
+                }
+
                 allocation[i] += 1;
                 remaining -= 1;
                 progressed = true;
             }
 
-            if (!progressed) break;
+            if (!progressed)
+            {
+                break;
+            }
         }
 
         return allocation;
@@ -210,7 +231,11 @@ internal static class OfflineInvoiceArithmeticV1
 
     private static BigInteger ApplyDiscount(BigInteger basis, InstantDiscountType type, decimal value)
     {
-        if (basis <= 0 || value <= 0m) return BigInteger.Zero;
+        if (basis <= 0 || value <= 0m)
+        {
+            return BigInteger.Zero;
+        }
+
         return type switch
         {
             InstantDiscountType.Percentage => Percent(basis, Scaled(value, PercentScale)),
@@ -227,4 +252,20 @@ internal static class OfflineInvoiceArithmeticV1
     private static BigInteger Scaled(decimal value, int scale) => new(value * PowersOfTen[scale]);
 
     private static decimal Money(BigInteger cents) => (decimal)cents / 100m;
+
+    private static BigInteger[] AllocateSaleDiscount(
+        OfflineSaleSyncCommand sale,
+        BigInteger eligible,
+        BigInteger[] beforeSale)
+    {
+        var count = beforeSale.Length;
+        var saleDiscount = SaleDiscount(sale, eligible);
+        var weights = new BigInteger[count];
+        for (var i = 0; i < count; i++)
+        {
+            weights[i] = sale.Items[i].IsServiceLine || beforeSale[i] <= 0 ? BigInteger.Zero : beforeSale[i];
+        }
+
+        return AllocateLargestRemainder(saleDiscount, weights);
+    }
 }

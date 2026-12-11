@@ -14,6 +14,8 @@ public interface IMerchantCoverageReplacementExceptions
     Task<ErrorOr<CoverageReplacementExceptionV1>> RecoverCoverageExceptionAsync(MerchantBillingCaller caller, Guid account,
         Guid term, Guid key, CancellationToken ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     Task<ErrorOr<CoverageReplacementExceptionOwnerV1>> CoverageExceptionConsentAsync(MerchantBillingCaller caller, Guid account,
         Guid shop, Guid exceptionId, ShopAffiliationConsentAction action, Guid key, CancellationToken ct);
+#pragma warning restore IB1004
 }

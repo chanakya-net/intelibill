@@ -35,19 +35,28 @@ internal sealed class StandaloneProofEmail(
             FOR SHARE OF c
             """).ToListAsync(ct);
         if (rows is not [var proof])
+        {
             return null;
+        }
+
         var email = protector.UnprotectContactDestination(lease.AccountId, proof.ContactId, proof.ProtectedDestination);
         var token = protector.OpenProof(lease.AccountId, proof.ContactId, lease.Id, proof.ProtectedProof);
         if (email is null || token is null || !BillingEmailOptions.Mailbox(email)
             || !CryptographicOperations.FixedTimeEquals(NotificationDestinationProtector.HashEmail(email), proof.DestinationHash)
             || !CryptographicOperations.FixedTimeEquals(proof.VerificationTokenHash,
                 NotificationDestinationProtector.HashProof(lease.AccountId, proof.ContactId, proof.DestinationHash, token)))
+        {
             return null;
+        }
+
         var fragment = $"account={lease.AccountId:D}&contact={proof.ContactId:D}&proof={Uri.EscapeDataString(token)}";
         var url = new Uri(new Uri(options.Value.VerificationOrigin), $"/billing-contact/verify?lang={proof.Locale}#{fragment}");
         var text = BillingEmailRenderer.ProofText(proof.Locale);
         if (!await store.BeginSendAsync(lease, ct))
+        {
             return null;
+        }
+
         await tx.CommitAsync(ct);
         return BillingEmailRenderer.Compose(options.Value, lease.Id, email, text.Subject, $"{text.Body}\n{url.AbsoluteUri}");
     }

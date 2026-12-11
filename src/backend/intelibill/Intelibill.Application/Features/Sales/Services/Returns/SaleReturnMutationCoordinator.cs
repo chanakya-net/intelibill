@@ -49,14 +49,26 @@ internal sealed class SaleReturnMutationCoordinator(
         Func<ShopLicenceLease, CancellationToken, Task<ErrorOr<TResult>>> mutation,
         bool ownsTransaction, CancellationToken cancellationToken)
     {
-        if (ownsTransaction) await unitOfWork.BeginTransactionAsync(cancellationToken);
+        if (ownsTransaction)
+        {
+            await unitOfWork.BeginTransactionAsync(cancellationToken);
+        }
+
         var committed = false;
         var failing = false;
         try
         {
             var result = await ExecuteUnderFenceAsync(shopId, resolveSale, beforeBusinessLocks, mutation, cancellationToken);
-            if (result.IsError) return result;
-            if (ownsTransaction) await unitOfWork.CommitTransactionAsync(cancellationToken);
+            if (result.IsError)
+            {
+                return result;
+            }
+
+            if (ownsTransaction)
+            {
+                await unitOfWork.CommitTransactionAsync(cancellationToken);
+            }
+
             committed = true;
             return result;
         }
@@ -90,7 +102,9 @@ internal sealed class SaleReturnMutationCoordinator(
                     // Not the request's token: an abandoned request must still give its locks back.
                     await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
                 }
+#pragma warning disable CA1031 // Narrowing this catch would propagate previously handled failures.
                 catch (Exception) when (failing)
+#pragma warning restore CA1031
                 {
                     // The exception already on its way out says what went wrong; a rollback that
                     // fails after it (broken connection) must not replace it.
@@ -108,18 +122,76 @@ internal sealed class SaleReturnMutationCoordinator(
         CancellationToken ct)
     {
         var licence = await licenceFence.EnterAsync(shopId, LicenceAction.SourceCorrection, ct);
-        if (licence.IsError) return licence.Errors;
-        if (SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } denied) return denied;
+        if (licence.IsError)
+        {
+            return licence.Errors;
+        }
+
+        if (SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } denied)
+        {
+            return denied;
+        }
 
         var target = await resolveSale(ct);
-        if (target.IsError) return target.Errors;
+        if (target.IsError)
+        {
+            return target.Errors;
+        }
 
+        var periods = await LockReturnPeriodsAsync(shopId, target.Value, ct);
+        if (periods.IsError)
+        {
+            return periods.Errors;
+        }
+
+        var expiry = await expiryFence.AcquireAsync(shopId, false, ct);
+        if (expiry.IsError)
+        {
+            return expiry.Errors;
+        }
+
+        var ready = await beforeBusinessLocks(ct);
+        if (ready.IsError)
+        {
+            return ready.Errors;
+        }
+
+        var outcome = await saleRepository.LockForReturnMutationAsync(shopId, target.Value.SaleId, ct);
+        if (outcome != RowLockOutcome.Acquired)
+        {
+            return outcome switch
+            {
+                RowLockOutcome.NotFound => Errors.Sale.NotFound(target.Value.SaleId),
+                RowLockOutcome.TimedOut => Errors.Sale.ReturnSaleBusy,
+                _ => throw new InvalidOperationException($"Unknown sale lock outcome '{outcome}'."),
+            };
+        }
+
+        if (SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } lockDenial)
+        {
+            return lockDenial;
+        }
+
+        var result = await mutation(licence.Value, ct);
+        return !result.IsError && SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } writeDenial
+            ? writeDenial : result;
+    }
+
+    private async Task<ErrorOr<Success>> LockReturnPeriodsAsync(
+        Guid shopId,
+        SaleReturnLockTarget target,
+        CancellationToken ct)
+    {
         var shop = await shopRepository.GetByIdAsync(shopId, ct);
-        if (shop is null) return Errors.Shop.ShopNotFound;
+        if (shop is null)
+        {
+            return Errors.Shop.ShopNotFound;
+        }
+
         PostingInstant = businessClock.UtcNow;
         var today = businessClock.GetBusinessDate(PostingInstant.Value, shop.BusinessTimeZoneId);
-        var periodError = await AuthorizePeriodsAsync(shopId, today, target.Value.ExtraPostingDates, ct);
-        if (target.Value.CreditNoteVoidFence is { } gstVoidFence)
+        var periodError = await AuthorizePeriodsAsync(shopId, today, target.ExtraPostingDates, ct);
+        if (target.CreditNoteVoidFence is { } gstVoidFence)
         {
             var isClosedCreditNotePeriod = periodError is { Count: > 0 }
                 && (periodError[0].Code == Errors.GstCreditNote.OriginalPeriodClosedCode
@@ -139,27 +211,12 @@ internal sealed class SaleReturnMutationCoordinator(
             }
         }
 
-        if (periodError is { } closed) return closed;
+        if (periodError is { } closed)
+        {
+            return closed;
+        }
 
-        var expiry = await expiryFence.AcquireAsync(shopId, false, ct);
-        if (expiry.IsError) return expiry.Errors;
-
-        var ready = await beforeBusinessLocks(ct);
-        if (ready.IsError) return ready.Errors;
-
-        var outcome = await saleRepository.LockForReturnMutationAsync(shopId, target.Value.SaleId, ct);
-        if (outcome != RowLockOutcome.Acquired)
-            return outcome switch
-            {
-                RowLockOutcome.NotFound => Errors.Sale.NotFound(target.Value.SaleId),
-                RowLockOutcome.TimedOut => Errors.Sale.ReturnSaleBusy,
-                _ => throw new InvalidOperationException($"Unknown sale lock outcome '{outcome}'."),
-            };
-
-        if (SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } lockDenial) return lockDenial;
-        var result = await mutation(licence.Value, ct);
-        return !result.IsError && SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } writeDenial
-            ? writeDenial : result;
+        return Result.Success;
     }
 
     private async Task<List<Error>?> AuthorizePeriodsAsync(
@@ -235,7 +292,9 @@ internal sealed class SaleReturnMutationCoordinator(
         for (Exception? current = exception; current is not null; current = current.InnerException)
         {
             if (current is DbException { SqlState: { } sqlState })
+            {
                 return sqlState;
+            }
         }
 
         return null;

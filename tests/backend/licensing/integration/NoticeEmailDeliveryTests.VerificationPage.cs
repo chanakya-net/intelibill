@@ -14,7 +14,10 @@ public sealed partial class NoticeEmailDeliveryTests
     public async Task HolderMustExplicitlyConsentWithAnActiveProof(string scenario, HttpStatusCode expected)
     {
         var clock = new BillingDelegationClock { Now = ShopTrialFixture.Start };
-        await using var fixture = await EntitlementDeliveryFixture.StartAsync(database, licensingExtras: mailpit.BillingSettings(), businessClock: clock);
+        await using var fixture = await EntitlementDeliveryFixture.StartAsync(
+            database,
+            licensingExtras: mailpit.BillingSettings(),
+            businessClock: clock);
         var owner = await SignInAsync(fixture.Hosts);
         var account = await CreateAccountAsync(owner.Client);
         var address = BillingAccountsFixture.UniqueEmail();
@@ -34,15 +37,29 @@ public sealed partial class NoticeEmailDeliveryTests
         Assert.DoesNotContain(" checked", html);
         var key = Guid.NewGuid();
         Task<HttpStatusCode> Post(string email, string source, Guid operation) => ConfirmPublicAsync(fixture.LicensingApi, origin, source,
-            new { accountId = account, contactId = contact.ContactId, operationKey = operation, verifiedEmail = email, proofToken = proof,
-                optedIn = false, locale = "ta-IN" });
+            new
+            {
+                accountId = account,
+                contactId = contact.ContactId,
+                operationKey = operation,
+                verifiedEmail = email,
+                proofToken = proof,
+                optedIn = false,
+                locale = "ta-IN"
+            });
         Assert.Equal(HttpStatusCode.Forbidden, await Post(address, "https://wrong.example.test", key));
         Assert.Equal(HttpStatusCode.BadRequest, await Post(BillingAccountsFixture.UniqueEmail(), origin, key));
         if (scenario == "expire")
+        {
             clock.Now = clock.Now.AddHours(24);
+        }
+
         if (scenario == "revoke")
+        {
             (await owner.Client.PostAsJsonAsync(contacts + $"/{contact.ContactId:D}/revoke",
                 new RevokeBillingContactRequestV1(Guid.NewGuid()))).EnsureSuccessStatusCode();
+        }
+
         Assert.Equal(expected, await Post(address, origin, key));
         if (expected == HttpStatusCode.NoContent)
         {
@@ -62,13 +79,23 @@ public sealed partial class NoticeEmailDeliveryTests
         await using var replica = fixture.Hosts.Licensing.WithWebHostBuilder(_ => { });
         using var second = replica.CreateClient();
         const string origin = "http://localhost:5081";
-        var body = new { accountId = Guid.NewGuid(), contactId = Guid.NewGuid(), operationKey = Guid.NewGuid(),
-            verifiedEmail = "nobody@example.test", proofToken = "proof", optedIn = false, locale = "en-IN" };
+        var body = new
+        {
+            accountId = Guid.NewGuid(),
+            contactId = Guid.NewGuid(),
+            operationKey = Guid.NewGuid(),
+            verifiedEmail = "nobody@example.test",
+            proofToken = "proof",
+            optedIn = false,
+            locale = "en-IN"
+        };
 
         // Refused requests still spend the window, alternating replicas, as the in-process limiter did on one.
         for (var attempt = 0; attempt < 60; attempt++)
+        {
             Assert.Equal(HttpStatusCode.Forbidden,
                 await ConfirmPublicAsync(attempt % 2 == 0 ? fixture.LicensingApi : second, origin, "https://wrong.example.test", body));
+        }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, origin + "/billing-contact/verify");
         request.Content = JsonContent.Create(body);

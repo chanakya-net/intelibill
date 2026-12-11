@@ -11,7 +11,6 @@ using Intelibill.Application.Features.Sales.Services;
 using Intelibill.Application.Features.Sales.Services.Pricing;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
-using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Features.Sales.Queries.PreviewSale;
 
@@ -24,71 +23,101 @@ public sealed class PreviewSaleQueryHandler(
     IBusinessClock businessClock,
     IExpiryPolicyFence expiryFence, IUnitOfWork unitOfWork)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<SalePreviewDto>> Handle(
         PreviewSaleQuery query,
         CancellationToken cancellationToken)
     {
         if (query.Items is null || query.Items.Count == 0)
+        {
             return Errors.Sale.ItemsRequired;
+        }
 
         var user = await userRepository.GetByIdAsync(query.ActorUserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.ActorUserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var mode = SalesGstPolicy.From(shop.TaxRegime);
         var recordSaleItems = MapToRecordSaleItems(query);
 
-        return await PostingTransaction.RunAsync<SalePreviewDto>(unitOfWork, async ct =>
+        return await PostingTransaction.RunAsync<SalePreviewDto>(
+            unitOfWork,
+            ct => LockExpiryAndPriceAsync(query, shop, mode, recordSaleItems, ct),
+            cancellationToken);
+    }
+#pragma warning restore CA1062
+
+    private async Task<ErrorOr<SalePreviewDto>> LockExpiryAndPriceAsync(
+        PreviewSaleQuery query,
+        Domain.Entities.Shop shop,
+        SalesGstMode mode,
+        List<RecordSaleItemCommand> recordSaleItems,
+        CancellationToken ct)
+    {
+        var locked = await expiryFence.AcquireAsync(query.ShopId, false, ct);
+        if (locked.IsError)
         {
-            var locked = await expiryFence.AcquireAsync(query.ShopId, false, ct);
-            if (locked.IsError) return locked.Errors;
-            var evaluatedAt = businessClock.UtcNow;
-            var businessDate = businessClock.GetBusinessDate(evaluatedAt, shop.BusinessTimeZoneId);
-            var validationWarnings = new List<string>();
-            var validationOrError = await saleLineValidator.ValidateLinesAsync(
-                query.ShopId,
-                recordSaleItems,
-                validationWarnings,
-                ct,
-                mode: mode);
+            return locked.Errors;
+        }
 
-            if (validationOrError.IsError)
-                return validationOrError.Errors;
+        var evaluatedAt = businessClock.UtcNow;
+        var businessDate = businessClock.GetBusinessDate(evaluatedAt, shop.BusinessTimeZoneId);
+        var validationWarnings = new List<string>();
+        var validationOrError = await saleLineValidator.ValidateLinesAsync(
+            query.ShopId,
+            recordSaleItems,
+            validationWarnings,
+            ct,
+            mode: mode);
 
-            var validatedLines = validationOrError.Value.Lines;
-            var hsnCheck = SaleLineHsn.CheckClientAgrees(validatedLines, mode);
-            if (hsnCheck.IsError)
-                return hsnCheck.Errors;
+        if (validationOrError.IsError)
+        {
+            return validationOrError.Errors;
+        }
 
-            var pricingRequest = RecordSaleLineMapping.BuildPricingRequest(
-                query.ShopId, evaluatedAt, validatedLines, query.SaleDiscount, mode);
+        var validatedLines = validationOrError.Value.Lines;
+        var hsnCheck = SaleLineHsn.CheckClientAgrees(validatedLines, mode);
+        if (hsnCheck.IsError)
+        {
+            return hsnCheck.Errors;
+        }
 
-            var pricingOrError = await pricingCalculator.CalculateAsync(pricingRequest, cancellationToken);
-            if (pricingOrError.IsError)
-                return pricingOrError.Errors;
+        var pricingRequest = RecordSaleLineMapping.BuildPricingRequest(
+            query.ShopId, evaluatedAt, validatedLines, query.SaleDiscount, mode);
 
-            var pricing = pricingOrError.Value;
+        var pricingOrError = await pricingCalculator.CalculateAsync(pricingRequest, ct);
+        if (pricingOrError.IsError)
+        {
+            return pricingOrError.Errors;
+        }
 
-            var warnings = BuildWarnings(validatedLines, validationWarnings, shop);
-            var lineDtos = BuildLineDtos(validatedLines, pricing, shop);
+        var pricing = pricingOrError.Value;
 
-            return BuildPreviewDto(
-                pricing,
-                lineDtos,
-                warnings,
-                await expiryGuard.EvaluateAsync(query.ShopId, businessDate, validatedLines, ct),
-                shop.TaxProfileRevision,
-                mode);
-        }, cancellationToken);
+        var warnings = BuildWarnings(validatedLines, validationWarnings, shop);
+        var lineDtos = BuildLineDtos(validatedLines, pricing, shop);
+
+        return BuildPreviewDto(
+            pricing,
+            lineDtos,
+            warnings,
+            await expiryGuard.EvaluateAsync(query.ShopId, businessDate, validatedLines, ct),
+            shop.TaxProfileRevision,
+            mode);
     }
 
     private static List<RecordSaleItemCommand> MapToRecordSaleItems(PreviewSaleQuery query)
@@ -235,7 +264,10 @@ public sealed class PreviewSaleQueryHandler(
                     line.Command.ClientLineKey));
             }
 
-            if (!string.Equals(line.Command.ItemName.Trim(), line.Item?.Name ?? line.Service?.Name ?? line.Command.ItemName, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(
+                line.Command.ItemName.Trim(),
+                line.Item?.Name ?? line.Service?.Name ?? line.Command.ItemName,
+                StringComparison.OrdinalIgnoreCase))
             {
                 const string nameMismatchMessage = "Client line item name differs from current item name.";
                 warningMessages.Add(nameMismatchMessage);

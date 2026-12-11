@@ -23,11 +23,14 @@ internal sealed partial class IdentitySmsWorker(IServiceScopeFactory scopes, ILo
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            try { await DeliverOneAsync(stoppingToken); }
+            try
+            { await DeliverOneAsync(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             // Never log the exception itself: a provider client puts the request body, and so the
             // code and the full destination, into its message.
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception) { LogDeliveryFailure(logger); }
+#pragma warning restore CA1031
         }
     }
 
@@ -37,7 +40,10 @@ internal sealed partial class IdentitySmsWorker(IServiceScopeFactory scopes, ILo
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var repository = scope.ServiceProvider.GetRequiredService<IPhoneChallengeRepository>();
         var queue = scope.ServiceProvider.GetRequiredService<IdentitySmsOutbox>();
-        if (!queue.Enabled) return;
+        if (!queue.Enabled)
+        {
+            return;
+        }
 
         IdentitySms? message;
         await using (var transaction = await repository.BeginAsync(ct))
@@ -47,7 +53,10 @@ internal sealed partial class IdentitySmsWorker(IServiceScopeFactory scopes, ILo
                 .Where(x => x.CompletedAt == null && x.NextAttemptAt <= now && x.Attempts < 5)
                 .OrderBy(x => x.CreatedAt)
                 .FirstOrDefaultAsync(ct);
-            if (message is null) return;
+            if (message is null)
+            {
+                return;
+            }
 
             var challenge = message.ChallengeId is { } challengeId
                 ? await repository.FindForUpdateAsync(challengeId, ct)
@@ -73,6 +82,7 @@ internal sealed partial class IdentitySmsWorker(IServiceScopeFactory scopes, ILo
         await db.SaveChangesAsync(ct);
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Identity SMS delivery failed; durable bounded retry remains scheduled. Inspect queue attempt counts.")]
+    [LoggerMessage(Level = LogLevel
+        .Warning, Message = "Identity SMS delivery failed; durable bounded retry remains scheduled. Inspect queue attempt counts.")]
     private static partial void LogDeliveryFailure(ILogger logger);
 }

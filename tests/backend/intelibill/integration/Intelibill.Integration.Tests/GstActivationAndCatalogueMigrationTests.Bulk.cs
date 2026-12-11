@@ -37,16 +37,7 @@ public sealed partial class GstActivationAndCatalogueMigrationTests
         }, Ct);
         var serviceId = (await ReadSuccessAsync(svcRes)).GetProperty("serviceId").GetGuid();
 
-        // Activate Regular GST -> existing sellables require GST review.
-        using var activatePut = await client.PutAsJsonAsync($"/api/shops/{actor.Shop}/tax-profile", new
-        {
-            legalName = "Approval Test Mart",
-            gstNumber = ValidKarnatakaGstin,
-            stateCode = "29",
-            taxRegime = "Regular",
-            invoiceSeriesCode = "G",
-            eInvoiceStatus = "BelowThreshold",
-        }, Ct);
+        using var activatePut = await RequestRegularGstActivationAsync(client, actor);
         var activated = await ReadSuccessAsync(activatePut);
         var revision = activated.GetProperty("taxProfileRevision").GetInt32();
 
@@ -56,89 +47,13 @@ public sealed partial class GstActivationAndCatalogueMigrationTests
         Assert.Equal(2, pending.GetProperty("pendingItemCount").GetInt32());
         Assert.Equal(1, pending.GetProperty("pendingServiceCount").GetInt32());
 
-        // Direct sale of unapproved good fails before numbering/stock with Sale.GstReviewRequired.
-        var good1Line = new
-        {
-            inventoryBatchId = batch1Id,
-            barcode = barcode1,
-            batchNumber = "LOT-1",
-            itemName = "Packaged Tea 250g",
-            quantity = 1m,
-            costPrice = 50m,
-            salesPrice = 100m,
-            mrp = 100m,
-            taxRatePercent = 0m,
-            isPriceIncludingTax = true,
-            itemDiscount = new { type = 0, value = 0m },
-            clientLineKey = "line-1",
-            lineType = "Goods",
-        };
-        using var gatedSaleRes = await client.PostAsJsonAsync("/api/sales", new
-        {
-            paymentMethod = (int)PaymentMethod.Cash,
-            paidAmount = 100m,
-            dueAmount = 0m,
-            expectedTaxProfileRevision = revision,
-            idempotencyKey = $"gated-{Guid.NewGuid():N}",
-            saleDiscount = new { type = 0, value = 0m },
-            items = new[] { good1Line },
-        }, Ct);
+        using var gatedSaleRes = await SellUnapprovedGoodAsync(client, batch1Id, barcode1, revision);
         await AssertProblemAsync(gatedSaleRes, HttpStatusCode.Conflict, "Sale.GstReviewRequired");
-        await using (var db = Open(Migrator))
-        {
-            Assert.Equal(0, await db.Sales.CountAsync(s => s.ShopId == actor.Shop, Ct));
-            Assert.Equal(10m, (await db.InventoryBatches.SingleAsync(b => b.Id == batch1Id, Ct)).Quantity);
-        }
-
-        // Approve Good 1 with KeepSellingPrice (inclusive ₹100 at 5% GST, HSN 090240).
-        var item1Pending = pending.GetProperty("items").EnumerateArray().Single(x => x.GetProperty("itemId").GetGuid() == good1Id);
-        var batch1Version = item1Pending.GetProperty("lots")[0].GetProperty("version").GetUInt32();
-        using var approveRes = await client.PostAsJsonAsync($"/api/shops/{actor.Shop}/gst-approval/items/{good1Id}", new
-        {
-            expectedActivationRevision = revision,
-            expectedItemVersion = item1Pending.GetProperty("version").GetUInt32(),
-            hsnCode = "090240",
-            supplyClass = "Taxable",
-            defaultTaxRatePercent = 5m,
-            pricePolicy = "KeepSellingPrice",
-            lotOverrides = new[]
-            {
-                new { batchId = batch1Id, expectedBatchVersion = batch1Version, taxRatePercent = 5m },
-            },
-        }, Ct);
+        using var approveRes = await VerifyNoStockChangeAndApproveGoodAsync(client, actor, good1Id, batch1Id, revision, pending);
         var approved = await ReadSuccessAsync(approveRes);
         Assert.Equal("090240", approved.GetProperty("hsnCode").GetString());
 
-        // Good 1 can now issue a valid GST invoice at ₹100 total while Good 2 stays pending.
-        using var okSaleRes = await client.PostAsJsonAsync("/api/sales", new
-        {
-            paymentMethod = (int)PaymentMethod.Cash,
-            paidAmount = 100m,
-            dueAmount = 0m,
-            expectedTaxProfileRevision = revision,
-            idempotencyKey = $"ok-gst-{Guid.NewGuid():N}",
-            saleDiscount = new { type = 0, value = 0m },
-            items = new[]
-            {
-                new
-                {
-                    inventoryBatchId = batch1Id,
-                    barcode = barcode1,
-                    batchNumber = "LOT-1",
-                    itemName = "Packaged Tea 250g",
-                    quantity = 1m,
-                    costPrice = 50m,
-                    salesPrice = 100m,
-                    mrp = 100m,
-                    taxRatePercent = 5m,
-                    isPriceIncludingTax = true,
-                    hsnCode = "090240",
-                    itemDiscount = new { type = 0, value = 0m },
-                    clientLineKey = "line-1",
-                    lineType = "Goods",
-                },
-            },
-        }, Ct);
+        using var okSaleRes = await SellApprovedGoodAsync(client, batch1Id, barcode1, revision);
         var okSale = await ReadSuccessAsync(okSaleRes);
         Assert.StartsWith("G/", okSale.GetProperty("invoiceNumber").GetString()!, StringComparison.Ordinal);
         Assert.Equal(100m, okSale.GetProperty("totalAmount").GetDecimal());
@@ -171,6 +86,124 @@ public sealed partial class GstActivationAndCatalogueMigrationTests
         }, Ct);
         await AssertProblemAsync(staleApproveRes, HttpStatusCode.Conflict, "GstApproval.SellableVersionConflict");
 
+        await VerifyApprovalAfterUnrelatedEditAsync(client, good1Id, barcode1, serviceId, revision);
+    }
+
+    private static async Task<HttpResponseMessage> SellUnapprovedGoodAsync(
+        HttpClient client,
+        Guid batch1Id,
+        string barcode1,
+        int revision)
+    {
+        // Direct sale of unapproved good fails before numbering/stock with Sale.GstReviewRequired.
+        var good1Line = new
+        {
+            inventoryBatchId = batch1Id,
+            barcode = barcode1,
+            batchNumber = "LOT-1",
+            itemName = "Packaged Tea 250g",
+            quantity = 1m,
+            costPrice = 50m,
+            salesPrice = 100m,
+            mrp = 100m,
+            taxRatePercent = 0m,
+            isPriceIncludingTax = true,
+            itemDiscount = new { type = 0, value = 0m },
+            clientLineKey = "line-1",
+            lineType = "Goods",
+        };
+        var gatedSaleRes = await client.PostAsJsonAsync("/api/sales", new
+        {
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 100m,
+            dueAmount = 0m,
+            expectedTaxProfileRevision = revision,
+            idempotencyKey = $"gated-{Guid.NewGuid():N}",
+            saleDiscount = new { type = 0, value = 0m },
+            items = new[] { good1Line },
+        }, Ct);
+        return gatedSaleRes;
+    }
+
+    private async Task<HttpResponseMessage> VerifyNoStockChangeAndApproveGoodAsync(
+        HttpClient client,
+        Actor actor,
+        Guid good1Id,
+        Guid batch1Id,
+        int revision,
+        JsonElement pending)
+    {
+        await using (var db = Open(Migrator))
+        {
+            Assert.Equal(0, await db.Sales.CountAsync(s => s.ShopId == actor.Shop, Ct));
+            Assert.Equal(10m, (await db.InventoryBatches.SingleAsync(b => b.Id == batch1Id, Ct)).Quantity);
+        }
+
+        // Approve Good 1 with KeepSellingPrice (inclusive ₹100 at 5% GST, HSN 090240).
+        var item1Pending = pending.GetProperty("items").EnumerateArray().Single(x => x.GetProperty("itemId").GetGuid() == good1Id);
+        var batch1Version = item1Pending.GetProperty("lots")[0].GetProperty("version").GetUInt32();
+        var approveRes = await client.PostAsJsonAsync($"/api/shops/{actor.Shop}/gst-approval/items/{good1Id}", new
+        {
+            expectedActivationRevision = revision,
+            expectedItemVersion = item1Pending.GetProperty("version").GetUInt32(),
+            hsnCode = "090240",
+            supplyClass = "Taxable",
+            defaultTaxRatePercent = 5m,
+            pricePolicy = "KeepSellingPrice",
+            lotOverrides = new[]
+            {
+                new { batchId = batch1Id, expectedBatchVersion = batch1Version, taxRatePercent = 5m },
+            },
+        }, Ct);
+        return approveRes;
+    }
+
+    private static async Task<HttpResponseMessage> SellApprovedGoodAsync(
+        HttpClient client,
+        Guid batch1Id,
+        string barcode1,
+        int revision)
+    {
+        // Good 1 can now issue a valid GST invoice at ₹100 total while Good 2 stays pending.
+        var okSaleRes = await client.PostAsJsonAsync("/api/sales", new
+        {
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 100m,
+            dueAmount = 0m,
+            expectedTaxProfileRevision = revision,
+            idempotencyKey = $"ok-gst-{Guid.NewGuid():N}",
+            saleDiscount = new { type = 0, value = 0m },
+            items = new[]
+            {
+                new
+                {
+                    inventoryBatchId = batch1Id,
+                    barcode = barcode1,
+                    batchNumber = "LOT-1",
+                    itemName = "Packaged Tea 250g",
+                    quantity = 1m,
+                    costPrice = 50m,
+                    salesPrice = 100m,
+                    mrp = 100m,
+                    taxRatePercent = 5m,
+                    isPriceIncludingTax = true,
+                    hsnCode = "090240",
+                    itemDiscount = new { type = 0, value = 0m },
+                    clientLineKey = "line-1",
+                    lineType = "Goods",
+                },
+            },
+        }, Ct);
+        return okSaleRes;
+    }
+
+    private async Task VerifyApprovalAfterUnrelatedEditAsync(
+        HttpClient client,
+        Guid good1Id,
+        string barcode1,
+        Guid serviceId,
+        int revision)
+    {
         // Unrelated edit on Good 1 retains approval; material HSN edit invalidates approval.
         using var renameRes = await client.PatchAsJsonAsync($"/api/items/{good1Id}", new
         {
@@ -230,36 +263,7 @@ public sealed partial class GstActivationAndCatalogueMigrationTests
             var batches = new List<InventoryBatch>(500);
             for (var i = 0; i < 500; i++)
             {
-                var isReady = i < 460;
-                var item = Item.Create(
-                    actor.Shop,
-                    $"Bulk Item {i:D3}",
-                    null,
-                    "pcs",
-                    $"BLK{i:D6}",
-                    true,
-                    actor.User,
-                    isReady ? "100630" : null,
-                    isReady ? 5m : 0m,
-                    true,
-                    null,
-                    GstSupplyClass.Taxable);
-                items.Add(item);
-                batches.Add(InventoryBatch.Create(
-                    actor.Shop,
-                    item.Id,
-                    $"LOT-{i:D3}",
-                    10m,
-                    60m,
-                    100m,
-                    100m,
-                    isReady ? 5m : 0m,
-                    true,
-                    null,
-                    null,
-                    null,
-                    actor.User,
-                    false).Value);
+                SeedCatalogueItem(actor, items, batches, i);
             }
 
             db.Items.AddRange(items);
@@ -282,21 +286,7 @@ public sealed partial class GstActivationAndCatalogueMigrationTests
 
         // Owner starts a durable catalogue scan.
         using var startRes = await client.PostAsJsonAsync($"/api/shops/{actor.Shop}/gst-catalogue-preparation/scans", new { }, Ct);
-        var started = await ReadSuccessAsync(startRes);
-        var scanId = started.GetProperty("scanId").GetGuid();
-
-        // Claim and execute the queued scan deterministically via GstCatalogueScanClaimer + GstCatalogueScanRunner.
-        await using (var claimScope = host.Services.CreateAsyncScope())
-        {
-            var claimer = claimScope.ServiceProvider.GetRequiredService<GstCatalogueScanClaimer>();
-            var claim = await claimer.TryClaimNextAsync(Ct);
-            Assert.NotNull(claim);
-            Assert.Equal(scanId, claim.ScanId);
-
-            await using var runScope = host.Services.CreateAsyncScope();
-            var runner = runScope.ServiceProvider.GetRequiredService<GstCatalogueScanRunner>();
-            await runner.RunAsync(claim, Ct);
-        }
+        var scanId = await RunQueuedCatalogueScanAsync(host, startRes);
 
         using var pollRes = await client.GetAsync(
             $"/api/shops/{actor.Shop}/gst-catalogue-preparation/scans/{scanId}?status=ReadyToApply&page=1&pageSize=10", Ct);
@@ -321,6 +311,77 @@ public sealed partial class GstActivationAndCatalogueMigrationTests
                 pricePolicy = "KeepSellingPrice",
             },
             Ct);
+        await VerifyBulkPreviewAndApprovalAsync(fakeBarcodeLookup, client, actor, activationRevision, scanId, previewRes);
+    }
+
+    private static void SeedCatalogueItem(
+        Actor actor,
+        List<Item> items,
+        List<InventoryBatch> batches,
+        int i)
+    {
+        var isReady = i < 460;
+        var item = Item.Create(
+            actor.Shop,
+            $"Bulk Item {i:D3}",
+            null,
+            "pcs",
+            $"BLK{i:D6}",
+            true,
+            actor.User,
+            isReady ? "100630" : null,
+            isReady ? 5m : 0m,
+            true,
+            null,
+            GstSupplyClass.Taxable);
+        items.Add(item);
+        batches.Add(InventoryBatch.Create(
+            actor.Shop,
+            item.Id,
+            $"LOT-{i:D3}",
+            10m,
+            60m,
+            100m,
+            100m,
+            isReady ? 5m : 0m,
+            true,
+            null,
+            null,
+            null,
+            actor.User,
+            false).Value);
+    }
+
+    private static async Task<Guid> RunQueuedCatalogueScanAsync(
+        ApiWebApplicationFactory host,
+        HttpResponseMessage startRes)
+    {
+        var started = await ReadSuccessAsync(startRes);
+        var scanId = started.GetProperty("scanId").GetGuid();
+
+        // Claim and execute the queued scan deterministically via GstCatalogueScanClaimer + GstCatalogueScanRunner.
+        await using (var claimScope = host.Services.CreateAsyncScope())
+        {
+            var claimer = claimScope.ServiceProvider.GetRequiredService<GstCatalogueScanClaimer>();
+            var claim = await claimer.TryClaimNextAsync(Ct);
+            Assert.NotNull(claim);
+            Assert.Equal(scanId, claim.ScanId);
+
+            await using var runScope = host.Services.CreateAsyncScope();
+            var runner = runScope.ServiceProvider.GetRequiredService<GstCatalogueScanRunner>();
+            await runner.RunAsync(claim, Ct);
+        }
+        return scanId;
+    }
+
+    private async Task VerifyBulkPreviewAndApprovalAsync(
+        FakeNullAuthBarcodeLookup fakeBarcodeLookup,
+        HttpClient client,
+        Actor actor,
+        int activationRevision,
+        Guid scanId,
+        HttpResponseMessage previewRes)
+    {
         var bulkPreview = await ReadSuccessAsync(previewRes);
         Assert.Equal(458, bulkPreview.GetProperty("selectedCount").GetInt32());
         var selectedRows = bulkPreview.GetProperty("resolvedRows").EnumerateArray()
@@ -379,7 +440,9 @@ public sealed partial class GstActivationAndCatalogueMigrationTests
         // Verify PostgreSQL state: 458 approved, 42 still pending, ₹100 selling price / 10 qty / ₹60 cost untouched.
         await using (var db = Open(Migrator))
         {
-            var approvedCount = await db.Items.CountAsync(i => i.ShopId == actor.Shop && i.SalesGstApprovedRevision == activationRevision, Ct);
+            var approvedCount = await db.Items.CountAsync(
+                i => i.ShopId == actor.Shop && i.SalesGstApprovedRevision == activationRevision,
+                Ct);
             var pendingCount = await db.Items.CountAsync(i => i.ShopId == actor.Shop && i.SalesGstApprovedRevision == null, Ct);
             Assert.Equal(458, approvedCount);
             Assert.Equal(42, pendingCount);
@@ -403,7 +466,10 @@ public sealed partial class GstActivationAndCatalogueMigrationTests
         {
             CallCount++;
             if (authorizationHeader is not null)
+            {
                 AllCallsOmittedAuthorization = false;
+            }
+
             return Task.FromResult<ErrorOr<ExternalProductLookupResult?>>((ExternalProductLookupResult?)null);
         }
     }

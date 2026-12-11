@@ -39,7 +39,9 @@ public sealed partial class CoverageTransferApprovalTests
         Assert.NotEqual(s.DestinationTerm, term);
         Assert.Equal(term, await s.F.Checkout.Delivery.MerchantScalarAsync(
             $"SELECT term_id FROM shop_license_states WHERE account_id='{named.Account}' AND shop_id='{s.North.ShopId}'"));
-        Assert.Equal("Allowed", await CoverageExceptionTests.FencedTradingAtAsync(s.F, s.North.ShopId, CapacityIncreaseQuoteTests.February29));
+        Assert.Equal(
+            "Allowed",
+            await CoverageExceptionTests.FencedTradingAtAsync(s.F, s.North.ShopId, CapacityIncreaseQuoteTests.February29));
         Assert.Equal(1L, await s.F.CountAsync("payment_fulfilment_shops",
             $"account_id='{named.Account}' AND shop_id='{s.North.ShopId}' AND term_id='{term}'"));
         Assert.Equal(3L, await s.F.CountAsync("payment_fulfilment_shops", $"term_id='{s.Term}'"));

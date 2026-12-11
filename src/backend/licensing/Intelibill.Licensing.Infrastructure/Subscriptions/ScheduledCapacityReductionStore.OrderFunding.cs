@@ -82,11 +82,21 @@ internal sealed partial class ScheduledCapacityReductionStore
     public async Task<bool> ReductionOrderCurrentAsync(CheckoutQuoteV1 quote, DateTimeOffset now, CancellationToken ct)
     {
         if (quote.Reduction is not { } red)
+        {
             return true;
+        }
+
         if (quote.TermId is not { } term
-                || await quotes.SourceAsync(quote.AccountId, term, now, ct) is not { CompleteEvidence: true, Superseded: false, Closed: false } live
+                || await quotes.SourceAsync(
+                    quote.AccountId,
+                    term,
+                    now,
+                    ct) is not { CompleteEvidence: true, Superseded: false, Closed: false } live
                 || live.CancellationRevision % 2 != 0)
+        {
             return false;
+        }
+
         var hash = live.Hash();
         return await db.SelectScalar(
                 () => ((
@@ -133,7 +143,9 @@ internal sealed partial class ScheduledCapacityReductionStore
             .SetProperty(persistedRow => persistedRow.FundedAt, fundedAt),
                 ct);
         if (updated != 1)
+        {
             throw new InvalidOperationException("Verified reduction order has no open schedule.");
+        }
     }
 
     public Task<string?> OrderStateAsync(Guid account, Guid orderId, CancellationToken ct) =>

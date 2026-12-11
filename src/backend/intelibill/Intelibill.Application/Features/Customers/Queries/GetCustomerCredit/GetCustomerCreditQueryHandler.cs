@@ -16,12 +16,15 @@ public sealed class GetCustomerCreditQueryHandler(
     ICustomerRepository customerRepository,
     ICustomerLedgerEntryRepository customerLedgerEntryRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<CustomerCreditStatusDto>> HandleAsync(GetCustomerCreditQuery query, CancellationToken cancellationToken)
     {
         var customer = await customerRepository.GetByShopAndIdAsync(query.ShopId, query.CustomerId, cancellationToken);
         if (customer is null)
+        {
             return Errors.Customer.CustomerNotFound;
+        }
 
         var exposure = await customerLedgerEntryRepository.GetCustomerBalanceAsync(query.ShopId, query.CustomerId, cancellationToken);
         var state = CustomerCreditState.Of(customer);
@@ -35,4 +38,5 @@ public sealed class GetCustomerCreditQueryHandler(
             exposure,
             CustomerCreditPolicy.AvailableCredit(state, exposure));
     }
+#pragma warning restore CA1062
 }

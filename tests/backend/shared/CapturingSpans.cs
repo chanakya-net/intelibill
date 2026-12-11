@@ -20,7 +20,10 @@ internal sealed class CapturingSpans : BaseProcessor<Activity>
         bool Ended() => _spans.Any(span => span.TraceId == traceId && span.Kind == ActivityKind.Server
             && (serverRoute is null || span.Text.Contains(serverRoute, StringComparison.Ordinal)));
         for (var attempt = 0; attempt < 50 && !Ended(); attempt++)
+        {
             await Task.Delay(100);
+        }
+
         Assert.True(Ended(), $"No server span for trace {traceId} reached the exporter position.");
         return [.. _spans.Where(span => span.TraceId == traceId).Select(span => (span.Kind, span.Text))];
     }

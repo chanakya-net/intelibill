@@ -222,7 +222,9 @@ internal sealed class PooledMerchantHost : WebApplicationFactory<Program>
     private void EnsureSnapshotsCaptured()
     {
         if (_initialTillOptions is not null)
+        {
             return;
+        }
 
         var till = Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
         _initialTillOptions = new TillOptionsSnapshot(till.Enabled, [.. till.AllowedShopIds], till.MixedTenderEnabled);
@@ -332,9 +334,15 @@ internal sealed class PooledMerchantHost : WebApplicationFactory<Program>
                     ["oldestPendingSeconds"] = (long)oldestPending.TotalSeconds,
                 };
                 if (exhausted > 0)
+                {
                     return HealthCheckResult.Degraded("Identity mail has messages that exhausted their delivery attempts.", data: data);
+                }
+
                 if (oldestPending > BacklogThreshold)
+                {
                     return HealthCheckResult.Degraded("Identity mail delivery is behind.", data: data);
+                }
+
                 return HealthCheckResult.Healthy(data: data);
             }
             catch (Exception exception) when (exception is NpgsqlException or InvalidOperationException or TimeoutException)

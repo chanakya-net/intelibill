@@ -15,7 +15,9 @@ public sealed partial class SlotAssignmentTests
     internal static async Task<Guid> BeginAsync(Package p, Guid term, Guid shop)
     {
         using var response = await p.Payer.Client.PostAsJsonAsync(Slots(p, term), Request(shop, Guid.NewGuid()));
-        Assert.True(response.IsSuccessStatusCode, $"Slot request returned {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+        Assert.True(
+            response.IsSuccessStatusCode,
+            $"Slot request returned {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("assignmentId").GetGuid();
     }
 
@@ -77,11 +79,18 @@ public sealed partial class SlotAssignmentTests
         while ((long)(await f.ScalarAsync("""
             SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event='advisory'
               AND cardinality(pg_blocking_pids(pid))>0
-            """))! < 2) await Task.Delay(10, deadline.Token);
+            """))! < 2)
+        {
+            await Task.Delay(10, deadline.Token);
+        }
+
         await gate.CommitAsync();
         foreach (var response in await pending)
         {
-            using (response) Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            using (response)
+            {
+                Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            }
         }
     }
 
@@ -89,8 +98,11 @@ public sealed partial class SlotAssignmentTests
     {
         var receipts = new List<byte[]>();
         foreach (var shop in p.Shops.Skip(2))
+        {
             receipts.Add((byte[])(await f.Checkout.Delivery.MerchantScalarAsync(
                 $"SELECT payload FROM entitlement_messages WHERE shop_id='{shop.ShopId}' AND kind='CoverageSlotConsent'"))!);
+        }
+
         return receipts.ToArray();
     }
 

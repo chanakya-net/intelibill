@@ -1,4 +1,4 @@
-﻿namespace Intelibill.Infrastructure;
+namespace Intelibill.Infrastructure;
 
 public class Class1
 {

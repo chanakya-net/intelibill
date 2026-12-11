@@ -35,11 +35,13 @@ public sealed class CreatePurchaseOrderDraftCommandHandler(
     IPurchaseOrderNumberGenerator numberGenerator,
     PurchaseOrderTrading trading)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.NewTrading)]
     public Task<ErrorOr<PurchaseOrderDetailDto>> HandleAsync(
         CreatePurchaseOrderDraftCommand command, CancellationToken cancellationToken) =>
         trading.RunAsync(command.ActorUserId, command.ActiveShopId, command.Session,
             Errors.PurchaseOrder.UserCannotCreatePurchaseOrder, ct => StageAsync(command, ct), cancellationToken);
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<PurchaseOrder>> StageAsync(
         CreatePurchaseOrderDraftCommand command, CancellationToken cancellationToken)
@@ -49,7 +51,9 @@ public sealed class CreatePurchaseOrderDraftCommandHandler(
         {
             supplier = await supplierRepository.GetByIdAsync(supplierId, cancellationToken);
             if (supplier is null || supplier.ShopId != command.ActiveShopId)
+            {
                 return Errors.Supplier.SupplierNotFound;
+            }
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -69,10 +73,15 @@ public sealed class CreatePurchaseOrderDraftCommandHandler(
         var lines = await PurchaseOrderDraftLines.ValidateAsync(command.ActiveShopId,
             command.Lines.Select(line => (line.ItemId, line.Description, line.ExpectedQuantity, line.UnitCost)),
             itemRepository, cancellationToken);
-        if (lines.IsError) return lines.Errors;
+        if (lines.IsError)
+        {
+            return lines.Errors;
+        }
 
         foreach (var line in lines.Value)
+        {
             po.AddLine(line.ItemId, line.Description, line.ExpectedQuantity, line.UnitCost);
+        }
 
         await purchaseOrderRepository.AddAsync(po, cancellationToken);
         return po;

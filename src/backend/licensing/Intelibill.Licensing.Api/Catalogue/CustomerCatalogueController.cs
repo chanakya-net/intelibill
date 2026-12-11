@@ -35,7 +35,9 @@ public sealed class CustomerCatalogueController(IMessageBus bus) : ControllerBas
     {
         var proof = ReadCatalogueProof(PublishedCatalogueV1.VersionPath(versionId));
         if (proof is null || versionId == Guid.Empty)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var result = await bus.InvokeAsync<ErrorOr<PublishedPlanVersionV1>>(
 
@@ -54,7 +56,9 @@ public sealed class CustomerCatalogueController(IMessageBus bus) : ControllerBas
             HttpMethods.Get,
             BillingChangeStampsV1.Path(account));
         if (proof is null || !MerchantDelegationRequest.HasNoBody(HttpContext))
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         Response.Headers.CacheControl = "no-store";
         var result = await bus.InvokeAsync<ErrorOr<BillingChangeStampsV1>>(
@@ -68,7 +72,9 @@ public sealed class CustomerCatalogueController(IMessageBus bus) : ControllerBas
     {
         var proof = ReadCatalogueProof(PublishedCatalogueV1.ReadPath(after));
         if (proof is null || after == Guid.Empty)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var result = await bus.InvokeAsync<ErrorOr<PublishedCatalogueV1>>(
 

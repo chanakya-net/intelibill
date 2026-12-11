@@ -25,15 +25,21 @@ public sealed class InviteShopMemberCommandHandler(
     /// </summary>
     private const int InvitationsPerShopPerHour = 20;
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<ShopInvitationDto>> HandleAsync(
         InviteShopMemberCommand command,
         CancellationToken cancellationToken)
     {
         if (!MembershipAuthority.TryParseAssignableRole(command.Role, out var role))
+        {
             return Errors.Users.RoleNotSupported;
+        }
+
         if (!mail.Enabled)
+        {
             return Errors.Users.InvitationDeliveryUnavailable;
+        }
 
         var email = command.Email.Trim().ToLowerInvariant();
         var now = clock.GetUtcNow();
@@ -51,18 +57,24 @@ public sealed class InviteShopMemberCommandHandler(
 
         await authority.LockUsersAsync(CollectUsersToLock(command.ActorUserId, existingUser, pendingUser), cancellationToken);
         if (!await authority.LockShopAsync(command.ShopId, cancellationToken))
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var actorMembership = await authority.LockMembershipAsync(command.ShopId, command.ActorUserId, cancellationToken);
         if (ValidateActorOwnership(actorMembership) is { } actorError)
+        {
             return actorError;
+        }
 
         // Enter the target shop's transaction-local RLS scope before emitting shop audit rows.
         await tenantScope.EnterAsync(command.ShopId, cancellationToken);
 
         var shop = await shopRepository.GetByIdWithMembersAsync(command.ShopId, cancellationToken);
         if (await ValidateInvitationEligibilityAsync(shop, command.ShopId, email, now, cancellationToken) is { } eligibilityError)
+        {
             return eligibilityError;
+        }
 
         // A resend supersedes: at most one link for this shop and address is ever redeemable.
         await authority.RevokePendingInvitationsAsync(
@@ -75,13 +87,16 @@ public sealed class InviteShopMemberCommandHandler(
             "Superseded");
 
         var pendingUserId = ResolveOrProvisionPendingUserId(existingUser, pendingUser, email);
-        var invitation = CreateAndQueueInvitation(command, shop!, email, role, actorMembership, pendingUserId, now);
+        var invitation = CreateAndQueueInvitation(command, shop!, (email, role), actorMembership, pendingUserId, now);
 
         if (!await authority.CommitAsync(cancellationToken))
+        {
             return Errors.Users.InvitationAlreadyMember;
+        }
 
         return ToDto(invitation, now);
     }
+#pragma warning restore CA1062
 
     private static List<Guid> CollectUsersToLock(Guid actorUserId, User? existingUser, User? pendingUser)
     {
@@ -158,12 +173,13 @@ public sealed class InviteShopMemberCommandHandler(
     private ShopInvitation CreateAndQueueInvitation(
         InviteShopMemberCommand command,
         Shop shop,
-        string email,
-        ShopRole role,
+        (string Email, ShopRole Role) offer,
         ShopMembership actorMembership,
         Guid? pendingUserId,
         DateTimeOffset now)
     {
+        var (email, role) = offer;
+
         var token = InvitationTokens.New();
         var invitation = ShopInvitation.Create(
             command.ShopId,

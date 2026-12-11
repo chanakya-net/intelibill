@@ -20,7 +20,10 @@ public sealed partial class SessionRefreshTests
         }
         finally
         {
-            foreach (var response in responses) response.Dispose();
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
         }
 
         var winner = responses[0].StatusCode == HttpStatusCode.OK ? signed.Browser : second;
@@ -50,13 +53,20 @@ public sealed partial class SessionRefreshTests
 
             var responses = await Task.WhenAll(holders.Select(holder => RefreshAsync(holder.Browser, holder.Csrf)));
             var statuses = responses.Select(response => response.StatusCode).ToArray();
-            foreach (var response in responses) response.Dispose();
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
+
             Assert.Equal(1, statuses.Count(status => status == HttpStatusCode.OK));
             Assert.All(statuses, status => Assert.Contains(status, new[] { HttpStatusCode.OK, HttpStatusCode.Unauthorized }));
         }
         finally
         {
-            foreach (var holder in holders) holder.Browser.Dispose();
+            foreach (var holder in holders)
+            {
+                holder.Browser.Dispose();
+            }
         }
 
         Assert.Equal(2L, await CountAsync(signed, "admin_refresh_credentials"));

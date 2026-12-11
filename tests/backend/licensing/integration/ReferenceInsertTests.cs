@@ -27,7 +27,10 @@ public sealed class ReferenceInsertTests(LicensingPostgreSqlFixture fixture) : I
                 var candidate = NewAccount();
                 db.Add(candidate);
                 if (attempts == 1)
+                {
                     db.Entry(candidate).Property<string>("BusinessReference").CurrentValue = reference;
+                }
+
                 await db.SaveChangesAsync();
                 return candidate;
             }, CancellationToken.None);

@@ -47,7 +47,9 @@ internal sealed class OfflineLicenceEvidenceStore(ApplicationDbContext db, Offli
                           select new { membership.AuthorityVersion, session.ScopeVersion, session.ExpiresAt, session.SecurityVersion })
             .SingleOrDefaultAsync(ct);
         if (live is null)
+        {
             return null;
+        }
 
         // Offline, the device cannot renew past its current refresh credential or its session end.
         // Without a usable matching refresh credential the device has no valid offline auth lifetime.
@@ -57,7 +59,9 @@ internal sealed class OfflineLicenceEvidenceStore(ApplicationDbContext db, Offli
                 && token.ConsumedAt == null && token.ExpiresAt > now)
             .MaxAsync(token => (DateTimeOffset?)token.ExpiresAt, ct);
         if (refresh is not { } usable)
+        {
             return null;
+        }
 
         var deadline = usable < live.ExpiresAt ? usable : live.ExpiresAt;
         return new OfflineAuthFacts(live.AuthorityVersion, live.ScopeVersion, OfflinePermitContractV1.Instant(deadline));
@@ -72,7 +76,10 @@ internal sealed class OfflineLicenceEvidenceStore(ApplicationDbContext db, Offli
         {
             var result = await action();
             if (result.IsError)
+            {
                 await transaction.RollbackToSavepointAsync(name, CancellationToken.None);
+            }
+
             await transaction.ReleaseSavepointAsync(name, CancellationToken.None);
             return result;
         }
@@ -193,7 +200,10 @@ internal sealed class OfflineLicenceEvidenceStore(ApplicationDbContext db, Offli
 
         // Only the request that stored the permit reports it, in the permit's own transaction.
         if (stored && observations is not null)
+        {
             await observations.AppendPermitAsync(permit, ct);
+        }
+
         return stored;
     }
 }

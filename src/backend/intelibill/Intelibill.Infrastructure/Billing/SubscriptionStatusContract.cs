@@ -27,7 +27,10 @@ internal static class SubscriptionStatusContract
             || status.AccountId != account
             || status.Items is not { Length: <= SubscriptionStatusV1.PageSize } items
             || status.PaymentVerification != SubscriptionStatusV1.NotAvailable)
+        {
             return false;
+        }
+
         var previous = after;
         var anyEnforced = false;
         foreach (var item in items)
@@ -36,9 +39,15 @@ internal static class SubscriptionStatusContract
                 || shops.Length > SubscriptionStatusV1.MaximumCoveredShops || item.CoveredShopCount < shops.Length
                 || shops.Any(shop => shop is null || !IsValidSynchronization(shop.Synchronization))
                 || (previous is { } prior && term.TermId.CompareTo(prior) <= 0))
+            {
                 return false;
+            }
+
             if (shops.Any(shop => shop.Synchronization?.EnforcementActivatedAt is not null))
+            {
                 anyEnforced = true;
+            }
+
             previous = term.TermId;
         }
         return (!anyEnforced || !status.ObserveOnly)
@@ -48,10 +57,16 @@ internal static class SubscriptionStatusContract
 
     private static bool IsValidSynchronization(EntitlementSynchronizationV1? sync)
     {
-        if (sync is null) return true;
+        if (sync is null)
+        {
+            return true;
+        }
+
         if (sync.SavedAccountRevision <= 0 || sync.SavedShopRevision <= 0 ||
             !EntitlementSnapshotsV1.IsInstant(sync.SavedVerifiedAt) || !HasCoherentConfirmation(sync))
+        {
             return false;
+        }
 
         return sync.State switch
         {

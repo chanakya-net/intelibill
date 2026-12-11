@@ -8,6 +8,7 @@ namespace Intelibill.Licensing.Infrastructure.Migrations;
 [Migration("20261130110000_ReadableBillingReferences")]
 public sealed class ReadableBillingReferences : Migration
 {
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql("""
@@ -21,6 +22,7 @@ public sealed class ReadableBillingReferences : Migration
             """);
         foreach (var (table, prefix) in ReferenceTables)
         {
+#pragma warning disable IB1001 // Preserve the exact SQL emitted by existing migrations.
             migrationBuilder.Sql($$"""
                 ALTER TABLE public.{{table}} ADD COLUMN business_reference text NOT NULL DEFAULT public.random_billing_reference('{{prefix}}'),
                     ADD CONSTRAINT {{table}}_business_reference_key UNIQUE (business_reference),
@@ -71,6 +73,7 @@ public sealed class ReadableBillingReferences : Migration
               account_id=nullif(current_setting('app.billing_account_id',true),'')::uuid AND
               actor_id=nullif(current_setting('app.billing_actor_id',true),'')::uuid);
             """);
+#pragma warning restore IB1001
         migrationBuilder.Sql("""
             CREATE FUNCTION public.billing_lookup_shop_eligible(ac uuid, shop uuid, affiliation uuid, purpose text)
             RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
@@ -86,6 +89,7 @@ public sealed class ReadableBillingReferences : Migration
         migrationBuilder.Sql(OrderRead);
         migrationBuilder.Sql(ProviderRead);
     }
+#pragma warning restore CA1062
 
     private static readonly (string Table, string Prefix)[] ReferenceTables =
     [
@@ -102,6 +106,7 @@ public sealed class ReadableBillingReferences : Migration
         "payment_routing_events", "refund_approvals", "operational_restrictions", "operational_restriction_releases",
     ];
 
+#pragma warning disable IB1001 // Preserve the exact SQL emitted by existing migrations.
     private const string OrderRead = """
         CREATE FUNCTION public.billing_lookup_orders(ac uuid, actor uuid, purpose text, query text, seek_at timestamptz,
             seek_id uuid, amount bigint, billing_date date, state_filter text, evaluated timestamptz)
@@ -155,7 +160,9 @@ public sealed class ReadableBillingReferences : Migration
           ORDER BY s.created_at DESC, s.order_id DESC LIMIT 26
         $$;
         """;
+#pragma warning restore IB1001
 
+#pragma warning disable IB1001 // Preserve the exact SQL emitted by existing migrations.
     private const string ProviderRead = """
         CREATE FUNCTION public.provider_billing_lookup(admin uuid, session_id uuid, kind text, ac uuid, purpose text, query text,
             seek_name text, seek_at timestamptz, seek_id uuid, amount bigint, billing_date date, state_filter text, evaluated timestamptz)
@@ -215,7 +222,9 @@ public sealed class ReadableBillingReferences : Migration
         REVOKE ALL ON FUNCTION public.provider_billing_lookup(uuid,uuid,text,uuid,text,text,text,timestamptz,uuid,bigint,date,text,timestamptz)
             FROM PUBLIC;
         """;
+#pragma warning restore IB1001
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         foreach (var table in ReferenceTables.Select(source => source.Table).Append("reopening_owner_consents"))
@@ -239,12 +248,17 @@ public sealed class ReadableBillingReferences : Migration
             DROP INDEX public.billing_account_name_seek, public.checkout_order_history_seek, public.checkout_order_amount_seek;
             """);
         foreach (var table in ProviderTables)
+        {
             migrationBuilder.Sql($"DROP POLICY billing_lookup_owner_read ON public.{table};");
+        }
         foreach (var (table, _) in ReferenceTables)
+        {
             migrationBuilder.Sql($"""
                 DROP TRIGGER retain_business_reference ON public.{table};
                 ALTER TABLE public.{table} DROP COLUMN business_reference;
                 """);
+        }
         migrationBuilder.Sql("DROP FUNCTION public.random_billing_reference(text);");
     }
+#pragma warning restore CA1062
 }

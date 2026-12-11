@@ -18,6 +18,7 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
 {
     // ── Login ────────────────────────────────────────────────────────────
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("login")]
     [RateLimit(Limit = 10, PeriodInMinutes = 1, BackoffMinutes = 3, Subject = RateLimitSubject.Account, FailClosed = true)]
     [LicenceAction(LicenceAction.Authentication)]
@@ -31,9 +32,11 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
 
         return result.ToActionResult(auth => Ok(auth));
     }
+#pragma warning restore CA1062
 
     // ── Password reset ────────────────────────────────────────────────────────
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("password-reset/request")]
     [RateLimit(Limit = 5, PeriodInMinutes = 15, BackoffMinutes = 15, Subject = RateLimitSubject.Destination, FailClosed = true)]
     [LicenceAction(LicenceAction.Authentication)]
@@ -46,10 +49,17 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
             cancellationToken);
 
         if (result.IsError && result.FirstError.Code == "Auth.EmailDeliveryUnavailable")
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new ProblemDetails { Status = 503, Title = result.FirstError.Code, Detail = result.FirstError.Description });
+        {
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new ProblemDetails { Status = 503, Title = result.FirstError.Code, Detail = result.FirstError.Description });
+        }
+
         return result.ToActionResult(_ => Ok(new { message = "If an account with that email exists, a reset link has been sent." }));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("password-reset/confirm")]
     [RateLimit(Limit = 5, PeriodInMinutes = 15, BackoffMinutes = 15, Subject = RateLimitSubject.Account, FailClosed = true)]
     [LicenceAction(LicenceAction.Authentication)]
@@ -63,9 +73,11 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
 
         return result.ToActionResult(_ => Ok(new { message = "Password has been reset successfully." }));
     }
+#pragma warning restore CA1062
 
     // ── Token management ──────────────────────────────────────────────────────
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("token/refresh")]
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<IActionResult> RefreshToken(
@@ -78,7 +90,9 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
 
         return result.ToActionResult(auth => Ok(auth));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("token/revoke")]
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<IActionResult> RevokeToken(
@@ -91,6 +105,7 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
 
         return result.ToActionResult(_ => NoContent());
     }
+#pragma warning restore CA1062
 }
 
 // ── Request models ─────────────────────────────────────────────────────────────

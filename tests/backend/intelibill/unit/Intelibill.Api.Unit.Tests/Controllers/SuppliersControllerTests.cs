@@ -104,7 +104,19 @@ public class SuppliersControllerTests
             true,
             false);
 
-        var dto = new SupplierDto(Guid.NewGuid(), request.Name, request.ContactPersonName, request.ContactPersonPhone, request.Address, request.City, request.StateCode, request.Pin, false, request.IsActive, request.IsPreferred, 0m);
+        var dto = new SupplierDto(
+            Guid.NewGuid(),
+            request.Name,
+            request.ContactPersonName,
+            request.ContactPersonPhone,
+            request.Address,
+            request.City,
+            request.StateCode,
+            request.Pin,
+            false,
+            request.IsActive,
+            request.IsPreferred,
+            0m);
         _bus.InvokeAsync<ErrorOr<SupplierDto>>(Arg.Any<object>(), Arg.Any<CancellationToken>()).Returns(dto);
 
         var result = await _controller.AddSupplier(request, CancellationToken.None);
@@ -166,7 +178,13 @@ public class SuppliersControllerTests
             new Claim("active_shop_id", shopId.ToString()));
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var entryDto = new SupplierLedgerEntryDto(Guid.NewGuid(), supplierId, Domain.Enums.SupplierLedgerEntryType.PaymentMade, 500m, today, null);
+        var entryDto = new SupplierLedgerEntryDto(
+            Guid.NewGuid(),
+            supplierId,
+            Domain.Enums.SupplierLedgerEntryType.PaymentMade,
+            500m,
+            today,
+            null);
         _bus.InvokeAsync<ErrorOr<SupplierLedgerEntryDto>>(Arg.Any<object>(), Arg.Any<CancellationToken>())
             .Returns((ErrorOr<SupplierLedgerEntryDto>)entryDto);
 

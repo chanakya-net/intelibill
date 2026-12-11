@@ -13,7 +13,9 @@ internal sealed partial class Gstr2bRepository
         Gstr2bPeriodKey key, int limit, CancellationToken ct)
     {
         if (!context.Database.IsNpgsql())
+        {
             return await ScopedCases(key).OrderBy(item => item.Id).Take(limit).ToListAsync(ct);
+        }
 
         RequireCaseTransaction();
         return await context.Gstr2bMatchCases
@@ -37,7 +39,9 @@ internal sealed partial class Gstr2bRepository
     public async Task<Gstr2bMatchCase?> GetCaseForUpdateAsync(Gstr2bPeriodKey key, Guid caseId, CancellationToken ct)
     {
         if (!context.Database.IsNpgsql())
+        {
             return await ScopedCases(key).SingleOrDefaultAsync(item => item.Id == caseId, ct);
+        }
 
         RequireCaseTransaction();
         var rows = await context.Gstr2bMatchCases
@@ -53,6 +57,7 @@ internal sealed partial class Gstr2bRepository
     public Task<Gstr2bMatchCase?> GetCaseAsync(Gstr2bPeriodKey key, Guid caseId, CancellationToken ct) =>
         ScopedCases(key).AsNoTracking().SingleOrDefaultAsync(item => item.Id == caseId, ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<Gstr2bPage<Gstr2bMatchCase>> ListCasesAsync(
         Gstr2bPeriodKey key,
         Gstr2bCaseStatus? status,
@@ -61,16 +66,28 @@ internal sealed partial class Gstr2bRepository
         int offset,
         int limit,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         var query = ScopedCases(key).AsNoTracking();
         if (status.HasValue)
+        {
             query = query.Where(item => item.Status == status.Value);
+        }
+
         if (status is not Gstr2bCaseStatus.Resolved)
+        {
             query = query.Where(item => item.IsCurrent);
+        }
+
         if (outcome.HasValue)
+        {
             query = query.Where(item => item.CurrentOutcome == outcome.Value);
+        }
+
         if (supplierGstin is not null)
+        {
             query = query.Where(item => item.SupplierGstin == supplierGstin);
+        }
 
         var count = await query.CountAsync(ct);
         var items = await query.OrderByDescending(item => item.IsCurrent).ThenBy(item => item.Status)
@@ -101,7 +118,9 @@ internal sealed partial class Gstr2bRepository
         Gstr2bPeriodKey key, IReadOnlyCollection<Guid> caseIds, CancellationToken ct)
     {
         if (caseIds.Count == 0)
+        {
             return [];
+        }
 
         var audit = context.Gstr2bMatchCaseEvents.AsNoTracking().Where(entry =>
             entry.ShopId == key.ShopId && entry.RecipientGstin == key.RecipientGstin && entry.ReturnPeriodValue == key.ReturnPeriod.Value
@@ -126,6 +145,8 @@ internal sealed partial class Gstr2bRepository
     private void RequireCaseTransaction()
     {
         if (context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Locking GSTR-2B cases requires a transaction.");
+        }
     }
 }

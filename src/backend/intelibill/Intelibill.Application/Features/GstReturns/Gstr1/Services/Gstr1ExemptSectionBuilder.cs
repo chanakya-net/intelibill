@@ -11,6 +11,7 @@ public static class Gstr1ExemptSectionBuilder
 {
     private static readonly string[] CanonicalOrder = ["INTRB2B", "INTRAB2B", "INTRB2C", "INTRAB2C"];
 
+#pragma warning disable CA1062 // An explicit null guard on documents would change exception behavior.
     public static IReadOnlyList<Gstr1NilRow> Build(IReadOnlyList<ClassifiedGstr1Document> documents)
     {
         var buckets = new Dictionary<string, NilAccumulator>(StringComparer.Ordinal);
@@ -62,6 +63,7 @@ public static class Gstr1ExemptSectionBuilder
 
         return rows;
     }
+#pragma warning restore CA1062
 
     private static string SupplyTypeOf(bool isInterstate, bool isRegisteredBuyer) =>
         (isInterstate, isRegisteredBuyer) switch

@@ -41,7 +41,7 @@ public sealed partial class ShopSetupGateLicensingTests
         using var client = CreateClient(host);
         var shop = await CreateShopAsync(client);
         using var service = await client.PostAsJsonAsync("/api/services", new
-            { name = "Repair", price = 3m, taxRatePercent = 0m, taxIncluded = false, isActive = true }, Ct);
+        { name = "Repair", price = 3m, taxRatePercent = 0m, taxIncluded = false, isActive = true }, Ct);
         var serviceId = (await ReadSuccessAsync(service)).GetProperty("serviceId").GetGuid();
         var binding = await BindAsync(shop);
         var end = _clock.Now.AddDays(1);
@@ -143,9 +143,9 @@ public sealed partial class ShopSetupGateLicensingTests
 
         using var startup = await client.PutAsJsonAsync(path, new { expectedVersion = version, showOnStartup = true }, Ct);
         using var till = await client.PutAsJsonAsync($"/api/shops/{shop}/till-settings", new
-            { enabled = true, expectedVersion = 0, reason = "Fixture", confirmed = true }, Ct);
+        { enabled = true, expectedVersion = 0, reason = "Fixture", confirmed = true }, Ct);
         using var expiry = await client.PutAsJsonAsync($"/api/expiry-policies/items/{Guid.NewGuid()}", new
-            { expectedCatalogVersion = 1, reason = "Fixture" }, Ct);
+        { expectedCatalogVersion = 1, reason = "Fixture" }, Ct);
         await AssertProblemAsync(startup, HttpStatusCode.Forbidden, "Licence.TradingRestricted");
         await AssertProblemAsync(till, HttpStatusCode.Forbidden, "Licence.TradingRestricted");
         await AssertProblemAsync(expiry, HttpStatusCode.Forbidden, "Licence.TradingRestricted");
@@ -168,7 +168,7 @@ public sealed partial class ShopSetupGateLicensingTests
         if (declared)
         {
             using var tax = await client.PutAsJsonAsync($"{path}/tax-profile", new
-                { stateCode = "27", taxRegime = "Regular", gstNumber = gstin, eInvoiceStatus = "BelowThreshold" }, Ct);
+            { stateCode = "27", taxRegime = "Regular", gstNumber = gstin, eInvoiceStatus = "BelowThreshold" }, Ct);
             await ReadSuccessAsync(tax);
         }
 
@@ -178,9 +178,13 @@ public sealed partial class ShopSetupGateLicensingTests
         _clock.Now = end;
         using var omitted = await client.PutAsJsonAsync(path, Profile("Contact update", "42 MG Road"), Ct);
         if (declared)
+        {
             await ReadSuccessAsync(omitted);
+        }
         else
+        {
             await AssertProblemAsync(omitted, HttpStatusCode.Forbidden, "Licence.Expired");
+        }
 
         await using var db = Open(Migrator);
         Assert.Equal(gstin, await db.Shops.Where(x => x.Id == shop).Select(x => x.GstNumber).SingleAsync(Ct));
@@ -188,16 +192,24 @@ public sealed partial class ShopSetupGateLicensingTests
 
     private static object Profile(string name, string address) => new
     {
-        name, address, city = "Bengaluru", state = "Karnataka", pincode = "560001",
-        contactPerson = "Owner", mobileNumber = "+919111111111",
+        name,
+        address,
+        city = "Bengaluru",
+        state = "Karnataka",
+        pincode = "560001",
+        contactPerson = "Owner",
+        mobileNumber = "+919111111111",
     };
 
     private static object Tax(string invoiceSeriesCode) => new
-        { stateCode = "29", taxRegime = "Unregistered", legalName = "Fixture Owner", invoiceSeriesCode };
+    { stateCode = "29", taxRegime = "Unregistered", legalName = "Fixture Owner", invoiceSeriesCode };
 
     private static object Sale(Guid serviceId) => new
     {
-        idempotencyKey = $"setup-{Guid.NewGuid():N}", paymentMethod = "Cash", paidAmount = 3m, dueAmount = 0m,
+        idempotencyKey = $"setup-{Guid.NewGuid():N}",
+        paymentMethod = "Cash",
+        paidAmount = 3m,
+        dueAmount = 0m,
         items = new[] { new { barcode = "SERVICE", batchNumber = "", itemName = "Repair", costPrice = 0m,
             salesPrice = 3m, mrp = 0m, inventoryBatchId = Guid.Empty, lineType = "Service", serviceId,
             quantity = 1m, taxRatePercent = 0m, isPriceIncludingTax = false } },

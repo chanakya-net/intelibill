@@ -20,19 +20,18 @@ public sealed class PaymentReceiptPoster(
     IBusinessClock businessClock)
 {
     internal ErrorOr<PaymentReceipt> RecordReceipt(
-        Guid shopId,
-        PaymentPartyType partyType,
-        Guid partyId,
-        decimal amount,
-        ReceiptTenderMethod? method,
-        Guid? bankAccountId,
-        string? externalReference,
-        DateOnly paymentDate,
-        string? notes,
+        (Guid ShopId, PaymentPartyType PartyType, Guid PartyId) party,
+        ReceiptTender receiptTender,
+        (DateOnly PaymentDate, string? Notes) details,
         Guid ledgerEntryId,
         Guid? expenseId,
-        Guid actorUserId) =>
-        PaymentReceipt.Record(
+        Guid actorUserId)
+    {
+        var (shopId, partyType, partyId) = party;
+        var (amount, method, bankAccountId, externalReference) = receiptTender;
+        var (paymentDate, notes) = details;
+
+        return PaymentReceipt.Record(
             shopId,
             partyType,
             partyId,
@@ -46,6 +45,7 @@ public sealed class PaymentReceiptPoster(
             ledgerEntryId,
             expenseId,
             actorUserId);
+    }
 
     internal Task<ErrorOr<IReadOnlyList<PaymentAllocation>>> PlanAllocationsAsync(
         PaymentReceipt receipt,
@@ -61,19 +61,23 @@ public sealed class PaymentReceiptPoster(
     {
         await paymentReceiptRepository.AddAsync(receipt, cancellationToken);
         foreach (var allocation in allocations)
+        {
             await paymentReceiptRepository.AddAllocationAsync(allocation, cancellationToken);
+        }
     }
 
     internal async Task<ErrorOr<Success>> AppendTillMovementAsync(
         TillSession session,
-        TillMovementSource source,
-        decimal direction,
+        (TillMovementSource Source, decimal Direction) movement,
         PaymentReceipt receipt,
-        string operationKey,
-        string? notes,
+        (string OperationKey, string? Notes) details,
         Guid actorUserId,
-        CancellationToken cancellationToken) =>
-        await tillPosting.AppendAsync(
+        CancellationToken cancellationToken)
+    {
+        var (source, direction) = movement;
+        var (operationKey, notes) = details;
+
+        return await tillPosting.AppendAsync(
             session,
             new(
                 source,
@@ -86,4 +90,11 @@ public sealed class PaymentReceiptPoster(
                 notes),
             actorUserId,
             cancellationToken);
+    }
 }
+
+public readonly record struct ReceiptTender(
+    decimal Amount,
+    ReceiptTenderMethod? Method,
+    Guid? BankAccountId,
+    string? ExternalReference);

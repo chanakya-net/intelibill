@@ -67,11 +67,16 @@ public static partial class AdminRecoveryRules
     /// <summary>Accepts 32 hexadecimal digits, optionally grouped by dashes as issued.</summary>
     public static string? NormalizeCode(string? input)
     {
-        if (input is null || input.Length is not (32 or 35)) return null;
+        if (input is null || input.Length is not (32 or 35))
+        {
+            return null;
+        }
+
         var normalized = input.Replace("-", "", StringComparison.Ordinal);
         return normalized.Length == 32 && normalized.All(char.IsAsciiHexDigit) ? normalized.ToUpperInvariant() : null;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on review would change exception behavior.
     public static AdminRecoveryEvidence? ParseEvidence(AdminRecoveryReview review)
     {
         AdminRecoveryReason? reason = review.Reason switch
@@ -92,6 +97,7 @@ public static partial class AdminRecoveryRules
             && review.EvidenceReference is { } reference && ReferencePattern().IsMatch(reference)
             ? new AdminRecoveryEvidence(r, v, reference) : null;
     }
+#pragma warning restore CA1062
 
     // A ticket-style reference only: no spaces, no '@', so it cannot carry an address or a narrative.
     [GeneratedRegex(@"\A[A-Za-z0-9][A-Za-z0-9._:#/-]{2,63}\z", RegexOptions.CultureInvariant)]

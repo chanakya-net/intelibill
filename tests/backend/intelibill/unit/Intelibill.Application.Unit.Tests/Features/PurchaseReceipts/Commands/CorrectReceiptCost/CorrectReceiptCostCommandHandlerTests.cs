@@ -27,7 +27,8 @@ public sealed class CorrectReceiptCostCommandHandlerTests
     private readonly ISupplierReturnRepository _supplierReturns = Substitute.For<ISupplierReturnRepository>();
     private ShopRole _role;
     private readonly IPurchaseReceiptValueRepository _receiptRepository = Substitute.For<IPurchaseReceiptValueRepository>();
-    private readonly IPurchaseReceiptCostAdjustmentRepository _adjustmentRepository = Substitute.For<IPurchaseReceiptCostAdjustmentRepository>();
+    private readonly IPurchaseReceiptCostAdjustmentRepository _adjustmentRepository = Substitute
+        .For<IPurchaseReceiptCostAdjustmentRepository>();
     private readonly IInventoryBatchRepository _batchRepository = Substitute.For<IInventoryBatchRepository>();
     private readonly ISupplierLedgerEntryRepository _ledgerRepository = Substitute.For<ISupplierLedgerEntryRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>().ClassifiesFailuresLikeEf();
@@ -41,8 +42,30 @@ public sealed class CorrectReceiptCostCommandHandlerTests
 
     public CorrectReceiptCostCommandHandlerTests()
     {
-        _batch = InventoryBatch.Create(_shop.Id, Guid.NewGuid(), "B-1", 10m, 100m, 150m, 140m, 0m, false, null, null, _supplierId, _actor.Id).Value;
-        _receipt = PurchaseReceiptValue.Create(_shop.Id, _batch.Id, _batch.ItemId, _supplierId, 10m, 1000m, null, DateTimeOffset.UtcNow, _actor.Id).Value;
+        _batch = InventoryBatch.Create(
+            _shop.Id,
+            Guid.NewGuid(),
+            "B-1",
+            10m,
+            100m,
+            150m,
+            140m,
+            0m,
+            false,
+            null,
+            null,
+            _supplierId,
+            _actor.Id).Value;
+        _receipt = PurchaseReceiptValue.Create(
+            _shop.Id,
+            _batch.Id,
+            _batch.ItemId,
+            _supplierId,
+            10m,
+            1000m,
+            null,
+            DateTimeOffset.UtcNow,
+            _actor.Id).Value;
         _batch.SubtractQuantity(4m, _actor.Id);
         _sessions.IsValidAsync(Arg.Any<SessionClaims>(), Arg.Any<CancellationToken>()).Returns(true);
         _receiptRepository.FindAsync(Arg.Any<Expression<Func<PurchaseReceiptValue, bool>>>(), Arg.Any<CancellationToken>())
@@ -67,7 +90,9 @@ public sealed class CorrectReceiptCostCommandHandlerTests
         Assert.Equal(6m, _batch.Quantity);
         Assert.Equal(100m, _batch.CostPrice);
         await _ledgerRepository.Received(1).AddAsync(
-            Arg.Is<SupplierLedgerEntry>(e => e.EntryType == SupplierLedgerEntryType.CostAdjusted && e.Amount == 100m && e.BatchId == _batch.Id && e.SupplierId == _supplierId),
+            Arg.Is<SupplierLedgerEntry>(
+                e => e.EntryType == SupplierLedgerEntryType.CostAdjusted
+                    && e.Amount == 100m && e.BatchId == _batch.Id && e.SupplierId == _supplierId),
             Arg.Any<CancellationToken>());
         await _adjustmentRepository.Received(1).AddAsync(
             Arg.Is<PurchaseReceiptCostAdjustment>(a => a.Delta == 100m && a.SupplierLedgerEntryId == result.Value.SupplierLedgerEntryId),
@@ -104,7 +129,7 @@ public sealed class CorrectReceiptCostCommandHandlerTests
     {
         UseRole(ShopRole.Owner);
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .ThrowsAsync(new DbUpdateConcurrencyException("conflict", new List<IUpdateEntry>()));
+            .ThrowsAsync(new DbUpdateConcurrencyException("conflict", (List<IUpdateEntry>)[]));
 
         var result = await CreateHandler().HandleAsync(Command(1100m), CancellationToken.None);
 
@@ -152,7 +177,16 @@ public sealed class CorrectReceiptCostCommandHandlerTests
     public async Task HandleAsync_OtherShopsReceipt_IsNotFound()
     {
         UseRole(ShopRole.Owner);
-        var foreign = PurchaseReceiptValue.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, 1m, 10m, null, DateTimeOffset.UtcNow, _actor.Id).Value;
+        var foreign = PurchaseReceiptValue.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            null,
+            1m,
+            10m,
+            null,
+            DateTimeOffset.UtcNow,
+            _actor.Id).Value;
         _receiptRepository.FindAsync(Arg.Any<Expression<Func<PurchaseReceiptValue, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(call => new[] { foreign }.Where(call.Arg<Expression<Func<PurchaseReceiptValue, bool>>>().Compile()).ToArray());
 
@@ -221,7 +255,11 @@ public sealed class CorrectReceiptCostCommandHandlerTests
         var result = await CreateHandler().HandleAsync(Command(1100m, expectedVersion: _receipt.Version + 1), CancellationToken.None);
 
         Assert.Equal(Errors.PurchaseReceipt.VersionConflict.Code, result.FirstError.Code);
-        await _supplierLock.DidNotReceive().LockAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _supplierLock.DidNotReceive().LockAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<IReadOnlyCollection<Guid>>(),
+            Arg.Any<CancellationToken>());
     }
     private CorrectReceiptCostCommandHandler CreateHandler()
     {

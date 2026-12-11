@@ -9,7 +9,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class CustomerCreationGateLicensingTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task Checkout_cannot_create_customer_capacity()
@@ -28,8 +30,11 @@ public sealed partial class CustomerCreationGateLicensingTests
 
         await ApplyAsync(binding, _clock.Now.AddDays(1), 2, restriction: "Trading");
         foreach (var due in new[] { false, true })
+        {
             await AssertProblemAsync(await client.PostAsJsonAsync("/api/sales", SaleRequest(service, due), Ct),
                 HttpStatusCode.Forbidden, "Licence.TradingRestricted");
+        }
+
         await AssertCustomerCountAsync(binding.Shop, 0);
     }
 
@@ -85,9 +90,13 @@ public sealed partial class CustomerCreationGateLicensingTests
         var saleId = sale.GetProperty("saleId").GetGuid();
 
         if (suspended)
+        {
             await ApplyAsync(binding, end, 2, restriction: "Trading");
+        }
         else
+        {
             _clock.Now = end;
+        }
 
         var path = $"/api/customers/{customer}";
         await AssertHistoryAndSettlementAsync(owner, staff, path, saleId);
@@ -122,8 +131,10 @@ public sealed partial class CustomerCreationGateLicensingTests
 
         var payment = new
         {
-            amount = 2m, paymentDate = DateOnly.FromDateTime(_clock.Now.ToOffset(TimeSpan.FromHours(5.5)).DateTime),
-            method = "Cash", operationKey = $"payment-{Guid.NewGuid():N}",
+            amount = 2m,
+            paymentDate = DateOnly.FromDateTime(_clock.Now.ToOffset(TimeSpan.FromHours(5.5)).DateTime),
+            method = "Cash",
+            operationKey = $"payment-{Guid.NewGuid():N}",
             allocations = new[] { new { targetId = saleId, amount = 2m } },
         };
         using var staffPayment = await staff.PostAsJsonAsync($"{path}/payments", payment, Ct);
@@ -143,8 +154,24 @@ public sealed partial class CustomerCreationGateLicensingTests
 
     private static async Task AssertCreditAuthorityAsync(HttpClient owner, HttpClient staff, string path, bool suspended)
     {
-        var contact = new { name = "Existing", phoneNumber = "+919111111111", address = "Updated address", isActive = true, creditLimit = 10m, creditPolicyMode = "Enforced" };
-        var increase = new { contact.name, contact.phoneNumber, contact.address, contact.isActive, creditLimit = 20m, contact.creditPolicyMode };
+        var contact = new
+        {
+            name = "Existing",
+            phoneNumber = "+919111111111",
+            address = "Updated address",
+            isActive = true,
+            creditLimit = 10m,
+            creditPolicyMode = "Enforced"
+        };
+        var increase = new
+        {
+            contact.name,
+            contact.phoneNumber,
+            contact.address,
+            contact.isActive,
+            creditLimit = 20m,
+            contact.creditPolicyMode
+        };
         await AssertProblemAsync(await staff.PutAsJsonAsync(path, increase, Ct), HttpStatusCode.Forbidden,
             suspended ? "Licence.TradingRestricted" : "Customer.CreditSettingsChangeNotPermitted");
         if (suspended)
@@ -166,8 +193,14 @@ public sealed partial class CustomerCreationGateLicensingTests
         seed.Headers.Authorization = owner.DefaultRequestHeaders.Authorization;
         seed.Content = JsonContent.Create(new
         {
-            shopIds = new[] { shop }, email, password, firstName = "Test", lastName = "Staff",
-            confirmPassword = password, phoneNumber = "+919876543211", role = "Staff",
+            shopIds = new[] { shop },
+            email,
+            password,
+            firstName = "Test",
+            lastName = "Staff",
+            confirmPassword = password,
+            phoneNumber = "+919876543211",
+            role = "Staff",
         });
         using var seeded = await owner.SeedVerifiedStaffAsync(seed);
         seeded.EnsureSuccessStatusCode();
@@ -192,9 +225,12 @@ public sealed partial class CustomerCreationGateLicensingTests
 
     private static object SaleRequest(Guid service, bool due = false, Guid? customerId = null) => new
     {
-        idempotencyKey = $"sale-{Guid.NewGuid():N}", paymentMethod = due ? "Credit" : "Cash",
-        paidAmount = due ? 0m : 3m, dueAmount = due ? 3m : 0m,
-        customerId, customerName = customerId is null ? "Walk-in" : "Existing",
+        idempotencyKey = $"sale-{Guid.NewGuid():N}",
+        paymentMethod = due ? "Credit" : "Cash",
+        paidAmount = due ? 0m : 3m,
+        dueAmount = due ? 3m : 0m,
+        customerId,
+        customerName = customerId is null ? "Walk-in" : "Existing",
         customerPhone = customerId is null ? "+919111111112" : "+919111111111",
         items = new[] { new
         {

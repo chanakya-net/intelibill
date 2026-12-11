@@ -44,7 +44,9 @@ internal static class BillingAccountsFixture
     {
         clock.Now = at;
         while (DateTimeOffset.UtcNow < clock.Now)
+        {
             await Task.Delay(clock.Now - DateTimeOffset.UtcNow + TimeSpan.FromMilliseconds(1));
+        }
     }
 
     internal static string UniqueEmail() => $"billing-{Guid.NewGuid():N}@example.test";
@@ -64,7 +66,10 @@ internal static class BillingAccountsFixture
         await using var reader = await command.ExecuteReaderAsync();
         var rows = new List<OwnerRow>();
         while (await reader.ReadAsync())
+        {
             rows.Add(new OwnerRow(reader.GetGuid(0), reader.GetGuid(1), reader.GetInt32(2), reader.GetInt32(3)));
+        }
+
         return [.. rows];
     }
 
@@ -90,13 +95,29 @@ internal static class BillingAccountsFixture
         var method = action == Create ? "POST" : "GET";
         var claims = new JsonObject
         {
-            ["v"] = 1, ["sub"] = actor, ["iss"] = "InteliBill.Merchant.Billing",
-            ["aud"] = "InteliBill.Licensing.Customer", ["verified_identity"] = true, ["action"] = action,
-            ["request_id"] = request, ["jti"] = Guid.NewGuid(), ["iat"] = now, ["nbf"] = now, ["exp"] = now + 60,
-            ["method"] = method, ["path"] = AccountsPath, ["body_sha256"] = Convert.ToHexStringLower(SHA256.HashData(body)),
+            ["v"] = 1,
+            ["sub"] = actor,
+            ["iss"] = "InteliBill.Merchant.Billing",
+            ["aud"] = "InteliBill.Licensing.Customer",
+            ["verified_identity"] = true,
+            ["action"] = action,
+            ["request_id"] = request,
+            ["jti"] = Guid.NewGuid(),
+            ["iat"] = now,
+            ["nbf"] = now,
+            ["exp"] = now + 60,
+            ["method"] = method,
+            ["path"] = AccountsPath,
+            ["body_sha256"] = Convert.ToHexStringLower(SHA256.HashData(body)),
         };
         mutate?.Invoke(claims);
-        var header = new JsonObject { ["alg"] = "RS256", ["typ"] = "intelibill-merchant-billing-delegation+jwt", ["kid"] = BillingDelegationFixture.KeyId };
+        var header = new JsonObject
+        {
+            [
+            "alg"] = "RS256",
+            ["typ"] = "intelibill-merchant-billing-delegation+jwt",
+            ["kid"] = BillingDelegationFixture.KeyId
+        };
         var input = Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(header)) + "." +
             Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(claims.ToJsonString()));
         var signature = fixture.Key.SignData(Encoding.ASCII.GetBytes(input), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);

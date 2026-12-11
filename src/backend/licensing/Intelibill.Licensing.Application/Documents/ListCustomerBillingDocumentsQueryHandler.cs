@@ -22,9 +22,15 @@ public sealed class ListCustomerBillingDocumentsQueryHandler(IBillingDelegationA
         CancellationToken ct)
     {
         if (beforeVersion is <= 1)
+        {
             return Errors.BillingDocument.VersionCursorInvalid;
+        }
+
         if (await orders.FindAsync(account, order, false, ct) is null)
+        {
             return Errors.Billing.DocumentNotFound;
+        }
+
         var rows = await documents.ListAsync(account, order, beforeVersion, BillingDocumentsV1.PageSize, ct);
         var mapped = rows.Select(ToContract).ToArray();
         return new BillingDocumentListV1(account, order, mapped);

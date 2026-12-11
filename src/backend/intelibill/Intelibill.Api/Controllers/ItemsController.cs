@@ -68,7 +68,10 @@ public sealed class ItemsController : AuthenticatedControllerBase
         var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
         var buffer = new NdjsonResponseBuffer(Response);
         await foreach (var item in _itemCatalogStreamingService.StreamByShopAsync(ActiveShopId.Value, cancellationToken))
+        {
             await buffer.WriteAsync(JsonSerializer.Serialize(item, jsonOptions), cancellationToken);
+        }
+
         await buffer.FlushAsync(cancellationToken);
     }
 
@@ -83,7 +86,10 @@ public sealed class ItemsController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<ItemCatalogResultDto>>(
             new GetItemsQuery(UserId!.Value, ActiveShopId!.Value, search, status, pageNumber, pageSize, gstGap),
@@ -100,13 +106,22 @@ public sealed class ItemsController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(barcode))
+        {
             return BadRequest("Either name or barcode must be provided");
+        }
 
         var session = SessionClaims.TryRead(User);
-        if (session is null) return Unauthorized();
+        if (session is null)
+        {
+            return Unauthorized();
+        }
+
         var authorizationHeader = HttpContext.Request.Headers.Authorization.ToString();
 
         var result = await Bus.InvokeAsync<ErrorOr<ProductDetailsDto>>(
@@ -116,6 +131,7 @@ public sealed class ItemsController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -123,10 +139,16 @@ public sealed class ItemsController : AuthenticatedControllerBase
     public async Task<IActionResult> AddItem([FromBody] AddItemRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var session = SessionClaims.TryRead(User);
-        if (session is null) return Unauthorized();
+        if (session is null)
+        {
+            return Unauthorized();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<ItemDto>>(
             new AddItemCommand(
@@ -144,6 +166,7 @@ public sealed class ItemsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpPost("barcodes/generate")]
     [Authorize(Policy = "OwnerOrManager")]
@@ -151,7 +174,10 @@ public sealed class ItemsController : AuthenticatedControllerBase
     public async Task<IActionResult> GenerateItemBarcode(CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<GenerateItemBarcodeResultDto>>(
             new GenerateItemBarcodeCommand(
@@ -162,6 +188,7 @@ public sealed class ItemsController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("barcodes/labels")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.History)]
@@ -171,7 +198,10 @@ public sealed class ItemsController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<BarcodeLabelPrintResult>>(
             new PrintBarcodeLabelsCommand(
@@ -182,14 +212,19 @@ public sealed class ItemsController : AuthenticatedControllerBase
 
         return result.ToActionResult(printResult => File(printResult.Content, printResult.ContentType, printResult.FileName));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPatch("{itemId:guid}")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<IActionResult> UpdateItem(Guid itemId, [FromBody] UpdateItemRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<Success>>(
             new UpdateItemCommand(
@@ -209,10 +244,13 @@ public sealed class ItemsController : AuthenticatedControllerBase
             cancellationToken);
 
         if (result.IsError)
+        {
             return result.Errors.ToList().ToProblemResult();
+        }
 
         return NoContent();
     }
+#pragma warning restore CA1062
 }
 
 public sealed record AddItemRequest(

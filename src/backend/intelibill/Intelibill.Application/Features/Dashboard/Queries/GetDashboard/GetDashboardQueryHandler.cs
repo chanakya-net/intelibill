@@ -25,19 +25,26 @@ public sealed class GetDashboardQueryHandler(
     private const int MaxRangeDays = 90;
     private const int DefaultRangeDays = 29;
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<DashboardDto>> HandleAsync(GetDashboardQuery query, CancellationToken cancellationToken)
     {
         if (!IsAllowedRole(query.Role))
+        {
             return Errors.Dashboard.UserIsNotOwnerOrManager;
+        }
 
         var validationResult = ValidateDateRange(query.From, query.To);
         if (validationResult.IsError)
+        {
             return validationResult.Errors;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var today = businessClock.Today(shop.BusinessTimeZoneId);
         var appliedTo = query.To ?? today;
@@ -48,9 +55,7 @@ public sealed class GetDashboardQueryHandler(
             query,
             shop,
             today,
-            appliedFrom,
-            appliedTo,
-            previousPeriod,
+            new ComparisonPeriods(appliedFrom, appliedTo, previousPeriod),
             cancellationToken);
 
         var netProfitChangePercent = CalculatePercentChange(
@@ -59,6 +64,12 @@ public sealed class GetDashboardQueryHandler(
 
         return BuildDashboardDto(data, today, appliedFrom, appliedTo, netProfitChangePercent);
     }
+#pragma warning restore CA1062
+
+    private readonly record struct ComparisonPeriods(
+        DateOnly AppliedFrom,
+        DateOnly AppliedTo,
+        (DateOnly From, DateOnly To) PreviousPeriod);
 
     /// <summary>
     /// Reads every dashboard source in a fixed order; the profit and loss reports are built between the
@@ -68,15 +79,19 @@ public sealed class GetDashboardQueryHandler(
         GetDashboardQuery query,
         Intelibill.Domain.Entities.Shop shop,
         DateOnly today,
-        DateOnly appliedFrom,
-        DateOnly appliedTo,
-        (DateOnly From, DateOnly To) previousPeriod,
+        ComparisonPeriods comparisonPeriods,
         CancellationToken cancellationToken)
     {
+        var (appliedFrom, appliedTo, previousPeriod) = comparisonPeriods;
+
         var timeZoneId = shop.BusinessTimeZoneId;
         var summary = await saleRepository.GetHistorySummaryAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
         var salesTrendBuckets = await saleRepository.GetDailySalesTrendAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
-        var expenseTrendBuckets = await expenseRepository.GetDailyExpenseTrendAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
+        var expenseTrendBuckets = await expenseRepository.GetDailyExpenseTrendAsync(
+            query.ShopId,
+            appliedFrom,
+            appliedTo,
+            cancellationToken);
         var latestSales = await saleRepository.GetLatestDashboardSalesAsync(query.ShopId, cancellationToken);
         var expenseTotal = await expenseRepository.GetSumByShopAndDateRangeAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
         var stockValue = await inventoryBatchRepository.GetStockValueAtCostByShopAsync(query.ShopId, cancellationToken);
@@ -88,20 +103,16 @@ public sealed class GetDashboardQueryHandler(
         var supplierPayables = await supplierLedgerEntryRepository.GetSupplierPayablesAsync(query.ShopId, cancellationToken);
         var lowStockItemCount = await inventoryRepository.CountLowStockItemsByShopAsync(query.ShopId, cancellationToken);
         var profitLossReport = await profitLossReportBuilder.BuildAsync(
-            query.ShopId,
-            timeZoneId,
-            appliedFrom,
-            appliedTo,
+            (query.ShopId, timeZoneId),
+            (appliedFrom, appliedTo),
             type: null,
             search: null,
             shop.InventoryCostBasisSince,
             cancellationToken);
         var lowStockAlerts = await inventoryRepository.GetTopLowStockAlertsAsync(query.ShopId, cancellationToken);
         var previousProfitLossReport = await profitLossReportBuilder.BuildAsync(
-            query.ShopId,
-            timeZoneId,
-            previousPeriod.From,
-            previousPeriod.To,
+            (query.ShopId, timeZoneId),
+            (previousPeriod.From, previousPeriod.To),
             type: null,
             search: null,
             shop.InventoryCostBasisSince,
@@ -222,7 +233,9 @@ public sealed class GetDashboardQueryHandler(
     private static decimal? CalculatePercentChange(decimal currentValue, decimal previousValue)
     {
         if (previousValue == 0m)
+        {
             return null;
+        }
 
         return decimal.Round((currentValue - previousValue) * 100m / Math.Abs(previousValue), 2, MidpointRounding.AwayFromZero);
     }
@@ -258,15 +271,21 @@ public sealed class GetDashboardQueryHandler(
     private static ErrorOr<Success> ValidateDateRange(DateOnly? from, DateOnly? to)
     {
         if (from.HasValue != to.HasValue)
+        {
             return Errors.Dashboard.PartialDateRange;
+        }
 
         if (from.HasValue && to.HasValue)
         {
             if (from.Value > to.Value)
+            {
                 return Errors.Dashboard.InvalidDateRange;
+            }
 
             if (to.Value.DayNumber - from.Value.DayNumber >= MaxRangeDays)
+            {
                 return Errors.Dashboard.DateRangeTooLarge;
+            }
         }
 
         return Result.Success;

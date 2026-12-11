@@ -27,7 +27,13 @@ public class AddInventoryBatchCommandHandlerTests
         _owner.AddShopMembership(ShopMembership.Create(_shop.Id, _owner.Id, ShopRole.Owner, true));
         _userRepository.GetByIdWithDetailsAsync(_owner.Id, Arg.Any<CancellationToken>()).Returns(_owner);
 
-        _rowExecutor.ExecuteAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<InboundRowOperation>(), Arg.Any<InboundInventoryLineInput>(), Arg.Any<SessionClaims?>(), Arg.Any<CancellationToken>())
+        _rowExecutor.ExecuteAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<InboundRowOperation>(),
+            Arg.Any<InboundInventoryLineInput>(),
+            Arg.Any<SessionClaims?>(),
+            Arg.Any<CancellationToken>())
             .Returns(callInfo => Task.FromResult<ErrorOr<AddInventoryResultDto>>(Received(callInfo.Arg<InboundInventoryLineInput>())));
     }
 
@@ -117,7 +123,13 @@ public class AddInventoryBatchCommandHandlerTests
     [Fact]
     public async Task HandleAsync_WhenOneRowFails_ReportsItAndKeepsTheOthers()
     {
-        _rowExecutor.ExecuteAsync(_shop.Id, _owner.Id, Arg.Any<InboundRowOperation>(), Arg.Is<InboundInventoryLineInput>(r => r.Barcode == "222"), Arg.Any<SessionClaims?>(), Arg.Any<CancellationToken>())
+        _rowExecutor.ExecuteAsync(
+            _shop.Id,
+            _owner.Id,
+            Arg.Any<InboundRowOperation>(),
+            Arg.Is<InboundInventoryLineInput>(r => r.Barcode == "222"),
+            Arg.Any<SessionClaims?>(),
+            Arg.Any<CancellationToken>())
             .Returns(Errors.Inventory.ItemNameBarcodeMismatch);
 
         var result = await CreateHandler().HandleAsync(
@@ -142,7 +154,13 @@ public class AddInventoryBatchCommandHandlerTests
     [Fact]
     public async Task HandleAsync_WhenRowFailsTransiently_MarksItRetryable()
     {
-        _rowExecutor.ExecuteAsync(_shop.Id, _owner.Id, Arg.Any<InboundRowOperation>(), Arg.Is<InboundInventoryLineInput>(r => r.Barcode == "111"), Arg.Any<SessionClaims?>(), Arg.Any<CancellationToken>())
+        _rowExecutor.ExecuteAsync(
+            _shop.Id,
+            _owner.Id,
+            Arg.Any<InboundRowOperation>(),
+            Arg.Is<InboundInventoryLineInput>(r => r.Barcode == "111"),
+            Arg.Any<SessionClaims?>(),
+            Arg.Any<CancellationToken>())
             .Returns(Errors.Inventory.RowRetryable);
 
         var result = await CreateHandler().HandleAsync(
@@ -157,7 +175,13 @@ public class AddInventoryBatchCommandHandlerTests
     [Fact]
     public async Task HandleAsync_WhenRowPeriodIsBusy_MarksItRetryable()
     {
-        _rowExecutor.ExecuteAsync(_shop.Id, _owner.Id, Arg.Any<InboundRowOperation>(), Arg.Is<InboundInventoryLineInput>(r => r.Barcode == "111"), Arg.Any<SessionClaims?>(), Arg.Any<CancellationToken>())
+        _rowExecutor.ExecuteAsync(
+            _shop.Id,
+            _owner.Id,
+            Arg.Any<InboundRowOperation>(),
+            Arg.Is<InboundInventoryLineInput>(r => r.Barcode == "111"),
+            Arg.Any<SessionClaims?>(),
+            Arg.Any<CancellationToken>())
             .Returns(Errors.PostingPeriod.Busy);
 
         var result = await CreateHandler().HandleAsync(
@@ -185,7 +209,13 @@ public class AddInventoryBatchCommandHandlerTests
     public async Task HandleAsync_WhenKeyed_CommitsManifestThenKeysEveryRow()
     {
         var operations = new List<InboundRowOperation>();
-        _rowExecutor.ExecuteAsync(_shop.Id, _owner.Id, Arg.Do<InboundRowOperation>(operations.Add), Arg.Any<InboundInventoryLineInput>(), Arg.Any<SessionClaims?>(), Arg.Any<CancellationToken>())
+        _rowExecutor.ExecuteAsync(
+            _shop.Id,
+            _owner.Id,
+            Arg.Do<InboundRowOperation>(operations.Add),
+            Arg.Any<InboundInventoryLineInput>(),
+            Arg.Any<SessionClaims?>(),
+            Arg.Any<CancellationToken>())
             .Returns(callInfo => Task.FromResult<ErrorOr<AddInventoryResultDto>>(Received(callInfo.Arg<InboundInventoryLineInput>())));
 
         var result = await CreateHandler().HandleAsync(
@@ -209,13 +239,21 @@ public class AddInventoryBatchCommandHandlerTests
     public async Task HandleAsync_WhenRowHashIsComputed_IgnoresFormattingButNotBusinessContent()
     {
         var hashes = new List<string>();
-        _rowExecutor.ExecuteAsync(_shop.Id, _owner.Id, Arg.Do<InboundRowOperation>(o => hashes.Add(o.RequestHash)), Arg.Any<InboundInventoryLineInput>(), Arg.Any<SessionClaims?>(), Arg.Any<CancellationToken>())
+        _rowExecutor.ExecuteAsync(
+            _shop.Id,
+            _owner.Id,
+            Arg.Do<InboundRowOperation>(o => hashes.Add(o.RequestHash)),
+            Arg.Any<InboundInventoryLineInput>(),
+            Arg.Any<SessionClaims?>(),
+            Arg.Any<CancellationToken>())
             .Returns(callInfo => Task.FromResult<ErrorOr<AddInventoryResultDto>>(Received(callInfo.Arg<InboundInventoryLineInput>())));
         var handler = CreateHandler();
         var row = CreateRow("row-1", "Rice", "111");
 
         await handler.HandleAsync(Command(_owner.Id, _shop.Id, [row], "a"), CancellationToken.None);
-        await handler.HandleAsync(Command(_owner.Id, _shop.Id, [row with { ItemName = " Rice ", Quantity = 10.000m }], "b"), CancellationToken.None);
+        await handler.HandleAsync(
+            Command(_owner.Id, _shop.Id, [row with { ItemName = " Rice ", Quantity = 10.000m }], "b"),
+            CancellationToken.None);
         await handler.HandleAsync(Command(_owner.Id, _shop.Id, [row with { Quantity = 11m }], "c"), CancellationToken.None);
 
         Assert.Equal(hashes[0], hashes[1]);
@@ -240,7 +278,13 @@ public class AddInventoryBatchCommandHandlerTests
     public async Task HandleAsync_WhenCancelledMidBatch_ThrowsInsteadOfSummarising()
     {
         using var cancellation = new CancellationTokenSource();
-        _rowExecutor.ExecuteAsync(_shop.Id, _owner.Id, Arg.Any<InboundRowOperation>(), Arg.Is<InboundInventoryLineInput>(r => r.Barcode == "111"), Arg.Any<SessionClaims?>(), Arg.Any<CancellationToken>())
+        _rowExecutor.ExecuteAsync(
+            _shop.Id,
+            _owner.Id,
+            Arg.Any<InboundRowOperation>(),
+            Arg.Is<InboundInventoryLineInput>(r => r.Barcode == "111"),
+            Arg.Any<SessionClaims?>(),
+            Arg.Any<CancellationToken>())
             .Returns(callInfo =>
             {
                 cancellation.Cancel();
@@ -272,7 +316,9 @@ public class AddInventoryBatchCommandHandlerTests
         sessions.IsValidAsync(Arg.Any<SessionClaims>(), Arg.Any<CancellationToken>()).Returns(true);
         var fence = Substitute.For<IShopLicenceFence>();
         fence.EnterAsync(_shop.Id, LicenceAction.NewTrading, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<ErrorOr<ShopLicenceLease>>(new ShopLicenceLease(_shop.Id, null, null, null, new(LicenceOutcome.Allowed, false))));
+            .Returns(
+                Task.FromResult<ErrorOr<ShopLicenceLease>>(
+                    new ShopLicenceLease(_shop.Id, null, null, null, new(LicenceOutcome.Allowed, false))));
         var access = new StockIntakeAccess(shops, sessions, fence);
         return new(_userRepository, _rowExecutor, _operationExecutor, access, Substitute.For<ISuspensionAccessReader>());
     }
@@ -285,7 +331,17 @@ public class AddInventoryBatchCommandHandlerTests
             Arg.Any<InboundInventoryLineInput>(), Arg.Any<SessionClaims?>(), Arg.Any<CancellationToken>());
 
     private static AddInventoryResultDto Received(InboundInventoryLineInput row) =>
-        new(Guid.NewGuid(), row.ItemName, row.Barcode, Guid.NewGuid(), row.BatchNumber, row.Quantity, row.Quantity, null, Guid.NewGuid(), DateTimeOffset.UtcNow);
+        new(
+            Guid.NewGuid(),
+            row.ItemName,
+            row.Barcode,
+            Guid.NewGuid(),
+            row.BatchNumber,
+            row.Quantity,
+            row.Quantity,
+            null,
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow);
 
     private static AddInventoryBatchRowCommand CreateRow(string clientRowId, string itemName, string barcode) =>
         new(

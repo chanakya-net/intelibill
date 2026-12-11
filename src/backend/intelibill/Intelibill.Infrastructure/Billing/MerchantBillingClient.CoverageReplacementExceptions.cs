@@ -31,15 +31,23 @@ internal sealed partial class MerchantBillingClient : IMerchantCoverageReplaceme
                 CoverageReplacementExceptionsV1.RecoverPath(account, term, key), account, []),
             row => row.AccountId == account && row.TermId == term, ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<CoverageReplacementExceptionOwnerV1>> CoverageExceptionConsentAsync(MerchantBillingCaller caller,
         Guid account, Guid shop, Guid exceptionId, ShopAffiliationConsentAction action, Guid key, CancellationToken ct)
+#pragma warning restore IB1004
     {
         if (action != ShopAffiliationConsentAction.Read && key == Guid.Empty)
+        {
             return MerchantBillingErrors.OperationKeyInvalid;
+        }
+
         try
         {
             if (!await consents.IsOwnerAsync(caller, shop, ct))
+            {
                 return ShopAffiliationConsentErrors.OwnerRequired;
+            }
+
             var detail = await ReadAffiliationAsync<CoverageReplacementExceptionV1>(caller,
                 new(CoverageReplacementExceptionsV1.OwnerRead, HttpMethod.Get,
                     CoverageReplacementExceptionsV1.OwnerPath(account, shop, exceptionId), null, []),

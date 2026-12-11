@@ -41,7 +41,11 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
     public async Task<IActionResult> GetSetup(Guid shopId, CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopSetupStatusDto>>(
             new GetShopSetupQuery(shopId, UserId!.Value, ActiveShopId) { Session = SessionClaims.TryRead(User) }, cancellationToken);
         return result.ToActionResult(Ok);
@@ -52,7 +56,11 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
     public async Task<IActionResult> GetSetupSample(Guid shopId, CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopSetupSampleDto>>(
             new GetShopSetupSampleQuery(shopId, UserId!.Value, ActiveShopId) { Session = SessionClaims.TryRead(User) }, cancellationToken);
         return result.ToActionResult(Ok);
@@ -63,56 +71,91 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
     public async Task<IActionResult> GetSetupPreferences(Guid shopId, CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopSetupPreferencesDto>>(
-            new GetShopSetupPreferencesQuery(shopId, UserId!.Value, ActiveShopId) { Session = SessionClaims.TryRead(User) }, cancellationToken);
+            new GetShopSetupPreferencesQuery(
+                shopId,
+                UserId!.Value,
+                ActiveShopId)
+            { Session = SessionClaims.TryRead(User) }, cancellationToken);
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{shopId:guid}/setup/preferences")]
     [LicenceAction(LicenceAction.BasicShopSetup)]
     [SuspensionAtSource]
-    public async Task<IActionResult> UpdateSetupPreferences(Guid shopId, [FromBody] UpdateShopSetupPreferencesRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateSetupPreferences(
+        Guid shopId,
+        [FromBody] UpdateShopSetupPreferencesRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopSetupPreferencesDto>>(
             new UpdateShopSetupPreferencesCommand(shopId, UserId!.Value, ActiveShopId,
-                request.ExpectedVersion, request.ShowOnStartup, request.AcknowledgeSample) { Session = SessionClaims.TryRead(User) }, cancellationToken);
+                request.ExpectedVersion, request.ShowOnStartup, request.AcknowledgeSample)
+            { Session = SessionClaims.TryRead(User) }, cancellationToken);
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpGet("{shopId:guid}/till-settings")]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> GetTillSettings(Guid shopId, CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopTillSettingsDto>>(
             new GetShopTillSettingsQuery(shopId, UserId!.Value, ActiveShopId), cancellationToken);
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{shopId:guid}/till-settings")]
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
-    public async Task<IActionResult> UpdateTillSettings(Guid shopId, [FromBody] UpdateShopTillSettingsRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateTillSettings(
+        Guid shopId,
+        [FromBody] UpdateShopTillSettingsRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopTillSettingsDto>>(
             new UpdateShopTillSettingsCommand(shopId, UserId!.Value, ActiveShopId, request.Enabled,
-                request.ExpectedVersion, request.Reason, request.Confirmed) { Session = SessionClaims.TryRead(User) }, cancellationToken);
+                request.ExpectedVersion, request.Reason, request.Confirmed)
+            { Session = SessionClaims.TryRead(User) }, cancellationToken);
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpGet("me")]
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<IActionResult> GetMyShops(CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<IReadOnlyList<UserShopDto>>>(
             new GetMyShopsQuery(UserId!.Value),
@@ -126,7 +169,10 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
     public async Task<IActionResult> GetShopDetails(Guid shopId, CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopDetailsDto>>(
             new GetShopDetailsQuery(UserId!.Value, shopId) { Session = SessionClaims.TryRead(User) },
@@ -135,16 +181,23 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
     public async Task<IActionResult> CreateShop([FromBody] CreateShopRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var session = CheckSession();
-        if (session is not null) return session;
+        if (session is not null)
+        {
+            return session;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<AccessScopeResult>>(
             new CreateShopCommand(
@@ -167,7 +220,9 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     /// <summary>
     /// Declares the GST registration the shop issues documents under. Sales and offline ranges are
     /// refused until a profile is declared.
@@ -175,10 +230,16 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
     [HttpPut("{shopId:guid}/tax-profile")]
     [LicenceAction(LicenceAction.BasicShopSetup)]
     [SuspensionAtSource]
-    public async Task<IActionResult> DeclareTaxProfile(Guid shopId, [FromBody] DeclareShopTaxProfileRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> DeclareTaxProfile(
+        Guid shopId,
+        [FromBody] DeclareShopTaxProfileRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopDetailsDto>>(
             new DeclareShopTaxProfileCommand(
@@ -186,12 +247,15 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
                 shopId,
                 request.ToInput(),
                 request.GstNumber,
-                request.GstRegistrationDate) { Session = SessionClaims.TryRead(User) },
+                request.GstRegistrationDate)
+            { Session = SessionClaims.TryRead(User) },
             cancellationToken);
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     /// <summary>
     /// Selects one of the caller's assigned shops. Membership, not ownership, controls selection:
     /// the handler checks the caller holds a live membership in the requested shop.
@@ -201,10 +265,16 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
     public async Task<IActionResult> SwitchActiveShop([FromBody] SwitchActiveShopRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var session = CheckSession();
-        if (session is not null) return session;
+        if (session is not null)
+        {
+            return session;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<AccessScopeResult>>(
             new SwitchActiveShopCommand(UserId!.Value, SessionId!.Value, request.ShopId),
@@ -212,13 +282,18 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("default")]
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<IActionResult> SetDefaultShop([FromBody] SetDefaultShopRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopPreferenceResult>>(
             new SetDefaultShopCommand(UserId!.Value, request.ShopId, ActiveShopId, SecurityVersion),
@@ -226,14 +301,19 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{shopId:guid}")]
     [LicenceAction(LicenceAction.BasicShopSetup)]
     [SuspensionAtSource]
     public async Task<IActionResult> UpdateShop(Guid shopId, [FromBody] UpdateShopRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopDetailsDto>>(
             new UpdateShopCommand(
@@ -246,12 +326,15 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
                 request.Pincode,
                 request.ContactPerson,
                 request.MobileNumber,
-                request.GstNumber) { Session = SessionClaims.TryRead(User) },
+                request.GstNumber)
+            { Session = SessionClaims.TryRead(User) },
             cancellationToken);
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     /// <summary>
     /// Changes one member's shop-scoped role and status. Ownership of the shop is re-read live
     /// inside the handler's authority lock, so the caller's <c>active_shop_role</c> claim is not
@@ -267,7 +350,10 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<MembershipDto>>(
             new UpdateShopMembershipCommand(
@@ -276,15 +362,19 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
                 targetUserId,
                 request.Role,
                 request.Status,
-                request.ExpectedVersion) { Session = SessionClaims.TryRead(User) },
+                request.ExpectedVersion)
+            { Session = SessionClaims.TryRead(User) },
             cancellationToken);
 
         if (!result.IsError && result.Value.IsSourceAuthorizedRemoval &&
             HttpContext.Features.Get<IHttpResponseBodyFeature>() is SuspensionResponseBodyFeature response)
+        {
             response.ConfirmMemberRemoval();
+        }
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     /// <summary>
     /// Invites one email address to this shop. The invitation grants nothing until the person who
@@ -292,6 +382,7 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
     /// </summary>
     // Sends mail to an address the caller chooses, so it shares the destination budget with every
     // other message an address can be sent.
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{shopId:guid}/invitations")]
     [RateLimit(Limit = 20, PeriodInMinutes = 60, BackoffMinutes = 15, Subject = RateLimitSubject.Destination, FailClosed = true)]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -301,7 +392,10 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopInvitationDto>>(
             new InviteShopMemberCommand(UserId!.Value, shopId, request.Email, request.Role),
@@ -309,13 +403,17 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
 
         return result.ToActionResult(invitation => StatusCode(StatusCodes.Status201Created, invitation));
     }
+#pragma warning restore CA1062
 
     [HttpGet("{shopId:guid}/invitations")]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> GetShopInvitations(Guid shopId, CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<IReadOnlyList<ShopInvitationDto>>>(
             new GetShopInvitationsQuery(UserId!.Value, shopId),
@@ -330,7 +428,10 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
     public async Task<IActionResult> RevokeShopInvitation(Guid shopId, Guid invitationId, CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<bool>>(
             new RevokeShopInvitationCommand(UserId!.Value, shopId, invitationId),
@@ -339,13 +440,20 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
         return result.ToActionResult(_ => NoContent());
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{shopId:guid}/bank-details")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
-    public async Task<IActionResult> UpdateShopBankDetails(Guid shopId, [FromBody] UpdateShopBankDetailsRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateShopBankDetails(
+        Guid shopId,
+        [FromBody] UpdateShopBankDetailsRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopDetailsDto>>(
             new UpdateShopBankDetailsCommand(
@@ -355,9 +463,11 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
                 request.AccountNumber,
                 request.AccountType,
                 request.IfscCode,
-                request.AccountHolderName) { Session = SessionClaims.TryRead(User) },
+                request.AccountHolderName)
+            { Session = SessionClaims.TryRead(User) },
             cancellationToken);
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 }

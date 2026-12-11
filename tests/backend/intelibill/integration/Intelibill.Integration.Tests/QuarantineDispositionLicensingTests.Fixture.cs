@@ -28,9 +28,13 @@ public sealed partial class QuarantineDispositionLicensingTests
         return (sale, held.Root, (await BatchAsync(sale)).Version);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task GrantAsync(Shop shop, DateTimeOffset end, DateTimeOffset? verified = null,
         CustomerSuspensionV1? security = null, bool accountSecurity = false,
         string state = "Active", bool enforced = true)
+#pragma warning restore CA1506
+#pragma warning restore IB1004
     {
         var shopId = ShopId(shop);
         var account = Guid.NewGuid();
@@ -40,6 +44,7 @@ public sealed partial class QuarantineDispositionLicensingTests
         var membership = await migrator.ShopMemberships.SingleAsync(x => x.ShopId == shopId && x.Role == ShopRole.Owner);
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await migrator.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -48,10 +53,15 @@ public sealed partial class QuarantineDispositionLicensingTests
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {term}, {"Fixture Shop"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """);
+        }
+
         await using var db = Open(Factory.RuntimeConnectionString);
         var proofTime = verified ?? now;
         var snapshot = new EntitlementSnapshotV1(1, EntitlementSnapshotsV1.PolicyVersion, Guid.NewGuid(),
-            account, shopId, request, new(1, proofTime, accountSecurity ? "Security" : "Unrestricted", null, accountSecurity ? security : null),
+            account,
+            shopId,
+            request,
+            new(1, proofTime, accountSecurity ? "Security" : "Unrestricted", null, accountSecurity ? security : null),
             new(1, proofTime, state, term, "Paid", proofTime.AddDays(-1), end, end, 2, 3,
                 accountSecurity ? null : security));
         var body = JsonSerializer.SerializeToUtf8Bytes(snapshot, EntitlementSnapshotsV1.Json);
@@ -60,11 +70,15 @@ public sealed partial class QuarantineDispositionLicensingTests
         var fence = new ShopLicenceFence(db, new LicenceActionPolicy(), _clock);
         var result = await new EntitlementProjectionStore(db, _clock, fence).ApplyAsync(snapshot, body, proof, CancellationToken.None);
         Assert.False(result.IsError, result.IsError ? result.FirstError.Code : null);
-        Assert.Equal("Applied", JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(result.Value, EntitlementSnapshotsV1.Json)?.Outcome);
+        Assert.Equal(
+            "Applied",
+            JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(result.Value, EntitlementSnapshotsV1.Json)?.Outcome);
         if (enforced)
+        {
             Assert.Equal(1, await migrator.Database.ExecuteSqlAsync($"""
                 UPDATE public.shop_license_states SET enforcement_activated_at = {now} WHERE shop_id = {shopId}
                 """));
+        }
     }
 
     private static Guid ShopId(Shop shop) =>

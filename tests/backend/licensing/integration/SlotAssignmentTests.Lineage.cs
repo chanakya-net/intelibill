@@ -37,7 +37,9 @@ public sealed partial class SlotAssignmentTests
         await DeliverSingleSnapshotAsync(fixture, await LatestSnapshotAsync(fixture, shop.ShopId), expectOutcome: "Applied");
         await delivery.DrainAsync(false);
         Assert.Equal(tail, (await ShopTermAsync(p, shop)).GetProperty("termId").GetGuid());
-        Assert.Equal("Acknowledged", (await ReadAssignmentAsync(p.Payer.Client, Slots(p, term), assignment)).GetProperty("activation").GetString());
+        Assert.Equal(
+            "Acknowledged",
+            (await ReadAssignmentAsync(p.Payer.Client, Slots(p, term), assignment)).GetProperty("activation").GetString());
         Assert.Equal((end, end.AddDays(7)), await StatusDatesAsync(fixture, p.Account, assignment, inTail));
 
         // A restoration after the lapse starts fresh coverage; the assignment's lineage still stops at the old tail.
@@ -47,7 +49,9 @@ public sealed partial class SlotAssignmentTests
         Assert.Equal("RestoredAccess", quote.StartRule);
         var restored = (await PayAsync(p, quote)).GetProperty("termId").GetGuid();
         Assert.Equal(restored, (await ShopTermAsync(p, shop)).GetProperty("termId").GetGuid());
-        Assert.Equal("TermEnded", (await ReadAssignmentAsync(p.Payer.Client, Slots(p, term), assignment)).GetProperty("activation").GetString());
+        Assert.Equal(
+            "TermEnded",
+            (await ReadAssignmentAsync(p.Payer.Client, Slots(p, term), assignment)).GetProperty("activation").GetString());
         Assert.Equal((end, end.AddDays(7)), await StatusDatesAsync(fixture, p.Account, assignment, restoredAt));
         Assert.Equal(Successors + 1L, await fixture.CountAsync("payment_fulfilment_shops", $"slot_assignment_id='{assignment}'"));
     }

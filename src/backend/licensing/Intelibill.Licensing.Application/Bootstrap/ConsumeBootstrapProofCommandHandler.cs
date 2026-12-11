@@ -24,7 +24,9 @@ public sealed class ConsumeBootstrapProofCommandHandler(IBootstrapStore store, A
     {
         var now = clock.Time.GetUtcNow();
         if (!state.IsAvailable(now) || !string.Equals(state.AdminOrigin, origin, StringComparison.Ordinal))
+        {
             return Errors.Bootstrap.Unavailable;
+        }
 
         if (!BootstrapValidation.IsProofValid(proofToken) || !BootstrapValidation.IsPasswordValid(password)
             || !secrets.Secrets.MatchesProof(proofToken!, state.ProofDigest!))
@@ -38,7 +40,9 @@ public sealed class ConsumeBootstrapProofCommandHandler(IBootstrapStore store, A
         // Work under the row lock and enforce expiry through consumption.
         now = clock.Time.GetUtcNow();
         if (!state.IsAvailable(now))
+        {
             return Errors.Bootstrap.Unavailable;
+        }
 
         var id = Guid.NewGuid();
         store.Add(new AdminIdentity(id, state.VerifiedEmail!, passwordHash, state.VerificationReference!, now,

@@ -34,17 +34,30 @@ internal sealed class PaymentProviderConfiguration(IConfiguration configuration,
             profiles.Count(p => p.Id == profile.Id || p.Pin == profile.Pin) != 1 ||
             profile.Id is LegacySimulatorProfileId or LegacyRazorpayProfileId || profile.Pin == DevelopmentPaymentGateway.LocalPin ||
             profile.CredentialReference?.Length > 512 || profile.WebhookSecretReference?.Length > 512)
+        {
             return "InvalidProfile";
+        }
+
         if (profile.ProviderId == DevelopmentPaymentGateway.ProviderId)
         {
             if (!(environment.IsDevelopment() || environment.IsEnvironment("Testing")) || profile.Environment != "Development")
+            {
                 return "SimulatorForbidden";
+            }
+
             return profile.WebhookSecretReference is { } reference && !WebhookSignature.Secret(configuration[reference])
                 ? "CredentialUnavailable" : null;
         }
-        if (profile.ProviderId != RazorpayConfiguration.ProviderId) return "UnknownProvider";
+        if (profile.ProviderId != RazorpayConfiguration.ProviderId)
+        {
+            return "UnknownProvider";
+        }
+
         if (profile.CredentialReference is not { Length: > 0 } section || !configuration.GetSection(section).Exists())
+        {
             return "CredentialUnavailable";
+        }
+
         return Razorpay(profile) is { } validated && validated.Pin == profile.Pin ? null : "InvalidProfile";
     }
 

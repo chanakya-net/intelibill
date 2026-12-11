@@ -18,7 +18,9 @@ public sealed record DeviceMetadata(string? UserAgent, string? IpAddress)
     private static string? Clip(string? value, int maxLength)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
 
         var trimmed = value.Trim();
         return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];

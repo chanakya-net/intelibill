@@ -16,10 +16,36 @@ public sealed class GstActivationAndMigrationUnitTests
     [Fact]
     public void RecordSaleIdempotencyHasher_PreservesLegacyHashWhenRevisionAbsentAndVersionsWhenSupplied()
     {
-        var session = new SessionClaims(Guid.Parse("11111111-1111-1111-1111-111111111111"), Guid.NewGuid(), 1, 1, Guid.Parse("22222222-2222-2222-2222-222222222222"), "Cashier");
-        var item = new RecordSaleItemCommand("8901", "B1", "Soap", 1m, 50m, 100m, 100m, 0m, false, Guid.Parse("33333333-3333-3333-3333-333333333333"));
+        var session = new SessionClaims(
+            Guid.Parse("11111111-1111-1111-1111-111111111111"),
+            Guid.NewGuid(),
+            1,
+            1,
+            Guid.Parse("22222222-2222-2222-2222-222222222222"),
+            "Cashier");
+        var item = new RecordSaleItemCommand(
+            "8901",
+            "B1",
+            "Soap",
+            1m,
+            50m,
+            100m,
+            100m,
+            0m,
+            false,
+            Guid.Parse("33333333-3333-3333-3333-333333333333"));
         var legacy = new RecordSaleCommand(session, "key-1", null, null, null, PaymentMethod.Cash, 100m, 0m, [item]);
-        var legacyRepeat = new RecordSaleCommand(session, "key-1", null, null, null, PaymentMethod.Cash, 100m, 0m, [item], ExpectedTaxProfileRevision: null);
+        var legacyRepeat = new RecordSaleCommand(
+            session,
+            "key-1",
+            null,
+            null,
+            null,
+            PaymentMethod.Cash,
+            100m,
+            0m,
+            [item],
+            ExpectedTaxProfileRevision: null);
         var rev1 = legacy with { ExpectedTaxProfileRevision = 1 };
         var rev2 = legacy with { ExpectedTaxProfileRevision = 2 };
 
@@ -40,8 +66,30 @@ public sealed class GstActivationAndMigrationUnitTests
             new InvoiceSeller("Main", "Main", "Addr", "29", "Karnataka", null, TaxRegime.Unregistered),
             EInvoiceStatus.NotAttested,
             "A");
-        var lease1 = InvoiceLease.Create(shop.Id, Guid.NewGuid(), "d1", 2026, "A/2627/", 1, 200, 6, now.AddDays(-2), now.AddDays(3), sellerProfile: oldSeller);
-        var lease2 = InvoiceLease.Create(shop.Id, Guid.NewGuid(), "d2", 2026, "A/2627/", 201, 400, 6, now.AddDays(-1), now.AddDays(5), sellerProfile: oldSeller);
+        var lease1 = InvoiceLease.Create(
+            shop.Id,
+            Guid.NewGuid(),
+            "d1",
+            2026,
+            "A/2627/",
+            1,
+            200,
+            6,
+            now.AddDays(-2),
+            now.AddDays(3),
+            sellerProfile: oldSeller);
+        var lease2 = InvoiceLease.Create(
+            shop.Id,
+            Guid.NewGuid(),
+            "d2",
+            2026,
+            "A/2627/",
+            201,
+            400,
+            6,
+            now.AddDays(-1),
+            now.AddDays(5),
+            sellerProfile: oldSeller);
 
         var status = OfflineCutoverPolicy.EvaluateStatus(shop, [lease1, lease2], now);
         Assert.False(status.CanActivate);
@@ -76,29 +124,43 @@ public sealed class GstActivationAndMigrationUnitTests
 
         // Saved valid HSN + rate -> ReadyToApply
         var savedItem = Item.Create(shopId, "Widget", null, "pcs", "BC1", true, userId, "8471", 18m, false, null, GstSupplyClass.Taxable);
-        var savedRes = GstCatalogueEvidenceEvaluator.EvaluateItem(savedItem, [], [], null, null, false, target, now);
+        var savedRes = GstCatalogueEvidenceEvaluator.EvaluateItem(savedItem, [], new([], null, null, false), target, now);
         Assert.Equal(GstCatalogueScanRowStatus.ReadyToApply, savedRes.Status);
         Assert.Equal("SavedCatalogue", savedRes.EvidenceSource);
 
         // Supplier bill consistent HSN + rate -> ReadyToApply
         var noHsnItem = Item.Create(shopId, "Bolt", null, "pcs", "BC2", true, userId, null, 0m, false, null, GstSupplyClass.Taxable);
         var supplierEvidence = new[] { new SupplierBillItemTaxEvidence(noHsnItem.Id, "7318", 18m, new DateOnly(2026, 6, 1)) };
-        var supplierRes = GstCatalogueEvidenceEvaluator.EvaluateItem(noHsnItem, [], supplierEvidence, null, null, false, target, now);
+        var supplierRes = GstCatalogueEvidenceEvaluator.EvaluateItem(noHsnItem, [], new(
+                supplierEvidence,
+                null,
+                null,
+                false), target, now);
         Assert.Equal(GstCatalogueScanRowStatus.ReadyToApply, supplierRes.Status);
         Assert.Equal("SupplierBill", supplierRes.EvidenceSource);
 
         // Finder single AI suggestion -> NeedsReview (UnverifiedSuggestion)
-        var finderRes = GstCatalogueEvidenceEvaluator.EvaluateItem(noHsnItem, [], [], null, [new ExternalHsnSuggestion("7318", "18%")], false, target, now);
+        var finderRes = GstCatalogueEvidenceEvaluator.EvaluateItem(
+            noHsnItem,
+            [],
+            new([], null, [new ExternalHsnSuggestion("7318", "18%")], false),
+            target,
+            now);
         Assert.Equal(GstCatalogueScanRowStatus.NeedsReview, finderRes.Status);
         Assert.Equal(GstCatalogueEvidenceEvaluator.ReasonUnverifiedSuggestion, finderRes.ReviewReasonCode);
 
         // Finder ambiguous 0% -> NeedsReview (AmbiguousZeroRate)
-        var zeroRes = GstCatalogueEvidenceEvaluator.EvaluateItem(noHsnItem, [], [], null, [new ExternalHsnSuggestion("1006", "0%")], false, target, now);
+        var zeroRes = GstCatalogueEvidenceEvaluator.EvaluateItem(
+            noHsnItem,
+            [],
+            new([], null, [new ExternalHsnSuggestion("1006", "0%")], false),
+            target,
+            now);
         Assert.Equal(GstCatalogueScanRowStatus.NeedsReview, zeroRes.Status);
         Assert.Equal(GstCatalogueEvidenceEvaluator.ReasonAmbiguousZeroRate, zeroRes.ReviewReasonCode);
 
         // Provider failure -> FailedLookup
-        var failRes = GstCatalogueEvidenceEvaluator.EvaluateItem(noHsnItem, [], [], null, null, true, target, now);
+        var failRes = GstCatalogueEvidenceEvaluator.EvaluateItem(noHsnItem, [], new([], null, null, true), target, now);
         Assert.Equal(GstCatalogueScanRowStatus.FailedLookup, failRes.Status);
 
         // Service without SAC -> NeedsReview (ServiceSacRequired)

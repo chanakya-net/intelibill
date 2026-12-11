@@ -8,10 +8,16 @@ public static class BillingContactEmailRule
     public static bool IsValidEmail(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return false;
+        }
+
         var trimmed = value.Trim();
         if (trimmed.Length is < 5 or > 254 || trimmed.Any(char.IsControl) || trimmed.Any(char.IsWhiteSpace))
+        {
             return false;
+        }
+
         var at = trimmed.IndexOf('@');
         return at > 0
             && at == trimmed.LastIndexOf('@')

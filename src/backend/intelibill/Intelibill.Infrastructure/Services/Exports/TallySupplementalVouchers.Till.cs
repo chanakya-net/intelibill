@@ -25,7 +25,9 @@ public sealed partial class TallySupplementalVouchers
             .Select(session => new { session.Id, session.BusinessDate, session.TillName }), row => row.Id);
         var banks = await ReadBanksAsync(window.ShopId, movements.Select(movement => movement.BankAccountId), budget);
         if (budget.Exceeded)
+        {
             return budget.LimitError;
+        }
 
         var detailsById = tillDetails.ToDictionary(detail => detail.Id, detail => new TillPostingDay(detail.BusinessDate, detail.TillName));
         foreach (var movement in movements.OrderBy(movement => movement.Id))
@@ -35,7 +37,10 @@ public sealed partial class TallySupplementalVouchers
                 ? ManualCashVoucher(vouchers.Ledgers, movement, till)
                 : RefundVoucher(vouchers.Ledgers, movement, till, banks);
             if (voucher.IsError)
+            {
                 return voucher.Errors;
+            }
+
             vouchers.Rows.Add(voucher.Value);
         }
 
@@ -51,7 +56,10 @@ public sealed partial class TallySupplementalVouchers
         var cash = Cash(ledgers);
         var number = Number("TILL", movement.Id);
         if (string.Equals(cash, counter, StringComparison.OrdinalIgnoreCase))
+        {
             return Errors.Export.VoucherInvalid(number, "manual cash requires a different counter ledger");
+        }
+
         var cashIn = movement.SignedAmount > 0m;
         var type = IsCashOrBankGroup(mapping?.ParentGroup) ? "Contra" : cashIn ? "Receipt" : "Payment";
         return TwoSides(movement, till, number, type, cashIn ? cash : counter, cashIn ? counter : cash);
@@ -71,7 +79,10 @@ public sealed partial class TallySupplementalVouchers
         var number = Number("REFUND", movement.Id);
         var tender = TenderLedger(ledgers, movement.Method, movement.BankAccountId, banks, "Till refund", number);
         if (tender.IsError)
+        {
             return tender.Errors;
+        }
+
         var clearing = RefundClearing(ledgers);
         return movement.SignedAmount > 0m
             ? TwoSides(movement, till, number, "Receipt", tender.Value, clearing)
@@ -88,7 +99,7 @@ public sealed partial class TallySupplementalVouchers
     {
         var amount = Math.Abs(movement.SignedAmount);
         var narration = movement.Reason is null ? till.Name : $"{movement.Reason} — {till.Name}";
-        return Voucher(movement.Id.ToString("D"), number, type, till.BusinessDate,
+        return Voucher((movement.Id.ToString("D"), number, type, till.BusinessDate),
             [new(debit, amount, true), new(credit, amount, false)], narration);
     }
 
@@ -99,7 +110,7 @@ public sealed partial class TallySupplementalVouchers
         var amount = Math.Abs(close.Amount);
         var cashDebit = close.Amount > 0m;
         var narration = close.Reason is null ? close.Name : $"{close.Reason} — {close.Name}";
-        return Voucher(close.Id.ToString("D"), Number("TILL-CLOSE", close.Id), "Journal", close.BusinessDate,
+        return Voucher((close.Id.ToString("D"), Number("TILL-CLOSE", close.Id), "Journal", close.BusinessDate),
             [new(cash, amount, cashDebit), new(shortExcess, amount, !cashDebit)], narration);
     }
 

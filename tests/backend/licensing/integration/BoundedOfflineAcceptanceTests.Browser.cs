@@ -7,11 +7,15 @@ using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class BoundedOfflineAcceptanceTests
+#pragma warning restore CA1506
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [BoundedOfflineAcceptanceBrowserFact]
     [Trait("Category", "Browser")]
     public async Task BrowserSaleRecoversAfterOrdinaryExpiry()
+#pragma warning restore CA1506
     {
         var evidence = CreateScenarioEvidence("ordinary-expiry");
         var frontend = Path.Combine(ProjectPaths.Root, "src/frontend/intelibill");
@@ -49,16 +53,37 @@ public sealed partial class BoundedOfflineAcceptanceTests
         await AssertSingleBrowserPassAsync(browser.Process, browserReport);
 
         var wireSale = AssertWireCarriesQueuedPermit(synced, queued);
-        var (submission, sale, replayStatus, replayAt) = await AssertPostedOnceAndReplayAsync(fixture, shop, client, permit, queued, syncAt, wireSale, ct);
+        var (submission, sale, replayStatus, replayAt) = await AssertPostedOnceAndReplayAsync(
+            fixture,
+            shop,
+            client,
+            permit,
+            queued,
+            syncAt,
+            wireSale,
+            ct);
         AssertBrowserSawCreatedSale(synced, sale.Id);
         var deviceRef = await AssertOrdinaryExpiryProviderViewAsync(fixture, account, shop.ShopId, permit.DeviceId, termEnd, replayAt);
 
         await WriteCorrelatedEvidenceAsync(evidence, "postgres-ordinary-expiry.json", new
         {
-            scenario = "ordinary-expiry", shopId = shop.ShopId, accountId = account, deviceId = permit.DeviceId, deviceRef,
-            clientSaleId = queued.ClientSaleId, invoiceNumber = queued.InvoiceNumber, permitId = permit.PermitId, grantId = permit.GrantId,
-            permitNotBefore = permit.NotBefore, soldAt = queued.SoldAt, termEnd, syncAt, replayAt,
-            saleId = sale.Id, submissionId = submission.Id, receivedAt = submission.ReceivedAt,
+            scenario = "ordinary-expiry",
+            shopId = shop.ShopId,
+            accountId = account,
+            deviceId = permit.DeviceId,
+            deviceRef,
+            clientSaleId = queued.ClientSaleId,
+            invoiceNumber = queued.InvoiceNumber,
+            permitId = permit.PermitId,
+            grantId = permit.GrantId,
+            permitNotBefore = permit.NotBefore,
+            soldAt = queued.SoldAt,
+            termEnd,
+            syncAt,
+            replayAt,
+            saleId = sale.Id,
+            submissionId = submission.Id,
+            receivedAt = submission.ReceivedAt,
             rawPayloadSha256 = queued.RawPayloadSha256,
             wireSaleSha256 = synced.GetProperty("wireSaleSha256").GetString(),
             serverPayloadHash = submission.PayloadHash,
@@ -68,9 +93,11 @@ public sealed partial class BoundedOfflineAcceptanceTests
         }, ct);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [BoundedOfflineAcceptanceBrowserFact]
     [Trait("Category", "Browser")]
     public async Task MissedSuspensionRetainsOneReview()
+#pragma warning restore CA1506
     {
         var evidence = CreateScenarioEvidence("missed-suspension");
         var frontend = Path.Combine(ProjectPaths.Root, "src/frontend/intelibill");
@@ -94,8 +121,11 @@ public sealed partial class BoundedOfflineAcceptanceTests
         await using var browser = StartReleaseBrowser(frontend, evidence, web.Origin, shop.Email, barcode, "missed-suspension", pinned);
         var browserReport = CaptureBrowserAsync(browser.Process, evidence, ct);
 
-        var permit = HeldPermit.From(await WaitForPhaseWithLiveClockAsync(fixture, evidence, "offline", browser.Process, browserReport, ct));
-        var baseline = (Stock: await ReadShopStockQuantityAsync(fixture, shop.ShopId), Sequence: await ReadInvoiceSequenceSumAsync(fixture, shop.ShopId));
+        var permit = HeldPermit.From(
+            await WaitForPhaseWithLiveClockAsync(fixture, evidence, "offline", browser.Process, browserReport, ct));
+        var baseline = (Stock: await ReadShopStockQuantityAsync(
+            fixture,
+            shop.ShopId), Sequence: await ReadInvoiceSequenceSumAsync(fixture, shop.ShopId));
 
         var effectiveAt = await ApplyAcknowledgedTradingSuspensionAsync(fixture, businessClock, actors.SecurityAdmin, account, shop.ShopId);
         await WriteSignalAsync(evidence, "suspended.ready", effectiveAt.ToString("O"), ct);
@@ -114,14 +144,28 @@ public sealed partial class BoundedOfflineAcceptanceTests
         var held = new HeldCase(shop.ShopId, AssertBrowserHeldForReview(synced), queued, permit, syncAt, baseline.Stock, baseline.Sequence);
         var (submission, replayAt) = await AssertReceiptSurvivesReplayRaceAsync(fixture, businessClock, actors, held, wireSale, ct);
         await VerifyReviewAccessAndActionsAsync(fixture, actors, held, wireSale, effectiveAt, ct);
-        var deviceRef = await AssertMissedSuspensionProviderViewAsync(fixture, account, shop.ShopId, queued.InvoiceNumber, permit.ValidUntil, replayAt);
+        var deviceRef = await AssertMissedSuspensionProviderViewAsync(fixture, account, held, replayAt);
 
         await WriteCorrelatedEvidenceAsync(evidence, "postgres-missed-suspension.json", new
         {
-            scenario = "missed-suspension", shopId = shop.ShopId, accountId = account, deviceId = permit.DeviceId, deviceRef,
-            clientSaleId = queued.ClientSaleId, invoiceNumber = queued.InvoiceNumber, permitId = permit.PermitId, grantId = permit.GrantId,
-            permitNotBefore = permit.NotBefore, effectiveAt, soldAt = queued.SoldAt, permitValidUntil = permit.ValidUntil, syncAt, replayAt,
-            submissionId = submission.Id, receivedAt = submission.ReceivedAt, reviewCaseId = held.CaseId,
+            scenario = "missed-suspension",
+            shopId = shop.ShopId,
+            accountId = account,
+            deviceId = permit.DeviceId,
+            deviceRef,
+            clientSaleId = queued.ClientSaleId,
+            invoiceNumber = queued.InvoiceNumber,
+            permitId = permit.PermitId,
+            grantId = permit.GrantId,
+            permitNotBefore = permit.NotBefore,
+            effectiveAt,
+            soldAt = queued.SoldAt,
+            permitValidUntil = permit.ValidUntil,
+            syncAt,
+            replayAt,
+            submissionId = submission.Id,
+            receivedAt = submission.ReceivedAt,
+            reviewCaseId = held.CaseId,
             rawPayloadSha256 = queued.RawPayloadSha256,
             wireSaleSha256 = synced.GetProperty("wireSaleSha256").GetString(),
             serverPayloadHash = submission.PayloadHash,
@@ -159,11 +203,19 @@ public sealed partial class BoundedOfflineAcceptanceTests
             synced.GetProperty("serverSaleId").GetGuid()));
     }
 
-    private static async Task<(SubmissionEvidence Submission, SaleEvidence Sale, string ReplayStatus, DateTimeOffset ReplayAt)> AssertPostedOnceAndReplayAsync(
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+    private static async Task<(
+        SubmissionEvidence Submission,
+        SaleEvidence Sale,
+        string ReplayStatus,
+        DateTimeOffset ReplayAt)> AssertPostedOnceAndReplayAsync(
         EntitlementDeliveryFixture fixture, Merchant shop, HttpClient client, HeldPermit permit, QueuedSale queued,
         DateTimeOffset syncAt, JsonElement wireSale, CancellationToken ct)
+#pragma warning restore IB1004
     {
-        Assert.Equal(1L, await CountMerchantAsync(fixture, "sales", $"shop_id = '{shop.ShopId:D}' AND client_sale_id = '{queued.ClientSaleId}'"));
+        Assert.Equal(
+            1L,
+            await CountMerchantAsync(fixture, "sales", $"shop_id = '{shop.ShopId:D}' AND client_sale_id = '{queued.ClientSaleId}'"));
         var submission = await ReadSubmissionAsync(fixture, shop.ShopId, queued.ClientSaleId);
         var sale = await ReadSaleAsync(fixture, shop.ShopId, queued.ClientSaleId);
         Assert.NotNull(submission);
@@ -171,7 +223,9 @@ public sealed partial class BoundedOfflineAcceptanceTests
         Assert.Equal((sale!.Id, queued.InvoiceNumber, queued.SoldAt, syncAt, permit.PermitId, permit.GrantId, sale.RequestHash),
             (submission!.SaleId, submission.InvoiceNumber, submission.ClaimedSoldAt, submission.ReceivedAt,
              submission.LicencePermitId, submission.LicenceGrantId, submission.PayloadHash));
-        Assert.Equal((queued.InvoiceNumber, queued.SoldAt, 50m, shop.UserId), (sale.InvoiceNumber, sale.SoldAt, sale.TotalAmount, sale.ActorUserId));
+        Assert.Equal(
+            (queued.InvoiceNumber, queued.SoldAt, 50m, shop.UserId),
+            (sale.InvoiceNumber, sale.SoldAt, sale.TotalAmount, sale.ActorUserId));
         Assert.False(string.IsNullOrWhiteSpace(sale.InvoiceDocumentJson));
 
         // The replay arrives later than the first receipt, so a rewritten receipt would carry a different received_at.
@@ -205,7 +259,8 @@ public sealed partial class BoundedOfflineAcceptanceTests
             deviceBefore.GetProperty("outstanding").GetBoolean(),
             beforeEnd.GetProperty("disconnectedQueues").GetString()));
         fixture.Hosts.StatusClock.Now = termEnd;
-        var deviceAt = Assert.Single((await ReadProviderDevicePermitsAsync(support, account, shopId)).GetProperty("devices").EnumerateArray());
+        var deviceAt = Assert.Single(
+            (await ReadProviderDevicePermitsAsync(support, account, shopId)).GetProperty("devices").EnumerateArray());
         Assert.Equal((false, 0), (deviceAt.GetProperty("outstanding").GetBoolean(), deviceAt.GetProperty("outstandingPermits").GetInt32()));
         return deviceBefore.GetProperty("deviceRef").GetString()!;
     }

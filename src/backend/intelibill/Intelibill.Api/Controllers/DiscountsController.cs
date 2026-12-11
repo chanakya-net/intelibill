@@ -23,6 +23,7 @@ public sealed class DiscountsController : AuthenticatedControllerBase
 {
     public DiscountsController(IMessageBus bus) : base(bus) { }
 
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     [HttpGet]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.History)]
@@ -34,9 +35,13 @@ public sealed class DiscountsController : AuthenticatedControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
+#pragma warning restore IB1004
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<Intelibill.Application.Features.Expenses.DTOs.PaginatedList<DiscountRuleListItemDto>>>(
             new GetDiscountRulesQuery(UserId!.Value, ActiveShopId!.Value, status, ruleType, search, sort, page, pageSize),
@@ -51,7 +56,10 @@ public sealed class DiscountsController : AuthenticatedControllerBase
     public async Task<IActionResult> GetDiscountRule(Guid id, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<DiscountRuleDto>>(
             new GetDiscountRuleDetailQuery(UserId!.Value, ActiveShopId!.Value, id),
@@ -60,6 +68,7 @@ public sealed class DiscountsController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -68,7 +77,10 @@ public sealed class DiscountsController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<DiscountRuleDto>>(
             new CreateDiscountRuleCommand(
@@ -88,7 +100,9 @@ public sealed class DiscountsController : AuthenticatedControllerBase
 
         return result.ToActionResult(rule => CreatedAtAction(nameof(GetDiscountRule), new { id = rule.Id }, rule));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{id:guid}")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -98,7 +112,10 @@ public sealed class DiscountsController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<DiscountRuleDto>>(
             new ReplaceDiscountRuleCommand(
@@ -120,7 +137,9 @@ public sealed class DiscountsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{id:guid}/disable")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.SourceCorrection)]
@@ -130,7 +149,10 @@ public sealed class DiscountsController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<DiscountRuleDto>>(
             new DisableDiscountRuleCommand(UserId!.Value, ActiveShopId!.Value, id, request.Reason, SessionClaims.TryRead(User)),
@@ -138,7 +160,9 @@ public sealed class DiscountsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("preview")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.History)]
@@ -147,7 +171,10 @@ public sealed class DiscountsController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<DiscountRulePreviewDto>>(
             new PreviewDiscountRuleQuery(
@@ -164,6 +191,7 @@ public sealed class DiscountsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 }
 
 public sealed record PreviewDiscountRuleRequest(

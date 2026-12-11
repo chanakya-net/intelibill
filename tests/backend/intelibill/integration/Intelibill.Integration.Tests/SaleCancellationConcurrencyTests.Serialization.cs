@@ -1,0 +1,344 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using System.IdentityModel.Tokens.Jwt;
+using System.Text.Json;
+using Intelibill.Domain.Entities;
+using Intelibill.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Intelibill.Domain.Enums;
+using Intelibill.Domain.ValueObjects;
+using Intelibill.Domain.Interfaces.Repositories;
+using Intelibill.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Intelibill.Application.Common.Time;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
+using Intelibill.Infrastructure.Options;
+
+namespace Intelibill.Integration.Tests;
+
+public sealed partial class SaleCancellationConcurrencyTests
+{
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReturnAndCancellation_SerializeBothWinningOrders(bool cancelFirst)
+    {
+        var s = await SeedAsync(0m);
+        var (first, second) = await RaceAsync(cancelFirst ? Cancelling : Returning,
+            () => cancelFirst ? CancelAsync(s) : ReturnAsync(s),
+            () => cancelFirst ? ReturnAsync(s) : CancelAsync(s));
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Contains(
+            cancelFirst ? "SaleReturn.SaleCancelled" : "ReturnHistoryBlocked",
+            await second.Content.ReadAsStringAsync(),
+            StringComparison.Ordinal);
+        await AssertEffectsAsync(s, cancelFirst, 0m, 0, 0);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task CollectionAndCancellation_SerializeBothWinningOrders(bool cancelFirst, bool allocated)
+    {
+        var s = await SeedAsync(0m);
+        var (first, second) = await RaceAsync(cancelFirst ? Cancelling : Collecting,
+            () => cancelFirst ? CancelAsync(s) : CollectAsync(s, allocated),
+            () => cancelFirst ? CollectAsync(s, allocated) : CancelAsync(s));
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        if (cancelFirst && !allocated)
+        {
+            Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        }
+        else
+        {
+            Assert.False(second.IsSuccessStatusCode, await second.Content.ReadAsStringAsync());
+        }
+
+        if (!cancelFirst)
+        {
+            Assert.Contains("CollectionsRequireReview", await second.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        await AssertEffectsAsync(s, cancelFirst, cancelFirst ? (allocated ? 0m : -20m) : 180m,
+            cancelFirst && allocated ? 0 : 1, !cancelFirst && allocated ? 1 : 0);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancellationKeys_CommitOneImmutableCorrection(bool sameKey)
+    {
+        var s = await SeedAsync(80m);
+        var (first, second) = await RaceAsync(
+            Cancelling,
+            () => CancelAsync(s),
+            () => CancelAsync(s, sameKey ? "cancel-key" : "another-key"));
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(sameKey ? HttpStatusCode.OK : HttpStatusCode.Conflict, second.StatusCode);
+        if (sameKey)
+        {
+            Assert.Equal(await first.Content.ReadAsStringAsync(), await second.Content.ReadAsStringAsync());
+        }
+
+        await AssertEffectsAsync(s, true, 0m, 0, 0);
+        await using var scope = factory.Services.CreateAsyncScope();
+        Assert.Single(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().OperationReceipts.ToListAsync());
+    }
+
+    [Fact]
+    public async Task SerializationFailure_AllowsSameKeyToRetryAndReplayOnce()
+    {
+        var seed = await SeedAsync();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE FUNCTION test_reject_cancellation() RETURNS trigger LANGUAGE plpgsql AS
+            $$ BEGIN RAISE serialization_failure; END; $$;
+            CREATE TRIGGER test_reject_cancellation BEFORE INSERT ON sale_cancellations
+                FOR EACH ROW EXECUTE FUNCTION test_reject_cancellation();
+            """);
+        try
+        {
+            var response = await CancelAsync(seed);
+
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Contains("SaleCancellation.Busy", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+            Assert.Empty(await db.OperationReceipts.ToListAsync());
+            Assert.Empty(await db.Set<SaleCancellation>().ToListAsync());
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("DROP FUNCTION test_reject_cancellation() CASCADE");
+        }
+
+        var retried = await CancelAsync(seed);
+        var replayed = await CancelAsync(seed);
+        Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, replayed.StatusCode);
+        Assert.Equal(await retried.Content.ReadAsStringAsync(), await replayed.Content.ReadAsStringAsync());
+        Assert.Single(await db.OperationReceipts.ToListAsync());
+        Assert.Single(await db.Set<SaleCancellation>().ToListAsync());
+    }
+
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
+    [Fact]
+    public async Task ConcurrentBatchCount_CancellationRollsBackAllPendingEffects()
+#pragma warning restore CA1506
+    {
+        var s = await SeedAsync(80m);
+        await using (var setupScope = factory.Services.CreateAsyncScope())
+        {
+            var db = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            // Reuse an existing open fence: creating the first period is itself serialized.
+            db.Add(PostingPeriod.Open(s.ShopId, s.Sale.BusinessDate));
+            await db.SaveChangesAsync();
+        }
+        var pause = Barrier.Hold(Cancelling);
+        var pending = CancelAsync(s);
+        await pause.Reached.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        try
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var batch = await db.InventoryBatches.SingleAsync();
+            // A real stock count commits without the sale lock, changing xmin after cancellation read.
+            var count = await s.Client.PostAsJsonAsync($"/api/inventory/batches/{s.BatchId}/count", new
+            {
+                expectedVersion = batch.Version,
+                countedQuantity = 7m,
+                reason = "Physical count",
+                operationKey = "count-key",
+            });
+            Assert.True(count.IsSuccessStatusCode, await count.Content.ReadAsStringAsync());
+        }
+        finally { pause.Release(); }
+        var response = await pending.WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await using var final = factory.Services.CreateAsyncScope();
+        var data = final.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(7m, (await data.InventoryBatches.SingleAsync()).Quantity);
+        Assert.Equal(7m, (await data.Inventory.SingleAsync()).Quantity);
+        Assert.Equal(SaleStatus.Posted, (await data.Sales.SingleAsync()).Status);
+        Assert.Empty(await data.Set<SaleCancellation>().ToListAsync());
+        Assert.Single(await data.OperationReceipts.ToListAsync());
+        Assert.Single(await data.StockTransactions.ToListAsync());
+        Assert.Single(await data.StockCounts.ToListAsync());
+        Assert.Empty(await data.StockTransactions.Where(x => x.TransactionType == StockTransactionType.SaleCancellation).ToListAsync());
+        Assert.Empty(
+            await data.CustomerLedgerEntries.Where(e => e.EntryType == CustomerLedgerEntryType.SaleCancellationCredit).ToListAsync());
+    }
+
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
+    [Fact]
+    public async Task PreLockTrackedSale_ReturnGuardReadsCommittedCancellation()
+#pragma warning restore CA1506
+    {
+        var s = await SeedAsync();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var preLock = await db.Sales.Include(x => x.Items).SingleAsync();
+        Assert.Equal(SaleStatus.Posted, preLock.Status);
+        Assert.Equal(HttpStatusCode.OK, (await CancelAsync(s)).StatusCode);
+        var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
+        accessor.HttpContext = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new(JwtRegisteredClaimNames.Sub, s.ActorId.ToString()), new("active_shop_id", s.ShopId.ToString())],
+                "Integration test")),
+        };
+        try
+        {
+            var handler = ActivatorUtilities
+                .CreateInstance<Intelibill.Application.Features.Sales.Commands.RecordSaleReturn.RecordSaleReturnCommandHandler>(
+                scope.ServiceProvider);
+            var response = await handler.HandleAsync(
+                new(s.ActorId, s.ShopId, s.Sale.Id, ReturnPayoutDestination.Refund, null, null, null, null, null,
+                [new(s.Sale.Items[0].Id, 2m, SaleLineType.Goods, SaleReturnCondition.Restockable, null, null)]), CancellationToken.None);
+            Assert.True(response.IsError);
+            Assert.Equal("SaleReturn.SaleCancelled", response.FirstError.Code);
+        }
+        finally
+        {
+            accessor.HttpContext = null;
+        }
+        await AssertEffectsAsync(s, true, 0m, 0, 0);
+    }
+
+    private async Task AssertEffectsAsync(Seed s, bool cancelled, decimal balance, int receipts, int allocations)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var cancellation = await db.Set<SaleCancellation>().SingleOrDefaultAsync();
+        Assert.Equal(cancelled, cancellation is not null);
+        var returned = await db.SaleReturns.SingleOrDefaultAsync();
+        Assert.False(cancellation is not null && returned is not null);
+        var quantity = cancelled || returned is not null ? 10m : 8m;
+        Assert.Equal(quantity, (await db.InventoryBatches.SingleAsync()).Quantity);
+        Assert.Equal(quantity, (await db.Inventory.SingleAsync()).Quantity);
+        Assert.Equal(cancelled ? SaleStatus.Cancelled : SaleStatus.Posted, (await db.Sales.SingleAsync()).Status);
+        Assert.Equal(
+            balance,
+            await scope.ServiceProvider.GetRequiredService<ICustomerLedgerEntryRepository>().GetCustomerBalanceAsync(
+                s.ShopId,
+                s.CustomerId));
+        Assert.Equal(receipts, await db.PaymentReceipts.CountAsync());
+        Assert.Equal(allocations, await db.PaymentAllocations.CountAsync());
+        Assert.Equal(
+            cancelled && s.Sale.DueAmount > 0m ? 1 : 0,
+            await db.CustomerLedgerEntries.CountAsync(e => e.EntryType == CustomerLedgerEntryType.SaleCancellationCredit));
+        Assert.Equal(cancelled ? s.Sale.PaidAmount : 0m, cancellation?.CashRefundAmount ?? 0m);
+        Assert.Equal(cancelled || returned is not null ? 1 : 0, await db.StockTransactions.CountAsync());
+    }
+    private async Task<(HttpResponseMessage First, HttpResponseMessage Second)> RaceAsync(
+        Func<ChangeTracker, bool> holdWhen,
+        Func<Task<HttpResponseMessage>> first,
+        Func<Task<HttpResponseMessage>> second)
+    {
+        var pause = Barrier.Hold(holdWhen);
+        var firstTask = Task.Run(first);
+        await Task.WhenAny(pause.Reached.Task, firstTask).Unwrap().WaitAsync(TimeSpan.FromSeconds(20));
+        if (!pause.Reached.Task.IsCompleted)
+        {
+            var early = await firstTask;
+            Assert.Fail($"The first request finished without reaching save: {early.StatusCode} {await early.Content.ReadAsStringAsync()}");
+        }
+
+        var secondTask = Task.Run(second);
+        try
+        { await WaitForFinishOrLockWaitAsync(secondTask); }
+        finally { pause.Release(); }
+
+        var responses = await Task.WhenAll(firstTask, secondTask).WaitAsync(TimeSpan.FromSeconds(30));
+        return (responses[0], responses[1]);
+    }
+
+    private async Task WaitForFinishOrLockWaitAsync(Task competitor)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (competitor.IsCompleted)
+            {
+                return;
+            }
+
+            // A backend blocked by another's row lock — the competitor queued behind the held
+            // request — rather than anything merely waiting on some lock.
+            var waiting = await db.Database
+                .SqlQueryRaw<int>(
+                    "SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() " +
+                    "AND pid <> pg_backend_pid() AND backend_type = 'client backend' AND " +
+                    "cardinality(pg_blocking_pids(pid)) > 0")
+                .SingleAsync();
+            if (waiting > 0)
+            {
+                return;
+            }
+
+            await Task.Delay(20);
+        }
+
+        throw new TimeoutException("The competing request neither finished nor queued behind a lock.");
+    }
+    private sealed class BarrierUnitOfWork(
+        UnitOfWork inner,
+        ApplicationDbContext db,
+        SaleReturnConcurrencyTests.SaveBarrier barrier) : IUnitOfWork
+    {
+        public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            db.ChangeTracker.DetectChanges();
+            await barrier.ArriveAsync(db.ChangeTracker);
+            return await inner.SaveChangesAsync(cancellationToken);
+        }
+
+        public Task<int> SaveChangesAndCommitAsync(CancellationToken cancellationToken = default) =>
+            inner.SaveChangesAndCommitAsync(cancellationToken);
+
+        public void ClearChanges() => inner.ClearChanges();
+
+        public Task BeginTransactionAsync(CancellationToken cancellationToken = default) => inner.BeginTransactionAsync(cancellationToken);
+
+        public bool HasActiveTransaction => inner.HasActiveTransaction;
+
+        public Task CommitTransactionAsync(
+            CancellationToken cancellationToken = default) => inner.CommitTransactionAsync(cancellationToken);
+
+        public Task RollbackTransactionAsync(
+            CancellationToken cancellationToken = default) => inner.RollbackTransactionAsync(cancellationToken);
+
+        public Task CreateSavepointAsync(
+            string name,
+            CancellationToken cancellationToken = default) => inner.CreateSavepointAsync(name, cancellationToken);
+
+        public Task RollbackToSavepointAsync(
+            string name,
+            CancellationToken cancellationToken = default) => inner.RollbackToSavepointAsync(name, cancellationToken);
+
+        public Task ReleaseSavepointAsync(
+            string name,
+            CancellationToken cancellationToken = default) => inner.ReleaseSavepointAsync(name, cancellationToken);
+
+        public bool IsConcurrencyConflict(Exception exception) => inner.IsConcurrencyConflict(exception);
+
+        public bool IsUniqueViolation(Exception exception, string constraintName) =>
+            inner.IsUniqueViolation(exception, constraintName);
+        public bool IsWriteFailure(Exception exception) => inner.IsWriteFailure(exception);
+
+        public IReadOnlyList<object> ConflictedEntities(Exception exception) => inner.ConflictedEntities(exception);
+
+        public Task ReloadConflictedEntitiesAsync(Exception exception, CancellationToken cancellationToken = default) =>
+            inner.ReloadConflictedEntitiesAsync(exception, cancellationToken);
+    }
+}

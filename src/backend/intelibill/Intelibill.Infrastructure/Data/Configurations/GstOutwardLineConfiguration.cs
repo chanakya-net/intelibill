@@ -8,47 +8,7 @@ internal sealed class GstOutwardLineConfiguration : IEntityTypeConfiguration<Gst
 {
     public void Configure(EntityTypeBuilder<GstOutwardLine> builder)
     {
-        builder.ToTable("gst_outward_lines", table =>
-        {
-            table.HasCheckConstraint(
-                "ck_gst_outward_lines_doc_kind",
-                "doc_kind IN (1, 2)");
-            table.HasCheckConstraint(
-                "ck_gst_outward_lines_entry_kind",
-                "entry_kind IN (1, 2)");
-            table.HasCheckConstraint(
-                "ck_gst_outward_lines_source",
-                "num_nonnulls(sale_id, sale_return_id) = 1 " +
-                "AND (doc_kind = 1) = (sale_id IS NOT NULL) " +
-                "AND (doc_kind <> 2 OR (original_doc_number IS NOT NULL AND original_doc_date IS NOT NULL))");
-            table.HasCheckConstraint(
-                "ck_gst_outward_lines_cancellation_ref",
-                "(entry_kind = 2) = (reverses_line_id IS NOT NULL)");
-            table.HasCheckConstraint(
-                "ck_gst_outward_lines_sign",
-                "(((doc_kind = 2) <> (entry_kind = 2)) " +
-                "AND taxable_value <= 0 AND igst <= 0 AND cgst <= 0 AND sgst_utgst <= 0 " +
-                "AND cess <= 0 AND quantity <= 0 AND invoice_value <= 0) " +
-                "OR (((doc_kind = 2) = (entry_kind = 2)) " +
-                "AND taxable_value >= 0 AND igst >= 0 AND cgst >= 0 AND sgst_utgst >= 0 " +
-                "AND cess >= 0 AND quantity >= 0 AND invoice_value >= 0)");
-            table.HasCheckConstraint(
-                "ck_gst_outward_lines_tax_head",
-                "(NOT is_interstate OR (cgst = 0 AND sgst_utgst = 0)) AND (is_interstate OR igst = 0)");
-            table.HasCheckConstraint(
-                "ck_gst_outward_lines_supply_class_tax",
-                "supply_class = 1 OR (igst = 0 AND cgst = 0 AND sgst_utgst = 0 AND cess = 0)");
-            table.HasCheckConstraint(
-                "ck_gst_outward_lines_enums_and_ranges",
-                "supply_class BETWEEN 1 AND 4 " +
-                "AND buyer_reg_type BETWEEN 0 AND 4 " +
-                "AND seller_tax_regime IN (1, 2) " +
-                "AND return_period % 100 BETWEEN 1 AND 12 " +
-                "AND return_period >= 201707 " +
-                "AND line_number > 0 " +
-                "AND rate_percent >= 0");
-        });
-
+        ConfigureTableConstraints(builder);
         builder.HasKey(line => line.Id);
         builder.Property(line => line.Id).ValueGeneratedNever();
 
@@ -91,6 +51,55 @@ internal sealed class GstOutwardLineConfiguration : IEntityTypeConfiguration<Gst
         builder.Property(line => line.SnapshotVersion).IsRequired();
         builder.Property(line => line.CreatedAt).IsRequired();
 
+        ConfigureIndexesAndRelationships(builder);
+    }
+
+    private static void ConfigureTableConstraints(EntityTypeBuilder<GstOutwardLine> builder)
+    {
+        builder.ToTable("gst_outward_lines", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_gst_outward_lines_doc_kind",
+                "doc_kind IN (1, 2)");
+            table.HasCheckConstraint(
+                "ck_gst_outward_lines_entry_kind",
+                "entry_kind IN (1, 2)");
+            table.HasCheckConstraint(
+                "ck_gst_outward_lines_source",
+                "num_nonnulls(sale_id, sale_return_id) = 1 " +
+                "AND (doc_kind = 1) = (sale_id IS NOT NULL) " +
+                "AND (doc_kind <> 2 OR (original_doc_number IS NOT NULL AND original_doc_date IS NOT NULL))");
+            table.HasCheckConstraint(
+                "ck_gst_outward_lines_cancellation_ref",
+                "(entry_kind = 2) = (reverses_line_id IS NOT NULL)");
+            table.HasCheckConstraint(
+                "ck_gst_outward_lines_sign",
+                "(((doc_kind = 2) <> (entry_kind = 2)) " +
+                "AND taxable_value <= 0 AND igst <= 0 AND cgst <= 0 AND sgst_utgst <= 0 " +
+                "AND cess <= 0 AND quantity <= 0 AND invoice_value <= 0) " +
+                "OR (((doc_kind = 2) = (entry_kind = 2)) " +
+                "AND taxable_value >= 0 AND igst >= 0 AND cgst >= 0 AND sgst_utgst >= 0 " +
+                "AND cess >= 0 AND quantity >= 0 AND invoice_value >= 0)");
+            table.HasCheckConstraint(
+                "ck_gst_outward_lines_tax_head",
+                "(NOT is_interstate OR (cgst = 0 AND sgst_utgst = 0)) AND (is_interstate OR igst = 0)");
+            table.HasCheckConstraint(
+                "ck_gst_outward_lines_supply_class_tax",
+                "supply_class = 1 OR (igst = 0 AND cgst = 0 AND sgst_utgst = 0 AND cess = 0)");
+            table.HasCheckConstraint(
+                "ck_gst_outward_lines_enums_and_ranges",
+                "supply_class BETWEEN 1 AND 4 " +
+                "AND buyer_reg_type BETWEEN 0 AND 4 " +
+                "AND seller_tax_regime IN (1, 2) " +
+                "AND return_period % 100 BETWEEN 1 AND 12 " +
+                "AND return_period >= 201707 " +
+                "AND line_number > 0 " +
+                "AND rate_percent >= 0");
+        });
+    }
+
+    private static void ConfigureIndexesAndRelationships(EntityTypeBuilder<GstOutwardLine> builder)
+    {
         builder.HasIndex(line => new { line.ShopId, line.ReturnPeriod })
             .HasDatabaseName("ix_gst_outward_lines_shop_id_return_period");
 

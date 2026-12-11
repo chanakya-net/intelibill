@@ -21,23 +21,61 @@ public sealed class TillSourceRecord : BaseEntity
     public string? OverrideReason { get; private set; }
     public TillNonCashSettlement Settlement { get; private set; } = new();
     private TillSourceRecord() { }
-    public static ErrorOr<TillSourceRecord> Record(TillSession session, TillMovementSource sourceType, Guid sourceId,
-        string purpose, string operationKey, Guid actorId, DateTimeOffset occurredAt, DateTimeOffset recordedAt,
-        string? reason, string? overrideReason, TillNonCashSettlement settlement)
+#pragma warning disable CA1062 // An explicit null guard on session and settlement would change exception behavior.
+    public static ErrorOr<TillSourceRecord> Record(
+        TillSession session,
+        (TillMovementSource SourceType, Guid SourceId, string Purpose) source,
+        (string OperationKey, Guid ActorId) operation,
+        (DateTimeOffset OccurredAt, DateTimeOffset RecordedAt) timestamps,
+        (string? Reason, string? OverrideReason) reasons,
+        TillNonCashSettlement settlement)
     {
+        var (sourceType, sourceId, purpose) = source;
+        var (operationKey, actorId) = operation;
+        var (occurredAt, recordedAt) = timestamps;
+        var (reason, overrideReason) = reasons;
         if (!Enum.IsDefined(sourceType) || sourceId == Guid.Empty || actorId == Guid.Empty ||
-            string.IsNullOrWhiteSpace(purpose) || purpose.Length > 100 || string.IsNullOrWhiteSpace(operationKey) || operationKey.Length > 128 ||
+            string.IsNullOrWhiteSpace(
+                purpose) || purpose.Length > 100 || string.IsNullOrWhiteSpace(operationKey) || operationKey.Length > 128 ||
             reason?.Length > 500 || overrideReason?.Length > 500 || occurredAt < session.OpenedAt || recordedAt < occurredAt ||
-            !TillMoney.IsValid(settlement.StoreCreditIssued) || !TillMoney.IsValid(settlement.StoreCreditRedeemed) || !TillMoney.IsValid(settlement.ReceivableChange))
+            !TillMoney.IsValid(
+                settlement.StoreCreditIssued)
+                    || !TillMoney.IsValid(settlement.StoreCreditRedeemed) || !TillMoney.IsValid(settlement.ReceivableChange))
+        {
             return Error.Validation("Till.SourceInvalid", "A valid source, operation and signed settlement amounts are required.");
+        }
+
         if (actorId != session.CashierId && string.IsNullOrWhiteSpace(overrideReason))
+        {
             return Error.Validation("Till.OverrideReasonRequired", "Posting for another cashier requires a persisted reason.");
+        }
+
         if (sourceType == TillMovementSource.ManualCash && string.IsNullOrWhiteSpace(reason))
+        {
             return Error.Validation("Till.ReasonRequired", "Manual cash movements require a reason.");
+        }
+
         var registered = session.RegisterSource();
-        if (registered.IsError) return registered.Errors;
-        return new TillSourceRecord { ShopId = session.ShopId, SessionId = session.Id, SourceType = sourceType, SourceId = sourceId,
-            Purpose = purpose.Trim(), OperationKey = operationKey, ActorUserId = actorId, OccurredAt = occurredAt, RecordedAt = recordedAt,
-            Reason = reason?.Trim(), OverrideReason = overrideReason?.Trim(), Settlement = settlement };
+        if (registered.IsError)
+        {
+            return registered.Errors;
+        }
+
+        return new TillSourceRecord
+        {
+            ShopId = session.ShopId,
+            SessionId = session.Id,
+            SourceType = sourceType,
+            SourceId = sourceId,
+            Purpose = purpose.Trim(),
+            OperationKey = operationKey,
+            ActorUserId = actorId,
+            OccurredAt = occurredAt,
+            RecordedAt = recordedAt,
+            Reason = reason?.Trim(),
+            OverrideReason = overrideReason?.Trim(),
+            Settlement = settlement
+        };
     }
+#pragma warning restore CA1062
 }

@@ -9,7 +9,10 @@ namespace Intelibill.Infrastructure.Repositories;
 internal sealed class CustomerLedgerEntryRepository(ApplicationDbContext context)
     : RepositoryBase<CustomerLedgerEntry>(context), ICustomerLedgerEntryRepository
 {
-    public async Task<IReadOnlyList<CustomerLedgerEntry>> GetByCustomerAsync(Guid shopId, Guid customerId, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<CustomerLedgerEntry>> GetByCustomerAsync(
+        Guid shopId,
+        Guid customerId,
+        CancellationToken cancellationToken = default) =>
         await DbSet
             .Where(e => e.ShopId == shopId && e.CustomerId == customerId)
             .OrderByDescending(e => e.EntryDate)
@@ -37,7 +40,11 @@ internal sealed class CustomerLedgerEntryRepository(ApplicationDbContext context
     public async Task<IReadOnlyDictionary<Guid, decimal>> GetCustomerBalancesAsync(
         Guid shopId, IReadOnlyCollection<Guid> customerIds, CancellationToken cancellationToken = default)
     {
-        if (customerIds.Count == 0) return new Dictionary<Guid, decimal>();
+        if (customerIds.Count == 0)
+        {
+            return new Dictionary<Guid, decimal>();
+        }
+
         var rows = await PartyLedgerQueries.Customers(DbSet.Where(e => e.ShopId == shopId && customerIds.Contains(e.CustomerId)))
             .ToListAsync(cancellationToken);
         PartyLedgerQueries.RejectUnknown(rows.Sum(r => r.UnknownTypes));

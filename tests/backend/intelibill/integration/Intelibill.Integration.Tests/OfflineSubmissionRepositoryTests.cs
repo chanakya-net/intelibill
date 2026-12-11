@@ -60,7 +60,12 @@ public sealed class OfflineSubmissionRepositoryTests(PostgreSqlTestFixture fixtu
         Assert.NotEqual(stored.Id, changed.Id);
         Assert.Equal(2, await db.OfflineSubmissions.CountAsync(s => s.ShopId == shop.Id));
 
-        var earliest = await repository.FindEarliestByHashAsync(shop.Id, "device-1", "client-1", new string('a', 64), CancellationToken.None);
+        var earliest = await repository.FindEarliestByHashAsync(
+            shop.Id,
+            "device-1",
+            "client-1",
+            new string('a', 64),
+            CancellationToken.None);
         Assert.Equal(stored.Id, earliest!.Id);
     }
 
@@ -84,7 +89,14 @@ public sealed class OfflineSubmissionRepositoryTests(PostgreSqlTestFixture fixtu
         await db.SaveChangesAsync();
 
         Task<Guid?> Find(Guid? envelope) => issues.FindOpenIssueIdAsync(
-            shop.Id, "client-1", "device-1", ReconciliationIssueType.InvoiceConflict, "Sale.Code", "Held.", envelope, CancellationToken.None);
+            shop.Id,
+            "client-1",
+            "device-1",
+            ReconciliationIssueType.InvoiceConflict,
+            "Sale.Code",
+            "Held.",
+            envelope,
+            CancellationToken.None);
 
         Assert.Equal(issue.Id, await Find(e1.Id));
         Assert.Null(await Find(e2.Id));
@@ -151,10 +163,19 @@ public sealed class OfflineSubmissionRepositoryTests(PostgreSqlTestFixture fixtu
         await using (var transaction = await db.Database.BeginTransactionAsync())
         {
             var range = (await scope.ServiceProvider.GetRequiredService<IInvoiceNumberAllocator>().ReserveRangeAsync(
-                new InvoiceSeriesKey(shop.Id, shop.SellerRegistrationKey, "A", fiscalYear, DocumentNature.Invoice), 50, CancellationToken.None)).Value;
+                new InvoiceSeriesKey(
+                    shop.Id,
+                    shop.SellerRegistrationKey,
+                    "A",
+                    fiscalYear,
+                    DocumentNature.Invoice), 50, CancellationToken.None)).Value;
             lease = InvoiceLease.Create(
                 shop.Id, range.SequenceId, "device-1", fiscalYear.StartYear, range.Prefix, range.Start, range.End,
-                InvoiceNumberFormat.CounterPadding, reservedAt, reservedAt.AddDays(InvoiceLeaseDefaults.LeaseDurationDays), leaseUser, Guid.NewGuid());
+                InvoiceNumberFormat.CounterPadding,
+                reservedAt,
+                reservedAt.AddDays(InvoiceLeaseDefaults.LeaseDurationDays),
+                leaseUser,
+                Guid.NewGuid());
             await leases.AddAsync(lease, CancellationToken.None);
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
@@ -171,6 +192,11 @@ public sealed class OfflineSubmissionRepositoryTests(PostgreSqlTestFixture fixtu
         var found = await leases.FindReservedRangeAsync(shop.Id, "device-1", number, CancellationToken.None);
         Assert.Equal(lease.Id, found!.Id);
         Assert.Equal(leaseUser, found.ReservedByUserId);
-        Assert.Null(await leases.FindReservedRangeAsync(shop.Id, "device-1", lease.FormatInvoiceNumber(lease.RangeEnd + 5), CancellationToken.None));
+        Assert.Null(
+            await leases.FindReservedRangeAsync(
+                shop.Id,
+                "device-1",
+                lease.FormatInvoiceNumber(lease.RangeEnd + 5),
+                CancellationToken.None));
     }
 }

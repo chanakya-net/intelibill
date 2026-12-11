@@ -26,13 +26,13 @@ public sealed class OfflineSaleCustomerReviewer(
             sale.DueAmount > 0,
             sale.PaymentMethod,
             cancellationToken);
-        if (customerRes.IsError) return customerRes;
+        if (customerRes.IsError)
+        {
+            return customerRes;
+        }
 
         OfflineSaleSyncHelpers.AddCustomerVarianceWarnings(
-            request.ShopId,
-            request.RecordedByUserId,
-            request.ClientSaleId,
-            request.DeviceId,
+            request,
             sale,
             customerRes.Value,
             warnings,
@@ -54,13 +54,9 @@ public sealed class OfflineSaleCustomerReviewer(
         if (credit.IsError)
         {
             OfflineSaleSyncHelpers.AddCreditPolicyViolation(
-                shopId,
-                request.RecordedByUserId,
-                request.ClientSaleId,
-                request.DeviceId,
+                request,
                 customer,
                 exposure,
-                dueAmount,
                 credit.FirstError,
                 warnings,
                 pendingIssues);

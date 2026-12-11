@@ -19,10 +19,20 @@ internal static class CatalogueAuthority
         var now = clock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
+        {
             return Errors.Admin.SessionEnded;
-        if (!actor.Capabilities.HasFlag(AdminCapability.LicensingManager)) return Errors.Catalogue.AccessDenied;
+        }
+
+        if (!actor.Capabilities.HasFlag(AdminCapability.LicensingManager))
+        {
+            return Errors.Catalogue.AccessDenied;
+        }
+
         if (recentMfa && !new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))
+        {
             return Errors.Catalogue.RecentMfaRequired;
+        }
+
         await store.EnterCatalogueAsync(actor.Id, token);
         return null;
     }

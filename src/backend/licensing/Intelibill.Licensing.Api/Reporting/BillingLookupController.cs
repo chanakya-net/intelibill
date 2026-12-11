@@ -21,12 +21,21 @@ public sealed class BillingLookupController(AdminSignInHttp http, IMessageBus bu
     {
         Response.Headers.CacheControl = "no-store";
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
             return refused;
+        }
+
         if (ProviderConsoleRequests.Caller(HttpContext) is not { } caller)
+        {
             return ProviderConsoleRequests.SessionEnded(HttpContext);
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<BillingDescriptorRequest>(HttpContext, 16384);
         if (body.Refusal is { } invalid)
+        {
             return invalid;
+        }
+
         var query = new ReadBillingDescriptorsQuery(caller, body.Value);
         return ProviderConsoleRequests.Respond(
             HttpContext,
@@ -48,12 +57,21 @@ public sealed class BillingLookupController(AdminSignInHttp http, IMessageBus bu
     {
         Response.Headers.CacheControl = "no-store";
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
             return refused;
+        }
+
         if (ProviderConsoleRequests.Caller(HttpContext) is not { } caller)
+        {
             return ProviderConsoleRequests.SessionEnded(HttpContext);
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<BillingLookupRequestV1>(HttpContext, BillingLookupsV1.MaxRequestBytes);
         if (body.Refusal is { } invalid)
+        {
             return invalid;
+        }
+
         var query = new ReadProviderBillingLookupQuery(caller, kind, account, body.Value);
         return ProviderConsoleRequests.Respond(
             HttpContext,

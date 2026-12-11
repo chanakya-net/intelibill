@@ -12,10 +12,12 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class RestrictionPropagationTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task InvitationUsesTargetAccountWithOppositeOrAbsentActiveShop(bool withOppositeShop)
+#pragma warning restore CA1506
     {
         await using var fixture = await EntitlementDeliveryFixture.StartAsync(database,
             businessClock: new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() });
@@ -76,7 +78,9 @@ public sealed partial class RestrictionPropagationTests
             .Select(row => row.AuthorityVersion).SingleAsync();
         var path = $"/api/shops/{shop.ShopId:D}/members/{member.UserId:D}";
 
-        using var expansion = await shop.Client.PatchAsJsonAsync(path, new { role = "Manager", status = "Active", expectedVersion = version });
+        using var expansion = await shop.Client.PatchAsJsonAsync(
+            path,
+            new { role = "Manager", status = "Active", expectedVersion = version });
         Assert.Equal(HttpStatusCode.Forbidden, expansion.StatusCode);
         Assert.Equal("Licence.TradingRestricted", await CatalogueAdminFixture.CodeAsync(expansion));
         using var removal = await shop.Client.PatchAsJsonAsync(path, new { role = "Staff", status = "Removed", expectedVersion = version });
@@ -126,10 +130,16 @@ public sealed partial class RestrictionPropagationTests
         Assert.Equal("Security", status.GetProperty("suspension").GetProperty("mode").GetString());
         var enforced = status.TryGetProperty("enforcedSuspensionMode", out var mode);
         Assert.Equal(!observeOnly, enforced);
-        if (enforced) Assert.Equal("Security", mode.GetString());
+        if (enforced)
+        {
+            Assert.Equal("Security", mode.GetString());
+        }
     }
 
-    private static async Task<(Guid Id, string Token)> SeedInvitationAsync(EntitlementDeliveryFixture fixture, Merchant shop, Merchant actor)
+    private static async Task<(Guid Id, string Token)> SeedInvitationAsync(
+        EntitlementDeliveryFixture fixture,
+        Merchant shop,
+        Merchant actor)
     {
         await using var db = MerchantDb(fixture.Hosts);
         var membership = await db.ShopMemberships.SingleAsync(row => row.ShopId == shop.ShopId && row.UserId == shop.UserId);

@@ -40,7 +40,9 @@ public sealed class LiveDeliveryFixtureTests(LicensingPostgreSqlFixture database
             return lifetime.ApplicationStopped.Register(() =>
             {
                 if (worker.ExecuteTask is { IsCompleted: true } && TrialDatabaseExists())
+                {
                     stopped.Add(name);
+                }
             });
         }
 

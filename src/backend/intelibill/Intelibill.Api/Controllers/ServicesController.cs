@@ -36,7 +36,10 @@ public sealed class ServicesController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<ServiceCatalogResultDto>>(
             new GetServicesQuery(UserId!.Value, ActiveShopId!.Value, includeInactive, search, gstGap),
@@ -45,6 +48,7 @@ public sealed class ServicesController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -52,10 +56,16 @@ public sealed class ServicesController : AuthenticatedControllerBase
     public async Task<IActionResult> AddService([FromBody] AddServiceRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var session = SessionClaims.TryRead(User);
-        if (session is null) return Unauthorized();
+        if (session is null)
+        {
+            return Unauthorized();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<ServiceDto>>(
             new AddServiceCommand(
@@ -72,14 +82,22 @@ public sealed class ServicesController : AuthenticatedControllerBase
 
         return result.ToActionResult(service => CreatedAtAction(nameof(GetServices), service));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPatch("{serviceId:guid}")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
-    public async Task<IActionResult> UpdateService(Guid serviceId, [FromBody] UpdateServiceRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateService(
+        Guid serviceId,
+        [FromBody] UpdateServiceRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<Success>>(
             new UpdateServiceCommand(
@@ -97,10 +115,13 @@ public sealed class ServicesController : AuthenticatedControllerBase
             cancellationToken);
 
         if (result.IsError)
+        {
             return result.Errors.ToList().ToProblemResult();
+        }
 
         return NoContent();
     }
+#pragma warning restore CA1062
 
     [HttpPost("{serviceId:guid}/activate")]
     [Authorize(Policy = "OwnerOrManager")]
@@ -108,14 +129,19 @@ public sealed class ServicesController : AuthenticatedControllerBase
     public async Task<IActionResult> ActivateService(Guid serviceId, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<Success>>(
             new ActivateServiceCommand(UserId!.Value, ActiveShopId!.Value, serviceId, SessionClaims.TryRead(User)),
             cancellationToken);
 
         if (result.IsError)
+        {
             return result.Errors.ToList().ToProblemResult();
+        }
 
         return NoContent();
     }
@@ -126,14 +152,19 @@ public sealed class ServicesController : AuthenticatedControllerBase
     public async Task<IActionResult> DeactivateService(Guid serviceId, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<Success>>(
             new DeactivateServiceCommand(UserId!.Value, ActiveShopId!.Value, serviceId, SessionClaims.TryRead(User)),
             cancellationToken);
 
         if (result.IsError)
+        {
             return result.Errors.ToList().ToProblemResult();
+        }
 
         return NoContent();
     }

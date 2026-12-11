@@ -22,12 +22,12 @@ internal sealed partial class CoverageExceptionAcknowledgements
         Guid handoffId,
         ApprovalContext row,
         PaidSlotHandoffFacts slot,
-        Guid? courtesyGrantId,
-        Guid? courtesyTermId,
-        DateTimeOffset? courtesyStartsAt,
+        (Guid? CourtesyGrantId, Guid? CourtesyTermId, DateTimeOffset? CourtesyStartsAt) courtesy,
         CoverageExceptionReceiptV1 ack,
-        DateTimeOffset now) =>
-        new PaidSlotHandoffRecord
+        DateTimeOffset now)
+    {
+        var (courtesyGrantId, courtesyTermId, courtesyStartsAt) = courtesy;
+        return new PaidSlotHandoffRecord
         {
 
             HandoffId = handoffId,
@@ -51,4 +51,5 @@ internal sealed partial class CoverageExceptionAcknowledgements
             ConsumeReceiptEvent = ack.EventId,
             RecordedAt = now,
         };
+    }
 }

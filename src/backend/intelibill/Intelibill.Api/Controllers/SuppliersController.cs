@@ -35,10 +35,15 @@ public sealed class SuppliersController : AuthenticatedControllerBase
 
     [HttpGet]
     [LicenceAction(LicenceAction.History)]
-    public async Task<IActionResult> GetSuppliers([FromQuery(Name = "include_system")] bool includeSystem = true, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> GetSuppliers(
+        [FromQuery(Name = "include_system")] bool includeSystem = true,
+        CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<IReadOnlyList<SupplierDto>>>(
             new GetSuppliersQuery(UserId!.Value, ActiveShopId!.Value, includeSystem),
@@ -57,7 +62,10 @@ public sealed class SuppliersController : AuthenticatedControllerBase
     public async Task<IActionResult> GetSupplierLedger(Guid supplierId, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<IReadOnlyList<SupplierLedgerEntryDto>>>(
             new GetSupplierEntriesQuery(UserId!.Value, ActiveShopId!.Value, supplierId),
@@ -73,9 +81,17 @@ public sealed class SuppliersController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var result = await Bus.InvokeAsync<ErrorOr<SupplierDirectoryDto>>(
-            new GetSupplierDirectoryQuery(UserId!.Value, ActiveShopId!.Value, new PartyDirectoryQuery(search, status, pageNumber, pageSize), includeSystem), cancellationToken);
+            new GetSupplierDirectoryQuery(
+                UserId!.Value,
+                ActiveShopId!.Value,
+                new PartyDirectoryQuery(search, status, pageNumber, pageSize),
+                includeSystem), cancellationToken);
         return result.ToActionResult(Ok);
     }
 
@@ -84,12 +100,17 @@ public sealed class SuppliersController : AuthenticatedControllerBase
     public async Task<IActionResult> GetById(Guid supplierId, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var result = await Bus.InvokeAsync<ErrorOr<SupplierDto>>(
             new GetSupplierQuery(UserId!.Value, ActiveShopId!.Value, supplierId), cancellationToken);
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -97,10 +118,16 @@ public sealed class SuppliersController : AuthenticatedControllerBase
     public async Task<IActionResult> AddSupplier([FromBody] AddSupplierRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var session = SessionClaims.TryRead(User);
-        if (session is null) return Unauthorized();
+        if (session is null)
+        {
+            return Unauthorized();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<SupplierDto>>(
             new AddSupplierCommand(
@@ -124,17 +151,28 @@ public sealed class SuppliersController : AuthenticatedControllerBase
 
         return result.ToActionResult(supplier => CreatedAtAction(nameof(GetSuppliers), supplier));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{supplierId:guid}")]
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
-    public async Task<IActionResult> EditSupplier(Guid supplierId, [FromBody] EditSupplierRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> EditSupplier(
+        Guid supplierId,
+        [FromBody] EditSupplierRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var session = SessionClaims.TryRead(User);
-        if (session is null) return Unauthorized();
+        if (session is null)
+        {
+            return Unauthorized();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<SupplierDto>>(
             new EditSupplierCommand(
@@ -157,6 +195,7 @@ public sealed class SuppliersController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpDelete("{supplierId:guid}")]
     [Authorize(Policy = "OwnerOnly")]
@@ -164,25 +203,37 @@ public sealed class SuppliersController : AuthenticatedControllerBase
     public async Task<IActionResult> DeleteSupplier(Guid supplierId, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<Success>>(
             new DeleteSupplierCommand(UserId!.Value, ActiveShopId!.Value, supplierId, SessionClaims.TryRead(User)),
             cancellationToken);
 
         if (result.IsError)
+        {
             return result.Errors.ToList().ToProblemResult();
+        }
 
         return NoContent();
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{supplierId:guid}/payments")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.DueSettlement)]
-    public async Task<IActionResult> MakePayment(Guid supplierId, [FromBody] MakePaymentRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> MakePayment(
+        Guid supplierId,
+        [FromBody] MakePaymentRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<SupplierLedgerEntryDto>>(
             new MakeSupplierPaymentCommand(
@@ -201,6 +252,7 @@ public sealed class SuppliersController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 }
 
 public sealed record AddSupplierRequest(

@@ -25,7 +25,10 @@ public sealed class AdminCoverageReplacementExceptionController(IMessageBus bus,
     public async Task<IResult> ListAsync([FromRoute] Guid account)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !ProviderConsoleRequests.MatchesSession(HttpContext, caller))
+        {
             return Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new ListCoverageExceptionsQuery(caller, account);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<AdminCoverageExceptionListV1>>(query, HttpContext.RequestAborted));
     }
@@ -35,9 +38,16 @@ public sealed class AdminCoverageReplacementExceptionController(IMessageBus bus,
         [FromRoute] Guid account,
         [FromRoute] Guid exceptionId)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         if (ProviderSessions.ReadCaller(User) is not { } caller || !ProviderConsoleRequests.MatchesSession(HttpContext, caller))
+        {
             return Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var command = new PreviewCoverageExceptionCommand(caller, account, exceptionId);
         // The preview and the approval ignore the request token, as these routes always did: a confirmed approval
         // completes even if the client disconnects, and a preview confirms nothing.
@@ -51,13 +61,29 @@ public sealed class AdminCoverageReplacementExceptionController(IMessageBus bus,
         [FromRoute] Guid account,
         [FromRoute] Guid exceptionId)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<ApproveCoverageReplacementRequestV1>(HttpContext, MaxRequestBytes);
-        if (body.Refusal is not null) return body.Refusal;
-        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!))
+        {
+            return Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var command = new ApproveCoverageExceptionCommand(body.Caller!, account, exceptionId, body.Value);
         var result = await bus.InvokeAsync<ErrorOr<CoverageExceptionApprovalOutcome>>(command, CancellationToken.None);
-        if (result.IsError) return Problem(HttpContext, result.FirstError);
+        if (result.IsError)
+        {
+            return Problem(HttpContext, result.FirstError);
+        }
+
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value.Approval, statusCode: result.Value.Created ? 201 : 200);
     }
@@ -69,7 +95,10 @@ public sealed class AdminCoverageReplacementExceptionController(IMessageBus bus,
         [FromRoute] Guid operationKey)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !ProviderConsoleRequests.MatchesSession(HttpContext, caller))
+        {
             return Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new RecoverCoverageExceptionApprovalQuery(caller, account, exceptionId, operationKey);
         return Respond(
             HttpContext,
@@ -80,7 +109,11 @@ public sealed class AdminCoverageReplacementExceptionController(IMessageBus bus,
         HttpContext context,
         ErrorOr<T> result)
     {
-        if (result.IsError) return Problem(context, result.FirstError);
+        if (result.IsError)
+        {
+            return Problem(context, result.FirstError);
+        }
+
         context.Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value);
     }

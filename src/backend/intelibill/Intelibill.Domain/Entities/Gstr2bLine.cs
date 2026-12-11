@@ -38,6 +38,7 @@ public sealed class Gstr2bLine : BaseEntity
     public string? Irn { get; private set; }
     public Gstr2bAmounts Amounts => new(TaxableValue, Igst, Cgst, Sgst, Cess);
 
+#pragma warning disable CA1062 // An explicit null guard on data and import would change exception behavior.
     public static Gstr2bLine Create(Gstr2bImport import, Gstr2bDocumentData data) =>
         new()
         {
@@ -70,6 +71,7 @@ public sealed class Gstr2bLine : BaseEntity
             Irn = data.Irn,
             CreatedAt = import.ImportedAt,
         };
+#pragma warning restore CA1062
 
     private static string? MatchKeyFor(Gstr2bDocumentData data) =>
         data is

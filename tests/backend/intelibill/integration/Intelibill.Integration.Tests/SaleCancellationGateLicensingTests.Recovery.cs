@@ -26,7 +26,11 @@ public sealed partial class SaleCancellationGateLicensingTests
         using var client = CreateClient(host);
         var cutoff = boundary == "month" ? StartOfBusinessMonth(_clock.Now) : Deadline;
         var receipt = await SeedReceiptAsync(host, client, soldAt: boundary == "month" ? cutoff.AddMinutes(-1) : null);
-        if (boundary == "month") _clock.Now = cutoff.AddMinutes(-1);
+        if (boundary == "month")
+        {
+            _clock.Now = cutoff.AddMinutes(-1);
+        }
+
         var binding = await BindAsync(receipt.Shop);
         var security = boundary == "security";
         await ApplyAsync(binding, security ? cutoff.AddHours(1) : cutoff, restriction: security ? "Security" : "Unrestricted",
@@ -131,7 +135,9 @@ public sealed partial class SaleCancellationGateLicensingTests
         await AssertPostedExactlyOnceAsync(receipt);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task AssertDirectSecurityRefusalsAsync(ApiWebApplicationFactory host, Receipt receipt)
+#pragma warning restore CA1506
     {
         var accessor = host.Services.GetRequiredService<IHttpContextAccessor>();
         var original = accessor.HttpContext;

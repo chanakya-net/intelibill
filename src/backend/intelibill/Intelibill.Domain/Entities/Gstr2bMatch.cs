@@ -26,16 +26,18 @@ public sealed class Gstr2bMatch : BaseEntity
     public bool IsUserConfirmed { get; private set; }
     public Gstr2bAmounts Deltas => new(TaxableDifference, IgstDifference, CgstDifference, SgstDifference, CessDifference);
 
+#pragma warning disable CA1062 // An explicit null guard on import would change exception behavior.
     public static Gstr2bMatch Create(
         Gstr2bImport import,
         string matchKey,
         Gstr2bMatchOutcome outcome,
-        Guid? gstr2bLineId,
-        Guid? supplierBillId,
-        Gstr2bDifference differences,
-        Gstr2bAmounts deltas,
-        bool isUserConfirmed) =>
-        new()
+        (Guid? Gstr2bLineId, Guid? SupplierBillId) pair,
+        (Gstr2bDifference Differences, Gstr2bAmounts Deltas) comparison,
+        bool isUserConfirmed)
+    {
+        var (gstr2bLineId, supplierBillId) = pair;
+        var (differences, deltas) = comparison;
+        return new()
         {
             ShopId = import.ShopId,
             ImportId = import.Id,
@@ -54,4 +56,6 @@ public sealed class Gstr2bMatch : BaseEntity
             IsUserConfirmed = isUserConfirmed,
             CreatedAt = import.ImportedAt,
         };
+    }
+#pragma warning restore CA1062
 }

@@ -22,6 +22,7 @@ public sealed class GetInventoryBatchesQueryHandler(
     IExpiryPolicyFence expiryFence,
     IUnitOfWork unitOfWork)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<PaginatedList<InventoryBatchDto>>> Handle(
         GetInventoryBatchesQuery query,
@@ -29,22 +30,30 @@ public sealed class GetInventoryBatchesQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         // Verify user has access to shop
         var membership = await shopRepository.GetMembershipAsync(query.UserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         return await PostingTransaction.RunAsync<PaginatedList<InventoryBatchDto>>(unitOfWork, async ct =>
         {
             var locked = await expiryFence.AcquireAsync(query.ShopId, false, ct);
             if (locked.IsError)
+            {
                 return locked.Errors;
+            }
 
             var date = clock.Today(shop.BusinessTimeZoneId);
             if (query.Directory is not { } directory)
@@ -67,7 +76,9 @@ public sealed class GetInventoryBatchesQueryHandler(
                 directory.BatchId);
             var page = await inventoryBatchRepository.GetPageAsync(filter, ct);
             if (page.Items.Count == 0)
+            {
                 return new PaginatedList<InventoryBatchDto>([], page.TotalCount, page.PageNumber, pageSize);
+            }
 
             var pageReceipts = await purchaseReceiptValueRepository.GetByBatchIdsAsync(
                 query.ShopId, page.Items.Select(batch => batch.Id).ToArray(), ct);
@@ -75,6 +86,7 @@ public sealed class GetInventoryBatchesQueryHandler(
             return new PaginatedList<InventoryBatchDto>(pageItems, page.TotalCount, page.PageNumber, pageSize);
         }, cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<IReadOnlyList<InventoryBatchDto>> MapBatchesAsync(
         Guid shopId,

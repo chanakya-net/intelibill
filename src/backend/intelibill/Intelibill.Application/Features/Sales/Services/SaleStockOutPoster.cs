@@ -13,22 +13,27 @@ public sealed class SaleStockOutPoster(IStockTransactionRepository stockTransact
     /// the first refused step's errors are returned and later steps are not run. The caller owns any stock checks.
     /// </summary>
     internal async Task<ErrorOr<Success>> PostStockOutAsync(
-        Guid shopId,
-        Guid itemId,
-        InventoryBatch batch,
-        Domain.Entities.Inventory inventory,
+        StockSource stockSource,
         decimal quantity,
-        string invoiceNumber,
-        DateTimeOffset soldAt,
-        Guid performedByUserId,
-        Guid recordedByUserId,
+        (string InvoiceNumber, DateTimeOffset SoldAt) invoice,
+        (Guid PerformedByUserId, Guid RecordedByUserId) actors,
         CancellationToken cancellationToken)
     {
+        var (shopId, itemId, batch, inventory) = stockSource;
+        var (invoiceNumber, soldAt) = invoice;
+        var (performedByUserId, recordedByUserId) = actors;
+
         var batchResult = batch.SubtractQuantity(quantity, recordedByUserId);
-        if (batchResult.IsError) return batchResult.Errors;
+        if (batchResult.IsError)
+        {
+            return batchResult.Errors;
+        }
 
         var inventoryResult = inventory.SubtractQuantity(quantity, recordedByUserId);
-        if (inventoryResult.IsError) return inventoryResult.Errors;
+        if (inventoryResult.IsError)
+        {
+            return inventoryResult.Errors;
+        }
 
         var txResult = StockTransaction.Create(
             shopId,
@@ -41,9 +46,19 @@ public sealed class SaleStockOutPoster(IStockTransactionRepository stockTransact
             soldAt,
             performedByUserId,
             recordedByUserId);
-        if (txResult.IsError) return txResult.Errors;
+        if (txResult.IsError)
+        {
+            return txResult.Errors;
+        }
+
         await stockTransactionRepository.AddAsync(txResult.Value, cancellationToken);
 
         return Result.Success;
     }
 }
+
+public readonly record struct StockSource(
+    Guid ShopId,
+    Guid ItemId,
+    InventoryBatch Batch,
+    Domain.Entities.Inventory Inventory);

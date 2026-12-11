@@ -41,16 +41,25 @@ internal sealed partial class ShopAffiliationStore
                 || decision.AcceptedAt < request.CreatedAt
                 || decision.AcceptedAt >= request.ExpiresAt
                 || decision.AcceptedAt > Now)
+        {
             return Errors.Billing.AffiliationConflict;
+        }
+
         await BillingAccountLock.TakeAsync(db, decision.AccountId, ct);
         var authorized = await LockRequesterAsync(decision.AccountId, request, ct);
         if (Now >= expiresAt
                 || !await ConsumeDeliveryAsync(decision.AccountId, replayId, expiresAt, ct)
                 || Now >= expiresAt)
+        {
             return Errors.Billing.DelegationReplayed;
+        }
+
         var result = await ApplyOnceAsync(decision, digest, authorized, ct);
         if (result.IsError)
+        {
             return result.Errors;
+        }
+
         await transaction.CommitAsync(ct);
         return result;
     }
@@ -67,7 +76,12 @@ internal sealed partial class ShopAffiliationStore
             .Select(persistedRow => new DeliveryReceipt(persistedRow.Digest, persistedRow.Status))
             .SingleOrDefaultAsync(ct);
         if (receipt is not null)
-            return receipt.Digest == digest ? new ShopAffiliationAcknowledgementV1(decision.EventId, receipt.Status) : Errors.Billing.AffiliationConflict;
+        {
+            return receipt.Digest == digest ? new ShopAffiliationAcknowledgementV1(
+                decision.EventId,
+                receipt.Status) : Errors.Billing.AffiliationConflict;
+        }
+
         var now = Now;
         var eligible = authorized
                 && !await ClosureStore.AccountClosedAsync(db, decision.AccountId, ct)
@@ -79,15 +93,21 @@ internal sealed partial class ShopAffiliationStore
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var inserted = await db.Database.ExecuteSqlAsync(
                 $"""
-                                    INSERT INTO public.shop_affiliation_inbox (event_id, account_id, shop_id, request_id, digest, status)
-                                    VALUES ({decision.EventId}, {decision.AccountId}, {decision.ShopId}, {decision.RequestId}, {digest}, {status})
-                                    ON CONFLICT DO NOTHING
-                                    """,
+                INSERT INTO public.shop_affiliation_inbox (event_id, account_id, shop_id, request_id, digest, status)
+                VALUES ({decision.EventId}, {decision.AccountId}, {decision.ShopId}, {decision.RequestId}, {digest}, {status})
+                ON CONFLICT DO NOTHING
+                """,
                 ct);
         if (inserted != 1)
+        {
             return Errors.Billing.AffiliationConflict;
+        }
+
         if (applied)
+        {
             await publisher.PublishAsync(decision.AccountId, decision.ShopId, ct);
+        }
+
         await BillingChangeVersions.AccountAsync(db, decision.AccountId, ct);
         return new ShopAffiliationAcknowledgementV1(decision.EventId, status);
     }

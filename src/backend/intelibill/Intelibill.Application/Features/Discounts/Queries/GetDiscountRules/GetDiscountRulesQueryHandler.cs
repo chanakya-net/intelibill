@@ -16,6 +16,7 @@ public sealed class GetDiscountRulesQueryHandler(
 {
     private const int MaxPageSize = 100;
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<PaginatedList<DiscountRuleListItemDto>>> Handle(
         GetDiscountRulesQuery query,
@@ -23,15 +24,21 @@ public sealed class GetDiscountRulesQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.UserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var pageNumber = query.PageNumber <= 0 ? 1 : query.PageNumber;
         var pageSize = query.PageSize <= 0 ? 20 : Math.Min(query.PageSize, MaxPageSize);
@@ -44,7 +51,9 @@ public sealed class GetDiscountRulesQueryHandler(
         filtered = ApplyStatus(filtered, query.Status, now);
 
         if (query.RuleType.HasValue)
+        {
             filtered = filtered.Where(r => r.RuleType == query.RuleType.Value);
+        }
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -54,10 +63,9 @@ public sealed class GetDiscountRulesQueryHandler(
                 || (r.Description?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false));
         }
 
-        filtered = ApplySort(filtered, query.Sort, now);
-
-        var totalCount = filtered.Count();
-        var items = filtered
+        var matching = filtered.ToList();
+        var totalCount = matching.Count;
+        var items = ApplySort(matching, query.Sort, now)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .Select(ToListItemDto)
@@ -65,6 +73,7 @@ public sealed class GetDiscountRulesQueryHandler(
 
         return new PaginatedList<DiscountRuleListItemDto>(items, totalCount, pageNumber, pageSize);
     }
+#pragma warning restore CA1062
 
     private static IEnumerable<DiscountRule> ApplyStatus(IEnumerable<DiscountRule> rules, string? status, DateTimeOffset now)
     {
@@ -96,9 +105,21 @@ public sealed class GetDiscountRulesQueryHandler(
 
     private static int StatusRank(DiscountRule rule, DateTimeOffset now)
     {
-        if (!rule.IsActive) return 3;
-        if (rule.StartsAt is not null && rule.StartsAt > now) return 2;
-        if (rule.EndsAt is not null && rule.EndsAt <= now) return 4;
+        if (!rule.IsActive)
+        {
+            return 3;
+        }
+
+        if (rule.StartsAt is not null && rule.StartsAt > now)
+        {
+            return 2;
+        }
+
+        if (rule.EndsAt is not null && rule.EndsAt <= now)
+        {
+            return 4;
+        }
+
         return 1;
     }
 

@@ -153,7 +153,8 @@ public sealed class RateLimitPolicyResolverTests
         var actionDescriptor = new ControllerActionDescriptor
         {
             ControllerTypeInfo = typeof(Intelibill.Api.Controllers.AuthController).GetTypeInfo(),
-            MethodInfo = typeof(Intelibill.Api.Controllers.AuthController).GetMethod(nameof(Intelibill.Api.Controllers.AuthController.RequestPasswordReset))!
+            MethodInfo = typeof(Intelibill.Api.Controllers.AuthController).GetMethod(
+                nameof(Intelibill.Api.Controllers.AuthController.RequestPasswordReset))!
         };
 
         var policy = resolver.Resolve(CreateContext(actionDescriptor));
@@ -171,7 +172,8 @@ public sealed class RateLimitPolicyResolverTests
         var actionDescriptor = new ControllerActionDescriptor
         {
             ControllerTypeInfo = typeof(Intelibill.Api.Controllers.AuthController).GetTypeInfo(),
-            MethodInfo = typeof(Intelibill.Api.Controllers.AuthController).GetMethod(nameof(Intelibill.Api.Controllers.AuthController.ResetPassword))!
+            MethodInfo = typeof(Intelibill.Api.Controllers.AuthController).GetMethod(
+                nameof(Intelibill.Api.Controllers.AuthController.ResetPassword))!
         };
 
         var policy = resolver.Resolve(CreateContext(actionDescriptor));
@@ -270,7 +272,8 @@ public sealed class RateLimitPolicyResolverTests
         var actionDescriptor = new ControllerActionDescriptor
         {
             ControllerTypeInfo = typeof(Intelibill.Api.Controllers.AuthController).GetTypeInfo(),
-            MethodInfo = typeof(Intelibill.Api.Controllers.AuthController).GetMethod(nameof(Intelibill.Api.Controllers.AuthController.RequestPasswordReset))!
+            MethodInfo = typeof(Intelibill.Api.Controllers.AuthController).GetMethod(
+                nameof(Intelibill.Api.Controllers.AuthController.RequestPasswordReset))!
         };
 
         var policy = resolver.Resolve(CreateContext(actionDescriptor));
@@ -297,7 +300,8 @@ public sealed class RateLimitPolicyResolverTests
         var actionDescriptor = new ControllerActionDescriptor
         {
             ControllerTypeInfo = typeof(Intelibill.Api.Controllers.AuthController).GetTypeInfo(),
-            MethodInfo = typeof(Intelibill.Api.Controllers.AuthController).GetMethod(nameof(Intelibill.Api.Controllers.AuthController.Login))!
+            MethodInfo = typeof(Intelibill.Api.Controllers.AuthController).GetMethod(
+                nameof(Intelibill.Api.Controllers.AuthController.Login))!
         };
 
         var policy = resolver.Resolve(CreateContext(actionDescriptor));
@@ -322,7 +326,8 @@ public sealed class RateLimitPolicyResolverTests
         var policy = CreateResolver().Resolve(CreateContext(new ControllerActionDescriptor
         {
             ControllerTypeInfo = typeof(Intelibill.Api.Controllers.UsersController).GetTypeInfo(),
-            MethodInfo = typeof(Intelibill.Api.Controllers.UsersController).GetMethod(nameof(Intelibill.Api.Controllers.UsersController.ChangeMyPassword))!
+            MethodInfo = typeof(Intelibill.Api.Controllers.UsersController).GetMethod(
+                nameof(Intelibill.Api.Controllers.UsersController.ChangeMyPassword))!
         }));
 
         Assert.Equal((5, 15, 15), (policy.Limit, policy.PeriodInMinutes, policy.BackoffMinutes));
@@ -336,7 +341,8 @@ public sealed class RateLimitPolicyResolverTests
         var policy = CreateResolver().Resolve(CreateContext(new ControllerActionDescriptor
         {
             ControllerTypeInfo = typeof(Intelibill.Api.Controllers.ShopsController).GetTypeInfo(),
-            MethodInfo = typeof(Intelibill.Api.Controllers.ShopsController).GetMethod(nameof(Intelibill.Api.Controllers.ShopsController.InviteShopMember))!
+            MethodInfo = typeof(Intelibill.Api.Controllers.ShopsController).GetMethod(
+                nameof(Intelibill.Api.Controllers.ShopsController.InviteShopMember))!
         }));
         IRateLimitSubject request = new Intelibill.Api.Controllers.InviteShopMemberRequest("Invitee@Example.com", "Staff");
 

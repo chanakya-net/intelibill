@@ -21,7 +21,9 @@ internal sealed class MerchantBillingDelegationAuthentication(
         if (header.Count != 1 || !AuthenticationHeaderValue.TryParse(header[0], out var credential) ||
             !credential.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase) ||
             credential.Parameter is not { Length: > 0 } token || verifier.Verify(token) is not { } delegation)
+        {
             return Task.FromResult(AuthenticateResult.Fail("Invalid billing delegation."));
+        }
 
         Context.Features.Set(delegation);
         var principal = new ClaimsPrincipal(new ClaimsIdentity(SchemeName));

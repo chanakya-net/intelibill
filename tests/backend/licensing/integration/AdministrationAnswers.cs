@@ -21,31 +21,53 @@ internal static partial class AdministrationAnswers
         if (node is JsonArray array)
         {
             foreach (var item in array)
+            {
                 Stabilize(item);
+            }
+
             return;
         }
 
         if (node is not JsonObject obj)
+        {
             return;
+        }
+
         foreach (var (name, value) in obj.ToArray())
         {
             if (Placeholder(name, value) is { } placeholder)
+            {
                 obj[name] = placeholder;
+            }
             else
+            {
                 Stabilize(value);
+            }
         }
     }
 
     private static string? Placeholder(string name, JsonNode? value)
     {
         if (value is not JsonValue text || !text.TryGetValue<string>(out var s))
+        {
             return null;
+        }
+
         if (Instant().IsMatch(s))
+        {
             return "{instant}";
+        }
+
         if (name.EndsWith("Hash", StringComparison.Ordinal) || name.EndsWith("Digest", StringComparison.Ordinal))
+        {
             return s.Length == 0 ? "" : "{digest}";
+        }
+
         if (FixtureShopName().IsMatch(s))
+        {
             return FixtureShopName().Replace(s, match => match.Groups["name"].Value + " {suffix}");
+        }
+
         return Reference().IsMatch(s) ? Reference().Replace(s, match => match.Groups["kind"].Value + "-{reference}") : null;
     }
 

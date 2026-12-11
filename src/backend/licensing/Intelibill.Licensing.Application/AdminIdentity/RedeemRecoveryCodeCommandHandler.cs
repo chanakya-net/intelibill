@@ -26,14 +26,28 @@ public sealed class RedeemRecoveryCodeCommandHandler(IAdminRecoveryStore store, 
             var verified = AdminPasswordCheck.PasswordMatches(secrets.Secrets, password, admin?.PasswordHash);
             var now = clock.Time.GetUtcNow();
             if (!verified || admin is not { DeactivatedAt: null } || code is null)
+            {
                 return AdminRecoveryProofs.Refuse(store, audit, admin?.Id, now);
+            }
 
             var use = await store.ConsumeRecoveryCodeAsync(admin.Id, code, continuationDigest is not null, now, token);
-            if (use == RecoveryCodeUse.Invalid) return AdminRecoveryProofs.Refuse(store, audit, admin.Id, now);
-            if (use == RecoveryCodeUse.ContinuationRequired) return Errors.Admin.RecoveryContinuationRequired;
+            if (use == RecoveryCodeUse.Invalid)
+            {
+                return AdminRecoveryProofs.Refuse(store, audit, admin.Id, now);
+            }
+
+            if (use == RecoveryCodeUse.ContinuationRequired)
+            {
+                return Errors.Admin.RecoveryContinuationRequired;
+            }
+
             var before = AdminRecoveryProofs.Reference(admin);
             await store.ResetMfaAsync(admin, now, keepRecoveryCodes: true, token);
-            if (use == RecoveryCodeUse.FinalCodeConsumed) admin.SaveRecoveryContinuation(continuationDigest!);
+            if (use == RecoveryCodeUse.FinalCodeConsumed)
+            {
+                admin.SaveRecoveryContinuation(continuationDigest!);
+            }
+
             store.Add(AdminRecovery.FromCode(admin.Id, now));
             store.Add(audit.Create(BootstrapAuditAction.RecoveryCodeRedeemed, now, AuditActor.Enrollment,
                 AuditReason.RecoveryCodeAccepted, admin.Id, before: before,

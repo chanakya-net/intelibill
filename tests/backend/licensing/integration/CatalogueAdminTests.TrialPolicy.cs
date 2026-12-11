@@ -44,7 +44,10 @@ public sealed partial class CatalogueAdminTests
 
         var complete = await SaveTrialAsync(manager, new
         {
-            expectedVersion = 1, expectedDraftVersionId = draftId, activeMemberCap = 5, maxConcurrentTrialShops = 2,
+            expectedVersion = 1,
+            expectedDraftVersionId = draftId,
+            activeMemberCap = 5,
+            maxConcurrentTrialShops = 2,
             trialTermsVersion = "trial-2026.11",
         });
         Assert.True(complete.GetProperty("complete").GetBoolean());

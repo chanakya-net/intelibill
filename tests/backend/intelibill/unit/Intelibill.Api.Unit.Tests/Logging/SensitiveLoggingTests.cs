@@ -50,7 +50,15 @@ public sealed class SensitiveLoggingTests
         });
 
         var rendered = log.RenderedCompact() + log.RenderedMessages();
-        AssertNone(rendered, PasswordSentinel, AccessTokenSentinel, BearerSentinel, RefreshSentinel, CodeSentinel, CookieSentinel, ConnectionSentinel);
+        AssertNone(
+            rendered,
+            PasswordSentinel,
+            AccessTokenSentinel,
+            BearerSentinel,
+            RefreshSentinel,
+            CodeSentinel,
+            CookieSentinel,
+            ConnectionSentinel);
         Assert.Contains("Ravi Kumar", rendered, StringComparison.Ordinal);
         Assert.Contains("Pixel", rendered, StringComparison.Ordinal);
         Assert.Contains("shop-visible", rendered, StringComparison.Ordinal);
@@ -102,7 +110,9 @@ public sealed class SensitiveLoggingTests
     {
         using var log = new CapturedLog();
 
-        log.Logger.Information("Upstream said {Reply}", $"401 for Authorization: Bearer {BearerSentinel}; retry with Host=db;Password={ConnectionSentinel};Pooling=true");
+        log.Logger.Information(
+            "Upstream said {Reply}",
+            $"401 for Authorization: Bearer {BearerSentinel}; retry with Host=db;Password={ConnectionSentinel};Pooling=true");
         log.Logger.Information("Saw {Dto}", new LoginAttempt("ravi@example.test", PasswordSentinel));
 
         var rendered = log.RenderedCompact() + log.RenderedMessages();
@@ -118,7 +128,11 @@ public sealed class SensitiveLoggingTests
 
         foreach (var log in new[] { masked, plain })
         {
-            log.Logger.Information("Reset requested for {Email} {Phone} by {Note}", EmailSentinel, "+919876543210", $"customer {EmailSentinel}");
+            log.Logger.Information(
+                "Reset requested for {Email} {Phone} by {Note}",
+                EmailSentinel,
+                "+919876543210",
+                $"customer {EmailSentinel}");
             log.Logger.Information("Signed in with {Password}", PasswordSentinel);
         }
 
@@ -146,7 +160,9 @@ public sealed class SensitiveLoggingTests
         using var log = new CapturedLog();
         object deep = new { Leaf = "bottom" };
         for (var i = 0; i < 40; i++)
+        {
             deep = new { Child = deep };
+        }
 
         log.Logger.Information("Deep {@Value}", deep);
         log.Logger.Information("Wide {Values}", Enumerable.Range(0, 10_000).ToArray());
@@ -170,7 +186,11 @@ public sealed class SensitiveLoggingTests
         var wrapped = new InvalidOperationException($"query failed near {DataSentinel}", database);
 
         // EF Core's QueryIterationFailed puts the exception into the message as an argument.
-        log.Logger.Error("An exception occurred while iterating for context type '{ContextType}'.{NewLine}{Error}", "ApplicationDbContext", Environment.NewLine, database);
+        log.Logger.Error(
+            "An exception occurred while iterating for context type '{ContextType}'.{NewLine}{Error}",
+            "ApplicationDbContext",
+            Environment.NewLine,
+            database);
         log.Logger.Error("Wrapped {Error}", wrapped);
 #pragma warning disable CA1848, CA2254 // Exception text in place of a template is the case under test.
         log.CreateLogger<SensitiveLoggingTests>().LogError(database.ToString());
@@ -266,7 +286,7 @@ public sealed class SensitiveLoggingTests
     [Fact]
     public async Task ExporterPayload_CarriesNoSentinel()
     {
-        var handler = new CapturingHandler();
+        using var handler = new CapturingHandler();
         var logger = new LoggerConfiguration()
             .MinimumLevel.Verbose()
             .WriteTo.Redacted(new LogEventRedactor(maskPersonalData: true), redacted => redacted.OpenTelemetry(options =>
@@ -277,7 +297,12 @@ public sealed class SensitiveLoggingTests
             }))
             .CreateLogger();
 
-        logger.Error(Thrown(), "Export probe {Marker} for {Email} with {@Session}", "exporter-marker", EmailSentinel, new { RefreshToken = RefreshSentinel });
+        logger.Error(
+            Thrown(),
+            "Export probe {Marker} for {Email} with {@Session}",
+            "exporter-marker",
+            EmailSentinel,
+            new { RefreshToken = RefreshSentinel });
         await logger.DisposeAsync();
 
         var payload = Encoding.UTF8.GetString(handler.Bodies.SelectMany(b => b).ToArray());
@@ -309,7 +334,9 @@ public sealed class SensitiveLoggingTests
     private static void AssertNone(string text, params string[] sentinels)
     {
         foreach (var sentinel in sentinels)
+        {
             Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal);
+        }
     }
 
     private sealed record LoginAttempt(string Login, string Password);
@@ -321,7 +348,10 @@ public sealed class SensitiveLoggingTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.Content is not null)
+            {
                 Bodies.Add(await request.Content.ReadAsByteArrayAsync(cancellationToken));
+            }
+
             return new HttpResponseMessage(System.Net.HttpStatusCode.OK);
         }
     }

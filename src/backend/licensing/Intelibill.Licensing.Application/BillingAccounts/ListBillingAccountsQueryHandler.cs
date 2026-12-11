@@ -11,8 +11,10 @@ namespace Intelibill.Licensing.Application.BillingAccounts;
 /// </summary>
 public sealed class ListBillingAccountsQueryHandler(IBillingDelegationAccess access, IBillingAccountStore store)
 {
+#pragma warning disable CA1062 // An early guard on message would change handler failure order.
     public Task<ErrorOr<BillingAccountListV1>> Handle(ListBillingAccountsQuery message, CancellationToken cancellationToken) =>
         access.ExecuteAsync(message.Proof, (scope, token) => ListAsync(scope, message.After, token), cancellationToken);
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<BillingAccountListV1>> ListAsync(IBillingDelegationScope scope, Guid? after,
         CancellationToken cancellationToken)
@@ -25,7 +27,10 @@ public sealed class ListBillingAccountsQueryHandler(IBillingDelegationAccess acc
             await scope.UseAccountAsync(id, cancellationToken);
             // A membership the actor can see must name an account it can read; anything else fails closed.
             if (await store.FindAsync(id, scope.ActorId, cancellationToken) is not { } account)
+            {
                 return Errors.Billing.DelegationUnavailable;
+            }
+
             accounts.Add(CreateBillingAccountCommandHandler.ToContract(account));
         }
         return new BillingAccountListV1([.. accounts],

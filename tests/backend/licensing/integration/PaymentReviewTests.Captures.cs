@@ -8,10 +8,14 @@ using static Intelibill.Licensing.Integration.Tests.SimulatorPurchaseFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class PaymentReviewTests
+#pragma warning restore CA1506
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task CaptureOnWrongReceivingAccountIsDiagnosticOnly()
+#pragma warning restore CA1506
     {
         await using var fixture = await StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start });
         var (payer, account, _, quote) = await fixture.AcceptedQuoteAsync(1);
@@ -82,7 +86,10 @@ public sealed partial class PaymentReviewTests
         rig.Fake.AddPayment(order, "captured", amount: split ? gross / 2 : gross);
         rig.Fake.AddPayment(order, "captured", amount: split ? gross - gross / 2 : gross);
         for (var count = 0; count < 2; count++)
+        {
             AssertStatus(await rig.VerifyAsync(attempt, null, null), "PendingVerification", "NotFulfilled", "NotApplicable");
+        }
+
         var classification = split ? "Underpayment" : "DuplicateFunds";
         Assert.Equal(2L, await rig.Fixture.CountAsync("unmatched_payments", $"classification = '{classification}'"));
         Assert.Equal(0L, await rig.Fixture.CountAsync("verified_payments"));

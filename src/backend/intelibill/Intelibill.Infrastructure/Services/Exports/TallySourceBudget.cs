@@ -30,7 +30,9 @@ internal static class TallyBusinessDates
         var local = businessDate.ToDateTime(TimeOnly.MinValue);
         // Some zones skip midnight at a clock change. Start at the first valid local minute.
         while (zone.IsInvalidTime(local))
+        {
             local = local.AddMinutes(1);
+        }
 
         var utc = zone.IsAmbiguousTime(local)
             ? new DateTimeOffset(local, zone.GetAmbiguousTimeOffsets(local).Max()).ToUniversalTime()

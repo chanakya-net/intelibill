@@ -27,14 +27,29 @@ public sealed class ReopeningController(IMessageBus bus, AdminSignInHttp http) :
         [FromRoute] Guid closure,
         [FromRoute] Guid shop)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<PreviewRequest>(HttpContext, MaxRequestBytes);
-        if (body.Refusal is not null) return body.Refusal;
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
         if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!))
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var command = new PreviewReopeningCommand(body.Caller!, account, closure, shop);
         var result = await bus.InvokeAsync<ErrorOr<ReopeningImpact>>(command, HttpContext.RequestAborted);
-        if (result.IsError) return LicensingProblems.Problem(HttpContext, result.FirstError);
+        if (result.IsError)
+        {
+            return LicensingProblems.Problem(HttpContext, result.FirstError);
+        }
+
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value);
     }
@@ -45,16 +60,31 @@ public sealed class ReopeningController(IMessageBus bus, AdminSignInHttp http) :
         [FromRoute] Guid closure,
         [FromRoute] Guid shop)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<ReviewReopeningCommand>(HttpContext, MaxRequestBytes);
-        if (body.Refusal is not null) return body.Refusal;
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
         if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!))
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var command = new ConfirmReopeningCommand(body.Caller!, account, closure, shop, body.Value);
         // The review completes even if the client disconnects, so a confirmed change is never half-applied: it ignores
         // the request token.
         var result = await bus.InvokeAsync<ErrorOr<ReopeningOutcome>>(command, CancellationToken.None);
-        if (result.IsError) return LicensingProblems.Problem(HttpContext, result.FirstError);
+        if (result.IsError)
+        {
+            return LicensingProblems.Problem(HttpContext, result.FirstError);
+        }
+
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value.Decision, statusCode: result.Value.Created ? 201 : 200);
     }

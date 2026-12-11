@@ -21,6 +21,7 @@ internal sealed class ReconciliationIssueRepository(ApplicationDbContext context
             .OrderByDescending(issue => issue.CreatedAt)
             .ToListAsync(cancellationToken);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<Guid?> FindOpenIssueIdAsync(
         Guid shopId,
         string clientSaleId,
@@ -30,6 +31,7 @@ internal sealed class ReconciliationIssueRepository(ApplicationDbContext context
         string message,
         Guid? offlineSubmissionId = null,
         CancellationToken cancellationToken = default) =>
+#pragma warning restore IB1004
         await DbSet
             .AsNoTracking()
             .Where(issue => issue.ShopId == shopId
@@ -116,7 +118,9 @@ internal sealed class ReconciliationIssueRepository(ApplicationDbContext context
         }
 
         if (Context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("The reconciliation case lock must be taken inside a transaction.");
+        }
 
         // The budget covers this lock and every row the resolution writes at save.
         await Context.SetLocalConfigAsync("lock_timeout", DatabaseLockTimeouts.Value(Context, LockWait.Standard), cancellationToken);
@@ -135,7 +139,8 @@ internal sealed class ReconciliationIssueRepository(ApplicationDbContext context
                 .ToListAsync(cancellationToken);
         }
         // Npgsql counts a lock timeout as transient, so the execution strategy hands it back wrapped.
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             // The statement failed, so the transaction is now aborted; the caller rolls it back.
             return RowLockOutcome.TimedOut;
@@ -160,7 +165,9 @@ internal sealed class ReconciliationIssueRepository(ApplicationDbContext context
     {
         var query = DbSet.AsNoTracking().Where(i => i.ShopId == shopId);
         if (createdBy is { } creator)
+        {
             query = query.Where(i => i.CreatedBy == creator);
+        }
 
         query = filter switch
         {
@@ -186,7 +193,9 @@ internal sealed class ReconciliationIssueRepository(ApplicationDbContext context
         var query = DbSet.AsNoTracking()
             .Where(i => i.ShopId == shopId && i.Status != ReconciliationCaseStatus.Resolved);
         if (createdBy is { } creator)
+        {
             query = query.Where(i => i.CreatedBy == creator);
+        }
 
         return await query.CountAsync(cancellationToken);
     }

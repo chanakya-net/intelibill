@@ -9,10 +9,13 @@ public static class ErrorLineMetadata
 {
     public const string Key = "affectedItems";
 
+#pragma warning disable CA1062 // An explicit null guard on lines would change exception behavior.
     public static Error WithAffectedLines(this Error error, IReadOnlyList<AffectedSaleLine> lines)
     {
         if (lines.Count == 0)
+        {
             return error;
+        }
 
         var metadata = new Dictionary<string, object>(StringComparer.Ordinal)
         {
@@ -28,4 +31,5 @@ public static class ErrorLineMetadata
             _ => Error.Validation(error.Code, error.Description, metadata),
         };
     }
+#pragma warning restore CA1062
 }

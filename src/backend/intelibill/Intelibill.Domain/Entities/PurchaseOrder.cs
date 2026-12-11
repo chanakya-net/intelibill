@@ -32,6 +32,7 @@ public sealed class PurchaseOrder : BaseEntity
 
     private PurchaseOrder() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static PurchaseOrder CreateDraft(
         Guid shopId,
         string purchaseOrderNumber,
@@ -42,6 +43,7 @@ public sealed class PurchaseOrder : BaseEntity
         string? notes,
         string? supplierName = null,
         string? supplierReference = null)
+#pragma warning restore IB1004
     {
         var order = new PurchaseOrder
         {
@@ -66,6 +68,7 @@ public sealed class PurchaseOrder : BaseEntity
         return order;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on description would change exception behavior.
     public PurchaseOrderLine AddLine(
         Guid itemId,
         string description,
@@ -77,6 +80,7 @@ public sealed class PurchaseOrder : BaseEntity
         _lines.Add(line);
         return line;
     }
+#pragma warning restore CA1062
 
     public void UpdateSupplierDetails(string? supplierName, string? supplierReference)
     {
@@ -84,6 +88,7 @@ public sealed class PurchaseOrder : BaseEntity
         SupplierReference = NormalizeOptional(supplierReference);
     }
 
+#pragma warning disable CA1062 // An explicit null guard on lines would change exception behavior.
     public void UpdateDraft(
         Guid? supplierId,
         DateOnly? orderDate,
@@ -93,7 +98,9 @@ public sealed class PurchaseOrder : BaseEntity
         IReadOnlyList<(Guid ItemId, string Description, int ExpectedQuantity, decimal UnitCost)> lines)
     {
         if (Status != PurchaseOrderStatus.Draft)
+        {
             throw new InvalidOperationException("Only draft purchase orders can be updated.");
+        }
 
         SupplierId = supplierId;
         OrderDate = orderDate;
@@ -124,14 +131,19 @@ public sealed class PurchaseOrder : BaseEntity
             _lines.Count,
             ExpectedTotal));
     }
+#pragma warning restore CA1062
 
     public void Place(Guid supplierId)
     {
         if (Status != PurchaseOrderStatus.Draft)
+        {
             throw new InvalidOperationException("Only draft purchase orders can be placed.");
+        }
 
         if (_lines.Count == 0)
+        {
             throw new InvalidOperationException("Cannot place a purchase order with no lines.");
+        }
 
         SupplierId = supplierId;
         Status = PurchaseOrderStatus.Placed;
@@ -147,14 +159,20 @@ public sealed class PurchaseOrder : BaseEntity
     public void Cancel(string reason)
     {
         if (Status != PurchaseOrderStatus.Placed)
+        {
             throw new InvalidOperationException("Only placed purchase orders can be cancelled.");
+        }
 
         if (string.IsNullOrWhiteSpace(reason))
+        {
             throw new InvalidOperationException("Cancellation reason is required.");
+        }
 
         var totalReceived = _lines.Sum(l => l.ReceivedQuantity);
         if (totalReceived > 0)
+        {
             throw new InvalidOperationException("Cannot cancel a purchase order that has received items.");
+        }
 
         CancellationReason = reason.Trim();
         Status = PurchaseOrderStatus.Cancelled;
@@ -169,7 +187,9 @@ public sealed class PurchaseOrder : BaseEntity
     public void ApplyReceipt(Guid purchaseOrderLineId, int quantity)
     {
         if (Status is not (PurchaseOrderStatus.Placed or PurchaseOrderStatus.PartiallyReceived))
+        {
             throw new InvalidOperationException("Only placed purchase orders can be received.");
+        }
 
         var line = _lines.FirstOrDefault(l => l.Id == purchaseOrderLineId)
             ?? throw new InvalidOperationException("Purchase order line was not found.");
@@ -183,10 +203,14 @@ public sealed class PurchaseOrder : BaseEntity
     public void Close(Guid closedBy, string reason, DateTimeOffset closedAt)
     {
         if (Status != PurchaseOrderStatus.PartiallyReceived)
+        {
             throw new InvalidOperationException("Only partially received purchase orders can be closed.");
+        }
 
         if (string.IsNullOrWhiteSpace(reason))
+        {
             throw new InvalidOperationException("Close reason is required.");
+        }
 
         ClosedBy = closedBy;
         ClosedAt = closedAt.ToUniversalTime();
@@ -214,6 +238,7 @@ public sealed class PurchaseOrder : BaseEntity
             PurchaseOrderNumber));
     }
 
+#pragma warning disable CA1062 // An explicit null guard on receipt would change exception behavior.
     public void AddReceipt(PurchaseOrderReceipt receipt)
     {
         if (receipt.PurchaseOrderId != Id)
@@ -234,11 +259,15 @@ public sealed class PurchaseOrder : BaseEntity
             receipt.Lines.Sum(line => line.Quantity),
             receipt.Lines.Sum(line => line.TotalPurchaseCost)));
     }
+#pragma warning restore CA1062
 
     private static string? NormalizeOptional(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
+
         return value.Trim();
     }
 }

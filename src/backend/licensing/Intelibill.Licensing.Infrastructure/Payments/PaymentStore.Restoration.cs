@@ -49,13 +49,19 @@ internal sealed partial class PaymentStore
     public async Task RecordRestorationHoldAsync(
         Guid account,
         Guid order,
-        Guid? attempt,
-        Guid? receipt,
+        (Guid? Attempt, Guid? Receipt) payment,
         DateTimeOffset effectiveAt,
         PaymentRestorationEvidence evidence,
         CancellationToken ct)
     {
-        var statementRow = CreatePaymentRestorationHoldRecordForRecordRestorationHold(account, order, attempt, receipt, effectiveAt, evidence);
+        var (attempt, receipt) = payment;
+        var statementRow = CreatePaymentRestorationHoldRecordForRecordRestorationHold(
+            account,
+            order,
+            attempt,
+            receipt,
+            effectiveAt,
+            evidence);
         await using var statementWrite = await db.CreateStatementWriteAsync(ct);
         statementWrite.Add(statementRow);
         await statementWrite.SaveChangesAsync(ct);
@@ -145,7 +151,9 @@ internal sealed partial class PaymentStore
             .ToListAsync(ct);
         if (!trials.TrueForAll(
                 trial => PaymentTrialConversionPolicy.Converts(trial, fulfilment.Term.StartsAt)))
+        {
             return false;
+        }
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync(
                 $"""

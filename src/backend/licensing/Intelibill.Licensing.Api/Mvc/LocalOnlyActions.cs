@@ -11,7 +11,11 @@ internal sealed class LocalOnlyActions(IHostEnvironment environment) : IConfigur
 {
     public void Configure(MvcOptions options)
     {
-        if (environment.IsDevelopment() || environment.IsEnvironment("Testing")) return;
+        if (environment.IsDevelopment() || environment.IsEnvironment("Testing"))
+        {
+            return;
+        }
+
         options.Conventions.Add(new RemoveLocalOnlyActions());
     }
 
@@ -23,7 +27,9 @@ internal sealed class LocalOnlyActions(IHostEnvironment environment) : IConfigur
             {
                 var local = controller.Actions.Where(action => action.Attributes.OfType<LocalOnlyAttribute>().Any()).ToArray();
                 foreach (var action in local)
+                {
                     controller.Actions.Remove(action);
+                }
             }
         }
     }

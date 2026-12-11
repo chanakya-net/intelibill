@@ -41,7 +41,11 @@ public sealed partial class StockIntakeGateLicensingTests(PostgreSqlTestFixture 
         await RegisterAsync(client);
         using var created = await client.PostAsJsonAsync("/api/shops", new
         {
-            name = "StockIntakeGate merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name = "StockIntakeGate merchant",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         }, Ct);
         var token = (await ReadSuccessAsync(created)).GetProperty("accessToken").GetString()!;
@@ -51,8 +55,13 @@ public sealed partial class StockIntakeGateLicensingTests(PostgreSqlTestFixture 
 
     private static async Task RegisterAsync(HttpClient client, string? email = null)
     {
-        using var enroll = await client.EnrollAsync(new { email = email ?? $"stock-intake-gate-{Guid.NewGuid():N}@fixture.test",
-            password = "Pass123!Aa", firstName = "Test", lastName = "Owner" });
+        using var enroll = await client.EnrollAsync(new
+        {
+            email = email ?? $"stock-intake-gate-{Guid.NewGuid():N}@fixture.test",
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "Owner"
+        });
         client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString());
     }
 
@@ -63,6 +72,7 @@ public sealed partial class StockIntakeGateLicensingTests(PostgreSqlTestFixture 
         var binding = new Binding(shop, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -71,6 +81,8 @@ public sealed partial class StockIntakeGateLicensingTests(PostgreSqlTestFixture 
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {binding.Term}, {"StockIntakeGate merchant"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
+        }
+
         return binding;
     }
 
@@ -83,19 +95,36 @@ public sealed partial class StockIntakeGateLicensingTests(PostgreSqlTestFixture 
             """, Ct));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task ApplyAsync(Binding binding, DateTimeOffset end, long revision = 1,
         string restriction = "Unrestricted", string state = "Active", DateTimeOffset? verified = null,
         ApplicationDbContext? connection = null, long? releasedRevision = null,
         DateTimeOffset? securityEffectiveAt = null, long? shopReleasedRevision = null)
+#pragma warning restore IB1004
     {
         await using var owned = connection is null ? Open(RestrictedRuntimeRole.ConnectionStringFor(Migrator)) : null;
         var db = connection ?? owned!;
         var now = _clock.Now;
         var proofTime = verified ?? now;
-        var suspension = securityEffectiveAt is null ? null : new CustomerSuspensionV1("Security", securityEffectiveAt.Value, "Fixture restriction");
+        var suspension = securityEffectiveAt is null ? null : new CustomerSuspensionV1(
+            "Security",
+            securityEffectiveAt.Value,
+            "Fixture restriction");
         var snapshot = new EntitlementSnapshotV1(1, EntitlementSnapshotsV1.PolicyVersion, Guid.NewGuid(),
             binding.Account, binding.Shop, binding.Request, new(revision, proofTime, restriction, releasedRevision),
-            new(revision, proofTime, state, binding.Term, "Paid", proofTime.AddDays(-1), end, end, 2, 3, suspension, ReleasedRevision: shopReleasedRevision));
+            new(
+                revision,
+                proofTime,
+                state,
+                binding.Term,
+                "Paid",
+                proofTime.AddDays(-1),
+                end,
+                end,
+                2,
+                3,
+                suspension,
+                ReleasedRevision: shopReleasedRevision));
         var body = JsonSerializer.SerializeToUtf8Bytes(snapshot, EntitlementSnapshotsV1.Json);
         var proof = new VerifiedServiceAssertion(Guid.NewGuid(), "test-key", "test-public-key", now, now.AddMinutes(1),
             SignedServiceAssertion.Digest(body), "fixture-verified-assertion");

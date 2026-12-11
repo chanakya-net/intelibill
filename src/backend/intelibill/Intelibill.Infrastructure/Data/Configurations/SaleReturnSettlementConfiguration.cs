@@ -14,7 +14,9 @@ internal sealed class SaleReturnSettlementConfiguration : IEntityTypeConfigurati
             tableBuilder.HasCheckConstraint("ck_sale_return_settlements_amount_positive", "amount > 0");
             tableBuilder.HasCheckConstraint(
                 "ck_sale_return_settlements_references_by_kind",
-                "(kind = 'STORE_CREDIT_ISSUED' AND credit_note_id IS NOT NULL AND customer_ledger_entry_id IS NULL) OR (kind = 'RECEIVABLE_REDUCTION' AND credit_note_id IS NULL) OR (kind = 'EXTERNAL_REFUND' AND credit_note_id IS NULL AND customer_ledger_entry_id IS NULL)");
+                "(kind = 'STORE_CREDIT_ISSUED' AND credit_note_id IS NOT NULL AND customer_ledger_entry_id IS NULL) "
+                    + "OR (kind = 'RECEIVABLE_REDUCTION' AND credit_note_id IS NULL) OR (kind = 'EXTERNAL_REFUND' AND "
+                    + "credit_note_id IS NULL AND customer_ledger_entry_id IS NULL)");
         });
 
         builder.HasKey(s => s.Id);

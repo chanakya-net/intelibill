@@ -43,10 +43,17 @@ internal sealed class ReplacementConsentAcknowledgements(LicensingDbContext db, 
                 || receipt.RecordedAt > now
                 || (receipt.Kind != "Revoked"
                 && receipt.RecordedAt >= row.ExpiresAt))
+        {
             return false;
+        }
+
         if (row.State == "Blocked")
+        {
             return true; // Revocation may arrive ahead of acceptance.
+        }
+
         if (receipt.Kind == "Revoked")
+        {
             // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics
             // until converted.
             return await db.Database.ExecuteSqlAsync(
@@ -56,8 +63,13 @@ internal sealed class ReplacementConsentAcknowledgements(LicensingDbContext db, 
                                         WHERE replacement_id={receipt.ReplacementId} AND revoke_event IS NULL AND state<>'Blocked'
                                         """,
                     ct) == 1;
+        }
+
         if (row.State != "AwaitingConsent")
+        {
             return false;
+        }
+
         var source = await terms.SourceAsync(receipt.AccountId, receipt.TermId, now, ct);
         var valid = source is { Closed: false, Superseded: false }
                 && source.Hash() == row.SourceHash

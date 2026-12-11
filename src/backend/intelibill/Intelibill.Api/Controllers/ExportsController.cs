@@ -35,7 +35,10 @@ public sealed class ExportsController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         ErrorOr<SalesExportResult> result = SalesExportFormat.IsSupported(format)
             ? await Bus.InvokeAsync<ErrorOr<SalesExportResult>>(
@@ -60,7 +63,10 @@ public sealed class ExportsController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<ProfitLossExportResult>>(
             new ExportProfitLossQuery(

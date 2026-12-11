@@ -36,13 +36,17 @@ public static partial class InvoiceNumberFormat
     public static string Format(string prefix, int number, int padding = CounterPadding) =>
         string.Create(CultureInfo.InvariantCulture, $"{prefix}{number.ToString($"D{padding}", CultureInfo.InvariantCulture)}");
 
+#pragma warning disable CA1062 // An explicit null guard on prefix would change exception behavior.
     /// <summary>The largest counter whose formatted number still fits <see cref="MaxLength"/>.</summary>
     public static int Capacity(string prefix)
     {
         var digits = MaxLength - prefix.Length;
         if (digits <= 0)
+        {
             return 0;
+        }
 
         return digits >= 10 ? int.MaxValue : (int)Math.Min(int.MaxValue, Math.Pow(10, digits) - 1);
     }
+#pragma warning restore CA1062
 }

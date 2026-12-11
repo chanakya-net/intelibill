@@ -17,12 +17,13 @@ internal sealed partial class ClosureStore
     private static ReopeningOwnerConsentRecord CreateReopeningOwnerConsentRecordForSaveOwnerConsent(
         Guid account,
         ReopeningTarget target,
-        Guid actor,
-        String name,
+        (Guid Actor, String Name) signatory,
         Guid operation,
         DateTimeOffset now,
-        ReopeningAuthorityV1 owner) =>
-        new ReopeningOwnerConsentRecord
+        ReopeningAuthorityV1 owner)
+    {
+        var (actor, name) = signatory;
+        return new ReopeningOwnerConsentRecord
         {
 
             AccountId = account,
@@ -36,4 +37,5 @@ internal sealed partial class ClosureStore
             MembershipId = owner.MembershipId,
             OwnerVersion = owner.Version,
         };
+    }
 }

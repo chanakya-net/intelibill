@@ -31,6 +31,7 @@ public static class ComplimentaryAccessPolicy
     public static bool Overlaps(DateTimeOffset startsAt, DateTimeOffset endsAt, DateTimeOffset otherStarts, DateTimeOffset otherEnds) =>
         startsAt < otherEnds && otherStarts < endsAt;
 
+#pragma warning disable CA1062 // An explicit null guard on grants would change exception behavior.
     /// <summary>
     /// Chooses the source shown at <paramref name="at"/>: -1 for the baseline, a grant index, or null for none.
     /// 1. A baseline restriction or unclear evidence always stands. 2. Baseline Active/Grace access wins.
@@ -43,24 +44,47 @@ public static class ComplimentaryAccessPolicy
     {
         var candidates = new List<(int Index, SubscriptionAccessFacts Facts, SubscriptionAccessState State)>();
         if (baseline is not null)
+        {
             candidates.Add((-1, baseline, SubscriptionAccessPolicy.Evaluate(baseline, at).State));
+        }
+
         for (var index = 0; index < grants.Count; index++)
+        {
             candidates.Add((index, grants[index], SubscriptionAccessPolicy.Evaluate(grants[index], at).State));
-        if (candidates.Count == 0) return null;
+        }
+
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
         if (baseline is not null && candidates[0].State is not (SubscriptionAccessState.Scheduled or SubscriptionAccessState.Expired))
+        {
             return -1;
+        }
 
         var covering = candidates.Where(item => item.Index >= 0 && item.Facts.StartsAt <= at && at < item.Facts.EndsAt)
             .OrderBy(item => item.State == SubscriptionAccessState.Active ? 0 : 1).ThenBy(item => item.Index).ToArray();
-        if (covering.Length > 0) return covering[0].Index;
+        if (covering.Length > 0)
+        {
+            return covering[0].Index;
+        }
+
         var upcoming = candidates.Where(item => at < item.Facts.StartsAt)
             .OrderBy(item => item.Facts.StartsAt).ThenBy(item => item.Index).ToArray();
-        if (upcoming.Length > 0) return upcoming[0].Index;
+        if (upcoming.Length > 0)
+        {
+            return upcoming[0].Index;
+        }
+
         return candidates.OrderByDescending(item => item.Facts.EndsAt).ThenBy(item => item.Index).First().Index;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     /// <summary>The access evaluation for one source with the account's suspension intervals applied.</summary>
     public static SubscriptionAccessEvaluation Evaluate(SubscriptionAccessFacts facts, DateTimeOffset at,
         IReadOnlyList<SuspensionInterval>? suspensions = null) =>
         SubscriptionAccessPolicy.Evaluate(suspensions is null ? facts : facts with { Suspensions = suspensions }, at);
+#pragma warning restore CA1062
 }

@@ -26,7 +26,7 @@ public sealed class UnitOfWorkFailureClassificationTests : IDisposable
     public void ConcurrencyException_IsConcurrencyConflictAndWriteFailure()
     {
         var sut = CreateSut();
-        var exception = new DbUpdateConcurrencyException("conflict", new List<IUpdateEntry>());
+        var exception = new DbUpdateConcurrencyException("conflict", (List<IUpdateEntry>)[]);
 
         Assert.True(sut.IsConcurrencyConflict(exception));
         Assert.True(sut.IsWriteFailure(exception));
@@ -59,7 +59,7 @@ public sealed class UnitOfWorkFailureClassificationTests : IDisposable
     {
         var sut = CreateSut();
         var exception = new InvalidOperationException(
-            "wrapper", new DbUpdateConcurrencyException("conflict", new List<IUpdateEntry>()));
+            "wrapper", new DbUpdateConcurrencyException("conflict", (List<IUpdateEntry>)[]));
 
         Assert.False(sut.IsConcurrencyConflict(exception));
         Assert.False(sut.IsWriteFailure(exception));
@@ -96,7 +96,7 @@ public sealed class UnitOfWorkFailureClassificationTests : IDisposable
     {
         var sut = CreateSut();
 
-        Assert.Empty(sut.ConflictedEntities(new DbUpdateConcurrencyException("conflict", new List<IUpdateEntry>())));
+        Assert.Empty(sut.ConflictedEntities(new DbUpdateConcurrencyException("conflict", (List<IUpdateEntry>)[])));
     }
 
     [Fact]

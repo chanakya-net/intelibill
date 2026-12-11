@@ -57,6 +57,7 @@ internal static class SalesExcelLineItemSaxWriter
         writer.SetAutoFilter(SalesSaxMetadataWriter.HeaderRowNumber, ColumnCount);
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public static async Task WriteFromSnapshotAsync(
         SaxSheetWriter writer,
         SalesExportMetadataDto metadata,
@@ -65,6 +66,7 @@ internal static class SalesExcelLineItemSaxWriter
         ExportWindow window,
         SalesPeriodTotals totals,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         SalesSaxMetadataWriter.WriteMetadata(writer, metadata);
         WriteHeaders(writer, SalesSaxMetadataWriter.HeaderRowNumber);

@@ -8,7 +8,11 @@ public sealed class SignOutAdminCommandHandler(IAdminRefreshCredentials credenti
     public async Task Handle(SignOutAdminCommand command, CancellationToken token)
     {
         var (refresh, access) = command;
-        if (await credentials.EndAsync(refresh, token) || access is null) return;
+        if (await credentials.EndAsync(refresh, token) || access is null)
+        {
+            return;
+        }
+
         await sessions.SignOutDeviceAsync(access, token);
     }
 }

@@ -42,7 +42,7 @@ public sealed partial class WolverineDispatchRunsOnceTests
     [Fact]
     public async Task An_abandoned_read_ends_as_the_same_read_abandoned_in_an_endpoint()
     {
-        var logs = new CapturedEvents();
+        using var logs = new CapturedEvents();
         await using var host = await ProbeHosts.StartAsync(
             services: services =>
             {
@@ -90,7 +90,9 @@ public sealed partial class WolverineDispatchRunsOnceTests
                 finally
                 {
                     if (Guid.TryParse(context.Request.Query["id"], out var id))
+                    {
                         recorder.For(id).Finished.TrySetResult(context.Response.StatusCode);
+                    }
                 }
             });
             next(app);
@@ -126,7 +128,9 @@ public sealed partial class WolverineDispatchRunsOnceTests
                 Func<TState, Exception?, string> formatter)
             {
                 if (IsEnabled(logLevel))
+                {
                     events.Enqueue($"{name} {logLevel} {eventId.Name} {exception?.GetType().Name}");
+                }
             }
         }
     }

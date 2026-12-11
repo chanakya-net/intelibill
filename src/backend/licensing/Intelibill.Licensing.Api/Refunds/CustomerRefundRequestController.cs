@@ -30,7 +30,9 @@ public sealed class CustomerRefundRequestController(IMessageBus bus) : Controlle
             proof,
             RefundRequestsV1.MaxCreateBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         return MerchantDelegationRequest.Respond(
             HttpContext,

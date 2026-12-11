@@ -18,15 +18,16 @@ public sealed class BatchExpiryRevision : BaseEntity
     public string Reason { get; private set; } = string.Empty;
     public DateTimeOffset EffectiveAt { get; private set; }
     private BatchExpiryRevision() { }
+#pragma warning disable CA1062 // An explicit null guard on batch and reason would change exception behavior.
     public static BatchExpiryRevision Create(
         InventoryBatch batch,
-        DateOnly? expiry,
-        DateOnly? manufacturing,
+        (DateOnly? Expiry, DateOnly? Manufacturing) dates,
         Guid actor,
         string reason,
         DateTimeOffset at,
         long catalogVersion)
     {
+        var (expiry, manufacturing) = dates;
         var trimmedReason = reason.Trim();
         var revision = new BatchExpiryRevision
         {
@@ -55,4 +56,5 @@ public sealed class BatchExpiryRevision : BaseEntity
             trimmedReason));
         return revision;
     }
+#pragma warning restore CA1062
 }

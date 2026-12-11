@@ -15,8 +15,10 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class PurchaseOrderGateLicensingTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Direct_handlers_check_current_trading_scope_and_history()
+#pragma warning restore CA1506
     {
         using var host = CreateHost();
         await host.InitializeAsync();
@@ -41,17 +43,25 @@ public sealed partial class PurchaseOrderGateLicensingTests
             var lot = new ReceivePurchaseOrderLineInput(line, "DIRECT", "LOT-DIRECT", 4, 40, 12, 11, 5, false, false, null, null);
 
             AssertCode("Licence.Expired", await create.HandleAsync(new(actor, shop, input.SupplierId, null, null, null,
-                input.Notes, null, null, [.. input.Lines.Select(x => new CreatePurchaseOrderLineInput(x.ItemId, x.Description, 10, 10))], session), Ct));
+                input.Notes,
+                null,
+                null,
+                [.. input.Lines.Select(x => new CreatePurchaseOrderLineInput(x.ItemId, x.Description, 10, 10))],
+                session), Ct));
             AssertCode("Licence.Expired", await update.HandleAsync(new(actor, shop, draft, input.SupplierId, null, null, null,
-                "Attempted edit", [.. input.Lines.Select(x => new UpdatePurchaseOrderLineInput(x.ItemId, x.Description, 10, 10))], session), Ct));
+                "Attempted edit",
+                [.. input.Lines.Select(x => new UpdatePurchaseOrderLineInput(x.ItemId, x.Description, 10, 10))],
+                session), Ct));
             AssertCode("Licence.Expired", await place.HandleAsync(new(actor, shop, draft, session), Ct));
             AssertCode("Licence.Expired", await receive.HandleAsync(new(actor, shop, order, null, null, deadline.AddMinutes(-10),
                 [lot], Guid.NewGuid(), session), Ct));
             AssertCode("Auth.SessionInvalidated", await receive.HandleAsync(new(actor, Guid.NewGuid(), order, null, null, null,
                 [lot], Guid.NewGuid(), session), Ct));
             AssertCode("Auth.SessionInvalidated", await place.HandleAsync(new(actor, shop, draft), Ct));
-            Assert.False((await Handler<GetPurchaseOrderDetailQueryHandler>(services).HandleAsync(new(actor, shop, order, session), Ct)).IsError);
-            Assert.False((await Handler<GetPurchaseOrdersQueryHandler>(services).HandleAsync(new(actor, shop, Session: session), Ct)).IsError);
+            Assert.False(
+                (await Handler<GetPurchaseOrderDetailQueryHandler>(services).HandleAsync(new(actor, shop, order, session), Ct)).IsError);
+            Assert.False(
+                (await Handler<GetPurchaseOrdersQueryHandler>(services).HandleAsync(new(actor, shop, Session: session), Ct)).IsError);
         });
         Assert.Equal(before, await ReadFactsAsync(shop, order));
     }
@@ -77,7 +87,10 @@ public sealed partial class PurchaseOrderGateLicensingTests
             var projection = await db.Set<ShopLicenseState>().SingleAsync(x => x.ShopId == shop, Ct);
             Assert.Null(projection.EnforcementActivatedAt);
         }
-        if (enforce) await EnforceAsync(shop);
+        if (enforce)
+        {
+            await EnforceAsync(shop);
+        }
 
         var before = await ReadFactsAsync(shop, order);
         var postingDate = _clock.Now;

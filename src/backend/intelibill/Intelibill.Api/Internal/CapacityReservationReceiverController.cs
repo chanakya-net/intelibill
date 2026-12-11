@@ -42,7 +42,10 @@ public sealed class CapacityReservationReceiverController(
         {
             var command = JsonSerializer.Deserialize<CapacityReservationV1>(request.Body, EntitlementSnapshotsV1.Json);
             if (command?.IsValid(phase) != true)
+            {
                 return Results.BadRequest();
+            }
+
             var result = await receiver.ReceiveAsync(command, request.Body, proof, HttpContext.RequestAborted);
             return SignedWriteAnswers.From(result);
         }

@@ -14,7 +14,9 @@ using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixture database) : IClassFixture<LicensingPostgreSqlFixture>
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData("Account", "Security")]
@@ -27,7 +29,10 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         var second = await CreateTradingShopAsync(fixture.Hosts);
         var unrelated = await CreateTradingShopAsync(fixture.Hosts);
         if (scope == "Account")
+        {
             await GrantFixtureMembershipAsync(fixture.Hosts, first, unrelated);
+        }
+
         var account = await LinkAsync(fixture, first, second);
         await LinkAsync(fixture, unrelated);
         await fixture.DrainAsync(source: true);
@@ -45,7 +50,10 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         Assert.True(preview.StatusCode == HttpStatusCode.OK, await preview.Content.ReadAsStringAsync());
         var previewBody = await preview.Content.ReadAsStringAsync();
         if (Environment.GetEnvironmentVariable("RESTRICTION_PROPAGATION_PREVIEW_EVIDENCE_DIR") is { Length: > 0 } directory)
+        {
             await File.WriteAllTextAsync(Path.Combine(directory, $"preview-{scope}.json"), previewBody);
+        }
+
         using var previewDocument = JsonDocument.Parse(previewBody);
         var impact = previewDocument.RootElement;
         var shops = impact.GetProperty("shops").EnumerateArray().ToArray();
@@ -57,7 +65,10 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         await AssertReadableAsync(first);
         await AssertCustomerExplanationAsync(first);
         if (scope == "Account")
+        {
             await AssertFencedDeliveryAsync(fixture, account, second.ShopId, await fixture.LatestSnapshotAsync(first.ShopId));
+        }
+
         await AssertPropagationAsync(security, path, id, "Pending");
         await fixture.DrainAsync(source: true);
         await AssertPropagationAsync(security, path, id, "Pending");
@@ -68,7 +79,9 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         await fixture.DrainAsync(source: false);
         await AssertPropagationAsync(security, path, id, "Acknowledged");
         if (scope == "Account")
+        {
             await AssertExplicitShopDeniedAsync(first, unrelated);
+        }
 
         await AssertHeadsAsync(fixture, scope, before, sibling, foreign);
     }
@@ -97,15 +110,24 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         var (replayHttp, replay) = await fixture.SendAsync(before);
         replayHttp.Dispose();
         Assert.NotNull(replay);
-        var withoutRestriction = after with { EventId = Guid.NewGuid(),
-            Shop = after.Shop with { Revision = after.Shop.Revision + 1, Suspension = null } };
+        var withoutRestriction = after with
+        {
+            EventId = Guid.NewGuid(),
+            Shop = after.Shop with { Revision = after.Shop.Revision + 1, Suspension = null }
+        };
         var (http, ack) = await fixture.SendAsync(withoutRestriction);
         http.Dispose();
         Assert.Equal(scope == "Shop" ? "ConflictingShopScope" : "Applied", ack?.Disposition);
     }
 
-    private static async Task<Guid> SaveAsync(EntitlementDeliveryFixture fixture, SessionRefreshCookieBrowser security, string path, string scope,
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+    private static async Task<Guid> SaveAsync(
+        EntitlementDeliveryFixture fixture,
+        SessionRefreshCookieBrowser security,
+        string path,
+        string scope,
         Guid? shopId, string mode, JsonElement impact, DateTimeOffset effectiveAt)
+#pragma warning restore IB1004
     {
         var command = JsonNode.Parse(impact.GetProperty("selection").GetRawText())!.AsObject();
         Assert.Equal(scope, (string?)command["scope"]);
@@ -140,7 +162,9 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         using var staleVersion = await ComplimentaryGrantFixture.PostAsync(security, path, staleCommand);
         Assert.Equal(HttpStatusCode.Conflict, staleVersion.StatusCode);
         Assert.Equal(1L, await fixture.Trial.CountAsync("operational_restrictions"));
-        Assert.Equal(internalReason, await fixture.SourceScalarAsync($"SELECT internal_reason FROM operational_restrictions WHERE id = '{id:D}'"));
+        Assert.Equal(
+            internalReason,
+            await fixture.SourceScalarAsync($"SELECT internal_reason FROM operational_restrictions WHERE id = '{id:D}'"));
         fixture.Trial.Catalogue.Clock.Advance(TimeSpan.FromMinutes(5));
         using var staleMfa = await ComplimentaryGrantFixture.PostAsync(security, path, command);
         Assert.Equal("Suspension.RecentMfaRequired", await CatalogueAdminFixture.CodeAsync(staleMfa));
@@ -212,11 +236,13 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         }
 
         foreach (var shop in new[] { first, second })
-        foreach (var route in new[] { "/api/sales", "/api/exports/sales", "/api/offline-reconciliation" })
         {
-            using var denied = await shop.Client.GetAsync(route);
-            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
-            Assert.Equal("Licence.SecuritySuspended", await CatalogueAdminFixture.CodeAsync(denied));
+            foreach (var route in new[] { "/api/sales", "/api/exports/sales", "/api/offline-reconciliation" })
+            {
+                using var denied = await shop.Client.GetAsync(route);
+                Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+                Assert.Equal("Licence.SecuritySuspended", await CatalogueAdminFixture.CodeAsync(denied));
+            }
         }
     }
 
@@ -257,7 +283,11 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
             blocked = (bool)(await fixture.MerchantScalarAsync($"""
                 SELECT EXISTS (SELECT FROM pg_stat_activity WHERE {connection.ProcessID} = ANY(pg_blocking_pids(pid)))
                 """))!;
-            if (blocked) break;
+            if (blocked)
+            {
+                break;
+            }
+
             await Task.Delay(TimeSpan.FromMilliseconds(25));
         }
         await transaction.CommitAsync();
@@ -268,7 +298,11 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         Assert.Equal(snapshot.Account!.Revision, ack?.AppliedAccountRevision);
     }
 
-    internal static async Task<JsonElement> AssertPropagationAsync(SessionRefreshCookieBrowser security, string path, Guid id, string expected)
+    internal static async Task<JsonElement> AssertPropagationAsync(
+        SessionRefreshCookieBrowser security,
+        string path,
+        Guid id,
+        string expected)
     {
         using var response = await security.SendAsync(HttpMethod.Get, $"{path}/{id:D}");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -282,7 +316,10 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
     {
         var account = await CreateAccountAsync(payer.Client);
         foreach (var shop in otherShops.Prepend(payer))
+        {
             await LinkIndependentAsync(fixture, account, payer, shop);
+        }
+
         return account;
     }
 
@@ -295,7 +332,9 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         await EntitlementDeliveryFixture.LinkAsync(account, payer, shop, term);
     }
 
-    internal static async Task<SessionRefreshCookieBrowser> SignInSecurityAsync(EntitlementDeliveryFixture fixture, params string[] alsoGranted)
+    internal static async Task<SessionRefreshCookieBrowser> SignInSecurityAsync(
+        EntitlementDeliveryFixture fixture,
+        params string[] alsoGranted)
     {
         const string email = "suspension.security@example.test";
         var catalogue = fixture.Trial.Catalogue;

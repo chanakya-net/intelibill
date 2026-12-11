@@ -96,8 +96,10 @@ public sealed partial class RefundReconciliationTests(LicensingPostgreSqlFixture
             """,
         })
         {
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
             await using var connection = new NpgsqlConnection(fixture.Hosts.Database.Login(
                 fixture.Hosts.Fixture.Owner.Database!, "licensing_runtime").ConnectionString);
+#pragma warning restore CA2000
             await connection.OpenAsync();
             await using var transaction = await connection.BeginTransactionAsync();
             var parameters = new (string, object)[] { ("account", account.ToString("D")), ("admin", admin.ToString("D")),
@@ -107,17 +109,28 @@ public sealed partial class RefundReconciliationTests(LicensingPostgreSqlFixture
             {
                 var command = new NpgsqlCommand(sql, connection, transaction);
                 foreach (var (name, value) in parameters)
-                    if (sql.Contains('@' + name, StringComparison.Ordinal)) command.Parameters.AddWithValue(name, value);
+                {
+                    if (sql.Contains('@' + name, StringComparison.Ordinal))
+                    {
+                        command.Parameters.AddWithValue(name, value);
+                    }
+                }
+
                 return command;
             }
             await using (var enter = Sql("""
                 SELECT set_config('app.billing_account_id', @account, true), set_config('app.manual_admin_id', @admin, true),
                     set_config('app.manual_session_id', @session, true)
                 """))
+            {
                 await enter.ExecuteNonQueryAsync();
+            }
             // The scope is live: the attempt is visible to it.
             await using (var visible = Sql("SELECT count(*) FROM public.refund_attempts WHERE reservation_id = @reservation"))
+            {
                 Assert.Equal(1L, (long)(await visible.ExecuteScalarAsync())!);
+            }
+
             await using var forged = Sql(statement);
             var refused = await Assert.ThrowsAsync<PostgresException>(() => forged.ExecuteNonQueryAsync());
             Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);

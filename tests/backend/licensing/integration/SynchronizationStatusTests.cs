@@ -26,7 +26,9 @@ public sealed partial class SynchronizationStatusTests(LicensingPostgreSqlFixtur
 
         Assert.Equal(queued.GetProperty("savedAccountRevision").GetInt64(), applied.GetProperty("appliedAccountRevision").GetInt64());
         Assert.Equal(queued.GetProperty("savedShopRevision").GetInt64(), applied.GetProperty("appliedShopRevision").GetInt64());
-        Assert.Equal(queued.GetProperty("savedVerifiedAt").GetDateTimeOffset(), awaiting.GetProperty("savedVerifiedAt").GetDateTimeOffset());
+        Assert.Equal(
+            queued.GetProperty("savedVerifiedAt").GetDateTimeOffset(),
+            awaiting.GetProperty("savedVerifiedAt").GetDateTimeOffset());
     }
 
     internal static async Task<(Merchant Owner, Guid Account)> LinkAndConfirmAsync(EntitlementDeliveryFixture fixture)
@@ -39,7 +41,11 @@ public sealed partial class SynchronizationStatusTests(LicensingPostgreSqlFixtur
         return (owner, account);
     }
 
-    internal static Task<JsonElement> SaveGrantAsync(EntitlementDeliveryFixture fixture, SessionRefreshCookieBrowser manager, Guid account, Guid shop)
+    internal static Task<JsonElement> SaveGrantAsync(
+        EntitlementDeliveryFixture fixture,
+        SessionRefreshCookieBrowser manager,
+        Guid account,
+        Guid shop)
     {
         var start = fixture.Hosts.StatusClock.Now;
         return ComplimentaryGrantFixture.GrantAsync(manager, account, ComplimentaryGrantFixture.Draft([shop], start, start.AddDays(5)));

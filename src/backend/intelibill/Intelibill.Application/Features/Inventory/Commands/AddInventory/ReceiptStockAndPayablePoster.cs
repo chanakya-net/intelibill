@@ -40,7 +40,9 @@ public sealed class ReceiptStockAndPayablePoster(
             command.PurchaseTaxIncluded);
 
         if (batchResult.IsError)
+        {
             return batchResult.Errors;
+        }
 
         var batch = batchResult.Value;
         await inventoryBatchRepository.AddAsync(batch, cancellationToken);
@@ -68,7 +70,9 @@ public sealed class ReceiptStockAndPayablePoster(
             command.ActorUserId);
 
         if (stockTransactionResult.IsError)
+        {
             return stockTransactionResult.Errors;
+        }
 
         var stockTransaction = stockTransactionResult.Value;
         await stockTransactionRepository.AddAsync(stockTransaction, cancellationToken);
@@ -79,13 +83,13 @@ public sealed class ReceiptStockAndPayablePoster(
     internal async Task<ErrorOr<Success>> StageReceiptValueAsync(
         AddInventoryCommand command,
         Shop shop,
-        Item item,
-        InventoryBatch batch,
-        Supplier effectiveSupplier,
+        (Item Item, InventoryBatch Batch, Supplier EffectiveSupplier) source,
         decimal ledgerAmount,
         DateTimeOffset performedAt,
         CancellationToken cancellationToken)
     {
+        var (item, batch, effectiveSupplier) = source;
+
         // The receipt's total as posted, kept so a later correction or void works from it rather
         // than from the rounded unit cost.
         var receiptValueResult = PurchaseReceiptValue.Create(
@@ -101,7 +105,9 @@ public sealed class ReceiptStockAndPayablePoster(
             shop.SupplierPayableBasis);
 
         if (receiptValueResult.IsError)
+        {
             return receiptValueResult.Errors;
+        }
 
         await purchaseReceiptValueRepository.AddAsync(receiptValueResult.Value, cancellationToken);
 
@@ -111,12 +117,13 @@ public sealed class ReceiptStockAndPayablePoster(
     internal async Task<ErrorOr<Success>> StageSupplierLedgerEntryAsync(
         AddInventoryCommand command,
         Shop shop,
-        InventoryBatch batch,
-        Supplier effectiveSupplier,
+        (InventoryBatch Batch, Supplier EffectiveSupplier) source,
         decimal ledgerAmount,
         DateTimeOffset performedAt,
         CancellationToken cancellationToken)
     {
+        var (batch, effectiveSupplier) = source;
+
         var isSystemSupplier = command.SupplierId is null;
 
         // A free receipt (sample, bonus stock) owes the supplier nothing: no zero-value payable.
@@ -133,7 +140,9 @@ public sealed class ReceiptStockAndPayablePoster(
                 command.ActorUserId);
 
             if (ledgerResult.IsError)
+            {
                 return Errors.Inventory.SupplierLedgerEntryInvalid;
+            }
 
             await supplierLedgerEntryRepository.AddAsync(ledgerResult.Value, cancellationToken);
         }

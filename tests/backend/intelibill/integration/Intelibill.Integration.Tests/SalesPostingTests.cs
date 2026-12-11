@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Intelibill.Integration.Tests;
 
 [Collection("Integration Tests")]
-public sealed class SalesPostingTests(PostgreSqlTestFixture fixture) : SalesControllerTestBase(fixture)
+public sealed partial class SalesPostingTests(PostgreSqlTestFixture fixture) : SalesControllerTestBase(fixture)
 {
     [Fact]
     public async Task RecordSale_CreatesAllRelevantRecords()
@@ -60,6 +60,11 @@ public sealed class SalesPostingTests(PostgreSqlTestFixture fixture) : SalesCont
 
         Assert.Equal(HttpStatusCode.Created, saleResponse.StatusCode);
 
+        await VerifyStoredSaleRecordsAsync(itemId, batchId, saleResponse);
+    }
+
+    private async Task VerifyStoredSaleRecordsAsync(Guid itemId, Guid batchId, HttpResponseMessage saleResponse)
+    {
         var saleBody = await saleResponse.Content.ReadFromJsonAsync<JsonElement>();
         var saleId = saleBody.GetProperty("saleId").GetGuid();
         var invoiceNumber = saleBody.GetProperty("invoiceNumber").GetString()!;
@@ -147,14 +152,16 @@ public sealed class SalesPostingTests(PostgreSqlTestFixture fixture) : SalesCont
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var sale = await db.Sales.Include(s => s.Items).SingleAsync(s => s.Id == saleId);
 
-        Assert.Single(sale.Items);
-        Assert.Equal(SaleLineType.Service, sale.Items[0].LineType);
-        Assert.Equal(serviceId, sale.Items[0].ServiceId);
+        var serviceLine = Assert.Single(sale.Items);
+        Assert.Equal(SaleLineType.Service, serviceLine.LineType);
+        Assert.Equal(serviceId, serviceLine.ServiceId);
         Assert.Equal(0, await db.StockTransactions.CountAsync());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task RecordSale_Mixed_OnlyMutatesGoodsStock()
+#pragma warning restore CA1506
     {
         using var client = CreateClient();
         var token = await RegisterAsync(client);
@@ -283,7 +290,8 @@ public sealed class SalesPostingTests(PostgreSqlTestFixture fixture) : SalesCont
         using var response = await PostSaleAsync(client, ownerToken, SimpleSale(barcode, batchId));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        var error = Assert.Single((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").EnumerateArray().ToList());
+        var error = Assert.Single(
+            (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").EnumerateArray().ToList());
         Assert.Equal("Invoice.TaxProfileRequired", error.GetProperty("code").GetString());
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -299,7 +307,12 @@ public sealed class SalesPostingTests(PostgreSqlTestFixture fixture) : SalesCont
         var shopId = await GetShopIdFromTokenAsync(client, ownerToken);
         var barcode = UniqueBarcode();
         var batchId = (await AddInventoryAsync(client, ownerToken, barcode, "B-001", 10m)).GetProperty("inventoryBatchId").GetGuid();
-        var customerId = await AddCustomerAsync(client, ownerToken, "Original Buyer", $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}", true);
+        var customerId = await AddCustomerAsync(
+            client,
+            ownerToken,
+            "Original Buyer",
+            $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}",
+            true);
 
         using var posted = await PostSaleAsync(client, ownerToken, SimpleSale(barcode, batchId, customerId: customerId));
         Assert.Equal(HttpStatusCode.Created, posted.StatusCode);
@@ -309,21 +322,47 @@ public sealed class SalesPostingTests(PostgreSqlTestFixture fixture) : SalesCont
         using (var rename = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{shopId}"))
         {
             rename.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-            rename.Content = JsonContent.Create(new { name = "Renamed Shop", address = "1 New Road", city = "Mysuru", state = "Karnataka", pincode = "570001", gstNumber = (string?)null });
+            rename.Content = JsonContent.Create(
+                new
+                {
+                    name = "Renamed Shop",
+                    address = "1 New Road",
+                    city = "Mysuru",
+                    state = "Karnataka",
+                    pincode = "570001",
+                    gstNumber = (string?)null
+                });
             (await client.SendAsync(rename)).EnsureSuccessStatusCode();
         }
 
         using (var redeclare = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{shopId}/tax-profile"))
         {
             redeclare.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-            redeclare.Content = JsonContent.Create(new { legalName = "New Legal Name", stateCode = "29", taxRegime = "Unregistered", gstNumber = (string?)null, invoiceSeriesCode = "B" });
+            redeclare.Content = JsonContent.Create(
+                new
+                {
+                    legalName = "New Legal Name",
+                    stateCode = "29",
+                    taxRegime = "Unregistered",
+                    gstNumber = (string?)null,
+                    invoiceSeriesCode = "B"
+                });
             (await client.SendAsync(redeclare)).EnsureSuccessStatusCode();
         }
 
         using (var editCustomer = new HttpRequestMessage(HttpMethod.Put, $"/api/customers/{customerId}"))
         {
             editCustomer.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-            editCustomer.Content = JsonContent.Create(new { name = "Renamed Buyer", phoneNumber = "+919999999999", address = "Elsewhere", isActive = true, creditLimit = 1_000_000m, creditPolicyMode = "Enforced" });
+            editCustomer.Content = JsonContent.Create(
+                new
+                {
+                    name = "Renamed Buyer",
+                    phoneNumber = "+919999999999",
+                    address = "Elsewhere",
+                    isActive = true,
+                    creditLimit = 1_000_000m,
+                    creditPolicyMode = "Enforced"
+                });
             (await client.SendAsync(editCustomer)).EnsureSuccessStatusCode();
         }
 
@@ -358,7 +397,10 @@ public sealed class SalesPostingTests(PostgreSqlTestFixture fixture) : SalesCont
         var error = Assert.Single((await second.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").EnumerateArray().ToList());
         Assert.Equal("Invoice.SeriesRegisteredToAnotherShop", error.GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.Created, third.StatusCode);
-        Assert.StartsWith("B/", (await third.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("invoiceNumber").GetString(), StringComparison.Ordinal);
+        Assert.StartsWith(
+            "B/",
+            (await third.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("invoiceNumber").GetString(),
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -371,250 +413,24 @@ public sealed class SalesPostingTests(PostgreSqlTestFixture fixture) : SalesCont
 
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{shopId}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        request.Content = JsonContent.Create(new { name = "Renamed", address = "1 Road", city = "Mysuru", state = "Karnataka", pincode = "570001", gstNumber = TestTaxProfile.NewGstin() });
+        request.Content = JsonContent.Create(
+            new
+            {
+                name = "Renamed",
+                address = "1 Road",
+                city = "Mysuru",
+                state = "Karnataka",
+                pincode = "570001",
+                gstNumber = TestTaxProfile.NewGstin()
+            });
         using var response = await client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").EnumerateArray().ToList());
+        var error = Assert.Single(
+            (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").EnumerateArray().ToList());
         Assert.Equal("Shop.GstinManagedByTaxProfile", error.GetProperty("code").GetString());
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(gstin, (await db.Shops.SingleAsync(s => s.Id == shopId)).GstNumber);
-    }
-
-    [Fact]
-    public async Task RecordSale_WithPriceMismatch_ReturnsCreatedWithWarning()
-    {
-        using var client = CreateClient();
-        var token = await RegisterAsync(client);
-        var ownerToken = await CreateShopAsync(client, token);
-
-        var barcode = UniqueBarcode();
-        var inboundBody = await AddInventoryAsync(client, ownerToken, barcode, "B-001", 50m);
-        var batchId = inboundBody.GetProperty("inventoryBatchId").GetGuid();
-
-        using var saleRequest = new HttpRequestMessage(HttpMethod.Post, "/api/sales");
-        saleRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        saleRequest.Content = JsonContent.Create(new
-        {
-            idempotencyKey = $"sale-{Guid.NewGuid():N}",
-            customerId = (Guid?)null,
-            customerName = (string?)null,
-            customerPhone = (string?)null,
-            paymentMethod = (int)PaymentMethod.UPI,
-            paidAmount = 236m,
-            dueAmount = 0m,
-            items = new[]
-            {
-                new
-                {
-                    barcode,
-                    batchNumber = "B-001",
-                    itemName = "Test Item",
-                    quantity = 2m,
-                    costPrice = 80m,
-                    salesPrice = 105m,
-                    mrp = 120m,
-                    taxRatePercent = 18m,
-                    isPriceIncludingTax = false,
-                    inventoryBatchId = batchId,
-                },
-            },
-        });
-
-        var saleResponse = await client.SendAsync(saleRequest);
-
-        Assert.Equal(HttpStatusCode.Created, saleResponse.StatusCode);
-        var saleBody = await saleResponse.Content.ReadFromJsonAsync<JsonElement>();
-        var warnings = saleBody.GetProperty("warnings").EnumerateArray().ToList();
-        Assert.NotEmpty(warnings);
-    }
-
-    [Fact]
-    public async Task RecordSale_WithDue_CreatesCustomerLedgerEntry()
-    {
-        using var client = CreateClient();
-        var token = await RegisterAsync(client);
-        var ownerToken = await CreateShopAsync(client, token);
-
-        var barcode = UniqueBarcode();
-        var inboundBody = await AddInventoryAsync(client, ownerToken, barcode, "B-001", 50m);
-        var batchId = inboundBody.GetProperty("inventoryBatchId").GetGuid();
-
-        Guid customerId;
-        using (var addCustomerRequest = new HttpRequestMessage(HttpMethod.Post, "/api/customers"))
-        {
-            addCustomerRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-            addCustomerRequest.Content = JsonContent.Create(new
-            {
-                name = "Due Customer",
-                phoneNumber = "+919876543210",
-                address = "12 Market Road",
-                isActive = true,
-                creditLimit = 1_000_000m,
-                creditPolicyMode = "Enforced",
-            });
-
-            var addCustomerResponse = await client.SendAsync(addCustomerRequest);
-            Assert.Equal(HttpStatusCode.Created, addCustomerResponse.StatusCode);
-            var addCustomerBody = await addCustomerResponse.Content.ReadFromJsonAsync<JsonElement>();
-            customerId = addCustomerBody.GetProperty("customerId").GetGuid();
-        }
-
-        using var saleRequest = new HttpRequestMessage(HttpMethod.Post, "/api/sales");
-        saleRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        saleRequest.Content = JsonContent.Create(new
-        {
-            idempotencyKey = $"sale-{Guid.NewGuid():N}",
-            customerId,
-            customerName = "Due Customer",
-            customerPhone = "+919876543210",
-            paymentMethod = (int)PaymentMethod.Credit,
-            paidAmount = 0m,
-            dueAmount = 118m,
-            items = new[]
-            {
-                new
-                {
-                    barcode,
-                    batchNumber = "B-001",
-                    itemName = "Test Item",
-                    quantity = 1m,
-                    costPrice = 80m,
-                    salesPrice = 100m,
-                    mrp = 120m,
-                    taxRatePercent = 18m,
-                    isPriceIncludingTax = false,
-                    inventoryBatchId = batchId,
-                },
-            },
-        });
-        var saleResponse = await client.SendAsync(saleRequest);
-        Assert.Equal(HttpStatusCode.Created, saleResponse.StatusCode);
-        var saleBody = await saleResponse.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(118m, saleBody.GetProperty("dueAmount").GetDecimal());
-        Assert.Equal("Due Customer", saleBody.GetProperty("customerName").GetString());
-        Assert.Equal("+919876543210", saleBody.GetProperty("customerPhone").GetString());
-
-        using var detailRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/sales/{saleBody.GetProperty("saleId").GetGuid()}");
-        detailRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        var detailResponse = await client.SendAsync(detailRequest);
-
-        Assert.Equal(HttpStatusCode.OK, detailResponse.StatusCode);
-        var detail = await detailResponse.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("Due Customer", detail.GetProperty("customerName").GetString());
-        Assert.Equal("+919876543210", detail.GetProperty("customerPhone").GetString());
-
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var sale = await db.Sales.Include(s => s.Items).FirstOrDefaultAsync(s => s.Id == saleBody.GetProperty("saleId").GetGuid());
-        Assert.NotNull(sale);
-        Assert.Equal(PaymentMethod.Credit, sale!.PaymentMethod);
-    }
-
-    [Fact]
-    public async Task RecordSale_StaffCanRecordSale()
-    {
-        using var client = CreateClient();
-        var ownerToken = await RegisterAsync(client);
-        var ownerScopedToken = await CreateShopAsync(client, ownerToken);
-
-        var staffEmail = UniqueEmail();
-        var staffPassword = "Pass123!Aa";
-        using var addUserRequest = new HttpRequestMessage(HttpMethod.Post, "/api/users");
-        addUserRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerScopedToken);
-        addUserRequest.Content = JsonContent.Create(new
-        {
-            shopIds = new[] { await GetShopIdFromTokenAsync(client, ownerScopedToken) },
-            email = staffEmail,
-            firstName = "Staff",
-            lastName = "Sales",
-            phoneNumber = "+919876543211",
-            password = staffPassword,
-            confirmPassword = staffPassword,
-            role = "Staff",
-        });
-        var addUserResponse = await client.SeedVerifiedStaffAsync(addUserRequest);
-        addUserResponse.EnsureSuccessStatusCode();
-
-        var staffToken = await LoginAsync(client, staffEmail, staffPassword);
-        var barcode = UniqueBarcode();
-        var inboundBody = await AddInventoryAsync(client, ownerScopedToken, barcode, "B-STAFF", 10m);
-        var batchId = inboundBody.GetProperty("inventoryBatchId").GetGuid();
-
-        using var saleRequest = new HttpRequestMessage(HttpMethod.Post, "/api/sales");
-        saleRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
-        saleRequest.Content = JsonContent.Create(new
-        {
-            idempotencyKey = $"sale-{Guid.NewGuid():N}",
-            customerId = (Guid?)null,
-            customerName = "Staff Sale",
-            customerPhone = "+919876543210",
-            paymentMethod = (int)PaymentMethod.Cash,
-            paidAmount = 118m,
-            dueAmount = 0m,
-            items = new[]
-            {
-                new
-                {
-                    barcode,
-                    batchNumber = "B-STAFF",
-                    itemName = "Test Item",
-                    quantity = 1m,
-                    costPrice = 80m,
-                    salesPrice = 100m,
-                    mrp = 120m,
-                    taxRatePercent = 18m,
-                    isPriceIncludingTax = false,
-                    inventoryBatchId = batchId,
-                },
-            },
-        });
-        var saleResponse = await client.SendAsync(saleRequest);
-
-        Assert.Equal(HttpStatusCode.Created, saleResponse.StatusCode);
-    }
-
-    [Fact]
-    public async Task RecordSale_WhenPaidDueDoNotMatchDiscountedTotal_ReturnsBadRequest()
-    {
-        using var client = CreateClient();
-        var token = await RegisterAsync(client);
-        var ownerToken = await CreateShopAsync(client, token);
-        var barcode = UniqueBarcode();
-        var inboundBody = await AddInventoryAsync(client, ownerToken, barcode, "B-MISMATCH", 10m);
-        var batchId = inboundBody.GetProperty("inventoryBatchId").GetGuid();
-
-        using var saleRequest = new HttpRequestMessage(HttpMethod.Post, "/api/sales");
-        saleRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        saleRequest.Content = JsonContent.Create(new
-        {
-            idempotencyKey = $"sale-{Guid.NewGuid():N}",
-            customerId = (Guid?)null,
-            customerName = "Mismatch",
-            customerPhone = "+919876543200",
-            paymentMethod = (int)PaymentMethod.Cash,
-            paidAmount = 999m,
-            dueAmount = 0m,
-            items = new[]
-            {
-                new
-                {
-                    barcode,
-                    batchNumber = "B-MISMATCH",
-                    itemName = "Test Item",
-                    quantity = 1m,
-                    costPrice = 80m,
-                    salesPrice = 100m,
-                    mrp = 120m,
-                    taxRatePercent = 18m,
-                    isPriceIncludingTax = false,
-                    inventoryBatchId = batchId,
-                },
-            },
-        });
-
-        var response = await client.SendAsync(saleRequest);
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }

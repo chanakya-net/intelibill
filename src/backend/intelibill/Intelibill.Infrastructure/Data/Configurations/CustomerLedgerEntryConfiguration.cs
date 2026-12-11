@@ -14,7 +14,9 @@ internal sealed class CustomerLedgerEntryConfiguration : IEntityTypeConfiguratio
             tableBuilder.HasCheckConstraint("ck_customer_ledger_entries_amount_positive", "amount > 0");
             tableBuilder.HasCheckConstraint(
                 "ck_customer_ledger_entries_sale_by_type",
-                "((entry_type IN ('SALE_DUE', 'SALE_CANCELLATION_CREDIT') AND sale_id IS NOT NULL) OR (entry_type IN ('PAYMENT_RECEIVED', 'PAYMENT_REVERSAL') AND sale_id IS NULL) OR entry_type IN ('RETURN_CREDIT', 'RETURN_CREDIT_REVERSAL'))");
+                "((entry_type IN ('SALE_DUE', 'SALE_CANCELLATION_CREDIT') AND sale_id IS NOT NULL) OR (entry_type IN "
+                    + "('PAYMENT_RECEIVED', 'PAYMENT_REVERSAL') AND sale_id IS NULL) OR entry_type IN ('RETURN_CREDIT', "
+                    + "'RETURN_CREDIT_REVERSAL'))");
         });
 
         builder.HasKey(e => e.Id);

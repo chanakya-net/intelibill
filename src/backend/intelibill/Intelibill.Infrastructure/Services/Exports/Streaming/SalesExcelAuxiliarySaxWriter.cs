@@ -79,6 +79,7 @@ internal static class SalesExcelAuxiliarySaxWriter
         writer.SetAutoFilter(SalesSaxMetadataWriter.HeaderRowNumber, ReturnAdjustmentsColumnCount);
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public static async Task WriteReturnAdjustmentsFromSnapshotAsync(
         SaxSheetWriter writer,
         SalesExportMetadataDto metadata,
@@ -88,6 +89,7 @@ internal static class SalesExcelAuxiliarySaxWriter
         Dictionary<string, SalesReturnInvoiceRollup>? rollupsByInvoice,
         SalesPeriodTotals totals,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         SalesSaxMetadataWriter.WriteMetadata(writer, metadata);
         WriteReturnHeaders(writer, SalesSaxMetadataWriter.HeaderRowNumber);
@@ -161,6 +163,7 @@ internal static class SalesExcelAuxiliarySaxWriter
         }
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public static async Task WriteCancellationsFromSnapshotAsync(
         SaxSheetWriter writer,
         IExportReadSnapshot snapshot,
@@ -170,6 +173,7 @@ internal static class SalesExcelAuxiliarySaxWriter
         ExportPage? firstPage,
         SalesPeriodTotals? totalsToAccumulate,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         WriteCancellationHeaders(writer);
         var row = 2;

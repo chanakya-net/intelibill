@@ -81,7 +81,7 @@ internal sealed class SalesTaxRateAccumulator
 
 internal sealed class SalesPeriodTotals
 {
-    private readonly SortedDictionary<decimal, SalesTaxRateAccumulator> _taxByRate = new();
+    private readonly SortedDictionary<decimal, SalesTaxRateAccumulator> _taxByRate = [];
 
     public int OriginalInvoiceCount { get; set; }
 

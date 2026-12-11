@@ -20,7 +20,9 @@ using static Intelibill.Application.Common.Licensing.LicenceOutcome;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class VerifiedTradingAuthorityLicensingTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData(48, null, "Licence.Expired")]
@@ -45,17 +47,28 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
     {
         var binding = await SeedAsync();
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, binding, VerifiedAt, VerifiedAt, VerifiedAt.AddDays(10));
+        }
 
         _clock.Now = VerifiedAt.AddHours(48);
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, binding, VerifiedAt, _clock.Now, VerifiedAt.AddDays(10), shopRevision: 2);
+        }
+
         await AssertTradingAsync(binding, _clock.Now, Blocked, "Licence.VerificationUnavailable");
 
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, binding, _clock.Now, _clock.Now, VerifiedAt.AddDays(10), 3, "Security", 2);
+        }
+
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, binding, VerifiedAt, _clock.Now, VerifiedAt.AddDays(10), shopRevision: 4);
+        }
+
         await AssertTradingAsync(binding, _clock.Now, Blocked, "Licence.SecuritySuspended");
     }
 
@@ -116,19 +129,27 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
             services.AddSingleton<IOptionsMonitor<EntitlementTransportOptions>>(
                 new FixtureOptionsMonitor<EntitlementTransportOptions>(new()
                 {
-                    Enabled = true, PeerOrigin = "https://licensing.fixture.test",
-                    LocalKeyId = "verified-trading-authority-merchant", LocalPrivateKeyPem = merchantSigner?.ExportPkcs8PrivateKeyPem(),
+                    Enabled = true,
+                    PeerOrigin = "https://licensing.fixture.test",
+                    LocalKeyId = "verified-trading-authority-merchant",
+                    LocalPrivateKeyPem = merchantSigner?.ExportPkcs8PrivateKeyPem(),
                     PublicKeys = new() { ["verified-trading-authority-source"] = signer.ExportSubjectPublicKeyInfoPem() },
                 }));
             if (merchantSigner is not null)
+            {
                 services.AddSingleton<IOptionsMonitor<MerchantBillingDelegationOptions>>(
                     new FixtureOptionsMonitor<MerchantBillingDelegationOptions>(new()
                     {
-                        LicensingOrigin = "https://licensing.fixture.test", LocalKeyId = "verified-trading-authority-billing",
+                        LicensingOrigin = "https://licensing.fixture.test",
+                        LocalKeyId = "verified-trading-authority-billing",
                         LocalPrivateKeyPem = billingPrivatePem,
                     }));
+            }
+
             foreach (var name in new[] { "MerchantBillingDelegation", LeasedHttpDeliveryPump.ClientName })
+            {
                 services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(transport.CreateHandler);
+            }
         }, runtimeIdentityOutsideRequests: true, databaseName: _database!.DatabaseName);
         return factory;
     }
@@ -145,12 +166,21 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
 
     private static async Task<(Guid Shop, string Token)> EnrollShopAsync(HttpClient client)
     {
-        using var enroll = await client.EnrollAsync(new { email = $"verified-trading-authority-{Guid.NewGuid():N}@example.test",
-            password = "Pass123!Aa", firstName = "Test", lastName = "Owner" });
+        using var enroll = await client.EnrollAsync(new
+        {
+            email = $"verified-trading-authority-{Guid.NewGuid():N}@example.test",
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "Owner"
+        });
         client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString());
         using var created = await client.PostAsJsonAsync("/api/shops", new
         {
-            name = "VerifiedTradingAuthority merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name = "VerifiedTradingAuthority merchant",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         }, Ct);
         var token = (await ReadSuccessAsync(created)).GetProperty("accessToken").GetString()!;
@@ -164,8 +194,17 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         var barcode = Guid.NewGuid().ToString("N");
         using var response = await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = "Fixture stock", barcode, uom = "pcs", batchNumber = "LOT", quantity = 10m,
-            totalPurchaseCost = 10m, mrp = 2m, salesPrice = 2m, taxRatePercent = 0m, taxIncluded = false, purchaseTaxIncluded = false,
+            itemName = "Fixture stock",
+            barcode,
+            uom = "pcs",
+            batchNumber = "LOT",
+            quantity = 10m,
+            totalPurchaseCost = 10m,
+            mrp = 2m,
+            salesPrice = 2m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
+            purchaseTaxIncluded = false,
         }, Ct);
         return (barcode, (await ReadSuccessAsync(response)).GetProperty("inventoryBatchId").GetGuid());
     }
@@ -174,7 +213,10 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
     {
         using var response = await client.PostAsJsonAsync("/api/sales", new
         {
-            idempotencyKey = $"sale-{Guid.NewGuid():N}", paymentMethod = (int)PaymentMethod.Cash, paidAmount = 2m, dueAmount = 0m,
+            idempotencyKey = $"sale-{Guid.NewGuid():N}",
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 2m,
+            dueAmount = 0m,
             items = new[] { new { barcode = stock.Barcode, batchNumber = "LOT", itemName = "Fixture stock", quantity = 1m,
                 costPrice = 1m, salesPrice = 2m, mrp = 2m, taxRatePercent = 0m, isPriceIncludingTax = false,
                 inventoryBatchId = stock.BatchId } },
@@ -187,7 +229,9 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         await using var db = CreateDb();
         await using var tx = await BeginScopedAsync(db, shop);
         Assert.Single(await db.Sales.Where(x => x.ShopId == shop).ToListAsync(Ct));
-        Assert.Equal(-1m, await db.StockTransactions.Where(x => x.InventoryBatchId == batch && x.TransactionType == StockTransactionType.Out)
+        Assert.Equal(
+            -1m,
+            await db.StockTransactions.Where(x => x.InventoryBatchId == batch && x.TransactionType == StockTransactionType.Out)
             .Select(x => x.Quantity).SingleAsync(Ct));
     }
 
@@ -210,12 +254,18 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
     private async Task<byte[]> PostSnapshotAsync(HttpClient client, RSA signer, byte[] body, string expectedOutcome = "Applied")
     {
         var path = EntitlementSnapshotsV1.SnapshotPath;
-        var token = await SignedServiceAssertion.SignAsync(SignedServiceAssertion.LicensingDelivery, "verified-trading-authority-source", path, body,
+        var token = await SignedServiceAssertion.SignAsync(
+            SignedServiceAssertion.LicensingDelivery,
+            "verified-trading-authority-source",
+            path,
+            body,
             _clock, (input, _) => ValueTask.FromResult(signer.SignData(input, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)), Ct);
         using var response = await LeasedHttpDeliveryPump.PostAsync(client, client.BaseAddress!, path, body, token, Ct);
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
         var receipt = await response.Content.ReadAsByteArrayAsync(Ct);
-        Assert.Equal(expectedOutcome, JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(receipt, EntitlementSnapshotsV1.Json)?.Outcome);
+        Assert.Equal(
+            expectedOutcome,
+            JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(receipt, EntitlementSnapshotsV1.Json)?.Outcome);
         return receipt;
     }
 
@@ -237,7 +287,9 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
 
     private sealed class FixtureTransport
     {
+#pragma warning disable IDE0032 // Interlocked and Volatile require addressable backing storage.
         private int _calls;
+#pragma warning restore IDE0032
         public int Calls => _calls;
         public Func<HttpRequestMessage, Task<HttpResponseMessage>> Respond { get; set; } =
             _ => throw new HttpRequestException("Fixture authority unavailable.");

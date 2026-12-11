@@ -76,7 +76,10 @@ public sealed partial class ProviderReadsContractTests(LicensingPostgreSqlFixtur
         async Task ObserveAsync(HttpRequestMessage request, HttpResponseMessage response, CancellationToken ct)
         {
             if (request.RequestUri?.AbsolutePath.EndsWith("/lookups/orders", StringComparison.Ordinal) != true)
+            {
                 return;
+            }
+
             await response.Content.LoadIntoBufferAsync(ct);
             answers.Add(await WireResponseSnapshot.CaptureAsync(response, body => Stabilize(body, [])));
         }
@@ -107,7 +110,10 @@ public sealed partial class ProviderReadsContractTests(LicensingPostgreSqlFixtur
         await MatchAsync(admin, caller + " timeline", timeline);
         var line = await MatchAsync(admin, caller + " timeline limit-1", timeline + "?limit=1");
         if (Cursor(line, "nextCursor") is { } next)
+        {
             await MatchAsync(admin, caller + " timeline next-page", timeline + "?limit=1&after=" + next);
+        }
+
         await MatchAsync(admin, caller + " timeline unknown-cursor", timeline + "?after=not-a-cursor");
         await MatchAsync(admin, caller + " access-attention", Attention);
         await MatchAsync(admin, caller + " access-attention limit-0", Attention + "?limit=0");
@@ -216,7 +222,10 @@ public sealed partial class ProviderReadsContractTests(LicensingPostgreSqlFixtur
     private static void Stabilize(JsonNode body, Dictionary<string, string> cursors)
     {
         if (body is not JsonObject root)
+        {
             return;
+        }
+
         foreach (var name in new[] { "nextCursor", "next" })
         {
             if (root[name] is JsonValue value && value.TryGetValue<string>(out var cursor))
@@ -234,29 +243,48 @@ public sealed partial class ProviderReadsContractTests(LicensingPostgreSqlFixtur
         if (node is JsonArray array)
         {
             foreach (var item in array)
+            {
                 ReplaceVolatileValues(item);
+            }
+
             return;
         }
 
         if (node is not JsonObject obj)
+        {
             return;
+        }
+
         foreach (var (name, value) in obj.ToArray())
         {
             if (Placeholder(name, value) is { } placeholder)
+            {
                 obj[name] = placeholder;
+            }
             else
+            {
                 ReplaceVolatileValues(value);
+            }
         }
     }
 
     private static string? Placeholder(string name, JsonNode? value)
     {
         if (value is not JsonValue text || !text.TryGetValue<string>(out var s))
+        {
             return null;
+        }
+
         if (Instant().IsMatch(s))
+        {
             return "{instant}";
+        }
+
         if (name.EndsWith("Hash", StringComparison.Ordinal))
+        {
             return s.Length == 0 ? "" : "{hash}";
+        }
+
         return Reference().IsMatch(s) ? Reference().Replace(s, match => match.Groups["kind"].Value + "-{reference}") : null;
     }
 

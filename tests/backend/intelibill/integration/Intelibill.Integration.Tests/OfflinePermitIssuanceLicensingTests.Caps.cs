@@ -8,7 +8,9 @@ using static Intelibill.Application.Common.Licensing.Offline.OfflineLicencePermi
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class OfflinePermitIssuanceLicensingTests
+#pragma warning restore CA1506
 {
     /// <summary>
     /// Each cap the stored server facts can make the earliest, on PostgreSQL. Device freshness, snapshot
@@ -42,7 +44,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         var last = scenario.ValidUntil.AddMicroseconds(-1);
         var proven = Issued(await VerifyAsync(host, actor, permit.SignedPermit, scope, last));
         Assert.Equal((scenario.ValidUntil, scenario.Till), (proven.ValidUntil, proven.TillSessionId));
-        Assert.Equal("OfflinePermit.OutsideValidity", Code(await VerifyAsync(host, actor, permit.SignedPermit, scope, scenario.ValidUntil)));
+        Assert.Equal(
+            "OfflinePermit.OutsideValidity",
+            Code(await VerifyAsync(host, actor, permit.SignedPermit, scope, scenario.ValidUntil)));
         Assert.Equal("OfflinePermit.OutsideValidity",
             Code(await VerifyAsync(host, actor, permit.SignedPermit, scope, permit.NotBefore.AddMicroseconds(-1))));
 
@@ -101,7 +105,10 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         // At refresh expiry, the session still has 30 days left, yet capture, first issuance and replay all refuse.
         _clock.Now = shorterRefreshEnd;
         var freshAtExpiry = await SnapshotAsync(host, actor, grant, lease);
-        await RefusedAsync(actor.Shop, "Auth.SessionInvalidated", async () => (await ReserveAsync(host, actor, "offline-permit-issuance-after-refresh")).Grant);
+        await RefusedAsync(
+            actor.Shop,
+            "Auth.SessionInvalidated",
+            async () => (await ReserveAsync(host, actor, "offline-permit-issuance-after-refresh")).Grant);
         await RefusedAsync(actor.Shop, "Auth.SessionInvalidated", () => IssueAsync(host, actor, grant, freshAtExpiry));
         await RefusedAsync(actor.Shop, "Auth.SessionInvalidated", () => IssueAsync(host, actor, grant, cappedDone));
         _output.WriteLine("Refresh credential cap: sessionEnd={0:O}, refreshEnd={1:O}; capture/issue/replay refused at refreshEnd",
@@ -145,10 +152,15 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         var reserveAt = cap == "FreshnessTie" ? verified : verified.AddHours(1);
         var actor = await OpenShopAsync(client, verified, cap == LicenceEnd ? verified.AddHours(10) : verified.AddDays(30));
         if (cap == "ScheduledSuspension")
+        {
             await ApplyAsync(actor.Binding, verified.AddDays(30), revision: 2, restriction: "Trading",
                 suspensionEffectiveAt: verified.AddHours(5));
+        }
+
         if (cap == AuthDeadline)
+        {
             await PinAuthEndAsync(actor.Session, reserveAt.AddHours(2), reserveAt.AddMinutes(90));
+        }
 
         _clock.Now = reserveAt;
         var till = cap == TillDayEnd ? await OpenTillAsync(host, actor) : (Guid?)null;
@@ -168,8 +180,10 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
             await ApplyAsync(actor.Binding, reserveAt.AddHours(3), revision: 2);
         }
         if (cap == AuthDeadline)
+        {
             // Extending the session later does not move the end frozen at reservation.
             await PinAuthEndAsync(actor.Session, reserveAt.AddDays(30));
+        }
 
         var (validUntil, reason) = cap switch
         {
@@ -194,13 +208,18 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
 
         await using var db = Open(Migrator);
         if (await db.Set<ShopTillSetting>().AnyAsync(x => x.ShopId == actor.Shop, Ct))
+        {
             await db.Database.ExecuteSqlAsync($"UPDATE shop_till_settings SET enabled = true WHERE shop_id = {actor.Shop}", Ct);
+        }
         else
+        {
             db.Add(ShopTillSetting.Create(actor.Shop, enabled: true));
+        }
 
         var now = _clock.Now;
         var zone = await db.Shops.Where(x => x.Id == actor.Shop).Select(x => x.BusinessTimeZoneId).SingleAsync(Ct);
-        var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime).AddDays(-daysAgo);
+        var date = DateOnly.FromDateTime(
+            TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime).AddDays(-daysAgo);
         var till = Till.Create(actor.Shop, $"Front {Guid.NewGuid():N}"[..20], actor.User, now).Value;
         var session = TillSession.Open(actor.Shop, till.Id, actor.User, till.Name, "Fixture Owner", actor.User, now, date, zone,
             0m, null).Value;

@@ -28,8 +28,6 @@ public sealed class CustomersControllerTests(PostgreSqlTestFixture fixture) : IA
     });
 
     private static string UniqueEmail() => $"customers-{Guid.NewGuid():N}@test.com";
-    private static string UniqueBarcode() => $"CUST-{Guid.NewGuid():N}";
-
     private static async Task<string> RegisterAsync(HttpClient client)
     {
         var response = await client.EnrollAsync(new
@@ -200,7 +198,7 @@ public sealed class CustomersControllerTests(PostgreSqlTestFixture fixture) : IA
             creditLimit = 1250.50m,
             creditPolicyMode = "NoCredit"
         });
-        
+
         var editResponse = await client.SendAsync(editRequest);
         Assert.Equal(HttpStatusCode.OK, editResponse.StatusCode);
         var editBody = await editResponse.Content.ReadFromJsonAsync<JsonElement>();
@@ -210,7 +208,7 @@ public sealed class CustomersControllerTests(PostgreSqlTestFixture fixture) : IA
         verifyRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
         var verifyResponse = await client.SendAsync(verifyRequest);
         var verifiedCustomers = await verifyResponse.Content.ReadFromJsonAsync<JsonElement>();
-        
+
         Assert.True(verifiedCustomers.GetArrayLength() >= 1);
         Assert.Equal("John Doe Updated", verifiedCustomers[0].GetProperty("name").GetString());
         Assert.Equal("+918888888888", verifiedCustomers[0].GetProperty("phoneNumber").GetString());
@@ -281,7 +279,7 @@ public sealed class CustomersControllerTests(PostgreSqlTestFixture fixture) : IA
             confirmPassword = staffPassword,
             role = "Staff",
         });
-        var addUserResponse = await client.SeedVerifiedStaffAsync(addUserRequest);
+        using var addUserResponse = await client.SeedVerifiedStaffAsync(addUserRequest);
         addUserResponse.EnsureSuccessStatusCode();
 
         var staffToken = await LoginAsync(client, staffEmail, staffPassword);
@@ -449,7 +447,7 @@ public sealed class CustomersControllerTests(PostgreSqlTestFixture fixture) : IA
             confirmPassword = staffPassword,
             role = "Staff",
         });
-        var addUserResponse = await client.SeedVerifiedStaffAsync(addUserRequest);
+        using var addUserResponse = await client.SeedVerifiedStaffAsync(addUserRequest);
         addUserResponse.EnsureSuccessStatusCode();
 
         var staffToken = await LoginAsync(client, staffEmail, staffPassword);

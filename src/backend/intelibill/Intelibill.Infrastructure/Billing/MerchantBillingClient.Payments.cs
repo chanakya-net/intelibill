@@ -53,14 +53,18 @@ internal sealed partial class MerchantBillingClient : IMerchantCheckoutPayments
     }
 
     /// <summary>
-    /// A valid payment keeps its neutral state; its launcher is relayed with only its allow-listed public parameters, and a simulator launcher
+    /// A valid payment keeps its neutral state; its launcher is relayed with only its allow-listed public parameters, and a simulator
+    /// launcher
     /// only by a Development or Testing merchant host, whatever the licensing service answered.
     /// </summary>
     internal static CheckoutPaymentV1? RelayPayment(CheckoutPaymentV1 payment, Guid account, Guid order,
         IHostEnvironment environment)
     {
         if (!IsPaymentValid(payment, account, order))
+        {
             return null;
+        }
+
         var launch = payment.Launch is { } offered &&
             (offered.Flow != CheckoutPaymentsV1.SimulatorFlow || MerchantBillingDelegationOptions.AllowsLocalCredentials(environment))
             ? new CheckoutLaunchV1(offered.Flow, new Dictionary<string, string>(offered.Parameters)) : null;

@@ -8,6 +8,7 @@ namespace Intelibill.Licensing.Infrastructure.Migrations;
 [Migration("20261130130000_MerchantBillingDescriptors")]
 public sealed class MerchantBillingDescriptors : Migration
 {
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         ALTER TABLE public.billing_account_members ADD COLUMN business_reference text NOT NULL
             DEFAULT public.random_billing_reference('MEM'),
@@ -74,7 +75,9 @@ public sealed class MerchantBillingDescriptors : Migration
             ORDER BY m.id LIMIT 101
         $$;
         """);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         DROP FUNCTION public.billing_member_descriptors(uuid, uuid);
         DROP TABLE public.billing_member_display_names;
@@ -84,4 +87,5 @@ public sealed class MerchantBillingDescriptors : Migration
         ALTER TABLE public.subscription_coverage_terms DROP COLUMN business_reference;
         ALTER TABLE public.billing_account_members DROP COLUMN business_reference;
         """);
+#pragma warning restore CA1062
 }

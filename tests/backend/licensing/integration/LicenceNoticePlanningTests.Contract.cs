@@ -79,22 +79,29 @@ public sealed partial class LicenceNoticePlanningTests
         var sampleShop = new ShopLicenseNoticeItemV1(
             Guid.NewGuid(), Guid.NewGuid(), LicenseNoticesV1.PurposeTrialReminder, LicenseNoticesV1.ThresholdTrialMinus3Days,
             "Active", LicenseNoticesV1.GuidanceTrialEnding, "notice.trial.minus3",
-            AccessStatusFixture.Utc("2028-02-12T04:30:00Z"), AccessStatusFixture.Utc("2028-02-15T04:30:00Z"), BillingCalendar.Zone, "en-IN", "North Shop");
+            AccessStatusFixture.Utc(
+                "2028-02-12T04:30:00Z"), AccessStatusFixture.Utc("2028-02-15T04:30:00Z"), BillingCalendar.Zone, "en-IN", "North Shop");
         using var serializedShop = JsonDocument.Parse(JsonSerializer.Serialize(sampleShop));
         foreach (var forbidden in root.GetProperty("forbiddenOperationalFields").EnumerateArray())
+        {
             Assert.False(serializedShop.RootElement.TryGetProperty(forbidden.GetString()!, out _));
+        }
 
         var sampleContact = new BillingContactV1(
             Guid.NewGuid(), Guid.NewGuid(), null, "***@example.test", "en-IN",
             AccessStatusFixture.Utc("2028-02-01T04:30:00Z"), null, null, null, 1, false);
         using var serializedContact = JsonDocument.Parse(JsonSerializer.Serialize(sampleContact));
         foreach (var forbidden in root.GetProperty("forbiddenContactFields").EnumerateArray())
+        {
             Assert.False(serializedContact.RootElement.TryGetProperty(forbidden.GetString()!, out _));
+        }
 
         var sampleActor = new NoticeRecipientActorV1(Guid.NewGuid(), true, false, null, true, "en-IN", "Staff", 1);
         using var serializedActor = JsonDocument.Parse(JsonSerializer.Serialize(sampleActor));
         foreach (var forbidden in root.GetProperty("forbiddenAuthorityWireFields").EnumerateArray())
+        {
             Assert.False(serializedActor.RootElement.TryGetProperty(forbidden.GetString()!, out _));
+        }
     }
 
     private static void AssertContractTimeVectors(JsonElement vectors)
@@ -106,11 +113,24 @@ public sealed partial class LicenceNoticePlanningTests
                 (LicenseNoticesV1.ThresholdTrialMinus3Days, vectors.GetProperty("trialMinus3Days").GetDateTimeOffset()),
                 (LicenseNoticesV1.ThresholdTrialMinus1Day, vectors.GetProperty("trialMinus1Day").GetDateTimeOffset()),
             ],
-            NotificationSchedulePolicy.PlanThresholds(trialFacts, trialEnd.AddDays(-14), false, false).Select(i => (i.Threshold, i.DueAt)).ToArray());
+            NotificationSchedulePolicy.PlanThresholds(
+                trialFacts,
+                trialEnd.AddDays(-14),
+                false,
+                false).Select(i => (i.Threshold, i.DueAt)).ToArray());
 
         var paidEnd = vectors.GetProperty("paidTermEnd").GetDateTimeOffset();
-        var anchor = new BillingAnchor(new DateTime(2028, 1, 31, 10, 0, 0, DateTimeKind.Unspecified), BillingCalendar.Zone, BillingPeriod.Month);
-        var paidFacts = new SubscriptionAccessFacts(BillingCalendar.TryBoundary(anchor, 0)!.Value, paidEnd, TermEvidenceState.Complete, SubscriptionBasis.Paid, anchor, 0);
+        var anchor = new BillingAnchor(
+            new DateTime(2028, 1, 31, 10, 0, 0, DateTimeKind.Unspecified),
+            BillingCalendar.Zone,
+            BillingPeriod.Month);
+        var paidFacts = new SubscriptionAccessFacts(
+            BillingCalendar.TryBoundary(anchor, 0)!.Value,
+            paidEnd,
+            TermEvidenceState.Complete,
+            SubscriptionBasis.Paid,
+            anchor,
+            0);
         Assert.Equal(
             [
                 (LicenseNoticesV1.ThresholdPaidMinus7Days, vectors.GetProperty("paidMinus7Days").GetDateTimeOffset()),
@@ -119,7 +139,11 @@ public sealed partial class LicenceNoticePlanningTests
                 (LicenseNoticesV1.ThresholdGraceMinus1Day, vectors.GetProperty("graceMinus1Day").GetDateTimeOffset()),
                 (LicenseNoticesV1.ThresholdGraceExpiry, vectors.GetProperty("graceExpiry").GetDateTimeOffset()),
             ],
-            NotificationSchedulePolicy.PlanThresholds(paidFacts, paidFacts.StartsAt, false, false).Select(i => (i.Threshold, i.DueAt)).ToArray());
+            NotificationSchedulePolicy.PlanThresholds(
+                paidFacts,
+                paidFacts.StartsAt,
+                false,
+                false).Select(i => (i.Threshold, i.DueAt)).ToArray());
     }
 
     private static void AssertRecipientAuthorityResponseValidation()
@@ -131,13 +155,31 @@ public sealed partial class LicenceNoticePlanningTests
         var user2 = Guid.Parse("00000000-0000-0000-0000-000000000002");
         var now = AccessStatusFixture.Utc("2028-02-01T04:30:00Z");
 
-        var actorReq = new NoticeRecipientAuthorityRequestV1(1, Guid.NewGuid(), now.AddSeconds(15), accountId, null, null, [user1], null, 10);
+        var actorReq = new NoticeRecipientAuthorityRequestV1(
+            1,
+            Guid.NewGuid(),
+            now.AddSeconds(15),
+            accountId,
+            null,
+            null,
+            [user1],
+            null,
+            10);
         var unsolicitedActor = new NoticeRecipientAuthorityResponseV1(
             1, actorReq.Challenge, accountId, null, null, true, now,
             [new NoticeRecipientActorV1(user2, true, true, "u2@example.test", false, "en-IN", null, null)], [], null);
         Assert.False(unsolicitedActor.IsValid(actorReq));
 
-        var shopReq = new NoticeRecipientAuthorityRequestV1(1, Guid.NewGuid(), now.AddSeconds(15), accountId, affiliationId, shopId, [], user1, 1);
+        var shopReq = new NoticeRecipientAuthorityRequestV1(
+            1,
+            Guid.NewGuid(),
+            now.AddSeconds(15),
+            accountId,
+            affiliationId,
+            shopId,
+            [],
+            user1,
+            1);
         Assert.True(shopReq.IsValid());
         Assert.True(actorReq.IsValid());
         Assert.False((shopReq with { ActorIds = [user1] }).IsValid());
@@ -160,7 +202,15 @@ public sealed partial class LicenceNoticePlanningTests
             1, shopReq.Challenge, accountId, shopId, affiliationId, true, now, [],
             [
                 new NoticeRecipientActorV1(user2, true, true, null, false, "en-IN", "Staff", 1),
-                new NoticeRecipientActorV1(Guid.Parse("00000000-0000-0000-0000-000000000003"), true, true, null, false, "en-IN", "Staff", 1),
+                new NoticeRecipientActorV1(
+                    Guid.Parse("00000000-0000-0000-0000-000000000003"),
+                    true,
+                    true,
+                    null,
+                    false,
+                    "en-IN",
+                    "Staff",
+                    1),
             ],
             null);
         Assert.False(oversizedPage.IsValid(shopReq));
@@ -253,7 +303,8 @@ public sealed partial class LicenceNoticePlanningTests
         await using var rt = new NpgsqlConnection(runtime.ConnectionString);
         await rt.OpenAsync();
 
-        var unscopedInsert = await Assert.ThrowsAsync<PostgresException>(() => InsertRawJobAsync(rt, null, jobId, accountId, ownerId, dueAt));
+        var unscopedInsert = await Assert.ThrowsAsync<PostgresException>(
+            () => InsertRawJobAsync(rt, null, jobId, accountId, ownerId, dueAt));
         Assert.Equal("42501", unscopedInsert.SqlState);
 
         await using (var tx = await rt.BeginTransactionAsync())
@@ -264,7 +315,9 @@ public sealed partial class LicenceNoticePlanningTests
         }
 
         await using (var unscopedRead = new NpgsqlCommand("SELECT count(*) FROM public.notification_jobs", rt))
+        {
             Assert.Equal(0L, (long)(await unscopedRead.ExecuteScalarAsync())!);
+        }
 
         await Assert.ThrowsAsync<PostgresException>(async () =>
         {

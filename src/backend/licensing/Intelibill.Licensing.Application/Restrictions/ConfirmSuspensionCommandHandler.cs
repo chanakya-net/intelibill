@@ -19,12 +19,24 @@ public sealed class ConfirmSuspensionCommandHandler(ISuspensionStore store, ISub
         return transactions.InProviderTransactionAsync<SuspensionOutcome>(async token =>
         {
             var authority = await AuthorizeAsync(caller, token);
-            if (authority.IsError) return authority.Errors;
+            if (authority.IsError)
+            {
+                return authority.Errors;
+            }
+
             await transactions.UseAccountAsync(account, token);
-            if (command is null || !SuspensionInput.Valid(command)) return Errors.Suspension.Invalid;
+            if (command is null || !SuspensionInput.Valid(command))
+            {
+                return Errors.Suspension.Invalid;
+            }
+
             await store.LockAccountAsync(account, token);
             authority = await AuthorizeAsync(caller, token);
-            if (authority.IsError) return authority.Errors;
+            if (authority.IsError)
+            {
+                return authority.Errors;
+            }
+
             return await SaveAsync(caller, account, command, token);
         }, ct);
     }
@@ -34,25 +46,45 @@ public sealed class ConfirmSuspensionCommandHandler(ISuspensionStore store, ISub
     {
         var digest = RestrictionDigests.Hash(command);
         if (await store.ReadOperationAsync(account, command.OperationKey, ct) is { } prior)
+        {
             return prior.ActorId == caller.AdminId && prior.PayloadDigest == digest
                 ? new SuspensionOutcome(await SuspensionStatuses.ReadAsync(store, prior, ct), false)
                 : Errors.Suspension.PayloadMismatch;
+        }
 
         var impact = await SuspensionImpacts.ReadAsync(store, account, new(command.Scope, command.ShopId), ct);
-        if (impact.IsError) return impact.Errors;
+        if (impact.IsError)
+        {
+            return impact.Errors;
+        }
+
         if (impact.Value.Version != command.ExpectedVersion || impact.Value.ImpactDigest != command.ImpactDigest)
+        {
             return Errors.Suspension.VersionConflict;
-        if (impact.Value.AlreadySuspended) return Errors.Suspension.AlreadySuspended;
+        }
+
+        if (impact.Value.AlreadySuspended)
+        {
+            return Errors.Suspension.AlreadySuspended;
+        }
 
         var now = EntitlementSnapshotsV1.Instant(clocks.Status);
         var effective = command.EffectiveAt?.ToUniversalTime() ?? now;
-        if (effective < now) return Errors.Suspension.Invalid;
+        if (effective < now)
+        {
+            return Errors.Suspension.Invalid;
+        }
+
         var saved = new SavedSuspension(Guid.NewGuid(), account, command.ShopId, impact.Value.Version + 1, command.Mode!,
             effective, command.CustomerExplanation!.Trim(), command.InternalReason!.Trim(), command.ReviewReference!.Trim(),
             caller.AdminId, caller.SessionId, now, command.OperationKey, digest);
         await store.SaveAsync(saved, impact.Value.Shops, ct);
         var authority = await AuthorizeAsync(caller, ct);
-        if (authority.IsError) return authority.Errors;
+        if (authority.IsError)
+        {
+            return authority.Errors;
+        }
+
         return new SuspensionOutcome(await SuspensionStatuses.ReadAsync(store, saved, ct), true);
     }
 

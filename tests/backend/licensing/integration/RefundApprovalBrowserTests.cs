@@ -25,7 +25,8 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
         Assert.False(string.IsNullOrWhiteSpace(evidence), "Set REFUND_APPROVAL_EVIDENCE_DIR.");
         Directory.CreateDirectory(evidence);
         var scratch = Directory.CreateTempSubdirectory("intelibill-refund-approval-");
-        try { await RunAsync(evidence, scratch.FullName); }
+        try
+        { await RunAsync(evidence, scratch.FullName); }
         finally { scratch.Delete(recursive: true); }
     }
 
@@ -56,9 +57,13 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
         await ManualPaymentBrowserTests.SetFixtureBrowserOriginAsync(fixture.Checkout, admin.Origin, ct);
         var targets = new Dictionary<string, string>
         {
-            ["ADMIN_WEB"] = admin.Origin, ["MERCHANT_WEB"] = merchant.Origin, ["TEMPORARY"] = scratch,
-            ["EVIDENCE_DIR"] = evidence, ["ACCOUNT"] = package.Account.ToString("D"),
-            ["ORDER"] = purchase.OrderId.ToString("D"), ["REQUEST"] = request.ToString("D"),
+            ["ADMIN_WEB"] = admin.Origin,
+            ["MERCHANT_WEB"] = merchant.Origin,
+            ["TEMPORARY"] = scratch,
+            ["EVIDENCE_DIR"] = evidence,
+            ["ACCOUNT"] = package.Account.ToString("D"),
+            ["ORDER"] = purchase.OrderId.ToString("D"),
+            ["REQUEST"] = request.ToString("D"),
             ["LATER_REQUEST"] = later.ToString("D"),
         };
 
@@ -87,7 +92,9 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
         await RecordAsync(fixture, evidence, merchantRoot, adminRoot, request, before == after, ct);
     }
 
-    private static async Task<(string Seed, string ColleagueSeed)> EnrollOperatorsAsync(SubscriptionRenewalFixture fixture, string colleague)
+    private static async Task<(string Seed, string ColleagueSeed)> EnrollOperatorsAsync(
+        SubscriptionRenewalFixture fixture,
+        string colleague)
     {
         var catalogue = fixture.Checkout.Trial.Catalogue;
         using var owner = await catalogue.SignInOwnerAsync();
@@ -102,19 +109,30 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
     private async Task PlaywrightAsync(string root, Dictionary<string, string> targets, string phase, string evidence,
         CancellationToken ct)
     {
-        await RunBrowserAsync(root,targets,phase,evidence,Configuration,"REFUND_APPROVAL_",output,ct);
+        await RunBrowserAsync(root, targets, phase, evidence, Configuration, "REFUND_APPROVAL_", output, ct);
     }
 
-    internal static async Task RunBrowserAsync(string root, Dictionary<string,string> targets, string phase, string evidence,
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+    internal static async Task RunBrowserAsync(string root, Dictionary<string, string> targets, string phase, string evidence,
         string config, string prefix, ITestOutputHelper log, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var start = new ProcessStartInfo("bun")
         {
-            WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = root,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", config, "--grep", "@" + phase })
+        {
             start.ArgumentList.Add(arg);
-        foreach (var (key, value) in targets) start.Environment[prefix + key] = value;
+        }
+
+        foreach (var (key, value) in targets)
+        {
+            start.Environment[prefix + key] = value;
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(root, "node_modules");
         await using var browser = new OwnedProcess(start);
         var stdout = browser.Process.StandardOutput.ReadToEndAsync(ct);
@@ -128,11 +146,17 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
             && !report.Contains("skipped", StringComparison.OrdinalIgnoreCase), report);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task WriteSecretsAsync(string scratch, string name, SubscriptionRenewalFixture fixture, Package package,
         string seed, CancellationToken ct, string email = ManualPaymentTests.BillingEmail)
+#pragma warning restore IB1004
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, name), options);
         await JsonSerializer.SerializeAsync(file, new
         {
@@ -145,8 +169,10 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
         }, cancellationToken: ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task RecordAsync(SubscriptionRenewalFixture fixture, string evidence, string merchantRoot, string adminRoot,
         Guid request, bool accessUnchanged, CancellationToken ct)
+#pragma warning restore IB1004
     {
         using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(
             Path.Combine(merchantRoot, "dist/INVENTORY/browser/ngsw.json"), ct));
@@ -174,7 +200,9 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
             command = "bun x playwright test --config " + Configuration + " --grep @approve | @mfa | @ledger",
             passed = 3,
             skipped = 0,
-            boundary = "Development simulator receipt fixture and shipping local merchant/admin builds only; no provider dispatch and no live payment provider verification.",
+            boundary =
+                "Development simulator receipt fixture and shipping local merchant/admin builds only; no provider " +
+                "dispatch and no live payment provider verification.",
         }, Indented), ct);
     }
 }
@@ -187,6 +215,8 @@ internal sealed class RefundApprovalBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("REFUND_APPROVAL_RUN_BROWSER") != "1")
+        {
             Skip = "Set REFUND_APPROVAL_RUN_BROWSER=1 after building both current apps.";
+        }
     }
 }

@@ -30,7 +30,9 @@ public sealed class CustomerShopReopeningRequestController(IMessageBus bus) : Co
             HttpMethods.Post,
             ReopeningRequestsV1.Path(shop));
         if (proof is null || await ReadRequestAsync(proof, ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var query = new ListShopReopeningChoicesQuery(proof, shop, request);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ReopeningChoiceV1[]>>(query, ct));
@@ -49,7 +51,9 @@ public sealed class CustomerShopReopeningRequestController(IMessageBus bus) : Co
             HttpMethods.Post,
             $"{ReopeningRequestsV1.Path(shop)}/{closure:D}");
         if (proof is null || await ReadRequestAsync(proof, ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new RecordReopeningConsentCommand(proof, shop, closure, request);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ReopeningConsentV1>>(command, ct));

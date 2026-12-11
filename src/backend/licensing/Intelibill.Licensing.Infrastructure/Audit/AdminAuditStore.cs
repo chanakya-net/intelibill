@@ -25,11 +25,21 @@ internal sealed class AdminAuditStore(LicensingDbContext context, TimeProvider c
     {
         var actions = AdminAuditActions.Readable(filters.Action);
         var query = context.Set<ProviderAuditEvent>().AsNoTracking().Where(row => actions.Contains(row.Action));
-        if (filters.FromUtc is { } from) query = query.Where(row => row.OccurredAt >= from);
-        if (filters.ToUtc is { } to) query = query.Where(row => row.OccurredAt < to);
+        if (filters.FromUtc is { } from)
+        {
+            query = query.Where(row => row.OccurredAt >= from);
+        }
+
+        if (filters.ToUtc is { } to)
+        {
+            query = query.Where(row => row.OccurredAt < to);
+        }
+
         if (filters.BeforeTime is { } time && filters.BeforeId is { } id)
+        {
             query = query.Where(row => EF.Functions.LessThan(
                 ValueTuple.Create(row.OccurredAt, row.Id), ValueTuple.Create(time, id)));
+        }
 
         return query.OrderByDescending(row => row.OccurredAt).ThenByDescending(row => row.Id).Take(filters.PageSize + 1);
     }
@@ -66,20 +76,32 @@ internal sealed class AdminAuditStore(LicensingDbContext context, TimeProvider c
 
     private static bool IsProviderReference(AuditReference reference) => reference switch
     {
-        { TargetKind: AuditTarget.Administrator, TargetId: not null, Version: > 0, MilestoneAt: null,
+        {
+            TargetKind: AuditTarget.Administrator, TargetId: not null, Version: > 0, MilestoneAt: null,
             Capabilities: >= AdminCapability.None and <= (AdminCapability)31,
-            State: AuditState.MfaPending or AuditState.MfaEnrolled or AuditState.Disabled } => true,
+            State: AuditState.MfaPending or AuditState.MfaEnrolled or AuditState.Disabled
+        } => true,
         { Capabilities: not null } => false,
-        { TargetKind: AuditTarget.Bootstrap, TargetId: null, Version: null, MilestoneAt: not null,
-            State: AuditState.Prepared or AuditState.Consumed } => true,
-        { TargetKind: AuditTarget.Invitation, TargetId: not null, Version: not null, MilestoneAt: null,
-            State: AuditState.Open or AuditState.Accepted or AuditState.Retired or AuditState.Expired } => true,
-        { TargetKind: AuditTarget.Administrator, TargetId: not null, Version: null, MilestoneAt: not null,
-            State: AuditState.MfaPending or AuditState.MfaEnrolled } => true,
-        { TargetKind: AuditTarget.Access, TargetId: not null, Version: null, MilestoneAt: not null,
-            State: AuditState.Active or AuditState.Expired or AuditState.Revoked } => true,
-        { TargetKind: AuditTarget.Session, TargetId: not null, Version: > 0, MilestoneAt: not null,
-            State: AuditState.Active or AuditState.Expired or AuditState.Revoked } => true,
+        {
+            TargetKind: AuditTarget.Bootstrap, TargetId: null, Version: null, MilestoneAt: not null,
+            State: AuditState.Prepared or AuditState.Consumed
+        } => true,
+        {
+            TargetKind: AuditTarget.Invitation, TargetId: not null, Version: not null, MilestoneAt: null,
+            State: AuditState.Open or AuditState.Accepted or AuditState.Retired or AuditState.Expired
+        } => true,
+        {
+            TargetKind: AuditTarget.Administrator, TargetId: not null, Version: null, MilestoneAt: not null,
+            State: AuditState.MfaPending or AuditState.MfaEnrolled
+        } => true,
+        {
+            TargetKind: AuditTarget.Access, TargetId: not null, Version: null, MilestoneAt: not null,
+            State: AuditState.Active or AuditState.Expired or AuditState.Revoked
+        } => true,
+        {
+            TargetKind: AuditTarget.Session, TargetId: not null, Version: > 0, MilestoneAt: not null,
+            State: AuditState.Active or AuditState.Expired or AuditState.Revoked
+        } => true,
         _ => false,
     };
 

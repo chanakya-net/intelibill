@@ -9,7 +9,10 @@ public sealed partial class ProviderSwitchTests
     [Fact]
     public async Task SimulatorDatabaseScopeCannotReadAnotherConfiguredIdentity()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new() { Now = SimulatorPurchaseFixture.WholeSecondStart }, Settings());
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new() { Now = SimulatorPurchaseFixture.WholeSecondStart },
+            Settings());
         using var scope = fixture.Hosts.Licensing.Services.CreateScope();
         var first = scope.ServiceProvider.GetRequiredService<IPaymentGatewayResolver>().ForPin(A)!;
         await first.CreateCheckoutAsync(new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 12000, "INR"), default);

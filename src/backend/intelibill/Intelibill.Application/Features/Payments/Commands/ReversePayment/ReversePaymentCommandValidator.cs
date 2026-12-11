@@ -9,7 +9,9 @@ internal sealed class ReversePaymentCommandValidator : AbstractValidator<Reverse
     public ReversePaymentCommandValidator()
     {
         RuleFor(x => x.Reason)
-            .Must(reason => reason is not null && reason.Trim().Length is >= PaymentReversal.MinReasonLength and <= PaymentReversal.MaxReasonLength)
+            .Must(
+                reason => reason is not null
+                    && reason.Trim().Length is >= PaymentReversal.MinReasonLength and <= PaymentReversal.MaxReasonLength)
             .WithErrorCode(Errors.Payment.ReversalReasonInvalid.Code)
             .WithMessage(Errors.Payment.ReversalReasonInvalid.Description);
 

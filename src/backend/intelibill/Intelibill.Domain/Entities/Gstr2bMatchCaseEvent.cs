@@ -23,16 +23,18 @@ public sealed class Gstr2bMatchCaseEvent : BaseEntity
     public string? OperationKey { get; private set; }
     public DateTimeOffset OccurredAt { get; private set; }
 
+#pragma warning disable CA1062 // An explicit null guard on matchCase would change exception behavior.
     public static Gstr2bMatchCaseEvent Record(
         Gstr2bMatchCase matchCase,
-        Gstr2bCaseAction action,
-        Gstr2bCaseStatus fromStatus,
-        Guid actor,
-        string? reason,
+        (Gstr2bCaseAction Action, Gstr2bCaseStatus FromStatus) transition,
+        (Guid Actor, string? Reason) decision,
         Guid? linkedBillId,
         string? operationKey,
-        DateTimeOffset at) =>
-        new()
+        DateTimeOffset at)
+    {
+        var (action, fromStatus) = transition;
+        var (actor, reason) = decision;
+        return new()
         {
             ShopId = matchCase.ShopId,
             RecipientGstin = matchCase.RecipientGstin,
@@ -49,4 +51,6 @@ public sealed class Gstr2bMatchCaseEvent : BaseEntity
             OccurredAt = at,
             CreatedAt = at,
         };
+    }
+#pragma warning restore CA1062
 }

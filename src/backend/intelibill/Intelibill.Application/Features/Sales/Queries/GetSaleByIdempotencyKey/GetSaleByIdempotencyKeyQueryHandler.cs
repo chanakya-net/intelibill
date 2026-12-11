@@ -16,6 +16,7 @@ public sealed class GetSaleByIdempotencyKeyQueryHandler(
     IShopRepository shopRepository,
     ISaleRepository saleRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.Recovery)]
     public async Task<ErrorOr<Guid>> Handle(
         GetSaleByIdempotencyKeyQuery query,
@@ -23,21 +24,32 @@ public sealed class GetSaleByIdempotencyKeyQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.UserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var normalizedKey = query.IdempotencyKey.Trim();
         if (normalizedKey.Length == 0)
+        {
             return Errors.Sale.IdempotencyKeyRequired;
+        }
+
         if (normalizedKey.Length > 128)
+        {
             return Errors.Sale.IdempotencyKeyTooLong;
+        }
 
         var sale = await saleRepository.GetByIdempotencyKeyAsync(
             query.ShopId,
@@ -47,4 +59,5 @@ public sealed class GetSaleByIdempotencyKeyQueryHandler(
 
         return sale is null ? Errors.Sale.IdempotencyKeyNotFound : sale.Id;
     }
+#pragma warning restore CA1062
 }

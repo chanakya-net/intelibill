@@ -27,13 +27,16 @@ public sealed partial class BillingController(IMerchantBillingAccess billing) : 
     public async Task<IActionResult> List([FromQuery] Guid? after, CancellationToken cancellationToken)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await billing.ListAccountsAsync(caller, after, cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
 
     // Creation checks no credential and sends no message, so the caller's own budget is enough.
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [RateLimit(Limit = 10, PeriodInMinutes = 60, BackoffMinutes = 15)]
     [LicenceAction(LicenceAction.Billing)]
@@ -41,23 +44,31 @@ public sealed partial class BillingController(IMerchantBillingAccess billing) : 
         CancellationToken cancellationToken)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await billing.CreateAccountAsync(caller,
             new MerchantCreateBillingAccount(request.OperationKey, request.Name ?? string.Empty), cancellationToken);
         if (result.IsError)
+        {
             return Failure(result.FirstError);
+        }
+
         return result.Value.Created
             ? StatusCode(StatusCodes.Status201Created, result.Value.Account)
             : Ok(result.Value.Account);
     }
+#pragma warning restore CA1062
 
     [HttpGet("{accountId:guid}/access")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> GetAccess(Guid accountId, CancellationToken cancellationToken)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await billing.GetAsync(
             new MerchantBillingAccessRequest(accountId, caller.Session, caller.AccessExpiry), cancellationToken);
@@ -67,7 +78,9 @@ public sealed partial class BillingController(IMerchantBillingAccess billing) : 
     internal static Task WriteChallengeAsync(JwtBearerChallengeContext context)
     {
         if (!context.Request.Path.StartsWithSegments("/api/billing") && !context.Request.Path.StartsWithSegments("/api/licensing"))
+        {
             return Task.CompletedTask;
+        }
 
         context.HandleResponse();
         var error = MerchantBillingErrors.SessionInvalid;

@@ -23,16 +23,16 @@ internal sealed partial class NotificationPlanStore
         var terms = await NotificationPlanSourceQueries.ReadEffectiveTermSourcesAsync(
             db,
             factsReader,
-            accountId,
-            decisionAt,
-            termPageSize: 100,
-            filterTermIds: sourceIds,
+            (accountId, decisionAt),
+            query: (100, sourceIds),
             ct);
         var commercial = new Dictionary<Guid, LiveCommercialCheck>();
         var operational = new Dictionary<(Guid TermId, Guid ShopId, Guid AffiliationId), LiveShopCheck>();
 
         foreach (var termSource in terms)
+        {
             CollectLiveTermCheck(isAccountSuspended, termSource, plannedAt, commercial, operational);
+        }
 
         return new LiveCommitSnapshot(commercial, operational);
     }
@@ -46,7 +46,9 @@ internal sealed partial class NotificationPlanStore
     {
         var facts = SubscriptionStatusProjection.ToFacts(termSource.Term);
         if (facts.Evidence != TermEvidenceState.Complete || facts.Basis is null)
+        {
             return;
+        }
 
         var sourceKind = facts.Basis.Value.ToString();
         var cancelVersion = SubscriptionStatusProjection.ActiveCancellation(termSource.Term)?.Version ?? 0L;
@@ -62,8 +64,7 @@ internal sealed partial class NotificationPlanStore
                 facts,
                 termSource.TrialExtensionRevision,
                 cancelVersion,
-                termSource.Term.PricePaise,
-                termSource.Term.Currency);
+                (termSource.Term.PricePaise, termSource.Term.Currency));
             commercial[termSource.Term.TermId] = new LiveCommercialCheck(
                 commRev,
                 restriction,
@@ -74,9 +75,7 @@ internal sealed partial class NotificationPlanStore
         CollectLiveShopChecks(
             isAccountSuspended,
             termSource,
-            facts,
-            sourceKind,
-            cancelVersion,
+            (facts, sourceKind, cancelVersion),
             activeShops,
             plannedAt,
             operational);
@@ -85,13 +84,12 @@ internal sealed partial class NotificationPlanStore
     private static void CollectLiveShopChecks(
         bool isAccountSuspended,
         TermPlanSource termSource,
-        SubscriptionAccessFacts facts,
-        string sourceKind,
-        long cancelVersion,
+        (SubscriptionAccessFacts Facts, string SourceKind, long CancelVersion) termState,
         ShopPlanSource[] activeShops,
         DateTimeOffset plannedAt,
         Dictionary<(Guid TermId, Guid ShopId, Guid AffiliationId), LiveShopCheck> operational)
     {
+        var (facts, sourceKind, cancelVersion) = termState;
         foreach (var shop in activeShops)
         {
             var shopFacts = NotificationSchedulePolicy.OperationalFacts(
@@ -101,7 +99,9 @@ internal sealed partial class NotificationPlanStore
                 : NoticeRestrictionScope.None;
             var shopThresholds = NotificationSchedulePolicy.PlanThresholds(shopFacts, plannedAt, shopRestriction, false);
             if (shopThresholds.Count == 0)
+            {
                 continue;
+            }
 
             var opRev = NotificationSchedulePolicy.BuildOperationalSourceRevision(
                 sourceKind,
@@ -162,14 +162,17 @@ internal sealed partial class NotificationPlanStore
                 .AsNoTracking()
                 where ((((persistedRow176.AccountId == accountId)
                     && (persistedRow176.MerchantUserId == userId))
-                    && (persistedRow176.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus.Active)))
+                    && (persistedRow176.Status
+                        == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus.Active)))
                     && (persistedRow176.Role == (Intelibill.Licensing.Domain.Entities.BillingAccountRole)((int)BillingAccountRole.Owner)
                     || persistedRow176.Role == (Intelibill.Licensing.Domain.Entities.BillingAccountRole)((int)BillingAccountRole.Manager)))
                 select new MemberLockRow(persistedRow176.MerchantUserId, (int)persistedRow176.Revision))
                 .ForShare()
                 .ToListAsync(ct);
             if (rows is [var found])
+            {
                 active[found.MerchantUserId] = found.Revision;
+            }
         }
 
         if (userIds.Length > 0)
@@ -206,7 +209,9 @@ internal sealed partial class NotificationPlanStore
                 .ForShare()
                 .ToListAsync(ct);
             if (rows is [var found])
+            {
                 eligible[found.Id] = found.Revision;
+            }
         }
 
         return eligible;
@@ -222,7 +227,10 @@ internal sealed partial class NotificationPlanStore
         if (write.ScopeKind == LicenseNoticesV1.ScopeAccount)
         {
             if (!IsCommercialRecipientStillValid(write, validMembers, validContacts))
+            {
                 return false;
+            }
+
             return live.Commercial.TryGetValue(write.SourceId, out var check)
                 && string.Equals(check.SourceRevision, write.SourceRevision, StringComparison.Ordinal)
                 && check.Restriction == write.ExpectedRestriction

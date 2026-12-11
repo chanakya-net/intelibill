@@ -29,16 +29,26 @@ public sealed partial class InvoiceCorrectionTests
 
         // Retry v2 operation key after v3 exists -> exact idempotent 200 OK before stale-head check.
         using (var lateReplay = await SendSupersedeAsync(billing, firstPath, v1First, v2Command, pdf2, "v2.pdf"))
+        {
             Assert.Equal(v2First.GetRawText(), (await ReadAsync(lateReplay, HttpStatusCode.OK)).GetRawText());
+        }
+
         using (var recovered = await billing.SendAsync(HttpMethod.Get, $"{firstPath}/operations/{v2Key:D}"))
+        {
             Assert.Equal(v2First.GetRawText(), (await ReadAsync(recovered, HttpStatusCode.OK)).GetRawText());
+        }
 
         // Stale predecessor preview and write -> 409 PredecessorStale.
         using (var stalePreview = await ComplimentaryGrantFixture.PostAsync(billing, $"{firstPath}/{v1First:D}/supersede/preview", v3Meta))
+        {
             await AssertProblemAsync(stalePreview, HttpStatusCode.Conflict, "BillingDocument.PredecessorStale");
+        }
+
         using (var staleWrite = await SendSupersedeAsync(billing, firstPath, v1First,
             SupersedeCommand(v3Meta, new string('a', 64)), pdf3, "v3.pdf"))
+        {
             await AssertProblemAsync(staleWrite, HttpStatusCode.Conflict, "BillingDocument.PredecessorStale");
+        }
 
         await AssertPayloadAndOperatorMismatchesAsync(fixture, billing, first, second, v1First, v3Id, v2Key, v2Command, pdf2);
         Assert.Equal(5L, await fixture.CountAsync("billing_document_versions"));
@@ -64,7 +74,9 @@ public sealed partial class InvoiceCorrectionTests
         var nextDayMeta = SupersedeMetadata(pdf2, "unicode-v2.pdf", "Śrī Accounting", "REF-UNICODE-02",
             InvoiceAttachmentTests.IssueDate.AddDays(1), unicodeReason);
         using (var early = await ComplimentaryGrantFixture.PostAsync(billing, $"{path}/{v1Id:D}/supersede/preview", nextDayMeta))
+        {
             await AssertProblemAsync(early, HttpStatusCode.BadRequest, "BillingDocument.Invalid");
+        }
 
         clock.Now = InvoiceAttachmentTests.Instant.AddSeconds(1);
         fixture.Trial.Catalogue.Clock.Advance(TimeSpan.FromMinutes(4) + TimeSpan.FromSeconds(59));
@@ -72,30 +84,48 @@ public sealed partial class InvoiceCorrectionTests
         var key = Guid.NewGuid();
         var cmd = SupersedeCommand(nextDayMeta, Digest(preview), key);
         using (var okAt4m59s = await SendSupersedeAsync(billing, path, v1Id, cmd, pdf2, "unicode-v2.pdf"))
+        {
             Assert.Equal(unicodeReason, (await ReadAsync(okAt4m59s, HttpStatusCode.Created)).GetProperty("supersessionReason").GetString());
+        }
 
         // Exact 5m00s MFA expiry refuses both replay write and operation recovery.
         fixture.Trial.Catalogue.Clock.Advance(TimeSpan.FromSeconds(1));
         using (var staleWrite = await SendSupersedeAsync(billing, path, v1Id, cmd, pdf2, "unicode-v2.pdf"))
+        {
             await AssertProblemAsync(staleWrite, HttpStatusCode.Forbidden, "ManualPayment.RecentMfaRequired");
+        }
+
         using (var staleRecover = await billing.SendAsync(HttpMethod.Get, $"{path}/operations/{key:D}"))
+        {
             await AssertProblemAsync(staleRecover, HttpStatusCode.Forbidden, "ManualPayment.RecentMfaRequired");
+        }
 
         // Revoking Billing capability invalidates the existing session (401) and blocks a fresh sign-in (403).
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();
         await CatalogueAdminFixture.GrantAsync(owner, ManualPaymentTests.BillingEmail, "support");
         using (var revoked = await billing.SendAsync(HttpMethod.Get, $"{path}/operations/{key:D}"))
+        {
             Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
+        }
 
         const string supportEmail = "invoice-correction.support.only@example.test";
         var supportSeed = await InvoiceAttachmentTests.EnrollAsync(fixture, owner, supportEmail, "support");
         using var support = await fixture.Trial.Catalogue.SignInOperatorAsync(supportSeed, supportEmail);
         using (var deniedPreview = await ComplimentaryGrantFixture.PostAsync(support, $"{path}/{v1Id:D}/supersede/preview", nextDayMeta))
+        {
             await AssertProblemAsync(deniedPreview, HttpStatusCode.Forbidden, "ManualPayment.AccessDenied");
+        }
+
         using (var deniedWrite = await SendSupersedeAsync(support, path, v1Id, cmd, pdf2, "unicode-v2.pdf"))
+        {
             await AssertProblemAsync(deniedWrite, HttpStatusCode.Forbidden, "ManualPayment.AccessDenied");
+        }
+
         using (var deniedRecover = await support.SendAsync(HttpMethod.Get, $"{path}/operations/{key:D}"))
+        {
             await AssertProblemAsync(deniedRecover, HttpStatusCode.Forbidden, "ManualPayment.AccessDenied");
+        }
+
         Assert.Equal(2L, await fixture.CountAsync("billing_document_versions"));
     }
 
@@ -107,13 +137,22 @@ public sealed partial class InvoiceCorrectionTests
         var sameAccountSecond = await AcceptSecondOrderOnSameAccountAsync(fixture, first);
         var crossAccount = await fixture.AcceptedQuoteAsync(1);
         using var billing = await InvoiceAttachmentTests.SignInBillingAsync(fixture);
-        var v1 = await InvoiceAttachmentTests.AttachAsync(billing, InvoiceAttachmentTests.Path(first.Quote), DistinctPdf("Original v1 invoice"));
+        var v1 = await InvoiceAttachmentTests.AttachAsync(
+            billing,
+            InvoiceAttachmentTests.Path(first.Quote),
+            DistinctPdf("Original v1 invoice"));
         var doc1 = v1.GetProperty("documentId").GetGuid();
         var v1Id = v1.GetProperty("versionId").GetGuid();
-        var sameAccountV1 = await InvoiceAttachmentTests.AttachAsync(billing, InvoiceAttachmentTests.Path(sameAccountSecond), DistinctPdf("Same-account second order v1"));
+        var sameAccountV1 = await InvoiceAttachmentTests.AttachAsync(
+            billing,
+            InvoiceAttachmentTests.Path(sameAccountSecond),
+            DistinctPdf("Same-account second order v1"));
         var sameAccountDocId = sameAccountV1.GetProperty("documentId").GetGuid();
         var sameAccountV1Id = sameAccountV1.GetProperty("versionId").GetGuid();
-        var crossAccountV1 = await InvoiceAttachmentTests.AttachAsync(billing, InvoiceAttachmentTests.Path(crossAccount.Quote), DistinctPdf("Cross-account order v1"));
+        var crossAccountV1 = await InvoiceAttachmentTests.AttachAsync(
+            billing,
+            InvoiceAttachmentTests.Path(crossAccount.Quote),
+            DistinctPdf("Cross-account order v1"));
         var crossAccountV1Id = crossAccountV1.GetProperty("versionId").GetGuid();
 
         await VerifyDirectSqlGuardsAsync(fixture, first.Quote, doc1, v1Id, sameAccountDocId, sameAccountV1Id, crossAccountV1Id);
@@ -180,42 +219,62 @@ public sealed partial class InvoiceCorrectionTests
         await AssertProblemAsync(loser, HttpStatusCode.Conflict, "BillingDocument.PredecessorStale");
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task AssertPayloadAndOperatorMismatchesAsync(SimulatorPurchaseFixture fixture, SessionRefreshCookieBrowser billing,
         SimulatorPurchaseFixture.Purchase first, SimulatorPurchaseFixture.Purchase second, Guid v1First, Guid v3Id, Guid v2Key,
         Dictionary<string, object> v2Command, byte[] pdf2)
+#pragma warning restore IB1004
     {
         var firstPath = InvoiceAttachmentTests.Path(first.Quote);
         var changedReason = new Dictionary<string, object>(v2Command) { ["reason"] = "Different correction reason" };
         using (var r = await SendSupersedeAsync(billing, firstPath, v1First, changedReason, pdf2, "v2.pdf"))
+        {
             await AssertProblemAsync(r, HttpStatusCode.Conflict, "BillingDocument.PayloadMismatch");
+        }
 
         using (var r = await SendSupersedeAsync(billing, firstPath, v3Id, v2Command, pdf2, "v2.pdf"))
+        {
             await AssertProblemAsync(r, HttpStatusCode.Conflict, "BillingDocument.PayloadMismatch");
+        }
 
         var changedRef = new Dictionary<string, object>(v2Command) { ["issuerReference"] = "REF-CHANGED" };
         using (var r = await SendSupersedeAsync(billing, firstPath, v1First, changedRef, pdf2, "v2.pdf"))
+        {
             await AssertProblemAsync(r, HttpStatusCode.Conflict, "BillingDocument.PayloadMismatch");
+        }
 
         const string otherEmail = "invoice-correction.other.finance@example.test";
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();
         var otherSeed = await InvoiceAttachmentTests.EnrollAsync(fixture, owner, otherEmail, "billing");
         using var other = await fixture.Trial.Catalogue.SignInOperatorAsync(otherSeed, otherEmail);
         using (var r = await SendSupersedeAsync(other, firstPath, v1First, v2Command, pdf2, "v2.pdf"))
+        {
             await AssertProblemAsync(r, HttpStatusCode.Conflict, "BillingDocument.PayloadMismatch");
+        }
+
         using (var r = await other.SendAsync(HttpMethod.Get, $"{firstPath}/operations/{v2Key:D}"))
+        {
             await AssertProblemAsync(r, HttpStatusCode.NotFound, "BillingDocument.OperationNotFound");
+        }
 
         // Wrong account, wrong order, unknown predecessor -> scoped 404.
         var wrongOrderPath = InvoiceAttachmentTests.Path(first.Quote with { OrderId = second.Quote.OrderId });
         using (var r = await ComplimentaryGrantFixture.PostAsync(billing, $"{wrongOrderPath}/{v1First:D}/supersede/preview",
             SupersedeMetadata(pdf2, "v2.pdf", SecondIssuer, SecondReference, InvoiceAttachmentTests.IssueDate, SecondReason)))
+        {
             await AssertProblemAsync(r, HttpStatusCode.NotFound, "BillingDocument.OrderNotFound");
+        }
+
         using (var r = await ComplimentaryGrantFixture.PostAsync(billing, $"{firstPath}/{Guid.NewGuid():D}/supersede/preview",
             SupersedeMetadata(pdf2, "v2.pdf", SecondIssuer, SecondReference, InvoiceAttachmentTests.IssueDate, SecondReason)))
+        {
             await AssertProblemAsync(r, HttpStatusCode.NotFound, "BillingDocument.PredecessorNotFound");
+        }
     }
 
-    private static async Task AssertInvalidInputsLeaveChainIntactAsync(SimulatorPurchaseFixture fixture, SessionRefreshCookieBrowser billing,
+    private static async Task AssertInvalidInputsLeaveChainIntactAsync(
+        SimulatorPurchaseFixture fixture,
+        SessionRefreshCookieBrowser billing,
         string path, Guid v1Id)
     {
         var valid = DistinctPdf("Valid for invalid tests");
@@ -229,14 +288,32 @@ public sealed partial class InvoiceCorrectionTests
             await AssertProblemAsync(r, HttpStatusCode.BadRequest, "BillingDocument.Invalid");
         }
         using (var r = await SendSupersedeAsync(billing, path, v1Id, SupersedeCommand(meta, digest, confirmed: false), valid, "v2.pdf"))
+        {
             await AssertProblemAsync(r, HttpStatusCode.BadRequest, "BillingDocument.Invalid");
-        using (var r = await SendSupersedeAsync(billing, path, v1Id, SupersedeCommand(meta, digest), "<html>no</html>"u8.ToArray(), "v2.pdf"))
+        }
+
+        using (var r = await SendSupersedeAsync(
+            billing,
+            path,
+            v1Id,
+            SupersedeCommand(meta, digest),
+            "<html>no</html>"u8.ToArray(),
+            "v2.pdf"))
+        {
             await AssertProblemAsync(r, HttpStatusCode.BadRequest, "BillingDocument.ContentInvalid");
+        }
+
         using (var r = await SendSupersedeAsync(billing, path, v1Id, SupersedeCommand(meta, digest), valid, "v2.pdf", proof: ""))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        }
+
         using (var r = await SendSupersedeAsync(billing, path, v1Id, SupersedeCommand(meta, digest), valid, "v2.pdf",
             origin: "https://evil.example.test"))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        }
+
         Assert.Equal(1L, await fixture.CountAsync("billing_document_versions"));
     }
 
@@ -275,8 +352,10 @@ public sealed partial class InvoiceCorrectionTests
         }
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task VerifyDirectSqlGuardsAsync(SimulatorPurchaseFixture fixture, CheckoutQuoteV1 quote, Guid doc1,
         Guid v1Id, Guid sameAccountOtherDocId, Guid sameAccountOtherV1Id, Guid crossAccountV1Id)
+#pragma warning restore IB1004
     {
         var actor = await ReadLatestActorAsync(fixture);
         // Missing/blank reason on v2 and reason on v1 (23514); gap, wrong doc, same-account foreign-order parent,
@@ -311,8 +390,10 @@ public sealed partial class InvoiceCorrectionTests
         return (r.GetGuid(0), r.GetGuid(1), r.GetDateTime(2));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task DirectInsertAsync(SimulatorPurchaseFixture fixture, CheckoutQuoteV1 quote,
         (Guid Admin, Guid Session, DateTime Mfa) actor, Guid documentId, int version, Guid? predecessor, string? reason)
+#pragma warning restore IB1004
     {
         await using var conn = new NpgsqlConnection(fixture.Hosts.Database.Login(
             fixture.Hosts.Fixture.Owner.Database!, "licensing_runtime").ConnectionString);
@@ -325,7 +406,10 @@ public sealed partial class InvoiceCorrectionTests
         {
             foreach (var v in new[] { quote.AccountId.ToString("D"), quote.OrderId.ToString("D"),
                 actor.Admin.ToString("D"), actor.Session.ToString("D") })
+            {
                 scope.Parameters.AddWithValue(v);
+            }
+
             await scope.ExecuteNonQueryAsync();
         }
         var pdf = DistinctPdf($"Direct SQL {version}");

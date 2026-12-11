@@ -16,7 +16,12 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
             ? new(restriction.Mode, effectiveAt, restriction.CustomerExplanation) : null;
 
     // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
-    private Task<SurvivingRestriction?> ReadCurrentAsync(Guid account, Guid shop, Guid? excluded, DateTimeOffset at, CancellationToken ct) =>
+    private Task<SurvivingRestriction?> ReadCurrentAsync(
+        Guid account,
+        Guid shop,
+        Guid? excluded,
+        DateTimeOffset at,
+        CancellationToken ct) =>
         db.Database.SqlQuery<SurvivingRestriction>($"""
             SELECT id, mode, effective_at, customer_explanation FROM public.active_operational_restrictions
             WHERE account_id = {account} AND (shop_id IS NULL OR shop_id = {shop}) AND id IS DISTINCT FROM {excluded}::uuid
@@ -152,7 +157,10 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
         }
 
         if (saved.ShopId is null)
+        {
             await AdvanceAccountAsync(saved, ct);
+        }
+
         foreach (var shop in shops)
         {
             var snapshot = await publisher.PublishSuspensionAsync(saved.AccountId, shop.ShopId, saved.RecordedAt, ct);
@@ -227,7 +235,8 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
         VALUES ({saved.AccountId}, 1, {saved.RecordedAt}, {saved.Mode})
         ON CONFLICT (account_id) DO UPDATE SET revision = entitlement_account_heads.revision + 1,
             restriction = EXCLUDED.restriction,
-            previous_release_revision = coalesce(entitlement_account_heads.released_revision, entitlement_account_heads.previous_release_revision),
+            previous_release_revision = coalesce(entitlement_account_heads.released_revision,
+                entitlement_account_heads.previous_release_revision),
             released_revision = NULL
         """, ct);
 }

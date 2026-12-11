@@ -62,7 +62,10 @@ public sealed class CheckoutPlanSwitchEvidenceTests
             change with { PriorPricePaise = 30001 }, change with { CreditPaise = 10000 }, change with { NewPricePaise = 49000 },
             change with { PriorStartsAt = April.AddDays(1) }, change with { PriorEndsAt = April.AddDays(29) },
         })
+        {
             Assert.NotEqual(hash, CheckoutOrdersV1.SnapshotHash(quote with { PlanSwitch = other }));
+        }
+
         Assert.False(CheckoutPlanSwitchV1.MatchesQuote(quote with { PlanSwitch = null }));
         Assert.False(CheckoutPlanSwitchV1.MatchesQuote(quote with { StartRule = "PriorPaidThrough" }));
         Assert.False(CheckoutPlanSwitchV1.MatchesQuote(quote with { AmountPaise = 0, PlanSwitch = change with { NewPricePaise = 20000 } }));

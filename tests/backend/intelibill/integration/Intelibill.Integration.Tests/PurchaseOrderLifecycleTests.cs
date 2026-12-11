@@ -33,7 +33,9 @@ public sealed class PurchaseOrderLifecycleTests(PostgreSqlTestFixture fixture) :
         var body = await closeResponse.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Closed", body.GetProperty("status").GetString());
         Assert.Equal("Supplier short shipped", body.GetProperty("closeReason").GetString());
+#pragma warning disable xUnit2024 // Keep the original assertion and its failure diagnostics.
         Assert.True(body.GetProperty("closedAt").ValueKind == JsonValueKind.String);
+#pragma warning restore xUnit2024
 
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -143,7 +145,9 @@ public sealed class PurchaseOrderLifecycleTests(PostgreSqlTestFixture fixture) :
         using var receiveRequest = CreateReceiveRequest(managerToken, poId, lineId, $"B-{Guid.NewGuid():N}", quantity: 1);
         var receiveResponse = await client.SendAsync(receiveRequest);
         receiveResponse.EnsureSuccessStatusCode();
-        Assert.Equal("PartiallyReceived", (await receiveResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
+        Assert.Equal(
+            "PartiallyReceived",
+            (await receiveResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
 
         using var closeRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/purchase-orders/{poId}/close");
         closeRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", managerToken);
@@ -220,7 +224,12 @@ public sealed class PurchaseOrderLifecycleTests(PostgreSqlTestFixture fixture) :
         cancelRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
         cancelRequest.Content = JsonContent.Create(new { reason = "Staff cancel" });
 
-        using var receiveRequest = CreateReceiveRequest(staffToken, placed.PurchaseOrderId, placed.LineId, $"B-{Guid.NewGuid():N}", quantity: 1);
+        using var receiveRequest = CreateReceiveRequest(
+            staffToken,
+            placed.PurchaseOrderId,
+            placed.LineId,
+            $"B-{Guid.NewGuid():N}",
+            quantity: 1);
 
         using var closeRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/purchase-orders/{placed.PurchaseOrderId}/close");
         closeRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);

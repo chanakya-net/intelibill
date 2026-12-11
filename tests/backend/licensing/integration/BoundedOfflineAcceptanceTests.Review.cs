@@ -32,7 +32,10 @@ public sealed partial class BoundedOfflineAcceptanceTests
         ("Delete", UnknownAction),
     ];
 
-    private static void SetMerchantAndBusinessClocks(EntitlementDeliveryFixture fixture, BillingDelegationClock businessClock, DateTimeOffset at)
+    private static void SetMerchantAndBusinessClocks(
+        EntitlementDeliveryFixture fixture,
+        BillingDelegationClock businessClock,
+        DateTimeOffset at)
     {
         fixture.Hosts.Fixture.Clock.Now = at;
         businessClock.Now = at;
@@ -46,7 +49,11 @@ public sealed partial class BoundedOfflineAcceptanceTests
     /// backward and the cutoff is later than the notBefore of the permit the browser already holds.
     /// </summary>
     private static async Task<DateTimeOffset> ApplyAcknowledgedTradingSuspensionAsync(
-        EntitlementDeliveryFixture fixture, BillingDelegationClock businessClock, SessionRefreshCookieBrowser securityAdmin, Guid account, Guid shopId)
+        EntitlementDeliveryFixture fixture,
+        BillingDelegationClock businessClock,
+        SessionRefreshCookieBrowser securityAdmin,
+        Guid account,
+        Guid shopId)
     {
         var path = $"/api/admin/accounts/{account:D}/restrictions";
         var merchantNow = fixture.Hosts.Fixture.Clock.Now;
@@ -79,7 +86,12 @@ public sealed partial class BoundedOfflineAcceptanceTests
     /// replays, then requires the same row: a rewrite or delete-and-reinsert would change id or received_at.
     /// </summary>
     private static async Task<(SubmissionEvidence Submission, DateTimeOffset ReplayAt)> AssertReceiptSurvivesReplayRaceAsync(
-        EntitlementDeliveryFixture fixture, BillingDelegationClock businessClock, ReviewActors actors, HeldCase held, JsonElement wireSale, CancellationToken ct)
+        EntitlementDeliveryFixture fixture,
+        BillingDelegationClock businessClock,
+        ReviewActors actors,
+        HeldCase held,
+        JsonElement wireSale,
+        CancellationToken ct)
     {
         var before = await AssertHeldReviewDatabaseStateAsync(fixture, held);
         var caseBefore = await ReadCaseAsync(actors.Owner, held.CaseId, ct);
@@ -121,30 +133,43 @@ public sealed partial class BoundedOfflineAcceptanceTests
         Assert.NotNull(submission);
         Assert.Null(submission!.SaleId);
         Assert.Equal((held.Sale.InvoiceNumber, held.Sale.SoldAt, held.SyncAt, held.Permit.PermitId, held.Permit.GrantId),
-            (submission.InvoiceNumber, submission.ClaimedSoldAt, submission.ReceivedAt, submission.LicencePermitId, submission.LicenceGrantId));
+            (
+                submission.InvoiceNumber,
+                submission.ClaimedSoldAt,
+                submission.ReceivedAt,
+                submission.LicencePermitId,
+                submission.LicenceGrantId));
         return submission;
     }
 
     private static async Task<string> AssertMissedSuspensionProviderViewAsync(
-        EntitlementDeliveryFixture fixture, Guid account, Guid shopId, string invoiceNumber, DateTimeOffset permitValidUntil, DateTimeOffset replayAt)
+        EntitlementDeliveryFixture fixture,
+        Guid account,
+        HeldCase held,
+        DateTimeOffset replayAt)
     {
         await DrainBothAsync(fixture);
         using var support = await ReviewedShopReopeningTests.SignInAsync(fixture, "support");
         fixture.Hosts.StatusClock.Now = replayAt.AddMinutes(1);
-        var provider = await ReadProviderDevicePermitsAsync(support, account, shopId);
+        var provider = await ReadProviderDevicePermitsAsync(support, account, held.ShopId);
         var deviceRow = Assert.Single(provider.GetProperty("devices").EnumerateArray());
         // The provider sees contact times only: the later replay is the device's last contact, not a new receipt.
-        Assert.Equal((permitValidUntil, replayAt, true, "Unknown"), (
+        Assert.Equal((held.Permit.ValidUntil, replayAt, true, "Unknown"), (
             deviceRow.GetProperty("knownPermitEnd").GetDateTimeOffset(),
             deviceRow.GetProperty("lastSynchronizedAt").GetDateTimeOffset(),
             deviceRow.GetProperty("outstanding").GetBoolean(),
             provider.GetProperty("disconnectedQueues").GetString()));
-        Assert.DoesNotContain(invoiceNumber, provider.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain(held.Sale.InvoiceNumber, provider.GetRawText(), StringComparison.Ordinal);
         return deviceRow.GetProperty("deviceRef").GetString()!;
     }
 
     private static async Task VerifyReviewAccessAndActionsAsync(
-        EntitlementDeliveryFixture fixture, ReviewActors actors, HeldCase held, JsonElement wireSale, DateTimeOffset effectiveAt, CancellationToken ct)
+        EntitlementDeliveryFixture fixture,
+        ReviewActors actors,
+        HeldCase held,
+        JsonElement wireSale,
+        DateTimeOffset effectiveAt,
+        CancellationToken ct)
     {
         var original = await AssertManagersSeeEscalateOnlyCaseAsync(actors, held.CaseId, effectiveAt, ct);
         await AssertReviewActionsRefusedByCodeAsync(actors.Owner, held.CaseId, original.Version, ct);
@@ -170,7 +195,9 @@ public sealed partial class BoundedOfflineAcceptanceTests
             Assert.Contains("OfflineLicenceHistory.RestrictionConflict",
                 detail.GetProperty("reasonCodes").EnumerateArray().Select(x => x.GetString()));
             var history = detail.GetProperty("licenceHistory");
-            Assert.Equal((false, false), (history.GetProperty("retryEligible").GetBoolean(), history.GetProperty("linkEligible").GetBoolean()));
+            Assert.Equal(
+                (false, false),
+                (history.GetProperty("retryEligible").GetBoolean(), history.GetProperty("linkEligible").GetBoolean()));
             Assert.Equal(effectiveAt, history.GetProperty("observations")[0].GetProperty("sourceCompletionCutoff").GetDateTimeOffset());
             Assert.DoesNotContain("signedPermit", detail.GetRawText(), StringComparison.OrdinalIgnoreCase);
             views.Add(CaseView.From(detail));
@@ -186,8 +213,11 @@ public sealed partial class BoundedOfflineAcceptanceTests
         {
             using var refused = await owner.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
             {
-                operationId = Guid.NewGuid().ToString("N"), expectedVersion = version, action,
-                reason = "Disallowed review action", linkedOperationId = Guid.NewGuid(),
+                operationId = Guid.NewGuid().ToString("N"),
+                expectedVersion = version,
+                action,
+                reason = "Disallowed review action",
+                linkedOperationId = Guid.NewGuid(),
             }, ct);
             var body = await refused.Content.ReadAsStringAsync(ct);
             Assert.True(refused.StatusCode == HttpStatusCode.BadRequest, $"{action}: {(int)refused.StatusCode} {body}");
@@ -207,12 +237,21 @@ public sealed partial class BoundedOfflineAcceptanceTests
         ReviewActors actors, Guid caseId, uint version, CancellationToken ct)
     {
         using (var crossGet = await actors.OtherTenant.GetAsync($"/api/offline-reconciliation/{caseId:D}", ct))
+        {
             Assert.Equal(HttpStatusCode.NotFound, crossGet.StatusCode);
+        }
+
         using (var crossPost = await actors.OtherTenant.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
         {
-            operationId = Guid.NewGuid().ToString("N"), expectedVersion = version, action = "Escalate", reason = "Cross tenant",
+            operationId = Guid.NewGuid().ToString("N"),
+            expectedVersion = version,
+            action = "Escalate",
+            reason = "Cross tenant",
         }, ct))
+        {
             Assert.Equal(HttpStatusCode.NotFound, crossPost.StatusCode);
+        }
+
         using var staffForeign = await actors.Staff.GetAsync($"/api/offline-reconciliation/{caseId:D}", ct);
         Assert.Equal(HttpStatusCode.NotFound, staffForeign.StatusCode);
     }
@@ -232,14 +271,25 @@ public sealed partial class BoundedOfflineAcceptanceTests
         var resolve = $"/api/offline-reconciliation/{staffCase.Id:D}/resolve";
         using (var staffRetry = await actors.Staff.PostAsJsonAsync(resolve, new
         {
-            operationId = Guid.NewGuid().ToString("N"), expectedVersion = staffCase.Version, action = "RetryHistoricalLease", reason = "Staff retry",
+            operationId = Guid.NewGuid().ToString("N"),
+            expectedVersion = staffCase.Version,
+            action = "RetryHistoricalLease",
+            reason = "Staff retry",
         }, ct))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, staffRetry.StatusCode);
+        }
+
         using var staffEscalate = await actors.Staff.PostAsJsonAsync(resolve, new
         {
-            operationId = Guid.NewGuid().ToString("N"), expectedVersion = staffCase.Version, action = "Escalate", reason = "Staff escalates own held case",
+            operationId = Guid.NewGuid().ToString("N"),
+            expectedVersion = staffCase.Version,
+            action = "Escalate",
+            reason = "Staff escalates own held case",
         }, ct);
-        Assert.Equal("Escalated", (await EnforcementAcceptanceTests.ReadAsync(staffEscalate, HttpStatusCode.OK)).GetProperty("status").GetString());
+        Assert.Equal(
+            "Escalated",
+            (await EnforcementAcceptanceTests.ReadAsync(staffEscalate, HttpStatusCode.OK)).GetProperty("status").GetString());
     }
 
     private static async Task<CaseView> ReadCaseAsync(HttpClient viewer, Guid caseId, CancellationToken ct)
@@ -291,14 +341,20 @@ public sealed partial class BoundedOfflineAcceptanceTests
             var (otherShop, _, _) = await PreparePaidShopAsync(fixture, at);
             var manager = await SignInAsync(fixture.Hosts, ShopRole.Manager, existingShop: shop.ShopId);
             var staff = await SignInAsync(fixture.Hosts, ShopRole.Staff, existingShop: shop.ShopId);
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             return new(
                 shop.Client, await CreateSecondSessionClientAsync(fixture, shop.Email), otherShop.Client,
                 manager.Client, staff.Client, staff.UserId, await RestrictionPropagationTests.SignInSecurityAsync(fixture));
+#pragma warning restore CA2000
         }
 
         public void Dispose()
         {
-            foreach (var client in new[] { Owner, Owner2, OtherTenant, Manager, Staff }) client.Dispose();
+            foreach (var client in new[] { Owner, Owner2, OtherTenant, Manager, Staff })
+            {
+                client.Dispose();
+            }
+
             SecurityAdmin.Dispose();
         }
     }

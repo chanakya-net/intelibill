@@ -27,7 +27,10 @@ public sealed class AdminCapabilitiesController(IMessageBus bus, AdminSignInHttp
     public async Task<IResult> ListAsync([FromQuery] Guid? cursor)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new ListAdminCapabilitiesQuery(caller, cursor);
         var result = await bus.InvokeAsync<ErrorOr<AdminCapabilitiesPage>>(query, HttpContext.RequestAborted);
         return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
@@ -48,9 +51,14 @@ public sealed class AdminCapabilitiesController(IMessageBus bus, AdminSignInHttp
         }
 
         if (Request.ContentLength > MaxRequestBytes)
+        {
             return LicensingProblems.Problem(HttpContext, 413, Errors.Admin.RequestTooLarge);
+        }
+
         if (HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
+        {
             size.MaxRequestBodySize = MaxRequestBytes;
+        }
 
         var request = await ReadAsync(HttpContext);
         var command = new UpdateAdminCapabilitiesCommand(caller, adminId, request);
@@ -61,7 +69,11 @@ public sealed class AdminCapabilitiesController(IMessageBus bus, AdminSignInHttp
 
     private static async Task<AdminCapabilityUpdate?> ReadAsync(HttpContext context)
     {
-        if (!context.Request.HasJsonContentType()) return null;
+        if (!context.Request.HasJsonContentType())
+        {
+            return null;
+        }
+
         try
         {
             return await context.Request.ReadFromJsonAsync<AdminCapabilityUpdate>(context.RequestAborted);

@@ -18,8 +18,11 @@ public sealed class TillSessionTests
     {
         var session = Open();
         var movements = new List<TillMovement>();
-        foreach (var amount in new[] {500m, 200m, -100m, -50m, -300m})
+        foreach (var amount in new[] { 500m, 200m, -100m, -50m, -300m })
+        {
             movements.Add(Append(session, amount));
+        }
+
         movements.Add(Append(session, 700m, ReceiptTenderMethod.Upi));
         var totals = TillTotals.From(movements, []);
         var closed = session.Close(totals, 1240m, Actor, Now.AddHours(8), Today, "short ten", true, false);
@@ -40,7 +43,7 @@ public sealed class TillSessionTests
         var session = Open();
         var tender = new TenderLine(ReceiptTenderMethod.Cash, 300m, 500m, 200m, null, null);
         var source = Source(session, 20m, 50m, 100m);
-        var movement = TillMovement.Record(session, source, 1, tender, 1m, Actor, Now, null).Value;
+        var movement = TillMovement.Record(session, source, 1, (tender, 1m), (Actor, Now), null).Value;
         var totals = TillTotals.From([movement], [source]);
         Assert.Equal(300m, totals.RecordedTenderTotals[ReceiptTenderMethod.Cash]);
         Assert.Equal(20m, totals.StoreCreditIssued);
@@ -79,17 +82,22 @@ public sealed class TillSessionTests
     {
         var session = Open();
         var manager = Guid.NewGuid();
-        var source = TillSourceRecord.Record(session, TillMovementSource.ManualCash, Guid.NewGuid(), "cash-in", "key", manager,
-            Now, Now, "float top-up", null, new());
+        var source = TillSourceRecord.Record(session, (TillMovementSource.ManualCash, Guid.NewGuid(), "cash-in"), ("key", manager),
+            (Now, Now), ("float top-up", null), new());
         Assert.True(source.IsError);
         Assert.True(session.Close(TillTotals.From([], []), 1000m, manager, Now, Today, null, false, false).IsError);
     }
 
     private static TillSourceRecord Source(TillSession session, decimal issued = 0, decimal redeemed = 0, decimal due = 0) =>
-        TillSourceRecord.Record(session, TillMovementSource.OnlineSale, Guid.NewGuid(), "sale", "operation", Actor,
-            Now, Now, null, null, new TillNonCashSettlement(issued, redeemed, due)).Value;
+        TillSourceRecord.Record(session, (TillMovementSource.OnlineSale, Guid.NewGuid(), "sale"), ("operation", Actor),
+            (Now, Now), (null, null), new TillNonCashSettlement(issued, redeemed, due)).Value;
 
     private static TillMovement Append(TillSession session, decimal amount, ReceiptTenderMethod method = ReceiptTenderMethod.Cash) =>
-        TillMovement.Record(session, Source(session), 1, new TenderLine(method, Math.Abs(amount), null, null, null, null),
-            Math.Sign(amount), Actor, Now, null).Value;
+        TillMovement.Record(
+            session,
+            Source(session),
+            1,
+            (new TenderLine(method, Math.Abs(amount), null, null, null, null), Math.Sign(amount)),
+            (Actor, Now),
+            null).Value;
 }

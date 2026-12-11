@@ -14,15 +14,25 @@ internal sealed class SmtpEmailService(
     public async Task SendIdentityAsync(string toEmail, string subject, string body, CancellationToken cancellationToken = default)
     {
         var settings = options.Value;
-        if (!settings.Enabled) throw new InvalidOperationException("Email delivery is disabled.");
+        if (!settings.Enabled)
+        {
+            throw new InvalidOperationException("Email delivery is disabled.");
+        }
+
+#pragma warning disable CA2000 // The SMTP transport retains the message body after sending.
         var message = new MimeMessage();
+#pragma warning restore CA2000
         message.From.Add(new MailboxAddress(settings.FromName, settings.FromEmail));
         message.To.Add(MailboxAddress.Parse(toEmail));
         message.Subject = subject;
         message.Body = new TextPart(TextFormat.Plain) { Text = body };
         await using var client = smtpClientFactory.Create();
         await client.ConnectAsync(settings.Host, settings.Port, SocketOptionsFor(settings), cancellationToken);
-        if (!settings.LocalCapture) await client.AuthenticateAsync(settings.Username, settings.Password, cancellationToken);
+        if (!settings.LocalCapture)
+        {
+            await client.AuthenticateAsync(settings.Username, settings.Password, cancellationToken);
+        }
+
         await client.SendAsync(message, cancellationToken);
         await client.DisconnectAsync(true, cancellationToken);
     }

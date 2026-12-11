@@ -171,8 +171,7 @@ public interface ILicenseNoticeReader
         Guid accountId,
         Guid shopId,
         Guid actorId,
-        Guid sourceId,
-        string sourceRevision,
+        (Guid SourceId, string SourceRevision) source,
         DateTimeOffset now,
         CancellationToken ct);
 
@@ -181,8 +180,7 @@ public interface ILicenseNoticeReader
         Guid actorId,
         IReadOnlyList<CurrentCommercialSource> activeSources,
         DateTimeOffset now,
-        Guid? after,
-        int take,
+        (Guid? After, int Take) page,
         CancellationToken ct);
 
     Task<ErrorOr<NotificationReadPage>> ReadProviderAccountJobsAsync(

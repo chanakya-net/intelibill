@@ -20,6 +20,7 @@ public sealed class PaymentAllocation : BaseEntity
 
     private PaymentAllocation() { }
 
+#pragma warning disable CA1062 // An explicit null guard on receipt would change exception behavior.
     public static ErrorOr<PaymentAllocation> Create(
         PaymentReceipt receipt,
         Guid targetId,
@@ -29,13 +30,19 @@ public sealed class PaymentAllocation : BaseEntity
     {
         var target = targetType ?? receipt.AllocationTargetType;
         if (!receipt.CanSettle(target))
+        {
             return Errors.Payment.AllocationTargetTypeInvalid;
+        }
 
         if (amount <= 0m || decimal.Round(amount, 2) != amount)
+        {
             return Errors.Payment.AllocationAmountInvalid;
+        }
 
         if (targetId == Guid.Empty)
+        {
             return Errors.Payment.AllocationTargetRequired;
+        }
 
         var allocation = new PaymentAllocation
         {
@@ -55,4 +62,5 @@ public sealed class PaymentAllocation : BaseEntity
             allocation.Amount));
         return allocation;
     }
+#pragma warning restore CA1062
 }

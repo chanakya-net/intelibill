@@ -11,7 +11,9 @@ internal static class TallyInventoryVoucherXmlWriter
     internal static XElement ToXml(AccountingVoucher voucher, string godown)
     {
         if (voucher.Inventory.Count == 0)
+        {
             return TallyVoucherXmlWriter.ToXml(voucher);
+        }
 
         var journal = voucher.Lines.Count == 0;
         var narrative = journal ? voucher : WithoutAllocatedAmounts(voucher);
@@ -28,7 +30,9 @@ internal static class TallyInventoryVoucherXmlWriter
         }
 
         foreach (var line in voucher.Inventory)
+        {
             xml.Add(InventoryEntry(line, godown, journal));
+        }
 
         return xml;
     }
@@ -40,7 +44,9 @@ internal static class TallyInventoryVoucherXmlWriter
         xml.SetElementValue("PERSISTEDVIEW", InvoiceView);
         xml.SetElementValue("ISINVOICE", "Yes");
         foreach (var ledger in xml.Elements("ALLLEDGERENTRIES.LIST"))
+        {
             ledger.Name = "LEDGERENTRIES.LIST";
+        }
     }
 
     private static AccountingVoucher WithoutAllocatedAmounts(AccountingVoucher voucher)
@@ -56,9 +62,14 @@ internal static class TallyInventoryVoucherXmlWriter
             var key = (line.Ledger, line.IsDebit);
             var allocated = Math.Min(line.Amount, allocations.GetValueOrDefault(key));
             if (allocated > 0m)
+            {
                 allocations[key] -= allocated;
+            }
+
             if (line.Amount > allocated)
+            {
                 lines.Add(line with { Amount = line.Amount - allocated });
+            }
         }
 
         return voucher with { Lines = lines };

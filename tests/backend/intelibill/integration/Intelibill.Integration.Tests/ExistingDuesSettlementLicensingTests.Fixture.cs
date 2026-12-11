@@ -20,7 +20,9 @@ namespace Intelibill.Integration.Tests;
 [Collection("Integration Tests")]
 public sealed partial class ExistingDuesSettlementLicensingTests(PostgreSqlTestFixture fixture, ITestOutputHelper output)
 {
+#pragma warning disable IDE0052 // Retain the test output helper supplied by the fixture constructor.
     private readonly ITestOutputHelper _output = output;
+#pragma warning restore IDE0052
     private readonly TestClock _clock = new(EntitlementSnapshotsV1.Instant(TimeProvider.System));
     private Func<string>? _migratorConnection;
     private string Migrator => (_migratorConnection ?? throw new InvalidOperationException("Host not created."))();
@@ -41,7 +43,11 @@ public sealed partial class ExistingDuesSettlementLicensingTests(PostgreSqlTestF
         await RegisterAsync(client);
         using var created = await client.PostAsJsonAsync("/api/shops", new
         {
-            name = "ExistingDuesSettlement merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name = "ExistingDuesSettlement merchant",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         }, Ct);
         var token = (await ReadSuccessAsync(created)).GetProperty("accessToken").GetString()!;
@@ -51,8 +57,13 @@ public sealed partial class ExistingDuesSettlementLicensingTests(PostgreSqlTestF
 
     private static async Task RegisterAsync(HttpClient client, string? email = null)
     {
-        using var enroll = await client.EnrollAsync(new { email = email ?? $"existing-dues-settlement-{Guid.NewGuid():N}@fixture.test",
-            password = "Pass123!Aa", firstName = "Test", lastName = "Owner" });
+        using var enroll = await client.EnrollAsync(new
+        {
+            email = email ?? $"existing-dues-settlement-{Guid.NewGuid():N}@fixture.test",
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "Owner"
+        });
         client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString());
     }
 
@@ -79,6 +90,7 @@ public sealed partial class ExistingDuesSettlementLicensingTests(PostgreSqlTestF
         var binding = new Binding(shop, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -87,6 +99,8 @@ public sealed partial class ExistingDuesSettlementLicensingTests(PostgreSqlTestF
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {binding.Term}, {"ExistingDuesSettlement merchant"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
+        }
+
         return binding;
     }
 
@@ -99,9 +113,11 @@ public sealed partial class ExistingDuesSettlementLicensingTests(PostgreSqlTestF
             """, Ct));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task ApplyAsync(Binding binding, DateTimeOffset end, long revision = 1,
         string restriction = "Unrestricted", string state = "Active", DateTimeOffset? verified = null,
         ApplicationDbContext? connection = null)
+#pragma warning restore IB1004
     {
         await using var owned = connection is null ? Open(RestrictedRuntimeRole.ConnectionStringFor(Migrator)) : null;
         var db = connection ?? owned!;

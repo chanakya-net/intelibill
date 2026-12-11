@@ -30,6 +30,7 @@ public sealed class ReopenPostingPeriodCommandHandler(
 {
     private static readonly ReopenPostingPeriodCommandValidator Validator = new();
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<PostingPeriodDto>> HandleAsync(
         ReopenPostingPeriodCommand command,
@@ -50,17 +51,19 @@ public sealed class ReopenPostingPeriodCommandHandler(
             authority);
 
         return await runner.RunAsync(
-            FinancialOperationType.PostingPeriodReopen,
-            command.ShopId,
-            command.ActorUserId,
-            command.PeriodStart,
-            command.Reason,
-            command.OperationKey,
+            new(
+                FinancialOperationType.PostingPeriodReopen,
+                command.ShopId,
+                command.ActorUserId,
+                command.PeriodStart,
+                command.Reason,
+                command.OperationKey),
             command.Session,
             (period, now, _, ct) => ReopenUnderLockAsync(command, period, now, ct),
             cancellationToken,
             command.AcknowledgeFiledReturn);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<PostingPeriodEvent>> ReopenUnderLockAsync(
         ReopenPostingPeriodCommand command,

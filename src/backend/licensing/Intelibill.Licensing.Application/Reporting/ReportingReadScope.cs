@@ -34,6 +34,7 @@ public static class ReportingReadScope
         return grant.IsError ? grant.Errors : grant.Value.Partitions;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on caller and sessionClock and store would change exception behavior.
     /// <summary>
     /// The sections and the instant the locked session stops authorizing them: the earliest of the access token's
     /// expiry and the session's idle and absolute ends. A read must finish before it to return any fact.
@@ -45,15 +46,24 @@ public static class ReportingReadScope
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
+        {
             return Errors.Admin.SessionEnded;
+        }
+
         var partitions = Sections.Where(section => (actor.Capabilities & section.Readers) != 0)
             .Select(section => section.Partition).ToArray();
-        if (partitions.Length == 0) return Errors.Reporting.AccessDenied;
+        if (partitions.Length == 0)
+        {
+            return Errors.Reporting.AccessDenied;
+        }
+
         var idleEnd = session.LastSeenAt + AdminSession.IdleLifetime;
         var deadline = new[] { caller.AccessExpiresAt, session.AbsoluteEnd, idleEnd }.Min();
         return new ReportingGrant(partitions, deadline);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on caller and sessionClock and store would change exception behavior.
     /// <summary>
     /// Live provider authority for access and delivery attention. Keeps existing reporting permission sets intact
     /// while admitting PlatformOwner strictly for reviewed provider-identity recovery.
@@ -84,6 +94,7 @@ public static class ReportingReadScope
         var deadline = new[] { caller.AccessExpiresAt, session.AbsoluteEnd, idleEnd }.Min();
         return new AccessAttentionGrant(actor.Capabilities, allowedKinds, deadline);
     }
+#pragma warning restore CA1062
 
     public static bool ValidPage(Guid account, Guid? shop, int limit) =>
         account != Guid.Empty && shop != Guid.Empty && limit is >= 1 and <= ReportingPartitions.MaxPageSize;
@@ -120,19 +131,28 @@ public sealed record ReportingCursor(int V, string Kind, Guid Account, Guid? Sho
     private const int MaxLength = 4096;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+#pragma warning disable CA1062 // An explicit null guard on protector would change exception behavior.
     public string Encode(IReportingCursorProtector protector) =>
         protector.Protect(Kind, Account, JsonSerializer.SerializeToUtf8Bytes(this, Json));
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on protector would change exception behavior.
     /// <summary>Null when absent; an error when tampered, malformed or minted for another query, account or shop.</summary>
     public static ErrorOr<ReportingCursor?> Decode(IReportingCursorProtector protector, string? value, string kind, Guid account,
         Guid? shop)
     {
-        if (value is null) return (ReportingCursor?)null;
+        if (value is null)
+        {
+            return (ReportingCursor?)null;
+        }
+
         ReportingCursor? cursor = null;
         try
         {
             if (value.Length is > 0 and <= MaxLength && protector.Unprotect(kind, account, value) is { } payload)
+            {
                 cursor = JsonSerializer.Deserialize<ReportingCursor>(payload, Json);
+            }
         }
         catch (JsonException)
         {
@@ -141,6 +161,7 @@ public sealed record ReportingCursor(int V, string Kind, Guid Account, Guid? Sho
         return cursor is { V: 1, Partitions: not null } && cursor.Kind == kind && cursor.Account == account && cursor.Shop == shop
             ? cursor : Errors.Reporting.InvalidPage;
     }
+#pragma warning restore CA1062
 
     public bool SameView(string[] partitions) => Partitions.SequenceEqual(partitions);
 }

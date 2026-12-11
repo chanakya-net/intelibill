@@ -23,6 +23,7 @@ public sealed class StockTransaction : BaseEntity
 
     private StockTransaction() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<StockTransaction> Create(
         Guid shopId,
         Guid itemId,
@@ -34,6 +35,7 @@ public sealed class StockTransaction : BaseEntity
         DateTimeOffset performedAt,
         Guid performedBy,
         Guid createdBy)
+#pragma warning restore IB1004
     {
         var quantityValidation = ValidateQuantity(transactionType, quantity);
         if (quantityValidation.IsError)
@@ -70,7 +72,9 @@ public sealed class StockTransaction : BaseEntity
     private static string? NormalizeOptional(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
 
         return value.Trim();
     }
@@ -82,8 +86,10 @@ public sealed class StockTransaction : BaseEntity
             return Error.Validation("StockTransaction.QuantityZero", "Quantity cannot be zero.");
         }
 
-        var requiresPositive = transactionType is StockTransactionType.In or StockTransactionType.Ret or StockTransactionType.SaleCancellation;
-        var requiresNegative = transactionType is StockTransactionType.Out or StockTransactionType.Rej or StockTransactionType.Dmg or StockTransactionType.Stol or StockTransactionType.SupplierReturn;
+        var requiresPositive = transactionType is StockTransactionType.In or StockTransactionType.Ret or StockTransactionType
+            .SaleCancellation;
+        var requiresNegative = transactionType is StockTransactionType.Out or StockTransactionType.Rej or StockTransactionType
+            .Dmg or StockTransactionType.Stol or StockTransactionType.SupplierReturn;
 
         if (requiresPositive && quantity < 0)
         {
@@ -92,7 +98,9 @@ public sealed class StockTransaction : BaseEntity
 
         if (requiresNegative && quantity > 0)
         {
-            return Error.Validation("StockTransaction.QuantitySignInvalid", "Quantity must be negative for OUT, REJ, DMG, and STOL transactions.");
+            return Error.Validation(
+                "StockTransaction.QuantitySignInvalid",
+                "Quantity must be negative for OUT, REJ, DMG, and STOL transactions.");
         }
 
         return Result.Success;

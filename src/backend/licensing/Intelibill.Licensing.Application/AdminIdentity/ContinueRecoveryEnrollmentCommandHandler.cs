@@ -26,7 +26,9 @@ public sealed class ContinueRecoveryEnrollmentCommandHandler(IAdminRecoveryStore
             var now = clock.Time.GetUtcNow();
             if (!verified || admin is not { DeactivatedAt: null, MfaEnrolledAt: null, RecoveryContinuationDigest: { } saved }
                 || digest is null || !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(digest), Convert.FromHexString(saved)))
+            {
                 return AdminRecoveryProofs.Refuse(store, audit, admin?.Id, now);
+            }
 
             await store.RevokeEnrollmentAsync(admin.Id, now, token);
             store.Add(audit.Create(BootstrapAuditAction.EnrollmentResumed, now, AuditActor.Enrollment,

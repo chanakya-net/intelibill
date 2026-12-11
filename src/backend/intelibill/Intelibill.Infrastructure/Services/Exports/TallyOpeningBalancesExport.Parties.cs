@@ -16,7 +16,9 @@ internal sealed partial class TallyOpeningBalancesExport
             .OrderBy(row => row.Id)
             .Select(row => new { row.CustomerId, row.SaleId, row.EntryType, row.Amount }), ct);
         if (ledger.IsError)
+        {
             return ledger.Errors;
+        }
 
         var partyIds = ledger.Value.Select(row => row.CustomerId).Distinct().ToArray();
         var customers = await scope.Budget.ReadAsync(db.Customers.AsNoTracking()
@@ -24,9 +26,14 @@ internal sealed partial class TallyOpeningBalancesExport
             .OrderBy(row => row.Id)
             .Select(row => new { row.Id, row.Name, row.Gstin, row.StateCode, row.RegistrationType }), ct);
         if (customers.IsError)
+        {
             return customers.Errors;
+        }
+
         if (customers.Value.Count != partyIds.Length)
+        {
             return MissingParty();
+        }
 
         var saleIds = ledger.Value.Where(row => row.SaleId.HasValue).Select(row => row.SaleId!.Value).Distinct().ToArray();
         var sales = await scope.Budget.ReadAsync(db.Sales.AsNoTracking()
@@ -34,13 +41,15 @@ internal sealed partial class TallyOpeningBalancesExport
             .OrderBy(row => row.Id)
             .Select(row => new OpeningDocument(row.Id, row.InvoiceNumber, row.BusinessDate)), ct);
         if (sales.IsError)
+        {
             return sales.Errors;
+        }
 
         var partyMap = customers.Value.ToDictionary(row => row.Id, row =>
             new OpeningParty(row.Name, row.Gstin, row.StateCode, row.RegistrationType?.ToString()));
         var movements = ledger.Value.Select(row => new OpeningMovement(
             row.CustomerId, row.SaleId, row.EntryType.ToBalanceDelta(row.Amount)));
-        return Parties("Customer", partyMap, sales.Value, movements, allocations, PaymentAllocationTargetType.CustomerInvoice, 1m);
+        return Parties("Customer", partyMap, sales.Value, movements, allocations, (PaymentAllocationTargetType.CustomerInvoice, 1m));
     }
 
     private async Task<ErrorOr<List<TallyOpeningParty>>> ReadSuppliersAsync(
@@ -51,9 +60,14 @@ internal sealed partial class TallyOpeningBalancesExport
             .OrderBy(row => row.Id)
             .Select(row => new { row.SupplierId, row.SupplierBillId, row.EntryType, row.Amount, row.UpdatedAt }), ct);
         if (ledger.IsError)
+        {
             return ledger.Errors;
+        }
+
         if (ledger.Value.Any(row => row.UpdatedAt >= scope.Cutoff))
+        {
             return Errors.Export.VoucherInvalid("Opening balances", "a supplier ledger entry was reassigned after the selected date");
+        }
 
         var partyIds = ledger.Value.Select(row => row.SupplierId).Distinct().ToArray();
         var suppliers = await scope.Budget.ReadAsync(db.Suppliers.AsNoTracking()
@@ -61,14 +75,21 @@ internal sealed partial class TallyOpeningBalancesExport
             .OrderBy(row => row.Id)
             .Select(row => new { row.Id, row.Name, row.Gstin, row.StateCode, row.RegistrationType }), ct);
         if (suppliers.IsError)
+        {
             return suppliers.Errors;
+        }
+
         if (suppliers.Value.Count != partyIds.Length)
+        {
             return MissingParty();
+        }
 
         var billIds = ledger.Value.Where(row => row.SupplierBillId.HasValue).Select(row => row.SupplierBillId!.Value).Distinct().ToArray();
         var documents = await ReadSupplierReferencesAsync(scope, billIds, ct);
         if (documents.IsError)
+        {
             return documents.Errors;
+        }
 
         var partyMap = suppliers.Value.ToDictionary(row => row.Id, row =>
             new OpeningParty(row.Name, row.Gstin, row.StateCode, row.RegistrationType.ToString()));
@@ -81,7 +102,7 @@ internal sealed partial class TallyOpeningBalancesExport
             DocumentId = documents.Value.References.GetValueOrDefault(row.DocumentId, row.DocumentId)
         }).ToList();
         return Parties("Supplier", partyMap, documents.Value.Documents, journal,
-            vendorAllocations, PaymentAllocationTargetType.SupplierBill, -1m);
+            vendorAllocations, (PaymentAllocationTargetType.SupplierBill, -1m));
     }
 
     private async Task<ErrorOr<SupplierDocuments>> ReadSupplierReferencesAsync(
@@ -92,9 +113,14 @@ internal sealed partial class TallyOpeningBalancesExport
             .OrderBy(row => row.Id)
             .Select(row => new { row.Id, row.OriginalBillId, row.SupplierDocumentNumber, row.SupplierDocumentDate, row.DocumentType }), ct);
         if (bills.IsError)
+        {
             return bills.Errors;
+        }
+
         if (bills.Value.Count != billIds.Length)
+        {
             return MissingDocument();
+        }
 
         var originals = bills.Value.Where(row => row.DocumentType != SupplierBillDocumentType.Invoice && row.OriginalBillId.HasValue)
             .Select(row => row.OriginalBillId!.Value).Except(billIds).Distinct().ToArray();
@@ -103,7 +129,9 @@ internal sealed partial class TallyOpeningBalancesExport
             .OrderBy(row => row.Id)
             .Select(row => new OpeningDocument(row.Id, row.SupplierDocumentNumber, row.SupplierDocumentDate)), ct);
         if (originalDocs.IsError)
+        {
             return originalDocs.Errors;
+        }
 
         var references = bills.Value.ToDictionary(
             row => row.Id, row => row.DocumentType != SupplierBillDocumentType.Invoice ? row.OriginalBillId ?? row.Id : row.Id);
@@ -118,9 +146,9 @@ internal sealed partial class TallyOpeningBalancesExport
         List<OpeningDocument> documents,
         IEnumerable<OpeningMovement> ledger,
         List<OpeningAllocation> allocations,
-        PaymentAllocationTargetType type,
-        decimal sign)
+        (PaymentAllocationTargetType Type, decimal Sign) side)
     {
+        var (type, sign) = side;
         var byParty = ledger.ToLookup(row => row.PartyId);
         var byDocument = documents.ToDictionary(row => row.Id);
         var byAllocation = allocations.Where(row => row.Type == type).ToLookup(row => row.PartyId);
@@ -131,9 +159,14 @@ internal sealed partial class TallyOpeningBalancesExport
             var net = movements.Sum(row => row.Amount) * sign;
             var bills = OpeningBills(movements, byAllocation[id], byDocument, sign);
             if (bills.IsError)
+            {
                 return bills.Errors;
+            }
+
             if (net == 0m && bills.Value.Count == 0)
+            {
                 continue;
+            }
 
             result.Add(new TallyOpeningParty(kind, id, party.Name, party.Gstin, party.StateCode, party.Registration, net, bills.Value));
         }
@@ -156,18 +189,29 @@ internal sealed partial class TallyOpeningBalancesExport
         {
             var balance = group.Sum(row => row.Amount) * sign;
             if (balance == 0m)
+            {
                 continue;
+            }
+
             if (!documents.TryGetValue(group.Key, out var document))
+            {
                 return MissingDocument();
+            }
+
             if (!TallyProfileRules.IsXmlText(document.Number))
+            {
                 return Errors.Export.VoucherInvalid("Opening balances", "a bill reference contains unsupported XML characters");
+            }
 
             bills.Add(new TallyOpeningBill(document.Number, document.Date, balance));
         }
 
         var duplicate = bills.GroupBy(row => row.Number, StringComparer.OrdinalIgnoreCase).FirstOrDefault(group => group.Count() > 1);
         if (duplicate is not null)
+        {
             return DuplicateReference(duplicate.Key);
+        }
+
         return bills.OrderBy(row => row.Date).ThenBy(row => row.Number, StringComparer.Ordinal).ToList();
     }
 

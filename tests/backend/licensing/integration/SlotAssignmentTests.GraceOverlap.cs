@@ -30,7 +30,9 @@ public sealed partial class SlotAssignmentTests
         Assert.Equal("Coverage.SlotShopIneligible", await CatalogueAdminFixture.CodeAsync(refused));
 
         await f.Checkout.Delivery.DrainAsync(false);
-        Assert.Equal("ShopCovered", await f.ScalarAsync($"SELECT reason FROM coverage_slot_assignments WHERE assignment_id='{assignment}'"));
+        Assert.Equal(
+            "ShopCovered",
+            await f.ScalarAsync($"SELECT reason FROM coverage_slot_assignments WHERE assignment_id='{assignment}'"));
         using var redelivery = await DeliverConsentAsync(f.Checkout.Delivery, consent);
         Assert.Equal(HttpStatusCode.NoContent, redelivery.StatusCode);
         Assert.Equal("Refused", await f.ScalarAsync($"SELECT state FROM coverage_slot_assignments WHERE assignment_id='{assignment}'"));
@@ -64,8 +66,12 @@ public sealed partial class SlotAssignmentTests
         await ApproveRefundAsync(f, p, orderId, "EndAt", February20);
         using var created = await p.Payer.Client.PostAsJsonAsync(Slots(p, term), new
         {
-            operationKey = Guid.NewGuid(), shopId = north.ShopId, observedCapacity = 3, observedPaidThrough = February20,
-            acknowledgedSharedEnd = true, acknowledgedNoNewFee = true,
+            operationKey = Guid.NewGuid(),
+            shopId = north.ShopId,
+            observedCapacity = 3,
+            observedPaidThrough = February20,
+            acknowledgedSharedEnd = true,
+            acknowledgedNoNewFee = true,
         });
         Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync());
         var assignment = (await created.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("assignmentId").GetGuid();

@@ -35,7 +35,9 @@ public class GetShopDetailsQueryHandlerTests
         var user = User.CreateWithEmail("user@test.com", "pass", "Test", "User");
         var session = _setup.Session(user.Id);
 
-        var result = await Handler().HandleAsync(new GetShopDetailsQuery(user.Id, Guid.NewGuid()) { Session = session }, CancellationToken.None);
+        var result = await Handler().HandleAsync(
+            new GetShopDetailsQuery(user.Id, Guid.NewGuid()) { Session = session },
+            CancellationToken.None);
 
         Assert.Equal("Shop.MembershipNotFound", result.FirstError.Code);
     }
@@ -110,7 +112,8 @@ public class GetShopDetailsQueryHandlerTests
             updates);
         var profile = new ShopTaxProfileInput("Main", "29", TaxRegime.Regular, "A", EInvoiceStatus.BelowThreshold);
         var result = await handler.HandleAsync(new DeclareShopTaxProfileCommand(owner.Id, shop.Id, profile,
-            "29aapfu0939f1zr") { Session = session }, CancellationToken.None);
+            "29aapfu0939f1zr")
+        { Session = session }, CancellationToken.None);
         Assert.False(result.IsError);
         Assert.True(result.Value.CanUseGstReturns);
         await updates.Received(1).NotifyShopUpdateAsync("ShopTaxProfileChanged", shop.Id,

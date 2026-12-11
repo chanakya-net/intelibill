@@ -16,8 +16,10 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class LicenceHistoryReviewLicensingTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Quarantined_snapshot_cannot_establish_commercial_coverage()
+#pragma warning restore CA1506
     {
         var start = At("2027-01-20T12:00:00Z");
         var soldAt = start.AddDays(-2);
@@ -85,20 +87,26 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         var analyzer = new OfflineSaleVarianceAnalyzer(new ReconciliationIssueRepository(db),
             new LicenseHistoryReviewObservationRepository(db), new UnitOfWork(db));
         var reason = Errors.OfflineLicenceHistory.EvidenceInvalid;
-        var result = await analyzer.OpenOrAttachLicenceHistoryAsync(actor.Shop, null, issue.ClientSaleId, Device,
-            issue.InvoiceNumber!, issue.OfflineSubmissionId!.Value, actor.User, reason,
-            new(reason.Code, "PayloadCorrupted", "payloadJson"), start.AddMinutes(1), Ct);
+        var result = await analyzer.OpenOrAttachLicenceHistoryAsync(new(actor.Shop, null, issue.ClientSaleId, Device),
+            (issue.InvoiceNumber!, issue.OfflineSubmissionId!.Value), actor.User, (
+                    reason,
+                    new(reason.Code, "PayloadCorrupted", "payloadJson"),
+                    start.AddMinutes(1)), Ct);
         await db.SaveChangesAsync(Ct);
 
         Assert.Equal(issue.Id, result.Id);
-        var retained = await db.ReconciliationIssues.AsNoTracking().SingleAsync(i => i.OfflineSubmissionId == issue.OfflineSubmissionId, Ct);
+        var retained = await db.ReconciliationIssues.AsNoTracking().SingleAsync(
+            i => i.OfflineSubmissionId == issue.OfflineSubmissionId,
+            Ct);
         Assert.Equal(ReconciliationCaseStatus.Resolved, retained.Status);
         Assert.Equal(version, retained.Version);
         Assert.False(await db.LicenseHistoryReviewObservations.AnyAsync(o => o.CaseId == issue.Id, Ct));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task<ReconciliationIssue> SeedUnanchoredHoldAsync(Actor actor, DateTimeOffset soldAt,
         Guid? assertedIssuer, Guid? verifiedIssuer)
+#pragma warning restore CA1506
     {
         await using var db = Open(Migrator);
         var year = FiscalYear.ForDate(soldAt);
@@ -118,7 +126,17 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         var invoice = new OfflineSaleSyncCommand(Guid.NewGuid().ToString("N"), "A/2627/000001", soldAt, null, null, null,
             PaymentMethod.Cash, 2m, 0m, 2m, 2m, 0m, 0m, 2m, InstantDiscountType.None, 0m, null, null, null, null,
             [new(item.Barcode, "LOT", item.Name, 1m, 1m, 2m, 2m, 0m, false, batch.Id,
-                2m, 0m, 0m, 2m, 0m, 2m, null, null, InstantDiscountType.None, 0m, null)], CalculationVersion: 1, IssuedByUserId: assertedIssuer);
+                2m,
+                0m,
+                0m,
+                2m,
+                0m,
+                2m,
+                null,
+                null,
+                InstantDiscountType.None,
+                0m,
+                null)], CalculationVersion: 1, IssuedByUserId: assertedIssuer);
         var envelope = OfflineSubmission.Record(actor.Shop, Device, invoice.ClientSaleId, invoice.InvoiceNumber,
             OfflineSaleSyncIdempotencyHasher.ComputeHash(actor.Shop, Device, invoice), OfflineSubmissionPayload.Serialize(invoice),
             soldAt, soldAt, OfflineSubmissionSource.Recovery, actor.User, assertedIssuer, verifiedIssuer, lease.Id, "fixture-recovery");

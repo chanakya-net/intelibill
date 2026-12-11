@@ -43,8 +43,12 @@ public sealed partial class RefundReconciliationTests
         var expiredToken = Guid.NewGuid();
         var takeoverToken = Guid.NewGuid();
         Assert.Equal(true, await ScalarAsync(runtime, "SELECT sent FROM public.claim_refund($1,$2)", Instant.AddHours(1), expiredToken));
-        Assert.Equal(true, await ScalarAsync(runtime, "SELECT sent FROM public.claim_refund($1,$2)", Instant.AddHours(1).AddMinutes(2), takeoverToken));
-        Assert.Equal(false, await ScalarAsync(runtime, "SELECT public.start_refund_send($1,$2)", takeoverToken, Instant.AddHours(1).AddMinutes(2)));
+        Assert.Equal(
+            true,
+            await ScalarAsync(runtime, "SELECT sent FROM public.claim_refund($1,$2)", Instant.AddHours(1).AddMinutes(2), takeoverToken));
+        Assert.Equal(
+            false,
+            await ScalarAsync(runtime, "SELECT public.start_refund_send($1,$2)", takeoverToken, Instant.AddHours(1).AddMinutes(2)));
 
         fixture.At(Instant.AddHours(2));
         await PumpRefundsAsync(fixture);
@@ -61,7 +65,10 @@ public sealed partial class RefundReconciliationTests
         await using var _ = fixture;
         using var finance = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
         var receipt = await ApproveAndReadReceiptAsync(finance, package.Account, request, 4500);
-        for (var i = 0; i < 100; i++) fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        for (var i = 0; i < 100; i++)
+        {
+            fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        }
 
         fake.TruncateWhen = call => call.EndsWith("/refund", StringComparison.Ordinal);
         await PumpRefundsAsync(fixture);
@@ -74,7 +81,10 @@ public sealed partial class RefundReconciliationTests
         Assert.Equal(0, DirectRefundGets(fake, payment, remoteId));
 
         using var ingress = fixture.Hosts.Licensing.CreateClient();
-        using var hint = await PaymentWebhooksTests.SendAsync(ingress, RefundEventBody(payment, remoteId, receipt, 4500), "evt_candidate_hint");
+        using var hint = await PaymentWebhooksTests.SendAsync(
+            ingress,
+            RefundEventBody(payment, remoteId, receipt, 4500),
+            "evt_candidate_hint");
         Assert.Equal(HttpStatusCode.NoContent, hint.StatusCode);
         Assert.Equal(1L, await fixture.CountAsync("refund_work", "state='Unknown'"));
         Assert.Equal(0L, await fixture.CountAsync("refund_bindings"));
@@ -97,7 +107,10 @@ public sealed partial class RefundReconciliationTests
         await using var _ = fixture;
         using var finance = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
         var receipt = await ApproveAndReadReceiptAsync(finance, package.Account, request, 4500);
-        for (var i = 0; i < 100; i++) fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        for (var i = 0; i < 100; i++)
+        {
+            fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        }
 
         fake.RefundGetFailure = failure;
         fake.FailRefundGets = 1;
@@ -130,7 +143,11 @@ public sealed partial class RefundReconciliationTests
         var boundId = fake.Refunds.Single(r => r["receipt"]!.GetValue<string>() == firstReceipt)["id"]!.GetValue<string>();
         Assert.Equal(1L, await fixture.CountAsync("refund_bindings", $"reference='{boundId}'"));
 
-        for (var i = 0; i < 100; i++) fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        for (var i = 0; i < 100; i++)
+        {
+            fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        }
+
         var secondReceipt = await ApproveAndReadReceiptAsync(finance, package.Account, second, 4500);
         fake.TruncateWhen = call => call.EndsWith("/refund", StringComparison.Ordinal);
         await PumpRefundsAsync(fixture);
@@ -138,8 +155,14 @@ public sealed partial class RefundReconciliationTests
 
         using var ingress = fixture.Hosts.Licensing.CreateClient();
         // Mismatched hint targeting unbound second with first's already-bound id, and targeting bound first with second's id.
-        using var mismatchUnbound = await PaymentWebhooksTests.SendAsync(ingress, RefundEventBody(payment, boundId, secondReceipt, 4500), "evt_mismatch_unbound");
-        using var mismatchBound = await PaymentWebhooksTests.SendAsync(ingress, RefundEventBody(payment, secondRemoteId, firstReceipt, 4500), "evt_mismatch_bound");
+        using var mismatchUnbound = await PaymentWebhooksTests.SendAsync(
+            ingress,
+            RefundEventBody(payment, boundId, secondReceipt, 4500),
+            "evt_mismatch_unbound");
+        using var mismatchBound = await PaymentWebhooksTests.SendAsync(
+            ingress,
+            RefundEventBody(payment, secondRemoteId, firstReceipt, 4500),
+            "evt_mismatch_bound");
         Assert.Equal(HttpStatusCode.NoContent, mismatchUnbound.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, mismatchBound.StatusCode);
 
@@ -153,7 +176,10 @@ public sealed partial class RefundReconciliationTests
         Assert.Equal(0L, await fixture.CountAsync("refund_work", "candidate_reference IS NOT NULL"));
 
         // Delivering the authentic id afterwards still recovers and confirms the held second reservation without a new POST.
-        using var validHint = await PaymentWebhooksTests.SendAsync(ingress, RefundEventBody(payment, secondRemoteId, secondReceipt, 4500), "evt_valid_second");
+        using var validHint = await PaymentWebhooksTests.SendAsync(
+            ingress,
+            RefundEventBody(payment, secondRemoteId, secondReceipt, 4500),
+            "evt_valid_second");
         Assert.Equal(HttpStatusCode.NoContent, validHint.StatusCode);
         await PumpRefundsAsync(fixture);
         Assert.Equal(2, RefundPosts(fake));
@@ -161,17 +187,34 @@ public sealed partial class RefundReconciliationTests
         Assert.Equal(2L, await fixture.CountAsync("refund_work", "state='Confirmed'"));
     }
 
-    private async Task<(SubscriptionRenewalFixture Fixture, FakeRazorpay Fake, Package Package, Guid Request, Guid Confirmation, Guid Order, string Payment)>
+    private async Task<(
+        SubscriptionRenewalFixture Fixture,
+        FakeRazorpay Fake,
+        Package Package,
+        Guid Request,
+        Guid Confirmation,
+        Guid Order,
+        string Payment)>
         StartRazorpayRefundAsync(long requestPaise = 6000, Dictionary<string, string?>? extraSettings = null,
             string? keyId = null, string? keySecret = null)
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var fake = new FakeRazorpay(keyId ?? FakeRazorpay.KeyId, keySecret ?? FakeRazorpay.KeySecret);
+#pragma warning restore CA2000
         var settings = FakeRazorpay.Settings();
         settings["Payments:Razorpay:WebhookSecret"] = PaymentWebhooksTests.Secret;
         settings["Payments:Razorpay:WebhookAccountId"] = PaymentWebhooksTests.Account;
         if (extraSettings is not null)
-            foreach (var (k, v) in extraSettings) settings[k] = v;
+        {
+            foreach (var (k, v) in extraSettings)
+            {
+                settings[k] = v;
+            }
+        }
+
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
         var fixture = await RefundApprovalTests.StartAsync(database, Instant, settings, razorpayHandler: fake);
+#pragma warning restore CA2000
         fake.Clock = () => fixture.Checkout.CheckoutClock.Now;
         var package = await fixture.PackageAsync(1, ["Razorpay Refund Shop"]);
         var quote = await AcceptAsync(package, await FirstQuoteAsync(package, "Month"));
@@ -186,7 +229,11 @@ public sealed partial class RefundReconciliationTests
         return (fixture, fake, package, request, confirmation, quote.OrderId, payment);
     }
 
-    private static async Task<string> ApproveAndReadReceiptAsync(SessionRefreshCookieBrowser finance, Guid account, Guid request, long paise)
+    private static async Task<string> ApproveAndReadReceiptAsync(
+        SessionRefreshCookieBrowser finance,
+        Guid account,
+        Guid request,
+        long paise)
     {
         var preview = await PreviewAsync(finance, account, request, paise, "Preserve");
         var approved = await ReadAsync(await ApproveAsync(finance, account, request, Command(preview, paise, "Preserve")),
@@ -195,7 +242,8 @@ public sealed partial class RefundReconciliationTests
     }
 
     private static int RefundPosts(FakeRazorpay fake) =>
-        fake.Calls.Count(c => c.StartsWith("POST /v1/payments/", StringComparison.Ordinal) && c.EndsWith("/refund", StringComparison.Ordinal));
+        fake.Calls.Count(
+            c => c.StartsWith("POST /v1/payments/", StringComparison.Ordinal) && c.EndsWith("/refund", StringComparison.Ordinal));
 
     private static int DirectRefundGets(FakeRazorpay fake, string payment, string refundId) =>
         fake.Calls.Count(c => c == $"GET /v1/payments/{payment}/refunds/{refundId}");

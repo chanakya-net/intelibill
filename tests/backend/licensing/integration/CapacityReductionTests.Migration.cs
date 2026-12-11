@@ -15,7 +15,8 @@ public sealed partial class CapacityReductionTests
         var package = await fixture.PackageAsync(2, ShopNames);
         var (_, term) = await PurchaseAsync(package, "Month");
         Assert.Equal(true, await fixture.ScalarAsync(
-            "SELECT relforcerowsecurity FROM pg_class WHERE relname = 'scheduled_capacity_reductions' AND relnamespace = 'public'::regnamespace"));
+            "SELECT relforcerowsecurity FROM pg_class WHERE relname = 'scheduled_capacity_reductions' AND " +
+            "relnamespace = 'public'::regnamespace"));
 
         var solo = await PublishReductionPlanAsync(fixture, "single-shop", "Solo Migration", 1, 3, 6000L);
         fixture.At(February14);
@@ -32,12 +33,20 @@ public sealed partial class CapacityReductionTests
             "DELETE FROM public.scheduled_capacity_reductions",
             "TRUNCATE public.scheduled_capacity_reduction_shops CASCADE",
         })
+        {
             Assert.Equal("55000", (await Assert.ThrowsAsync<PostgresException>(() =>
                 LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, statement))).SqlState);
+        }
 
-        foreach (var merchantTable in new[] { "reduction_manifest_pages", "reduction_manifest_shops", "reduction_reservation_receipts", "applied_shop_reductions" })
+        foreach (var merchantTable in new[] {
+            "reduction_manifest_pages",
+            "reduction_manifest_shops",
+            "reduction_reservation_receipts",
+            "applied_shop_reductions" })
+        {
             Assert.Equal(true, await fixture.Checkout.Delivery.MerchantScalarAsync(
                 $"SELECT relforcerowsecurity FROM pg_class WHERE relname = '{merchantTable}' AND relnamespace = 'public'::regnamespace"));
+        }
     }
 
     [Fact]

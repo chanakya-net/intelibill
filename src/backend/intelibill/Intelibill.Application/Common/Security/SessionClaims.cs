@@ -18,20 +18,27 @@ public sealed record SessionClaims(
     public static SessionClaims? TryRead(ClaimsPrincipal? principal)
     {
         if (principal is null)
+        {
             return null;
+        }
 
         if (!Guid.TryParse(Read(principal, ClaimTypes.NameIdentifier), out var userId) ||
             !Guid.TryParse(Read(principal, "sid"), out var sessionId) ||
             !long.TryParse(Read(principal, "security_version"), out var securityVersion) ||
             !long.TryParse(Read(principal, "scope_version"), out var scopeVersion))
+        {
             return null;
+        }
 
         var shopClaim = Read(principal, "active_shop_id");
         Guid? activeShopId = null;
         if (shopClaim is { Length: > 0 })
         {
             if (!Guid.TryParse(shopClaim, out var parsedShopId))
+            {
                 return null;
+            }
+
             activeShopId = parsedShopId;
         }
 

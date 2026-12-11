@@ -6,6 +6,7 @@ namespace Intelibill.Application.Features.Exports.Tally;
 
 public static partial class TallySalesVoucherBuilder
 {
+#pragma warning disable CA1062 // An explicit null guard on these inputs would change exception behavior.
     public static AccountingVoucher Return(
         ReturnAdjustmentEntry entry,
         Sale original,
@@ -46,7 +47,9 @@ public static partial class TallySalesVoucherBuilder
                 : null,
         };
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on entry and ledgers and original would change exception behavior.
     public static AccountingVoucher Cancellation(SaleCancellationAdjustmentEntry entry, Sale original, TallyLedgerResolver ledgers)
     {
         var lines = new List<AccountingVoucherLine>();
@@ -81,6 +84,7 @@ public static partial class TallySalesVoucherBuilder
             PartyLedger = party,
         };
     }
+#pragma warning restore CA1062
 
     private static void AddReturnRevenue(
         List<AccountingVoucherLine> lines,

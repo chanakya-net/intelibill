@@ -206,18 +206,24 @@ public sealed class EnforcementPropagationTests(LicensingPostgreSqlFixture datab
         return await fixture.LicensingApi.SendAsync(request);
     }
 
+#pragma warning disable IDE0060 // Retain the parameter for caller and signature compatibility.
     private static async Task AssertProviderEnforcementAsync(
         EntitlementDeliveryFixture fixture, SessionRefreshCookieBrowser manager, Guid account, Guid shop,
         DateTimeOffset? expectedActivatedAt)
+#pragma warning restore IDE0060
     {
         var expectedObserveOnly = expectedActivatedAt is null;
         var shopStatus = await ComplimentaryGrantFixture.ShopStatusAsync(manager, account, shop);
         Assert.Equal(expectedObserveOnly, shopStatus.GetProperty("observeOnly").GetBoolean());
         var sync = shopStatus.GetProperty("synchronization");
         if (expectedActivatedAt is { } expected)
+        {
             Assert.Equal(expected, sync.GetProperty("enforcementActivatedAt").GetDateTimeOffset());
+        }
         else
+        {
             Assert.False(sync.TryGetProperty("enforcementActivatedAt", out _));
+        }
 
         using var accountResponse = await manager.SendAsync(HttpMethod.Get, $"/api/admin/accounts/{account:D}/status");
         Assert.Equal(HttpStatusCode.OK, accountResponse.StatusCode);
@@ -230,9 +236,13 @@ public sealed class EnforcementPropagationTests(LicensingPostgreSqlFixture datab
         var propagation = Assert.Single(overview.GetProperty("items").EnumerateArray()).GetProperty("propagation");
         var actual = propagation.GetProperty("enforcementActivatedAt");
         if (expectedActivatedAt is { } expectedOverview)
+        {
             Assert.Equal(expectedOverview, actual.GetDateTimeOffset());
+        }
         else
+        {
             Assert.Equal(JsonValueKind.Null, actual.ValueKind);
+        }
     }
 
     private static EntitlementAcknowledgementV1 CreateAck(

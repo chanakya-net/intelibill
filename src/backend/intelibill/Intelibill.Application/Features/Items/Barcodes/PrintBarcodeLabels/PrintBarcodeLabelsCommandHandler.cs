@@ -12,6 +12,7 @@ public sealed class PrintBarcodeLabelsCommandHandler(
     IBarcodeLabelRepository barcodeLabelRepository,
     IBarcodeLabelPdfRenderer barcodeLabelPdfRenderer)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<BarcodeLabelPrintResult>> HandleAsync(
         PrintBarcodeLabelsCommand command,
@@ -19,14 +20,20 @@ public sealed class PrintBarcodeLabelsCommandHandler(
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(membership => membership.ShopId == command.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Item.UserIsNotOwnerOrManager;
+        }
 
         var distinctItems = command.Items
             .DistinctBy(item => new LabelRequestKey(item.ItemId, item.InventoryBatchId))
@@ -57,11 +64,14 @@ public sealed class PrintBarcodeLabelsCommandHandler(
         }
 
         if (errors.Count > 0)
+        {
             return errors;
+        }
 
         var dataset = new BarcodeLabelPrintDataset(expandedRows);
         return await barcodeLabelPdfRenderer.RenderAsync(dataset, cancellationToken);
     }
+#pragma warning restore CA1062
 
     private readonly record struct LabelRequestKey(Guid ItemId, Guid? InventoryBatchId);
 }

@@ -50,13 +50,23 @@ public sealed class LicensingLogSafetyTests(LicensingPostgreSqlFixture database,
         });
         using var client = api.CreateClient();
 
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var stored = await SendAsync(client, SignedWebhook(WebhookSecret));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var forged = await SendAsync(client, SignedWebhook(signature: Sentinel));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var delegated = await SendAsync(client, Post("/internal/licensing/v1/customer/accounts",
             ("Authorization", "Bearer " + Sentinel), ("X-Billing-Request-Id", Sentinel)));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var signed = await SendAsync(client, Post("/internal/licensing/v1/merchant-events/coverage-transfer-consent",
             ("Authorization", "Bearer " + Sentinel), ("X-Intelibill-Coverage-Transfer-Proof", Sentinel)));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var provider = await SendAsync(client, ProviderRead());
+#pragma warning restore CA2000
 
         Assert.Equal(HttpStatusCode.NoContent, stored.Status);
         Assert.Equal(HttpStatusCode.Unauthorized, forged.Status);
@@ -124,7 +134,9 @@ public sealed class LicensingLogSafetyTests(LicensingPostgreSqlFixture database,
         await using var api = capture.Host(unreachable, new());
         using var client = api.CreateClient();
 
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var read = await SendAsync(client, ProviderRead());
+#pragma warning restore CA2000
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, read.Status);
         await capture.Logs.WaitForAsync("StorageUnavailable");
@@ -154,7 +166,10 @@ public sealed class LicensingLogSafetyTests(LicensingPostgreSqlFixture database,
             Content = new StringContent($$"""{"name":"{{Sentinel}}","token":"{{Sentinel}}"}""", Encoding.UTF8, "application/json"),
         };
         foreach (var (name, value) in headers)
+        {
             request.Headers.TryAddWithoutValidation(name, value);
+        }
+
         return request;
     }
 
@@ -233,7 +248,10 @@ public sealed class LicensingLogSafetyTests(LicensingPostgreSqlFixture database,
         internal async Task AssertNotWrittenAsync(string secret, params Sent[] requests)
         {
             foreach (var request in requests)
+            {
                 Assert.DoesNotContain(secret, await Exported.WaitForServerSpanAsync(request.TraceId), StringComparison.Ordinal);
+            }
+
             Assert.NotEmpty(Logs.Events);
             Assert.All(Logs.Events, entry => Assert.DoesNotContain(secret, entry, StringComparison.Ordinal));
         }

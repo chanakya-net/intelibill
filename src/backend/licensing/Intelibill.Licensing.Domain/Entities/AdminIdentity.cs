@@ -20,7 +20,10 @@ public sealed class AdminIdentity(
     public void UpdateCapabilities(AdminCapability grants, bool disable, DateTimeOffset now)
     {
         Capabilities = grants;
-        if (disable) DeactivatedAt ??= now;
+        if (disable)
+        {
+            DeactivatedAt ??= now;
+        }
     }
 
     public void CompleteMfaEnrollment(DateTimeOffset now)

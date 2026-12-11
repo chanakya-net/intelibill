@@ -14,14 +14,19 @@ public sealed class GetCustomersQueryHandler(
     IShopRepository shopRepository,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<IReadOnlyList<CustomerDto>>> HandleAsync(GetCustomersQuery query, CancellationToken cancellationToken)
     {
         var customers = await customerRepository.GetByShopIdAsync(query.ShopId, cancellationToken);
         return await EnrichAsync(query.ShopId, customers, cancellationToken);
     }
+#pragma warning restore CA1062
 
-    internal async Task<ErrorOr<IReadOnlyList<CustomerDto>>> EnrichAsync(Guid shopId, IReadOnlyList<Intelibill.Domain.Entities.Customer> customers, CancellationToken cancellationToken)
+    internal async Task<ErrorOr<IReadOnlyList<CustomerDto>>> EnrichAsync(
+        Guid shopId,
+        IReadOnlyList<Intelibill.Domain.Entities.Customer> customers,
+        CancellationToken cancellationToken)
     {
         var customerIds = customers.Select(c => c.Id).ToList();
         var balances = await customerLedgerEntryRepository.GetCustomerBalancesAsync(
@@ -31,7 +36,9 @@ public sealed class GetCustomersQueryHandler(
 
         var shop = await shopRepository.GetByIdAsync(shopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         // The month the shop is in now, read on its own calendar.
         var today = businessClock.Today(shop.BusinessTimeZoneId);

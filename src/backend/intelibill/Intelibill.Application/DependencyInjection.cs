@@ -4,7 +4,6 @@ using Intelibill.Application.Features.Auth.Services;
 using Intelibill.Application.Features.CreditNotes.Services;
 using Intelibill.Application.Features.Discounts.Services;
 using Intelibill.Application.Features.Exports.Accounting;
-using Intelibill.Application.Features.Exports.Sales;
 using Intelibill.Application.Features.Exports.Sales.Services;
 using Intelibill.Application.Features.Sales.Queries.GetProfitLossReport;
 using Intelibill.Application.Features.Inventory.Services;
@@ -25,6 +24,19 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        RegisterPostingAndIntake(services);
+        RegisterSessionAndShopServices(services);
+        RegisterGstReturnsAndTally(services);
+        RegisterSetupAndReconciliation(services);
+        RegisterPurchasingAndInventory(services);
+        RegisterSalesAndPayments(services);
+        RegisterOfflineSales(services);
+        RegisterAudit(services);
+        return services;
+    }
+
+    private static void RegisterPostingAndIntake(IServiceCollection services)
+    {
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
         // Registered here rather than in Infrastructure: the session protocol is Application's,
         // and only this assembly can see the internal implementation.
@@ -41,7 +53,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Sales.Commands.RecordSale.SaleCreditNoteRedeemer>();
         services.AddScoped<Features.Sales.Services.SaleStockOutPoster>();
         services.AddScoped<Features.Sales.Commands.RecordSale.SaleStockAndDuePoster>();
-        services.AddScoped<Features.Sales.Commands.SyncOfflineSales.IOfflineLicenceHistoryAuthority, Features.Sales.Commands.SyncOfflineSales.OfflineLicenceHistoryAuthority>();
+        services.AddScoped<IOfflineLicenceHistoryAuthority, OfflineLicenceHistoryAuthority>();
         services.AddScoped<Features.Expiry.IOfflineExpiryAuthority, Features.Expiry.OfflineExpiryAuthority>();
         services.AddScoped<Features.Sales.Commands.SyncOfflineSales.OfflineTillReconciliationEligibility>();
         services.AddScoped<Features.Expiry.BatchExpiryRevisionService>();
@@ -53,6 +65,10 @@ public static class DependencyInjection
         services.AddScoped<Features.Inventory.Commands.CreateAdjustment.StockAdjustmentPoster>();
         services.AddScoped<Features.PurchaseOrders.Services.PurchaseOrderTrading>();
         services.AddScoped<Features.PurchaseOrders.Services.PurchaseOrderHistory>();
+    }
+
+    private static void RegisterSessionAndShopServices(IServiceCollection services)
+    {
         services.AddScoped<IAuthSessionService, AuthSessionService>();
         services.AddScoped<SaleReturnStockPoster>();
         services.AddScoped<Intelibill.Application.Features.Sales.Commands.RecordSaleReturn.SaleReturnPreparation>();
@@ -65,6 +81,10 @@ public static class DependencyInjection
         services.AddScoped<Features.Shops.GstLookup.GstLookupPreparation>();
         services.AddScoped<Features.Parties.PartyCreation>();
         services.AddScoped<Features.Parties.PartyCounterpartCreation>();
+    }
+
+    private static void RegisterGstReturnsAndTally(IServiceCollection services)
+    {
         services.AddScoped<Features.GstReturns.Periods.Services.GstReturnTransitionRunner>();
         services.AddOptions<Features.GstReturns.Gstr3b.Gstr3bOptions>()
             .BindConfiguration("GstReturns:Gstr3b")
@@ -97,6 +117,10 @@ public static class DependencyInjection
             new Features.GstReturns.Gstr1.Services.Gstr1FiguresSource(
                 Domain.Enums.GstReturnType.Iff,
                 sp.GetRequiredService<Features.GstReturns.Gstr1.Services.Gstr1ReportLoader>()));
+    }
+
+    private static void RegisterSetupAndReconciliation(IServiceCollection services)
+    {
         services.AddScoped<Features.Shops.Setup.ShopSetupService>();
         services.AddScoped<Features.Shops.GstApproval.SingleSellableGstApprovalService>();
         services.AddScoped<Features.Shops.Setup.ShopSetupAccess>();
@@ -113,7 +137,10 @@ public static class DependencyInjection
         services.AddScoped<Common.Licensing.DefinitionCreationTransaction>();
         services.AddScoped<IItemCatalogStreamingService, ItemCatalogStreamingService>();
         services.AddScoped<IOfflineSalesSnapshotStreamingService, OfflineSalesSnapshotStreamingService>();
+    }
 
+    private static void RegisterPurchasingAndInventory(IServiceCollection services)
+    {
         services.AddScoped<Features.SupplierBills.Services.SupplierBillDraftLoader>();
         services.AddScoped<Features.SupplierBills.Services.SupplierBillPoster>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.SupplierReturnService>();
@@ -140,7 +167,10 @@ public static class DependencyInjection
         services.AddScoped<Features.PurchaseReceipts.Commands.CorrectReceiptCost.ReceiptCostSourceReader>();
         services.AddScoped<Features.PurchaseReceipts.Commands.CorrectReceiptCost.ReceiptCostCorrectionWriter>();
         services.AddScoped<Features.Inventory.Commands.ReassignBatchSupplier.BatchSupplierLedgerReassigner>();
+    }
 
+    private static void RegisterSalesAndPayments(IServiceCollection services)
+    {
         services.AddScoped<ISaleLineValidator, SaleLineValidator>();
         services.AddScoped<ICustomerResolver, CustomerResolver>();
         services.AddScoped<ISaleReturnNumberGenerator, SaleReturnNumberGenerator>();
@@ -176,7 +206,10 @@ public static class DependencyInjection
         services.AddScoped<ProfitLossReportBuilder>();
 
         services.AddScoped<DiscountRuleValidationService>();
+    }
 
+    private static void RegisterOfflineSales(IServiceCollection services)
+    {
         services.AddScoped<IOfflineSaleVarianceAnalyzer, OfflineSaleVarianceAnalyzer>();
         services.AddScoped<IOfflineSalePoster, OfflineSalePoster>();
         services.AddScoped<LicenseHistoryReviewAssessment>();
@@ -188,11 +221,12 @@ public static class DependencyInjection
         services.AddScoped<OfflineSaleReceiptReader>();
         services.AddScoped<Features.OfflineReconciliation.Commands.SubmitRecoveryBundle.RecoveryOperatorAuthorizer>();
         services.AddScoped<Features.OfflineReconciliation.Commands.SubmitRecoveryBundle.RecoveryInvoiceReceiver>();
+    }
 
+    private static void RegisterAudit(IServiceCollection services)
+    {
         services.AddScoped<Common.Audit.AuditStagingBuffer>();
         services.AddScoped<Common.Audit.IAuditRecorder>(sp => sp.GetRequiredService<Common.Audit.AuditStagingBuffer>());
         services.AddSingleton<Common.Audit.AuditEventWriter>();
-
-        return services;
     }
 }

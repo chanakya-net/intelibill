@@ -69,7 +69,12 @@ public sealed partial class ReminderSuppressionTests
         return contact.ContactId;
     }
 
-    private static async Task InvalidateRecipientAsync(SubscriptionRenewalFixture paid, Package package, Merchant user, Guid id, string change)
+    private static async Task InvalidateRecipientAsync(
+        SubscriptionRenewalFixture paid,
+        Package package,
+        Merchant user,
+        Guid id,
+        string change)
     {
         var account = $"/api/billing/accounts/{package.Account:D}";
         if (change == "address-change-on-retry")

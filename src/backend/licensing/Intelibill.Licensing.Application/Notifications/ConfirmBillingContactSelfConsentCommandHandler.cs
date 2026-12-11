@@ -27,7 +27,9 @@ public sealed class ConfirmBillingContactSelfConsentCommandHandler(
 
         if (request.OperationKey == Guid.Empty
             || !BillingContactEmailRule.IsValidEmail(request.VerifiedEmail))
+        {
             return Task.FromResult<ErrorOr<BillingContactV1>>(Errors.Notifications.ContactInvalid);
+        }
 
         return access.ExecuteAsync(
             delegation,

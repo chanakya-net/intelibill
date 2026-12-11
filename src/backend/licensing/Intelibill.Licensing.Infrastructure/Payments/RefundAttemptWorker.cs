@@ -12,11 +12,15 @@ internal sealed partial class RefundAttemptWorker(IServiceScopeFactory scopes, I
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!options.Value.ReconcileInBackground || !(environment.IsDevelopment() || environment.IsEnvironment("Testing")))
+        {
             return;
+        }
+
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            try { await PumpAsync(scopes, stoppingToken); }
+            try
+            { await PumpAsync(scopes, stoppingToken); }
             catch (Exception e) when (PaymentStorageFailure.IsUnavailable(e))
             {
                 stoppingToken.ThrowIfCancellationRequested();
@@ -30,7 +34,10 @@ internal sealed partial class RefundAttemptWorker(IServiceScopeFactory scopes, I
         for (var i = 0; i < 10; i++)
         {
             await using var scope = scopes.CreateAsyncScope();
-            if (!await scope.ServiceProvider.GetRequiredService<IRefundReconciliation>().RunOneAsync(ct)) return;
+            if (!await scope.ServiceProvider.GetRequiredService<IRefundReconciliation>().RunOneAsync(ct))
+            {
+                return;
+            }
         }
     }
 

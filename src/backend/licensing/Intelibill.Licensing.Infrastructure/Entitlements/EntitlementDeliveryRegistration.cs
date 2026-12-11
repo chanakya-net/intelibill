@@ -46,13 +46,13 @@ internal static class EntitlementDeliveryRegistration
             provider.GetRequiredService<LicensingDbContext>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<EntitlementPublisher>(),
-            provider.GetRequiredService<CapacityReservationAcknowledgements>(),
-            provider.GetRequiredService<ReductionReservationAcknowledgements>(),
-            provider.GetRequiredService<CoverageSlotConsentAcknowledgements>(),
-            provider.GetRequiredService<ReplacementConsentAcknowledgements>(),
-            provider.GetRequiredService<CoverageExceptionAcknowledgements>(),
-            provider.GetRequiredService<Billing.CoverageTransferStore>(),
-            provider.GetRequiredService<CoverageTransferAcknowledgements>()));
+            (provider.GetRequiredService<CapacityReservationAcknowledgements>(),
+             provider.GetRequiredService<ReductionReservationAcknowledgements>()),
+            (provider.GetRequiredService<CoverageSlotConsentAcknowledgements>(),
+             provider.GetRequiredService<ReplacementConsentAcknowledgements>(),
+             provider.GetRequiredService<CoverageExceptionAcknowledgements>()),
+            (provider.GetRequiredService<Billing.CoverageTransferStore>(),
+             provider.GetRequiredService<CoverageTransferAcknowledgements>())));
         services.AddScoped<IEntitlementMerchantEvents>(provider => provider.GetRequiredService<EntitlementMerchantEvents>());
         services.AddScoped(provider => new LeasedHttpOutbox(provider.GetRequiredService<LicensingDbContext>()));
         services.AddScoped<ILeasedHttpDestination, LicensingEntitlementDelivery>();

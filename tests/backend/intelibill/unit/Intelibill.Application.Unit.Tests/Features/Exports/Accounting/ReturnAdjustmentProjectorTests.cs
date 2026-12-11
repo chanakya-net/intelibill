@@ -45,7 +45,11 @@ public class ReturnAdjustmentProjectorTests
     {
         var sale = Sale(ShopId);
         var saleReturn = Return(sale, approved: 118m, taxable: 100m, tax: 18m);
-        saleReturn.Void(new DateTimeOffset(2026, 7, 3, 9, 0, 0, TimeSpan.Zero), global::Intelibill.Domain.Common.BusinessCalendar.DateOf(new DateTimeOffset(2026, 7, 3, 9, 0, 0, TimeSpan.Zero)), Guid.NewGuid(), "Entered twice");
+        saleReturn.Void(
+            new DateTimeOffset(2026, 7, 3, 9, 0, 0, TimeSpan.Zero),
+            global::Intelibill.Domain.Common.BusinessCalendar.DateOf(new DateTimeOffset(2026, 7, 3, 9, 0, 0, TimeSpan.Zero)),
+            Guid.NewGuid(),
+            "Entered twice");
 
         var june = Assert.Single(Project([saleReturn], sale, June1, June30));
         var july = Assert.Single(Project([saleReturn], sale, July1, July31));
@@ -74,7 +78,12 @@ public class ReturnAdjustmentProjectorTests
     public void Project_ReturnOutsideRange_NotIncludedEvenWhenSaleIs()
     {
         var sale = Sale(ShopId);
-        var saleReturn = Return(sale, approved: 118m, taxable: 100m, tax: 18m, processedAt: new DateTimeOffset(2026, 7, 2, 0, 0, 0, TimeSpan.Zero));
+        var saleReturn = Return(
+            sale,
+            approved: 118m,
+            taxable: 100m,
+            tax: 18m,
+            processedAt: new DateTimeOffset(2026, 7, 2, 0, 0, 0, TimeSpan.Zero));
 
         Assert.Empty(Project([saleReturn], sale, June1, June30));
         Assert.Single(Project([saleReturn], sale, July1, July31));
@@ -140,8 +149,20 @@ public class ReturnAdjustmentProjectorTests
     public void Project_OrdersByPostingTime()
     {
         var sale = Sale(ShopId);
-        var later = Return(sale, approved: 118m, taxable: 100m, tax: 18m, returnNumber: "RET-B", processedAt: new DateTimeOffset(2026, 6, 20, 0, 0, 0, TimeSpan.Zero));
-        var earlier = Return(sale, approved: 118m, taxable: 100m, tax: 18m, returnNumber: "RET-A", processedAt: new DateTimeOffset(2026, 6, 5, 0, 0, 0, TimeSpan.Zero));
+        var later = Return(
+            sale,
+            approved: 118m,
+            taxable: 100m,
+            tax: 18m,
+            returnNumber: "RET-B",
+            processedAt: new DateTimeOffset(2026, 6, 20, 0, 0, 0, TimeSpan.Zero));
+        var earlier = Return(
+            sale,
+            approved: 118m,
+            taxable: 100m,
+            tax: 18m,
+            returnNumber: "RET-A",
+            processedAt: new DateTimeOffset(2026, 6, 5, 0, 0, 0, TimeSpan.Zero));
 
         var entries = Project([later, earlier], sale, June1, June30);
 
@@ -151,25 +172,95 @@ public class ReturnAdjustmentProjectorTests
     [Fact]
     public void Project_MultiRateReturn_GroupsTaxByRateAndNegatesItOnVoid()
     {
-        var fivePercent = SaleItem.CreateGoods(ShopId, Guid.NewGuid(), Guid.NewGuid(), "Tea", "TEA-1", 1m, 40m, 100m, 120m, 5m, false, false);
-        var eighteenPercent = SaleItem.CreateGoods(ShopId, Guid.NewGuid(), Guid.NewGuid(), "Soap", "SOAP-1", 1m, 60m, 100m, 120m, 18m, false, false);
+        var fivePercent = SaleItem.CreateGoods(
+            ShopId,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "Tea",
+            "TEA-1",
+            1m,
+            40m,
+            100m,
+            120m,
+            5m,
+            false,
+            false);
+        var eighteenPercent = SaleItem.CreateGoods(
+            ShopId,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "Soap",
+            "SOAP-1",
+            1m,
+            60m,
+            100m,
+            120m,
+            18m,
+            false,
+            false);
         var sale = TestSales.Create(
             ShopId, "INV-MULTI", null, null, null, PaymentMethod.Cash, new DateTimeOffset(2026, 6, 10, 9, 0, 0, TimeSpan.Zero),
             223m, 0m, 223m, 23m, [fivePercent, eighteenPercent]);
         var saleReturn = SaleReturn.Record(
-            ShopId, sale.Id, "RET-MULTI", new DateTimeOffset(2026, 6, 12, 9, 0, 0, TimeSpan.Zero), global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(new DateTimeOffset(2026, 6, 12, 9, 0, 0, TimeSpan.Zero)), Guid.NewGuid(), null,
+            ShopId,
+            sale.Id,
+            "RET-MULTI",
+            new DateTimeOffset(2026, 6, 12, 9, 0, 0, TimeSpan.Zero),
+            global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(new DateTimeOffset(2026, 6, 12, 9, 0, 0, TimeSpan.Zero)),
+            Guid.NewGuid(),
+            null,
             223m, 0m, 223m, ReturnPayoutDestination.Refund, 200m, 23m, null, null,
             [
-                new SaleReturnLineInput(ShopId, fivePercent.Id, 1m, SaleReturnCondition.Restockable, 40m, 100m, 5m, false, 105m, 105m, 100m, 5m, null),
-                new SaleReturnLineInput(ShopId, eighteenPercent.Id, 1m, SaleReturnCondition.Restockable, 60m, 100m, 18m, false, 118m, 118m, 100m, 18m, null),
+                new SaleReturnLineInput(
+                    ShopId,
+                    fivePercent.Id,
+                    1m,
+                    SaleReturnCondition.Restockable,
+                    40m,
+                    100m,
+                    5m,
+                    false,
+                    105m,
+                    105m,
+                    100m,
+                    5m,
+                    null),
+                new SaleReturnLineInput(
+                    ShopId,
+                    eighteenPercent.Id,
+                    1m,
+                    SaleReturnCondition.Restockable,
+                    60m,
+                    100m,
+                    18m,
+                    false,
+                    118m,
+                    118m,
+                    100m,
+                    18m,
+                    null),
             ]).Value;
+        PostMultiRateReturn(fivePercent, eighteenPercent, saleReturn);
+
+        AssertProjectedRates(sale, saleReturn);
+    }
+
+    private static void PostMultiRateReturn(SaleItem fivePercent, SaleItem eighteenPercent, SaleReturn saleReturn)
+    {
         var snapshot = ReturnAccountingSnapshot.Create(
             "proportional-line-tax/1",
             [new ReturnLineAccounting(fivePercent.Id, 100m, 5m, 0m), new ReturnLineAccounting(eighteenPercent.Id, 100m, 18m, 0m)],
             [new ReturnSettlementInput(ReturnSettlementKind.ExternalRefund, 223m)]).Value;
         Assert.False(saleReturn.PostAccounting(snapshot).IsError);
-        saleReturn.Void(new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero), global::Intelibill.Domain.Common.BusinessCalendar.DateOf(new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero)), Guid.NewGuid(), "Entered twice");
+        saleReturn.Void(
+            new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero),
+            global::Intelibill.Domain.Common.BusinessCalendar.DateOf(new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero)),
+            Guid.NewGuid(),
+            "Entered twice");
+    }
 
+    private static void AssertProjectedRates(Domain.Entities.Sale sale, SaleReturn saleReturn)
+    {
         var june = Assert.Single(Project([saleReturn], sale, June1, June30));
         var july = Assert.Single(Project([saleReturn], sale, July1, July31));
 
@@ -241,7 +332,16 @@ public class ReturnAdjustmentProjectorTests
     private static void AttachDocument(Sale sale, string? placeOfSupply)
     {
         var shop = Shop.Create("Main", "1 Road", "Bengaluru", "Karnataka", "560001", null, null, null);
-        Assert.False(shop.DeclareTaxProfile(null, "29", TaxRegime.Regular, "29AAPFU0939F1ZR", null, EInvoiceStatus.BelowThreshold, Guid.NewGuid(), sale.SoldAt).IsError);
+        Assert.False(
+            shop.DeclareTaxProfile(
+                null,
+                "29",
+                TaxRegime.Regular,
+                "29AAPFU0939F1ZR",
+                null,
+                EInvoiceStatus.BelowThreshold,
+                Guid.NewGuid(),
+                sale.SoldAt).IsError);
         var profile = InvoiceSellerProfileCapture.Capture(shop).Value;
         var document = InvoiceDocumentBuilder.Build(
             new InvoiceIssueContext(profile, null, placeOfSupply, sale.SoldAt, FiscalYear.ForDate(sale.SoldAt)),

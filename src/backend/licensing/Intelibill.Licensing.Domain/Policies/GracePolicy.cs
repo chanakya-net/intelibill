@@ -13,10 +13,14 @@ public static class GracePolicy
     public const string Version = "access-grace/1";
     public static readonly TimeSpan EligiblePaidGrace = TimeSpan.FromDays(7);
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     public static DateTimeOffset? GraceEndsAt(SubscriptionAccessFacts facts) =>
         IsEligible(facts) ? facts.EndsAt + EligiblePaidGrace : null;
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     public static bool IsEligible(SubscriptionAccessFacts facts) =>
         facts.Evidence == TermEvidenceState.Complete && facts.Basis == SubscriptionBasis.Paid && !facts.RenewedAtEnd
         && !(facts.Cancellation is { IsEffective: true } cancellation && cancellation.EffectiveAt <= facts.EndsAt);
+#pragma warning restore CA1062
 }

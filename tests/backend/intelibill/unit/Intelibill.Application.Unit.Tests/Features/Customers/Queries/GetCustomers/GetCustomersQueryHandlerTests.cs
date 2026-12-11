@@ -17,7 +17,12 @@ public class GetCustomersQueryHandlerTests
 
     public GetCustomersQueryHandlerTests()
     {
-        _handler = new GetCustomersQueryHandler(_customerRepository, _customerLedgerEntryRepository, _saleRepository, BusinessTestDoubles.AnyShop(), BusinessTestDoubles.ClockAt(_time));
+        _handler = new GetCustomersQueryHandler(
+            _customerRepository,
+            _customerLedgerEntryRepository,
+            _saleRepository,
+            BusinessTestDoubles.AnyShop(),
+            BusinessTestDoubles.ClockAt(_time));
     }
 
     [Fact]
@@ -26,7 +31,11 @@ public class GetCustomersQueryHandlerTests
         var shopId = Guid.NewGuid();
         _customerRepository.GetByShopIdAsync(shopId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Customer>());
-        _saleRepository.GetCustomerSalesMetricsAsync(shopId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<UtcDateWindow>(), Arg.Any<CancellationToken>())
+        _saleRepository.GetCustomerSalesMetricsAsync(
+            shopId,
+            Arg.Any<IReadOnlyCollection<Guid>>(),
+            Arg.Any<UtcDateWindow>(),
+            Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, CustomerSalesMetricsReadModel>());
 
         var result = await _handler.HandleAsync(new GetCustomersQuery(shopId), CancellationToken.None);
@@ -49,7 +58,11 @@ public class GetCustomersQueryHandlerTests
                 [c1.Id] = 15m,
                 [c2.Id] = 0m,
             });
-        _saleRepository.GetCustomerSalesMetricsAsync(shopId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<UtcDateWindow>(), Arg.Any<CancellationToken>())
+        _saleRepository.GetCustomerSalesMetricsAsync(
+            shopId,
+            Arg.Any<IReadOnlyCollection<Guid>>(),
+            Arg.Any<UtcDateWindow>(),
+            Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, CustomerSalesMetricsReadModel>());
 
         var result = await _handler.HandleAsync(new GetCustomersQuery(shopId), CancellationToken.None);
@@ -81,7 +94,11 @@ public class GetCustomersQueryHandlerTests
             .Returns(new[] { c1 });
         _customerLedgerEntryRepository.GetCustomerBalancesAsync(shopId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, decimal> { [c1.Id] = 15m });
-        _saleRepository.GetCustomerSalesMetricsAsync(shopId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<UtcDateWindow>(), Arg.Any<CancellationToken>())
+        _saleRepository.GetCustomerSalesMetricsAsync(
+            shopId,
+            Arg.Any<IReadOnlyCollection<Guid>>(),
+            Arg.Any<UtcDateWindow>(),
+            Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, CustomerSalesMetricsReadModel>
             {
                 [c1.Id] = new CustomerSalesMetricsReadModel(c1.Id, 5, 500m, 120m)
@@ -105,7 +122,11 @@ public class GetCustomersQueryHandlerTests
             .Returns(new[] { c1 });
         _customerLedgerEntryRepository.GetCustomerBalancesAsync(shopId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, decimal> { [c1.Id] = 0m });
-        _saleRepository.GetCustomerSalesMetricsAsync(shopId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<UtcDateWindow>(), Arg.Any<CancellationToken>())
+        _saleRepository.GetCustomerSalesMetricsAsync(
+            shopId,
+            Arg.Any<IReadOnlyCollection<Guid>>(),
+            Arg.Any<UtcDateWindow>(),
+            Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, CustomerSalesMetricsReadModel>());
 
         await _handler.HandleAsync(new GetCustomersQuery(shopId), CancellationToken.None);

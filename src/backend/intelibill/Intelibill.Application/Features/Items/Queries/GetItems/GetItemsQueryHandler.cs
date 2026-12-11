@@ -19,16 +19,21 @@ public sealed class GetItemsQueryHandler(
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 100;
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<ItemCatalogResultDto>> HandleAsync(GetItemsQuery query, CancellationToken cancellationToken)
     {
         var caller = await userRepository.GetByIdWithDetailsAsync(query.UserId, cancellationToken);
         if (caller is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var callerMembership = caller.ShopMemberships.FirstOrDefault(sm => sm.ShopId == query.ActiveShopId);
         if (callerMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ActiveShopId, cancellationToken);
         var minimumHsnDigits = await GstGapRules.ResolveMinimumHsnDigitsAsync(
@@ -65,6 +70,7 @@ public sealed class GetItemsQueryHandler(
                 result.Summary.TotalStockValueAtSalesPrice),
             GstGaps: result.GstGaps ?? GstGapCounts.Zero);
     }
+#pragma warning restore CA1062
 
     private static ItemDto ToDto(ItemCatalogReadModel item) =>
         new(

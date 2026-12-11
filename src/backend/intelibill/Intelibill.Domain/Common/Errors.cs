@@ -10,7 +10,9 @@ public static partial class Errors
             Error.Validation("SaleReturn.NoteRequired", $"Return line note is required for {reason}.");
 
         public static Error ReturnPayoutDestinationRequired =>
-            Error.Validation("SaleReturn.PayoutDestinationRequired", "Payout destination is required when payout amount is greater than zero.");
+            Error.Validation(
+                "SaleReturn.PayoutDestinationRequired",
+                "Payout destination is required when payout amount is greater than zero.");
 
         public static Error ReturnPayoutDestinationInvalid =>
             Error.Validation("SaleReturn.PayoutDestinationInvalid", "Return payout destination must be a recognised value.");
@@ -25,16 +27,24 @@ public static partial class Errors
             Error.Validation("SaleReturn.AccountingPolicyRequired", "The accounting policy version is required.");
 
         public static Error ReturnAccountingAmountInvalid =>
-            Error.Validation("SaleReturn.AccountingAmountInvalid", "Accounting amounts must be non-negative with at most two decimal places.");
+            Error.Validation(
+                "SaleReturn.AccountingAmountInvalid",
+                "Accounting amounts must be non-negative with at most two decimal places.");
 
         public static Error ReturnAccountingLineMismatch =>
-            Error.Validation("SaleReturn.AccountingLineMismatch", "Each return line must be classified once and its adjustment must equal its approved refund.");
+            Error.Validation(
+                "SaleReturn.AccountingLineMismatch",
+                "Each return line must be classified once and its adjustment must equal its approved refund.");
 
         public static Error ReturnAccountingSettlementMismatch =>
-            Error.Validation("SaleReturn.AccountingSettlementMismatch", "Settlement legs must equal the approved refund, split as recorded between due reduction and payout.");
+            Error.Validation(
+                "SaleReturn.AccountingSettlementMismatch",
+                "Settlement legs must equal the approved refund, split as recorded between due reduction and payout.");
 
         public static Error ReturnAccountingSettlementInvalid =>
-            Error.Validation("SaleReturn.AccountingSettlementInvalid", "Each settlement leg must be positive and reference what settled it.");
+            Error.Validation(
+                "SaleReturn.AccountingSettlementInvalid",
+                "Each settlement leg must be positive and reference what settled it.");
 
         public static Error ItemsRequired =>
             Error.Validation("Sale.ItemsRequired", "At least one sale item is required.");
@@ -52,7 +62,9 @@ public static partial class Errors
             Error.Validation("Sale.CreditRequiresDueAmount", "Credit sale must include a due amount greater than zero.");
 
         public static Error CustomerIdentityRequiredForDue =>
-            Error.Validation("Sale.CustomerIdentityRequiredForDue", "Customer id or customer phone is required when due amount is greater than zero.");
+            Error.Validation(
+                "Sale.CustomerIdentityRequiredForDue",
+                "Customer id or customer phone is required when due amount is greater than zero.");
 
         public static Error PaidAndDueAmountMismatch =>
             Error.Validation("Sale.PaidAndDueAmountMismatch", "Paid amount and due amount must match sale total.");
@@ -88,6 +100,8 @@ public static partial class Errors
     public static class ItemUnit
     {
         public static Error ChangeWithHistory =>
-            Error.Conflict("Item.UnitChangeWithHistory", "The unit cannot change to a different precision because the item already has stock history.");
+            Error.Conflict(
+                "Item.UnitChangeWithHistory",
+                "The unit cannot change to a different precision because the item already has stock history.");
     }
 }

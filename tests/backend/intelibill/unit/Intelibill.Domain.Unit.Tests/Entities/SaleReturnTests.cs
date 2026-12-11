@@ -415,7 +415,11 @@ public class SaleReturnTests
             customerBalanceAfter: null,
             []).Value;
 
-        var result = saleReturn.Void(voidedAt, global::Intelibill.Domain.Common.BusinessCalendar.DateOf(voidedAt), voidedBy, "  Entry mistake  ");
+        var result = saleReturn.Void(
+            voidedAt,
+            global::Intelibill.Domain.Common.BusinessCalendar.DateOf(voidedAt),
+            voidedBy,
+            "  Entry mistake  ");
 
         Assert.False(result.IsError);
         Assert.True(saleReturn.IsVoided);

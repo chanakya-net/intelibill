@@ -14,20 +14,42 @@ public sealed class PreviewBillingDocumentSupersessionCommandHandler(IManualPaym
         CancellationToken ct)
     {
         var (caller, account, order, predecessorId, metadata) = message;
-        return authority.InManualScopeAsync<BillingDocumentSupersessionPreview>(caller, account, order, false, false,
+        return authority.InManualScopeAsync<BillingDocumentSupersessionPreview>(caller, (account, order), false, false,
             async (_, token) =>
             {
-                if (metadata is null) return Errors.BillingDocument.Invalid;
+                if (metadata is null)
+                {
+                    return Errors.BillingDocument.Invalid;
+                }
+
                 if (BillingDocumentRules.MetadataRefusal(metadata, clock.Time.GetUtcNow()) is { } refusal)
+                {
                     return refusal;
-                if (!metadataValidator.Validate(metadata).IsValid) return Errors.BillingDocument.Invalid;
+                }
+
+                if (!metadataValidator.Validate(metadata).IsValid)
+                {
+                    return Errors.BillingDocument.Invalid;
+                }
+
                 var accepted = await BillingDocumentRules.AcceptedOrderAsync(orders, account, order, token);
-                if (accepted is null) return Errors.BillingDocument.OrderNotFound;
+                if (accepted is null)
+                {
+                    return Errors.BillingDocument.OrderNotFound;
+                }
+
                 var predecessor = await documents.FindVersionAsync(account, order, predecessorId, token);
-                if (predecessor is null) return Errors.BillingDocument.PredecessorNotFound;
+                if (predecessor is null)
+                {
+                    return Errors.BillingDocument.PredecessorNotFound;
+                }
+
                 var latest = await documents.FindLatestAsync(account, order, token);
                 if (latest is null || latest.VersionId != predecessor.VersionId)
+                {
                     return Errors.BillingDocument.PredecessorStale;
+                }
+
                 var confirmations = await documents.CountConfirmationsAsync(account, order, token);
                 var digest = BillingDocumentRules.SupersedePreviewDigest(account, order, accepted, predecessor, metadata);
                 return new BillingDocumentSupersessionPreview(account, order, accepted, confirmations,

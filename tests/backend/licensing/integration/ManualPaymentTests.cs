@@ -5,7 +5,9 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
-public sealed partial class ManualPaymentTests(LicensingPostgreSqlFixture database, ITestOutputHelper output) : IClassFixture<LicensingPostgreSqlFixture>
+public sealed partial class ManualPaymentTests(
+    LicensingPostgreSqlFixture database,
+    ITestOutputHelper output) : IClassFixture<LicensingPostgreSqlFixture>
 {
     [Fact]
     public async Task FullManualReceiptFulfilsAllNamedShopsOnce()
@@ -53,7 +55,8 @@ public sealed partial class ManualPaymentTests(LicensingPostgreSqlFixture databa
         ["ManualPayments:ReferenceKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
     };
 
-    internal static string Path(CheckoutQuoteV1 quote) => $"/api/admin/accounts/{quote.AccountId:D}/orders/{quote.OrderId:D}/manual-payments";
+    internal static string Path(
+        CheckoutQuoteV1 quote) => $"/api/admin/accounts/{quote.AccountId:D}/orders/{quote.OrderId:D}/manual-payments";
 
     internal static ConfirmManualPayment Receipt(CheckoutQuoteV1 quote, DateTimeOffset now) =>
         new(Guid.NewGuid(), quote.Revision, quote.SnapshotHash, "fixture-bank", "fixture/1",

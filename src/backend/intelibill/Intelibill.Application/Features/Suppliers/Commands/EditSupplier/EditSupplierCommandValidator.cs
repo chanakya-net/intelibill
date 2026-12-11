@@ -39,7 +39,9 @@ internal sealed class EditSupplierCommandValidator : AbstractValidator<EditSuppl
             var profile = SupplierGstProfile.Create(
                 command.RegistrationType, command.Gstin, command.StateCode, command.Pan, command.LegalName);
             if (profile.IsError)
+            {
                 PartyGstValidation.AddFailures(context, profile.Errors);
+            }
         });
     }
 }

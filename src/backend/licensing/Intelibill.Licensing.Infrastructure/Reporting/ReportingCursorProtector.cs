@@ -15,7 +15,11 @@ internal sealed class ReportingCursorProtector(IDataProtectionProvider protectio
 
     public byte[]? Unprotect(string kind, Guid account, string token)
     {
-        if (!Base64Url.IsValid(token)) return null;
+        if (!Base64Url.IsValid(token))
+        {
+            return null;
+        }
+
         try
         {
             return Protector(kind, account).Unprotect(Base64Url.DecodeFromChars(token));

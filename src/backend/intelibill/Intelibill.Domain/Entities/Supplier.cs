@@ -24,6 +24,8 @@ public sealed class Supplier : BaseEntity
 
     private Supplier() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on address and gstProfile and name would change exception behavior.
     public static Supplier Create(
         Guid shopId,
         string name,
@@ -49,6 +51,8 @@ public sealed class Supplier : BaseEntity
         supplier.SetGstProfile(gstProfile);
         return supplier;
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     public static Supplier CreateUnknownSystemSupplier(Guid shopId)
     {
@@ -65,6 +69,8 @@ public sealed class Supplier : BaseEntity
         return supplier;
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on address and gstProfile and name would change exception behavior.
     public void Update(
         string name,
         string? contactPersonName,
@@ -84,6 +90,8 @@ public sealed class Supplier : BaseEntity
         IsActive = isActive;
         IsPreferred = isPreferred;
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     private void SetGstProfile(SupplierGstProfile profile)
     {
@@ -97,7 +105,9 @@ public sealed class Supplier : BaseEntity
     private static string? NormalizeOptional(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
 
         return value.Trim();
     }

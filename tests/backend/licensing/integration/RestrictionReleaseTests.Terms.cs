@@ -143,7 +143,11 @@ public sealed partial class RestrictionReleaseTests
     private static async Task WriteBoundaryEvidenceAsync(string state, int microseconds, JsonElement preview,
         JsonElement merchantStatus, string? decision)
     {
-        if (Environment.GetEnvironmentVariable("RESTRICTION_RELEASE_EVIDENCE") is not { Length: > 0 } directory) return;
+        if (Environment.GetEnvironmentVariable("RESTRICTION_RELEASE_EVIDENCE") is not { Length: > 0 } directory)
+        {
+            return;
+        }
+
         await File.WriteAllTextAsync(Path.Combine(directory, $"term-{state}-{microseconds}.json"),
             JsonSerializer.Serialize(new { preview, merchantStatus, decision }));
     }

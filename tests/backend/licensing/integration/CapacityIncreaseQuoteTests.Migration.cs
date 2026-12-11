@@ -30,8 +30,11 @@ public sealed partial class CapacityIncreaseQuoteTests
             "DELETE FROM public.capacity_change_quote_shops",
             "TRUNCATE public.capacity_change_quotes CASCADE",
         })
+        {
             Assert.Equal("55000", (await Assert.ThrowsAsync<PostgresException>(() =>
                 LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, statement))).SqlState);
+        }
+
         Assert.Equal(1L, await fixture.CountAsync("capacity_change_quotes", $"term_id = '{term:D}' AND amount_paise = 7759"));
         Assert.Equal(before, await EvidenceAsync(fixture, term));
     }

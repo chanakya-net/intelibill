@@ -76,7 +76,9 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
             "SELECT event_id::text FROM audit_outbox UNION ALL SELECT event_id::text FROM identity_audit_outbox");
 
         foreach (var path in SignedReceiverPaths)
+        {
             await AssertRefusedByReceiverAsync(client, path);
+        }
 
         var after = await ReadRowsAsync(host, "SELECT policy_id || ' ' || bucket_key FROM rate_limit_buckets");
         Assert.Equal(buckets.Order(), after.Order());
@@ -114,12 +116,14 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         }
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     /// <summary>
     /// Licensing reads a changed closure review by its 409 status, problem+json content type and code. The writer goes
     /// around MVC's problem details service, which would send an empty body for a controller without [ApiController].
     /// </summary>
     [Fact]
     public async Task Closure_validation_answers_a_changed_review_with_the_problem_licensing_reads()
+#pragma warning restore CA1506
     {
         using var key = RSA.Create(2048);
         using var host = CreateHost(key, services =>
@@ -192,7 +196,10 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         await using var reader = await command.ExecuteReaderAsync(Ct);
         var rows = new List<string>();
         while (await reader.ReadAsync(Ct))
+        {
             rows.Add(reader.GetString(0));
+        }
+
         return rows;
     }
 

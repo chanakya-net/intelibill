@@ -46,7 +46,7 @@ public sealed class GstLookupEndpointTests
     [InlineData("GstinApi", GstinApiJson, "https://www.gstinapi.in/v1/gstin/" + Gstin + "?include=profile")]
     public async Task Get_WithEitherProvider_ReturnsStableRegistrationFields(string provider, string json, string expectedUri)
     {
-        var upstream = new StubGstProvider(HttpStatusCode.OK, json);
+        using var upstream = new StubGstProvider(HttpStatusCode.OK, json);
         await using var factory = CreateFactory(upstream, provider);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", "shared-key");
@@ -103,7 +103,7 @@ public sealed class GstLookupEndpointTests
     [InlineData("GstinApi", GstinApiJson)]
     public async Task Get_ReusesFullRegistrationForTheSameNormalizedGstin(string provider, string json)
     {
-        var upstream = new StubGstProvider(HttpStatusCode.OK, json);
+        using var upstream = new StubGstProvider(HttpStatusCode.OK, json);
         await using var factory = CreateFactory(upstream, provider);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", "shared-key");
@@ -122,7 +122,7 @@ public sealed class GstLookupEndpointTests
     [Fact]
     public async Task Get_RefreshBypassesCacheAndPendingIsNotReused()
     {
-        var upstream = new StubGstProvider(HttpStatusCode.OK, IndiaCosJson);
+        using var upstream = new StubGstProvider(HttpStatusCode.OK, IndiaCosJson);
         await using var factory = CreateFactory(upstream, permitLimit: 4);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", "shared-key");
@@ -143,6 +143,7 @@ public sealed class GstLookupEndpointTests
         Assert.Equal(3, upstream.Calls);
     }
 
+#pragma warning disable CA1062 // An explicit null guard on key would change exception behavior.
     [Theory]
     [InlineData("", "27AAOCM9194L2ZF", HttpStatusCode.Unauthorized)]
     [InlineData("wrong-key", "27AAOCM9194L2ZF", HttpStatusCode.Unauthorized)]
@@ -151,7 +152,7 @@ public sealed class GstLookupEndpointTests
     [InlineData("shared-key", "27AAOCM9194L2ZF?refresh=maybe", HttpStatusCode.BadRequest)]
     public async Task Get_RejectsUnauthorizedOrInvalidRequestsLocally(string key, string identifier, HttpStatusCode status)
     {
-        var upstream = new StubGstProvider(HttpStatusCode.OK, IndiaCosJson);
+        using var upstream = new StubGstProvider(HttpStatusCode.OK, IndiaCosJson);
         await using var factory = CreateFactory(upstream);
         using var client = factory.CreateClient();
         if (key.Length > 0)
@@ -164,6 +165,7 @@ public sealed class GstLookupEndpointTests
         Assert.Equal(status, response.StatusCode);
         Assert.Equal(0, upstream.Calls);
     }
+#pragma warning restore CA1062
 
     [Theory]
     [InlineData(HttpStatusCode.Accepted, HttpStatusCode.Accepted, 45)]
@@ -180,7 +182,7 @@ public sealed class GstLookupEndpointTests
         HttpStatusCode status,
         int? retryAfter)
     {
-        var upstream = new StubGstProvider(providerStatus, """{"message":"private-provider-message"}""", retryAfter);
+        using var upstream = new StubGstProvider(providerStatus, """{"message":"private-provider-message"}""", retryAfter);
         await using var factory = CreateFactory(upstream);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", "shared-key");
@@ -203,7 +205,7 @@ public sealed class GstLookupEndpointTests
     [InlineData("GstinApi")]
     public async Task Get_WithoutSelectedProviderKey_Returns503WithoutCallingUpstream(string provider)
     {
-        var upstream = new StubGstProvider(HttpStatusCode.OK, IndiaCosJson);
+        using var upstream = new StubGstProvider(HttpStatusCode.OK, IndiaCosJson);
         await using var factory = CreateFactory(upstream, provider, configureProviderKeys: false);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", "shared-key");
@@ -221,7 +223,7 @@ public sealed class GstLookupEndpointTests
     [InlineData("GstinApi", """{"success":true,"data":{"gstin":"24AAOCM9194L2ZF"}}""")]
     public async Task Get_RejectsMalformedOrUnrelatedProviderRecords(string provider, string json)
     {
-        var upstream = new StubGstProvider(HttpStatusCode.OK, json);
+        using var upstream = new StubGstProvider(HttpStatusCode.OK, json);
         await using var factory = CreateFactory(upstream, provider);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", "shared-key");
@@ -236,7 +238,7 @@ public sealed class GstLookupEndpointTests
     public async Task Get_MarksGstinApiSampleAsTestData()
     {
         const string sample = """{"success":true,"test":true,"data":{"gstin":"00AAAAA0000A1ZT","status":"Active"}}""";
-        var upstream = new StubGstProvider(HttpStatusCode.OK, sample);
+        using var upstream = new StubGstProvider(HttpStatusCode.OK, sample);
         await using var factory = CreateFactory(upstream, "GstinApi");
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", "shared-key");
@@ -252,7 +254,7 @@ public sealed class GstLookupEndpointTests
     public async Task Get_WithEmptyIndiaCosAddressObject_ReturnsNullAddress()
     {
         const string json = """{"gstin":"27AAOCM9194L2ZF","legal_name":"Example Ltd","address":{}}""";
-        var upstream = new StubGstProvider(HttpStatusCode.OK, json);
+        using var upstream = new StubGstProvider(HttpStatusCode.OK, json);
         await using var factory = CreateFactory(upstream, "IndiaCos");
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", "shared-key");
@@ -267,7 +269,7 @@ public sealed class GstLookupEndpointTests
     [Fact]
     public async Task Get_ExhaustsGstRateLimitWithoutBlockingHsn()
     {
-        var upstream = new StubGstProvider(HttpStatusCode.OK, IndiaCosJson);
+        using var upstream = new StubGstProvider(HttpStatusCode.OK, IndiaCosJson);
         await using var factory = CreateFactory(upstream);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", "shared-key");
@@ -291,7 +293,9 @@ public sealed class GstLookupEndpointTests
         string provider = "IndiaCos",
         bool configureProviderKeys = true,
         int permitLimit = PermitLimit) =>
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+#pragma warning restore CA2000
         {
             builder.ConfigureAppConfiguration((_, config) =>
                 config.AddInMemoryCollection(new Dictionary<string, string?>

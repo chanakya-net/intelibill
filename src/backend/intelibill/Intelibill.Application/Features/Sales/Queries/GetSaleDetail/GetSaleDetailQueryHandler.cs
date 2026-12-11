@@ -22,6 +22,7 @@ public sealed class GetSaleDetailQueryHandler(
     private const string PartiallyReturned = "PartiallyReturned";
     private const string FullyReturned = "FullyReturned";
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<SaleDto>> Handle(
         GetSaleDetailQuery query,
@@ -29,11 +30,15 @@ public sealed class GetSaleDetailQueryHandler(
     {
         var authorization = await AuthorizeAsync(query, cancellationToken);
         if (authorization.IsError)
+        {
             return authorization.Errors;
+        }
 
         var sale = await saleRepository.GetByIdAsync(query.SaleId, query.ShopId, cancellationToken);
         if (sale is null)
+        {
             return Error.NotFound("Sale.NotFound", $"Sale '{query.SaleId}' was not found.");
+        }
 
         var itemLookups = await LoadItemLookupsAsync(query, sale, cancellationToken);
 
@@ -62,12 +67,11 @@ public sealed class GetSaleDetailQueryHandler(
         return BuildSaleDto(
             sale,
             itemLookups,
-            returnedQuantityBySaleItemId,
-            activeReturns,
-            creditNotesByReturnId,
+            new ReturnSummary(returnedQuantityBySaleItemId, activeReturns, creditNotesByReturnId),
             creditNoteRedemptions,
             cancellation);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Success>> AuthorizeAsync(
         GetSaleDetailQuery query,
@@ -75,15 +79,21 @@ public sealed class GetSaleDetailQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.UserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         return Result.Success;
     }
@@ -105,15 +115,20 @@ public sealed class GetSaleDetailQueryHandler(
         return new ItemLookups(itemNameById, itemById);
     }
 
+    private readonly record struct ReturnSummary(
+        IReadOnlyDictionary<Guid, decimal> ReturnedQuantityBySaleItemId,
+        IReadOnlyList<SaleReturn> ActiveReturns,
+        IReadOnlyDictionary<Guid, SaleReturnCreditNoteSummaryDto?> CreditNotesByReturnId);
+
     private static SaleDto BuildSaleDto(
         Sale sale,
         ItemLookups itemLookups,
-        IReadOnlyDictionary<Guid, decimal> returnedQuantityBySaleItemId,
-        IReadOnlyList<SaleReturn> activeReturns,
-        IReadOnlyDictionary<Guid, SaleReturnCreditNoteSummaryDto?> creditNotesByReturnId,
+        ReturnSummary returnSummary,
         IReadOnlyList<CreditNoteRedemptionListRow> creditNoteRedemptions,
         SaleCancellation? cancellation)
     {
+        var (returnedQuantityBySaleItemId, activeReturns, creditNotesByReturnId) = returnSummary;
+
         return new SaleDto(
             sale.Id,
             sale.InvoiceNumber,
@@ -264,7 +279,9 @@ public sealed class GetSaleDetailQueryHandler(
     {
         var returnedQuantity = GetReturnedQuantity(saleItem.Id, returnedQuantityBySaleItemId);
         if (returnedQuantity <= 0m)
+        {
             return NotReturned;
+        }
 
         return returnedQuantity >= saleItem.Quantity ? FullyReturned : PartiallyReturned;
     }

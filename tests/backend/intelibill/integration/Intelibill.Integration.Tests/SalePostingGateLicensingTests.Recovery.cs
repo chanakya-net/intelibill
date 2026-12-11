@@ -86,7 +86,12 @@ public sealed partial class SalePostingGateLicensingTests
         var lease = await ReadSuccessAsync(reserved);
         var counter = lease.GetProperty("rangeStart").GetInt32().ToString("D6", CultureInfo.InvariantCulture);
         var invoice = lease.GetProperty("prefix").GetString() + counter;
-        var payload = OfflinePayload(device, invoice, goods, end.AddMicroseconds(-1), OfflineIssuer.Of(client.DefaultRequestHeaders.Authorization!.Parameter!));
+        var payload = OfflinePayload(
+            device,
+            invoice,
+            goods,
+            end.AddMicroseconds(-1),
+            OfflineIssuer.Of(client.DefaultRequestHeaders.Authorization!.Parameter!));
         _clock.Now = end;
 
         using var sync = await client.PostAsJsonAsync("/api/sales/offline-sync", payload, Ct);
@@ -127,7 +132,9 @@ public sealed partial class SalePostingGateLicensingTests
         db.ShopMemberships.Add(ShopMembership.Create(shop, user, ShopRole.Staff, isDefault: false));
         await db.SaveChangesAsync(Ct);
         using var switched = await client.PostAsJsonAsync("/api/shops/switch", new { shopId = shop }, Ct);
-        client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(switched)).GetProperty("accessToken").GetString());
+        client.DefaultRequestHeaders.Authorization = new(
+            "Bearer",
+            (await ReadSuccessAsync(switched)).GetProperty("accessToken").GetString());
         return user;
     }
 

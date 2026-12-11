@@ -31,7 +31,9 @@ public sealed partial class MoneyReportingTests(LicensingPostgreSqlFixture datab
         using var billing = await SeededBillingAsync(fixture);
         using (var receipt = await ComplimentaryGrantFixture.PostAsync(billing, ManualPaymentTests.Path(manualQuote),
                    ManualPaymentTests.Receipt(manualQuote, Instant.AddMinutes(-5))))
+        {
             Assert.Equal(HttpStatusCode.Created, receipt.StatusCode);
+        }
 
         // The facts the report reads: one provider capture for three shops, one manual receipt, one free grant, one trial.
         Assert.Equal(1L, await fixture.CountAsync("verified_payments"));

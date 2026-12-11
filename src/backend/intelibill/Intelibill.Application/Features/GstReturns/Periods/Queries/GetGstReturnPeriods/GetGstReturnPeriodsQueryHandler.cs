@@ -24,6 +24,7 @@ public sealed class GetGstReturnPeriodsQueryHandler(
     IGstReturnPeriodRepository gstReturnPeriodRepository,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<GstReturnPeriodsOverviewDto>> HandleAsync(
         GetGstReturnPeriodsQuery query,
@@ -64,6 +65,7 @@ public sealed class GetGstReturnPeriodsQueryHandler(
 
         return await BuildApplicableOverviewAsync(shop.Id, shop.TaxRegime, gstin!, fiscalYear, today, cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<GstReturnPeriodsOverviewDto> BuildApplicableOverviewAsync(
         Guid shopId,

@@ -16,31 +16,45 @@ internal sealed partial class MerchantBillingClient
         Guid accountId, MerchantBillingInvitation request, CancellationToken cancellationToken)
     {
         if (request.OperationKey == Guid.Empty)
+        {
             return MerchantBillingErrors.OperationKeyInvalid;
+        }
+
         if (NormalizeRecipient(request.RecipientKind, request.Recipient) is not { } recipient)
+        {
             return MerchantBillingInvitationErrors.InvalidRecipient;
+        }
 
         var path = BillingInvitationsV1.AccountInvitations(accountId);
         var owner = await ReadInvitationAsync<BillingOwnerRevisionV1>(caller,
             new(BillingInvitationsV1.OwnerCheck, HttpMethod.Get, path + "/owner", accountId, []),
             result => result.OwnerRevision > 0, cancellationToken);
         if (owner.IsError)
+        {
             return owner.Errors;
+        }
+
         if (request.ExpectedOwnerRevision != owner.Value.OwnerRevision)
+        {
             return MerchantBillingInvitationErrors.StaleRevision;
+        }
 
         var digest = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
             new { accountId, request.OperationKey, request.ExpectedOwnerRevision, request.RecipientKind, recipient })));
-        return await SendInvitationAsync(caller, accountId, path, request, recipient, digest, cancellationToken);
+        return await SendInvitationAsync(caller, accountId, path, request, (recipient, digest), cancellationToken);
     }
 
     private async Task<ErrorOr<BillingInvitationAcknowledgementV1>> SendInvitationAsync(MerchantBillingCaller caller,
-        Guid accountId, string path, MerchantBillingInvitation request, string recipient, string digest,
+        Guid accountId, string path, MerchantBillingInvitation request, (string Recipient, string Digest) destination,
         CancellationToken cancellationToken)
     {
+        var (recipient, digest) = destination;
         var actor = await ResolveVerifiedRecipientAsync(request.RecipientKind, recipient, cancellationToken);
         if (actor.IsError)
+        {
             return actor.Errors;
+        }
+
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new IssueBillingInvitationV1(request.OperationKey,
             request.ExpectedOwnerRevision, actor.Value, digest));
         return await ReadInvitationAsync<BillingInvitationAcknowledgementV1>(caller,
@@ -68,7 +82,10 @@ internal sealed partial class MerchantBillingClient
     private string? NormalizeRecipient(string? kind, string? recipient)
     {
         if (recipient?.Trim() is not { Length: > 0 and <= 254 } value || value.Any(char.IsControl))
+        {
             return null;
+        }
+
         return kind switch
         {
             "email" when MailAddress.TryCreate(value, out var parsed) && parsed.Address == value => value.ToLowerInvariant(),
@@ -98,17 +115,27 @@ internal sealed partial class MerchantBillingClient
         int revision, string? displayName, CancellationToken cancellationToken)
     {
         if (revision < 1)
+        {
             return MerchantBillingInvitationErrors.UnavailableInvitation;
+        }
+
         if (!BillingInvitationsV1.TryNormalizeDisplayName(displayName, out var name))
+        {
             return Errors.Billing.MemberDisplayNameInvalid;
+        }
 
         var proof = await ReadInvitationAsync<BillingInvitationProofV1>(caller,
             new(BillingInvitationsV1.Proof, HttpMethod.Post, BillingInvitationsV1.Invitation(invitationId, "proof"), null, []),
             result => result.Token is { Length: BillingInvitationsV1.TokenLength } && result.Revision > 0, cancellationToken);
         if (proof.IsError)
+        {
             return proof.Errors;
+        }
+
         if (proof.Value.Revision != revision)
+        {
             return MerchantBillingInvitationErrors.UnavailableInvitation;
+        }
 
         var body = JsonSerializer.SerializeToUtf8Bytes(new AcceptBillingInvitationV1(proof.Value.Token, revision, name));
         return await ReadInvitationAsync<BillingAccountV1>(caller,

@@ -30,7 +30,8 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
         using var rsa = TestRsaKeys.Create(TestRsaKeyPurpose.General);
         await using var s = await StartAsync(database, rsa, browser: true);
         using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(8));
-        try { await RunAsync(s, evidence, scratch.FullName, limit.Token); }
+        try
+        { await RunAsync(s, evidence, scratch.FullName, limit.Token); }
         finally { scratch.Delete(recursive: true); }
     }
 
@@ -77,19 +78,33 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
         string scratch, CancellationToken ct)
     {
         var committed = Path.Combine(scratch, "v2-committed");
-        while (!process.HasExited && !File.Exists(committed)) await Task.Delay(50, ct);
-        if (process.HasExited) return;
+        while (!process.HasExited && !File.Exists(committed))
+        {
+            await Task.Delay(50, ct);
+        }
+
+        if (process.HasExited)
+        {
+            return;
+        }
+
         await ManualPaymentBrowserTests.SetFixtureBrowserOriginAsync(s.F.Checkout, SessionRefreshCookieBrowser.Origin, ct);
         using var manager = await s.F.Checkout.Trial.Catalogue.SignInOperatorAsync(managerSeed, TransferManagerEmail);
         await CoverageTransferApprovalTests.ApplyTransferAsync(s, manager);
         await File.WriteAllTextAsync(Path.Combine(scratch, "transfer-applied"), "applied", ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task WriteFixtureAsync(Scenario s, CoverageTransferApprovalTests.OriginalDocument doc, byte[] v1Pdf, byte[] v2Pdf,
         string financeSeed, string scratch, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, "fixture.json"), options);
         await JsonSerializer.SerializeAsync(file, new
         {
@@ -119,7 +134,10 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
             RedirectStandardError = true,
         };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Config })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["INVOICE_CORRECTION_ADMIN_WEB"] = adminOrigin;
         start.Environment["INVOICE_CORRECTION_MERCHANT_WEB"] = merchantOrigin;
         start.Environment["INVOICE_CORRECTION_TEMPORARY"] = scratch;
@@ -131,8 +149,10 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
     private sealed record StoredDocumentRow(
         int Version, Guid VersionId, Guid? Predecessor, string Hash, byte[] Bytes, string? Reason);
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task RecordDatabaseEvidenceAsync(Scenario s, CoverageTransferApprovalTests.OriginalDocument doc, byte[] v1Pdf,
         byte[] v2Pdf, string evidence, string adminRoot, string merchantRoot, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var v1Hash = InvoiceAttachmentTests.Hash(v1Pdf);
         var v2Hash = InvoiceAttachmentTests.Hash(v2Pdf);
@@ -187,9 +207,11 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
         Assert.False(string.IsNullOrWhiteSpace(rows[1].Reason));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task WriteBrowserPostgresEvidenceAsync(Guid sourceAccount, object activeAccount, Guid orderId,
         List<StoredDocumentRow> rows, int v1Length, string v1Hash, int v2Length, string v2Hash,
         string evidence, string adminRoot, string merchantRoot, CancellationToken ct)
+#pragma warning restore IB1004
     {
         using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(
             Path.Combine(merchantRoot, "dist/INVENTORY/browser/ngsw.json"), ct));
@@ -201,14 +223,24 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
 
         await File.WriteAllTextAsync(Path.Combine(evidence, "browser-postgres.json"), JsonSerializer.Serialize(new
         {
-            boundary = "Shipping admin and merchant web builds, real merchant and licensing APIs, real PostgreSQL, development simulator payment and local PDF fixtures only. No live provider verification.",
+            boundary =
+                "Shipping admin and merchant web builds, real merchant and licensing APIs, real PostgreSQL, " +
+                "development simulator payment and local PDF fixtures only. No live provider verification.",
             sourceAccount,
             destinationAccount = activeAccount,
             orderId,
             documentVersions = rows.Count,
             paymentConfirmations = 1,
             v1 = new { versionId = rows[0].VersionId, sha256 = v1Hash, byteLength = v1Length, bytesMatch = true },
-            v2 = new { versionId = rows[1].VersionId, supersedesVersionId = rows[1].Predecessor, sha256 = v2Hash, byteLength = v2Length, bytesMatch = true },
+            v2 = new
+            {
+                versionId = rows[
+                1].VersionId,
+                supersedesVersionId = rows[1].Predecessor,
+                sha256 = v2Hash,
+                byteLength = v2Length,
+                bytesMatch = true
+            },
             adminIndexSha256,
             merchantBuildId,
             merchantIndexSha256,
@@ -227,6 +259,8 @@ internal sealed class InvoiceCorrectionBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("INVOICE_CORRECTION_RUN_BROWSER") != "1")
+        {
             Skip = "Set INVOICE_CORRECTION_RUN_BROWSER=1 after building both shipping web apps.";
+        }
     }
 }

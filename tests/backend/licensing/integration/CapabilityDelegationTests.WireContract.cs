@@ -26,6 +26,8 @@ public sealed partial class CapabilityDelegationTests
     private static void StabilizeVersion(JsonNode body)
     {
         if (body["version"] is JsonValue version && version.TryGetValue<long>(out _))
+        {
             body["version"] = "{number}";
+        }
     }
 }

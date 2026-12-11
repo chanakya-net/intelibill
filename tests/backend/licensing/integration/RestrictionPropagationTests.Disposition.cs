@@ -51,8 +51,16 @@ public sealed partial class RestrictionPropagationTests
         var saleId = await SellFixtureGoodsAsync(shop, batch);
         using var policy = await shop.Client.PutAsJsonAsync("/api/expiry-policies", new
         {
-            expectedCatalogVersion = 1, policy = new { mode = 0, expiryRequired = true, sellThroughExpiryDate = true,
-                warningDays = 7, overrideAllowed = false }, reason = "Require original expiry evidence",
+            expectedCatalogVersion = 1,
+            policy = new
+            {
+                mode = 0,
+                expiryRequired = true,
+                sellThroughExpiryDate = true,
+                warningDays = 7,
+                overrideAllowed = false
+            },
+            reason = "Require original expiry evidence",
         });
         Assert.True(policy.StatusCode == HttpStatusCode.OK, await policy.Content.ReadAsStringAsync());
         var line = await db.SaleItems.Where(row => row.SaleId == saleId).Select(row => row.Id).SingleAsync();
@@ -68,7 +76,12 @@ public sealed partial class RestrictionPropagationTests
         var held = await db.InventoryBatches.AsNoTracking().SingleAsync(row => row.Id == batch.Id);
         using var corrected = await shop.Client.PutAsJsonAsync($"/api/inventory/batches/{batch.Id:D}/prices", new
         {
-            expectedVersion = held.Version, held.BatchNumber, held.Mrp, held.SalesPrice, held.TaxRatePercent, held.TaxIncluded,
+            expectedVersion = held.Version,
+            held.BatchNumber,
+            held.Mrp,
+            held.SalesPrice,
+            held.TaxRatePercent,
+            held.TaxIncluded,
             expiryDate = DateOnly.FromDateTime(fixture.Hosts.Fixture.Clock.Now.UtcDateTime).AddDays(30),
             reason = "Audited original supplier date",
         });
@@ -80,8 +93,11 @@ public sealed partial class RestrictionPropagationTests
     {
         using var sold = await shop.Client.PostAsJsonAsync("/api/sales", new
         {
-            idempotencyKey = Guid.NewGuid().ToString("N"), customerName = "Walk-in customer",
-            paymentMethod = (int)PaymentMethod.Cash, paidAmount = 24, dueAmount = 0,
+            idempotencyKey = Guid.NewGuid().ToString("N"),
+            customerName = "Walk-in customer",
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 24,
+            dueAmount = 0,
             items = new[] { new { batch.Item.Barcode, batch.BatchNumber, itemName = batch.Item.Name, quantity = 2,
                 batch.CostPrice, batch.SalesPrice, batch.Mrp, batch.TaxRatePercent,
                 isPriceIncludingTax = false, inventoryBatchId = batch.Id } },
@@ -93,7 +109,11 @@ public sealed partial class RestrictionPropagationTests
     private static Task<HttpResponseMessage> PostDispositionAsync(Merchant shop, InventoryBatch batch, Guid root, string action) =>
         shop.Client.PostAsJsonAsync($"/api/inventory/batches/{batch.Id:D}/dispositions", new
         {
-            operationKey = Guid.NewGuid().ToString("N"), expectedVersion = batch.Version, quarantineChangeId = root,
-            action, quantity = 1, reason = "Reviewed quarantine",
+            operationKey = Guid.NewGuid().ToString("N"),
+            expectedVersion = batch.Version,
+            quarantineChangeId = root,
+            action,
+            quantity = 1,
+            reason = "Reviewed quarantine",
         });
 }

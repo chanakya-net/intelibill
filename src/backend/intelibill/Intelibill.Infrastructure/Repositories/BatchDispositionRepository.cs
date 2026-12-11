@@ -29,7 +29,10 @@ internal sealed class BatchDispositionRepository(ApplicationDbContext db) : IBat
         CancellationToken ct)
     {
         if (db.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Disposition requires the source transaction.");
+        }
+
         var previousTimeout = await db.ReadLockTimeoutAsync(ct);
         await db.SetLockTimeoutAsync(LockWait.Standard, ct);
         // Read without locking: a batch never moves to another item, and an item has one total row.
@@ -58,7 +61,9 @@ internal sealed class BatchDispositionRepository(ApplicationDbContext db) : IBat
             if (stockEntry is not null
                     && stockEntry.State != EntityState.Modified
                     && stocks.Count > 0)
+            {
                 await stockEntry.ReloadAsync(ct);
+            }
         }
 
         var locked = new List<InventoryBatch>(wanted.Length);
@@ -75,20 +80,30 @@ internal sealed class BatchDispositionRepository(ApplicationDbContext db) : IBat
             if (batch is not null
                     && tracked is not null
                     && !changed)
+            {
                 await db.Entry(batch).ReloadAsync(ct);
+            }
+
             if (batch is not null)
+            {
                 locked.Add(batch);
+            }
         }
 
         await db.SetLocalConfigAsync("lock_timeout", previousTimeout, ct);
         return locked;
     }
     public Task<BatchDispositionChange?> GetRootAsync(Guid shopId, Guid batchId, Guid rootId, CancellationToken ct) =>
-        db.BatchDispositionChanges.AsNoTracking().SingleOrDefaultAsync(x => x.ShopId == shopId && x.InventoryBatchId == batchId && x.Id == rootId && x.RootChangeId == null, ct);
+        db.BatchDispositionChanges.AsNoTracking().SingleOrDefaultAsync(
+            x => x.ShopId == shopId && x.InventoryBatchId == batchId && x.Id == rootId && x.RootChangeId == null,
+            ct);
     public async Task<decimal> GetRemainingAsync(Guid shopId, Guid rootId, CancellationToken ct)
     {
-        var entries = await db.BatchDispositionChanges.AsNoTracking().Where(x => x.ShopId == shopId && (x.Id == rootId || x.RootChangeId == rootId)).ToListAsync(ct);
-        entries.AddRange(db.BatchDispositionChanges.Local.Where(x => db.Entry(x).State == EntityState.Added && x.ShopId == shopId && (x.Id == rootId || x.RootChangeId == rootId)));
+        var entries = await db.BatchDispositionChanges.AsNoTracking().Where(
+            x => x.ShopId == shopId && (x.Id == rootId || x.RootChangeId == rootId)).ToListAsync(ct);
+        entries.AddRange(
+            db.BatchDispositionChanges.Local.Where(
+                x => db.Entry(x).State == EntityState.Added && x.ShopId == shopId && (x.Id == rootId || x.RootChangeId == rootId)));
         return entries.Sum(x => x.RootChangeId == null ? x.Quantity : -x.Quantity);
     }
     public async Task<decimal> GetHeldAsync(Guid shopId, Guid batchId, CancellationToken ct)
@@ -103,9 +118,19 @@ internal sealed class BatchDispositionRepository(ApplicationDbContext db) : IBat
         return saved + staged;
     }
     public Task<bool> HasDateCorrectionAsync(Guid shopId, Guid batchId, DateOnly expiryDate, DateTimeOffset after, CancellationToken ct) =>
-        db.BatchExpiryRevisions.AnyAsync(x => x.ShopId == shopId && x.InventoryBatchId == batchId && x.EffectiveAt >= after && x.NewExpiryDate == expiryDate && x.PreviousExpiryDate != x.NewExpiryDate, ct);
-    public Task<bool> HasHistoryAsync(Guid shopId, Guid batchId, CancellationToken ct) => db.BatchDispositionChanges.AnyAsync(x => x.ShopId == shopId && x.InventoryBatchId == batchId, ct);
+        db.BatchExpiryRevisions.AnyAsync(
+            x => x.ShopId == shopId
+                && x.InventoryBatchId == batchId
+                    && x.EffectiveAt >= after && x.NewExpiryDate == expiryDate && x.PreviousExpiryDate != x.NewExpiryDate,
+            ct);
+    public Task<bool> HasHistoryAsync(
+        Guid shopId,
+        Guid batchId,
+        CancellationToken ct) => db.BatchDispositionChanges.AnyAsync(x => x.ShopId == shopId && x.InventoryBatchId == batchId, ct);
     public async Task<IReadOnlyList<BatchDispositionChange>> GetHistoryAsync(Guid shopId, Guid batchId, CancellationToken ct) =>
-        await db.BatchDispositionChanges.AsNoTracking().Where(x => x.ShopId == shopId && x.InventoryBatchId == batchId).OrderBy(x => x.RecordedAt).ThenBy(x => x.Id).ToListAsync(ct);
-    public async Task AddAsync(BatchDispositionChange change, CancellationToken ct) => await db.BatchDispositionChanges.AddAsync(change, ct);
+        await db.BatchDispositionChanges.AsNoTracking().Where(
+            x => x.ShopId == shopId && x.InventoryBatchId == batchId).OrderBy(x => x.RecordedAt).ThenBy(x => x.Id).ToListAsync(ct);
+    public async Task AddAsync(
+        BatchDispositionChange change,
+        CancellationToken ct) => await db.BatchDispositionChanges.AddAsync(change, ct);
 }

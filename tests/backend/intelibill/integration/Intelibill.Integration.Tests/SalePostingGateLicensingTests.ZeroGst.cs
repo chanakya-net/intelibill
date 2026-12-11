@@ -36,7 +36,12 @@ public sealed partial class SalePostingGateLicensingTests
 
         object Post(decimal paidAmount) => new
         {
-            request.IdempotencyKey, request.PaymentMethod, request.DueAmount, request.Items, paidAmount, saleDiscount,
+            request.IdempotencyKey,
+            request.PaymentMethod,
+            request.DueAmount,
+            request.Items,
+            paidAmount,
+            saleDiscount,
         };
 
         using var wrongTender = await client.PostAsJsonAsync("/api/sales", Post(expected - 1m), Ct);
@@ -63,7 +68,9 @@ public sealed partial class SalePostingGateLicensingTests
         Assert.Equal(service ? 0 : 1, await db.StockTransactions.CountAsync(
             x => x.ShopId == binding.Shop && x.TransactionType == StockTransactionType.Out, Ct));
         if (!service)
+        {
             Assert.Equal(9m, await db.InventoryBatches.Where(x => x.Id == line.InventoryBatchId).Select(x => x.Quantity).SingleAsync(Ct));
+        }
     }
 
     [Fact]
@@ -85,7 +92,11 @@ public sealed partial class SalePostingGateLicensingTests
         var sale = SaleRequest(goods);
         var request = new
         {
-            sale.IdempotencyKey, sale.PaymentMethod, sale.PaidAmount, sale.DueAmount, sale.Items,
+            sale.IdempotencyKey,
+            sale.PaymentMethod,
+            sale.PaidAmount,
+            sale.DueAmount,
+            sale.Items,
             till = new { sessionId = session.Id },
             tenderLines = new[] { new { method = "Cash", appliedAmount = 100m } },
         };
@@ -114,8 +125,11 @@ public sealed partial class SalePostingGateLicensingTests
         var shop = await CreateShopAsync(client);
         using var saved = await client.PutAsJsonAsync($"/api/shops/{shop}/tax-profile", new
         {
-            taxRegime = regime, stateCode = "29", invoiceSeriesCode = "A",
-            eInvoiceStatus = "BelowThreshold", gstNumber = TestTaxProfile.NewGstin(),
+            taxRegime = regime,
+            stateCode = "29",
+            invoiceSeriesCode = "A",
+            eInvoiceStatus = "BelowThreshold",
+            gstNumber = TestTaxProfile.NewGstin(),
         }, Ct);
         Assert.Equal(regime, (await ReadSuccessAsync(saved)).GetProperty("salesGstMode").GetString());
         var line = await SeedServiceAsync(client, 100m, rate, hsn: "998313");
@@ -144,9 +158,20 @@ public sealed partial class SalePostingGateLicensingTests
 
     private static object PreviewLine(Line line) => new
     {
-        line.Barcode, line.BatchNumber, line.ItemName, line.CostPrice, line.SalesPrice, line.Mrp,
-        line.InventoryBatchId, line.LineType, line.ServiceId, line.Quantity, line.TaxRatePercent,
-        line.IsPriceIncludingTax, line.HsnCode, itemDiscount = new { type = "None", value = 0m },
+        line.Barcode,
+        line.BatchNumber,
+        line.ItemName,
+        line.CostPrice,
+        line.SalesPrice,
+        line.Mrp,
+        line.InventoryBatchId,
+        line.LineType,
+        line.ServiceId,
+        line.Quantity,
+        line.TaxRatePercent,
+        line.IsPriceIncludingTax,
+        line.HsnCode,
+        itemDiscount = new { type = "None", value = 0m },
     };
 
     private static async Task AssertZeroGstPreviewAsync(HttpClient client, object request, decimal expected, int sentPrice)
@@ -158,8 +183,12 @@ public sealed partial class SalePostingGateLicensingTests
         Assert.Equal(100m, data.GetProperty("lines")[0].GetProperty("preTaxAmountBeforeDiscount").GetDecimal());
         var warnings = data.GetProperty("warnings").EnumerateArray();
         if (sentPrice == 100)
+        {
             Assert.Empty(warnings);
+        }
         else
+        {
             Assert.Contains(warnings, w => w.GetProperty("code").GetString() == "sale_preview.warning.client_price_mismatch");
+        }
     }
 }

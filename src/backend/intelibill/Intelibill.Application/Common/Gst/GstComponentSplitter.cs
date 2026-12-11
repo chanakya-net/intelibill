@@ -17,7 +17,9 @@ public static class GstComponentSplitter
         bool unionTerritoryTax)
     {
         if (isInterstate)
+        {
             return [new InvoiceTaxComponent(TaxComponentKind.Igst, ratePercent, taxableValue, taxAmount)];
+        }
 
         var halfRate = ratePercent / 2m;
         var central = decimal.Round(taxAmount / 2m, 2, MidpointRounding.AwayFromZero);

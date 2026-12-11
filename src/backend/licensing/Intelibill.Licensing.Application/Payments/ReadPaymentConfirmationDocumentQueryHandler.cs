@@ -9,7 +9,7 @@ public sealed class ReadPaymentConfirmationDocumentQueryHandler(IManualPaymentSt
         CancellationToken ct)
     {
         var (caller, account, order, id) = message;
-        return admins.InManualScopeAsync<PaymentConfirmationDocument>(caller, account, order, false, false,
+        return admins.InManualScopeAsync<PaymentConfirmationDocument>(caller, (account, order), false, false,
             (_, token) => reads.DocumentAsync(account, order, id, token), ct);
     }
 }

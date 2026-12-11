@@ -40,7 +40,10 @@ public sealed partial class PlanRetirementTests
 
     private static string VersionPath(Guid version) => $"{PublishedCatalogueV1.Path}/versions/{version:D}";
 
-    private static async Task<JsonElement> ReadVersionAsync(HttpClient client, BillingDelegationFixture signing, CatalogueAdminFixture fixture,
+    private static async Task<JsonElement> ReadVersionAsync(
+        HttpClient client,
+        BillingDelegationFixture signing,
+        CatalogueAdminFixture fixture,
         Guid actor, string path)
     {
         using var response = await ReadPublicAsync(client, signing, fixture, actor, path);
@@ -73,10 +76,17 @@ public sealed partial class PlanRetirementTests
         Assert.Equal("Billing.DelegationReplayed", await CatalogueAdminFixture.CodeAsync(replay));
     }
 
-    private static async Task AssertPrivateVersionsHiddenAsync(HttpClient client, BillingDelegationFixture signing, CatalogueAdminFixture fixture,
+    private static async Task AssertPrivateVersionsHiddenAsync(
+        HttpClient client,
+        BillingDelegationFixture signing,
+        CatalogueAdminFixture fixture,
         SessionRefreshCookieBrowser manager, Guid trial, Guid actor)
     {
-        var draft = await CataloguePublicationTests.SavePlanAsync(manager, Guid.NewGuid(), CataloguePublicationTests.PlanFacts(0), HttpStatusCode.Created);
+        var draft = await CataloguePublicationTests.SavePlanAsync(
+            manager,
+            Guid.NewGuid(),
+            CataloguePublicationTests.PlanFacts(0),
+            HttpStatusCode.Created);
         var custom = CataloguePublicationTests.PlanFacts(0);
         custom["kind"] = "custom";
         custom["name"] = "Private Custom canary";

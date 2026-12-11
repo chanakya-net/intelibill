@@ -100,7 +100,7 @@ public sealed class InvitationDeliveryIntegrationTests : IAsyncLifetime, IDispos
     /// </summary>
     private async Task DeliverQueuedMailAsync()
     {
-        var worker = new IdentityMailWorker(
+        using var worker = new IdentityMailWorker(
             _factory.Services.GetRequiredService<IServiceScopeFactory>(),
             _factory.Services.GetRequiredService<ILogger<IdentityMailWorker>>());
 

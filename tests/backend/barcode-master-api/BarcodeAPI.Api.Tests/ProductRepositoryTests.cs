@@ -141,7 +141,9 @@ public sealed class ProductDatabase : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         if (_container is not null)
+        {
             await DockerAsync("rm", "--force", _container);
+        }
     }
 
     private async Task WaitForDatabaseAsync()
@@ -166,7 +168,10 @@ public sealed class ProductDatabase : IAsyncLifetime
     {
         var start = new ProcessStartInfo("docker") { RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in arguments)
+        {
             start.ArgumentList.Add(argument);
+        }
+
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Docker could not start.");
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
@@ -181,7 +186,10 @@ public sealed class ProductDatabase : IAsyncLifetime
             throw;
         }
         if (process.ExitCode != 0)
+        {
             throw new InvalidOperationException("Docker command failed: " + await error);
+        }
+
         return (await output).Trim();
     }
 }

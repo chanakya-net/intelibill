@@ -105,8 +105,8 @@ public sealed class RateBudgetFactoryTests
         var bob = factory.Create(Context(user: "22222222-2222-2222-2222-222222222222"), AccountPolicy).Subject;
         var anonymous = factory.Create(Context(), AccountPolicy).Subject;
 
-        Assert.Single(alice);
-        Assert.NotEqual(alice[0].Key, bob[0].Key);
+        var aliceBudget = Assert.Single(alice);
+        Assert.NotEqual(aliceBudget.Key, bob[0].Key);
         Assert.Empty(anonymous);
     }
 
@@ -160,7 +160,8 @@ public sealed class RateBudgetFactoryTests
     [Fact]
     public void RelaxedPolicies_WidenSubjectBudgetsToTheDefault()
     {
-        var factory = CreateFactory(new RateLimitingOptions { BucketKey = CurrentKey, Limit = 100, PeriodInMinutes = 1, RelaxEndpointPolicies = true });
+        var factory = CreateFactory(
+            new RateLimitingOptions { BucketKey = CurrentKey, Limit = 100, PeriodInMinutes = 1, RelaxEndpointPolicies = true });
 
         var subject = factory.Create(Context(new Subject("a@example.com")), DestinationPolicy).Subject.Single();
 
@@ -185,7 +186,11 @@ public sealed class RateBudgetFactoryTests
     {
         var httpContext = new DefaultHttpContext();
         if (user is not null)
-            httpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, user)], authenticationType: "Test"));
+        {
+            httpContext.User = new ClaimsPrincipal(
+                new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, user)], authenticationType: "Test"));
+        }
+
         httpContext.Connection.RemoteIpAddress = IPAddress.Parse(address);
         httpContext.Request.Method = "GET";
         httpContext.Request.Path = path;
@@ -193,7 +198,9 @@ public sealed class RateBudgetFactoryTests
         var descriptor = new ActionDescriptor { AttributeRouteInfo = new AttributeRouteInfo { Template = template } };
         var arguments = new Dictionary<string, object?>();
         if (argument is not null)
+        {
             arguments["request"] = argument;
+        }
 
         return new ActionExecutingContext(
             new ActionContext(httpContext, new RouteData(), descriptor),

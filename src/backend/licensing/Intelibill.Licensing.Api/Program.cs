@@ -26,13 +26,17 @@ public sealed class Program
         try
         {
             if (args is ["bootstrap-admin", ..])
+            {
                 return await BootstrapAdminCommand.RunAsync(args);
+            }
 
             var app = BuildApplication(args);
             // Only code generation goes through the JasperFx command line. Its run command would write a failed
             // start's exception text to the console and return 1 itself, bypassing the safe line below.
             if (args is ["codegen", ..])
+            {
                 return await app.RunJasperFxCommands(args);
+            }
 
             await app.RunAsync();
             return 0;
@@ -62,28 +66,17 @@ public sealed class Program
         builder.Services.AddSingleton<BillingChangeHintPublisher>();
         builder.Services.AddSingleton<IBillingChangeHintPublisher>(
             provider => provider.GetRequiredService<BillingChangeHintPublisher>());
-        builder.Services.AddBootstrapAuthorization();
-        builder.Services.AddScoped<BootstrapRequestGate>();
-        builder.Services.AddProviderSessions(builder.Environment);
-        builder.Services.AddCustomerBillingAuthentication();
-        builder.Services.AddScoped<InvitationRequestGate>();
-        builder.Services.AddScoped<MfaEnrollmentGate>();
-        builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AdminAuditAccessDeniedHandler>();
-        var protection = builder.Services.AddDataProtection().SetApplicationName("InteliBill.Licensing.Admin");
-        if (builder.Configuration["AdminBootstrap:DataProtectionKeyDirectory"] is { Length: > 0 } keyDirectory)
-            protection.PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
-        builder.Services.AddAntiforgery(options =>
-        {
-            options.HeaderName = "X-Bootstrap-CSRF";
-            options.SuppressReadingTokenFromFormBody = true;
-            options.Cookie.Name = BootstrapHttp.CsrfCookieName;
-            options.Cookie.Path = BootstrapHttp.Path;
-            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
-        });
+        ConfigureAdminAccess(builder);
         // In-process dispatch only: controllers invoke the handlers Wolverine discovers in Licensing.Application.
         builder.Services.AddLicensingMessaging(typeof(Program).Assembly, LicensingMessaging.HandlerAssembly);
 
         var app = builder.Build();
+        ConfigurePipeline(app);
+        return app;
+    }
+
+    private static void ConfigurePipeline(WebApplication app)
+    {
         // First, so every failure — probes included — answers the shared safe envelope.
         app.UseMiddleware<ExceptionHandlingMiddleware>();
         app.MapGet("/health/live", (HttpContext context) => Probe(context, "live")).AllowAnonymous();
@@ -103,7 +96,31 @@ public sealed class Program
         app.UseAuthorization();
         app.MapControllers();
         app.MapFinanceUpdates();
-        return app;
+    }
+
+    private static void ConfigureAdminAccess(WebApplicationBuilder builder)
+    {
+        builder.Services.AddBootstrapAuthorization();
+        builder.Services.AddScoped<BootstrapRequestGate>();
+        builder.Services.AddProviderSessions(builder.Environment);
+        builder.Services.AddCustomerBillingAuthentication();
+        builder.Services.AddScoped<InvitationRequestGate>();
+        builder.Services.AddScoped<MfaEnrollmentGate>();
+        builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AdminAuditAccessDeniedHandler>();
+        var protection = builder.Services.AddDataProtection().SetApplicationName("InteliBill.Licensing.Admin");
+        if (builder.Configuration["AdminBootstrap:DataProtectionKeyDirectory"] is { Length: > 0 } keyDirectory)
+        {
+            protection.PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
+        }
+
+        builder.Services.AddAntiforgery(options =>
+        {
+            options.HeaderName = "X-Bootstrap-CSRF";
+            options.SuppressReadingTokenFromFormBody = true;
+            options.Cookie.Name = BootstrapHttp.CsrfCookieName;
+            options.Cookie.Path = BootstrapHttp.Path;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        });
     }
 
     private static IResult Probe(HttpContext context, string status, int statusCode = StatusCodes.Status200OK)

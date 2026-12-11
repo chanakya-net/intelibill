@@ -31,7 +31,11 @@ public sealed partial class SubscriptionRenewalTests
             SELECT next_verification_at FROM entitlement_shop_heads WHERE shop_id = '{package.Payer.ShopId:D}'
             """)));
         await AssertDeliveredAllowanceAsync(delivery, package, 5);
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, quote), "Verified", "Fulfilled", "Applied");
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, quote),
+            "Verified",
+            "Fulfilled",
+            "Applied");
 
         fixture.At(April30.AddMicroseconds(-1));
         await AssertPaidRulesAsync(package, expectedAllowance: 5, April30);
@@ -68,8 +72,10 @@ public sealed partial class SubscriptionRenewalTests
         await delivery.DrainAsync(source: true);
         await delivery.DrainAsync(source: false);
         foreach (var shop in package.Shops)
+        {
             Assert.Equal(expected, await delivery.MerchantScalarAsync($"""
                 SELECT member_allowance FROM shop_license_states WHERE shop_id = '{shop.ShopId:D}'
                 """));
+        }
     }
 }

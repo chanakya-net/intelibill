@@ -22,7 +22,9 @@ internal static class SignedJsonBody
         if (request.ContentLength is not > 0 || request.ContentLength > limit ||
             request.Headers.ContainsKey("Transfer-Encoding") ||
             !string.Equals(request.ContentType?.Split(';')[0].Trim(), "application/json", StringComparison.OrdinalIgnoreCase))
+        {
             return null;
+        }
 
         var buffer = new byte[(int)request.ContentLength.Value];
         try
@@ -30,7 +32,10 @@ internal static class SignedJsonBody
             await request.Body.ReadExactlyAsync(buffer, cancellationToken);
             if (await request.Body.ReadAsync(new byte[1], cancellationToken) != 0 ||
                 Convert.ToHexStringLower(SHA256.HashData(buffer)) != digest)
+            {
                 return null;
+            }
+
             return JsonSerializer.Deserialize<T>(buffer, StrictJson);
         }
         catch (Exception exception) when (exception is JsonException or EndOfStreamException or BadHttpRequestException)

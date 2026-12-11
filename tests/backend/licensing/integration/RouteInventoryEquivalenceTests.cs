@@ -51,6 +51,7 @@ public sealed class RouteInventoryEquivalenceTests
         Assert.NotEqual(named, weaker.Single(row => row.Path == "/equivalence/other-scheme").Authorization);
     }
 
+#pragma warning disable ASP0018 // Keep the route template under test, including unused placeholders.
     private static void MapMinimal(WebApplication app)
     {
         var accounts = app.MapGroup("/equivalence/accounts").RequireAuthorization(Policy);
@@ -60,6 +61,7 @@ public sealed class RouteInventoryEquivalenceTests
         app.MapPost("/equivalence/objects/{id:guid}", () => Results.Ok()).RequireAuthorization(CapabilityPolicy());
         app.MapGet("/equivalence/named", () => Results.Ok()).RequireAuthorization(Policy).WithName("equivalence-named");
         app.MapPut("/equivalence/open/{**rest}", () => Results.Ok()).AllowAnonymous();
+#pragma warning restore ASP0018
     }
 
     private static AuthorizationPolicy CapabilityPolicy() =>

@@ -26,7 +26,10 @@ public sealed class AdminSession(Guid id, Guid adminId, DateTimeOffset mfaVerifi
 
     public void Touch(DateTimeOffset now)
     {
-        if (now > LastSeenAt) LastSeenAt = now;
+        if (now > LastSeenAt)
+        {
+            LastSeenAt = now;
+        }
     }
 
     public void Revoke(DateTimeOffset now) => RevokedAt ??= now < CreatedAt ? CreatedAt : now;

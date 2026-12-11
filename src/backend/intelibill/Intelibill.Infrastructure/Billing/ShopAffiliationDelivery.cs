@@ -32,7 +32,10 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
         if (options.CurrentValue.GetOrigin(host) is not { } origin
                 || (delivery.LocalPrivateKeyPem is null
                 && delivery.KeyVaultKeyId is null))
+        {
             return;
+        }
+
         MerchantBillingSigningKey? key = null;
         HttpClient? client = null;
         try
@@ -57,17 +60,26 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
                         (DateTimeOffset)persistedRow.AcceptedAt!))
                     .ToListAsync(ct);
                 if (events.Count == 0)
+                {
                     return;
+                }
+
                 if (key is null)
                 {
                     key = await keys.ResolveAsync(ct);
                     if (key is null)
+                    {
                         return;
+                    }
+
                     client = clients.CreateClient(MerchantBillingRegistration.ClientName);
                 }
 
                 foreach (var item in events)
+                {
                     await TryDeliverAsync(client!, origin, key, item, ct);
+                }
+
                 after = events[^1].EventId;
             }
         }
@@ -99,11 +111,15 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         // This lock coordinates delivery replicas only. No merchant authority row is held over HTTP.
         if (!await LockPendingAsync(item, ct))
+        {
             return;
+        }
 
         var result = await SendAsync(client, origin, key, item, ct);
         if (result is null)
+        {
             return;
+        }
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_affiliation_delivery_receipts (event_id, shop_id, status)
@@ -138,11 +154,16 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(origin, Path));
         message.Content = new ByteArrayContent(body);
         message.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await SignAsync(key, body, clock, Path, ShopAffiliationDeliveryV1.TokenType,
+        message.Headers.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await SignAsync(key, body, clock, Path, ShopAffiliationDeliveryV1.TokenType,
             ShopAffiliationDeliveryV1.Issuer, ShopAffiliationDeliveryV1.Audience, timeout.Token));
         using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType != "application/json")
+        {
             return null;
+        }
+
         await response.Content.LoadIntoBufferAsync(1024, timeout.Token);
         var result = await JsonSerializer.DeserializeAsync<ShopAffiliationAcknowledgementV1>(
             await response.Content.ReadAsStreamAsync(timeout.Token), Json, timeout.Token);
@@ -152,8 +173,10 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
     [LoggerMessage(Level = LogLevel.Warning, Message = "An affiliation decision remains pending ({Cause}).")]
     private static partial void LogRetry(ILogger logger, string cause);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal static async Task<string> SignAsync(MerchantBillingSigningKey key, byte[] body, TimeProvider clock,
         string path, string type, string issuer, string audience, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var now = clock.GetUtcNow().ToUnixTimeSeconds();
         var header = new { alg = "RS256", typ = type, kid = key.Id };

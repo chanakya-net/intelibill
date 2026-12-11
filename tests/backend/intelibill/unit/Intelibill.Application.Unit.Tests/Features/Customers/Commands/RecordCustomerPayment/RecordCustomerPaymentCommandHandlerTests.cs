@@ -48,7 +48,8 @@ public class RecordCustomerPaymentCommandHandlerTests
             _bankAccountRepository,
             new PaymentTransactionRunner(_executor, _unitOfWork), _postingPeriods, _unitOfWork,
             BusinessTestDoubles.DisabledTillPosting(),
-            Substitute.For<IShopLicenceFence>(), new PaymentCompletionPolicy(_balanceReader, Substitute.For<ICustomerLedgerEntryRepository>(),
+            Substitute.For<IShopLicenceFence>(),
+            new PaymentCompletionPolicy(_balanceReader, Substitute.For<ICustomerLedgerEntryRepository>(),
                 Substitute.For<ISupplierLedgerEntryRepository>(), BusinessTestDoubles.AnyShop(), BusinessTestDoubles.RealClock()),
             new PaymentReceiptPoster(_paymentReceiptRepository, new PaymentAllocationPlanner(_balanceReader),
                 BusinessTestDoubles.DisabledTillPosting(), BusinessTestDoubles.RealClock()));
@@ -265,7 +266,11 @@ public class RecordCustomerPaymentCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(fixture.manager.Id, Arg.Any<CancellationToken>()).Returns(fixture.manager);
         _customerRepository.GetByShopAndIdAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<CancellationToken>())
             .Returns(fixture.customer);
-        _balanceReader.GetForCustomerAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+        _balanceReader.GetForCustomerAsync(
+            fixture.shop.Id,
+            fixture.customer.Id,
+            Arg.Any<IReadOnlyCollection<Guid>?>(),
+            Arg.Any<CancellationToken>())
             .Returns([new CustomerInvoiceBalanceDto(saleId, "A/2627/000001", DateTimeOffset.UtcNow, 300m, 0m, 0m, 300m, null)]);
 
         var result = await CreateHandler().HandleAsync(command, CancellationToken.None);
@@ -288,7 +293,11 @@ public class RecordCustomerPaymentCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(fixture.manager.Id, Arg.Any<CancellationToken>()).Returns(fixture.manager);
         _customerRepository.GetByShopAndIdAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<CancellationToken>())
             .Returns(fixture.customer);
-        _balanceReader.GetForCustomerAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+        _balanceReader.GetForCustomerAsync(
+            fixture.shop.Id,
+            fixture.customer.Id,
+            Arg.Any<IReadOnlyCollection<Guid>?>(),
+            Arg.Any<CancellationToken>())
             .Returns(Array.Empty<CustomerInvoiceBalanceDto>());
 
         var result = await CreateHandler().HandleAsync(command, CancellationToken.None);
@@ -324,10 +333,21 @@ public class RecordCustomerPaymentCommandHandlerTests
     [Fact]
     public void ComputeRequestHash_IgnoresActorAndKey_ButCoversTenderAndTill()
     {
-        var plain = new RecordCustomerPaymentCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 500m, new DateOnly(2026, 11, 1), " cash ", "pay-1");
+        var plain = new RecordCustomerPaymentCommand(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            500m,
+            new DateOnly(2026, 11, 1),
+            " cash ",
+            "pay-1");
         var hash = RecordCustomerPaymentCommandHandler.ComputeRequestHash(plain, []);
 
-        Assert.Equal(hash, RecordCustomerPaymentCommandHandler.ComputeRequestHash(plain with { ActorUserId = Guid.NewGuid(), OperationKey = "pay-2", Notes = "cash", Amount = 500.00m }, []));
+        Assert.Equal(
+            hash,
+            RecordCustomerPaymentCommandHandler.ComputeRequestHash(
+                plain with { ActorUserId = Guid.NewGuid(), OperationKey = "pay-2", Notes = "cash", Amount = 500.00m },
+                []));
         Assert.NotEqual(hash, RecordCustomerPaymentCommandHandler.ComputeRequestHash(plain with { Method = ReceiptTenderMethod.Cash }, []));
         Assert.NotEqual(hash, RecordCustomerPaymentCommandHandler.ComputeRequestHash(plain with { Till = new(Guid.NewGuid()) }, []));
     }
@@ -340,7 +360,10 @@ public class RecordCustomerPaymentCommandHandlerTests
         var command = new RecordCustomerPaymentCommand(
             fixture.owner.Id, fixture.shop.Id, fixture.customer.Id, 120m, paymentDate, null, "pay-1");
         _userRepository.GetByIdWithDetailsAsync(fixture.owner.Id, Arg.Any<CancellationToken>()).Returns(fixture.owner);
-        _customerRepository.GetByShopAndIdAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<CancellationToken>()).Returns(fixture.customer);
+        _customerRepository.GetByShopAndIdAsync(
+            fixture.shop.Id,
+            fixture.customer.Id,
+            Arg.Any<CancellationToken>()).Returns(fixture.customer);
         _postingPeriods.AuthorizeForWriteAsync(fixture.shop.Id, paymentDate, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<PostingPeriodLease>>(Errors.PostingPeriod.Closed(new DateOnly(2026, 6, 1))));
 
@@ -348,7 +371,13 @@ public class RecordCustomerPaymentCommandHandlerTests
 
         Assert.True(result.IsError);
         Assert.Equal("PostingPeriod.Closed", result.FirstError.Code);
-        await _paymentReceiptRepository.DidNotReceiveWithAnyArgs().LockPartyAndTargetsAsync(default, default, default, default!, default!, default);
+        await _paymentReceiptRepository.DidNotReceiveWithAnyArgs().LockPartyAndTargetsAsync(
+            default,
+            default,
+            default,
+            default!,
+            default!,
+            default);
         await _customerLedgerEntryRepository.DidNotReceive().AddAsync(Arg.Any<CustomerLedgerEntry>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().CommitTransactionAsync(Arg.Any<CancellationToken>());

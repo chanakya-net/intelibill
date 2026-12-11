@@ -45,9 +45,13 @@ public sealed partial class EntitlementDeliveryTests
         var preview = await CatalogueAdminFixture.BodyAsync(previewResponse);
         var operation = new
         {
-            operationKey = Guid.NewGuid(), endsAt = end, reason, reviewReference = reference,
+            operationKey = Guid.NewGuid(),
+            endsAt = end,
+            reason,
+            reviewReference = reference,
             currentVersion = preview.GetProperty("currentVersion").GetInt64(),
-            sourceHash = preview.GetProperty("sourceHash").GetString(), confirmed = true,
+            sourceHash = preview.GetProperty("sourceHash").GetString(),
+            confirmed = true,
         };
         using var created = await ComplimentaryGrantFixture.PostAsync(manager, path, operation);
         Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
@@ -57,7 +61,12 @@ public sealed partial class EntitlementDeliveryTests
         Assert.Equal(count, await fixture.Trial.CountAsync("entitlement_snapshots"));
     }
 
-    private static async Task AssertGroupedGrantAsync(EntitlementDeliveryFixture fixture, Guid account, Guid first, Guid second, Guid unnamed)
+    private static async Task AssertGroupedGrantAsync(
+        EntitlementDeliveryFixture fixture,
+        Guid account,
+        Guid first,
+        Guid second,
+        Guid unnamed)
     {
         var snapshotCount = await fixture.Trial.CountAsync("entitlement_snapshots");
         var before = await fixture.LatestSnapshotAsync(unnamed);
@@ -82,7 +91,12 @@ public sealed partial class EntitlementDeliveryTests
         Assert.Equal(before, await fixture.LatestSnapshotAsync(unnamed));
     }
 
-    private static async Task AssertReconciliationAsync(EntitlementDeliveryFixture fixture, Guid account, Merchant first, Merchant second, long oldRevision)
+    private static async Task AssertReconciliationAsync(
+        EntitlementDeliveryFixture fixture,
+        Guid account,
+        Merchant first,
+        Merchant second,
+        long oldRevision)
     {
         // Accepted local consent queues one reconciliation even if no source delivery has happened yet.
         await fixture.ScanAsync(source: false);

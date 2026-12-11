@@ -58,6 +58,7 @@ public sealed class SaleItem : BaseEntity
             MidpointRounding.AwayFromZero);
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static SaleItem CreateGoods(
         Guid shopId,
         Guid itemId,
@@ -84,20 +85,15 @@ public sealed class SaleItem : BaseEntity
         InstantDiscountType itemDiscountOverrideType = InstantDiscountType.None,
         decimal itemDiscountOverrideValue = 0m,
         string? hsnCode = null)
+#pragma warning restore IB1004
     {
-        var originalUnitPrice = originalSalesPrice ?? salesPrice;
-        var effectiveFinalUnitPrice = finalSalesPrice ?? originalUnitPrice;
-        var effectivePreTaxAmountBeforeDiscount = preTaxAmountBeforeDiscount
-            ?? CalculatePreTaxAmount(quantity, originalUnitPrice, taxRatePercent, isPriceIncludingTax);
-        var effectiveTaxAmount = taxAmount
-            ?? CalculateTaxAmount(quantity, effectiveFinalUnitPrice, taxRatePercent, isPriceIncludingTax, itemDiscountAmount, saleDiscountAmount);
-        var effectiveTaxableAmount = taxableAmount
-            ?? decimal.Round(
-                effectivePreTaxAmountBeforeDiscount - itemDiscountAmount - saleDiscountAmount,
-                2,
-                MidpointRounding.AwayFromZero);
-        var effectiveTotalAmount = totalAmount
-            ?? CalculateTotalAmount(quantity, effectiveFinalUnitPrice, taxRatePercent, isPriceIncludingTax, itemDiscountAmount, saleDiscountAmount);
+        var (originalUnitPrice, effectiveFinalUnitPrice, effectivePreTaxAmountBeforeDiscount,
+            effectiveTaxAmount, effectiveTaxableAmount, effectiveTotalAmount) = CalculateLineAmounts(
+                quantity,
+                (salesPrice, originalSalesPrice, finalSalesPrice),
+                (taxRatePercent, isPriceIncludingTax),
+                (itemDiscountAmount, saleDiscountAmount),
+                (preTaxAmountBeforeDiscount, taxAmount, taxableAmount, totalAmount));
 
         return new SaleItem
         {
@@ -131,6 +127,7 @@ public sealed class SaleItem : BaseEntity
         };
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static SaleItem CreateService(
         Guid shopId,
         Guid serviceId,
@@ -154,20 +151,15 @@ public sealed class SaleItem : BaseEntity
         InstantDiscountType itemDiscountOverrideType = InstantDiscountType.None,
         decimal itemDiscountOverrideValue = 0m,
         string? hsnCode = null)
+#pragma warning restore IB1004
     {
-        var originalUnitPrice = originalSalesPrice ?? salesPrice;
-        var effectiveFinalUnitPrice = finalSalesPrice ?? originalUnitPrice;
-        var effectivePreTaxAmountBeforeDiscount = preTaxAmountBeforeDiscount
-            ?? CalculatePreTaxAmount(quantity, originalUnitPrice, taxRatePercent, isPriceIncludingTax);
-        var effectiveTaxAmount = taxAmount
-            ?? CalculateTaxAmount(quantity, effectiveFinalUnitPrice, taxRatePercent, isPriceIncludingTax, itemDiscountAmount, saleDiscountAmount);
-        var effectiveTaxableAmount = taxableAmount
-            ?? decimal.Round(
-                effectivePreTaxAmountBeforeDiscount - itemDiscountAmount - saleDiscountAmount,
-                2,
-                MidpointRounding.AwayFromZero);
-        var effectiveTotalAmount = totalAmount
-            ?? CalculateTotalAmount(quantity, effectiveFinalUnitPrice, taxRatePercent, isPriceIncludingTax, itemDiscountAmount, saleDiscountAmount);
+        var (originalUnitPrice, effectiveFinalUnitPrice, effectivePreTaxAmountBeforeDiscount,
+            effectiveTaxAmount, effectiveTaxableAmount, effectiveTotalAmount) = CalculateLineAmounts(
+                quantity,
+                (salesPrice, originalSalesPrice, finalSalesPrice),
+                (taxRatePercent, isPriceIncludingTax),
+                (itemDiscountAmount, saleDiscountAmount),
+                (preTaxAmountBeforeDiscount, taxAmount, taxableAmount, totalAmount));
 
         return new SaleItem
         {
@@ -199,6 +191,47 @@ public sealed class SaleItem : BaseEntity
             ItemDiscountOverrideValue = itemDiscountOverrideValue,
             HsnCode = NormalizeHsnCode(hsnCode),
         };
+    }
+
+    private static (decimal Original, decimal Final, decimal PreTax, decimal Tax, decimal Taxable, decimal Total)
+        CalculateLineAmounts(
+            decimal quantity,
+            (decimal Price, decimal? Original, decimal? Final) prices,
+            (decimal Rate, bool Included) tax,
+            (decimal Item, decimal Sale) discounts,
+            (decimal? PreTax, decimal? Tax, decimal? Taxable, decimal? Total) amounts)
+    {
+        var (salesPrice, originalSalesPrice, finalSalesPrice) = prices;
+        var (taxRatePercent, isPriceIncludingTax) = tax;
+        var (itemDiscountAmount, saleDiscountAmount) = discounts;
+        var (preTaxAmountBeforeDiscount, taxAmount, taxableAmount, totalAmount) = amounts;
+        var originalUnitPrice = originalSalesPrice ?? salesPrice;
+        var effectiveFinalUnitPrice = finalSalesPrice ?? originalUnitPrice;
+        var effectivePreTaxAmountBeforeDiscount = preTaxAmountBeforeDiscount
+            ?? CalculatePreTaxAmount(quantity, originalUnitPrice, taxRatePercent, isPriceIncludingTax);
+        var effectiveTaxAmount = taxAmount
+            ?? CalculateTaxAmount(
+                quantity,
+                effectiveFinalUnitPrice,
+                taxRatePercent,
+                isPriceIncludingTax,
+                itemDiscountAmount,
+                saleDiscountAmount);
+        var effectiveTaxableAmount = taxableAmount
+            ?? decimal.Round(
+                effectivePreTaxAmountBeforeDiscount - itemDiscountAmount - saleDiscountAmount,
+                2,
+                MidpointRounding.AwayFromZero);
+        var effectiveTotalAmount = totalAmount
+            ?? CalculateTotalAmount(
+                quantity,
+                effectiveFinalUnitPrice,
+                taxRatePercent,
+                isPriceIncludingTax,
+                itemDiscountAmount,
+                saleDiscountAmount);
+        return (originalUnitPrice, effectiveFinalUnitPrice, effectivePreTaxAmountBeforeDiscount,
+            effectiveTaxAmount, effectiveTaxableAmount, effectiveTotalAmount);
     }
 
     private static string? NormalizeHsnCode(string? hsnCode) =>

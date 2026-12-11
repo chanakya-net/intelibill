@@ -16,7 +16,9 @@ public sealed partial class NotificationPlanner
         {
             var facts = SubscriptionStatusProjection.ToFacts(termSource.Term);
             if (facts.Evidence != TermEvidenceState.Complete || facts.Basis is null)
+            {
                 continue;
+            }
 
             var activeShops = termSource.Shops.Where(shop => !shop.IsClosed).ToArray();
             var allShopsClosed = termSource.Shops.Count > 0 && activeShops.Length == 0;
@@ -60,7 +62,9 @@ public sealed partial class NotificationPlanner
                 : NoticeRestrictionScope.None;
             var thresholds = NotificationSchedulePolicy.PlanThresholds(shopFacts, now, restriction, isClosed: false);
             if (thresholds.Count > 0)
+            {
                 plans.Add(new EvaluatedShopPlan(shop, shopFacts, restriction, thresholds));
+            }
         }
 
         return plans;
@@ -70,24 +74,20 @@ public sealed partial class NotificationPlanner
         AccountPlanContext context,
         EvaluatedTermPlan evaluated,
         int memberPageSize,
-        List<ResolvedCommercialRecipient> commercialRecipients,
-        HashSet<Guid> commercialUserIds,
-        Dictionary<(Guid ShopId, Guid AffiliationId), IReadOnlyList<NoticeRecipientActorV1>?> shopMembersCache,
+        (List<ResolvedCommercialRecipient> CommercialRecipients,
+            HashSet<Guid> CommercialUserIds,
+            Dictionary<(Guid ShopId, Guid AffiliationId), IReadOnlyList<NoticeRecipientActorV1>?> ShopMembersCache) audience,
         List<PlannedNotificationWrite> writes,
         CancellationToken ct)
     {
+        var (commercialRecipients, commercialUserIds, shopMembersCache) = audience;
         if (evaluated.CommercialThresholds.Count > 0 && commercialRecipients.Count > 0)
         {
             var rosterFingerprint = BuildRosterFingerprint(context.IsAccountSuspended, evaluated.ActiveShops);
             NotificationRecipientPlanner.AddCommercialWrites(
                 context,
-                evaluated.Source,
-                evaluated.Facts,
-                evaluated.ActiveShops,
-                evaluated.CommercialRestriction,
-                evaluated.SuspendedShopCount,
+                evaluated,
                 rosterFingerprint,
-                evaluated.CommercialThresholds,
                 commercialRecipients,
                 writes);
         }
@@ -101,17 +101,19 @@ public sealed partial class NotificationPlanner
                 shopMembersCache,
                 ct);
             if (members is null)
+            {
                 return false;
+            }
+
             if (members.Count == 0)
+            {
                 continue;
+            }
 
             NotificationRecipientPlanner.AddOperationalShopWrites(
                 context.AccountId,
                 evaluated.Source,
-                shopPlan.Facts,
-                shopPlan.Shop,
-                shopPlan.Restriction,
-                shopPlan.Thresholds,
+                shopPlan,
                 members,
                 commercialUserIds,
                 writes);
@@ -120,6 +122,7 @@ public sealed partial class NotificationPlanner
         return true;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on activeShops would change exception behavior.
     public static NoticeRestrictionScope ResolveRestrictionScope(
         bool isAccountSuspended,
         IReadOnlyList<ShopPlanSource> activeShops,
@@ -127,9 +130,13 @@ public sealed partial class NotificationPlanner
     {
         suspendedShopCount = activeShops.Count(shop => isAccountSuspended || shop.IsSuspended);
         if (isAccountSuspended || (activeShops.Count > 0 && suspendedShopCount == activeShops.Count))
+        {
             return NoticeRestrictionScope.Full;
+        }
+
         return suspendedShopCount > 0 ? NoticeRestrictionScope.Partial : NoticeRestrictionScope.None;
     }
+#pragma warning restore CA1062
 
     public static string BuildRosterFingerprint(bool isAccountSuspended, IReadOnlyList<ShopPlanSource> activeShops)
     {
@@ -140,13 +147,13 @@ public sealed partial class NotificationPlanner
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
     }
 
-    private sealed record EvaluatedShopPlan(
+    internal sealed record EvaluatedShopPlan(
         ShopPlanSource Shop,
         SubscriptionAccessFacts Facts,
         NoticeRestrictionScope Restriction,
         IReadOnlyList<PlannedThreshold> Thresholds);
 
-    private sealed record EvaluatedTermPlan(
+    internal sealed record EvaluatedTermPlan(
         TermPlanSource Source,
         SubscriptionAccessFacts Facts,
         ShopPlanSource[] ActiveShops,

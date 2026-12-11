@@ -27,6 +27,7 @@ public sealed class TallyExports(
     TimeProvider clock) : ITallyExports
 {
 
+#pragma warning disable CA1062 // An explicit null guard on request would change exception behavior.
     public async Task<ErrorOr<TallyExportFile>> ExportAsync(TallyExportRequest request, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
@@ -90,6 +91,7 @@ public sealed class TallyExports(
             throw;
         }
     }
+#pragma warning restore CA1062
 
     public async Task<ErrorOr<TallyExportHistory>> HistoryAsync(Guid shopId, string? cursor, int pageSize, CancellationToken ct)
     {
@@ -171,7 +173,7 @@ public sealed class TallyExports(
         masterBudget -= parties.Value;
         if (request.Scope == TallyExportScope.OpeningBalances)
         {
-            return await OpeningAsync(request, shop, profile, ledgers, now, masterBudget, ct);
+            return await OpeningAsync(request, shop, (profile, ledgers), now, masterBudget, ct);
         }
 
         var render = new TallyRenderRequest(shop.Id, request.From, request.To, request.Scope, request.Mode, now, request.BatchId);
@@ -188,12 +190,12 @@ public sealed class TallyExports(
     private async Task<ErrorOr<TallyLoadedExport>> OpeningAsync(
         TallyExportRequest request,
         Shop shop,
-        TallyProfileDto profile,
-        TallyLedgerResolver ledgers,
+        (TallyProfileDto Profile, TallyLedgerResolver Ledgers) configuration,
         DateTimeOffset now,
         int remainingRows,
         CancellationToken ct)
     {
+        var (profile, ledgers) = configuration;
         var zone = BusinessTimeZones.Resolve(shop.BusinessTimeZoneId);
         if (request.To > DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime))
         {
@@ -250,7 +252,9 @@ public sealed class TallyExports(
         {
             await fileStore.DeleteAsync(shopId, storageKey, CancellationToken.None);
         }
+#pragma warning disable CA1031 // Preserve export failure handling for all provider exceptions.
         catch
+#pragma warning restore CA1031
         {
             // Best-effort orphan cleanup; lifecycle policy also removes expired blobs.
         }

@@ -53,7 +53,9 @@ public sealed class ShopAffiliationController(IMessageBus bus) : ControllerBase
             proof,
             RequestBodyBytes,
             ct) is not { } body)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new RequestShopAffiliationCommand(proof, account, body);
         return MerchantDelegationRequest.Respond(

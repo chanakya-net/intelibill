@@ -44,7 +44,10 @@ public sealed partial class CapacityIncreaseQuoteTests
 
         var request = Request(target, 3, 1, trial.End);
         for (var delivery = 0; delivery < 2; delivery++)
+        {
             await AssertRefusedAsync(package, trial.Term, request, HttpStatusCode.Conflict, "Billing.CapacityChangeSourceChanged");
+        }
+
         Assert.Equal(0L, await fixture.CountAsync("capacity_change_quotes"));
     }
 
@@ -96,7 +99,11 @@ public sealed partial class CapacityIncreaseQuoteTests
         var preview = await reviewed.Content.ReadFromJsonAsync<JsonElement>();
         using var created = await ComplimentaryGrantFixture.PostAsync(manager, path, new
         {
-            endsAt, reason, reviewReference, operationKey = Guid.NewGuid(), confirmed = true,
+            endsAt,
+            reason,
+            reviewReference,
+            operationKey = Guid.NewGuid(),
+            confirmed = true,
             currentVersion = preview.GetProperty("currentVersion").GetInt64(),
             sourceHash = preview.GetProperty("sourceHash").GetString(),
         });

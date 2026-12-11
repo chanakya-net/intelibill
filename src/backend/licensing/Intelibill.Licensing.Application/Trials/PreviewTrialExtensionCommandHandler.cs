@@ -18,16 +18,24 @@ public sealed class PreviewTrialExtensionCommandHandler(ITrialExtensionStore sto
         return store.InTransactionAsync<TrialExtensionPreviewV1>(async token =>
         {
             if (await TrialExtensionAuthority.LockProviderAndAuthorizeAsync(store, clocks.Session, caller, false, token) is { } denied)
+            {
                 return denied;
+            }
+
             if (draft is null || Parse(draft.EndsAt, draft.Reason, draft.ReviewReference) is not { } facts)
+            {
                 return Errors.TrialExtension.Invalid;
+            }
 
             await store.EnterAsync(caller.AdminId, account, token);
             await store.LockAccountAsync(account, token);
             if (await TrialExtensionAuthority.LockProviderAndAuthorizeAsync(store, clocks.Session, caller, false, token) is { } expired)
+            {
                 return expired;
+            }
+
             var version = await store.ReadVersionAsync(account, shop, token);
-            return await TrialExtensionPreviews.ReadAsync(store, reader, clocks.Status, account, shop, version, facts, token);
+            return await TrialExtensionPreviews.ReadAsync(store, reader, clocks.Status, (account, shop, version), facts, token);
         }, ct);
     }
 }

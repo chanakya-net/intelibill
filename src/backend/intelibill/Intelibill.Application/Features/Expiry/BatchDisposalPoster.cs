@@ -19,27 +19,49 @@ public sealed class BatchDisposalPoster(IInventoryRepository inventory, IStockTr
     /// movement and builds (but does not add) the loss adjustment.
     /// </summary>
     internal async Task<ErrorOr<(InventoryAdjustment Adjustment, Guid MovementId)>> StageDisposalAsync(
-        Guid shopId, Guid actor, BatchDispositionRequest request, InventoryBatch batch, BatchDispositionChange root,
-        DateOnly day, DateTimeOffset now, CancellationToken ct)
+        Guid shopId, Guid actor, BatchDispositionRequest request, (InventoryBatch Batch, BatchDispositionChange Root) source,
+        (DateOnly Day, DateTimeOffset Now) posting, CancellationToken ct)
     {
+        var (batch, root) = source;
+        var (day, now) = posting;
+
         var stock = await inventory.GetByItemAsync(shopId, batch.ItemId, ct);
-        if (stock is null) return Refused("InventoryMissing", "Physical inventory aggregate is missing.");
+        if (stock is null)
+        {
+            return Refused("InventoryMissing", "Physical inventory aggregate is missing.");
+        }
+
         var before = batch.Quantity;
         var aggregate = stock.Quantity;
         var disposed = batch.DisposeQuarantine(request.Quantity, actor);
-        if (disposed.IsError) return disposed.Errors;
+        if (disposed.IsError)
+        {
+            return disposed.Errors;
+        }
+
         var reduced = stock.SubtractQuantity(request.Quantity, actor);
-        if (reduced.IsError) return reduced.Errors;
+        if (reduced.IsError)
+        {
+            return reduced.Errors;
+        }
 
         var number = numbers.Generate(day);
         var movement = StockTransaction.Create(shopId, batch.ItemId, batch.Id, StockTransactionType.Dmg, -request.Quantity,
             number, request.Reason.Trim(), now, actor, actor);
-        if (movement.IsError) return movement.Errors;
+        if (movement.IsError)
+        {
+            return movement.Errors;
+        }
+
         var loss = InventoryAdjustment.Create(shopId, batch.ItemId, batch.Id, number, InventoryAdjustmentDirection.Decrease,
             root.ReasonCode == "Expiry.Expired" ? InventoryAdjustmentReason.Expired : InventoryAdjustmentReason.OtherLoss,
             request.Quantity, batch.CostPrice, decimal.Round(request.Quantity * batch.CostPrice, 2, MidpointRounding.AwayFromZero),
             before, batch.Quantity, aggregate, stock.Quantity, now, actor, request.Reason.Trim(), actor);
-        if (loss.IsError) return loss.Errors;
+        if (loss.IsError)
+        {
+            return loss.Errors;
+        }
+
         await movements.AddAsync(movement.Value, ct);
         inventory.Update(stock);
         return (loss.Value, movement.Value.Id);

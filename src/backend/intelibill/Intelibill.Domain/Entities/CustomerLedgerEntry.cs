@@ -17,6 +17,7 @@ public sealed class CustomerLedgerEntry : BaseEntity
 
     private CustomerLedgerEntry() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<CustomerLedgerEntry> Create(
         Guid shopId,
         Guid customerId,
@@ -26,6 +27,7 @@ public sealed class CustomerLedgerEntry : BaseEntity
         DateOnly entryDate,
         string? notes,
         Guid createdBy)
+#pragma warning restore IB1004
     {
         var validation = Validate(entryType, saleId, amount);
         if (validation.IsError)
@@ -53,7 +55,8 @@ public sealed class CustomerLedgerEntry : BaseEntity
             return Error.Validation("CustomerLedgerEntry.AmountMustBePositive", "Amount must be greater than zero.");
         }
 
-        if (entryType is (CustomerLedgerEntryType.SaleDue or CustomerLedgerEntryType.SaleCancellationCredit) && (saleId is null || saleId == Guid.Empty))
+        if (entryType is (CustomerLedgerEntryType.SaleDue or CustomerLedgerEntryType.SaleCancellationCredit)
+            && (saleId is null || saleId == Guid.Empty))
         {
             return Error.Validation("CustomerLedgerEntry.SaleIdRequired", "Sale id is required for sale due entries.");
         }
@@ -69,7 +72,9 @@ public sealed class CustomerLedgerEntry : BaseEntity
     private static string? NormalizeOptional(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
 
         return value.Trim();
     }

@@ -44,9 +44,18 @@ public sealed partial class ShopAffiliationTests
             SignDelivery(key, body, now, fields => fields["method"] = "GET"),
         ];
         foreach (var assertion in rejected)
+        {
             await AssertDeliveryProblemAsync(client, body, assertion, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
+        }
+
         await AssertDeliveryProblemAsync(client, ChangeOwnerName(body), valid, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
-        await AssertDeliveryProblemAsync(client, body, valid, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid", DeliveryPath + "?other=1");
+        await AssertDeliveryProblemAsync(
+            client,
+            body,
+            valid,
+            HttpStatusCode.Unauthorized,
+            "Billing.DelegationInvalid",
+            DeliveryPath + "?other=1");
         Assert.Equal((0L, 0L, 0L), await DeliveryCountsAsync(host));
 
         await CompleteDeliveryAsync(owner, path, captured);
@@ -144,7 +153,10 @@ public sealed partial class ShopAffiliationTests
         using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(body) };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         if (assertion is not null)
+        {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", assertion);
+        }
+
         return await client.SendAsync(request);
     }
 
@@ -154,9 +166,16 @@ public sealed partial class ShopAffiliationTests
         var header = new { typ = tokenType, alg = "RS256", kid = "local-affiliation" };
         var fields = new JsonObject
         {
-            ["v"] = 1, ["iss"] = ShopAffiliationDeliveryV1.Issuer, ["aud"] = ShopAffiliationDeliveryV1.Audience,
-            ["jti"] = Guid.NewGuid(), ["iat"] = now, ["nbf"] = now, ["exp"] = now + ShopAffiliationDeliveryV1.LifetimeSeconds,
-            ["method"] = "POST", ["path"] = DeliveryPath, ["body_sha256"] = Convert.ToHexStringLower(SHA256.HashData(body)),
+            ["v"] = 1,
+            ["iss"] = ShopAffiliationDeliveryV1.Issuer,
+            ["aud"] = ShopAffiliationDeliveryV1.Audience,
+            ["jti"] = Guid.NewGuid(),
+            ["iat"] = now,
+            ["nbf"] = now,
+            ["exp"] = now + ShopAffiliationDeliveryV1.LifetimeSeconds,
+            ["method"] = "POST",
+            ["path"] = DeliveryPath,
+            ["body_sha256"] = Convert.ToHexStringLower(SHA256.HashData(body)),
         };
         change?.Invoke(fields);
         var input = Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(header)) + "." +
@@ -184,11 +203,15 @@ public sealed partial class ShopAffiliationTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (_forward || !_watched.Task.IsCompletedSuccessfully || request.RequestUri?.AbsolutePath != DeliveryPath)
+            {
                 return await base.SendAsync(request, cancellationToken);
+            }
 
             var body = await request.Content!.ReadAsByteArrayAsync(cancellationToken);
             if (ReadDecision(body).RequestId != await _watched.Task)
+            {
                 return await base.SendAsync(request, cancellationToken);
+            }
 
             // Leave the real decision pending while the test exercises the licensing HTTP boundary.
             _captured.TrySetResult(body);

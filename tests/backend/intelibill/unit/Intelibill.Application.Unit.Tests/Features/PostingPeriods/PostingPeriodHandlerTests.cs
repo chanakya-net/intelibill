@@ -32,7 +32,10 @@ public sealed class PostingPeriodHandlerTests
         _period = PostingPeriod.Open(_shop.Id, June);
         _shops.GetByIdAsync(_shop.Id, Arg.Any<CancellationToken>()).Returns(_shop);
         _shops.GetActiveRoleAsync(_actor, _shop.Id, Arg.Any<CancellationToken>()).Returns(ShopRole.Owner);
-        _periods.LockForTransitionAsync(_shop.Id, June, Arg.Any<CancellationToken>()).Returns(new PostingPeriodLock(RowLockOutcome.Acquired, _period));
+        _periods.LockForTransitionAsync(
+            _shop.Id,
+            June,
+            Arg.Any<CancellationToken>()).Returns(new PostingPeriodLock(RowLockOutcome.Acquired, _period));
         _periods.GetEventsAsync(_shop.Id, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<PostingPeriodEvent>());
         _gstReturnPeriods.LockFiledCoveringAsync(_shop.Id, Arg.Any<string>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
@@ -45,7 +48,13 @@ public sealed class PostingPeriodHandlerTests
             .Returns(call => call.Arg<Func<CancellationToken, Task<ErrorOr<PostingPeriodDto>>>>()(CancellationToken.None));
     }
 
-    private ClosePostingPeriodCommandHandler CloseHandler() => new(_shops, _periods, _executor, _unitOfWork, _clock, Substitute.For<ILiveSessionAuthority>());
+    private ClosePostingPeriodCommandHandler CloseHandler() => new(
+        _shops,
+        _periods,
+        _executor,
+        _unitOfWork,
+        _clock,
+        Substitute.For<ILiveSessionAuthority>());
 
     private ReopenPostingPeriodCommandHandler ReopenHandler() =>
         new(_shops, _periods, _gstReturnPeriods, _executor, _unitOfWork, _clock, Substitute.For<ILiveSessionAuthority>());
@@ -55,7 +64,9 @@ public sealed class PostingPeriodHandlerTests
     {
         _shops.GetActiveRoleAsync(_actor, _shop.Id, Arg.Any<CancellationToken>()).Returns(ShopRole.Manager);
 
-        var result = await CloseHandler().HandleAsync(new ClosePostingPeriodCommand(_shop.Id, _actor, June, "done", "k", Session: null), default);
+        var result = await CloseHandler().HandleAsync(
+            new ClosePostingPeriodCommand(_shop.Id, _actor, June, "done", "k", Session: null),
+            default);
 
         Assert.Equal("PostingPeriod.OwnerRequired", result.FirstError.Code);
         await _executor.DidNotReceiveWithAnyArgs().ExecuteAsync<PostingPeriodDto>(default!, default, default, default!, default!, default);
@@ -64,25 +75,36 @@ public sealed class PostingPeriodHandlerTests
     [Fact]
     public async Task Close_RunsUnderTheCloseScopeAndRecordsTheEvent()
     {
-        var result = await CloseHandler().HandleAsync(new ClosePostingPeriodCommand(_shop.Id, _actor, June, " done ", " k ", Session: null), default);
+        var result = await CloseHandler().HandleAsync(
+            new ClosePostingPeriodCommand(_shop.Id, _actor, June, " done ", " k ", Session: null),
+            default);
 
         Assert.False(result.IsError);
         Assert.Equal("Closed", result.Value.State);
         await _executor.Received(1).ExecuteAsync(
-            Arg.Is<FinancialOperationScope>(s => s.ShopId == _shop.Id && s.OperationType == FinancialOperationType.PostingPeriodClose && s.Key == "k"),
+            Arg.Is<FinancialOperationScope>(
+                s => s.ShopId == _shop.Id && s.OperationType == FinancialOperationType.PostingPeriodClose && s.Key == "k"),
             _actor, _shop.Id, Arg.Any<string>(),
             Arg.Any<Func<CancellationToken, Task<ErrorOr<PostingPeriodDto>>>>(), Arg.Any<CancellationToken>());
         await _periods.Received(1).LockForTransitionAsync(_shop.Id, June, Arg.Any<CancellationToken>());
-        await _periods.Received(1).AddEventAsync(Arg.Is<PostingPeriodEvent>(e => e.Reason == "done" && e.Action == PostingPeriodAction.Closed), Arg.Any<CancellationToken>());
+        await _periods.Received(
+            1).AddEventAsync(
+                Arg.Is<PostingPeriodEvent>(e => e.Reason == "done" && e.Action == PostingPeriodAction.Closed),
+                Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Close_WhenTheLockBudgetRunsOut_IsBusyAndWritesNothing()
     {
-        _periods.LockForTransitionAsync(_shop.Id, June, Arg.Any<CancellationToken>()).Returns(new PostingPeriodLock(RowLockOutcome.TimedOut, null));
+        _periods.LockForTransitionAsync(
+            _shop.Id,
+            June,
+            Arg.Any<CancellationToken>()).Returns(new PostingPeriodLock(RowLockOutcome.TimedOut, null));
 
-        var result = await CloseHandler().HandleAsync(new ClosePostingPeriodCommand(_shop.Id, _actor, June, "done", "k", Session: null), default);
+        var result = await CloseHandler().HandleAsync(
+            new ClosePostingPeriodCommand(_shop.Id, _actor, June, "done", "k", Session: null),
+            default);
 
         Assert.Equal("PostingPeriod.Busy", result.FirstError.Code);
         Assert.Equal(ErrorType.Conflict, result.FirstError.Type);
@@ -94,7 +116,9 @@ public sealed class PostingPeriodHandlerTests
     {
         _shops.GetActiveRoleAsync(_actor, _shop.Id, Arg.Any<CancellationToken>()).Returns(ShopRole.Owner, ShopRole.Staff);
 
-        var result = await CloseHandler().HandleAsync(new ClosePostingPeriodCommand(_shop.Id, _actor, June, "done", "k", Session: null), default);
+        var result = await CloseHandler().HandleAsync(
+            new ClosePostingPeriodCommand(_shop.Id, _actor, June, "done", "k", Session: null),
+            default);
 
         Assert.Equal("PostingPeriod.OwnerRequired", result.FirstError.Code);
         Assert.Equal(PostingPeriodState.Open, _period.State);
@@ -120,7 +144,9 @@ public sealed class PostingPeriodHandlerTests
     {
         Assert.False(_period.Close(_actor, _clock.UtcNow, new DateOnly(2026, 7, 5), "done").IsError);
 
-        var result = await ReopenHandler().HandleAsync(new ReopenPostingPeriodCommand(_shop.Id, _actor, June, "missed", "k2", Session: null), default);
+        var result = await ReopenHandler().HandleAsync(
+            new ReopenPostingPeriodCommand(_shop.Id, _actor, June, "missed", "k2", Session: null),
+            default);
 
         Assert.False(result.IsError);
         Assert.Equal("Open", result.Value.State);
@@ -140,9 +166,13 @@ public sealed class PostingPeriodHandlerTests
             .Returns(Task.FromResult<ErrorOr<PostingPeriodDto>>(PostingPeriodDtoStub()));
 
         await CloseHandler().HandleAsync(new ClosePostingPeriodCommand(_shop.Id, _actor, June, "done", "k", Session: null), default);
-        await CloseHandler().HandleAsync(new ClosePostingPeriodCommand(_shop.Id, _actor, June, "  done  ", "other-key", Session: null), default);
+        await CloseHandler().HandleAsync(
+            new ClosePostingPeriodCommand(_shop.Id, _actor, June, "  done  ", "other-key", Session: null),
+            default);
         await CloseHandler().HandleAsync(new ClosePostingPeriodCommand(_shop.Id, _actor, June, "different", "k", Session: null), default);
-        await CloseHandler().HandleAsync(new ClosePostingPeriodCommand(_shop.Id, _actor, June.AddMonths(1), "done", "k", Session: null), default);
+        await CloseHandler().HandleAsync(
+            new ClosePostingPeriodCommand(_shop.Id, _actor, June.AddMonths(1), "done", "k", Session: null),
+            default);
         await ReopenHandler().HandleAsync(new ReopenPostingPeriodCommand(_shop.Id, _actor, June, "done", "k", Session: null), default);
 
         Assert.Equal(hashes[0], hashes[1]);
@@ -200,13 +230,33 @@ public sealed class PostingPeriodHandlerTests
 
         var filedReturn = GstReturnPeriod.Open(_shop.Id, gstin, GstReturnType.Gstr1, GstPeriodKind.Month, June);
         var hash = new string('a', 64);
-        Assert.False(filedReturn.Prepare(new Domain.ValueObjects.GstReturnFigures("{}", hash), _actor, _clock.UtcNow, new DateOnly(2026, 7, 5)).IsError);
-        Assert.False(filedReturn.File(new Domain.ValueObjects.GstReturnFigures("{}", hash), hash, "AA290626123456A", new DateOnly(2026, 7, 5), _actor, _clock.UtcNow, new DateOnly(2026, 7, 5)).IsError);
+        Assert.False(
+            filedReturn.Prepare(
+                new Domain.ValueObjects.GstReturnFigures("{}", hash),
+                _actor,
+                _clock.UtcNow,
+                new DateOnly(2026, 7, 5)).IsError);
+        Assert.False(
+            filedReturn.File(
+                new Domain.ValueObjects.GstReturnFigures("{}", hash),
+                hash,
+                "AA290626123456A",
+                new DateOnly(2026, 7, 5),
+                _actor,
+                _clock.UtcNow,
+                new DateOnly(2026, 7, 5)).IsError);
         _gstReturnPeriods.LockFiledCoveringAsync(_shop.Id, gstin, June, Arg.Any<CancellationToken>())
             .Returns(new GstReturnFiledCoveringLock(RowLockOutcome.Acquired, [filedReturn]));
 
         var refused = await ReopenHandler().HandleAsync(
-            new ReopenPostingPeriodCommand(_shop.Id, _actor, June, "late offline sale", "k-refuse", Session: null, AcknowledgeFiledReturn: false),
+            new ReopenPostingPeriodCommand(
+                _shop.Id,
+                _actor,
+                June,
+                "late offline sale",
+                "k-refuse",
+                Session: null,
+                AcknowledgeFiledReturn: false),
             default);
         Assert.True(refused.IsError);
         Assert.Equal("GstReturn.PostingMonthFiled", refused.FirstError.Code);
@@ -214,7 +264,14 @@ public sealed class PostingPeriodHandlerTests
         await _gstReturnPeriods.DidNotReceiveWithAnyArgs().AddEventAsync(default!, default);
 
         var acknowledged = await ReopenHandler().HandleAsync(
-            new ReopenPostingPeriodCommand(_shop.Id, _actor, June, "late offline sale", "k-ack", Session: null, AcknowledgeFiledReturn: true),
+            new ReopenPostingPeriodCommand(
+                _shop.Id,
+                _actor,
+                June,
+                "late offline sale",
+                "k-ack",
+                Session: null,
+                AcknowledgeFiledReturn: true),
             default);
         Assert.False(acknowledged.IsError);
         Assert.Equal("Open", acknowledged.Value.State);

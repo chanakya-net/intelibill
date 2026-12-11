@@ -26,8 +26,11 @@ public sealed partial class Gstr2bImportTests
         var id = item.GetProperty("id").GetGuid();
         var request = new
         {
-            operationId = Guid.NewGuid(), expectedVersion = item.GetProperty("version").GetUInt32(),
-            action, reason = "Purchase evidence reviewed", ineligibilityReason = ineligibility,
+            operationId = Guid.NewGuid(),
+            expectedVersion = item.GetProperty("version").GetUInt32(),
+            action,
+            reason = "Purchase evidence reviewed",
+            ineligibilityReason = ineligibility,
         };
         var actionUrl = $"{Route}/cases/{id}/actions";
         using var applied = await SendAsync(shop, HttpMethod.Post, actionUrl, request);
@@ -36,7 +39,11 @@ public sealed partial class Gstr2bImportTests
         Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
         using var stale = await SendAsync(shop, HttpMethod.Post, actionUrl, new
         {
-            operationId = Guid.NewGuid(), request.expectedVersion, request.action, request.reason, request.ineligibilityReason,
+            operationId = Guid.NewGuid(),
+            request.expectedVersion,
+            request.action,
+            request.reason,
+            request.ineligibilityReason,
         });
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
 
@@ -45,7 +52,9 @@ public sealed partial class Gstr2bImportTests
         var audit = Assert.Single(detail.RootElement.GetProperty("events").EnumerateArray());
         Assert.Equal(action, audit.GetProperty("action").GetString());
         if (action == "Defer")
+        {
             Assert.Equal("2026-11", detail.RootElement.GetProperty("deferredToPeriod").GetString());
+        }
     }
 
     [Theory]
@@ -66,8 +75,11 @@ public sealed partial class Gstr2bImportTests
         var bill = await RecordBillAsync(shop, supplierId);
         var request = new
         {
-            operationId = Guid.NewGuid(), expectedVersion = item.GetProperty("version").GetUInt32(),
-            action, reason = "Checked supplier original", supplierBillId = bill,
+            operationId = Guid.NewGuid(),
+            expectedVersion = item.GetProperty("version").GetUInt32(),
+            action,
+            reason = "Checked supplier original",
+            supplierBillId = bill,
         };
         using var response = await SendAsync(shop, HttpMethod.Post, $"{Route}/cases/{id}/actions", request);
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
@@ -94,7 +106,10 @@ public sealed partial class Gstr2bImportTests
         });
         using var next = await SendAsync(shop, HttpMethod.Post, $"{Route}/imports", new
         {
-            operationId = Guid.NewGuid(), period = "2026-11", format = "json", document = november,
+            operationId = Guid.NewGuid(),
+            period = "2026-11",
+            format = "json",
+            document = november,
         });
         Assert.True(next.IsSuccessStatusCode, await next.Content.ReadAsStringAsync());
         using var matches = await GetJsonAsync(shop, $"{Route}/matches?period=2026-11");
@@ -121,8 +136,11 @@ public sealed partial class Gstr2bImportTests
             choice => choice.GetProperty("documentNumber").GetString() == "BILL/0001");
         using var linked = await SendAsync(shop, HttpMethod.Post, $"{Route}/cases/{id}/actions", new
         {
-            operationId = Guid.NewGuid(), expectedVersion = item.GetProperty("version").GetUInt32(),
-            action = "LinkToBill", reason = "Confirmed the printed document", supplierBillId = bill,
+            operationId = Guid.NewGuid(),
+            expectedVersion = item.GetProperty("version").GetUInt32(),
+            action = "LinkToBill",
+            reason = "Confirmed the printed document",
+            supplierBillId = bill,
             gstr2bLineId = selected.GetProperty("id").GetGuid(),
         });
         Assert.True(linked.IsSuccessStatusCode, await linked.Content.ReadAsStringAsync());
@@ -137,7 +155,8 @@ public sealed partial class Gstr2bImportTests
     private static JsonElement ReviewStatement(string gstin, string supplier, (string Number, string Irn)[] documents) =>
         JsonSerializer.SerializeToElement(new
         {
-            gstin, rtnprd = "102026",
+            gstin,
+            rtnprd = "102026",
             docdata = new
             {
                 b2b = new[] { new
@@ -172,8 +191,12 @@ public sealed partial class Gstr2bImportTests
             .GetProperty("id").GetGuid();
         using var linked = await SendAsync(shop, HttpMethod.Post, $"{Route}/cases/{id}/actions", new
         {
-            operationId = Guid.NewGuid(), expectedVersion = item.GetProperty("version").GetUInt32(),
-            action = "LinkToBill", reason = "Confirmed the original printed document", supplierBillId = bill, gstr2bLineId = original,
+            operationId = Guid.NewGuid(),
+            expectedVersion = item.GetProperty("version").GetUInt32(),
+            action = "LinkToBill",
+            reason = "Confirmed the original printed document",
+            supplierBillId = bill,
+            gstr2bLineId = original,
         });
         linked.EnsureSuccessStatusCode();
         await SetLegacySelectionAsync(shop, id, replacement);
@@ -205,7 +228,8 @@ public sealed partial class Gstr2bImportTests
         var supplier = TestTaxProfile.NewGstin();
         var statement = JsonSerializer.SerializeToElement(new
         {
-            gstin, rtnprd = "102026",
+            gstin,
+            rtnprd = "102026",
             docdata = new
             {
                 b2b = new[] { new
@@ -223,8 +247,11 @@ public sealed partial class Gstr2bImportTests
         var item = await OnlyCaseAsync(shop);
         using var reviewed = await SendAsync(shop, HttpMethod.Post, $"{Route}/cases/{item.GetProperty("id").GetGuid()}/actions", new
         {
-            operationId = Guid.NewGuid(), expectedVersion = item.GetProperty("version").GetUInt32(),
-            action = "MarkIneligible", ineligibilityReason = "NotOurInvoice", reason = "Investigate the reverse-charge bill",
+            operationId = Guid.NewGuid(),
+            expectedVersion = item.GetProperty("version").GetUInt32(),
+            action = "MarkIneligible",
+            ineligibilityReason = "NotOurInvoice",
+            reason = "Investigate the reverse-charge bill",
         });
         reviewed.EnsureSuccessStatusCode();
 
@@ -249,8 +276,11 @@ public sealed partial class Gstr2bImportTests
         Assert.Equal("MatchedWithDifference", item.GetProperty("outcome").GetString());
         using var reviewed = await SendAsync(shop, HttpMethod.Post, $"{Route}/cases/{id}/actions", new
         {
-            operationId = Guid.NewGuid(), expectedVersion = item.GetProperty("version").GetUInt32(),
-            action, ineligibilityReason = ineligibility, reason = "Keep this bill out of the current period",
+            operationId = Guid.NewGuid(),
+            expectedVersion = item.GetProperty("version").GetUInt32(),
+            action,
+            ineligibilityReason = ineligibility,
+            reason = "Keep this bill out of the current period",
         });
         reviewed.EnsureSuccessStatusCode();
         await ImportAsync(shop, Statement(gstin, supplier, 100m), Guid.NewGuid());
@@ -281,15 +311,21 @@ public sealed partial class Gstr2bImportTests
 
         using var disposition = await SendAsync(shop, HttpMethod.Post, $"{Route}/cases/{books.GetProperty("id").GetGuid()}/actions", new
         {
-            operationId = Guid.NewGuid(), expectedVersion = books.GetProperty("version").GetUInt32(),
-            action, ineligibilityReason = ineligibility, reason = "Do not claim in this period",
+            operationId = Guid.NewGuid(),
+            expectedVersion = books.GetProperty("version").GetUInt32(),
+            action,
+            ineligibilityReason = ineligibility,
+            reason = "Do not claim in this period",
         });
         disposition.EnsureSuccessStatusCode();
 
         using var attempted = await SendAsync(shop, HttpMethod.Post, $"{Route}/cases/{portal.GetProperty("id").GetGuid()}/actions", new
         {
-            operationId = Guid.NewGuid(), expectedVersion = portal.GetProperty("version").GetUInt32(), action = "LinkToBill",
-            supplierBillId = bill, reason = "Attempt to link a bill with an existing disposition",
+            operationId = Guid.NewGuid(),
+            expectedVersion = portal.GetProperty("version").GetUInt32(),
+            action = "LinkToBill",
+            supplierBillId = bill,
+            reason = "Attempt to link a bill with an existing disposition",
         });
         Assert.Equal(HttpStatusCode.Conflict, attempted.StatusCode);
         Assert.Contains("Gstr2b.SubjectAlreadyReviewed", await attempted.Content.ReadAsStringAsync(), StringComparison.Ordinal);
@@ -311,8 +347,11 @@ public sealed partial class Gstr2bImportTests
         var action = $"{Route}/cases/{mismatch.GetProperty("id").GetGuid()}/actions";
         using var deniedCredit = await SendAsync(shop, HttpMethod.Post, action, new
         {
-            operationId = Guid.NewGuid(), expectedVersion = mismatch.GetProperty("version").GetUInt32(),
-            action = "MarkIneligible", ineligibilityReason = "Section175", reason = "Do not claim in this period",
+            operationId = Guid.NewGuid(),
+            expectedVersion = mismatch.GetProperty("version").GetUInt32(),
+            action = "MarkIneligible",
+            ineligibilityReason = "Section175",
+            reason = "Do not claim in this period",
         });
         deniedCredit.EnsureSuccessStatusCode();
 
@@ -321,8 +360,11 @@ public sealed partial class Gstr2bImportTests
         var portal = Assert.Single(cases.RootElement.GetProperty("items").EnumerateArray());
         using var link = await SendAsync(shop, HttpMethod.Post, $"{Route}/cases/{portal.GetProperty("id").GetGuid()}/actions", new
         {
-            operationId = Guid.NewGuid(), expectedVersion = portal.GetProperty("version").GetUInt32(),
-            action = "LinkToBill", supplierBillId = bill, reason = "Attempt to bypass a prior review",
+            operationId = Guid.NewGuid(),
+            expectedVersion = portal.GetProperty("version").GetUInt32(),
+            action = "LinkToBill",
+            supplierBillId = bill,
+            reason = "Attempt to bypass a prior review",
         });
         Assert.Equal(HttpStatusCode.Conflict, link.StatusCode);
         Assert.Contains("Gstr2b.SubjectAlreadyReviewed", await link.Content.ReadAsStringAsync(), StringComparison.Ordinal);
@@ -338,8 +380,14 @@ public sealed partial class Gstr2bImportTests
     {
         using var response = await SendAsync(shop, HttpMethod.Post, "/api/suppliers", new
         {
-            name = "Reconciliation supplier", address = "20 MG Road", city = "Bengaluru", pin = "560001",
-            registrationType = "Regular", stateCode = "29", gstin, isActive = true,
+            name = "Reconciliation supplier",
+            address = "20 MG Road",
+            city = "Bengaluru",
+            pin = "560001",
+            registrationType = "Regular",
+            stateCode = "29",
+            gstin,
+            isActive = true,
         });
         response.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

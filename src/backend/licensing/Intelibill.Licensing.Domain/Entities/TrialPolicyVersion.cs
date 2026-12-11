@@ -53,7 +53,10 @@ public sealed class TrialPolicyVersion
         DateTimeOffset now)
     {
         if (Status == CatalogueVersionStatus.Draft || versionNumber <= VersionNumber)
+        {
             throw new InvalidOperationException("A successor retains its published source.");
+        }
+
         var version = new TrialPolicyVersion(id, versionNumber, now, adminId)
         {
             Source = Source,
@@ -64,16 +67,22 @@ public sealed class TrialPolicyVersion
         return version;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     public void Revise(TrialPolicyFacts facts, Guid adminId, DateTimeOffset now)
     {
         if (Status != CatalogueVersionStatus.Draft)
+        {
             throw new InvalidOperationException("Only a draft trial policy version can be revised.");
+        }
+
         ActiveMemberCap = facts.ActiveMemberCap;
         MaxConcurrentTrialShops = facts.MaxConcurrentTrialShops;
         TrialTermsVersion = facts.TrialTermsVersion;
         Touch(adminId, now);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on prepared would change exception behavior.
     /// <summary>
     /// Publish the draft confirmed by <paramref name="prepared"/> and return the confirmation evidence
     /// (same administrator, same instant) to store with it.
@@ -82,29 +91,46 @@ public sealed class TrialPolicyVersion
     {
         if (Source == CatalogueSource.Unknown || prepared.VersionId != Id || prepared.PlanId is not null
             || prepared.ExpectedVersion != Revision)
+        {
             throw new InvalidOperationException("Publication requires matching confirmation evidence.");
+        }
+
         Transition(CatalogueVersionStatus.Draft, CatalogueVersionStatus.Published, prepared.AdminId, now);
         return new CataloguePublication(Id, prepared.AdminId, prepared.OperationKey, now);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on successor would change exception behavior.
     /// <summary>Retire this published version because <paramref name="successor"/> is published in its place.</summary>
     public void RetireFor(TrialPolicyVersion successor, Guid adminId, DateTimeOffset now)
     {
         if (successor.VersionNumber <= VersionNumber || successor.Status != CatalogueVersionStatus.Draft)
+        {
             throw new InvalidOperationException("A trial policy is retired only by a published successor.");
+        }
+
         Transition(CatalogueVersionStatus.Published, CatalogueVersionStatus.Retired, adminId, now);
     }
+#pragma warning restore CA1062
 
     private void Transition(CatalogueVersionStatus from, CatalogueVersionStatus to, Guid adminId, DateTimeOffset now)
     {
-        if (Status != from) throw new InvalidOperationException("Invalid catalogue lifecycle transition.");
+        if (Status != from)
+        {
+            throw new InvalidOperationException("Invalid catalogue lifecycle transition.");
+        }
+
         Status = to;
         Touch(adminId, now);
     }
 
     private void Touch(Guid adminId, DateTimeOffset now)
     {
-        if (now < UpdatedAt) throw new InvalidOperationException("A catalogue version is never updated in the past.");
+        if (now < UpdatedAt)
+        {
+            throw new InvalidOperationException("A catalogue version is never updated in the past.");
+        }
+
         Revision++;
         UpdatedAt = now;
         UpdatedByAdminId = adminId;

@@ -19,7 +19,9 @@ internal sealed class InvoiceBalanceReader(ApplicationDbContext context) : IInvo
             .AsNoTracking()
             .Where(s => s.ShopId == shopId && s.CustomerId == customerId && s.DueAmount > 0m);
         if (saleIds is not null)
+        {
             salesQuery = salesQuery.Where(s => saleIds.Contains(s.Id));
+        }
 
         var sales = await salesQuery
             .OrderBy(s => s.SoldAt)
@@ -27,7 +29,9 @@ internal sealed class InvoiceBalanceReader(ApplicationDbContext context) : IInvo
             .Select(s => new { s.Id, s.InvoiceNumber, s.SoldAt, s.DueAmount, s.DueDate, s.Status })
             .ToListAsync(cancellationToken);
         if (sales.Count == 0)
+        {
             return [];
+        }
 
         var ids = sales.Select(s => s.Id).ToList();
         var returned = await context.SaleReturns
@@ -79,14 +83,18 @@ internal sealed class InvoiceBalanceReader(ApplicationDbContext context) : IInvo
                 && !b.IsVoided
             select new { r.Id, r.InventoryBatchId, b.BatchNumber, ItemName = i.Name, r.ReceivedAt, Payable = r.EffectiveTotalCost };
         if (receiptValueIds is not null)
+        {
             query = query.Where(r => receiptValueIds.Contains(r.Id));
+        }
 
         var receipts = await query
             .OrderBy(r => r.ReceivedAt)
             .ThenBy(r => r.BatchNumber)
             .ToListAsync(cancellationToken);
         if (receipts.Count == 0)
+        {
             return [];
+        }
 
         var allocated = await ActiveAllocatedAsync(
             shopId,
@@ -94,8 +102,18 @@ internal sealed class InvoiceBalanceReader(ApplicationDbContext context) : IInvo
             receipts.Select(r => r.Id).ToList(),
             cancellationToken);
 
-        var ids=receipts.Select(r=>r.Id).ToArray();
-        var credits=await context.SupplierReturnCreditLines.AsNoTracking().Where(x=>x.ShopId==shopId && ids.Contains(x.ReceiptValueId)).GroupBy(x=>x.ReceiptValueId).Select(g=>new {Id=g.Key,Amount=g.Sum(x=>x.AcceptedAmount)}).ToDictionaryAsync(x=>x.Id,x=>x.Amount,cancellationToken);
+        var ids = receipts.Select(r => r.Id).ToArray();
+        var credits = await context.SupplierReturnCreditLines.AsNoTracking().Where(
+            x => x.ShopId == shopId
+                && ids.Contains(
+                    x.ReceiptValueId)).GroupBy(
+                        x => x.ReceiptValueId).Select(
+                            g => new
+                            {
+                                Id = g.Key,
+                                Amount = g.Sum(
+                                x => x.AcceptedAmount)
+                            }).ToDictionaryAsync(x => x.Id, x => x.Amount, cancellationToken);
 
         return receipts
             .Select(r =>
@@ -112,7 +130,7 @@ internal sealed class InvoiceBalanceReader(ApplicationDbContext context) : IInvo
                     Math.Max(0m, r.Payable - credits.GetValueOrDefault(r.Id) - paid),
                     credits.GetValueOrDefault(r.Id),
                     r.Payable - credits.GetValueOrDefault(r.Id),
-                    Math.Max(0m,paid-r.Payable+credits.GetValueOrDefault(r.Id)));
+                    Math.Max(0m, paid - r.Payable + credits.GetValueOrDefault(r.Id)));
             })
             .ToList();
     }
@@ -143,7 +161,9 @@ internal sealed class InvoiceBalanceReader(ApplicationDbContext context) : IInvo
                 && b.PayableEffect == SupplierBillPayableEffect.Posted);
         var targets = bills.Where(b => b.DocumentType != SupplierBillDocumentType.CreditNote);
         if (billIds is not null)
+        {
             targets = targets.Where(b => billIds.Contains(b.Id));
+        }
 
         var rows = await targets.OrderBy(b => b.BookingDate).ThenBy(b => b.Id)
             .Select(b => new
@@ -158,7 +178,9 @@ internal sealed class InvoiceBalanceReader(ApplicationDbContext context) : IInvo
             })
             .ToListAsync(cancellationToken);
         if (rows.Count == 0)
+        {
             return [];
+        }
 
         var ids = rows.Select(b => b.Id).ToArray();
         var paid = await ActiveAllocatedAsync(shopId, PaymentAllocationTargetType.SupplierBill, ids, cancellationToken);

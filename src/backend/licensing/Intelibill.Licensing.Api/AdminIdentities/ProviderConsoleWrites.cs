@@ -34,16 +34,34 @@ internal static class ProviderConsoleWrites
         where T : class
     {
         if (ProviderSessions.ReadCaller(context.User) is not { } caller)
+        {
             return (null, null, LicensingProblems.Problem(context, Errors.Admin.SessionEnded));
-        if (context.Request.ContentLength > maxRequestBytes) return (caller, null, TooLarge(context));
+        }
+
+        if (context.Request.ContentLength > maxRequestBytes)
+        {
+            return (caller, null, TooLarge(context));
+        }
+
         var buffer = new byte[maxRequestBytes + 1];
         var length = 0;
         int read;
         while (length < buffer.Length
                && (read = await context.Request.Body.ReadAsync(buffer.AsMemory(length), context.RequestAborted)) > 0)
+        {
             length += read;
-        if (length > maxRequestBytes) return (caller, null, TooLarge(context));
-        if (!context.Request.HasJsonContentType()) return (caller, null, null);
+        }
+
+        if (length > maxRequestBytes)
+        {
+            return (caller, null, TooLarge(context));
+        }
+
+        if (!context.Request.HasJsonContentType())
+        {
+            return (caller, null, null);
+        }
+
         try
         {
             return (caller, JsonSerializer.Deserialize<T>(buffer.AsSpan(0, length), Strict), null);

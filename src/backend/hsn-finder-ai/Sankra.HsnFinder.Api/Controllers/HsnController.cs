@@ -24,7 +24,10 @@ public sealed class HsnController(IHsnLookupService hsnLookupService, ILogger<Hs
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> LookupHsn([FromBody] HsnLookupRequest request, CancellationToken cancellationToken)
     {
-        logger.LogInformation("HSN lookup requested for product: {ProductName}", LogText.SingleLine(request?.ProductName));
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation("HSN lookup requested for product: {ProductName}", LogText.SingleLine(request?.ProductName));
+        }
 
         if (request is null || !ModelState.IsValid)
         {

@@ -20,7 +20,7 @@ public sealed class ApproveRefundCommandHandler(IManualPaymentStore admins, IRef
     public Task<ErrorOr<RefundApprovalOutcome>> Handle(ApproveRefundCommand message, CancellationToken ct)
     {
         var (caller, account, request, command) = message;
-        return admins.InManualScopeAsync<RefundApprovalOutcome>(caller, account, Guid.Empty, recentMfa: true,
+        return admins.InManualScopeAsync<RefundApprovalOutcome>(caller, (account, Guid.Empty), recentMfa: true,
             lockAccount: true, (mfa, token) => ApproveLockedAsync(caller, account, request, command, mfa, token), ct);
     }
 
@@ -33,24 +33,43 @@ public sealed class ApproveRefundCommandHandler(IManualPaymentStore admins, IRef
             || command.EffectiveAt is { } at && at != BillingAccountRules.StorageInstant(at)
             || !CheckoutOrdersV1.IsHash(command.ImpactDigest)
             || RefundRequestsV1.NormalizeReason(command.Reason) is not { } reason)
+        {
             return Errors.Refund.ApprovalInvalid;
+        }
 
         // An exact replay answers with the saved receipt before any current balance or version is consulted.
         var hash = RefundApprovalRules.PayloadHash(request, command, reason);
         if (await store.FindAsync(account, command.OperationKey, ct) is { } prior)
+        {
             return prior.Receipt.RefundRequestId == request && prior.Receipt.AdminId == caller.AdminId
                 && prior.PayloadHash == hash ? new RefundApprovalOutcome(prior.Receipt, false)
                 : Errors.Refund.ApprovalPayloadMismatch;
-        if (await store.SourceAsync(account, request, ct) is not { } source) return Errors.Refund.RequestNotFound;
+        }
+
+        if (await store.SourceAsync(account, request, ct) is not { } source)
+        {
+            return Errors.Refund.RequestNotFound;
+        }
 
         // Lock the original payment first, then read its ledger in a subsequent statement.
         await store.LockReceiptAsync(source.ConfirmationId, ct);
         var authorized = BillingAccountRules.StorageInstant(clocks.Session.GetUtcNow());
-        if (!new ProviderActor(caller.AdminId, mfa).HasRecentMfa(authorized)) return Errors.ManualPayment.RecentMfaRequired;
-        if ((await store.SourceAsync(account, request, ct))!.Decided) return Errors.Refund.AlreadyDecided;
-        var review = await reviews.ReviewAsync(source, command.AmountPaise, command.Treatment!, command.EffectiveAt, ct,
+        if (!new ProviderActor(caller.AdminId, mfa).HasRecentMfa(authorized))
+        {
+            return Errors.ManualPayment.RecentMfaRequired;
+        }
+
+        if ((await store.SourceAsync(account, request, ct))!.Decided)
+        {
+            return Errors.Refund.AlreadyDecided;
+        }
+
+        var review = await reviews.ReviewAsync(source, (command.AmountPaise, command.Treatment!, command.EffectiveAt), ct,
             command.ExpectedVersion, command.ImpactDigest);
-        if (review.IsError) return review.Errors;
+        if (review.IsError)
+        {
+            return review.Errors;
+        }
 
         var preview = review.Value;
         var decided = preview.ReviewedAt;
@@ -62,10 +81,18 @@ public sealed class ApproveRefundCommandHandler(IManualPaymentStore admins, IRef
         var target = preview.Access.Treatment == RefundApprovalRules.Preserve ? null : preview.Target;
         if (!await store.SaveAsync(new(source, receipt, caller.SessionId, authorized, hash, preview.ImpactDigest,
             target?.TermRevision + 1), ct))
+        {
             return Errors.Refund.VerifiedPaymentMissing;
+        }
+
         if (target is not null && source.AttemptId is null)
+        {
             foreach (var shop in target.Shops)
+            {
                 await publisher.PublishAsync(account, shop.ShopId, ct, decided);
+            }
+        }
+
         return new RefundApprovalOutcome(receipt, true);
     }
 }

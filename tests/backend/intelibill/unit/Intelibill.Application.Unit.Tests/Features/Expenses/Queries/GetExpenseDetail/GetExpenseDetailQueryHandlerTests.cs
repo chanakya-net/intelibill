@@ -18,7 +18,9 @@ public class GetExpenseDetailQueryHandlerTests
         var expenseId = Guid.NewGuid();
         _expenseRepository.GetByIdAsync(expenseId, Arg.Any<CancellationToken>()).Returns((Expense?)null);
 
-        var result = await CreateHandler().Handle(new GetExpenseDetailQuery(Guid.NewGuid(), Guid.NewGuid(), expenseId), CancellationToken.None);
+        var result = await CreateHandler().Handle(
+            new GetExpenseDetailQuery(Guid.NewGuid(), Guid.NewGuid(), expenseId),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Expense.NotFound.Code, result.FirstError.Code);

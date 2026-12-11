@@ -114,19 +114,18 @@ internal sealed partial class ClosureStore
     public async Task<ReopeningConsentV1> SaveOwnerConsentAsync(
         Guid account,
         ReopeningTarget target,
-        Guid actor,
-        string name,
-        ReopeningAuthorityV1 owner,
+        (Guid Actor, string Name, ReopeningAuthorityV1 Owner) signatory,
         Guid operation,
         DateTimeOffset now,
         CancellationToken ct)
     {
+        var (actor, name, owner) = signatory;
         await ReferenceInsert.RunAsync(
                 db,
                 "reopening_owner_consents",
                 async () =>
         {
-            var statementRow = CreateReopeningOwnerConsentRecordForSaveOwnerConsent(account, target, actor, name, operation, now, owner);
+            var statementRow = CreateReopeningOwnerConsentRecordForSaveOwnerConsent(account, target, (actor, name), operation, now, owner);
             await using var statementWrite = await db.CreateStatementWriteAsync(ct);
             statementWrite.Add(statementRow);
             return await statementWrite.SaveChangesAsync(ct);

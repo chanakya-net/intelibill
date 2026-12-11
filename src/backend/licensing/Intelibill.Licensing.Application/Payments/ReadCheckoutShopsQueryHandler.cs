@@ -14,14 +14,22 @@ public sealed class ReadCheckoutShopsQueryHandler(IBillingDelegationAccess acces
         return access.ExecuteAsync<CheckoutShopPageV1>(proof, async (_, token) =>
         {
             if (after == Guid.Empty)
+            {
                 return Errors.Billing.CheckoutInvalid;
+            }
+
             if (order is { } id)
             {
                 var retained = await store.FindAsync(account, id, false, token);
                 if (retained is null)
+                {
                     return Errors.Billing.CheckoutNotFound;
+                }
+
                 if (!await store.MayAccessQuoteAsync(retained.Quote, proof.ActorId, token))
+                {
                     return Errors.Billing.AccountAccessDenied;
+                }
             }
             return await store.PageAsync(account, order, after, token);
         }, ct);

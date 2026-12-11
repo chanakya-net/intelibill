@@ -8,6 +8,7 @@ namespace Intelibill.Application.Features.Inventory.Services;
 internal sealed class ItemResolver(
     IItemRepository itemRepository) : IItemResolver
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<Item>> ResolveAsync(
         Guid shopId,
         string name,
@@ -17,6 +18,7 @@ internal sealed class ItemResolver(
         Guid actorUserId,
         ItemResolutionContext context,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         var normalizedName = name.Trim();
         var normalizedBarcode = barcode.Trim();
@@ -27,22 +29,32 @@ internal sealed class ItemResolver(
         if (!context.ByBarcode.TryGetValue(cacheBarcodeKey, out var itemByBarcode))
         {
             itemByBarcode = await itemRepository.GetByBarcodeAsync(shopId, normalizedBarcode, cancellationToken);
-            if (itemByBarcode is not null) context.ByBarcode[cacheBarcodeKey] = itemByBarcode;
+            if (itemByBarcode is not null)
+            {
+                context.ByBarcode[cacheBarcodeKey] = itemByBarcode;
+            }
         }
 
         if (!context.ByName.TryGetValue(cacheNameKey, out var itemByName))
         {
             itemByName = await itemRepository.GetByNameAsync(shopId, normalizedName, cancellationToken);
-            if (itemByName is not null) context.ByName[cacheNameKey] = itemByName;
+            if (itemByName is not null)
+            {
+                context.ByName[cacheNameKey] = itemByName;
+            }
         }
 
         if (itemByBarcode is not null && itemByName is not null && itemByBarcode.Id != itemByName.Id)
+        {
             return Errors.Inventory.ItemIdentityConflict;
+        }
 
         if (itemByBarcode is not null)
         {
             if (!string.Equals(itemByBarcode.Name, normalizedName, StringComparison.Ordinal))
+            {
                 return Errors.Inventory.ItemNameBarcodeMismatch;
+            }
 
             return itemByBarcode;
         }
@@ -50,7 +62,9 @@ internal sealed class ItemResolver(
         if (itemByName is not null)
         {
             if (!string.Equals(itemByName.Barcode, normalizedBarcode, StringComparison.Ordinal))
+            {
                 return Errors.Inventory.ItemNameBarcodeMismatch;
+            }
 
             return itemByName;
         }

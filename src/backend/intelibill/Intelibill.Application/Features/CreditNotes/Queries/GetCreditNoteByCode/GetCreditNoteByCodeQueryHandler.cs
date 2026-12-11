@@ -15,6 +15,7 @@ public sealed class GetCreditNoteByCodeQueryHandler(
     ISaleReturnRepository saleReturnRepository,
     ISaleRepository saleRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<CreditNoteDto>> HandleAsync(
         GetCreditNoteByCodeQuery query,
@@ -22,18 +23,26 @@ public sealed class GetCreditNoteByCodeQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ActiveShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.UserId, query.ActiveShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (membership.Role is not (ShopRole.Owner or ShopRole.Manager or ShopRole.Staff))
+        {
             return Errors.CreditNote.UserIsNotOwnerManagerOrStaff;
+        }
 
         var code = CreditNoteCodeNormalizer.Normalize(query.Code);
         var creditNote = await creditNoteRepository.GetByCodeAsync(
@@ -41,7 +50,9 @@ public sealed class GetCreditNoteByCodeQueryHandler(
             code,
             cancellationToken);
         if (creditNote is null)
+        {
             return Errors.CreditNote.CreditNoteNotFound(query.Code);
+        }
 
         var saleReturn = await saleReturnRepository.GetByIdWithItemsAsync(
             query.ActiveShopId,
@@ -81,4 +92,5 @@ public sealed class GetCreditNoteByCodeQueryHandler(
             invoiceNumber,
             customerName);
     }
+#pragma warning restore CA1062
 }

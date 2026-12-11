@@ -7,12 +7,14 @@ using static Intelibill.Licensing.Integration.Tests.CapacityIncreaseQuoteTests;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 /// <summary>
 /// CommercialAcceptance: composed commercial-management acceptance. Each fact joins two merged P06 slices on one shared shop, term or
 /// receipt identity through the production HTTP, signed delivery and worker paths. Real PostgreSQL for both stores,
 /// fixed business clocks and the local payment simulator only; never claims live provider behavior.
 /// </summary>
 public sealed partial class CommercialAcceptanceTests(IsolatedLicensingPostgreSqlFixture database)
+#pragma warning restore CA1506
     : IClassFixture<IsolatedLicensingPostgreSqlFixture>
 {
     /// <summary>

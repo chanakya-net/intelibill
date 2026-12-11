@@ -391,7 +391,20 @@ public class PurchaseOrdersControllerTests
                 "REF-1",
                 "Notes",
                 DateTimeOffset.UtcNow,
-                [new ReceivePurchaseOrderLineRequest(lineId, "IT-PO-001", "B-1", 1, 10m, 12m, 11m, 5m, false, true, null, null, clientId)], operationId),
+                [new ReceivePurchaseOrderLineRequest(
+                    lineId,
+                    "IT-PO-001",
+                    "B-1",
+                    1,
+                    10m,
+                    12m,
+                    11m,
+                    5m,
+                    false,
+                    true,
+                    null,
+                    null,
+                    clientId)], operationId),
             CancellationToken.None);
 
         var ok = Assert.IsType<OkObjectResult>(result);
@@ -456,7 +469,10 @@ public class PurchaseOrdersControllerTests
         var clientId = Guid.NewGuid();
         var error = Error.Validation("Inventory.Invalid", "Invalid lot", new Dictionary<string, object>
         {
-            ["clientLineId"] = clientId, ["lineIndex"] = 1, ["field"] = "quantity", ["secret"] = "hidden"
+            ["clientLineId"] = clientId,
+            ["lineIndex"] = 1,
+            ["field"] = "quantity",
+            ["secret"] = "hidden"
         });
         _bus.InvokeAsync<ErrorOr<PurchaseOrderDetailDto>>(Arg.Any<object>(), Arg.Any<CancellationToken>()).Returns(error);
         var result = Assert.IsType<ObjectResult>(await _controller.ReceivePurchaseOrder(Guid.NewGuid(), null));

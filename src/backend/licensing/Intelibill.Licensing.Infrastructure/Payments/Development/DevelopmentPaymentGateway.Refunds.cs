@@ -10,7 +10,10 @@ internal sealed partial class DevelopmentPaymentGateway
     public async Task<GatewayOutcome> PreflightRefundAsync(RefundRequest request, CancellationToken ct)
     {
         if (!((IPaymentGateway)this).SupportsRefund(request))
+        {
             return GatewayOutcome.Unsupported;
+        }
+
         var captured = await InGatewayAsync(
                 token => db.SelectScalar(
                 () => ((
@@ -36,7 +39,11 @@ internal sealed partial class DevelopmentPaymentGateway
 
     public async Task<GatewayResult<RefundObservation>> RequestRefundAsync(RefundRequest request, CancellationToken ct)
     {
-        if (!((IPaymentGateway)this).SupportsRefund(request)) return GatewayResult.Unsupported<RefundObservation>();
+        if (!((IPaymentGateway)this).SupportsRefund(request))
+        {
+            return GatewayResult.Unsupported<RefundObservation>();
+        }
+
         var id = "dev_refund_" + Guid.NewGuid().ToString("N");
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         var inserted = await InGatewayAsync(token => db.Database.ExecuteSqlAsync($"""
@@ -45,18 +52,28 @@ internal sealed partial class DevelopmentPaymentGateway
             SELECT {id},{request.Receipt},p.provider_payment_reference,{request.AmountPaise},p.currency,
                 s.provider_account_id,s.environment,s.configuration_version FROM public.development_gateway_payments p
             JOIN public.development_gateway_sessions s USING(provider_order_reference)
-            WHERE p.provider_payment_reference={request.ProviderPaymentReference} AND p.provider_order_reference={request.ProviderOrderReference}
-                AND s.account_id={request.Payment!.AccountId} AND s.attempt_id={request.Payment.AttemptId} AND s.order_id={request.Payment.OrderId}
+            WHERE p.provider_payment_reference={request.ProviderPaymentReference}
+                AND p.provider_order_reference={request.ProviderOrderReference}
+                AND s.account_id={request.Payment!.AccountId} AND s.attempt_id
+                    ={request.Payment.AttemptId} AND s.order_id={request.Payment.OrderId}
                 AND p.state='Captured' AND p.currency={request.Currency} AND p.amount_paise={request.Payment.AmountPaise}
             """, token), ct);
-        if (inserted != 1) return GatewayResult.Rejected<RefundObservation>();
+        if (inserted != 1)
+        {
+            return GatewayResult.Rejected<RefundObservation>();
+        }
+
         var observed = await ReadRefundAsync(request, id, ct);
         return observed is { Control: "Timeout" } ? GatewayResult.Unavailable<RefundObservation>() : ObserveRefund(request, observed);
     }
 
     public async Task<GatewayResult<RefundObservation>> GetRefundAsync(RefundRequest request, string? reference, CancellationToken ct)
     {
-        if (!((IPaymentGateway)this).SupportsRefund(request)) return GatewayResult.Unsupported<RefundObservation>();
+        if (!((IPaymentGateway)this).SupportsRefund(request))
+        {
+            return GatewayResult.Unsupported<RefundObservation>();
+        }
+
         return ObserveRefund(request, await ReadRefundAsync(request, reference, ct));
     }
 
@@ -102,7 +119,11 @@ internal sealed partial class DevelopmentPaymentGateway
     private GatewayResult<RefundObservation> ObserveRefund(RefundRequest request, RefundRow? row)
     {
         if (row is null || row.AmountPaise != request.AmountPaise || row.Currency != request.Currency ||
-            row.Control == "Mismatch") return GatewayResult.Rejected<RefundObservation>();
+            row.Control == "Mismatch")
+        {
+            return GatewayResult.Rejected<RefundObservation>();
+        }
+
         var state = row.Control switch
         {
             "Processed" => ObservedRefundState.Processed,
@@ -110,7 +131,8 @@ internal sealed partial class DevelopmentPaymentGateway
             "Delayed" when row.AvailableAt <= Now() => ObservedRefundState.Processed,
             _ => ObservedRefundState.Pending,
         };
-        return GatewayResult.Success(new RefundObservation(Pin, row.Reference, state, row.AmountPaise, row.Currency, row.PaymentReference, row.Receipt));
+        return GatewayResult.Success(
+            new RefundObservation(Pin, row.Reference, state, row.AmountPaise, row.Currency, row.PaymentReference, row.Receipt));
     }
 
     private sealed record RefundRow(string Reference, string Receipt, string PaymentReference, long AmountPaise, string Currency,

@@ -34,10 +34,16 @@ public sealed class Gstr3bAdjustment : BaseEntity
     private Gstr3bAdjustment() { }
 
     public static ErrorOr<Gstr3bAdjustment> Record(
-        Guid shopId, Guid returnPeriodId, Gstr3bRowCode row, Gstr3bAdjustmentBasis basis,
-        Gstr3bAmounts amounts, string? reason, Guid actor, DateTimeOffset now,
-        Guid? rcmDocumentId = null, string? offsetReference = null)
+        (Guid ShopId, Guid ReturnPeriodId) period,
+        (Gstr3bRowCode Row, Gstr3bAdjustmentBasis Basis, Gstr3bAmounts Amounts) adjustment,
+        string? reason,
+        (Guid Actor, DateTimeOffset Now) audit,
+        Guid? rcmDocumentId = null,
+        string? offsetReference = null)
     {
+        var (shopId, returnPeriodId) = period;
+        var (row, basis, amounts) = adjustment;
+        var (actor, now) = audit;
         var bases = Gstr3bAdjustmentRules.BasesFor(row);
         if (bases.Count == 0)
         {
@@ -62,7 +68,7 @@ public sealed class Gstr3bAdjustment : BaseEntity
             return Errors.Gstr3bAdjustment.RcmOffsetEvidenceRequired;
         }
 
-        var result = Create(shopId, returnPeriodId, row, basis, amounts, reason, actor, now, reverses: null);
+        var result = Create((shopId, returnPeriodId), (row, basis, amounts), reason, actor, now, reverses: null);
         if (!result.IsError)
         {
             var recorded = result.Value;
@@ -97,7 +103,7 @@ public sealed class Gstr3bAdjustment : BaseEntity
             return Errors.Gstr3bAdjustment.IsReversal;
         }
 
-        var result = Create(ShopId, ReturnPeriodId, Row, Basis, Amounts, reason, actor, now, Id);
+        var result = Create((ShopId, ReturnPeriodId), (Row, Basis, Amounts), reason, actor, now, Id);
         if (!result.IsError)
         {
             var reversal = result.Value;
@@ -122,9 +128,15 @@ public sealed class Gstr3bAdjustment : BaseEntity
     }
 
     private static ErrorOr<Gstr3bAdjustment> Create(
-        Guid shopId, Guid returnPeriodId, Gstr3bRowCode row, Gstr3bAdjustmentBasis basis,
-        Gstr3bAmounts amounts, string? reason, Guid actor, DateTimeOffset now, Guid? reverses)
+        (Guid ShopId, Guid ReturnPeriodId) period,
+        (Gstr3bRowCode Row, Gstr3bAdjustmentBasis Basis, Gstr3bAmounts Amounts) adjustment,
+        string? reason,
+        Guid actor,
+        DateTimeOffset now,
+        Guid? reverses)
     {
+        var (shopId, returnPeriodId) = period;
+        var (row, basis, amounts) = adjustment;
         var trimmed = reason?.Trim();
         if (string.IsNullOrEmpty(trimmed) || trimmed.Length > MaxReasonLength)
         {

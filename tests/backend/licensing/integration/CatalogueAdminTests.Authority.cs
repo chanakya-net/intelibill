@@ -18,9 +18,15 @@ public sealed partial class CatalogueAdminTests
             Assert.Equal("Admin.RequestRejected", await CatalogueAdminFixture.CodeAsync(noCsrf));
         }
         using (var foreign = await CatalogueAdminFixture.PutPlanAsync(manager, planId, MultiShop(0), "https://untrusted.example.test"))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
+        }
+
         using (var trialNoCsrf = await manager.SendAsync(HttpMethod.Put, Trial, new { expectedVersion = 0 }))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, trialNoCsrf.StatusCode);
+        }
+
         Assert.Equal(0L, await fixture.ScalarAsync("SELECT count(*) FROM plans"));
         Assert.Equal(0L, await fixture.ScalarAsync("SELECT count(*) FROM trial_policy_versions"));
 
@@ -44,7 +50,11 @@ public sealed partial class CatalogueAdminTests
     {
         await using var fixture = await CatalogueAdminFixture.StartAsync(database);
         string seed;
-        using (var owner = await fixture.SignInOwnerAsync()) seed = await fixture.EnrollOperatorAsync(owner);
+        using (var owner = await fixture.SignInOwnerAsync())
+        {
+            seed = await fixture.EnrollOperatorAsync(owner);
+        }
+
         await fixture.GrantAsync(AuditHistoryTests.Invitee, "support");
         using (var support = await fixture.SignInOperatorAsync(seed))
         {

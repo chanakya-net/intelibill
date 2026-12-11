@@ -38,6 +38,7 @@ public sealed partial class RateLimitFilter(
     private static readonly Error StoreUnavailable =
         Errors.RateLimit.Unavailable;
 
+#pragma warning disable CA1062 // An explicit null guard on context and next would change exception behavior.
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var policy = policyResolver.Resolve(context);
@@ -59,7 +60,10 @@ public sealed partial class RateLimitFilter(
         catch (RateLimitStoreUnavailableException exception)
         {
             metrics.StoreUnavailable(policy.FailClosed);
-            LogStoreUnavailable(logger, exception.InnerException?.GetType().Name ?? nameof(RateLimitStoreUnavailableException), policy.FailClosed);
+            LogStoreUnavailable(
+                logger,
+                exception.InnerException?.GetType().Name ?? nameof(RateLimitStoreUnavailableException),
+                policy.FailClosed);
 
             // A credential check or a message send is not worth making without the shared limit:
             // a per-replica count would let the attempts it exists to stop through.
@@ -79,7 +83,10 @@ public sealed partial class RateLimitFilter(
             metrics.Denied();
             var retryAt = decision.RetryAt ?? decision.ResetAt;
             if (shared)
+            {
                 AddLimitHeaders(context.HttpContext, decision.Limit, remaining: 0, retryAt);
+            }
+
             context.HttpContext.Response.Headers.RetryAfter = RetryAfterSeconds(now, retryAt).ToString(CultureInfo.InvariantCulture);
             context.Result = CreateTooManyRequestsResult();
             return;
@@ -89,21 +96,28 @@ public sealed partial class RateLimitFilter(
         // The local fallback's numbers describe one replica; showing them as X-RateLimit-* would
         // present them as the shared limit.
         if (shared)
+        {
             AddLimitHeaders(context.HttpContext, decision.Limit, decision.Remaining, decision.ResetAt);
+        }
 
         await next();
     }
+#pragma warning restore CA1062
 
     private async Task<RateDecision> AcquireAsync(RateBudgetSet budgets, DateTimeOffset now, CancellationToken ct)
     {
         if (budgets.Subject.Count == 0 || options.Value.SubjectMode == SubjectBudgetMode.Enforce)
+        {
             return await store.AcquireAsync(budgets.All, now, ct);
+        }
 
         // Shadow: the caller's own budget decides; the subject budgets are counted separately and
         // a refusal there is only recorded.
         var decision = await store.AcquireAsync(budgets.Request, now, ct);
         if (decision.Allowed && !(await store.AcquireAsync(budgets.Subject, now, ct)).Allowed)
+        {
             metrics.ShadowDenied();
+        }
 
         return decision;
     }
@@ -125,7 +139,8 @@ public sealed partial class RateLimitFilter(
             Status = StatusCodes.Status429TooManyRequests,
             Title = "RateLimitExceeded",
             Detail = "Too many requests. Try again later.",
-            Extensions = { ["errors"] = new[] { new { Code = "RateLimitExceeded", Description = "Rate limit reached or backoff in effect." } } }
+            Extensions = { [
+                "errors"] = new[] { new { Code = "RateLimitExceeded", Description = "Rate limit reached or backoff in effect." } } }
         };
 
         return new ObjectResult(problemDetails) { StatusCode = StatusCodes.Status429TooManyRequests };

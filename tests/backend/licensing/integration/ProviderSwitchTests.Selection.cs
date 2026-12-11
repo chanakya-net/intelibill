@@ -46,16 +46,29 @@ public sealed partial class ProviderSwitchTests
     public async Task InvalidRetainedProfilesNeverResolve(string invalid)
     {
         var settings = Settings();
-        if (invalid == "duplicate") settings["Payments:Profiles:1:Id"] = "a";
+        if (invalid == "duplicate")
+        {
+            settings["Payments:Profiles:1:Id"] = "a";
+        }
+
         if (invalid == "duplicate-pin")
         {
             settings["Payments:Profiles:1:AccountId"] = A.ProviderAccountId;
             settings["Payments:Profiles:1:ConfigurationVersion"] = A.ConfigurationVersion;
         }
-        if (invalid == "unknown-provider") settings["Payments:Profiles:0:ProviderId"] = "unknown";
-        if (invalid == "missing-credential") settings["Payments:Profiles:0:WebhookSecretReference"] = "Missing:Secret";
+        if (invalid == "unknown-provider")
+        {
+            settings["Payments:Profiles:0:ProviderId"] = "unknown";
+        }
+
+        if (invalid == "missing-credential")
+        {
+            settings["Payments:Profiles:0:WebhookSecretReference"] = "Missing:Secret";
+        }
+
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new() { Now = WholeSecondStart }, settings);
-        using var scope = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.CreateScope(fixture.Hosts.Licensing.Services);
+        using var scope = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.CreateScope(
+            fixture.Hosts.Licensing.Services);
         var resolver = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<
             Intelibill.Licensing.Application.Payments.IPaymentGatewayResolver>(scope.ServiceProvider);
         Assert.Null(resolver.ForPin(A));

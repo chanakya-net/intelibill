@@ -16,21 +16,35 @@ internal sealed partial class MerchantBillingClient
         if (request.OperationKey == Guid.Empty || request.ExpectedVersion < 1 || !request.ConfirmTransfer ||
             BillingOwnershipTransfersV1.NormalizeReason(request.Reason) is not { } reason ||
             NormalizeRecipient(request.RecipientKind, request.Recipient) is not { } recipient)
+        {
             return TransferInvalid;
+        }
 
         var owner = await ReadInvitationAsync<BillingOwnerRevisionV1>(caller, new(BillingInvitationsV1.OwnerCheck, HttpMethod.Get,
             BillingInvitationsV1.AccountInvitations(account) + "/owner", account, []), result => result.OwnerRevision > 0, ct);
         if (owner.IsError)
+        {
             return owner.Errors;
+        }
+
         if (owner.Value.OwnerRevision != request.ExpectedVersion)
+        {
             return TransferStale;
+        }
 
         var actor = await ResolveVerifiedRecipientAsync(request.RecipientKind, recipient, ct);
         if (actor.IsError)
+        {
             return actor.Errors;
+        }
+
         var digest = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            account, request.ExpectedVersion, request.RecipientKind, recipient, reason,
+            account,
+            request.ExpectedVersion,
+            request.RecipientKind,
+            recipient,
+            reason,
         })));
         var body = JsonSerializer.SerializeToUtf8Bytes(new IssueBillingOwnershipTransferV1(request.OperationKey,
             request.ExpectedVersion, actor.Value, reason, digest, true), Json);
@@ -44,9 +58,13 @@ internal sealed partial class MerchantBillingClient
             BillingOwnershipTransfersV1.InboxPath(after), null, []),
             page => page.Transfers is { Length: <= BillingOwnershipTransfersV1.PageSize } rows && rows.All(ValidProposal), ct);
 
-    public Task<ErrorOr<BillingOwnershipProposalV1>> TransferPreviewAsync(MerchantBillingCaller caller, Guid transfer, CancellationToken ct) =>
+    public Task<ErrorOr<BillingOwnershipProposalV1>> TransferPreviewAsync(
+        MerchantBillingCaller caller,
+        Guid transfer,
+        CancellationToken ct) =>
         ReadInvitationAsync<BillingOwnershipProposalV1>(caller, new(BillingOwnershipTransfersV1.Preview, HttpMethod.Get,
-            BillingOwnershipTransfersV1.PreviewPath(transfer), null, []), result => result.TransferId == transfer && ValidProposal(result), ct);
+            BillingOwnershipTransfersV1.PreviewPath(
+                transfer), null, []), result => result.TransferId == transfer && ValidProposal(result), ct);
 
     public Task<ErrorOr<BillingOwnershipOutcomeV1>> AcceptTransferAsync(MerchantBillingCaller caller, Guid transfer,
         AcceptBillingOwnershipTransferV1 request, CancellationToken ct) =>

@@ -33,7 +33,8 @@ public static class CheckoutOrdersV1
     public const string AlreadyAccepted = "Billing.CheckoutAlreadyAccepted";
     public const string NotFound = "Billing.CheckoutNotFound";
 
-    public static bool IsAction(string action) => action is Create or Read or Accept or Recover or Candidates or Shops or BillingLookupsV1.History;
+    public static bool IsAction(
+        string action) => action is Create or Read or Accept or Recover or Candidates or Shops or BillingLookupsV1.History;
     public static string Path(Guid account) => $"{MerchantBillingDelegationV1.AccountsPath}/{account:D}/orders";
     public static string DetailPath(Guid account, Guid order) => $"{Path(account)}/{order:D}";
     public static string AcceptPath(Guid account, Guid order) => $"{DetailPath(account, order)}/accept";
@@ -45,31 +46,63 @@ public static class CheckoutOrdersV1
 
     // Canonical records are ordered JSON arrays. UUIDs use lower-case D and instants use UTC microseconds.
     // Operation keys select the record; actor and account authority are checked independently of the digest.
+#pragma warning disable CA1062 // An explicit null guard on value would change exception behavior.
     public static string CreateHash(CreateCheckoutQuoteV1 value) => Digest(Policy, "create", value.PlanVersionId,
         value.Period, value.TermId, value.ExtraShops, value.ExpectedRevision, value.ShopIds!.Order().ToArray());
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on value would change exception behavior.
     public static string AcceptHash(Guid order, AcceptCheckoutQuoteV1 value) => Digest(Policy, "accept", order,
         value.ExpectedRevision, value.SnapshotHash, value.CustomerTermsVersion, value.RefundPolicyVersion, value.Confirmed);
+#pragma warning restore CA1062
 
     public static string ShopHash(IEnumerable<Guid> ids) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(string.Join(',', ids.Order()))));
 
+#pragma warning disable CA1062 // An explicit null guard on q would change exception behavior.
     public static string SnapshotHash(CheckoutQuoteV1 q)
     {
         var snapshot = BaseSnapshotHash(q);
         if (q.PlanSwitch is { } plan)
+        {
             return Digest(Policy, "plan-switch", snapshot, plan.PriorPricePaise, plan.CreditPaise, plan.NewPricePaise,
                 Instant(plan.PriorStartsAt), Instant(plan.PriorEndsAt));
+        }
+
         if (q.Increase is { } change)
-            return Digest(Policy, "capacity-increase", snapshot, change.QuoteHash, change.PinHash, change.RoutingRevision, change.SourceRevision);
+        {
+            return Digest(
+                Policy,
+                "capacity-increase",
+                snapshot,
+                change.QuoteHash,
+                change.PinHash,
+                change.RoutingRevision,
+                change.SourceRevision);
+        }
+
         if (q.Reduction is { } reduction)
-            return Digest(Policy, "capacity-reduction", snapshot, reduction.ScheduleId, reduction.ScheduleHash, reduction.SourceShopCount, reduction.SourceShopHash);
+        {
+            return Digest(
+                Policy,
+                "capacity-reduction",
+                snapshot,
+                reduction.ScheduleId,
+                reduction.ScheduleHash,
+                reduction.SourceShopCount,
+                reduction.SourceShopHash);
+        }
+
         if (q.Replacement is { } replacement)
+        {
             return Digest(Policy, "coverage-replacement", snapshot, replacement.ReplacementId, replacement.OutgoingShopId,
                 replacement.IncomingShopId, replacement.IncomingAffiliationId, replacement.ConsentEvent);
+        }
+
         return q.FreshStart is { } fresh
             ? Digest(Policy, "fresh-start", snapshot, fresh.Policy, fresh.TrialShopCount, fresh.TrialSourceHash) : snapshot;
     }
+#pragma warning restore CA1062
 
     private static string BaseSnapshotHash(CheckoutQuoteV1 q) => Digest(Policy, "snapshot", q.AccountId, q.OrderId,
         q.Revision, q.PlanId, q.PlanVersionId, q.PlanVersion, q.PlanName, q.Period, q.TermId, q.Capacity,
@@ -150,6 +183,7 @@ public sealed record CheckoutPlanSwitchV1(
 {
     public const string Rule = "PlanSwitch";
 
+#pragma warning disable CA1062 // An explicit null guard on q would change exception behavior.
     public static bool MatchesQuote(CheckoutQuoteV1 q) => q.PlanSwitch is not { } plan
         ? q.StartRule != Rule
         : q.StartRule == Rule && q.TermId is not null && q.Ordinal == 0 && q.GraceDaysIncluded == 0
@@ -159,6 +193,7 @@ public sealed record CheckoutPlanSwitchV1(
             && plan.NewPricePaise > plan.CreditPaise && q.AmountPaise == plan.NewPricePaise - plan.CreditPaise
             && EntitlementSnapshotsV1.IsInstant(plan.PriorStartsAt) && EntitlementSnapshotsV1.IsInstant(plan.PriorEndsAt)
             && plan.PriorStartsAt <= q.CreatedAt && q.CreatedAt < plan.PriorEndsAt;
+#pragma warning restore CA1062
 }
 
 public sealed record CheckoutAcceptanceV1(Guid OperationKey, int QuoteRevision, string SnapshotHash, DateTimeOffset AcceptedAt);

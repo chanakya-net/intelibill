@@ -49,6 +49,7 @@ namespace Intelibill.Infrastructure;
 
 public static class DependencyInjection
 {
+#pragma warning disable CA1062 // An explicit null guard on configuration would change exception behavior.
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         AddDatabase(services, configuration);
@@ -67,6 +68,7 @@ public static class DependencyInjection
         AddPurchaseOrderNumbering(services);
         return services;
     }
+#pragma warning restore CA1062
 
     private static void AddDatabase(IServiceCollection services, IConfiguration configuration)
     {
@@ -195,33 +197,8 @@ public static class DependencyInjection
         services.AddScoped<IItemBarcodeSequenceRepository, ItemBarcodeSequenceRepository>();
         services.AddScoped<IBarcodeLabelRepository, BarcodeLabelRepository>();
         services.AddScoped<IItemCatalogRepository, ItemRepository>();
-        services.AddScoped<IInventoryRepository, InventoryRepository>();
-        services.AddScoped<IInventoryBatchRepository, InventoryBatchRepository>();
-        services.AddScoped<IInventoryAdjustmentRepository, InventoryAdjustmentRepository>();
-        services.AddScoped<IStockCountRepository, StockCountRepository>();
-        services.AddScoped<ISupplierReturnRepository, SupplierReturnRepository>();
-        services.AddScoped<IPurchaseReceiptReversalRepository, PurchaseReceiptReversalRepository>();
-        services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.ISupplierReturnMutationLock, Intelibill.Infrastructure.Services.SupplierReturns.SupplierReturnMutationLock>();
-        services.AddScoped<IPurchaseReceiptValueRepository, PurchaseReceiptValueRepository>();
-        services.AddScoped<IPaymentReceiptRepository, PaymentReceiptRepository>();
-        services.AddScoped<IPostingPeriodRepository, PostingPeriodRepository>();
-        services.AddScoped<Services.Posting.GstReportingResolver>();
-        services.AddScoped<Application.Common.Posting.IPostingPeriodPolicy, Services.Posting.PostingPeriodPolicy>();
-        services.AddScoped<IInvoiceBalanceReader, InvoiceBalanceReader>();
-        services.AddScoped<IPurchaseReceiptCostAdjustmentRepository, PurchaseReceiptCostAdjustmentRepository>();
-        services.AddScoped<IBatchPriceRevisionRepository, BatchPriceRevisionRepository>();
-        services.AddScoped<IStockTransactionRepository, StockTransactionRepository>();
-        services.AddScoped<ICreditNoteRedemptionRepository, CreditNoteRedemptionRepository>();
-        services.AddScoped<ISupplierLedgerEntryRepository, SupplierLedgerEntryRepository>();
-        services.AddScoped<ISaleRepository, SaleRepository>();
-        services.AddScoped<IReconciliationIssueRepository, ReconciliationIssueRepository>();
-        services.AddScoped<ILicenseHistoryReviewObservationRepository, LicenseHistoryReviewObservationRepository>();
-        services.AddScoped<IReconciliationCaseEventRepository, ReconciliationCaseEventRepository>();
-        services.AddScoped<IOfflineSubmissionRepository, OfflineSubmissionRepository>();
-        services.AddScoped<ISaleReturnRepository, SaleReturnRepository>();
-        services.AddScoped<ISaleCancellationRepository, SaleCancellationRepository>();
-        services.AddScoped<IInvoiceLeaseRepository, InvoiceLeaseRepository>();
-        services.AddScoped<IInvoiceNumberAllocator, Services.Invoicing.InvoiceNumberAllocator>();
+        AddInventoryAndPostingRepositories(services);
+        AddSalesRepositories(services);
         services.AddScoped<IServiceRepository, ServiceRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IAuthSessionRepository, AuthSessionRepository>();
@@ -240,6 +217,43 @@ public static class DependencyInjection
         services.AddScoped<IOperationReceiptRepository, OperationReceiptRepository>();
         services.AddScoped<IFinancialOperationExecutor, FinancialOperationExecutor>();
         services.AddScoped<IInboundRowExecutor, InboundRowExecutor>();
+    }
+
+    private static void AddInventoryAndPostingRepositories(IServiceCollection services)
+    {
+        services.AddScoped<IInventoryRepository, InventoryRepository>();
+        services.AddScoped<IInventoryBatchRepository, InventoryBatchRepository>();
+        services.AddScoped<IInventoryAdjustmentRepository, InventoryAdjustmentRepository>();
+        services.AddScoped<IStockCountRepository, StockCountRepository>();
+        services.AddScoped<ISupplierReturnRepository, SupplierReturnRepository>();
+        services.AddScoped<IPurchaseReceiptReversalRepository, PurchaseReceiptReversalRepository>();
+        services.AddScoped<
+            Application.Features.SupplierReturns.Services.ISupplierReturnMutationLock,
+            Services.SupplierReturns.SupplierReturnMutationLock>();
+        services.AddScoped<IPurchaseReceiptValueRepository, PurchaseReceiptValueRepository>();
+        services.AddScoped<IPaymentReceiptRepository, PaymentReceiptRepository>();
+        services.AddScoped<IPostingPeriodRepository, PostingPeriodRepository>();
+        services.AddScoped<Services.Posting.GstReportingResolver>();
+        services.AddScoped<Application.Common.Posting.IPostingPeriodPolicy, Services.Posting.PostingPeriodPolicy>();
+        services.AddScoped<IInvoiceBalanceReader, InvoiceBalanceReader>();
+        services.AddScoped<IPurchaseReceiptCostAdjustmentRepository, PurchaseReceiptCostAdjustmentRepository>();
+        services.AddScoped<IBatchPriceRevisionRepository, BatchPriceRevisionRepository>();
+        services.AddScoped<IStockTransactionRepository, StockTransactionRepository>();
+        services.AddScoped<ICreditNoteRedemptionRepository, CreditNoteRedemptionRepository>();
+        services.AddScoped<ISupplierLedgerEntryRepository, SupplierLedgerEntryRepository>();
+    }
+
+    private static void AddSalesRepositories(IServiceCollection services)
+    {
+        services.AddScoped<ISaleRepository, SaleRepository>();
+        services.AddScoped<IReconciliationIssueRepository, ReconciliationIssueRepository>();
+        services.AddScoped<ILicenseHistoryReviewObservationRepository, LicenseHistoryReviewObservationRepository>();
+        services.AddScoped<IReconciliationCaseEventRepository, ReconciliationCaseEventRepository>();
+        services.AddScoped<IOfflineSubmissionRepository, OfflineSubmissionRepository>();
+        services.AddScoped<ISaleReturnRepository, SaleReturnRepository>();
+        services.AddScoped<ISaleCancellationRepository, SaleCancellationRepository>();
+        services.AddScoped<IInvoiceLeaseRepository, InvoiceLeaseRepository>();
+        services.AddScoped<IInvoiceNumberAllocator, Services.Invoicing.InvoiceNumberAllocator>();
     }
 
     private static void AddAuthServices(IServiceCollection services, IConfiguration configuration)
@@ -269,7 +283,9 @@ public static class DependencyInjection
         // Register the unkeyed TimeProvider after keyed clock descriptors so the default remains last.
         services.AddSingleton(TimeProvider.System);
         services.Configure<Options.SaleCancellationOptions>(configuration.GetSection(Options.SaleCancellationOptions.SectionName));
-        services.AddScoped<Application.Features.Sales.Services.Cancellations.ISaleCancellationRollout, Services.Sales.SaleCancellationRollout>();
+        services.AddScoped<
+            Application.Features.Sales.Services.Cancellations.ISaleCancellationRollout,
+            Services.Sales.SaleCancellationRollout>();
         services.AddSingleton<Application.Common.Time.IBusinessClock, Services.Time.BusinessClock>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<LiveSessionValidator>();
@@ -296,7 +312,9 @@ public static class DependencyInjection
         {
             var phoneOptions = sp.GetRequiredService<IOptions<PhoneAuthOptions>>().Value;
             if (phoneOptions.LocalCapture)
+            {
                 return new LocalCaptureSmsSender(sp.GetRequiredService<ILogger<LocalCaptureSmsSender>>());
+            }
 
             return phoneOptions.Enabled && !string.IsNullOrWhiteSpace(phoneOptions.AccountSid)
                 ? new TwilioSmsSender(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<IOptions<PhoneAuthOptions>>())

@@ -7,6 +7,7 @@ namespace Intelibill.Application.Features.Expenses.Queries.GetExpenses;
 
 public sealed class GetExpensesQueryHandler(IExpenseRepository expenseRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<PaginatedList<ExpenseListItemDto>>> Handle(
         GetExpensesQuery query,
@@ -30,4 +31,5 @@ public sealed class GetExpensesQueryHandler(IExpenseRepository expenseRepository
 
         return new PaginatedList<ExpenseListItemDto>(dtos, totalCount, query.PageNumber, query.PageSize);
     }
+#pragma warning restore CA1062
 }

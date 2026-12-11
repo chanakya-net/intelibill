@@ -87,6 +87,17 @@ public sealed partial class SlotAssignmentTests
         Assert.Equal(April10.UtcDateTime, (DateTime)(await delivery.MerchantScalarAsync(
             $"SELECT starts_at FROM shop_license_states WHERE shop_id='{joined.ShopId}'"))!);
 
+        await VerifyHistoricalReevaluationAsync(fixture, p, term1, sibling, joined, term2);
+    }
+
+    private static async Task VerifyHistoricalReevaluationAsync(
+        SubscriptionRenewalFixture fixture,
+        Package p,
+        Guid term1,
+        AccessStatusFixture.Merchant sibling,
+        AccessStatusFixture.Merchant joined,
+        Guid term2)
+    {
         // 4. Historical re-evaluations with T1, T2, T3 all persisted:
         //    (a) Just before assignment (Feb 14 - 1us): joined has no term; sibling is Active on T1 starting Jan 31.
         SyncAt(fixture, February14.AddTicks(-10));

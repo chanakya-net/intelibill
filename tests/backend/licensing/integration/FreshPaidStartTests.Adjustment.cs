@@ -51,22 +51,36 @@ public sealed partial class FreshPaidStartTests
         Assert.False(source.Resolves(new(null, Guid.NewGuid(), March31, March31, 1, "Trading")));
     }
 
-    internal static async Task<JsonElement> ApproveAdjustmentAsync(SubscriptionRenewalFixture fixture, Package package, Guid order, DateTimeOffset at)
+    internal static async Task<JsonElement> ApproveAdjustmentAsync(
+        SubscriptionRenewalFixture fixture,
+        Package package,
+        Guid order,
+        DateTimeOffset at)
     {
         var manager = fixture.Checkout.Trial.CatalogueManager!;
         var draft = new
         {
-            shopIds = new[] { package.Payer.ShopId }, startsAt = at.ToString("O", CultureInfo.InvariantCulture),
-            endsAt = at.AddDays(1).ToString("O", CultureInfo.InvariantCulture), memberAllowance = 4,
-            reason = "Verified service interruption", paymentOrderId = order,
+            shopIds = new[] { package.Payer.ShopId },
+            startsAt = at.ToString("O", CultureInfo.InvariantCulture),
+            endsAt = at.AddDays(1).ToString("O", CultureInfo.InvariantCulture),
+            memberAllowance = 4,
+            reason = "Verified service interruption",
+            paymentOrderId = order,
         };
         var preview = await ComplimentaryGrantFixture.PreviewAsync(manager, package.Account, draft);
         Assert.Equal(order, preview.GetProperty("paymentOrderId").GetGuid());
         var command = new
         {
-            operationKey = Guid.NewGuid(), draft.shopIds, draft.startsAt, draft.endsAt, draft.memberAllowance, draft.reason,
-            draft.paymentOrderId, expectedVersion = preview.GetProperty("expectedVersion").GetInt64(),
-            sourceHash = preview.GetProperty("sourceHash").GetString(), confirmed = true,
+            operationKey = Guid.NewGuid(),
+            draft.shopIds,
+            draft.startsAt,
+            draft.endsAt,
+            draft.memberAllowance,
+            draft.reason,
+            draft.paymentOrderId,
+            expectedVersion = preview.GetProperty("expectedVersion").GetInt64(),
+            sourceHash = preview.GetProperty("sourceHash").GetString(),
+            confirmed = true,
         };
         var path = ComplimentaryGrantFixture.Base(package.Account);
         using var response = await ComplimentaryGrantFixture.PostAsync(manager, path, command);

@@ -12,18 +12,23 @@ internal static class SupplierBillAssembler
 {
     public static ErrorOr<SupplierBillDraft> Assemble(
         SupplierBillRequest request,
-        Shop shop,
-        Supplier supplier,
+        (Shop Shop, Supplier Supplier) parties,
         SupplierBill? original,
         DateOnly bookingDate,
         SupplierBillPayableEffect payableEffect,
         IReadOnlyList<PurchaseReceiptValue>? lots = null)
     {
+        var (shop, supplier) = parties;
+
         if (string.IsNullOrWhiteSpace(shop.StateCode))
+        {
             return BillErrors.PlaceOfSupplyInvalid;
+        }
 
         if (request.Lines is not { Count: > 0 and <= 200 })
+        {
             return BillErrors.LinesInvalid;
+        }
 
         var source = request.Lines.Any(line => line.ReceiptValueId.HasValue)
             ? SupplierBillSource.ReceiptLots
@@ -59,7 +64,10 @@ internal static class SupplierBillAssembler
         {
             var assembled = AssembleLine(line, interstate, utgst, lotItemIds);
             if (assembled.IsError)
+            {
                 return assembled.Errors;
+            }
+
             lines.Add(assembled.Value);
         }
 
@@ -75,13 +83,20 @@ internal static class SupplierBillAssembler
     {
         // Bound operands before multiplication. The domain checks the final numeric precision and supported rates.
         if (line.TaxableValue is < 0 or > 999_999_999_999.99m)
+        {
             return BillErrors.LineInvalid;
+        }
+
         if (line.RatePercent is < 0 or > 100 || line.CessRatePercent is < 0 or > 999.99m)
+        {
             return BillErrors.RateInvalid;
+        }
 
         var computed = RoundTax(line.TaxableValue, line.RatePercent);
         if (line.TaxOverride is { } entered && (entered < 0m || entered > computed + 1m || entered < computed - 1m))
+        {
             return BillErrors.TaxOverrideOutOfTolerance;
+        }
 
         var tax = GstComponentSplitter.SplitTax(line.TaxableValue, line.RatePercent, line.TaxOverride ?? computed, interstate, utgst);
         return new SupplierBillLineInput(
@@ -108,7 +123,9 @@ internal static class SupplierBillAssembler
     private static Guid? ResolveItemId(SupplierBillLineRequest line, IReadOnlyDictionary<Guid, Guid>? lotItemIds)
     {
         if (line.ItemId.HasValue || line.ReceiptValueId is not { } receiptId || lotItemIds is null)
+        {
             return line.ItemId;
+        }
 
         return lotItemIds.TryGetValue(receiptId, out var lotItemId) ? lotItemId : null;
     }

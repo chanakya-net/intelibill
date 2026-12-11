@@ -15,7 +15,9 @@ internal sealed partial class LocalCaptureSmsSender(ILogger<LocalCaptureSmsSende
     public Task SendIdentityAsync(string destination, string body, CancellationToken ct)
     {
         if (!logger.IsEnabled(LogLevel.Information))
+        {
             return Task.CompletedTask;
+        }
 
         var maskedDestination = PhoneNumberFormat.Mask(destination);
         LogCapturedMessage(logger, maskedDestination, body);
@@ -33,5 +35,6 @@ internal sealed partial class LocalCaptureSmsSender(ILogger<LocalCaptureSmsSende
 internal sealed class UnconfiguredSmsSender : ISmsSender
 {
     public Task SendIdentityAsync(string destination, string body, CancellationToken ct) =>
-        throw new InvalidOperationException("No SMS transport is configured. Set PhoneAuth:Provider and its credentials, or PhoneAuth:LocalCapture in development.");
+        throw new InvalidOperationException(
+            "No SMS transport is configured. Set PhoneAuth:Provider and its credentials, or PhoneAuth:LocalCapture in development.");
 }

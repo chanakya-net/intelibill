@@ -52,8 +52,12 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         // Signed by a key the shop never retained, or by another key under a retained identifier.
         using var stranger = RSA.Create(2048);
         var payload = Base64Url.DecodeFromChars(first.SignedPermit.Split('.')[1]);
-        Assert.Equal("OfflinePermit.UnknownKey", Code(await VerifyAsync(hostB, actor, Forge(stranger, "offline-permit-issuance-stranger", payload), scope, issuedAt)));
-        Assert.Equal("OfflinePermit.InvalidSignature", Code(await VerifyAsync(hostB, actor, Forge(stranger, _keyA.Id, payload), scope, issuedAt)));
+        Assert.Equal(
+            "OfflinePermit.UnknownKey",
+            Code(await VerifyAsync(hostB, actor, Forge(stranger, "offline-permit-issuance-stranger", payload), scope, issuedAt)));
+        Assert.Equal(
+            "OfflinePermit.InvalidSignature",
+            Code(await VerifyAsync(hostB, actor, Forge(stranger, _keyA.Id, payload), scope, issuedAt)));
 
         // A retained identifier can never be rebound to other material.
         using var rebound = CreateHost(new PermitKey(_keyA.Id, stranger), databaseName: dbLease.DatabaseName);

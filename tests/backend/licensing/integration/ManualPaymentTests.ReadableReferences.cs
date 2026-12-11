@@ -110,11 +110,16 @@ public sealed partial class ManualPaymentTests
         Assert.Equal(quote.AmountPaise, order.AmountPaise);
         var second = await AccessStatusFixture.CreateAccountAsync(payer.Client, selected.Name);
         var targets = new[] { new { accountId = account, orderId = quote.OrderId }, new { accountId = second, orderId = quote.OrderId } };
-        using var batch = await ComplimentaryGrantFixture.PostAsync(billing, "/api/admin/lookups/descriptors", new { purpose = "money-report", targets });
+        using var batch = await ComplimentaryGrantFixture.PostAsync(
+            billing,
+            "/api/admin/lookups/descriptors",
+            new { purpose = "money-report", targets });
         Assert.True(batch.StatusCode == HttpStatusCode.OK, await batch.Content.ReadAsStringAsync());
         var items = (await batch.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray().ToArray();
         Assert.Equal(2, items.Length);
-        Assert.Equal(quote.Reference, items.Single(i => i.GetProperty("accountId").GetGuid() == account).GetProperty("orderReference").GetString());
+        Assert.Equal(
+            quote.Reference,
+            items.Single(i => i.GetProperty("accountId").GetGuid() == account).GetProperty("orderReference").GetString());
         Assert.Null(items.Single(i => i.GetProperty("accountId").GetGuid() == second).GetProperty("orderReference").GetString());
     }
 }

@@ -16,7 +16,12 @@ public sealed partial class CoverageExceptionTests
     // Independent persisted-facts oracle: reads ONLY base tables (never term_paid_slot_intervals,
     // term_effective_roster or shop_effective_paid_link).
     private static async Task<(OracleInterval[] Expected, PersistedHandoff[] Handoffs)> BuildIndependentOracleAsync(
-        SubscriptionRenewalFixture f, Guid account, Guid term, int expectedCapacity, DateTimeOffset expectedStart, DateTimeOffset expectedEnd)
+        SubscriptionRenewalFixture f,
+        Guid account,
+        Guid term,
+        int expectedCapacity,
+        DateTimeOffset expectedStart,
+        DateTimeOffset expectedEnd)
     {
         var termJson = (string)(await f.ScalarAsync($"""
             SELECT jsonb_build_object(
@@ -43,7 +48,11 @@ public sealed partial class CoverageExceptionTests
         return (expected, handoffs);
     }
 
-    private static async Task<string> ReadBaseSlotsJsonAsync(SubscriptionRenewalFixture f, Guid account, Guid term, DateTimeOffset expectedStart) =>
+    private static async Task<string> ReadBaseSlotsJsonAsync(
+        SubscriptionRenewalFixture f,
+        Guid account,
+        Guid term,
+        DateTimeOffset expectedStart) =>
         (string)(await f.ScalarAsync($"""
             SELECT coalesce(jsonb_agg(jsonb_build_object(
                 'origin', origin_shop_id, 'aff', origin_aff_id, 'start', base_start) ORDER BY origin_shop_id), '[]'::jsonb)::text
@@ -119,9 +128,16 @@ public sealed partial class CoverageExceptionTests
             for (var i = 0; i < ordered.Length; i++)
             {
                 Assert.True(ordered[i].Start < ordered[i].End);
-                if (i > 0) Assert.Equal(ordered[i - 1].End, ordered[i].Start);
+                if (i > 0)
+                {
+                    Assert.Equal(ordered[i - 1].End, ordered[i].Start);
+                }
+
                 for (var j = i + 1; j < ordered.Length; j++)
+                {
                     Assert.False(ordered[i].Start < ordered[j].End && ordered[j].Start < ordered[i].End);
+                }
+
                 sum += ordered[i].End - ordered[i].Start;
             }
             Assert.Equal(expectedSpan, sum);
@@ -175,8 +191,10 @@ public sealed partial class CoverageExceptionTests
         }
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task CompareProductionRosterFunctionsAsync(SubscriptionRenewalFixture f, Guid account, Guid term,
         OracleInterval[] expected, DateTimeOffset expectedStart, DateTimeOffset expectedEnd, PersistedHandoff[] handoffs)
+#pragma warning restore IB1004
     {
         var prodJson = (string)(await f.ScalarAsync($"""
             SELECT jsonb_agg(jsonb_build_object(
@@ -223,7 +241,8 @@ public sealed partial class CoverageExceptionTests
         h.GetProperty("origEnd").GetDateTimeOffset().ToUniversalTime(),
         h.GetProperty("grantId").ValueKind == JsonValueKind.Null ? null : h.GetProperty("grantId").GetGuid(),
         h.GetProperty("grantTermId").ValueKind == JsonValueKind.Null ? null : h.GetProperty("grantTermId").GetGuid(),
-        h.GetProperty("courtesyStart").ValueKind == JsonValueKind.Null ? null : h.GetProperty("courtesyStart").GetDateTimeOffset().ToUniversalTime());
+        h.GetProperty(
+            "courtesyStart").ValueKind == JsonValueKind.Null ? null : h.GetProperty("courtesyStart").GetDateTimeOffset().ToUniversalTime());
 
     private sealed record OracleInterval(Guid Origin, Guid Shop, Guid Aff, DateTimeOffset Start, DateTimeOffset End, bool IsFinal);
 

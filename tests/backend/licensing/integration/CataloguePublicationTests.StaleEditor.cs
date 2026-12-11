@@ -23,7 +23,9 @@ public sealed partial class CataloguePublicationTests
         staleEditor["expectedDraftVersionId"] = predecessorId;
         var path = PlanPath(plan, predecessorId);
         using (var published = await ConfirmAsync(manager, path, await PrepareAsync(manager, path, Guid.NewGuid(), 1, trial)))
+        {
             Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        }
 
         var successorFacts = PlanFacts(0, 241000);
         successorFacts["sourceVersionId"] = predecessorId;
@@ -61,13 +63,26 @@ public sealed partial class CataloguePublicationTests
         var (manager, _) = await fixture.ManagerAsync();
         using var session = manager;
         var predecessorId = await CreateTrialDraftAsync(manager);
-        var legacyEditor = new { expectedVersion = 1, activeMemberCap = 9, maxConcurrentTrialShops = 9,
-            trialTermsVersion = "trial-local-1" };
-        var staleEditor = new { expectedVersion = 1, expectedDraftVersionId = predecessorId, activeMemberCap = 9,
-            maxConcurrentTrialShops = 9, trialTermsVersion = "trial-local-1" };
+        var legacyEditor = new
+        {
+            expectedVersion = 1,
+            activeMemberCap = 9,
+            maxConcurrentTrialShops = 9,
+            trialTermsVersion = "trial-local-1"
+        };
+        var staleEditor = new
+        {
+            expectedVersion = 1,
+            expectedDraftVersionId = predecessorId,
+            activeMemberCap = 9,
+            maxConcurrentTrialShops = 9,
+            trialTermsVersion = "trial-local-1"
+        };
         var path = $"/api/admin/trial-policy/versions/{predecessorId}";
         using (var published = await ConfirmAsync(manager, path, await PrepareAsync(manager, path, Guid.NewGuid(), 1)))
+        {
             Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        }
 
         var successorId = await CreateTrialSuccessorAsync(manager, predecessorId);
         var before = await TrialVersionFactsAsync(fixture, successorId);
@@ -85,8 +100,11 @@ public sealed partial class CataloguePublicationTests
 
         using var saved = await manager.SendAsync(HttpMethod.Put, CatalogueAdminFixture.Trial, new
         {
-            expectedVersion = 1, expectedDraftVersionId = successorId, activeMemberCap = 6,
-            maxConcurrentTrialShops = 3, trialTermsVersion = "trial-local-1",
+            expectedVersion = 1,
+            expectedDraftVersionId = successorId,
+            activeMemberCap = 6,
+            maxConcurrentTrialShops = 3,
+            trialTermsVersion = "trial-local-1",
         }, await CatalogueAdminFixture.ProofAsync(manager));
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         var draft = (await CatalogueAdminFixture.BodyAsync(saved)).GetProperty("draft");
@@ -119,8 +137,12 @@ public sealed partial class CataloguePublicationTests
     {
         using var draft = await manager.SendAsync(HttpMethod.Put, CatalogueAdminFixture.Trial, new
         {
-            expectedVersion = 0, sourceVersionId = source, sourceExpectedVersion = 2,
-            activeMemberCap = 8, maxConcurrentTrialShops = 4, trialTermsVersion = "trial-local-1",
+            expectedVersion = 0,
+            sourceVersionId = source,
+            sourceExpectedVersion = 2,
+            activeMemberCap = 8,
+            maxConcurrentTrialShops = 4,
+            trialTermsVersion = "trial-local-1",
         }, await CatalogueAdminFixture.ProofAsync(manager));
         Assert.Equal(HttpStatusCode.Created, draft.StatusCode);
         var body = (await CatalogueAdminFixture.BodyAsync(draft)).GetProperty("draft");

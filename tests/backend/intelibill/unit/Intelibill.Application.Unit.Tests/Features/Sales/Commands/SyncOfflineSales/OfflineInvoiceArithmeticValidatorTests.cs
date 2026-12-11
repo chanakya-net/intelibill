@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.ValueObjects;
@@ -12,8 +11,6 @@ public class OfflineInvoiceArithmeticValidatorTests
     private static readonly Lazy<IReadOnlyList<JsonElement>> Version1Cases = new(() =>
         [.. ContractCases("offline-invoice-arithmetic-v1.json"), .. ContractCases("offline-invoice-arithmetic-v1-corpus.json")]);
 
-    private static readonly JsonSerializerOptions CorpusOptions = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
-
     private static readonly decimal[] OnePaiseOverThreeLines = [0.01m, 0m, 0m];
     private static readonly decimal[] SixPaiseOverTenLines = [0.01m, 0.01m, 0.01m, 0.01m, 0.01m, 0.01m, 0m, 0m, 0m, 0m];
 
@@ -21,7 +18,10 @@ public class OfflineInvoiceArithmeticValidatorTests
     {
         var names = new TheoryData<string>();
         foreach (var testCase in Version1Cases.Value)
+        {
             names.Add(testCase.GetProperty("name").GetString()!);
+        }
+
         return names;
     }
 
@@ -94,7 +94,17 @@ public class OfflineInvoiceArithmeticValidatorTests
         var inclusive = Sale([Line(0.25m, 118m, 18m, true, preTax: 25m, taxable: 25m, tax: 4.5m, total: 29.5m)], calculationVersion);
         var exclusive = Sale([Line(0.25m, 100m, 18m, false, preTax: 25m, taxable: 25m, tax: 4.5m, total: 29.5m)], calculationVersion);
         var zeroRate = Sale([Line(3m, 33.33m, 0m, true, preTax: 99.99m, taxable: 99.99m, tax: 0m, total: 99.99m)], calculationVersion);
-        var service = Sale([Line(2m, 59m, 18m, true, preTax: 100m, taxable: 100m, tax: 18m, total: 118m) with { LineType = "Service", ServiceId = Guid.NewGuid() }], calculationVersion);
+        var service = Sale(
+            [Line(
+                2m,
+                59m,
+                18m,
+                true,
+                preTax: 100m,
+                taxable: 100m,
+                tax: 18m,
+                total: 118m) with { LineType = "Service", ServiceId = Guid.NewGuid() }],
+            calculationVersion);
 
         Assert.Empty(OfflineInvoiceArithmeticValidator.Validate(inclusive).Mismatches);
         Assert.Empty(OfflineInvoiceArithmeticValidator.Validate(exclusive).Mismatches);
@@ -124,18 +134,26 @@ public class OfflineInvoiceArithmeticValidatorTests
     public void Version1_inclusive_line_totals_its_shelf_price()
     {
         // ₹100 inclusive at 18%: 84.75 taxable + 15.25 tax. Rounding the 15.255 tax up would bill ₹100.01, above the shelf price.
-        var shelfPrice = Sale([Line(1m, 100m, 18m, true, preTax: 84.75m, taxable: 84.75m, tax: 15.25m, total: 100m)], calculationVersion: 1);
-        var aboveShelfPrice = Sale([Line(1m, 100m, 18m, true, preTax: 84.75m, taxable: 84.75m, tax: 15.26m, total: 100.01m)], calculationVersion: 1);
+        var shelfPrice = Sale(
+            [Line(1m, 100m, 18m, true, preTax: 84.75m, taxable: 84.75m, tax: 15.25m, total: 100m)],
+            calculationVersion: 1);
+        var aboveShelfPrice = Sale(
+            [Line(1m, 100m, 18m, true, preTax: 84.75m, taxable: 84.75m, tax: 15.26m, total: 100.01m)],
+            calculationVersion: 1);
 
         Assert.Empty(OfflineInvoiceArithmeticValidator.Validate(shelfPrice).Mismatches);
-        Assert.Contains(OfflineInvoiceArithmeticValidator.Validate(aboveShelfPrice).Mismatches, m => m.Path == "items[0].totalAmount" && m.Expected == 100m);
+        Assert.Contains(
+            OfflineInvoiceArithmeticValidator.Validate(aboveShelfPrice).Mismatches,
+            m => m.Path == "items[0].totalAmount" && m.Expected == 100m);
     }
 
     [Theory]
     [InlineData(1)]
     public void Discount_exceeds_basis(int? calculationVersion)
     {
-        var sale = Sale([Line(1m, 100m, 18m, false, preTax: 100m, taxable: 0m, tax: 0m, total: 0m) with { ItemDiscountAmount = 150m }], calculationVersion) with
+        var sale = Sale(
+            [Line(1m, 100m, 18m, false, preTax: 100m, taxable: 0m, tax: 0m, total: 0m) with { ItemDiscountAmount = 150m }],
+            calculationVersion) with
         {
             TotalDiscountAmount = 150m,
         };
@@ -152,14 +170,18 @@ public class OfflineInvoiceArithmeticValidatorTests
     [InlineData(1)]
     public void Tampered_discount_within_basis_is_amount_mismatch(int? calculationVersion)
     {
-        var sale = Sale([Line(1m, 100m, 18m, false, preTax: 100m, taxable: 90m, tax: 16.2m, total: 106.2m) with { ItemDiscountAmount = 10m }], calculationVersion) with
+        var sale = Sale(
+            [Line(1m, 100m, 18m, false, preTax: 100m, taxable: 90m, tax: 16.2m, total: 106.2m) with { ItemDiscountAmount = 10m }],
+            calculationVersion) with
         {
             TotalDiscountAmount = 10m,
         };
 
         var verdict = OfflineInvoiceArithmeticValidator.Validate(sale);
 
-        Assert.Contains(verdict.Mismatches, m => m.Path == "items[0].itemDiscountAmount" && m.Code == "amount_mismatch" && m.Expected == 0m);
+        Assert.Contains(
+            verdict.Mismatches,
+            m => m.Path == "items[0].itemDiscountAmount" && m.Code == "amount_mismatch" && m.Expected == 0m);
     }
 
     [Theory]
@@ -182,7 +204,9 @@ public class OfflineInvoiceArithmeticValidatorTests
         var verdict = OfflineInvoiceArithmeticValidator.Validate(FromFixture("exclusive_single_line", calculationVersion: null));
 
         Assert.True(verdict.IsUnsupportedVersion);
-        Assert.Equal(new OfflineArithmeticMismatch("calculationVersion", null, 1m, "unsupported_version"), Assert.Single(verdict.Mismatches));
+        Assert.Equal(
+            new OfflineArithmeticMismatch("calculationVersion", null, 1m, "unsupported_version"),
+            Assert.Single(verdict.Mismatches));
     }
 
     [Fact]
@@ -231,7 +255,10 @@ public class OfflineInvoiceArithmeticValidatorTests
     [InlineData(1)]
     public void Threshold_rule_must_be_met_by_eligible_subtotal(int? calculationVersion)
     {
-        var sale = FromFixture("sale_threshold_rule_partial_payment", calculationVersion) with { ConfiguredSaleRuleThresholdAmount = 600.01m };
+        var sale = FromFixture(
+            "sale_threshold_rule_partial_payment",
+            calculationVersion) with
+        { ConfiguredSaleRuleThresholdAmount = 600.01m };
 
         var verdict = OfflineInvoiceArithmeticValidator.Validate(sale);
 
@@ -320,6 +347,7 @@ public class OfflineInvoiceArithmeticValidatorTests
         return line with { SaleDiscountAmount = saleDiscount, TaxableAmount = taxable, TotalAmount = taxable + line.TaxAmount };
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static OfflineSaleSyncLineCommand Line(
         decimal quantity,
         decimal salesPrice,
@@ -329,6 +357,7 @@ public class OfflineInvoiceArithmeticValidatorTests
         decimal taxable,
         decimal tax,
         decimal total) =>
+#pragma warning restore IB1004
         new(
             "BC-001",
             "B-01",
@@ -444,7 +473,9 @@ public class OfflineInvoiceArithmeticValidatorTests
             hasSaleRule ? Guid.NewGuid() : null,
             hasSaleRule ? Enum.Parse<DiscountRuleType>(saleRule.GetProperty("ruleType").GetString()!) : null,
             hasSaleRule ? saleRule.GetProperty("percentage").GetDecimal() : null,
-            hasSaleRule && saleRule.GetProperty("thresholdAmount").ValueKind != JsonValueKind.Null ? saleRule.GetProperty("thresholdAmount").GetDecimal() : null,
+            hasSaleRule
+                && saleRule.GetProperty(
+                    "thresholdAmount").ValueKind != JsonValueKind.Null ? saleRule.GetProperty("thresholdAmount").GetDecimal() : null,
             lines,
             calculationVersion);
     }

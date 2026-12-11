@@ -30,7 +30,9 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         }
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task VerifyBrowserAsync(string evidence, string temporary)
+#pragma warning restore CA1506
     {
         var clock = new BillingDelegationClock { Now = SimulatorPurchaseFixture.WholeSecondStart };
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, clock, ManualPaymentTests.Settings, browser: true);
@@ -45,13 +47,22 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         await SetFixtureBrowserOriginAsync(fixture, web.Origin, ct);
         var secrets = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            email = ManualPaymentTests.BillingEmail, password = AuditHistoryTests.InviteePassword, seed,
-            merchantEmail = purchase.Payer.Email, merchantPassword = BillingDelegationTests.Password,
+            email = ManualPaymentTests.BillingEmail,
+            password = AuditHistoryTests.InviteePassword,
+            seed,
+            merchantEmail = purchase.Payer.Email,
+            merchantPassword = BillingDelegationTests.Password,
         });
         var fileOptions = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) fileOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        if (!OperatingSystem.IsWindows())
+        {
+            fileOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using (var file = new FileStream(Path.Combine(temporary, "admin.json"), fileOptions))
+        {
             await file.WriteAsync(secrets, ct);
+        }
 
         var start = StartInfo(root, web.Origin, merchant.Origin, evidence, temporary, purchase);
         await using var browser = new OwnedProcess(start);
@@ -78,7 +89,10 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         const string trigger = "initial_admin_bootstrap_terminal";
         await using var suspend = new NpgsqlCommand($"ALTER TABLE {table} DISABLE TRIGGER {trigger}", connection, transaction);
         await suspend.ExecuteNonQueryAsync(ct);
-        await using var update = new NpgsqlCommand($"UPDATE {table} SET admin_origin = $1 WHERE consumed_at IS NOT NULL", connection, transaction);
+        await using var update = new NpgsqlCommand(
+            $"UPDATE {table} SET admin_origin = $1 WHERE consumed_at IS NOT NULL",
+            connection,
+            transaction);
         update.Parameters.AddWithValue(origin);
         Assert.Equal(1, await update.ExecuteNonQueryAsync(ct));
         await using var restore = new NpgsqlCommand($"ALTER TABLE {table} ENABLE TRIGGER {trigger}", connection, transaction);
@@ -91,7 +105,10 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Config })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(root, "node_modules");
         start.Environment["ADMIN_RECOVERY_ADMIN_WEB"] = origin;
         start.Environment["MANUAL_PAYMENT_EVIDENCE_DIR"] = evidence;
@@ -103,7 +120,12 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         return start;
     }
 
-    private static async Task CoordinateAsync(Process process, SimulatorPurchaseFixture fixture, SimulatorPurchaseFixture.Purchase purchase, string temporary, CancellationToken ct)
+    private static async Task CoordinateAsync(
+        Process process,
+        SimulatorPurchaseFixture fixture,
+        SimulatorPurchaseFixture.Purchase purchase,
+        string temporary,
+        CancellationToken ct)
     {
         var auth = fixture.Hosts.Fixture.Clock;
         var normalFixtureTime = auth.Now;
@@ -113,18 +135,32 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
             auth.Now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture), ct);
 
         await SignalAsync("clock-initial");
-        if (!await AwaitMarkerAsync(process, temporary, "age", ct)) return;
+        if (!await AwaitMarkerAsync(process, temporary, "age", ct))
+        {
+            return;
+        }
+
         auth.Now = normalFixtureTime;
         RefundApprovalTests.SetCredentialTime(fixture.Hosts.LicensingOwner, auth.Now);
         await SignalAsync("clock-aged");
-        if (!await AwaitMarkerAsync(process, temporary, "applying", ct)) return;
+        if (!await AwaitMarkerAsync(process, temporary, "applying", ct))
+        {
+            return;
+        }
+
         await fixture.Delivery.DrainAsync(source: true);
         await fixture.Delivery.DrainAsync(source: false);
         var paidOrder = await SimulatorPurchaseFixture.StatusAsync(purchase.Payer.Client, purchase.Quote);
         var acknowledged = await CountAcknowledgedAsync(fixture, purchase.Quote.OrderId);
-        await File.WriteAllTextAsync(Path.Combine(Environment.GetEnvironmentVariable("MANUAL_PAYMENT_EVIDENCE_DIR")!, "delivery-proof.json"),
-            JsonSerializer.Serialize(new { acknowledged, payment = paidOrder.GetProperty("payment").GetString(),
-                fulfilment = paidOrder.GetProperty("fulfilment").GetString(), access = paidOrder.GetProperty("access").GetString() }), ct);
+        await File.WriteAllTextAsync(
+            Path.Combine(Environment.GetEnvironmentVariable("MANUAL_PAYMENT_EVIDENCE_DIR")!, "delivery-proof.json"),
+            JsonSerializer.Serialize(new
+            {
+                acknowledged,
+                payment = paidOrder.GetProperty("payment").GetString(),
+                fulfilment = paidOrder.GetProperty("fulfilment").GetString(),
+                access = paidOrder.GetProperty("access").GetString()
+            }), ct);
         Assert.Equal(3L, acknowledged);
         SimulatorPurchaseFixture.AssertStatus(paidOrder, "Verified", "Fulfilled", "Applied");
         await SignalAsync("delivered");
@@ -133,17 +169,26 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
     private static async Task<bool> AwaitMarkerAsync(Process process, string directory, string marker, CancellationToken ct)
     {
         while (!process.HasExited && !File.Exists(Path.Combine(directory, marker)))
+        {
             await Task.Delay(50, ct);
+        }
+
         return !process.HasExited;
     }
 
-    private static async Task RecordAsync(SimulatorPurchaseFixture fixture, SimulatorPurchaseFixture.Purchase purchase, string root, string evidence,
+    private static async Task RecordAsync(
+        SimulatorPurchaseFixture fixture,
+        SimulatorPurchaseFixture.Purchase purchase,
+        string root,
+        string evidence,
         CancellationToken ct)
     {
         var where = $"order_id = '{purchase.Quote.OrderId:D}'";
         var receipts = await fixture.CountAsync("manual_payment_receipts", where);
         var attempts = await fixture.CountAsync("payment_attempts", where);
-        var fulfilments = await fixture.CountAsync("payment_fulfilments", where + " AND manual_receipt_id IS NOT NULL AND attempt_id IS NULL");
+        var fulfilments = await fixture.CountAsync(
+            "payment_fulfilments",
+            where + " AND manual_receipt_id IS NOT NULL AND attempt_id IS NULL");
         var terms = await fixture.CountAsync("subscription_term_facts", $"""
             basis = 'Paid' AND term_id IN (SELECT term_id FROM public.payment_fulfilments WHERE {where})
             """);
@@ -151,7 +196,11 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         var deliveries = await fixture.CountAsync("payment_fulfilment_deliveries", where);
         var acknowledged = await CountAcknowledgedAsync(fixture, purchase.Quote.OrderId);
         Assert.Equal((1L, 0L, 1L, 1L, 3L, 3L, 3L), (receipts, attempts, fulfilments, terms, shops, deliveries, acknowledged));
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.StatusAsync(purchase.Payer.Client, purchase.Quote), "Verified", "Fulfilled", "Applied");
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.StatusAsync(purchase.Payer.Client, purchase.Quote),
+            "Verified",
+            "Fulfilled",
+            "Applied");
         var index = await File.ReadAllBytesAsync(Path.Combine(root, "dist/ADMIN/browser/index.html"), ct);
         var git = new ProcessStartInfo("git") { WorkingDirectory = ProjectPaths.Root, RedirectStandardOutput = true };
         git.ArgumentList.Add("rev-parse");
@@ -161,9 +210,20 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         await head.Process.WaitForExitAsync(ct);
         await File.WriteAllTextAsync(Path.Combine(evidence, "build-and-postgres.json"), JsonSerializer.Serialize(new
         {
-            sha, adminIndexSha256 = Convert.ToHexStringLower(SHA256.HashData(index)), receipts, attempts,
-            fulfilments, terms, shops, deliveries, acknowledged, applied = true, command = "bun x playwright test --config " + Config,
-            passed = 1, skipped = 0, scope = "Local fixture bank, live Billing/TOTP, licensing and merchant APIs, real PostgreSQL.",
+            sha,
+            adminIndexSha256 = Convert.ToHexStringLower(SHA256.HashData(index)),
+            receipts,
+            attempts,
+            fulfilments,
+            terms,
+            shops,
+            deliveries,
+            acknowledged,
+            applied = true,
+            command = "bun x playwright test --config " + Config,
+            passed = 1,
+            skipped = 0,
+            scope = "Local fixture bank, live Billing/TOTP, licensing and merchant APIs, real PostgreSQL.",
         }), ct);
     }
     private static async Task<long> CountAcknowledgedAsync(SimulatorPurchaseFixture fixture, Guid order) =>
@@ -184,6 +244,8 @@ internal sealed class ManualPaymentBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("MANUAL_PAYMENT_RUN_BROWSER") != "1")
+        {
             Skip = "Set MANUAL_PAYMENT_RUN_BROWSER=1 after building the shipping administrator application.";
+        }
     }
 }

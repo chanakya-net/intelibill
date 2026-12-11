@@ -9,6 +9,7 @@ public class DiscountRuleTests
     private static readonly Guid ShopId = Guid.NewGuid();
     private static readonly Guid CreatedBy = Guid.NewGuid();
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static ErrorOr.ErrorOr<DiscountRule> MakeRule(
         DiscountRuleType ruleType = DiscountRuleType.SalePercentage,
         string name = "Summer Sale",
@@ -17,6 +18,7 @@ public class DiscountRuleTests
         DateTimeOffset? startsAt = null,
         DateTimeOffset? endsAt = null,
         Guid? inventoryBatchId = null)
+#pragma warning restore IB1004
     {
         return DiscountRule.Create(
             ShopId,
@@ -55,9 +57,9 @@ public class DiscountRuleTests
 
         Assert.False(result.IsError);
         var rule = result.Value;
-        Assert.Single(rule.DomainEvents);
+        var domainEvent = Assert.Single(rule.DomainEvents);
 
-        var @event = Assert.IsType<DiscountRuleChangedDomainEvent>(rule.DomainEvents[0]);
+        var @event = Assert.IsType<DiscountRuleChangedDomainEvent>(domainEvent);
         Assert.Equal(ShopId, @event.ShopId);
         Assert.Equal(rule.Id, Assert.Single(@event.DiscountRuleIds));
     }
@@ -185,9 +187,9 @@ public class DiscountRuleTests
         var result = rule.Disable("End of promo", DateTimeOffset.UtcNow, Guid.NewGuid());
 
         Assert.False(result.IsError);
-        Assert.Single(rule.DomainEvents);
+        var domainEvent = Assert.Single(rule.DomainEvents);
 
-        var @event = Assert.IsType<DiscountRuleChangedDomainEvent>(rule.DomainEvents[0]);
+        var @event = Assert.IsType<DiscountRuleChangedDomainEvent>(domainEvent);
         Assert.Equal(ShopId, @event.ShopId);
         Assert.Equal(rule.Id, Assert.Single(@event.DiscountRuleIds));
     }
@@ -230,8 +232,8 @@ public class DiscountRuleTests
 
         rule.ReplaceWith(newRuleId, DateTimeOffset.UtcNow, Guid.NewGuid());
 
-        Assert.Single(rule.DomainEvents);
-        var @event = Assert.IsType<DiscountRuleChangedDomainEvent>(rule.DomainEvents[0]);
+        var domainEvent = Assert.Single(rule.DomainEvents);
+        var @event = Assert.IsType<DiscountRuleChangedDomainEvent>(domainEvent);
         Assert.Equal(ShopId, @event.ShopId);
         Assert.Equal(new[] { rule.Id, newRuleId }, @event.DiscountRuleIds);
     }

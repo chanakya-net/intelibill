@@ -47,7 +47,10 @@ public sealed class CoverageExceptionReceiverController(
         {
             var command = JsonSerializer.Deserialize<CoverageExceptionCommandV1>(request.Body, EntitlementSnapshotsV1.Json);
             if (command?.IsValid(phase) != true)
+            {
                 return Results.BadRequest();
+            }
+
             return SignedWriteAnswers.From(
                 await receiver.ReceiveAsync(command, request.Body, proof, HttpContext.RequestAborted));
         }

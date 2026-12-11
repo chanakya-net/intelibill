@@ -45,9 +45,14 @@ public sealed class CapacityIncreaseQuoteBrowserTests(LicensingPostgreSqlFixture
 
     private async Task RunAsync(Run run, string origin, CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration, "--grep", "@quote" })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(run.Frontend, "node_modules");
         start.Environment["CAPACITY_INCREASE_QUOTE_MERCHANT_WEB"] = origin;
         start.Environment["CAPACITY_INCREASE_QUOTE_OWNER"] = run.Owner;
@@ -64,7 +69,11 @@ public sealed class CapacityIncreaseQuoteBrowserTests(LicensingPostgreSqlFixture
         var report = await stdout;
         output.WriteLine(report);
         var raw = Path.Combine(run.Evidence, "playwright");
-        if (Directory.Exists(raw)) Directory.Delete(raw, recursive: true);
+        if (Directory.Exists(raw))
+        {
+            Directory.Delete(raw, recursive: true);
+        }
+
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "quote-playwright.log"), report, ct);
         Assert.True(browser.Process.ExitCode == 0 && report.Contains("1 passed", StringComparison.Ordinal)
             && !report.Contains("skipped", StringComparison.OrdinalIgnoreCase), report + await stderr);
@@ -83,8 +92,11 @@ public sealed class CapacityIncreaseQuoteBrowserTests(LicensingPostgreSqlFixture
         var quote = (await File.ReadAllTextAsync(Path.Combine(run.Evidence, "quote.txt"), ct)).Trim();
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "build-and-postgres.json"), JsonSerializer.Serialize(new
         {
-            sha, buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(), quote,
-            term = run.Term, termAndPaymentEvidenceBefore = before,
+            sha,
+            buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
+            quote,
+            term = run.Term,
+            termAndPaymentEvidenceBefore = before,
             termAndPaymentEvidenceAfter = await CapacityIncreaseQuoteTests.EvidenceAsync(fixture, run.Term),
             storedQuote = await fixture.ScalarAsync($"""
                 SELECT outcome || ' amount=' || amount_paise || ' purchased=' || purchased_gross_paise || ' target=' ||
@@ -97,7 +109,9 @@ public sealed class CapacityIncreaseQuoteBrowserTests(LicensingPostgreSqlFixture
             paymentAttempts = await fixture.CountAsync("payment_attempts"),
             verifiedPayments = await fixture.CountAsync("verified_payments"),
             fulfilments = await fixture.CountAsync("payment_fulfilments"),
-            command = "bun x playwright test --config " + Configuration + " --grep @quote", passed = 1, skipped = 0,
+            command = "bun x playwright test --config " + Configuration + " --grep @quote",
+            passed = 1,
+            skipped = 0,
             boundary = "Development simulator purchase and local catalogue fixtures only; no real payment provider was contacted.",
         }), ct);
     }
@@ -113,6 +127,8 @@ internal sealed class CapacityIncreaseQuoteBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("CAPACITY_INCREASE_QUOTE_RUN_BROWSER") != "1")
+        {
             Skip = "Set CAPACITY_INCREASE_QUOTE_RUN_BROWSER=1 after building the shipping merchant application.";
+        }
     }
 }

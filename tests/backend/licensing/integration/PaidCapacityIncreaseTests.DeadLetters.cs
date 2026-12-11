@@ -19,13 +19,21 @@ public sealed partial class PaidCapacityIncreaseTests
         await delivery.ScanAsync(true);
         await ExchangeAsync(delivery);
         await PayAsync(package, order);
-        if (consumed) await ExchangeAsync(delivery);
+        if (consumed)
+        {
+            await ExchangeAsync(delivery);
+        }
 
         await ExhaustDeliveriesAsync(delivery, consumed);
-        var evt = (Guid)(await fixture.ScalarAsync($"SELECT coalesce(consume_event,reserve_event) FROM capacity_increases WHERE order_id='{order.OrderId}'"))!;
+        var evt = (Guid)(await fixture.ScalarAsync(
+            $"SELECT coalesce(consume_event,reserve_event) FROM capacity_increases WHERE order_id='{order.OrderId}'"))!;
         var job = $"SELECT status FROM entitlement_outbox WHERE event_id='{evt}'";
         Assert.Equal("DeadLetter", await delivery.SourceScalarAsync(job));
-        if (consumed) Assert.Equal("DeadLetter", await delivery.MerchantScalarAsync(job));
+        if (consumed)
+        {
+            Assert.Equal("DeadLetter", await delivery.MerchantScalarAsync(job));
+        }
+
         Assert.Equal(consumed ? 2L : 0L, await delivery.MerchantScalarAsync(
             $"SELECT count(*) FROM capacity_reservation_receipts WHERE order_id='{order.OrderId}'"));
         fixture.At(February14.AddMinutes(6));
@@ -40,11 +48,14 @@ public sealed partial class PaidCapacityIncreaseTests
         var status = await AccountTermAsync(package, term);
         Assert.Equal(consumed ? 4 : 3, status.GetProperty("purchasedCapacity").GetInt32());
         Assert.Equal(February29, status.GetProperty("paidThrough").GetDateTimeOffset());
-        var currentPlan = (Guid)(await fixture.ScalarAsync($"SELECT target_plan_version_id FROM capacity_change_quotes WHERE quote_id='{order.OrderId}'"))!;
+        var currentPlan = (Guid)(await fixture.ScalarAsync(
+            $"SELECT target_plan_version_id FROM capacity_change_quotes WHERE quote_id='{order.OrderId}'"))!;
         var renewal = await RenewalQuoteAsync(package with { Plan = currentPlan }, term, "Month");
         Assert.Equal(term, renewal.TermId);
         if (consumed)
+        {
             Assert.Equal("Fulfilled", (await PayAsync(package, await AcceptAsync(package, renewal))).GetProperty("fulfilment").GetString());
+        }
     }
 
     private static async Task ExhaustDeliveriesAsync(EntitlementDeliveryFixture delivery, bool consumed)
@@ -56,7 +67,11 @@ public sealed partial class PaidCapacityIncreaseTests
         for (var i = 0; i < 12; i++)
         {
             Assert.True(await delivery.DeliverAsync(true));
-            if (consumed) Assert.True(await delivery.DeliverAsync(false));
+            if (consumed)
+            {
+                Assert.True(await delivery.DeliverAsync(false));
+            }
+
             delivery.Transport.LeaseClock.Now += TimeSpan.FromMinutes(6);
         }
         delivery.Transport.BeforeDispatch = null;

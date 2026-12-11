@@ -17,13 +17,20 @@ public sealed class RefundReconciliationBrowserTests(LicensingPostgreSqlFixture 
         Directory.CreateDirectory(evidence);
         var scratch = Directory.CreateTempSubdirectory("intelibill-refund-browser-");
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(4));
-        try { await RunAsync(scratch.FullName, evidence, deadline.Token); }
+        try
+        { await RunAsync(scratch.FullName, evidence, deadline.Token); }
         finally { scratch.Delete(true); }
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task RunAsync(string scratch, string evidence, CancellationToken ct)
+#pragma warning restore CA1506
     {
-        await using var fixture = await SubscriptionRenewalFixture.StartAsync(database, Instant, ProviderSwitchTests.Settings(), browser: true);
+        await using var fixture = await SubscriptionRenewalFixture.StartAsync(
+            database,
+            Instant,
+            ProviderSwitchTests.Settings(),
+            browser: true);
         using var owner = await fixture.Checkout.Trial.Catalogue.SignInOwnerAsync();
         await ProviderSwitchTests.SelectProfileAsync(owner, "a", 0);
         var (package, request, confirmation, order) = await RequestedAsync(fixture, 6000);
@@ -85,19 +92,31 @@ public sealed class RefundReconciliationBrowserTests(LicensingPostgreSqlFixture 
     {
         while (!File.Exists(Path.Combine(directory, signal)))
         {
-            if (browser.IsCompleted) { await browser; Assert.Fail("Browser ended before " + signal); }
+            if (browser.IsCompleted)
+            { await browser; Assert.Fail("Browser ended before " + signal); }
             await Task.Delay(100, ct);
         }
     }
 
     private static async Task ControlAsync(SessionRefreshCookieBrowser finance, Guid account, Guid request, string outcome, string origin)
     {
-        using var result = await ComplimentaryGrantFixture.PostAsync(finance, RequestPath(account, request) + "/simulator", new { outcome }, origin);
+        using var result = await ComplimentaryGrantFixture.PostAsync(
+            finance,
+            RequestPath(account, request) + "/simulator",
+            new { outcome },
+            origin);
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
     }
 
-    private static async Task RecordAsync(SubscriptionRenewalFixture fixture, SubscriptionRenewalFixture.Package package, Guid request, string evidence, string admin,
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+    private static async Task RecordAsync(
+        SubscriptionRenewalFixture fixture,
+        SubscriptionRenewalFixture.Package package,
+        Guid request,
+        string evidence,
+        string admin,
         string merchant, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var term = await SubscriptionRenewalFixture.ShopTermAsync(package, package.Shops[0]);
         Assert.Equal("Expired", term.GetProperty("state").GetString());
@@ -114,7 +133,8 @@ public sealed class RefundReconciliationBrowserTests(LicensingPostgreSqlFixture 
         var snapshots = await fixture.CountAsync("entitlement_snapshots");
         var failureHolds = await fixture.CountAsync("refund_work", "state='Failed'");
         Assert.Equal(1L, failureHolds);
-        using var manifest = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(merchant, "dist/INVENTORY/browser/ngsw.json"), ct));
+        using var manifest = JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(merchant, "dist/INVENTORY/browser/ngsw.json"), ct));
         await File.WriteAllTextAsync(Path.Combine(evidence, "refund-demo.json"), JsonSerializer.Serialize(new
         {
             provenance = "Local PostgreSQL development simulator, disposable fixture identities, real Chromium and shipping builds",
@@ -131,7 +151,8 @@ public sealed class RefundReconciliationBrowserTests(LicensingPostgreSqlFixture 
             failureHolds,
             observedAccessEndsAt = term.GetProperty("accessEndsAt"),
             merchantBuild = manifest.RootElement.GetProperty("appData").GetProperty("buildId"),
-            adminIndexSha = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(admin, "dist/ADMIN/browser/index.html"), ct))),
+            adminIndexSha = Convert.ToHexStringLower(
+                SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(admin, "dist/ADMIN/browser/index.html"), ct))),
         }), ct);
     }
 }
@@ -143,6 +164,9 @@ internal sealed class RefundReconciliationBrowserFactAttribute : FactAttribute
         [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
         : base(sourceFilePath, sourceLineNumber)
     {
-        if (Environment.GetEnvironmentVariable("REFUND_RECONCILIATION_RUN_BROWSER") != "1") Skip = "Requires shipping Chromium fixtures.";
+        if (Environment.GetEnvironmentVariable("REFUND_RECONCILIATION_RUN_BROWSER") != "1")
+        {
+            Skip = "Requires shipping Chromium fixtures.";
+        }
     }
 }

@@ -24,14 +24,40 @@ internal sealed record CoverageActivationEvidence(
 
     internal static async Task<bool> IsPendingAsync(ApplicationDbContext db, ShopLicenseState? shop, CancellationToken ct)
     {
-        if (shop is not { State: "Active" or "Grace", TermId: not null }) return false;
+        if (shop is not { State: "Active" or "Grace", TermId: not null })
+        {
+            return false;
+        }
+
         var head = await ReadAsync(db, shop.EvidenceId, ct);
-        if (head is { ReplacementException: { } exceptionId, ReplacementExceptionLeg: CoverageReplacementExceptionsV1.IncomingPaidLeg or CoverageReplacementExceptionsV1.IncomingCourtesyLeg }
-            && !await CoverageExceptionActivationGate.ActivatedAsync(db, exceptionId, head.ReplacementExceptionLeg, shop.AccountId, shop.ShopId, ct))
+        if (head is
+            {
+                ReplacementException: { } exceptionId, ReplacementExceptionLeg: CoverageReplacementExceptionsV1
+            .IncomingPaidLeg or CoverageReplacementExceptionsV1.IncomingCourtesyLeg
+            }
+            && !await CoverageExceptionActivationGate.ActivatedAsync(
+                db,
+                exceptionId,
+                head.ReplacementExceptionLeg,
+                shop.AccountId,
+                shop.ShopId,
+                ct))
+        {
             return true;
-        if (shop.Basis != "Paid") return false;
+        }
+
+        if (shop.Basis != "Paid")
+        {
+            return false;
+        }
+
         if (head?.SlotAssignment is { } slot && await SlotActivationGate.FindPendingAsync(db, shop.ShopId, shop.AccountId,
-                shop.AffiliationRequestId, slot, ct) is not null) return true;
-        return head?.Replacement is { } change && !await ReplacementActivationGate.ActivatedAsync(db, change, shop.AccountId, shop.ShopId, ct);
+                shop.AffiliationRequestId, slot, ct) is not null)
+        {
+            return true;
+        }
+
+        return head?.Replacement is { } change
+            && !await ReplacementActivationGate.ActivatedAsync(db, change, shop.AccountId, shop.ShopId, ct);
     }
 }

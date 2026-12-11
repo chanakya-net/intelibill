@@ -30,7 +30,7 @@ public sealed class CreateAdjustmentCommandHandlerTests
         _shops.GetActiveRoleAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((ShopRole?)ShopRole.Owner);
         _numberGenerator.Generate(Arg.Any<DateOnly>()).Returns("ADJ-20260505-ABCDEF12");
         _itemRepository.GetByIdsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(ci => new List<Item> { Item.Create(ci.ArgAt<Guid>(0), "Rice", "d", "kg", "BC-0", true, Guid.NewGuid()) });
+            .Returns(ci => (List<Item>)[Item.Create(ci.ArgAt<Guid>(0), "Rice", "d", "kg", "BC-0", true, Guid.NewGuid())]);
     }
 
     [Fact]
@@ -262,7 +262,20 @@ public sealed class CreateAdjustmentCommandHandlerTests
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
-        var batch = InventoryBatch.Create(shop.Id, Guid.NewGuid(), "B-VOID", 5m, 50m, 80m, 70m, 5m, false, null, null, null, actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            Guid.NewGuid(),
+            "B-VOID",
+            5m,
+            50m,
+            80m,
+            70m,
+            5m,
+            false,
+            null,
+            null,
+            null,
+            actor.Id).Value;
         batch.Void(actor.Id);
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
@@ -292,10 +305,23 @@ public sealed class CreateAdjustmentCommandHandlerTests
         var actor = User.CreateWithEmail("owner@test.com", "hash", "Owner", "User");
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
-        var batch = InventoryBatch.Create(shop.Id, Guid.NewGuid(), "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, null, actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            Guid.NewGuid(),
+            "B-1",
+            10m,
+            80m,
+            120m,
+            110m,
+            5m,
+            false,
+            null,
+            null,
+            null,
+            actor.Id).Value;
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _batchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
-        _itemRepository.GetByIdsAsync(shop.Id, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(new List<Item>());
+        _itemRepository.GetByIdsAsync(shop.Id, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns((List<Item>)[]);
 
         var result = await CreateHandler().HandleAsync(
             new CreateAdjustmentCommand(batch.Id, actor.Id, shop.Id, InventoryAdjustmentDirection.Decrease,
@@ -330,7 +356,9 @@ public sealed class CreateAdjustmentCommandHandlerTests
 
         Assert.Equal(accepted, !result.IsError);
         if (!accepted)
+        {
             Assert.Equal("Inventory.QuantityPrecisionExceeded", result.FirstError.Code);
+        }
     }
 
     private readonly IShopRepository _shops = BusinessTestDoubles.AnyShop();

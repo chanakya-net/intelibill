@@ -61,8 +61,13 @@ public class QuarantineSourceTests
     public void ReturnLine_RefusesAnotherShopsRoot()
     {
         var line = ReturnLine(quantity: 2m);
-        var root = BatchDispositionChange.Quarantine(Batch(Guid.NewGuid()), line.DispositionSourceKind, line.DispositionSourceId,
-            line.Id, Guid.NewGuid(), 2m, "Expiry.Expired", ExpiryPolicy.Default, Today, Guid.NewGuid(), Now);
+        var root = BatchDispositionChange.Quarantine(
+            Batch(Guid.NewGuid()),
+            (line.DispositionSourceKind, line.DispositionSourceId, line.Id),
+            Guid.NewGuid(),
+            2m,
+            ("Expiry.Expired", ExpiryPolicy.Default),
+            (Today, Guid.NewGuid(), Now));
 
         Assert.Throws<InvalidOperationException>(() => line.FreezeDisposition(root));
     }
@@ -146,8 +151,8 @@ public class QuarantineSourceTests
     }
 
     private static BatchDispositionChange Root(InventoryBatch batch, IQuarantineSource line, decimal quantity) =>
-        BatchDispositionChange.Quarantine(batch, line.DispositionSourceKind, line.DispositionSourceId, line.Id, Guid.NewGuid(), quantity,
-            "Expiry.Expired", ExpiryPolicy.Default, Today, Guid.NewGuid(), Now);
+        BatchDispositionChange.Quarantine(batch, (line.DispositionSourceKind, line.DispositionSourceId, line.Id), Guid.NewGuid(), quantity,
+            ("Expiry.Expired", ExpiryPolicy.Default), (Today, Guid.NewGuid(), Now));
 
     private static InventoryBatch Batch(Guid shopId) =>
         InventoryBatch.Create(shopId, Guid.NewGuid(), "B-01", 10m, 50m, 80m, 70m, 0m, false, Today.AddDays(-1), null, null, Guid.NewGuid())

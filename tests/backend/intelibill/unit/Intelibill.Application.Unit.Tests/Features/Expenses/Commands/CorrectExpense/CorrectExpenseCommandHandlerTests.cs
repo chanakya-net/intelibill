@@ -52,11 +52,19 @@ public class CorrectExpenseCommandHandlerTests
     [InlineData(ExpenseTreatment.CapitalOrOtherExcluded)]
     public async Task SupplierCorrection_RefusesTreatmentChangeWithoutVoiding(ExpenseTreatment treatment)
     {
-        var userId = Guid.NewGuid(); var shopId = Guid.NewGuid();
-        var original = Expense.CreateFromSupplierPayment(shopId, Guid.NewGuid(), 100m, "Supplier", null, new DateOnly(2026, 4, 1), userId, Guid.NewGuid());
+        var userId = Guid.NewGuid();
+        var shopId = Guid.NewGuid();
+        var original = Expense.CreateFromSupplierPayment(
+            shopId,
+            Guid.NewGuid(),
+            (100m, "Supplier", null, new DateOnly(2026, 4, 1)),
+            userId,
+            Guid.NewGuid());
         _userRepository.GetByIdWithDetailsAsync(userId, Arg.Any<CancellationToken>()).Returns(CreateActor(userId, shopId, ShopRole.Owner));
         _expenseRepository.GetByIdAsync(original.Id, Arg.Any<CancellationToken>()).Returns(original);
-        var result = await CreateHandler().HandleAsync(CreateCommand(userId, shopId, original.Id) with { Treatment = treatment }, CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            CreateCommand(userId, shopId, original.Id) with { Treatment = treatment },
+            CancellationToken.None);
         Assert.True(result.IsError);
         Assert.Equal("Expense.InvalidTreatment", result.FirstError.Code);
         Assert.False(original.IsVoided);
@@ -65,8 +73,14 @@ public class CorrectExpenseCommandHandlerTests
     [Fact]
     public async Task SupplierExpenseCorrection_Refused()
     {
-        var userId = Guid.NewGuid(); var shopId = Guid.NewGuid();
-        var original = Expense.CreateFromSupplierPayment(shopId, Guid.NewGuid(), 100m, "Supplier", null, new DateOnly(2026, 4, 1), userId, Guid.NewGuid());
+        var userId = Guid.NewGuid();
+        var shopId = Guid.NewGuid();
+        var original = Expense.CreateFromSupplierPayment(
+            shopId,
+            Guid.NewGuid(),
+            (100m, "Supplier", null, new DateOnly(2026, 4, 1)),
+            userId,
+            Guid.NewGuid());
         _userRepository.GetByIdWithDetailsAsync(userId, Arg.Any<CancellationToken>()).Returns(CreateActor(userId, shopId, ShopRole.Owner));
         _expenseRepository.GetByIdAsync(original.Id, Arg.Any<CancellationToken>()).Returns(original);
         var result = await CreateHandler().HandleAsync(CreateCommand(userId, shopId, original.Id), CancellationToken.None);
@@ -144,9 +158,11 @@ public class CorrectExpenseCommandHandlerTests
         _expenseRepository.GetByIdAsync(originalId, Arg.Any<CancellationToken>()).Returns(original);
         _postingPeriods.AuthorizeForWriteAsync(
                 shopId,
-                Arg.Is<IReadOnlyCollection<DateOnly>>(d => d.Count == 2 && d.Contains(new DateOnly(2026, 3, 28)) && d.Contains(new DateOnly(2026, 4, 20))),
+                Arg.Is<IReadOnlyCollection<DateOnly>>(
+                    d => d.Count == 2 && d.Contains(new DateOnly(2026, 3, 28)) && d.Contains(new DateOnly(2026, 4, 20))),
                 Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<ErrorOr.ErrorOr<IReadOnlyList<PostingPeriodLease>>>(Errors.PostingPeriod.Closed(new DateOnly(2026, 3, 1))));
+            .Returns(
+                Task.FromResult<ErrorOr.ErrorOr<IReadOnlyList<PostingPeriodLease>>>(Errors.PostingPeriod.Closed(new DateOnly(2026, 3, 1))));
 
         var result = await CreateHandler().HandleAsync(CreateCommand(userId, shopId, originalId), CancellationToken.None);
 

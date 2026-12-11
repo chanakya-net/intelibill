@@ -40,7 +40,9 @@ public sealed class ShopIsolationIntegrationTests(PostgreSqlTestFixture fixture)
     public async Task GetMyShops_WhenUserMissing_ReturnsUserNotFoundError()
     {
         using var scope = _factory.Services.CreateScope();
-        var handler = new GetMyShopsQueryHandler(new InMemoryUserRepository(null), scope.ServiceProvider.GetRequiredService<IShopRepository>());
+        var handler = new GetMyShopsQueryHandler(
+            new InMemoryUserRepository(null),
+            scope.ServiceProvider.GetRequiredService<IShopRepository>());
 
         var result = await handler.HandleAsync(new GetMyShopsQuery(Guid.NewGuid()), CancellationToken.None);
 
@@ -66,7 +68,9 @@ public sealed class ShopIsolationIntegrationTests(PostgreSqlTestFixture fixture)
         user.AddShopMembership(secondMembership);
 
         using var scope = _factory.Services.CreateScope();
-        var handler = new GetMyShopsQueryHandler(new InMemoryUserRepository(user), scope.ServiceProvider.GetRequiredService<IShopRepository>());
+        var handler = new GetMyShopsQueryHandler(
+            new InMemoryUserRepository(user),
+            scope.ServiceProvider.GetRequiredService<IShopRepository>());
         var result = await handler.HandleAsync(new GetMyShopsQuery(user.Id), CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -110,7 +114,7 @@ public sealed class ShopIsolationIntegrationTests(PostgreSqlTestFixture fixture)
     }
 
     private HttpClient CreateClient() => _factory.CreateClient(new WebApplicationFactoryClientOptions
-        { BaseAddress = new Uri("https://localhost") });
+    { BaseAddress = new Uri("https://localhost") });
 
     private ApplicationDbContext Database() => new(new DbContextOptionsBuilder<ApplicationDbContext>()
         .UseNpgsql(_factory.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
@@ -119,11 +123,14 @@ public sealed class ShopIsolationIntegrationTests(PostgreSqlTestFixture fixture)
     {
         using var enrolled = await client.EnrollAsync(new
         {
-            email, password = "Pass123!Aa", firstName = "Fixture", lastName = "Owner",
+            email,
+            password = "Pass123!Aa",
+            firstName = "Fixture",
+            lastName = "Owner",
         });
         Authenticate(client, await ReadAsync(enrolled));
         using var created = await client.PostAsJsonAsync("/api/shops", new
-            { name = "Old Shop", address = "Old Road", city = "City", state = "State", pincode = "560002" });
+        { name = "Old Shop", address = "Old Road", city = "City", state = "State", pincode = "560002" });
         var result = await ReadAsync(created);
         Authenticate(client, result);
         return result.GetProperty("activeShopId").GetGuid();
@@ -131,8 +138,14 @@ public sealed class ShopIsolationIntegrationTests(PostgreSqlTestFixture fixture)
 
     private static object UpdateProfile => new
     {
-        name = "  Main Shop  ", address = "  42 MG Road  ", city = "  Bengaluru  ", state = "  Karnataka  ",
-        pincode = "  560001  ", contactPerson = "  Chandra  ", mobileNumber = "  9876543210  ", gstNumber = "  27AAPFU0939F1ZV  ",
+        name = "  Main Shop  ",
+        address = "  42 MG Road  ",
+        city = "  Bengaluru  ",
+        state = "  Karnataka  ",
+        pincode = "  560001  ",
+        contactPerson = "  Chandra  ",
+        mobileNumber = "  9876543210  ",
+        gstNumber = "  27AAPFU0939F1ZV  ",
     };
 
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
@@ -147,15 +160,29 @@ public sealed class ShopIsolationIntegrationTests(PostgreSqlTestFixture fixture)
     private sealed class InMemoryUserRepository(User? user) : IUserRepository
     {
         public Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default) => Task.FromResult<User?>(null);
-        public Task<User?> GetByPhoneAsync(string phoneNumber, CancellationToken cancellationToken = default) => Task.FromResult<User?>(null);
-        public Task<User?> GetByIdWithDetailsAsync(Guid userId, CancellationToken cancellationToken = default) => Task.FromResult(user is not null && user.Id == userId ? user : null);
+        public Task<User?> GetByPhoneAsync(
+            string phoneNumber,
+            CancellationToken cancellationToken = default) => Task.FromResult<User?>(null);
+        public Task<User?> GetByIdWithDetailsAsync(
+            Guid userId,
+            CancellationToken cancellationToken = default) => Task.FromResult(user is not null && user.Id == userId ? user : null);
         public Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken = default) => Task.FromResult(false);
         public Task<bool> ExistsByPhoneAsync(string phoneNumber, CancellationToken cancellationToken = default) => Task.FromResult(false);
-        public Task<bool> ExistsByPhoneAsync(string phoneNumber, Guid excludedUserId, CancellationToken cancellationToken = default) => Task.FromResult(false);
-        public Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(Guid shopId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
+        public Task<bool> ExistsByPhoneAsync(
+            string phoneNumber,
+            Guid excludedUserId,
+            CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(
+            Guid shopId,
+            IReadOnlyCollection<Guid> userIds,
+            CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<Guid, string>>(
+                new Dictionary<Guid, string>());
         public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<User?>(null);
-        public Task<IReadOnlyList<User>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<User>>([]);
-        public Task<IReadOnlyList<User>> FindAsync(System.Linq.Expressions.Expression<Func<User, bool>> predicate, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<User>>([]);
+        public Task<IReadOnlyList<User>> GetAllAsync(
+            CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<User>>([]);
+        public Task<IReadOnlyList<User>> FindAsync(
+            System.Linq.Expressions.Expression<Func<User, bool>> predicate,
+            CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<User>>([]);
         public Task AddAsync(User entity, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public void Update(User entity) { }
         public void Remove(User entity) { }

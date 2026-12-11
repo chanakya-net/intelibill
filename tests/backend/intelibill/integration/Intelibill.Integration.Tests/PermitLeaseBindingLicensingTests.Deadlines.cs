@@ -75,7 +75,8 @@ public sealed partial class PermitLeaseBindingLicensingTests
         Assert.False(string.IsNullOrWhiteSpace(refused.GetProperty("refusalCode").GetString()));
         Assert.Equal(before, await EvidenceAsync(actor.Shop));
         _output.WriteLine(
-            $"{cap}: [{record.GetProperty("notBefore").GetDateTimeOffset():O}, {scenario.ValidUntil:O}) reason={scenario.Reason}, boundaryRefusal={refused.GetProperty("refusalCode").GetString()}");
+            $"{cap}: [{record.GetProperty("notBefore").GetDateTimeOffset():O}, {scenario.ValidUntil:O}) " +
+            $"reason={scenario.Reason}, boundaryRefusal={refused.GetProperty("refusalCode").GetString()}");
     }
 
     private async Task<CapScenario> ArrangeReachableCapAsync(ApiWebApplicationFactory host, HttpClient client, string cap)
@@ -85,10 +86,15 @@ public sealed partial class PermitLeaseBindingLicensingTests
         var actor = await OpenShopAsync(client, verified, cap == LicenceEnd ? verified.AddHours(10) : verified.AddDays(30));
 
         if (cap == "ScheduledSuspension")
+        {
             await ApplyAsync(actor.Binding, verified.AddDays(30), revision: 2, restriction: "Trading",
                 suspensionEffectiveAt: verified.AddHours(5));
+        }
+
         if (cap == AuthDeadline)
+        {
             await PinAuthEndAsync(actor.Session, reserveAt.AddHours(2), reserveAt.AddMinutes(90));
+        }
 
         _clock.Now = reserveAt;
         var till = cap == TillDayEnd ? await OpenTillAsync(host, actor) : (Guid?)null;
@@ -105,7 +111,9 @@ public sealed partial class PermitLeaseBindingLicensingTests
             await ApplyAsync(actor.Binding, reserveAt.AddHours(3), revision: 2);
         }
         if (cap == AuthDeadline)
+        {
             await PinAuthEndAsync(actor.Session, reserveAt.AddDays(30));
+        }
 
         var (validUntil, reason) = cap switch
         {

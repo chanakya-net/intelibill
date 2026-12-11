@@ -28,7 +28,11 @@ public sealed partial class EntitlementDeliveryTests
             first.Headers.Authorization!.Parameter);
         var responses = await Task.WhenAll(fixture.MerchantApi.SendAsync(first), fixture.MerchantApi.SendAsync(simultaneous));
         Assert.Equal(new[] { HttpStatusCode.OK, HttpStatusCode.Unauthorized }, responses.Select(r => r.StatusCode).Order().ToArray());
-        foreach (var response in responses) response.Dispose();
+        foreach (var response in responses)
+        {
+            response.Dispose();
+        }
+
         Assert.Equal(1L, await EvidenceCountAsync(fixture, owner.ShopId));
 
         var foreign = snapshot with { EventId = Guid.NewGuid(), AccountId = Guid.NewGuid() };
@@ -83,11 +87,11 @@ public sealed partial class EntitlementDeliveryTests
             "SELECT count(*) FROM public.account_license_restrictions"));
         var denied = await Assert.ThrowsAsync<PostgresException>(() =>
             LicensingPostgreSqlFixture.ReadScalarAsync(new NpgsqlConnectionStringBuilder(runtime.ConnectionString)
-                { Database = fixture.Hosts.Fixture.Runtime.Database }, "SELECT 1"));
+            { Database = fixture.Hosts.Fixture.Runtime.Database }, "SELECT 1"));
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, denied.SqlState);
 
         await using var pooled = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(runtime.ConnectionString)
-            { Pooling = true, MaxPoolSize = 1 }.ConnectionString);
+        { Pooling = true, MaxPoolSize = 1 }.ConnectionString);
         await using (var scoped = await pooled.OpenConnectionAsync())
         {
             await using var tx = await scoped.BeginTransactionAsync();
@@ -132,9 +136,17 @@ public sealed partial class EntitlementDeliveryTests
         Assert.Equal(Utc("2027-02-09T00:00:00Z"), (await HeadsAsync(fixture, owner.ShopId, account)).Item1.EnforcementActivatedAt);
         using var refused = await owner.Client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = "Stock after newer entitlement", barcode = Guid.NewGuid().ToString("N"), uom = "pcs",
-            batchNumber = "entitlement-delivery", quantity = 5m, totalPurchaseCost = 50m, mrp = 12m, salesPrice = 12m,
-            taxRatePercent = 0m, taxIncluded = false, purchaseTaxIncluded = false,
+            itemName = "Stock after newer entitlement",
+            barcode = Guid.NewGuid().ToString("N"),
+            uom = "pcs",
+            batchNumber = "entitlement-delivery",
+            quantity = 5m,
+            totalPurchaseCost = 50m,
+            mrp = 12m,
+            salesPrice = 12m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
+            purchaseTaxIncluded = false,
         });
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
         Assert.Equal("Licence.TradingRestricted", await CatalogueAdminFixture.CodeAsync(refused));

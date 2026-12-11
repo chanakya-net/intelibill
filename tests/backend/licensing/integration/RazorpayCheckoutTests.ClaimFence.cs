@@ -80,7 +80,9 @@ public sealed partial class RazorpayCheckoutTestsRecovery
                 CREATE TRIGGER razorpay_checkout_claim_gate AFTER INSERT ON public.payment_events
                     FOR EACH ROW EXECUTE FUNCTION public.razorpay_checkout_claim_gate();
                 """);
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var holder = new NpgsqlConnection(owner.ConnectionString);
+#pragma warning restore CA2000
             await holder.OpenAsync();
             await using var command = new NpgsqlCommand($"SELECT pg_advisory_lock({ClaimGateKey})", holder);
             await command.ExecuteNonQueryAsync();
@@ -98,10 +100,15 @@ public sealed partial class RazorpayCheckoutTestsRecovery
                         AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
                     """))!;
                 if (waiting >= count)
+                {
                     return;
+                }
+
                 await Task.Delay(20);
             }
+#pragma warning disable xUnit2025 // Keep the original assertion and its failure diagnostics.
             Assert.True(done?.IsCompleted == true, $"Fewer than {count} sessions reached an advisory lock.");
+#pragma warning restore xUnit2025
         }
 
         internal async Task OpenAsync()

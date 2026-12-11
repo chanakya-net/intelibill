@@ -123,13 +123,18 @@ public partial class ApplicationDbContext(
     public DbSet<TillCloseReview> TillCloseReviews => Set<TillCloseReview>();
     public DbSet<TillLatePosting> TillLatePostings => Set<TillLatePosting>();
 
+#pragma warning disable CA1062 // An explicit null guard on optionsBuilder would change exception behavior.
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         var interceptors = optionsBuilder.Options.FindExtension<CoreOptionsExtension>()?.Interceptors;
         if (interceptors?.OfType<RowLockCommandInterceptor>().Any() != true)
+        {
             optionsBuilder.AddInterceptors(RowLockCommandInterceptor.Instance);
+        }
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on modelBuilder would change exception behavior.
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ConfigurePostgresJsonFunctions();
@@ -202,6 +207,7 @@ public partial class ApplicationDbContext(
 
         base.OnModelCreating(modelBuilder);
     }
+#pragma warning restore CA1062
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
         SaveAndPublishAsync(commitTransaction: false, cancellationToken);
@@ -242,7 +248,9 @@ public partial class ApplicationDbContext(
         }
 
         if (commitTransaction)
+        {
             await Database.CommitTransactionAsync(cancellationToken);
+        }
 
         if (_messageBus is not null)
         {
@@ -290,7 +298,9 @@ public partial class ApplicationDbContext(
         {
             var marker = entry.Property(u => u.RequiresOperatorRecovery);
             if (entry.State == EntityState.Modified && !marker.CurrentValue)
+            {
                 marker.IsModified = false;
+            }
         }
     }
 

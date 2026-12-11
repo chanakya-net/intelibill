@@ -13,6 +13,7 @@ public sealed class PaymentReceiptDtoBuilder(
     ISupplierRepository supplierRepository,
     IUserRepository userRepository)
 {
+#pragma warning disable CA1062 // An explicit null guard on receipt would change exception behavior.
     public async Task<PaymentReceiptDto> BuildAsync(PaymentReceipt receipt, CancellationToken cancellationToken)
     {
         var ids = new[] { receipt.Id };
@@ -22,7 +23,9 @@ public sealed class PaymentReceiptDtoBuilder(
         var labels = await TargetLabelsAsync(receipt, allocations, cancellationToken);
         var partyName = receipt.PartyType == PaymentPartyType.Customer
             ? (await customerRepository.GetByShopAndIdAsync(receipt.ShopId, receipt.PartyId, cancellationToken))?.Name
-            : (await supplierRepository.GetByIdAsync(receipt.PartyId, cancellationToken)) is { } supplier && supplier.ShopId == receipt.ShopId
+            : (await supplierRepository.GetByIdAsync(
+                receipt.PartyId,
+                cancellationToken)) is { } supplier && supplier.ShopId == receipt.ShopId
                 ? supplier.Name
                 : null;
 
@@ -67,6 +70,7 @@ public sealed class PaymentReceiptDtoBuilder(
                     await UserNameAsync(reversal.ReversedBy, cancellationToken),
                     reversal.LedgerEntryId, reversal.SettlementEvidence));
     }
+#pragma warning restore CA1062
 
     private async Task<Dictionary<(PaymentAllocationTargetType, Guid), string>> TargetLabelsAsync(
         PaymentReceipt receipt,
@@ -90,7 +94,9 @@ public sealed class PaymentReceiptDtoBuilder(
                 _ => [],
             };
             foreach (var doc in docs)
+            {
                 labels[(group.Key, doc.Id)] = doc.Label;
+            }
         }
 
         return labels;

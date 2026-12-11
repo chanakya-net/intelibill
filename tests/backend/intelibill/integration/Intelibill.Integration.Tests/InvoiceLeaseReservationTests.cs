@@ -34,7 +34,16 @@ public sealed class InvoiceLeaseReservationTests(PostgreSqlTestFixture fixture) 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var shop = Shop.Create("Lease Shop", "42 MG Road", "Bengaluru", "Karnataka", "560001", null, null, gstin);
-        Assert.False(shop.DeclareTaxProfile(null, "29", TaxRegime.Regular, gstin, null, EInvoiceStatus.BelowThreshold, Guid.NewGuid(), DateTimeOffset.UtcNow).IsError);
+        Assert.False(
+            shop.DeclareTaxProfile(
+                null,
+                "29",
+                TaxRegime.Regular,
+                gstin,
+                null,
+                EInvoiceStatus.BelowThreshold,
+                Guid.NewGuid(),
+                DateTimeOffset.UtcNow).IsError);
         db.Shops.Add(shop);
         await db.SaveChangesAsync();
         return shop;
@@ -96,7 +105,9 @@ public sealed class InvoiceLeaseReservationTests(PostgreSqlTestFixture fixture) 
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await using var transaction = await db.Database.BeginTransactionAsync();
-            var abandoned = await scope.ServiceProvider.GetRequiredService<IInvoiceNumberAllocator>().AllocateAsync(series, CancellationToken.None);
+            var abandoned = await scope.ServiceProvider.GetRequiredService<IInvoiceNumberAllocator>().AllocateAsync(
+                series,
+                CancellationToken.None);
             await db.SaveChangesAsync();
             Assert.Equal("A/2627/000001", abandoned.Value);
             await transaction.RollbackAsync();

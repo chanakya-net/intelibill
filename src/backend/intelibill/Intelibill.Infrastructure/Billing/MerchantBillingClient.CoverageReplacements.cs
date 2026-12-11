@@ -24,15 +24,28 @@ internal sealed partial class MerchantBillingClient : IMerchantCoverageReplaceme
             HttpMethod.Get, $"{CoverageReplacementsV1.Path(account, term)}/operations/{key:D}", account, []),
             row => row.AccountId == account && row.TermId == term, ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<ReplacementOwnerV1>> ReplacementConsentAsync(MerchantBillingCaller caller, Guid account, Guid shop,
         Guid replacement, ShopAffiliationConsentAction action, Guid key, CancellationToken ct)
+#pragma warning restore IB1004
     {
-        if (action != ShopAffiliationConsentAction.Read && key == Guid.Empty) return MerchantBillingErrors.OperationKeyInvalid;
+        if (action != ShopAffiliationConsentAction.Read && key == Guid.Empty)
+        {
+            return MerchantBillingErrors.OperationKeyInvalid;
+        }
+
         try
         {
-            if (!await consents.IsOwnerAsync(caller, shop, ct)) return ShopAffiliationConsentErrors.OwnerRequired;
+            if (!await consents.IsOwnerAsync(caller, shop, ct))
+            {
+                return ShopAffiliationConsentErrors.OwnerRequired;
+            }
+
             var detail = await ReadAffiliationAsync<CoverageReplacementV1>(caller, new(CoverageReplacementsV1.OwnerRead, HttpMethod.Get,
-                CoverageReplacementsV1.OwnerPath(account, shop, replacement), null, []), r => r.AccountId == account && r.IncomingShopId == shop &&
+                CoverageReplacementsV1.OwnerPath(
+                    account,
+                    shop,
+                    replacement), null, []), r => r.AccountId == account && r.IncomingShopId == shop &&
                     r.ReplacementId == replacement, ct);
             return detail.IsError ? detail.Errors : await replacementConsents.RunAsync(caller, detail.Value, action, key, ct);
         }

@@ -36,13 +36,18 @@ internal sealed partial class CoverageTransferStore : ICoverageTransferApprovalS
         var now = EntitlementSnapshotsV1.Instant(clock);
         if (await ProposalAsync(transfer, now, ct) is not { } p
                 || p.SourceAccountId != source)
+        {
             return Errors.Coverage.TransferNotFound;
+        }
+
         var rows = await ConsentsAsync(transfer, ct);
         var consents = Purposes
             .Select(purpose => Status(purpose, rows)).ToArray();
         var live = await terms.SourceAsync(source, p.SourceTermId, now, ct);
         var cutover = p.CutoverAt ?? p.SourcePaidThroughAt;
-        var blocker = p.Blocker ?? (live is not { Basis: "Paid", Suspended: false, Closed: false, Superseded: false } ? "SourceChanged" : p.ObservedPermitDeadline > cutover ? "OutstandingPermit" : consents.FirstOrDefault(c => c.Status != CoverageTransfersV1.Accepted)?.Status);
+        var blocker = p.Blocker ?? (live is not { Basis: "Paid", Suspended: false, Closed: false, Superseded: false } ? "SourceChanged" : p
+            .ObservedPermitDeadline > cutover ? "OutstandingPermit" : consents.FirstOrDefault(
+            c => c.Status != CoverageTransfersV1.Accepted)?.Status);
         var sourceTerms = await SchedulesAsync(source, transfer, ct);
         await SetAccountAsync(p.DestinationAccountId, ct);
         var destinationTerms = await SchedulesAsync(p.DestinationAccountId, transfer, ct);

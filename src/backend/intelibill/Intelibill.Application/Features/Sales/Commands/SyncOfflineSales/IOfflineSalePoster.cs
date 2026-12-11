@@ -19,7 +19,8 @@ public interface IOfflineSalePoster
     /// issuer and invoice-number checks are the caller's. A rejected or held outcome adds nothing.
     /// The caller must have a transaction open: the licence fence precedes the posting period and expiry fences.
     /// Their locks hold until the transaction ends, including while acquiring till and party locks.
-    /// Trusted historical expiry failures hold an ExpiryReview without staging a posting; infrastructure remains retryable. A closed month is held as
+    /// Trusted historical expiry failures hold an ExpiryReview without staging a posting; infrastructure remains retryable.
+    /// A closed month is held as
     /// <see cref="ReconciliationIssueType.ClosedPeriodReview"/>; a busy one is rejected (retryable).
     /// </summary>
     Task<OfflineSalePostingOutcome> StageAsync(OfflineSalePostingRequest request, CancellationToken cancellationToken);

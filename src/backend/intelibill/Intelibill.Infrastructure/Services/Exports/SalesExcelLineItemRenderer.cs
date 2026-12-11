@@ -221,7 +221,7 @@ internal sealed class LineItemColumnPlan
 {
     public LineItemColumnPlan()
     {
-        TotalFormulaColumns = new List<int>();
+        TotalFormulaColumns = [];
     }
 
     public int StatusColumn { get; set; }

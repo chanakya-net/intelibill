@@ -43,6 +43,7 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
 {
     private const int BatchUnitSize = 20;
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<BulkGstApplyResultDto>> HandleAsync(
         ExecuteBulkGstApplyCommand command,
@@ -50,9 +51,14 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
     {
         var operationKey = command.Request.OperationKey?.Trim();
         if (string.IsNullOrWhiteSpace(operationKey))
+        {
             return Errors.GstCataloguePreparation.OperationKeyRequired;
+        }
+
         if (command.Request.Rows is null || command.Request.Rows.Count == 0)
+        {
             return Errors.GstCataloguePreparation.SelectionEmpty;
+        }
 
         var deduplicatedRows = command.Request.Rows
             .GroupBy(r => r.RowId)
@@ -67,9 +73,14 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
 
         var init = await InitializeOrReplayBulkApplyAsync(command, operationKey, requestHash, deduplicatedRows.Count, ct);
         if (init.IsError)
+        {
             return init.Errors;
+        }
+
         if (init.Value.AlreadyFinished is { } finished)
+        {
             return finished;
+        }
 
         var bulkApplyId = init.Value.BulkApplyId;
         var outcomes = init.Value.ExistingOutcomes;
@@ -83,7 +94,10 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
             {
                 var outcome = await ApplySingleRowAsync(command, rowRef, now, ct);
                 if (outcome.IsError)
+                {
                     return outcome.Errors;
+                }
+
                 outcomes.Add(outcome.Value);
             }
 
@@ -91,16 +105,21 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
             {
                 var progress = await SaveBulkProgressAsync(command, bulkApplyId, outcomes, isFinal: false, now, ct);
                 if (progress.IsError)
+                {
                     return progress.Errors;
+                }
             }
         }
 
         var completed = await SaveBulkProgressAsync(command, bulkApplyId, outcomes, isFinal: true, now, ct);
         if (!completed.IsError)
+        {
             await updates.NotifyShopUpdateAsync("ShopTaxProfileChanged", command.ShopId, [], now, CancellationToken.None);
+        }
 
         return completed;
     }
+#pragma warning restore CA1062
 
     private Task<ErrorOr<(Guid BulkApplyId, List<BulkApplyRowOutcomeDto> ExistingOutcomes, BulkGstApplyResultDto? AlreadyFinished)>>
         InitializeOrReplayBulkApplyAsync(
@@ -118,38 +137,48 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
             async (shop, lease, token) =>
             {
                 if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denied)
+                {
                     return denied;
+                }
 
                 var existing = await repository.FindBulkApplyByOperationKeyAsync(shop.Id, operationKey, token);
                 if (existing is not null)
                 {
                     if (!string.Equals(existing.RequestHash, requestHash, StringComparison.Ordinal))
+                    {
                         return Errors.GstCataloguePreparation.BulkApplyOperationConflict;
+                    }
 
                     var existingOutcomes = DeserializeOutcomes(existing.ResultsJson);
                     if (existing.Status != GstCatalogueBulkApplyStatus.Running)
+                    {
                         return (existing.Id, existingOutcomes, (BulkGstApplyResultDto?)ToResultDto(existing, existingOutcomes));
+                    }
 
                     // Prevent concurrent double-execution while another request is actively applying the same key.
                     var lastTouch = existing.UpdatedAt ?? existing.CreatedAt;
                     if (clock.GetUtcNow() - lastTouch < TimeSpan.FromSeconds(60))
+                    {
                         return Errors.GstCataloguePreparation.BulkApplyOperationConflict;
+                    }
 
                     return (existing.Id, existingOutcomes, (BulkGstApplyResultDto?)null);
                 }
 
                 var scan = await repository.GetScanByIdAsync(shop.Id, command.ScanId, token);
                 if (scan is null)
+                {
                     return Errors.GstCataloguePreparation.ScanNotFound;
+                }
 
                 if (PreviewBulkGstApplyQueryHandler.ValidateProfileForApply(shop, scan, command.Request.ActivationRevision) is { } guard)
+                {
                     return guard;
+                }
 
                 var created = GstCatalogueBulkApply.Create(
-                    shop.Id,
-                    scan.Id,
-                    operationKey,
-                    requestHash,
+                    (shop.Id, scan.Id),
+                    (operationKey, requestHash),
                     command.Request.ActivationRevision,
                     command.Request.PricePolicy,
                     command.UserId,
@@ -171,47 +200,115 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
             command.UserId,
             command.ShopId,
             LicenceAction.BasicShopSetup,
-            async (shop, lease, token) =>
-            {
-                if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denied)
-                    return denied;
-
-                var rows = await repository.GetRowsByIdsAsync(shop.Id, command.ScanId, [rowRef.RowId], token);
-                var row = rows.Count > 0 ? rows[0] : null;
-                if (row is null)
-                    return StaleOutcome(rowRef.RowId, GstCatalogueSellableKind.Item, Guid.Empty, string.Empty, "RowNotFound");
-
-                if (shop.TaxProfileRevision != command.Request.ActivationRevision)
-                    return StaleOutcome(row.Id, row.SellableKind, row.SellableId, row.DisplayName, Errors.GstApproval.ActivationRevisionMismatch.Code);
-
-                if (row.RowVersion != rowRef.ExpectedRowVersion)
-                    return StaleOutcome(row.Id, row.SellableKind, row.SellableId, row.DisplayName, Errors.GstCataloguePreparation.SelectionVersionConflict.Code);
-
-                if (row.Status == GstCatalogueScanRowStatus.Applied)
-                    return new BulkApplyRowOutcomeDto(row.Id, row.SellableKind, row.SellableId, row.DisplayName, "Applied", null, shop.GstConversionRevision ?? shop.TaxProfileRevision);
-
-                var staged = await StageRowApprovalAsync(shop, command, row, rowRef, now, token);
-                if (staged.IsError)
-                {
-                    var isStale = staged.FirstError.Code == Errors.GstApproval.SellableVersionConflict.Code
-                        || staged.FirstError.Code == Errors.GstApproval.ActivationRevisionMismatch.Code;
-                    return new BulkApplyRowOutcomeDto(row.Id, row.SellableKind, row.SellableId, row.DisplayName, isStale ? "Stale" : "Failed", staged.FirstError.Code, null);
-                }
-
-                row.MarkApplied(now);
-                try
-                {
-                    await unitOfWork.SaveChangesAsync(token);
-                }
-                catch (Exception ex) when (unitOfWork.IsConcurrencyConflict(ex))
-                {
-                    return StaleOutcome(row.Id, row.SellableKind, row.SellableId, row.DisplayName, Errors.GstApproval.SellableVersionConflict.Code);
-                }
-
-                var dto = staged.Value.ToDto();
-                return new BulkApplyRowOutcomeDto(row.Id, row.SellableKind, row.SellableId, row.DisplayName, "Applied", null, dto.ApprovedRevision);
-            },
+            (shop, lease, token) => ApproveCurrentRowAsync(command, rowRef, now, shop, lease, token),
             ct);
+    }
+
+    private async Task<ErrorOr<BulkApplyRowOutcomeDto>> ApproveCurrentRowAsync(
+        ExecuteBulkGstApplyCommand command,
+        BulkSelectionRowRef rowRef,
+        DateTimeOffset now,
+        Shop shop,
+        ShopLicenceLease lease,
+        CancellationToken token)
+    {
+        if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denied)
+        {
+            return denied;
+        }
+
+        var rows = await repository.GetRowsByIdsAsync(shop.Id, command.ScanId, [rowRef.RowId], token);
+        var row = rows.Count > 0 ? rows[0] : null;
+        if (row is null)
+        {
+            return StaleOutcome(rowRef.RowId, GstCatalogueSellableKind.Item, Guid.Empty, string.Empty, "RowNotFound");
+        }
+
+        if (CheckCurrentRow(shop, command, row, rowRef) is { } outcome)
+        {
+            return outcome;
+        }
+
+        var staged = await StageRowApprovalAsync(shop, command, row, rowRef, now, token);
+        if (staged.IsError)
+        {
+            var isStale = staged.FirstError.Code == Errors.GstApproval.SellableVersionConflict.Code
+                || staged.FirstError.Code == Errors.GstApproval.ActivationRevisionMismatch.Code;
+            return new BulkApplyRowOutcomeDto(
+                row.Id,
+                row.SellableKind,
+                row.SellableId,
+                row.DisplayName,
+                isStale ? "Stale" : "Failed",
+                staged.FirstError.Code,
+                null);
+        }
+
+        row.MarkApplied(now);
+        try
+        {
+            await unitOfWork.SaveChangesAsync(token);
+        }
+        catch (Exception ex) when (unitOfWork.IsConcurrencyConflict(ex))
+        {
+            return StaleOutcome(
+                row.Id,
+                row.SellableKind,
+                row.SellableId,
+                row.DisplayName,
+                Errors.GstApproval.SellableVersionConflict.Code);
+        }
+
+        var dto = staged.Value.ToDto();
+        return new BulkApplyRowOutcomeDto(
+            row.Id,
+            row.SellableKind,
+            row.SellableId,
+            row.DisplayName,
+            "Applied",
+            null,
+            dto.ApprovedRevision);
+    }
+
+    private static BulkApplyRowOutcomeDto? CheckCurrentRow(
+        Shop shop,
+        ExecuteBulkGstApplyCommand command,
+        GstCatalogueScanRow row,
+        BulkSelectionRowRef rowRef)
+    {
+        if (shop.TaxProfileRevision != command.Request.ActivationRevision)
+        {
+            return StaleOutcome(
+                row.Id,
+                row.SellableKind,
+                row.SellableId,
+                row.DisplayName,
+                Errors.GstApproval.ActivationRevisionMismatch.Code);
+        }
+
+        if (row.RowVersion != rowRef.ExpectedRowVersion)
+        {
+            return StaleOutcome(
+                row.Id,
+                row.SellableKind,
+                row.SellableId,
+                row.DisplayName,
+                Errors.GstCataloguePreparation.SelectionVersionConflict.Code);
+        }
+
+        if (row.Status == GstCatalogueScanRowStatus.Applied)
+        {
+            return new BulkApplyRowOutcomeDto(
+                row.Id,
+                row.SellableKind,
+                row.SellableId,
+                row.DisplayName,
+                "Applied",
+                null,
+                shop.GstConversionRevision ?? shop.TaxProfileRevision);
+        }
+
+        return null;
     }
 
     private async Task<ErrorOr<StagedSellableApproval>> StageRowApprovalAsync(
@@ -230,31 +327,52 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
         {
             var item = await itemRepository.GetByIdAsync(row.SellableId, ct);
             if (item is null || item.ShopId != shop.Id || item.Version != row.InputVersion)
+            {
                 return Errors.GstApproval.SellableVersionConflict;
+            }
 
             var lots = (await batchRepository.GetByItemAsync(shop.Id, item.Id, ct))
                 .Where(b => !b.IsVoided)
                 .ToList();
             if (!string.Equals(GstCatalogueEvidenceEvaluator.ComputeLotsVersionHash(lots), row.LotsVersionHash, StringComparison.Ordinal))
+            {
                 return Errors.GstApproval.SellableVersionConflict;
+            }
 
             var lotOverrides = lots.Select(l => new ApproveLotGstOverride(l.Id, l.Version)).ToList();
             return await approvalService.StageItemApprovalAsync(
                 shop,
                 command.UserId,
-                new ApproveItemGstRequest(item.Id, item.Version, command.Request.ActivationRevision, hsn, supplyClass, rate, command.Request.PricePolicy, lotOverrides),
+                new ApproveItemGstRequest(
+                    item.Id,
+                    item.Version,
+                    command.Request.ActivationRevision,
+                    hsn,
+                    supplyClass,
+                    rate,
+                    command.Request.PricePolicy,
+                    lotOverrides),
                 now,
                 ct);
         }
 
         var service = await serviceRepository.GetByIdAsync(row.SellableId, ct);
         if (service is null || service.ShopId != shop.Id || service.Version != row.InputVersion)
+        {
             return Errors.GstApproval.SellableVersionConflict;
+        }
 
         return await approvalService.StageServiceApprovalAsync(
             shop,
             command.UserId,
-            new ApproveServiceGstRequest(service.Id, service.Version, command.Request.ActivationRevision, hsn, supplyClass, rate, command.Request.PricePolicy),
+            new ApproveServiceGstRequest(
+                service.Id,
+                service.Version,
+                command.Request.ActivationRevision,
+                hsn,
+                supplyClass,
+                rate,
+                command.Request.PricePolicy),
             now,
             ct);
     }
@@ -275,20 +393,28 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
             async (shop, lease, token) =>
             {
                 if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denied)
+                {
                     return denied;
+                }
 
                 var apply = await repository.GetBulkApplyByIdAsync(shop.Id, bulkApplyId, token);
                 if (apply is null)
+                {
                     return Errors.GstCataloguePreparation.BulkApplyNotFound;
+                }
 
                 var applied = outcomes.Count(o => o.Outcome == "Applied");
                 var stale = outcomes.Count(o => o.Outcome == "Stale");
                 var failed = outcomes.Count(o => o.Outcome == "Failed");
                 var json = JsonSerializer.Serialize(outcomes);
                 if (isFinal)
+                {
                     apply.Complete(applied, stale, failed, json, now);
+                }
                 else
+                {
                     apply.UpdateProgress(applied, stale, failed, json);
+                }
 
                 var scan = await repository.GetScanByIdAsync(shop.Id, command.ScanId, token);
                 if (scan is not null)
@@ -334,6 +460,7 @@ public sealed class GetBulkGstApplyQueryHandler(
     ShopSetupAccess access,
     IGstCataloguePreparationRepository repository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public Task<ErrorOr<BulkGstApplyResultDto>> HandleAsync(GetBulkGstApplyQuery query, CancellationToken ct) =>
         access.ReadAsync<BulkGstApplyResultDto, BulkGstApplyResultDto>(
@@ -343,15 +470,20 @@ public sealed class GetBulkGstApplyQueryHandler(
             async (role, token) =>
             {
                 if (role != ShopRole.Owner)
+                {
                     return (ErrorOr<BulkGstApplyResultDto>)Errors.Shop.UserIsNotOwner;
+                }
 
                 var apply = await repository.GetBulkApplyByIdAsync(query.ShopId, query.BulkApplyId, token);
                 if (apply is null)
+                {
                     return Errors.GstCataloguePreparation.BulkApplyNotFound;
+                }
 
                 var outcomes = ExecuteBulkGstApplyCommandHandler.DeserializeOutcomes(apply.ResultsJson);
                 return ExecuteBulkGstApplyCommandHandler.ToResultDto(apply, outcomes);
             },
             (result, _) => result,
             ct);
+#pragma warning restore CA1062
 }

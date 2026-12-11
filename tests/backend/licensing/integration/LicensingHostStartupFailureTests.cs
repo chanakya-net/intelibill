@@ -37,10 +37,12 @@ public sealed partial class LicensingHostStartupFailureTests(LicensingHostStartu
         },
     };
 
+#pragma warning disable xUnit1045 // Preserve data provider shape and test discovery.
     [Theory]
     [MemberData(nameof(Failures))]
     public async Task A_host_that_cannot_start_exits_one_with_only_the_safe_line(string caseName,
         Dictionary<string, string> settings)
+#pragma warning restore xUnit1045
     {
         var environment = new Dictionary<string, string>(settings)
         {
@@ -71,7 +73,10 @@ public sealed partial class LicensingHostStartupFailureTests(LicensingHostStartu
             var parsed = JsonNode.Parse(line)!.AsObject();
             var kept = new JsonObject();
             foreach (var name in new[] { "@mt", "@l", "EventId", "SourceContext", "ExceptionTypes" })
+            {
                 kept[name] = parsed[name]?.DeepClone();
+            }
+
             events.Add(kept);
         }
 

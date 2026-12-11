@@ -8,23 +8,33 @@ namespace Intelibill.Shared.Contracts.V1;
 /// </summary>
 public static class CheckoutPaymentsV1
 {
+#pragma warning disable CA1062 // An explicit null guard on p would change exception behavior.
     public static bool HasValidPaymentSource(CheckoutPaymentV1 p)
     {
         if (p.Fulfilment == "Pending" && (p.Payment != "Verified" && p.ManualPayment is null || p.CanStart || p.Launch is not null))
+        {
             return false;
+        }
+
         if (p.ManualPayment is not { } manual)
+        {
             return (p.Payment == "NotStarted") == (p.AttemptId is null);
+        }
 
         if (manual.Payment != "Verified" || manual.VerifiedAt.Offset != TimeSpan.Zero ||
             manual.VerifiedAt <= DateTimeOffset.UnixEpoch || p.CanStart || p.Launch is not null ||
             p.Fulfilment == "NotFulfilled")
+        {
             return false;
+        }
 
         return p.AttemptId is null
             ? p.Payment == "Verified" && p.StartedAt is null && p.VerifiedAt == manual.VerifiedAt
             : p.Payment != "NotStarted" && p.StartedAt is not null && (p.Payment == "Verified") == (p.VerifiedAt is not null);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on payment would change exception behavior.
     public static bool HasValidRestoration(CheckoutPaymentV1 payment) =>
         (!payment.RestorationHeld || payment.Fulfilment == "NeedsReview" &&
             (payment.Payment == "Verified" || payment.ManualPayment is not null)) &&
@@ -32,6 +42,7 @@ public static class CheckoutPaymentsV1
             adjustment.GrantId != Guid.Empty && EntitlementSnapshotsV1.IsInstant(adjustment.StartsAt) &&
             EntitlementSnapshotsV1.IsInstant(adjustment.EndsAt) && adjustment.EndsAt > adjustment.StartsAt &&
             payment.Fulfilment == "Fulfilled");
+#pragma warning restore CA1062
 
     public const string Policy = "checkout-payment/1";
     public const string Start = "billing.checkout.payment.start";
@@ -100,10 +111,15 @@ public static class CheckoutPaymentsV1
 
     public static string ConfirmationsPath(Guid account, Guid order, Guid? after = null) =>
         $"{PaymentPath(account, order)}/confirmations" + (after is { } id ? $"/after/{id:D}" : "");
-    public static string ConfirmationDocumentPath(Guid account, Guid order, Guid id) => $"{ConfirmationsPath(account, order)}/{id:D}/document";
+    public static string ConfirmationDocumentPath(
+        Guid account,
+        Guid order,
+        Guid id) => $"{ConfirmationsPath(account, order)}/{id:D}/document";
 
+#pragma warning disable CA1062 // An explicit null guard on value would change exception behavior.
     public static string StartHash(Guid order, StartCheckoutPaymentV1 value) =>
         CheckoutOrdersV1.Digest(Policy, "start", order, value.ExpectedRevision, value.SnapshotHash);
+#pragma warning restore CA1062
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

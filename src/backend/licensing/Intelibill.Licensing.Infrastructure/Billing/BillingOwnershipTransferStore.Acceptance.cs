@@ -30,16 +30,30 @@ internal sealed partial class BillingOwnershipTransferStore
                 persistedRow => new ProposalScope(persistedRow.AccountId, persistedRow.ExpiresAt, persistedRow.OwnerActorId))
             .SingleOrDefaultAsync(ct);
         if (proposal is null)
+        {
             return Errors.Billing.OwnershipTransferMissing;
+        }
+
         await scope.UseAccountAsync(proposal.AccountId, ct);
         await BillingAccountLock.TakeAsync(db, proposal.AccountId, ct);
         if (Now >= proof.ExpiresAt)
+        {
             return Errors.Billing.DelegationInvalid;
+        }
+
         var hash = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { transfer, request }));
         if (await FindReceiptAsync(request.OperationKey, ct) is { } receipt)
-            return CryptographicOperations.FixedTimeEquals(receipt.RequestHash, hash) ? receipt.ToOutcome() : Errors.Billing.OperationPayloadMismatch;
+        {
+            return CryptographicOperations.FixedTimeEquals(
+                receipt.RequestHash,
+                hash) ? receipt.ToOutcome() : Errors.Billing.OperationPayloadMismatch;
+        }
+
         if (request.ExpectedVersion != 1)
+        {
             return Errors.Billing.OwnershipTransferConflict;
+        }
+
         return await ChangeOwnerAsync(proof, proposal, transfer, request, hash, ct);
     }
 
@@ -69,10 +83,16 @@ internal sealed partial class BillingOwnershipTransferStore
             .SingleAsync(ct),
                 ct);
         if (Now >= proof.ExpiresAt)
+        {
             return Errors.Billing.DelegationInvalid;
+        }
+
         if (!committed
                 || Now >= proposal.ExpiresAt)
+        {
             return Errors.Billing.OwnershipTransferConflict;
+        }
+
         await BillingChangeVersions.AccountAsync(db, proposal.AccountId, ct);
         await BillingChangeVersions.ActorAsync(db, proposal.OwnerActorId, ct);
         await BillingChangeVersions.ActorAsync(db, proof.ActorId, ct);

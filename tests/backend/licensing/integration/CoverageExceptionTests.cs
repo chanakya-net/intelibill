@@ -79,7 +79,8 @@ public sealed partial class CoverageExceptionTests(LicensingPostgreSqlFixture da
         Assert.Equal(permit.ValidUntil, created.GetProperty("paidCutoverAt").GetDateTimeOffset());
         Assert.True(created.GetProperty("disconnectedQueuesUnknown").GetBoolean());
 
-        // Licensing Manager inspects the request and previews it: sees named shops, normal renewal, observed permit, unknown queues, and cannot approve yet.
+        // Licensing Manager inspects the request and previews it: sees named shops, normal renewal, observed permit, unknown queues,
+        // and cannot approve yet.
         var (manager, _) = await f.Checkout.Trial.Catalogue.ManagerAsync("licensing.manager@example.test");
         using var _ = manager;
         using var listResponse = await manager.SendAsync(HttpMethod.Get, AdminListPath(p.Account));
@@ -101,27 +102,29 @@ public sealed partial class CoverageExceptionTests(LicensingPostgreSqlFixture da
         Assert.Equal("Licence.PendingActivation", await FencedTradingAtAsync(f, p.Shops[3].ShopId, EarlyStart));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static object BuildRequest(Package p, Guid key, DateTimeOffset earlyStart, DateTimeOffset paidCutover,
         string disposition, DateTimeOffset? observedPermitDeadline, Guid? outgoing = null, Guid? incoming = null,
         string reason = "Branch relocating mid-term before lease handback", bool ackSelection = true,
         bool ackAllocation = true, bool ackPermits = true, bool ackUnknown = true, int memberAllowance = 5) => new
-    {
-        operationKey = key,
-        outgoingShopId = outgoing ?? p.Shops[2].ShopId,
-        incomingShopId = incoming ?? p.Shops[3].ShopId,
-        requestedEarlyStartAt = earlyStart,
-        proposedPaidCutoverAt = paidCutover,
-        overlapDisposition = disposition,
-        reason,
-        observedCapacity = 3,
-        observedMemberAllowance = memberAllowance,
-        observedNormalRenewalAt = February29,
-        observedPermitDeadline,
-        acknowledgedShopSelection = ackSelection,
-        acknowledgedRemainingAccessAllocation = ackAllocation,
-        acknowledgedExistingPermits = ackPermits,
-        acknowledgedUnknownDisconnectedQueues = ackUnknown,
-    };
+#pragma warning restore IB1004
+        {
+            operationKey = key,
+            outgoingShopId = outgoing ?? p.Shops[2].ShopId,
+            incomingShopId = incoming ?? p.Shops[3].ShopId,
+            requestedEarlyStartAt = earlyStart,
+            proposedPaidCutoverAt = paidCutover,
+            overlapDisposition = disposition,
+            reason,
+            observedCapacity = 3,
+            observedMemberAllowance = memberAllowance,
+            observedNormalRenewalAt = February29,
+            observedPermitDeadline,
+            acknowledgedShopSelection = ackSelection,
+            acknowledgedRemainingAccessAllocation = ackAllocation,
+            acknowledgedExistingPermits = ackPermits,
+            acknowledgedUnknownDisconnectedQueues = ackUnknown,
+        };
 
     internal static async Task<SubscriptionRenewalFixture> StartPermitFixtureAsync(
         LicensingPostgreSqlFixture db,
@@ -132,16 +135,18 @@ public sealed partial class CoverageExceptionTests(LicensingPostgreSqlFixture da
         bool observeDelegation = false)
     {
         var business = new BillingDelegationClock { Now = at };
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var checkout = await SimulatorPurchaseFixture.StartAsync(db, business, licensingSettings, browser: browser,
             observeDelegation: observeDelegation,
             merchantExtras: new Dictionary<string, string?>
-        {
-            ["Jwt:AccessTokenExpiryMinutes"] = "360",
-            ["OfflineLicensePermit:LocalKeyId"] = "coverage-exception-test",
-            ["OfflineLicensePermit:LocalPrivateKeyPem"] = key.ExportPkcs8PrivateKeyPem(),
-        }, merchantServices: services => services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-            .PostConfigure<TimeProvider>((options, clock) => options.TokenValidationParameters.LifetimeValidator =
-                (nbf, exp, _, _) => nbf <= clock.GetUtcNow().UtcDateTime && exp > clock.GetUtcNow().UtcDateTime));
+            {
+                ["Jwt:AccessTokenExpiryMinutes"] = "360",
+                ["OfflineLicensePermit:LocalKeyId"] = "coverage-exception-test",
+                ["OfflineLicensePermit:LocalPrivateKeyPem"] = key.ExportPkcs8PrivateKeyPem(),
+            }, merchantServices: services => services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+                .PostConfigure<TimeProvider>((options, clock) => options.TokenValidationParameters.LifetimeValidator =
+                    (nbf, exp, _, _) => nbf <= clock.GetUtcNow().UtcDateTime && exp > clock.GetUtcNow().UtcDateTime));
+#pragma warning restore CA2000
         var f = new SubscriptionRenewalFixture(checkout);
         f.At(at);
         return f;
@@ -157,7 +162,9 @@ public sealed partial class CoverageExceptionTests(LicensingPostgreSqlFixture da
         return (p, term);
     }
 
-    internal static async Task<DevicePermitObservationTests.Permit> IssueRealPermitAsync(SubscriptionRenewalFixture f, AccessStatusFixture.Merchant shop,
+    internal static async Task<DevicePermitObservationTests.Permit> IssueRealPermitAsync(
+        SubscriptionRenewalFixture f,
+        AccessStatusFixture.Merchant shop,
         DateTimeOffset at, bool deliverObservation, string device = "North disconnected till")
     {
         var auth = f.Hosts.Fixture.Clock;
@@ -177,7 +184,10 @@ public sealed partial class CoverageExceptionTests(LicensingPostgreSqlFixture da
             var permit = await DevicePermitObservationTests.Run.IssuePermitAsync(shop, device);
             f.Checkout.Delivery.Transport.LeaseClock.Now = at.AddSeconds(1);
             if (deliverObservation)
+            {
                 await f.Checkout.Delivery.DrainAsync(false);
+            }
+
             return permit;
         }
         finally

@@ -12,8 +12,10 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed partial class QuarantineDispositionLicensingTests : ExpiryDispositionFixture
+#pragma warning restore CA1506
 {
     private readonly TestClock _clock = new(EntitlementSnapshotsV1.Instant(TimeProvider.System));
     protected override ApiWebApplicationFactory Factory { get; }
@@ -33,19 +35,25 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
 
         _clock.Now = end.AddSeconds(-1);
         using (var prior = await DisposeAsync(shop, sale.BatchId, root, version, 1m, action: "Release"))
+        {
             Assert.True(prior.IsSuccessStatusCode, await prior.Content.ReadAsStringAsync());
+        }
+
         var batch = await BatchAsync(sale);
         Assert.Equal((7m, 1m), (batch.Quantity, batch.QuarantinedQuantity));
 
         _clock.Now = end;
         using (var denied = await DisposeAsync(shop, sale.BatchId, root, batch.Version, 1m, action: "Release"))
+        {
             await AssertProblemAsync(denied, HttpStatusCode.Forbidden, "Licence.Expired");
+        }
 
         using var disposed = await DisposeAsync(shop, sale.BatchId, root, batch.Version, 1m);
         Assert.True(disposed.IsSuccessStatusCode, await disposed.Content.ReadAsStringAsync());
         batch = await BatchAsync(sale);
         Assert.Equal((6m, 0m, 6m), (batch.Quantity, batch.QuarantinedQuantity, batch.UnquarantinedQuantity));
-        var loss = Assert.Single(await QueryAsync(db => db.InventoryAdjustments.Where(x => x.InventoryBatchId == sale.BatchId).ToListAsync()));
+        var loss = Assert.Single(
+            await QueryAsync(db => db.InventoryAdjustments.Where(x => x.InventoryBatchId == sale.BatchId).ToListAsync()));
         Assert.Equal((1m, 80m), (loss.Quantity, loss.CostImpact));
         var change = await QueryAsync(db => db.BatchDispositionChanges.SingleAsync(x => x.Id == loss.DispositionChangeId));
         Assert.Equal(root, change.RootChangeId);
@@ -102,9 +110,13 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
         await GrantAsync(shop, _clock.Now.AddMinutes(2), state: state, enforced: enforced);
         using var release = await DisposeAsync(shop, sale.BatchId, root, version, 1m, action: "Release");
         if (refusal is not null)
+        {
             await AssertProblemAsync(release, HttpStatusCode.Forbidden, refusal);
+        }
         else
+        {
             Assert.True(release.IsSuccessStatusCode, await release.Content.ReadAsStringAsync());
+        }
 
         var batch = await BatchAsync(sale);
         using var disposal = await DisposeAsync(shop, sale.BatchId, root, batch.Version, 1m);
@@ -141,8 +153,11 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
         var before = await FactsAsync(shop, batch.ItemId);
         var release = await PostAcrossStockWaitAsync(shop, sale, root, version, cutoff, "Release");
         using (release)
+        {
             await AssertProblemAsync(release, outage ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.Forbidden,
                 outage ? "Licence.VerificationUnavailable" : "Licence.Expired");
+        }
+
         Assert.Equal(before, await FactsAsync(shop, batch.ItemId));
 
         var competing = await Task.WhenAll(
@@ -182,7 +197,9 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
         Assert.Equal(committed, (await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("changeId").GetGuid());
         using var lookup = await LookupAsync(shop, key);
         Assert.True(lookup.IsSuccessStatusCode, await lookup.Content.ReadAsStringAsync());
-        Assert.Equal(committed, (await lookup.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("response").GetProperty("changeId").GetGuid());
+        Assert.Equal(
+            committed,
+            (await lookup.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("response").GetProperty("changeId").GetGuid());
         using var mismatch = await DisposeAsync(shop, sale.BatchId, root, version, 2m, key, "Release");
         await AssertProblemAsync(mismatch, HttpStatusCode.Conflict, "Operation.PayloadMismatch");
         using var fresh = await DisposeAsync(shop, sale.BatchId, root, batch.Version, 1m, action: "Release");
@@ -242,12 +259,18 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
         var client = Factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
         using var enrollment = await client.EnrollAsync(new { email, password = "Pass123!Aa", firstName = "Test", lastName = "Manager" });
         enrollment.EnsureSuccessStatusCode();
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         var member = new Shop(client, (await enrollment.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!);
+#pragma warning restore CA2000
         var shopId = ShopId(shop);
         using var invited = await SendAsync(shop, HttpMethod.Post, $"/api/shops/{shopId}/invitations", new { email, role = "Manager" });
         Assert.True(invited.IsSuccessStatusCode, await invited.Content.ReadAsStringAsync());
         var invitation = await IdentityTestMailbox.ReadInvitationAsync(Factory, email);
-        using var accepted = await SendAsync(member, HttpMethod.Post, $"/api/invitations/{invitation.Id}/accept", new { token = invitation.Token });
+        using var accepted = await SendAsync(
+            member,
+            HttpMethod.Post,
+            $"/api/invitations/{invitation.Id}/accept",
+            new { token = invitation.Token });
         Assert.True(accepted.IsSuccessStatusCode, await accepted.Content.ReadAsStringAsync());
         using var scoped = await SendAsync(member, HttpMethod.Post, "/api/shops/switch", new { shopId });
         Assert.True(scoped.IsSuccessStatusCode, await scoped.Content.ReadAsStringAsync());
@@ -301,7 +324,11 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
                 SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database()
                     AND wait_event_type = 'Lock' AND {pid} = ANY(pg_blocking_pids(pg_stat_activity.pid))) AS "Value"
                 """).SingleAsync(timeout.Token);
-            if (blocked) return;
+            if (blocked)
+            {
+                return;
+            }
+
             await Task.Delay(10, timeout.Token);
         }
 
@@ -320,8 +347,10 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
             await db.Inventory.Where(x => x.ShopId == shopId && x.ItemId == item).Select(x => x.Quantity).SingleAsync()));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task RefuseDispositionAsync(Shop shop, Guid batchId, Guid root, uint version, string code,
         decimal quantity = 1m, string action = "Dispose")
+#pragma warning restore IB1004
     {
         using var denied = await DisposeAsync(shop, batchId, root, version, quantity, action: action);
         await AssertCodeAsync(denied, code);

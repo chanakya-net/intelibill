@@ -51,9 +51,11 @@ public sealed class ProviderAuditEvent(
     public AuditReference? Before { get; private set; }
     public AuditReference? After { get; private set; }
 
+#pragma warning disable IB1004 // Keep constructor binding and parameter order intact.
     public ProviderAuditEvent(BootstrapAuditAction action, DateTimeOffset occurredAt, Guid correlationId,
         AuditActor actorKind, AuditReason reason, Guid? actorId = null, Guid? invitationId = null,
         AuditReference? before = null, AuditReference? after = null)
+#pragma warning restore IB1004
         : this(Guid.NewGuid(), action, occurredAt, actorId, invitationId)
     {
         ActorKind = actorKind;

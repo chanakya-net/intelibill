@@ -43,19 +43,32 @@ internal static class AccessStatusFixture
             try
             {
                 if (OnDispose is not null)
+                {
                     await OnDispose();
+                }
+
                 if (OwnsMerchant)
+                {
                     await Merchant.DisposeAsync();
+                }
+
                 if (OwnsLicensing)
+                {
                     await Licensing.DisposeAsync();
+                }
+
                 await Fixture.DisposeAsync();
                 if (OwnsSlot && Slot?.NestedMerchantDatabaseName is { } nestedMerchant)
+                {
                     await Database.DropDatabaseAsync(nestedMerchant);
+                }
             }
             finally
             {
                 if (OwnsSlot)
+                {
                     Slot?.Dispose();
+                }
             }
         }
     }
@@ -82,7 +95,9 @@ internal static class AccessStatusFixture
             await LicensingPostgreSqlFixture.ExecuteAsync(
                 database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, leasedSlot),
                 "TRUNCATE public.rate_limit_buckets");
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             fixture = await BillingDelegationFixture.CreateAsync(database, leasedSlot);
+#pragma warning restore CA2000
             fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
             var statusClock = new BillingDelegationClock { Now = evaluatedAt };
             var settings = fixture.LicensingSettings();
@@ -97,22 +112,16 @@ internal static class AccessStatusFixture
                     settings,
                     fixture.Clock,
                     statusClock,
-                    checkoutClock: null,
-                    useDelivery: false,
-                    publishEntitlements: true,
-                    transport: null,
-                    traffic: null);
+                    new LicensingHostOptions(PublishEntitlements: true));
                 var delegationHandler = transport?.Invoke(pooledLicensing.Api.Server.CreateHandler())
                     ?? pooledLicensing.Api.Server.CreateHandler();
                 var pooledMerchant = hostPool.AcquireMerchantHost(
                     fixture,
-                    new Dictionary<string, string?>(),
+                    [],
                     fixture.Clock,
                     statusClock,
                     delegationHandler,
-                    useDelivery: false,
-                    transport: null,
-                    traffic: null);
+                    new MerchantHostDelivery());
                 return new Hosts(
                     fixture,
                     pooledLicensing.Api,
@@ -130,22 +139,39 @@ internal static class AccessStatusFixture
                     });
             }
 
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var licensing = BillingAccountsFixture.LicensingApi(
                 fixture,
                 configure: services => services.AddKeyedSingleton<TimeProvider>(StatusClockKey, statusClock),
                 settings: settings);
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var merchant = fixture.MerchantApi(
                 handler: () => transport?.Invoke(licensing.Server.CreateHandler()) ?? licensing.Server.CreateHandler(),
                 configure: services => services.AddSingleton<TimeProvider>(fixture.Clock));
+#pragma warning restore CA2000
             return new Hosts(fixture, licensing, merchant, statusClock, database, Slot: leasedSlot, OwnsSlot: ownsSlot);
         }
         catch
         {
-            if (fixture is not null)
-                await fixture.DisposeAsync();
-            if (ownsSlot)
-                leasedSlot.Dispose();
+            await DisposeFailedStartupAsync(ownsSlot, leasedSlot, fixture);
             throw;
+        }
+    }
+
+    private static async Task DisposeFailedStartupAsync(
+        bool ownsSlot,
+        LicensingSlotLease leasedSlot,
+        BillingDelegationFixture? fixture)
+    {
+        if (fixture is not null)
+        {
+            await fixture.DisposeAsync();
+        }
+
+        if (ownsSlot)
+        {
+            leasedSlot.Dispose();
         }
     }
 
@@ -159,7 +185,9 @@ internal static class AccessStatusFixture
         {
             await using var db = MerchantDb(host);
             if (existingShop is { } shared)
+            {
                 shopId = shared;
+            }
             else
             {
                 var shop = Shop.Create("Status Fixture Shop", "Fixture Road", "Bengaluru", "Karnataka", "560001", null, null, null);
@@ -275,7 +303,10 @@ internal static class AccessStatusFixture
         }
 
         if (seed.Basis is not null)
+        {
             await InsertFactsAsync(connection, account, term, seed);
+        }
+
         return term;
     }
 
@@ -305,6 +336,7 @@ internal static class AccessStatusFixture
         await facts.ExecuteNonQueryAsync();
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     /// <summary>The applied affiliation the ShopAffiliation consent flow would have written, seeded at the term start.</summary>
     internal static Task AffiliateAsync(
         Hosts host,
@@ -315,8 +347,10 @@ internal static class AccessStatusFixture
         Guid? term,
         DateTimeOffset appliedAt,
         DateTimeOffset? endsAt) =>
+#pragma warning restore IB1004
         AffiliateAsync(host.LicensingOwner, account, payer, shop, owner, term, appliedAt, endsAt);
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task AffiliateAsync(
         NpgsqlConnectionStringBuilder settings,
         Guid account,
@@ -327,6 +361,7 @@ internal static class AccessStatusFixture
         DateTimeOffset appliedAt,
         DateTimeOffset? endsAt,
         string shopName = "Status Fixture Shop")
+#pragma warning restore IB1004
     {
         await using var connection = new NpgsqlConnection(settings.ConnectionString);
         await connection.OpenAsync();

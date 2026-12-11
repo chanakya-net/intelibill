@@ -81,7 +81,11 @@ public sealed partial class RefundReconciliationTests
         await using var connection = new NpgsqlConnection(runtime.ConnectionString);
         await connection.OpenAsync();
         await using var cmd = new NpgsqlCommand(sql, connection);
-        foreach (var value in values) cmd.Parameters.AddWithValue(value);
+        foreach (var value in values)
+        {
+            cmd.Parameters.AddWithValue(value);
+        }
+
         return await cmd.ExecuteScalarAsync();
     }
 }

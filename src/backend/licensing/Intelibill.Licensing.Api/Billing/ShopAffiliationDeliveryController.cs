@@ -30,7 +30,9 @@ public sealed class ShopAffiliationDeliveryController(IShopAffiliationDeliveryVe
                 ShopAffiliationDeliveryV1.MaximumBodyBytes,
                 ct) is not { } decision
             || !IsValid(decision))
+        {
             return LicensingProblems.MerchantProblem(HttpContext, StatusCodes.Status401Unauthorized, Errors.Billing.DelegationInvalid);
+        }
 
         var result = await bus.InvokeAsync<ErrorOr<ShopAffiliationAcknowledgementV1>>(
 
@@ -52,7 +54,10 @@ public sealed class ShopAffiliationDeliveryController(IShopAffiliationDeliveryVe
                 "Bearer",
                 StringComparison.OrdinalIgnoreCase)
             || credential.Parameter is not { } token)
+        {
             return null;
+        }
+
         return verifier.VerifyDelivery(token);
     }
 

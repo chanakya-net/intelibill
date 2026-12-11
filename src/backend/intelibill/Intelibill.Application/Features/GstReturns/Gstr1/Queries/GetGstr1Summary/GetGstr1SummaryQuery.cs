@@ -18,6 +18,7 @@ public sealed class GetGstr1SummaryQueryHandler(
     IShopRepository shopRepository,
     IGstr1SummaryProvider summaryProvider)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<Gstr1SummaryDto>> HandleAsync(
         GetGstr1SummaryQuery query,
@@ -35,4 +36,5 @@ public sealed class GetGstr1SummaryQueryHandler(
             query.PeriodStart,
             cancellationToken);
     }
+#pragma warning restore CA1062
 }

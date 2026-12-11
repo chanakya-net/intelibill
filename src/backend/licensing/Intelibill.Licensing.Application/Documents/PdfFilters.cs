@@ -14,7 +14,10 @@ internal static class PdfFilters
         decoded = [];
         if (!TryReadEntries(source, dict, "/Filter", out var filters)
             || !TryReadEntries(source, dict, "/DecodeParms", out var parms)
-            || parms.Count > filters.Count) return false;
+            || parms.Count > filters.Count)
+        {
+            return false;
+        }
 
         var stageLimit = 2L * maxDecoded + 4096;
         var current = raw;
@@ -23,10 +26,18 @@ internal static class PdfFilters
         {
             var name = filters[i].Slice(source);
             var parm = i < parms.Count ? parms[i].Slice(source) : default;
-            if (!TryDecodeFilter(name, current, parm, stageLimit, defaultColumns, out buffer)) return false;
+            if (!TryDecodeFilter(name, current, parm, stageLimit, defaultColumns, out buffer))
+            {
+                return false;
+            }
+
             current = buffer;
         }
-        if (current.Length > maxDecoded) return false;
+        if (current.Length > maxDecoded)
+        {
+            return false;
+        }
+
         decoded = filters.Count == 0 ? raw.ToArray() : buffer;
         return true;
     }
@@ -34,9 +45,21 @@ internal static class PdfFilters
     private static bool TryDecodeFilter(ReadOnlySpan<byte> name, ReadOnlySpan<byte> input, ReadOnlySpan<byte> parameters,
         long limit, int columns, out byte[] output)
     {
-        if (name.SequenceEqual("/FlateDecode"u8)) return TryInflate(input, parameters, limit, columns, out output);
-        if (name.SequenceEqual("/ASCIIHexDecode"u8)) return TryDecodeHex(input, limit, out output);
-        if (name.SequenceEqual("/ASCII85Decode"u8)) return TryDecodeAscii85(input, limit, out output);
+        if (name.SequenceEqual("/FlateDecode"u8))
+        {
+            return TryInflate(input, parameters, limit, columns, out output);
+        }
+
+        if (name.SequenceEqual("/ASCIIHexDecode"u8))
+        {
+            return TryDecodeHex(input, limit, out output);
+        }
+
+        if (name.SequenceEqual("/ASCII85Decode"u8))
+        {
+            return TryDecodeAscii85(input, limit, out output);
+        }
+
         output = [];
         return false;
     }
@@ -45,32 +68,66 @@ internal static class PdfFilters
     {
         decoded = [];
         encoded = PdfTokens.TrimEnd(encoded);
-        if (!encoded.EndsWith("~>"u8)) return false;
+        if (!encoded.EndsWith("~>"u8))
+        {
+            return false;
+        }
 
         using var output = new MemoryStream();
         ulong word = 0;
         var digits = 0;
         foreach (var symbol in encoded[..^2])
         {
-            if (PdfTokens.IsWhite(symbol)) continue;
-            if (symbol == (byte)'z')
+            if (PdfTokens.IsWhite(symbol))
             {
-                if (digits != 0 || !TryWriteWord(output, 0, 4, limit)) return false;
                 continue;
             }
-            if (symbol is < (byte)'!' or > (byte)'u') return false;
+
+            if (symbol == (byte)'z')
+            {
+                if (digits != 0 || !TryWriteWord(output, 0, 4, limit))
+                {
+                    return false;
+                }
+
+                continue;
+            }
+            if (symbol is < (byte)'!' or > (byte)'u')
+            {
+                return false;
+            }
+
             word = word * 85 + (uint)(symbol - '!');
-            if (++digits < 5) continue;
-            if (!TryWriteWord(output, word, 4, limit)) return false;
+            if (++digits < 5)
+            {
+                continue;
+            }
+
+            if (!TryWriteWord(output, word, 4, limit))
+            {
+                return false;
+            }
+
             digits = 0;
             word = 0;
         }
 
-        if (digits == 1) return false;
+        if (digits == 1)
+        {
+            return false;
+        }
+
         if (digits > 1)
         {
-            for (var i = digits; i < 5; i++) word = word * 85 + 84;
-            if (!TryWriteWord(output, word, digits - 1, limit)) return false;
+            for (var i = digits; i < 5; i++)
+            {
+                word = word * 85 + 84;
+            }
+
+            if (!TryWriteWord(output, word, digits - 1, limit))
+            {
+                return false;
+            }
         }
         decoded = output.ToArray();
         return true;
@@ -78,7 +135,11 @@ internal static class PdfFilters
 
     private static bool TryWriteWord(MemoryStream output, ulong word, int length, long limit)
     {
-        if (word > uint.MaxValue || output.Length + length > limit) return false;
+        if (word > uint.MaxValue || output.Length + length > limit)
+        {
+            return false;
+        }
+
         Span<byte> bytes = stackalloc byte[4];
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bytes, (uint)word);
         output.Write(bytes[..length]);
@@ -90,12 +151,29 @@ internal static class PdfFilters
         out List<PdfRange> entries)
     {
         entries = [];
-        if (!dict.TryGetValue(key, out var range)) return true;
+        if (!dict.TryGetValue(key, out var range))
+        {
+            return true;
+        }
+
         var value = range.Slice(source);
-        if (value.SequenceEqual("null"u8)) return true;
-        if (value[0] != (byte)'[') { entries.Add(range); return true; }
-        if (!PdfTokens.TryParseArrayItems(value, MaxFilters, out var items)) return false;
-        foreach (var item in items) entries.Add(new PdfRange(range.Start + item.Start, item.Length));
+        if (value.SequenceEqual("null"u8))
+        {
+            return true;
+        }
+
+        if (value[0] != (byte)'[')
+        { entries.Add(range); return true; }
+        if (!PdfTokens.TryParseArrayItems(value, MaxFilters, out var items))
+        {
+            return false;
+        }
+
+        foreach (var item in items)
+        {
+            entries.Add(new PdfRange(range.Start + item.Start, item.Length));
+        }
+
         return true;
     }
 
@@ -107,16 +185,37 @@ internal static class PdfFilters
         var index = 0;
         for (; index < encoded.Length && encoded[index] != (byte)'>'; index++)
         {
-            if (PdfTokens.IsWhite(encoded[index])) continue;
+            if (PdfTokens.IsWhite(encoded[index]))
+            {
+                continue;
+            }
+
             var digit = HexValue(encoded[index]);
-            if (digit < 0) return false;
-            if (high < 0) { high = digit; continue; }
-            if (output.Count >= limit) return false;
+            if (digit < 0)
+            {
+                return false;
+            }
+
+            if (high < 0)
+            { high = digit; continue; }
+            if (output.Count >= limit)
+            {
+                return false;
+            }
+
             output.Add((byte)(high << 4 | digit));
             high = -1;
         }
-        if (index < encoded.Length && !PdfTokens.TrimStart(encoded[(index + 1)..]).IsEmpty) return false;
-        if (high >= 0) output.Add((byte)(high << 4));
+        if (index < encoded.Length && !PdfTokens.TrimStart(encoded[(index + 1)..]).IsEmpty)
+        {
+            return false;
+        }
+
+        if (high >= 0)
+        {
+            output.Add((byte)(high << 4));
+        }
+
         decoded = [.. output];
         return true;
     }
@@ -134,10 +233,19 @@ internal static class PdfFilters
     {
         decoded = [];
         if (!TryReadPredictor(parm, defaultColumns, out var predictor, out var rowWidth, out var bytesPerPixel)
-            || !TryDecompressZlib(encoded, limit, out var inflated)) return false;
-        if (predictor == 1) { decoded = inflated; return true; }
+            || !TryDecompressZlib(encoded, limit, out var inflated))
+        {
+            return false;
+        }
+
+        if (predictor == 1)
+        { decoded = inflated; return true; }
         var encodedRow = predictor == 2 ? rowWidth : rowWidth + 1;
-        if (inflated.Length % encodedRow != 0) return false;
+        if (inflated.Length % encodedRow != 0)
+        {
+            return false;
+        }
+
         var rows = inflated.Length / encodedRow;
         return predictor == 2
             ? TryUndoTiffPredictor(inflated, rows, rowWidth, bytesPerPixel, out decoded)
@@ -150,14 +258,25 @@ internal static class PdfFilters
         predictor = 1;
         var columns = rowWidth = defaultColumns;
         bytesPerPixel = 1;
-        if (parm.IsEmpty || parm.SequenceEqual("null"u8)) return true;
+        if (parm.IsEmpty || parm.SequenceEqual("null"u8))
+        {
+            return true;
+        }
+
         var pos = 0;
-        if (!PdfTokens.TryParseDictionary(parm, ref pos, out var parms)) return false;
+        if (!PdfTokens.TryParseDictionary(parm, ref pos, out var parms))
+        {
+            return false;
+        }
+
         var colors = 1;
         var bpc = 8;
         if (!TryReadOptionalInt(parm, parms, "/Predictor", ref predictor) || !TryReadOptionalInt(parm, parms, "/Columns", ref columns)
             || !TryReadOptionalInt(parm, parms, "/Colors", ref colors) || !TryReadOptionalInt(parm, parms, "/BitsPerComponent", ref bpc))
+        {
             return false;
+        }
+
         bytesPerPixel = colors;
         rowWidth = columns * colors;
         return bpc == 8 && colors is >= 1 and <= 4 && columns is >= 1 and <= 64
@@ -179,7 +298,11 @@ internal static class PdfFilters
             int read;
             while ((read = zlib.Read(chunk, 0, chunk.Length)) > 0)
             {
-                if (inflated.Length + read > limit) return false;
+                if (inflated.Length + read > limit)
+                {
+                    return false;
+                }
+
                 inflated.Write(chunk, 0, read);
             }
             output = inflated.ToArray();
@@ -198,7 +321,9 @@ internal static class PdfFilters
         {
             var offset = r * rowWidth;
             for (var i = 0; i < rowWidth; i++)
+            {
                 decoded[offset + i] = i < bpp ? inflated[offset + i] : (byte)(inflated[offset + i] + decoded[offset + i - bpp]);
+            }
         }
         return true;
     }
@@ -211,7 +336,11 @@ internal static class PdfFilters
             var src = r * (rowWidth + 1);
             var dst = r * rowWidth;
             var filter = inflated[src];
-            if (filter > 4) return false;
+            if (filter > 4)
+            {
+                return false;
+            }
+
             for (var i = 0; i < rowWidth; i++)
             {
                 var raw = inflated[src + 1 + i];

@@ -65,8 +65,16 @@ public sealed partial class AdminInvitationTests
         await using var api = Host(provider);
         using var owner = Browser(api, provider.Session);
         var invitee = NewInvitee();
-        using (var first = await InviteAsync(owner, invitee)) Assert.Equal(HttpStatusCode.Created, first.StatusCode);
-        using (var second = await InviteAsync(owner, invitee)) Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        using (var first = await InviteAsync(owner, invitee))
+        {
+            Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        }
+
+        using (var second = await InviteAsync(owner, invitee))
+        {
+            Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        }
+
         var tokens = await ReadLinkTokensAsync(invitee, 2);
 
         using var retired = await AcceptAsync(Browser(api), tokens[1], invitee, NewPassword());

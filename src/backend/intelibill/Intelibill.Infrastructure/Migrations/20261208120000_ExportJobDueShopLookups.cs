@@ -15,6 +15,7 @@ namespace Intelibill.Infrastructure.Migrations;
 [Migration("20261208120000_ExportJobDueShopLookups")]
 public sealed class ExportJobDueShopLookups : Migration
 {
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         DROP POLICY export_jobs_shop_isolation ON public.export_jobs;
         DO $owner$ BEGIN
@@ -60,7 +61,9 @@ public sealed class ExportJobDueShopLookups : Migration
         REVOKE ALL ON FUNCTION public.claimable_export_job_shops(timestamptz, uuid) FROM PUBLIC;
         REVOKE ALL ON FUNCTION public.expired_export_job_shops(timestamptz, uuid) FROM PUBLIC;
         """);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         DROP FUNCTION IF EXISTS public.expired_export_job_shops(timestamptz, uuid);
         DROP FUNCTION IF EXISTS public.claimable_export_job_shops(timestamptz, uuid);
@@ -69,4 +72,5 @@ public sealed class ExportJobDueShopLookups : Migration
             USING (shop_id = nullif(current_setting('app.active_shop_id', true), '')::uuid)
             WITH CHECK (shop_id = nullif(current_setting('app.active_shop_id', true), '')::uuid);
         """);
+#pragma warning restore CA1062
 }

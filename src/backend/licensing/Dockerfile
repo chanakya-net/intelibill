@@ -4,6 +4,8 @@ FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5ae
 WORKDIR /app
 
 COPY ["global.json", "./"]
+COPY [".editorconfig", "Directory.Build.targets", "./"]
+COPY ["scripts/quality/SourceSizeAnalyzer.cs", "scripts/quality/"]
 COPY ["Directory.Build.props", "./"]
 COPY ["Directory.Packages.props", "./"]
 

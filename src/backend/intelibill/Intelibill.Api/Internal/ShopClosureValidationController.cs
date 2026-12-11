@@ -36,7 +36,10 @@ public sealed class ShopClosureValidationController(
         {
             var input = JsonSerializer.Deserialize<ClosureValidationV1>(request.Body, EntitlementSnapshotsV1.Json);
             if (input is null)
+            {
                 return Results.BadRequest();
+            }
+
             var validated = await consents.ValidateAsync(input, proof, ct);
             if (validated.IsError)
             {
@@ -45,14 +48,17 @@ public sealed class ShopClosureValidationController(
                 // or write this answer without it.
                 return validated.FirstError.Code == ShopClosuresV1.ReviewChangedCode
                     ? Results.Problem(statusCode: 409, extensions: new Dictionary<string, object?>
-                        { ["code"] = ShopClosuresV1.ReviewChangedCode })
+                    { ["code"] = ShopClosuresV1.ReviewChangedCode })
                     : Results.StatusCode(503);
             }
 
             var bytes = JsonSerializer.SerializeToUtf8Bytes(validated.Value, EntitlementSnapshotsV1.Json);
             var signature = await transport.SignClosureValidationAsync(bytes, ct);
             if (signature is null)
+            {
                 return Results.StatusCode(503);
+            }
+
             HttpContext.Response.Headers.CacheControl = "no-store";
             HttpContext.Response.Headers[ShopClosuresV1.ProofHeader] = signature;
             return Results.Bytes(bytes, "application/json");

@@ -24,7 +24,10 @@ internal static partial class DelegationAnswers
         foreach (var (name, values) in response.Headers.Concat(response.Content.Headers)
                      .Where(header => header.Key is not ("Date" or "Server" or "Transfer-Encoding"))
                      .OrderBy(header => header.Key, StringComparer.OrdinalIgnoreCase))
+        {
             headers[name.ToLowerInvariant()] = string.Join(", ", values);
+        }
+
         return new JsonObject
         {
             ["status"] = (int)response.StatusCode,
@@ -42,29 +45,44 @@ internal static partial class DelegationAnswers
         {
             OrderShopsByName(array);
             foreach (var item in array)
+            {
                 Stabilize(item);
+            }
+
             return;
         }
 
         if (node is not JsonObject obj)
+        {
             return;
+        }
+
         foreach (var (name, value) in obj.ToArray())
         {
             if (Placeholder(name, value) is { } placeholder)
+            {
                 obj[name] = placeholder;
+            }
             else
+            {
                 Stabilize(value);
+            }
         }
     }
 
     private static void OrderShopsByName(JsonArray array)
     {
         if (array.Count < 2 || !array.All(item => item is JsonObject shop && shop.ContainsKey("shopId") && ShopName(shop) is not null))
+        {
             return;
+        }
+
         var ordered = array.OrderBy(item => ShopName((JsonObject)item!), StringComparer.Ordinal).ToArray();
         array.Clear();
         foreach (var item in ordered)
+        {
             array.Add(item);
+        }
     }
 
     private static string? ShopName(JsonObject shop) =>
@@ -73,18 +91,36 @@ internal static partial class DelegationAnswers
     private static string? Placeholder(string name, JsonNode? value)
     {
         if (value is not JsonValue text || !text.TryGetValue<string>(out var s))
+        {
             return null;
+        }
+
         if (WholeInstant().IsMatch(s))
+        {
             return "{instant}";
+        }
+
         if (name.EndsWith("Hash", StringComparison.Ordinal) || name.EndsWith("Digest", StringComparison.Ordinal)
             || name.EndsWith("Sha256", StringComparison.Ordinal))
+        {
             return s.Length == 0 ? "" : "{digest}";
+        }
+
         if (Stamp().IsMatch(s))
+        {
             return "{stamp}";
+        }
+
         if (Email().IsMatch(s))
+        {
             return "{email}";
+        }
+
         if (FixtureShopName().IsMatch(s))
+        {
             return FixtureShopName().Replace(s, match => match.Groups["name"].Value + " {suffix}");
+        }
+
         return Reference().IsMatch(s) ? Reference().Replace(s, match => match.Groups["kind"].Value + "-{reference}") : null;
     }
 

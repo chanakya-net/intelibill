@@ -17,14 +17,22 @@ internal static class PaidShopLinks
         (Guid ShopId, Guid AffiliationRequestId)[] candidates, CancellationToken ct)
     {
         foreach (var shop in candidates.Select(c => c.ShopId).Distinct().Order())
+        {
             // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
             await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended('g' || {shop}::text, 0))", ct);
+        }
+
         var facts = await ReadFactsAsync(db, scope, candidates, ct);
         var links = facts.Select(shop => (Shop: shop, Carried: PaidShopCoveragePolicy.Carry(scope, shop))).ToArray();
         if (links.Any(link => !PaidShopCoveragePolicy.Admits(scope, link.Shop, link.Carried)))
+        {
             return null;
+        }
+
         if (await OverlapsPaidCoverageAsync(db, scope, links, ct))
+        {
             return null;
+        }
         // Raw SQL reason: Multi-array UNNEST binds corresponding rows in one atomic statement without widening the existing snapshot.
         return await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_fulfilment_shops (account_id, order_id, term_id, shop_id, affiliation_request_id,

@@ -13,7 +13,11 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Intelibill.Infrastructure.Services.Auth;
 
-internal sealed class TokenService(IOptions<JwtOptions> options, IJwtSigner signer, TimeProvider timeProvider, ApplicationDbContext? db = null)
+internal sealed class TokenService(
+    IOptions<JwtOptions> options,
+    IJwtSigner signer,
+    TimeProvider timeProvider,
+    ApplicationDbContext? db = null)
     : ITokenService
 {
     private readonly JwtOptions _jwt = options.Value;
@@ -31,7 +35,10 @@ internal sealed class TokenService(IOptions<JwtOptions> options, IJwtSigner sign
     {
         ArgumentNullException.ThrowIfNull(session);
         if (!user.IsLoginEnabled || (user.Email is not null && !user.IsEmailVerified))
+        {
             throw new UnauthorizedAccessException("This account requires verified sign-in ownership.");
+        }
+
         if (db is not null && db.Entry(user).State != EntityState.Added)
         {
             var entry = db.Entry(user);
@@ -53,7 +60,9 @@ internal sealed class TokenService(IOptions<JwtOptions> options, IJwtSigner sign
                     cancellationToken);
 
             if (!matchesDatabase)
+            {
                 throw new UnauthorizedAccessException("Credentials changed. Authenticate again.");
+            }
         }
         var issuedAt = timeProvider.GetUtcNow();
         var expiresAt = issuedAt.AddMinutes(_jwt.AccessTokenExpiryMinutes);
@@ -76,6 +85,27 @@ internal sealed class TokenService(IOptions<JwtOptions> options, IJwtSigner sign
             header["kid"] = keyId;
         }
 
+        var payload = BuildPayload(user, session, activeShopRole, issuedAt, expiresAt);
+
+        var signingInput = string.Concat(
+            Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(header)),
+            ".",
+            Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(payload)));
+
+        var signature = await signer
+            .SignAsync(Encoding.ASCII.GetBytes(signingInput), cancellationToken)
+            .ConfigureAwait(false);
+
+        return (string.Concat(signingInput, ".", Base64UrlEncoder.Encode(signature)), expiresAt);
+    }
+
+    private JsonObject BuildPayload(
+        User user,
+        AuthSession session,
+        string? activeShopRole,
+        DateTimeOffset issuedAt,
+        DateTimeOffset expiresAt)
+    {
         var payload = new JsonObject
         {
             [JwtRegisteredClaimNames.Sub] = user.Id.ToString(),
@@ -109,16 +139,7 @@ internal sealed class TokenService(IOptions<JwtOptions> options, IJwtSigner sign
             }
         }
 
-        var signingInput = string.Concat(
-            Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(header)),
-            ".",
-            Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(payload)));
-
-        var signature = await signer
-            .SignAsync(Encoding.ASCII.GetBytes(signingInput), cancellationToken)
-            .ConfigureAwait(false);
-
-        return (string.Concat(signingInput, ".", Base64UrlEncoder.Encode(signature)), expiresAt);
+        return payload;
     }
 
     public RefreshSecret CreateRefreshSecret()

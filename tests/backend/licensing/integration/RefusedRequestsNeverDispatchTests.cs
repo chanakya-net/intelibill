@@ -23,6 +23,7 @@ public sealed class RefusedRequestsNeverDispatchTests
             $"?after={Guid.NewGuid():D}&after={Guid.NewGuid():D}", HttpStatusCode.BadRequest },
     };
 
+#pragma warning disable CA1062 // An explicit null guard on session would change exception behavior.
     [Theory]
     [MemberData(nameof(Refusals))]
     public async Task A_refused_request_is_answered_without_dispatch(string caller, string session, string query,
@@ -38,6 +39,7 @@ public sealed class RefusedRequestsNeverDispatchTests
         Assert.True(expected == response.StatusCode, $"{caller}: {response.StatusCode}");
         Assert.Empty(RecordingBus.Calls(bus));
     }
+#pragma warning restore CA1062
 
     [Fact]
     public async Task A_request_that_passes_every_check_is_dispatched_once()

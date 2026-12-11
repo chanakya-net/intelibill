@@ -24,6 +24,7 @@ public sealed class PurchaseReceiptReversal : BaseEntity
 
     private PurchaseReceiptReversal() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<PurchaseReceiptReversal> Create(
         Guid shopId,
         Guid receiptId,
@@ -39,12 +40,15 @@ public sealed class PurchaseReceiptReversal : BaseEntity
         Guid? ledgerId,
         string reference,
         SupplierPayableBasis basis = SupplierPayableBasis.ReceiptLots)
+#pragma warning restore IB1004
     {
         var requiresLedger = amount > 0m && basis == SupplierPayableBasis.ReceiptLots;
         if (reason?.Trim() is not { Length: >= 3 and <= 255 } normalized
             || quantity <= 0m || amount < 0m || amount > PurchaseReceiptValue.MaxTotalCost
             || decimal.Round(amount, 2) != amount || requiresLedger != ledgerId.HasValue)
+        {
             return Errors.PurchaseReceiptReversal.Invalid;
+        }
 
         var reversal = new PurchaseReceiptReversal
         {

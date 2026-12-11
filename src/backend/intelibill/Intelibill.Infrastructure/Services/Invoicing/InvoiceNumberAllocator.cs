@@ -26,7 +26,9 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
     {
         var range = await ReserveRangeAsync(series, 1, cancellationToken);
         if (range.IsError)
+        {
             return range.Errors;
+        }
 
         return InvoiceNumberFormat.Format(range.Value.Prefix, range.Value.Start);
     }
@@ -39,11 +41,15 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
         var sequenceOrError = await EnsureAndLockSequenceAsync(series, checkHistoricalPrefixes: false, cancellationToken);
         if (sequenceOrError.IsError)
+        {
             return sequenceOrError.Errors;
+        }
 
         var sequence = sequenceOrError.Value;
         if ((long)sequence.NextNumber + count - 1 > InvoiceNumberFormat.Capacity(sequence.Prefix))
+        {
             return Errors.Invoice.SeriesExhausted;
+        }
 
         var (start, end) = sequence.ReserveBlock(count);
         return new ReservedInvoiceRange(sequence.Id, sequence.Prefix, start, end);
@@ -55,11 +61,15 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
     {
         var sequenceOrError = await EnsureAndLockSequenceAsync(series, checkHistoricalPrefixes: true, cancellationToken);
         if (sequenceOrError.IsError)
+        {
             return sequenceOrError.Errors;
+        }
 
         var sequence = sequenceOrError.Value;
         if (sequence.NextNumber > InvoiceNumberFormat.Capacity(sequence.Prefix))
+        {
             return Errors.Invoice.SeriesExhausted;
+        }
 
         return new ClaimedInvoiceSeries(sequence.Id, sequence.Prefix, sequence.NextNumber);
     }
@@ -70,7 +80,9 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
         CancellationToken cancellationToken)
     {
         if (context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Invoice numbers are allocated inside the posting transaction.");
+        }
 
         if (series.Nature != DocumentNature.DebitNote && InvoiceNumberFormat.IsReservedInternalSeriesCode(series.SeriesCode))
         {
@@ -89,10 +101,14 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
         {
             var existing = await LockExistingSequenceAsync(series, cancellationToken);
             if (existing is not null)
+            {
                 return ValidateLockedSequence(existing, series);
+            }
 
             if (await HasHistoricalPrefixUseAsync(series, prefix, cancellationToken))
+            {
                 return Errors.Invoice.SeriesRegistrationChanged;
+            }
         }
 
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
@@ -137,9 +153,14 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
     private static ErrorOr<InvoiceSequence> ValidateLockedSequence(InvoiceSequence sequence, InvoiceSeriesKey series)
     {
         if (sequence.Nature != series.Nature)
+        {
             return Errors.Invoice.SeriesNatureConflict;
+        }
+
         if (!string.Equals(sequence.SellerRegistrationKey, series.SellerRegistrationKey, StringComparison.Ordinal))
+        {
             return Errors.Invoice.SeriesRegistrationChanged;
+        }
 
         return sequence;
     }
@@ -155,7 +176,9 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
                 s => s.ShopId == series.ShopId && s.InvoiceNumber.StartsWith(prefix),
                 cancellationToken);
         if (hasSale)
+        {
             return true;
+        }
 
         return await context.InvoiceLeases
             .AsNoTracking()

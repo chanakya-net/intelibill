@@ -13,6 +13,7 @@ public static class Gstr1ChecklistBuilder
 {
     private const int MaxSamples = 5;
 
+#pragma warning disable CA1062 // An explicit null guard on docsResult and input would change exception behavior.
     public static IReadOnlyList<Gstr1ChecklistItem> Build(
         Gstr1SourceInput input,
         IReadOnlyList<ClassifiedGstr1Document> documents,
@@ -27,6 +28,7 @@ public static class Gstr1ChecklistBuilder
 
         return items;
     }
+#pragma warning restore CA1062
 
     private static void AddBlockingItems(
         List<Gstr1ChecklistItem> items,

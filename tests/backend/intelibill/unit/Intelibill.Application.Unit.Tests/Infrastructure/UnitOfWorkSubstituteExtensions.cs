@@ -28,9 +28,13 @@ internal static class UnitOfWorkSubstituteExtensions
     private static async Task ReloadAsync(Exception exception, CancellationToken cancellationToken)
     {
         if (PersistenceFailures.GetRowConflict(exception) is not { } concurrencyException)
+        {
             return;
+        }
 
         foreach (var entry in concurrencyException.Entries)
+        {
             await entry.ReloadAsync(cancellationToken);
+        }
     }
 }

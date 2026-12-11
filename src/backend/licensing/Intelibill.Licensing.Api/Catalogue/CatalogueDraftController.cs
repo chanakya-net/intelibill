@@ -22,7 +22,10 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
     public async Task<IResult> ListPlansAsync([FromQuery] Guid? cursor)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new ListPlanDraftsQuery(caller, cursor);
         var result = await bus.InvokeAsync<ErrorOr<PlanPage>>(query, HttpContext.RequestAborted);
         return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
@@ -31,9 +34,17 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
     [HttpPut("plans/{planId:guid}/draft")]
     public async Task<IResult> SavePlanAsync([FromRoute] Guid planId)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<PlanDraftRequest>(HttpContext);
-        if (body.Refusal is not null) return body.Refusal;
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
         var command = new SavePlanDraftCommand(body.Caller!, planId, body.Value);
         // Saves complete even if the client disconnects, so a confirmed change is never half-applied: they ignore the
         // request token.
@@ -48,7 +59,10 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
     public async Task<IResult> GetTrialAsync()
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new ReadTrialPolicyDraftQuery(caller);
         var result = await bus.InvokeAsync<ErrorOr<TrialDraftEnvelope>>(query, HttpContext.RequestAborted);
         return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
@@ -57,9 +71,17 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
     [HttpPut("trial-policy/draft")]
     public async Task<IResult> SaveTrialAsync()
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<TrialPolicyDraftRequest>(HttpContext);
-        if (body.Refusal is not null) return body.Refusal;
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
         var command = new SaveTrialPolicyDraftCommand(body.Caller!, body.Value);
         var result = await bus.InvokeAsync<ErrorOr<TrialDraftSaved>>(command, CancellationToken.None);
         return result.IsError ? LicensingProblems.Problem(

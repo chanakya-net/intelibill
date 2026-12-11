@@ -28,7 +28,9 @@ public static class BusinessCalendar
         ArgumentNullException.ThrowIfNull(zone);
         var local = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
         if (zone.IsInvalidTime(local))
+        {
             local = local.AddHours(1);
+        }
 
         return new DateTimeOffset(local, zone.GetUtcOffset(local)).ToUniversalTime();
     }

@@ -12,6 +12,7 @@ public static class Gstr2bStatementValidator
     private const int MaxErrorPositions = 20;
     private static readonly DateOnly FirstGstDay = new GstReturnMonth(GstReturnMonth.MinimumValue).FirstDay;
 
+#pragma warning disable CA1062 // An explicit null guard on statement would change exception behavior.
     public static ErrorOr<Gstr2bStatement> Validate(Gstr2bStatement statement, string shopGstin, GstReturnMonth requested)
     {
         if (!Gstin.IsValid(statement.RecipientGstin)
@@ -21,13 +22,19 @@ public static class Gstr2bStatementValidator
         }
 
         if (!statement.ReturnPeriod.IsValidGstPeriod || statement.ReturnPeriod != requested)
+        {
             return Errors.Gstr2b.StatementPeriodMismatch;
+        }
 
         if (statement.SchemaVersion?.Length > 20)
+        {
             return Errors.Gstr2b.StatementSchemaInvalid("version");
+        }
 
         if (statement.Documents.Count > MaxDocuments)
+        {
             return Errors.Gstr2b.DocumentLimitExceeded;
+        }
 
         var invalid = statement.Documents.Select((document, index) => (Document: document, Position: index + 1))
             .Where(entry => !IsValidDocument(entry.Document))
@@ -37,6 +44,7 @@ public static class Gstr2bStatementValidator
 
         return invalid.Length > 0 ? Errors.Gstr2b.InvalidStatementDocuments(invalid) : statement;
     }
+#pragma warning restore CA1062
 
     private static bool IsValidDocument(Gstr2bDocumentData document) =>
         HasValidSupplier(document)

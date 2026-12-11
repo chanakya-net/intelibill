@@ -31,7 +31,8 @@ public class GetServicesQueryHandlerTests
         var (owner, shop) = ArrangeShop(TaxRegime.Regular);
         _businessClock.Today(shop.BusinessTimeZoneId).Returns(new DateOnly(2026, 11, 3));
         _gstFilingProfileReader.InForceOnAsync(shop.Id, new DateOnly(2026, 11, 3), Arg.Any<CancellationToken>())
-            .Returns(new GstFilingProfileInForce(1, new DateOnly(2026, 4, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.AboveFiveCrore));
+            .Returns(
+                new GstFilingProfileInForce(1, new DateOnly(2026, 4, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.AboveFiveCrore));
 
         var missingHsn = Service.Create(shop.Id, "SRV-1", "Missing", null, 100m, null, 18m, false, true, owner.Id, GstSupplyClass.Taxable);
         var shortHsn = Service.Create(shop.Id, "SRV-2", "Short", null, 100m, "9987", 18m, false, true, owner.Id, GstSupplyClass.Taxable);

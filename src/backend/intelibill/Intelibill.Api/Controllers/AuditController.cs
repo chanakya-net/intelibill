@@ -19,6 +19,7 @@ public sealed record RebuildAuditTableRequest(
 [Authorize(Policy = "OwnerOnly")]
 public sealed class AuditController(IMessageBus bus) : AuthenticatedControllerBase(bus)
 {
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     [HttpGet("events")]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> ListEvents(
@@ -31,6 +32,7 @@ public sealed class AuditController(IMessageBus bus) : AuthenticatedControllerBa
         [FromQuery] string? cursor = null,
         [FromQuery] int limit = 50,
         CancellationToken cancellationToken = default)
+#pragma warning restore IB1004
     {
         if (CheckAuthAndShop() is { } auth)
         {
@@ -54,6 +56,7 @@ public sealed class AuditController(IMessageBus bus) : AuthenticatedControllerBa
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("tables/rebuild")]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> RebuildTables(
@@ -75,4 +78,5 @@ public sealed class AuditController(IMessageBus bus) : AuthenticatedControllerBa
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 }

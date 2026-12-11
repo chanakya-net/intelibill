@@ -32,7 +32,8 @@ public static class CoverageReplacementExceptionsV1
     public const string IncomingCourtesyLeg = "IncomingCourtesy";
 
     public const string DisconnectedQueuesNotice =
-        "Disconnected device queues are unknown. Observed permissions reflect only uploads and permits already reported to the server; existing permits cannot be remotely revoked.";
+        "Disconnected device queues are unknown. Observed permissions reflect only uploads and permits "
+            + "already reported to the server; existing permits cannot be remotely revoked.";
 
     public const int PageSize = 50;
     public const int MaxReasonLength = 500;
@@ -67,10 +68,12 @@ public static class CoverageReplacementExceptionsV1
     public static string OwnerPath(Guid account, Guid shop, Guid exceptionId) =>
         $"{MerchantBillingDelegationV1.AccountsPath}/{account:D}/coverage-replacement-exceptions/{shop:D}/{exceptionId:D}/owner";
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public static string TermsDigest(Guid accountId, Guid termId, long proposalRevision, Guid outgoingShopId,
         Guid outgoingAffiliationId, Guid incomingShopId, Guid incomingAffiliationId, int capacity, int memberAllowance,
         DateTimeOffset requestedEarlyStartAt, DateTimeOffset paidCutoverAt, DateTimeOffset normalRenewalAt,
         string overlapDisposition, DateTimeOffset? observedPermitDeadline) =>
+#pragma warning restore IB1004
         CheckoutOrdersV1.Digest(PolicyVersion, new
         {
             accountId,
@@ -133,7 +136,8 @@ public sealed record CoverageReplacementExceptionV1(
     string OutgoingActivation, string IncomingActivation, string CourtesyActivation,
     DateTimeOffset? ApprovedAt, DateTimeOffset? AppliedAt);
 
-/// <summary>Narrow per-shop owner view: discloses only this owner's leg and required commercial dates, never provider notes or prices.</summary>
+/// <summary>Narrow per-shop owner view: discloses only this owner's leg and required commercial dates, never provider notes or
+/// prices.</summary>
 public sealed record CoverageReplacementExceptionOwnerV1(
     Guid ExceptionId, Guid AccountId, Guid TermId, long ProposalRevision, string TermsDigest,
     string Leg, Guid ShopId, string ShopName, string CounterpartyShopName,
@@ -179,15 +183,18 @@ public sealed record CoverageExceptionCommandV1(
         AccountId != Guid.Empty && TermId != Guid.Empty && OutgoingShopId != Guid.Empty &&
         OutgoingAffiliationId != Guid.Empty && IncomingShopId != Guid.Empty && IncomingAffiliationId != Guid.Empty &&
         OutgoingShopId != IncomingShopId && ProposalRevision > 0 && EntitlementSnapshotsV1.IsDigest(TermsDigest) &&
-        EntitlementSnapshotsV1.IsInstant(RequestedEarlyStartAt) && EntitlementSnapshotsV1.IsInstant(PaidCutoverAt) &&
-        EntitlementSnapshotsV1.IsInstant(NormalRenewalAt) && RequestedEarlyStartAt <= PaidCutoverAt &&
-        PaidCutoverAt < NormalRenewalAt && CoverageReplacementExceptionsV1.IsDisposition(OverlapDisposition) &&
-        (OverlapDisposition != CoverageReplacementExceptionsV1.CourtesyBridgeDisposition || RequestedEarlyStartAt < PaidCutoverAt) &&
+        HasValidCutover() &&
         MemberAllowance > 0 && ExpectedOutgoingConsentEvent != Guid.Empty && ExpectedIncomingConsentEvent != Guid.Empty &&
         (ExpectedObservedPermitDeadline is null || EntitlementSnapshotsV1.IsInstant(ExpectedObservedPermitDeadline.Value)) &&
         EntitlementSnapshotsV1.IsInstant(ExpiresAt) &&
         (expectedPhase != CoverageReplacementExceptionsV1.ConsumeKind ||
             (EntitlementSnapshotsV1.IsDigest(PrepareDigest) && EntitlementSnapshotsV1.IsDigest(ExpectedMerchantPermitDigest)));
+
+    private bool HasValidCutover() =>
+        EntitlementSnapshotsV1.IsInstant(RequestedEarlyStartAt) && EntitlementSnapshotsV1.IsInstant(PaidCutoverAt) &&
+        EntitlementSnapshotsV1.IsInstant(NormalRenewalAt) && RequestedEarlyStartAt <= PaidCutoverAt &&
+        PaidCutoverAt < NormalRenewalAt && CoverageReplacementExceptionsV1.IsDisposition(OverlapDisposition) &&
+        (OverlapDisposition != CoverageReplacementExceptionsV1.CourtesyBridgeDisposition || RequestedEarlyStartAt < PaidCutoverAt);
 }
 
 public sealed record CoverageExceptionReceiptV1(

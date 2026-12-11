@@ -58,9 +58,15 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests(PostgreSqlTes
         LicenceAction action = LicenceAction.NewTrading) =>
         new ShopLicenceFence(db, new LicenceActionPolicy(), _clock).EnterAsync(shop, action, Ct);
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task ApplyAsync(ApplicationDbContext db, Binding binding, DateTimeOffset accountVerified, DateTimeOffset shopVerified,
-        DateTimeOffset end, long shopRevision = 1, string restriction = "Unrestricted", long accountRevision = 1, DateTimeOffset? boundary = null,
+        DateTimeOffset end,
+        long shopRevision = 1,
+        string restriction = "Unrestricted",
+        long accountRevision = 1,
+        DateTimeOffset? boundary = null,
         string state = "Active")
+#pragma warning restore IB1004
     {
         var snapshot = new EntitlementSnapshotV1(1, EntitlementSnapshotsV1.PolicyVersion, Guid.NewGuid(),
             binding.AccountId, binding.ShopId, binding.RequestId, new(accountRevision, accountVerified, restriction, null),
@@ -98,6 +104,7 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests(PostgreSqlTes
         var binding = new Binding(membership.ShopId, account ?? Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.GetUtcNow();
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -106,6 +113,8 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests(PostgreSqlTes
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {binding.TermId}, {shopName}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
+        }
+
         return binding;
     }
 

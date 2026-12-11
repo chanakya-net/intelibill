@@ -79,9 +79,26 @@ public class CustomerLedgerEntryTests
     [Fact]
     public void CancellationCredit_ReducesDueByExactlyOriginalAmount()
     {
-        var result = CustomerLedgerEntry.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), CustomerLedgerEntryType.SaleCancellationCredit, 120m, new DateOnly(2026, 11, 8), null, Guid.NewGuid());
+        var result = CustomerLedgerEntry.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            CustomerLedgerEntryType.SaleCancellationCredit,
+            120m,
+            new DateOnly(2026, 11, 8),
+            null,
+            Guid.NewGuid());
         Assert.False(result.IsError);
         Assert.Equal(-120m, result.Value.EntryType.ToBalanceDelta(result.Value.Amount));
-        Assert.True(CustomerLedgerEntry.Create(Guid.NewGuid(), Guid.NewGuid(), null, CustomerLedgerEntryType.SaleCancellationCredit, 120m, new DateOnly(2026, 11, 8), null, Guid.NewGuid()).IsError);
+        Assert.True(
+            CustomerLedgerEntry.Create(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                null,
+                CustomerLedgerEntryType.SaleCancellationCredit,
+                120m,
+                new DateOnly(2026, 11, 8),
+                null,
+                Guid.NewGuid()).IsError);
     }
 }

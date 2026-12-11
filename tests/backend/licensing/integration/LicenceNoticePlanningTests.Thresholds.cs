@@ -39,7 +39,10 @@ public sealed partial class LicenceNoticePlanningTests
             Utc("2028-02-12T04:30:00Z"), expectedBeforeThreshold: null, expectedAtThreshold: LicenseNoticesV1.ThresholdTrialMinus3Days);
         await AssertCurrentThresholdBoundaryAsync(
             trialClock, payer.Client, shopOwner.Client, account, shopOwner.ShopId,
-            Utc("2028-02-14T04:30:00Z"), expectedBeforeThreshold: LicenseNoticesV1.ThresholdTrialMinus3Days, expectedAtThreshold: LicenseNoticesV1.ThresholdTrialMinus1Day);
+            Utc(
+                "2028-02-14T04:30:00Z"),
+                expectedBeforeThreshold: LicenseNoticesV1.ThresholdTrialMinus3Days,
+                expectedAtThreshold: LicenseNoticesV1.ThresholdTrialMinus1Day);
 
         using var owner = await trial.Catalogue.SignInOwnerAsync();
         using var admin = await SignInAdminWithAsync(trial.Catalogue, owner, "expiry-preview@example.test", "billing");
@@ -52,11 +55,18 @@ public sealed partial class LicenceNoticePlanningTests
         trialClock.Now = Utc("2028-02-10T04:30:00Z");
         await ExtendTrialAsync(trial.CatalogueManager!, account, shopOwner.ShopId, Utc("2028-02-25T04:30:00Z"));
         Assert.True((await RunPlannerPassAsync(trial.Hosts.Licensing.Services)).Inserted >= 4);
-        Assert.Equal(4, (await ReadScheduledThresholdsAsync(trial.LicensingOwner, account, LicenseNoticesV1.ScopeAccount, $"user:{payer.UserId:D}")).Length);
+        Assert.Equal(
+            4,
+            (await ReadScheduledThresholdsAsync(
+                trial.LicensingOwner,
+                account,
+                LicenseNoticesV1.ScopeAccount,
+                $"user:{payer.UserId:D}")).Length);
 
         trialClock.Now = Utc("2028-02-13T04:30:00Z");
         var accAfterExt = await payer.Client.GetFromJsonAsync<AccountLicenseNoticesV1>($"/api/billing/accounts/{account:D}/notices");
-        var shopAfterExt = await shopOwner.Client.GetFromJsonAsync<ShopLicenseNoticesV1>($"/api/licensing/shops/{shopOwner.ShopId:D}/notices");
+        var shopAfterExt = await shopOwner.Client.GetFromJsonAsync<ShopLicenseNoticesV1>(
+            $"/api/licensing/shops/{shopOwner.ShopId:D}/notices");
         Assert.Empty(accAfterExt!.Notices);
         Assert.Empty(shopAfterExt!.Notices);
         Assert.Equal(Utc("2028-02-22T04:30:00Z"), accAfterExt.NextDueAt);
@@ -83,7 +93,12 @@ public sealed partial class LicenceNoticePlanningTests
         ];
         Assert.Equal(
             expectedPaid,
-            await ReadScheduledThresholdsAsync(paid.Hosts.LicensingOwner, package.Account, LicenseNoticesV1.ScopeAccount, $"user:{package.Payer.UserId:D}", paidTermId));
+            await ReadScheduledThresholdsAsync(
+                paid.Hosts.LicensingOwner,
+                package.Account,
+                LicenseNoticesV1.ScopeAccount,
+                $"user:{package.Payer.UserId:D}",
+                paidTermId));
 
         string? previous = null;
         foreach (var (threshold, dueAt) in expectedPaid)
@@ -97,7 +112,12 @@ public sealed partial class LicenceNoticePlanningTests
         // At grace expiry all 5 historical rows still exist in PostgreSQL while merchant sees 1 coherent Expired notice.
         Assert.Equal(
             5,
-            (await ReadScheduledThresholdsAsync(paid.Hosts.LicensingOwner, package.Account, LicenseNoticesV1.ScopeShop, $"user:{package.Shops[0].UserId:D}", paidTermId)).Length);
+            (await ReadScheduledThresholdsAsync(
+                paid.Hosts.LicensingOwner,
+                package.Account,
+                LicenseNoticesV1.ScopeShop,
+                $"user:{package.Shops[0].UserId:D}",
+                paidTermId)).Length);
     }
 
     [Fact]
@@ -117,7 +137,12 @@ public sealed partial class LicenceNoticePlanningTests
                 (LicenseNoticesV1.ThresholdGraceMinus1Day, Utc("2028-03-06T04:30:00Z")),
                 (LicenseNoticesV1.ThresholdGraceExpiry, Utc("2028-03-07T04:30:00Z")),
             ],
-            await ReadScheduledThresholdsAsync(paid.Hosts.LicensingOwner, latePackage.Account, LicenseNoticesV1.ScopeAccount, $"user:{latePackage.Payer.UserId:D}", lateTermId));
+            await ReadScheduledThresholdsAsync(
+                paid.Hosts.LicensingOwner,
+                latePackage.Account,
+                LicenseNoticesV1.ScopeAccount,
+                $"user:{latePackage.Payer.UserId:D}",
+                lateTermId));
 
         // Actual shortened refund window via real RefundApproval EndAt (2 days after start) drops pre-start -7 day and grace.
         paid.At(jan31);
@@ -128,7 +153,12 @@ public sealed partial class LicenceNoticePlanningTests
         await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
         Assert.Equal(
             [(LicenseNoticesV1.ThresholdPaidMinus1Day, jan31.AddDays(1))],
-            await ReadScheduledThresholdsAsync(paid.Hosts.LicensingOwner, shortPackage.Account, LicenseNoticesV1.ScopeAccount, $"user:{shortPackage.Payer.UserId:D}", shortTermId));
+            await ReadScheduledThresholdsAsync(
+                paid.Hosts.LicensingOwner,
+                shortPackage.Account,
+                LicenseNoticesV1.ScopeAccount,
+                $"user:{shortPackage.Payer.UserId:D}",
+                shortTermId));
 
         using var owner = await paid.Checkout.Trial.Catalogue.SignInOwnerAsync();
         using var admin = await SignInAdminWithAsync(paid.Checkout.Trial.Catalogue, owner, "expiry-preview@example.test", "billing");
@@ -157,8 +187,16 @@ public sealed partial class LicenceNoticePlanningTests
 
         // Plan at exact conversion instant: both account & shop job sets contain paid thresholds and zero trial thresholds.
         await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
-        var accountJobs = await ReadJobsForRecipientAsync(paid.Hosts.LicensingOwner, account, LicenseNoticesV1.ScopeAccount, $"user:{shopOwner.UserId:D}");
-        var shopJobs = await ReadJobsForRecipientAsync(paid.Hosts.LicensingOwner, account, LicenseNoticesV1.ScopeShop, $"user:{shopOwner.UserId:D}");
+        var accountJobs = await ReadJobsForRecipientAsync(
+            paid.Hosts.LicensingOwner,
+            account,
+            LicenseNoticesV1.ScopeAccount,
+            $"user:{shopOwner.UserId:D}");
+        var shopJobs = await ReadJobsForRecipientAsync(
+            paid.Hosts.LicensingOwner,
+            account,
+            LicenseNoticesV1.ScopeShop,
+            $"user:{shopOwner.UserId:D}");
 
         Assert.Equal(5, accountJobs.Count);
         Assert.All(accountJobs, job => Assert.Equal(paidTermId, job.SourceId));
@@ -188,8 +226,17 @@ public sealed partial class LicenceNoticePlanningTests
         await RefundRequestTests.DrainAsync(paid);
         await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
         paid.At(Utc("2028-02-22T04:30:00Z"));
-        Assert.Empty((await renewPkg.Payer.Client.GetFromJsonAsync<AccountLicenseNoticesV1>($"/api/billing/accounts/{renewPkg.Account:D}/notices"))!.Notices);
-        Assert.Equal(5, (await ReadScheduledThresholdsAsync(paid.Hosts.LicensingOwner, renewPkg.Account, LicenseNoticesV1.ScopeAccount, $"user:{renewPkg.Payer.UserId:D}", successorTerm)).Length);
+        Assert.Empty(
+            (await renewPkg.Payer.Client.GetFromJsonAsync<AccountLicenseNoticesV1>(
+                $"/api/billing/accounts/{renewPkg.Account:D}/notices"))!.Notices);
+        Assert.Equal(
+            5,
+            (await ReadScheduledThresholdsAsync(
+                paid.Hosts.LicensingOwner,
+                renewPkg.Account,
+                LicenseNoticesV1.ScopeAccount,
+                $"user:{renewPkg.Payer.UserId:D}",
+                successorTerm)).Length);
 
         await AssertSuccessorNoticeAsync(paid, renewPkg, successorTerm);
         // Active complimentary grant covering an expired baseline suppresses expired operational shop banner.
@@ -198,14 +245,24 @@ public sealed partial class LicenceNoticePlanningTests
         await PurchaseAsync(grantPkg, "Month");
         await RefundRequestTests.DrainAsync(paid);
         await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
-        await GrantComplimentaryAsync(paid.Checkout.Trial.CatalogueManager!, grantPkg.Account, grantPkg.Shops[0].ShopId, Utc("2028-03-07T00:00:00Z"), Utc("2028-03-27T00:00:00Z"));
+        await GrantComplimentaryAsync(
+            paid.Checkout.Trial.CatalogueManager!,
+            grantPkg.Account,
+            grantPkg.Shops[0].ShopId,
+            Utc("2028-03-07T00:00:00Z"),
+            Utc("2028-03-27T00:00:00Z"));
         paid.At(Utc("2028-03-08T04:30:00Z"));
-        Assert.Empty((await grantPkg.Shops[0].Client.GetFromJsonAsync<ShopLicenseNoticesV1>($"/api/licensing/shops/{grantPkg.Shops[0].ShopId:D}/notices"))!.Notices);
+        Assert.Empty(
+            (await grantPkg.Shops[
+                0].Client.GetFromJsonAsync<ShopLicenseNoticesV1>($"/api/licensing/shops/{grantPkg.Shops[0].ShopId:D}/notices"))!.Notices);
 
         // Invalid 2-day monthly, incomplete evidence, and closed shop produce 0 jobs.
         paid.At(jan31);
         var invalidAccount = await CreateAccountAsync(renewPkg.Payer.Client, "Invalid Terms");
-        var badPaidTerm = await SeedTermAsync(paid.Hosts, invalidAccount, new TermSeed(jan31, jan31.AddDays(2), AnchorLocal: "2028-01-31 10:00:00"));
+        var badPaidTerm = await SeedTermAsync(
+            paid.Hosts,
+            invalidAccount,
+            new TermSeed(jan31, jan31.AddDays(2), AnchorLocal: "2028-01-31 10:00:00"));
         var incompleteTerm = await SeedTermAsync(paid.Hosts, invalidAccount, new TermSeed(jan31, Utc("2028-02-29T04:30:00Z"), Basis: null));
         var closedPkg = await paid.PackageAsync(1, ["Closed Store"]);
         await PurchaseAsync(closedPkg, "Month");
@@ -223,169 +280,13 @@ public sealed partial class LicenceNoticePlanningTests
         var jan31 = Utc("2028-01-31T04:30:00Z");
         await using var paid = await SubscriptionRenewalFixture.StartAsync(database, jan31);
         using var platformOwner = await paid.Checkout.Trial.Catalogue.SignInOwnerAsync();
-        using var secAdmin = await SignInAdminWithAsync(paid.Checkout.Trial.Catalogue, platformOwner, "licence-notice-planning.sec.part@example.test", "security-administrator");
-
-        // Case 1: 1 of 2 shops suspended BEFORE initial planning -> partial qualifier, active shop still planned, no duplicates on release.
-        var prePkg = await paid.PackageAsync(2, ["Suspended North", "Active South"]);
-        var (_, preTerm) = await PurchaseAsync(prePkg, "Month");
-        await RefundRequestTests.DrainAsync(paid);
-        var preRestrictionId = await RestrictionReleaseTests.SuspendAsync(
-            secAdmin, $"/api/admin/accounts/{prePkg.Account:D}/restrictions", "Shop", prePkg.Shops[0].ShopId);
-        await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
-
-        paid.At(Utc("2028-02-22T04:30:00Z"));
-        var preCommercial = await prePkg.Payer.Client.GetFromJsonAsync<AccountLicenseNoticesV1>($"/api/billing/accounts/{prePkg.Account:D}/notices");
-        var preItem = Assert.Single(preCommercial!.Notices);
-        Assert.True(preItem.PaymentDoesNotLiftSuspension);
-        Assert.Equal(LicenseNoticesV1.GuidancePaidRenewalPartialSuspension, preItem.GuidanceCode);
-        Assert.Equal(1, preItem.SuspendedShopCount);
-        Assert.Single((await prePkg.Shops[1].Client.GetFromJsonAsync<ShopLicenseNoticesV1>($"/api/licensing/shops/{prePkg.Shops[1].ShopId:D}/notices"))!.Notices);
-        Assert.Equal(5, (await ReadScheduledThresholdsAsync(paid.Hosts.LicensingOwner, prePkg.Account, LicenseNoticesV1.ScopeAccount, $"user:{prePkg.Payer.UserId:D}", preTerm)).Length);
-
-        // Case 2: 1 of 2 shops suspended AFTER initial planning -> live projection flips safe, release restores normal, still 5 semantic jobs!
-        paid.At(jan31);
-        var postPkg = await paid.PackageAsync(2, ["Post North", "Post South"]);
-        var (_, postTerm) = await PurchaseAsync(postPkg, "Month");
-        await RefundRequestTests.DrainAsync(paid);
-        await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
-        var postRestrictionId = await RestrictionReleaseTests.SuspendAsync(
-            secAdmin, $"/api/admin/accounts/{postPkg.Account:D}/restrictions", "Shop", postPkg.Shops[0].ShopId);
-        await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
-
-        paid.At(Utc("2028-02-22T04:30:00Z"));
-        var duringSusp = Assert.Single((await postPkg.Payer.Client.GetFromJsonAsync<AccountLicenseNoticesV1>($"/api/billing/accounts/{postPkg.Account:D}/notices"))!.Notices);
-        Assert.True(duringSusp.PaymentDoesNotLiftSuspension);
-        Assert.Equal(LicenseNoticesV1.GuidancePaidRenewalPartialSuspension, duringSusp.GuidanceCode);
-
-        await ReleaseRestrictionAsync(secAdmin, postPkg.Account, postRestrictionId);
-        await ReleaseRestrictionAsync(secAdmin, prePkg.Account, preRestrictionId);
-        await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
-        var afterRelease = Assert.Single((await postPkg.Payer.Client.GetFromJsonAsync<AccountLicenseNoticesV1>($"/api/billing/accounts/{postPkg.Account:D}/notices"))!.Notices);
-        Assert.False(afterRelease.PaymentDoesNotLiftSuspension);
-        Assert.Equal(LicenseNoticesV1.GuidancePaidRenewalDue, afterRelease.GuidanceCode);
-        Assert.Equal(5, (await ReadScheduledThresholdsAsync(paid.Hosts.LicensingOwner, postPkg.Account, LicenseNoticesV1.ScopeAccount, $"user:{postPkg.Payer.UserId:D}", postTerm)).Length);
-        Assert.Equal(5, (await ReadScheduledThresholdsAsync(paid.Hosts.LicensingOwner, prePkg.Account, LicenseNoticesV1.ScopeAccount, $"user:{prePkg.Payer.UserId:D}", preTerm)).Length);
-
-    }
-
-    [Fact]
-    public async Task GraceExpiryRecoversLiveGuidanceAfterFullSuspension()
-    {
-        await using var paid = await SubscriptionRenewalFixture.StartAsync(database, CapacityIncreaseQuoteTests.January31);
-        using var owner = await paid.Checkout.Trial.Catalogue.SignInOwnerAsync();
         using var secAdmin = await SignInAdminWithAsync(
-            paid.Checkout.Trial.Catalogue, owner, "licence-notice-planning.full@example.test", "security-administrator");
-        var fullPkg = await paid.PackageAsync(1, ["Full Suspended"]);
-        var (_, fullTerm) = await PurchaseAsync(fullPkg, "Month");
-        await RefundRequestTests.DrainAsync(paid);
-        var fullId = await RestrictionReleaseTests.SuspendAsync(secAdmin, $"/api/admin/accounts/{fullPkg.Account:D}/restrictions", "Account", null);
-        await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
-        Assert.Equal(
-            [(LicenseNoticesV1.ThresholdGraceExpiry, Utc("2028-03-07T04:30:00Z"))],
-            await ReadScheduledThresholdsAsync(paid.Hosts.LicensingOwner, fullPkg.Account, LicenseNoticesV1.ScopeAccount, $"user:{fullPkg.Payer.UserId:D}", fullTerm));
-        paid.At(Utc("2028-03-07T04:30:00Z"));
-        await AssertRestrictionGuidanceAsync(fullPkg.Payer, fullPkg.Shops[0], fullPkg.Account, "SuspendedNoPaymentLift", true);
-        await ReleaseRestrictionAsync(secAdmin, fullPkg.Account, fullId);
-        await AssertRestrictionGuidanceAsync(fullPkg.Payer, fullPkg.Shops[0], fullPkg.Account, "AccessExpired", false);
-        Assert.Equal(2L, await CountJobsForAccountAsync(paid.Hosts.LicensingOwner, fullPkg.Account));
+            paid.Checkout.Trial.Catalogue,
+            platformOwner,
+            "licence-notice-planning.sec.part@example.test",
+            "security-administrator");
+
+        await VerifySuspensionProjectionAsync(jan31, paid, secAdmin);
+
     }
-
-    private static void AssertCoincidentGraceAndHandoffPolicy(DateTimeOffset jan31)
-    {
-        var anchor = new BillingAnchor(new DateTime(2028, 1, 31, 10, 0, 0, DateTimeKind.Unspecified), BillingCalendar.Zone, BillingPeriod.Month);
-        var oneDayGraceFacts = new SubscriptionAccessFacts(
-            jan31, Utc("2028-02-29T04:30:00Z"), TermEvidenceState.Complete, SubscriptionBasis.Paid,
-            anchor, 0, RefundBoundary: new RefundAccessBoundary(jan31.AddDays(2), jan31.AddDays(3)));
-        Assert.Equal(
-            [
-                (LicenseNoticesV1.ThresholdPaidMinus1Day, jan31.AddDays(1)),
-                (LicenseNoticesV1.ThresholdGraceStart, jan31.AddDays(2)),
-                (LicenseNoticesV1.ThresholdGraceExpiry, jan31.AddDays(3)),
-            ],
-            NotificationSchedulePolicy.PlanThresholds(oneDayGraceFacts, jan31, false, false).Select(i => (i.Threshold, i.DueAt)).ToArray());
-
-        var handoffFacts = new SubscriptionAccessFacts(
-            jan31, Utc("2028-02-29T04:30:00Z"), TermEvidenceState.Complete, SubscriptionBasis.Paid,
-            anchor, 0, HandoffEndsAt: Utc("2028-02-10T04:30:00Z"));
-        Assert.Equal(
-            [
-                (LicenseNoticesV1.ThresholdPaidMinus7Days, Utc("2028-02-03T04:30:00Z")),
-                (LicenseNoticesV1.ThresholdPaidMinus1Day, Utc("2028-02-09T04:30:00Z")),
-            ],
-            NotificationSchedulePolicy.PlanThresholds(handoffFacts, jan31, false, false).Select(i => (i.Threshold, i.DueAt)).ToArray());
-    }
-
-    private static async Task AssertCurrentThresholdBoundaryAsync(
-        BillingDelegationClock clock,
-        HttpClient payerClient,
-        HttpClient shopClient,
-        Guid accountId,
-        Guid shopId,
-        DateTimeOffset boundary,
-        string? expectedBeforeThreshold,
-        string expectedAtThreshold)
-    {
-        clock.Now = boundary.AddTicks(-10);
-        var beforeAcc = await payerClient.GetFromJsonAsync<AccountLicenseNoticesV1>($"/api/billing/accounts/{accountId:D}/notices");
-        var beforeShop = await shopClient.GetFromJsonAsync<ShopLicenseNoticesV1>($"/api/licensing/shops/{shopId:D}/notices");
-        AssertSingleOrEmptyThreshold(beforeAcc!.Notices.Select(n => n.Threshold).ToArray(), expectedBeforeThreshold);
-        AssertSingleOrEmptyThreshold(beforeShop!.Notices.Select(n => n.Threshold).ToArray(), expectedBeforeThreshold);
-
-        foreach (var instant in new[] { boundary, boundary.AddTicks(10) })
-        {
-            clock.Now = instant;
-            var acc = await payerClient.GetFromJsonAsync<AccountLicenseNoticesV1>($"/api/billing/accounts/{accountId:D}/notices");
-            var shop = await shopClient.GetFromJsonAsync<ShopLicenseNoticesV1>($"/api/licensing/shops/{shopId:D}/notices");
-            Assert.Equal([expectedAtThreshold], acc!.Notices.Select(n => n.Threshold).ToArray());
-            Assert.Equal([expectedAtThreshold], shop!.Notices.Select(n => n.Threshold).ToArray());
-        }
-    }
-
-    private static void AssertSingleOrEmptyThreshold(string[] actual, string? expected)
-    {
-        if (expected is null)
-            Assert.Empty(actual);
-        else
-            Assert.Equal([expected], actual);
-    }
-
-    internal static async Task<(string Threshold, DateTimeOffset DueAt)[]> ReadScheduledThresholdsAsync(
-        NpgsqlConnectionStringBuilder settings,
-        Guid accountId,
-        string scopeKind,
-        string recipientKey,
-        Guid? sourceId = null)
-    {
-        await using var conn = new NpgsqlConnection(settings.ConnectionString);
-        await conn.OpenAsync();
-        await using var cmd = new NpgsqlCommand("""
-            SELECT threshold, due_at
-            FROM public.notification_jobs
-            WHERE account_id = $1
-              AND scope_kind = $2
-              AND recipient_key = $3
-              AND ($4::uuid IS NULL OR source_id = $4::uuid)
-            ORDER BY due_at ASC, threshold ASC
-            """, conn);
-        cmd.Parameters.AddWithValue(accountId);
-        cmd.Parameters.AddWithValue(scopeKind);
-        cmd.Parameters.AddWithValue(recipientKey);
-        cmd.Parameters.AddWithValue((object?)sourceId ?? DBNull.Value);
-
-        var list = new List<(string, DateTimeOffset)>();
-        await using var reader = await cmd.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-            list.Add((reader.GetString(0), reader.GetFieldValue<DateTimeOffset>(1)));
-        return [.. list];
-    }
-
-    internal static async Task<long> CountJobsForTermAsync(NpgsqlConnectionStringBuilder settings, Guid accountId, Guid sourceId) =>
-        (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(
-            settings,
-            $"SELECT count(*) FROM public.notification_jobs WHERE account_id = '{accountId:D}' AND source_id = '{sourceId:D}'"))!;
-
-    internal static async Task<long> CountJobsForAccountAsync(NpgsqlConnectionStringBuilder settings, Guid accountId) =>
-        (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(
-            settings,
-            $"SELECT count(*) FROM public.notification_jobs WHERE account_id = '{accountId:D}'"))!;
 }

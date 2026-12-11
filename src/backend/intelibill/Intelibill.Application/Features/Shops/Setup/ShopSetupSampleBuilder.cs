@@ -25,7 +25,12 @@ public sealed class ShopSetupSampleBuilder(
     private const int PageSize = 32;
     private static readonly InstantDiscount NoDiscount = new(InstantDiscountType.None, 0m);
 
-    internal async Task<ShopSetupCandidates> EvaluateAsync(Shop shop, ShopSetupFacts facts, InvoiceSellerProfile? profile, Guid actor, CancellationToken ct)
+    internal async Task<ShopSetupCandidates> EvaluateAsync(
+        Shop shop,
+        ShopSetupFacts facts,
+        InvoiceSellerProfile? profile,
+        Guid actor,
+        CancellationToken ct)
     {
         var now = clock.UtcNow;
         var date = clock.GetBusinessDay(now, shop.BusinessTimeZoneId);
@@ -37,12 +42,16 @@ public sealed class ShopSetupSampleBuilder(
             ? await FindServiceAsync(context, ct)
             : new ShopSetupCandidates(null, false, null, null);
         if (!facts.HasActiveGoods)
+        {
             return services;
+        }
 
         // The caller's transaction holds the licence fence, which is taken before the expiry fence.
         var locked = await expiryFence.AcquireAsync(shop.Id, false, ct);
         if (locked.IsError)
+        {
             return services with { StockReason = locked.FirstError.Code };
+        }
 
         var goods = await FindGoodsAsync(context, services.Sample is null, ct);
         return new(services.Sample ?? goods.Sample, goods.HasUsableStock, goods.StockReason,
@@ -62,11 +71,7 @@ public sealed class ShopSetupSampleBuilder(
                 var sample = await BuildAsync(
                     context,
                     line,
-                    service.Name,
-                    service.Code,
-                    service.HsnCode,
-                    null,
-                    service.SupplyClass,
+                    new SampleSellable(service.Name, service.Code, service.HsnCode, null, service.SupplyClass),
                     ct);
                 if (sample.IsError)
                 {
@@ -84,7 +89,9 @@ public sealed class ShopSetupSampleBuilder(
             }
 
             if (services.Count < PageSize)
+            {
                 return new(null, false, null, reason);
+            }
         }
     }
 
@@ -97,9 +104,15 @@ public sealed class ShopSetupSampleBuilder(
         {
             var goods = await repository.GetGoodsAsync(context.ShopId, offset, PageSize, ct);
             if (goods.Count == 0)
+            {
                 break;
+            }
 
-            var expiry = await expiryGuard.BeginEvaluationAsync(context.ShopId, context.Day.Date, goods.Select(candidate => candidate.Item.Id), ct);
+            var expiry = await expiryGuard.BeginEvaluationAsync(
+                context.ShopId,
+                context.Day.Date,
+                goods.Select(candidate => candidate.Item.Id),
+                ct);
             foreach (var candidate in goods)
             {
                 var stock = ResolveQuantity(candidate, expiry.EvaluateBatch(candidate.Batch));
@@ -111,7 +124,9 @@ public sealed class ShopSetupSampleBuilder(
 
                 hasUsableStock = true;
                 if (!needSample || context.Profile is null)
+                {
                     return new(null, true, null, null);
+                }
 
                 var (item, batch, _) = candidate;
                 var line = new SalePricingLineCalculationRequest(batch.Id, stock.Value, batch.GetProfitCostPrice(),
@@ -119,11 +134,7 @@ public sealed class ShopSetupSampleBuilder(
                 var sample = await BuildAsync(
                     context,
                     line,
-                    item.Name,
-                    item.Barcode,
-                    item.HsnCode,
-                    item,
-                    item.SupplyClass,
+                    new SampleSellable(item.Name, item.Barcode, item.HsnCode, item, item.SupplyClass),
                     ct);
                 if (sample.IsError)
                 {
@@ -141,7 +152,9 @@ public sealed class ShopSetupSampleBuilder(
             }
 
             if (goods.Count < PageSize)
+            {
                 break;
+            }
         }
 
         return new(null, hasUsableStock, hasUsableStock ? null : stockReason ?? "ShopSetup.OpeningStockRequired", catalogReason);
@@ -151,48 +164,72 @@ public sealed class ShopSetupSampleBuilder(
     {
         var (item, batch, aggregate) = candidate;
         if (batch.UnquarantinedQuantity == 0m && batch.QuarantinedQuantity > 0m)
+        {
             return Errors.Expiry.Quarantined;
+        }
+
         if (!decision.Allowed)
+        {
             return Error.Conflict(decision.ReasonCode!, "Current expiry policy blocks this lot.");
+        }
+
         if (decision.RequiresApproval)
+        {
             return Error.Conflict("Expiry.ApprovalRequired", "This lot needs an expiry warning approval.");
+        }
+
         var catalogUnit = QuantityUnits.Resolve(item.Uom);
         if (string.IsNullOrWhiteSpace(item.Uom) || item.QuantityScale is < 0 or > QuantityUnits.MaxScale
             || item.UnitCode != catalogUnit?.Code || (catalogUnit is not null && item.QuantityScale != catalogUnit.Scale))
+        {
             return Errors.ShopSetup.UnitReviewRequired;
+        }
 
         var quantity = decimal.Round(Math.Min(decision.AvailableQuantity, 1m), item.QuantityScale, MidpointRounding.ToZero);
         if (quantity <= 0m)
+        {
             return Errors.Sale.QuantityPrecisionExceeded(item.Barcode, item.Uom, item.QuantityScale);
+        }
+
         if (aggregate is null)
+        {
             return Errors.Sale.InventoryAggregateNotFound(item.Barcode);
+        }
+
         if (aggregate < quantity)
+        {
             return Errors.ShopSetup.AggregateStockInsufficient;
+        }
+
         return quantity;
     }
 
     private static async Task<ErrorOr<ShopSetupSampleDto>> BuildAsync(
         SampleContext context,
         SalePricingLineCalculationRequest request,
-        string name,
-        string code,
-        string? hsn,
-        Item? item,
-        GstSupplyClass supplyClass,
+        SampleSellable sellable,
         CancellationToken ct)
     {
+        var (name, code, hsn, item, _) = sellable;
         var mode = SalesGstPolicy.From(context.Profile!.Seller.TaxRegime);
         if (mode != SalesGstMode.NoGst && !SaleLineValidator.IsValidTaxRatePercent(request.TaxRatePercent))
+        {
             return Errors.Sale.InvalidTaxRatePercent;
+        }
+
         if (mode != SalesGstMode.NoGst && !string.IsNullOrWhiteSpace(hsn) && !Domain.Common.HsnCode.IsWellFormed(hsn))
+        {
             return Errors.Sale.InvalidHsnCode;
+        }
 
         var rules = await context.DiscountRules.Value;
         ct.ThrowIfCancellationRequested();
         var priced = SalePricingCalculator.Calculate(
             new SalePricingCalculationRequest(context.ShopId, context.Now, [SalesGstPolicy.Apply(mode, request)], NoDiscount), rules);
         if (priced.IsError)
+        {
             return priced.Errors;
+        }
 
         var totals = priced.Value;
         var line = totals.Lines[0];
@@ -207,12 +244,26 @@ public sealed class ShopSetupSampleBuilder(
             null, null, null, PaymentMethod.Cash, totals.TotalAmount, 0m, context.Now, context.Day,
             configured?.RuleId, configured?.RuleType, configured?.Percentage, configured?.ThresholdAmount);
         if (sale.IsError)
+        {
             return sale.Errors;
+        }
 
+        return BuildSampleDocument(context, sellable, line, sale.Value);
+    }
+
+    private sealed record SampleSellable(string Name, string Code, string? Hsn, Item? Item, GstSupplyClass SupplyClass);
+
+    private static ErrorOr<ShopSetupSampleDto> BuildSampleDocument(
+        SampleContext context,
+        SampleSellable sellable,
+        SalePricingLineCalculation line,
+        Sale sale)
+    {
+        var item = sellable.Item;
         var units = item is null ? null : new Dictionary<Guid, string> { [item.Id] = item.DocumentUnit };
         var classKey = item?.Id ?? line.ServiceId;
         var supplyClasses = classKey is { } id
-            ? new Dictionary<Guid, GstSupplyClass> { [id] = supplyClass }
+            ? new Dictionary<Guid, GstSupplyClass> { [id] = sellable.SupplyClass }
             : null;
         var document = InvoiceDocumentBuilder.Build(
             new InvoiceIssueContext(
@@ -224,9 +275,11 @@ public sealed class ShopSetupSampleBuilder(
                 units,
                 context.Day.Date,
                 supplyClasses),
-            sale.Value);
+            sale);
         if (document.IsError)
+        {
             return document.Errors;
+        }
 
         return new ShopSetupSampleDto(true, document.Value with { Number = string.Empty }, line.LineType, context.Now);
     }

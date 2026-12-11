@@ -81,7 +81,10 @@ internal sealed partial class RefundApprovalStore(LicensingDbContext db, Subscri
             .SingleAsync(ct);
         if (funded is not { } term
                 || await reader.ReadTermAsync(account, term, ct) is not { } row)
+        {
             return null;
+        }
+
         var shops = await db.RefundTargetShops(account, term, at)
             .AsNoTracking()
             .OrderBy(persistedRow => persistedRow.ShopId)
@@ -98,12 +101,12 @@ internal sealed partial class RefundApprovalStore(LicensingDbContext db, Subscri
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var state = await db.Database.SqlQuery<TargetState>(
                 $"""
-                            SELECT coalesce((SELECT max(d.term_revision) FROM public.refund_access_decisions d
-                                    WHERE d.account_id = {account} AND d.term_id = {term}), 0)::bigint AS term_revision,
-                                public.refund_term_committed({account}, {term}) AS committed,
-                                coalesce((SELECT max(i.target_revision) FROM public.capacity_increases i
-                                    WHERE i.account_id = {account} AND i.term_id = {term} AND i.state = 'Applied'), 0)::bigint AS capacity_revision
-                            """)
+                SELECT coalesce((SELECT max(d.term_revision) FROM public.refund_access_decisions d
+                        WHERE d.account_id = {account} AND d.term_id = {term}), 0)::bigint AS term_revision,
+                    public.refund_term_committed({account}, {term}) AS committed,
+                    coalesce((SELECT max(i.target_revision) FROM public.capacity_increases i
+                        WHERE i.account_id = {account} AND i.term_id = {term} AND i.state = 'Applied'), 0)::bigint AS capacity_revision
+                """)
             .SingleAsync(ct);
         return new(row, shops, state.TermRevision, state.Committed, state.CapacityRevision);
     }
@@ -193,7 +196,10 @@ internal sealed partial class RefundApprovalStore(LicensingDbContext db, Subscri
         }
 
         if (await InsertAttemptAsync(receipt, access, source.AttemptId.Value, ct) != 1)
+        {
             return false;
+        }
+
         {
             var statementRow = CreateRefundWorkRecordForSave(receipt);
             await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
@@ -210,7 +216,7 @@ internal sealed partial class RefundApprovalStore(LicensingDbContext db, Subscri
     /// The provider refund attempt copies the approval's pin and binds the original provider order and payment
     /// references, the term's named affiliations, the latest applied decision it follows and the applied capacity.
     /// </summary>
-     // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
+    // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
     private Task<int> InsertAttemptAsync(
         RefundApprovalReceipt receipt,
         RefundAccessImpact access,
@@ -218,33 +224,33 @@ internal sealed partial class RefundApprovalStore(LicensingDbContext db, Subscri
         CancellationToken ct) =>
         db.Database.ExecuteSqlAsync(
             $"""
-                            INSERT INTO public.refund_attempts (reservation_id, account_id, approval_id, decision_id, refund_request_id,
-                                confirmation_id, order_id, attempt_id, provider_id, provider_account_id, environment,
-                                configuration_version, order_reference, payment_reference, affiliations, predecessor, capacity_revision,
-                                amount_paise, currency, payment_amount_paise)
-                            SELECT a.reservation_id, a.account_id, a.approval_id, {receipt.AccessDecisionId}, a.refund_request_id,
-                                a.confirmation_id, a.order_id, a.attempt_id, a.provider_id, a.provider_account_id, a.environment,
-                                a.configuration_version, s.provider_order_reference, v.provider_payment_reference,
-                                coalesce((SELECT jsonb_object_agg(x.shop_id, x.request_id)
-                                    FROM public.refund_target_shops(a.account_id, {access.TermId}, a.decided_at) x), jsonb_build_object()),
-                                (SELECT d.decision_id FROM public.applied_refund_decisions d WHERE d.account_id = a.account_id
-                                    AND d.term_id = {access.TermId} AND d.term_revision IS NOT NULL ORDER BY d.term_revision DESC LIMIT 1),
-                                coalesce((SELECT max(i.target_revision) FROM public.capacity_increases i
-                                    WHERE i.account_id = a.account_id AND i.term_id = {access.TermId} AND i.state = 'Applied'), 0),
-                                a.amount_paise, a.currency, a.payment_amount_paise
-                            FROM public.refund_approvals a
-                            JOIN public.payment_confirmations c ON c.confirmation_id = a.confirmation_id
-                                AND c.account_id = a.account_id AND c.attempt_id = a.attempt_id
-                            JOIN public.verified_payments v ON v.account_id = a.account_id AND v.order_id = a.order_id
-                                AND v.attempt_id = a.attempt_id
-                            JOIN public.payment_attempt_sessions s ON s.account_id = a.account_id AND s.attempt_id = a.attempt_id
-                            WHERE a.account_id = {receipt.AccountId} AND a.approval_id = {receipt.ApprovalId} AND a.attempt_id = {attempt}
-                                AND s.provider_order_reference = c.facts->>'providerOrderReference'
-                                AND v.provider_payment_reference = c.facts->>'providerPaymentReference'
-                                AND (v.provider_id, v.provider_account_id, v.environment, v.configuration_version, v.amount_paise, v.currency)
-                                    = (a.provider_id, a.provider_account_id, a.environment, a.configuration_version,
-                                        a.payment_amount_paise, a.currency)
-                            """,
+            INSERT INTO public.refund_attempts (reservation_id, account_id, approval_id, decision_id, refund_request_id,
+                confirmation_id, order_id, attempt_id, provider_id, provider_account_id, environment,
+                configuration_version, order_reference, payment_reference, affiliations, predecessor, capacity_revision,
+                amount_paise, currency, payment_amount_paise)
+            SELECT a.reservation_id, a.account_id, a.approval_id, {receipt.AccessDecisionId}, a.refund_request_id,
+                a.confirmation_id, a.order_id, a.attempt_id, a.provider_id, a.provider_account_id, a.environment,
+                a.configuration_version, s.provider_order_reference, v.provider_payment_reference,
+                coalesce((SELECT jsonb_object_agg(x.shop_id, x.request_id)
+                    FROM public.refund_target_shops(a.account_id, {access.TermId}, a.decided_at) x), jsonb_build_object()),
+                (SELECT d.decision_id FROM public.applied_refund_decisions d WHERE d.account_id = a.account_id
+                    AND d.term_id = {access.TermId} AND d.term_revision IS NOT NULL ORDER BY d.term_revision DESC LIMIT 1),
+                coalesce((SELECT max(i.target_revision) FROM public.capacity_increases i
+                    WHERE i.account_id = a.account_id AND i.term_id = {access.TermId} AND i.state = 'Applied'), 0),
+                a.amount_paise, a.currency, a.payment_amount_paise
+            FROM public.refund_approvals a
+            JOIN public.payment_confirmations c ON c.confirmation_id = a.confirmation_id
+                AND c.account_id = a.account_id AND c.attempt_id = a.attempt_id
+            JOIN public.verified_payments v ON v.account_id = a.account_id AND v.order_id = a.order_id
+                AND v.attempt_id = a.attempt_id
+            JOIN public.payment_attempt_sessions s ON s.account_id = a.account_id AND s.attempt_id = a.attempt_id
+            WHERE a.account_id = {receipt.AccountId} AND a.approval_id = {receipt.ApprovalId} AND a.attempt_id = {attempt}
+                AND s.provider_order_reference = c.facts->>'providerOrderReference'
+                AND v.provider_payment_reference = c.facts->>'providerPaymentReference'
+                AND (v.provider_id, v.provider_account_id, v.environment, v.configuration_version, v.amount_paise, v.currency)
+                    = (a.provider_id, a.provider_account_id, a.environment, a.configuration_version,
+                        a.payment_amount_paise, a.currency)
+            """,
             ct);
 
     private sealed record TargetState(long TermRevision, bool Committed, long CapacityRevision);

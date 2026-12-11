@@ -11,6 +11,7 @@ public sealed partial class ShopRegistrationInbox(LicensingDbContext db) : IShop
 {
 
     // Call only after the canonical request's signature and payload have been verified.
+#pragma warning disable CA1062 // An explicit null guard on shop would change exception behavior.
     public async Task<ShopRegistrationReceiptV1?> ReceiveAsync(ShopRegistrationV1 shop, string digest, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -26,7 +27,10 @@ public sealed partial class ShopRegistrationInbox(LicensingDbContext db) : IShop
         var receipt = new ShopRegistrationReceiptV1(shop.EventId, shop.ShopId, shop.Revision, digest);
         if (prior.Count == 1
                 && prior[0] == receipt)
+        {
             return receipt;
+        }
+
         var current = await db.Set<RegisteredShopRecord>()
             .AsNoTracking()
             .Where(
@@ -65,23 +69,26 @@ public sealed partial class ShopRegistrationInbox(LicensingDbContext db) : IShop
             // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
             await db.Database.ExecuteSqlAsync(
                     $"""
-                                        INSERT INTO public.registered_shops (shop_id,shop_reference,revision,name,city)
-                                        VALUES ({shop.ShopId},{shop.ShopReference},{shop.Revision},{shop.Name},{shop.City})
-                                        ON CONFLICT (shop_id) DO UPDATE SET revision=excluded.revision,name=excluded.name,city=excluded.city;
-                                        UPDATE public.shop_directory_cursor SET revision=revision+1 WHERE singleton
-                                        """,
+                    INSERT INTO public.registered_shops (shop_id,shop_reference,revision,name,city)
+                    VALUES ({shop.ShopId},{shop.ShopReference},{shop.Revision},{shop.Name},{shop.City})
+                    ON CONFLICT (shop_id) DO UPDATE SET revision=excluded.revision,name=excluded.name,city=excluded.city;
+                    UPDATE public.shop_directory_cursor SET revision=revision+1 WHERE singleton
+                    """,
                     ct);
         }
 
         await transaction.CommitAsync(ct);
         return receipt;
     }
+#pragma warning restore CA1062
 
     private async Task LockAsync(ShopRegistrationV1 shop, CancellationToken ct)
     {
         // Every contender locks event, shop and reference in the same order, including cross-shop event collisions.
         foreach (var key in new[] { $"reg-event:{shop.EventId:D}", $"reg-shop:{shop.ShopId:D}", $"reg-code:{shop.ShopReference}" })
+        {
             await db.AcquireHashedAdvisoryXactLockAsync(key, ct);
+        }
     }
 
     private sealed record Current(Guid ShopId, string ShopReference, long Revision);

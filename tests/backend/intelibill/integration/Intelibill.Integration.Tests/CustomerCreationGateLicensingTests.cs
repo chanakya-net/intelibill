@@ -53,7 +53,9 @@ public sealed partial class CustomerCreationGateLicensingTests
         await EnforceAsync(shop);
 
         if (state == "Stale")
+        {
             _clock.Now = verified.AddHours(48);
+        }
 
         await AssertProblemAsync(await CreateCustomerAsync(client, "Refused"), status, code);
         await AssertCustomerCountAsync(shop, 0);
@@ -69,7 +71,9 @@ public sealed partial class CustomerCreationGateLicensingTests
         using var client = CreateClient(host);
         var shop = await CreateShopAsync(client);
         if (projected)
+        {
             await ApplyAsync(await BindAsync(shop), _clock.Now.AddDays(1), state: "PendingActivation");
+        }
 
         using var response = await CreateCustomerAsync(client, "Observe only");
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -79,7 +83,10 @@ public sealed partial class CustomerCreationGateLicensingTests
     private static Task<HttpResponseMessage> CreateCustomerAsync(HttpClient client, string name, decimal creditLimit = 0m) =>
         client.PostAsJsonAsync("/api/customers", new
         {
-            name, phoneNumber = "+919111111111", isActive = true, creditLimit,
+            name,
+            phoneNumber = "+919111111111",
+            isActive = true,
+            creditLimit,
             creditPolicyMode = creditLimit > 0 ? "Enforced" : "NoCredit",
         }, Ct);
 }

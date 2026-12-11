@@ -100,11 +100,13 @@ public sealed partial class LicenceNoticePlanningTests
         Assert.NotEqual("***@example.test", NotificationPlanner.MaskEmail("***@example.test"));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData("a", "***")]
     [InlineData("****", "***")]
     [InlineData("𐐨", "***")]
     public async Task OneCharacterEmailLocalPartIsMaskedInContactsJobsAndPreviewWhileDeliverable(string local, string expected)
+#pragma warning restore CA1506
     {
         var jan31 = Utc("2028-01-31T04:30:00Z");
         await using var paid = await SubscriptionRenewalFixture.StartAsync(database, jan31);
@@ -151,7 +153,11 @@ public sealed partial class LicenceNoticePlanningTests
 
         var catalogue = paid.Checkout.Trial.Catalogue;
         using var platformOwner = await catalogue.SignInOwnerAsync();
-        using var billing = await SignInAdminWithAsync(catalogue, platformOwner, "licence-notice-planning.shortmask@example.test", "billing");
+        using var billing = await SignInAdminWithAsync(
+            catalogue,
+            platformOwner,
+            "licence-notice-planning.shortmask@example.test",
+            "billing");
         using var preview = await billing.SendAsync(HttpMethod.Get, $"/api/admin/accounts/{package.Account:D}/notifications");
         var previewRaw = await preview.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
@@ -179,7 +185,9 @@ public sealed partial class LicenceNoticePlanningTests
         SubscriptionRenewalFixture paid, Guid account, Guid? shop, Guid? affiliation, Guid[] actors) =>
         new(1, Guid.NewGuid(), paid.Checkout.Delivery.AuthClock.GetUtcNow().AddSeconds(15), account, affiliation, shop, actors, null, 50);
 
-    private static async Task<HttpResponseMessage> SendRecipientRequestAsync(SubscriptionRenewalFixture paid, NoticeRecipientAuthorityRequestV1 payload)
+    private static async Task<HttpResponseMessage> SendRecipientRequestAsync(
+        SubscriptionRenewalFixture paid,
+        NoticeRecipientAuthorityRequestV1 payload)
     {
         var clock = paid.Checkout.Delivery.AuthClock;
         var bytes = JsonSerializer.SerializeToUtf8Bytes(payload, EntitlementSnapshotsV1.Json);
@@ -203,7 +211,8 @@ public sealed partial class LicenceNoticePlanningTests
         await using var conn = new NpgsqlConnection(settings.ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(
-            "SELECT scope_kind, scope_id, recipient_key, destination_hint, protected_destination FROM public.notification_jobs WHERE account_id = $1 AND destination_hint IS NOT NULL",
+            "SELECT scope_kind, scope_id, recipient_key, destination_hint, protected_destination FROM " +
+            "public.notification_jobs WHERE account_id = $1 AND destination_hint IS NOT NULL",
             conn);
         cmd.Parameters.AddWithValue(accountId);
         await using var reader = await cmd.ExecuteReaderAsync();

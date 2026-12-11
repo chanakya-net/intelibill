@@ -41,12 +41,15 @@ public sealed record AccessAttentionCursor(
         LastShopId,
         LastAffiliationId);
 
+#pragma warning disable CA1062 // An explicit null guard on protector would change exception behavior.
     public string Encode(IReportingCursorProtector protector) =>
         protector.Protect(
             PurposeKind,
             Account ?? Guid.Empty,
             JsonSerializer.SerializeToUtf8Bytes(this, Json));
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on caller and protector and selection would change exception behavior.
     /// <summary>Null when absent; InvalidPage when tampered, malformed or minted for another caller or filter.</summary>
     public static ErrorOr<AccessAttentionCursor?> Decode(
         IReportingCursorProtector protector,
@@ -83,6 +86,7 @@ public sealed record AccessAttentionCursor(
             && cursor.AckAgeMinutes == selection.AckAgeMinutes;
         return valid ? cursor : Errors.Reporting.InvalidPage;
     }
+#pragma warning restore CA1062
 }
 
 /// <summary>Validated access-attention filters parsed strictly after live provider authorization.</summary>
@@ -96,6 +100,7 @@ public sealed record AccessAttentionSelection(
 {
     public const int MaxWindowMinutes = 525_600;
 
+#pragma warning disable CA1062 // An explicit null guard on request would change exception behavior.
     public static ErrorOr<AccessAttentionSelection> Parse(AccessAttentionRequest request)
     {
         var account = ParseOptionalGuid(request.AccountId);
@@ -144,6 +149,7 @@ public sealed record AccessAttentionSelection(
             ackAge.Value,
             limit);
     }
+#pragma warning restore CA1062
 
     private static ErrorOr<Guid?> ParseOptionalGuid(string? raw)
     {

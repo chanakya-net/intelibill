@@ -28,19 +28,19 @@ internal static class TallyExportStreamWriter
         CancellationToken ct)
     {
         var version = SalesExportMetadataDto.CurrentAccountingExportVersion;
-        WriteScopedPayload(request, ledgers.CompanyName, version, masters, vouchers, destination, ct);
+        WriteScopedPayload(request, (ledgers.CompanyName, version), masters, vouchers, destination, ct);
         return BuildMetadata(request, masters, vouchers);
     }
 
     private static void WriteScopedPayload(
         TallyRenderRequest request,
-        string companyName,
-        string version,
+        (string CompanyName, string Version) company,
         List<TallyXmlRecord> masters,
         List<TallyXmlRecord> vouchers,
         Stream destination,
         CancellationToken ct)
     {
+        var (companyName, version) = company;
         if (request.Scope == TallyExportScope.All)
         {
             TallyExportPackage.WriteToStream(

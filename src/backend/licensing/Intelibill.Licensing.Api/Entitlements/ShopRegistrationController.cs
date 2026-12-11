@@ -26,12 +26,18 @@ public sealed class ShopRegistrationController(LicensingEntitlementTransport tra
     {
         if (await PrivateIntegrationRequest.ReadAsync(HttpContext, ShopRegistrationV1.Path, BodyLimit) is not { } request
             || transport.VerifyRegistration(request.Token, request.Body) is not { } proof)
+        {
             return Results.Unauthorized();
+        }
+
         try
         {
             var shop = JsonSerializer.Deserialize<ShopRegistrationV1>(request.Body, EntitlementSnapshotsV1.Json);
             if (shop?.IsValid() != true)
+            {
                 return Results.BadRequest();
+            }
+
             var receipt = await bus.InvokeAsync<ErrorOr<ShopRegistrationReceiptV1>>(
 
                 new ReceiveShopRegistrationCommand(shop, proof.Digest),

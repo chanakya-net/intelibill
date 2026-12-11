@@ -16,35 +16,52 @@ public sealed class DeactivateServiceCommandHandler(
     IShopLicenceFence licenceFence,
     ILiveSessionAuthority authority)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<Success>> HandleAsync(DeactivateServiceCommand command, CancellationToken cancellationToken)
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Service.UserIsNotOwnerOrManager;
+        }
 
         return await PostingTransaction.RunAsync<Success>(unitOfWork,
             ct => EditAsync(command, ct), cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Success>> EditAsync(DeactivateServiceCommand command, CancellationToken cancellationToken)
     {
         // The definition already exists. Preserve the existing edit contract and serialize suspension.
         var licence = await licenceFence.EnterForSessionAsync(authority, command.Session, command.ActorUserId,
             command.ActiveShopId, LicenceAction.OperationalCapacity, cancellationToken);
-        if (licence.IsError) return licence.Errors;
-        if (licence.Value.SuspensionDenial() is { } denial) return denial;
+        if (licence.IsError)
+        {
+            return licence.Errors;
+        }
+
+        if (licence.Value.SuspensionDenial() is { } denial)
+        {
+            return denial;
+        }
 
         var service = await serviceRepository.GetByIdAsync(command.ServiceId, cancellationToken);
         if (service is null || service.ShopId != command.ActiveShopId)
+        {
             return Errors.Service.NotFound;
+        }
 
         service.Deactivate(command.ActorUserId);
 

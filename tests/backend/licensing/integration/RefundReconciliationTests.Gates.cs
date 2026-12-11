@@ -13,17 +13,19 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class RefundReconciliationTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData("Development")]
     [InlineData("Testing")]
     public async Task LivePinNeverDispatchesRefundPostOnLocalHostsWhileTestAndSimulatorDispatch(string hostEnvironment)
+#pragma warning restore CA1506
     {
         const string liveKey = "rzp_live_refund-reconciliation";
         const string liveSecret = "live-fixture-secret";
         const string testKey = "rzp_test_refund-reconciliation";
         const string testSecret = "test-fixture-secret";
-        var liveFake = new FakeRazorpay(liveKey, liveSecret, sequenceStart: 100);
-        var testFake = new FakeRazorpay(testKey, testSecret, sequenceStart: 500);
+        using var liveFake = new FakeRazorpay(liveKey, liveSecret, sequenceStart: 100);
+        using var testFake = new FakeRazorpay(testKey, testSecret, sequenceStart: 500);
         using var transport = new PinCountingTransport(liveFake, testFake, liveKey, liveSecret);
         var settings = MultiEnvironmentSettings(liveKey, liveSecret, testKey, testSecret);
 
@@ -61,7 +63,9 @@ public sealed partial class RefundReconciliationTests
         const string liveScope = "reservation_id IN (SELECT reservation_id FROM refund_attempts WHERE environment='Live')";
         while (await fixture.CountAsync("refund_work", "state='Confirmed' AND NOT (" + liveScope + ")") < 2
             || await fixture.CountAsync("refund_observations", liveScope) < 1)
+        {
             await Task.Delay(100, deadline.Token);
+        }
 
         Assert.Equal(0, RefundPosts(liveFake));
         Assert.DoesNotContain(liveFake.Calls, c => c.Contains("/refund", StringComparison.Ordinal));
@@ -86,7 +90,10 @@ public sealed partial class RefundReconciliationTests
             WHERE reservation_id IN (SELECT reservation_id FROM public.refund_attempts WHERE environment='Live');
             """);
         while (await fixture.CountAsync("refund_work", "state='Confirmed'") < 3)
+        {
             await Task.Delay(100, ct);
+        }
+
         Assert.Equal(0, RefundPosts(liveFake));
         Assert.Equal(3L, await fixture.CountAsync("refund_work", "state='Confirmed'"));
     }
@@ -94,7 +101,7 @@ public sealed partial class RefundReconciliationTests
     [Fact]
     public async Task BelowMinimumRefundIsDurablyHeldWithBoundedSchedulingWhileMinimumDispatches()
     {
-        var fake = new FakeRazorpay("rzp_test_min", "min-secret");
+        using var fake = new FakeRazorpay("rzp_test_min", "min-secret");
         var settings = RazorpayPlusSimulatorSettings("rzp_test_min", "min-secret");
         await using var fixture = await RefundApprovalTests.StartAsync(database, Instant, settings, razorpayHandler: fake);
         fake.Clock = () => fixture.Checkout.CheckoutClock.Now;
@@ -143,7 +150,7 @@ public sealed partial class RefundReconciliationTests
     [Fact]
     public async Task TemporarilyMissingRazorpayCredentialsStayRecoverableAfterRestoration()
     {
-        var fake = new FakeRazorpay("rzp_test_cred", "cred-secret");
+        using var fake = new FakeRazorpay("rzp_test_cred", "cred-secret");
         var settings = RazorpayPlusSimulatorSettings("rzp_test_cred", "cred-secret");
         await using var fixture = await RefundApprovalTests.StartAsync(database, Instant, settings, razorpayHandler: fake);
         fake.Clock = () => fixture.Checkout.CheckoutClock.Now;
@@ -206,7 +213,11 @@ public sealed partial class RefundReconciliationTests
         return (package, request, confirmation, quote.OrderId);
     }
 
-    private static Dictionary<string, string?> MultiEnvironmentSettings(string liveKey, string liveSecret, string testKey, string testSecret)
+    private static Dictionary<string, string?> MultiEnvironmentSettings(
+        string liveKey,
+        string liveSecret,
+        string testKey,
+        string testSecret)
     {
         var settings = new Dictionary<string, string?>(SimulatorPurchaseFixture.SimulatorSettings);
         AddRazorpayProfile(settings, 0, "live", "acc_live919", "Live", "live/1", "FixtureCredentials:Live", liveKey, liveSecret);
@@ -231,8 +242,10 @@ public sealed partial class RefundReconciliationTests
         return settings;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static void AddRazorpayProfile(Dictionary<string, string?> settings, int index, string id, string account,
         string environment, string version, string reference, string keyId, string secret)
+#pragma warning restore IB1004
     {
         settings[$"Payments:Profiles:{index}:Id"] = id;
         settings[$"Payments:Profiles:{index}:ProviderId"] = "razorpay";
@@ -241,7 +254,10 @@ public sealed partial class RefundReconciliationTests
         settings[$"Payments:Profiles:{index}:ConfigurationVersion"] = version;
         settings[$"Payments:Profiles:{index}:CredentialReference"] = reference;
         foreach (var (name, value) in FakeRazorpay.Settings().Where(p => p.Key.StartsWith("Payments:Razorpay:", StringComparison.Ordinal)))
+        {
             settings[reference + ":" + name[18..]] = value;
+        }
+
         settings[reference + ":KeyId"] = keyId;
         settings[reference + ":KeySecret"] = secret;
         settings[reference + ":AccountId"] = account;
@@ -258,7 +274,8 @@ public sealed partial class RefundReconciliationTests
             (request.Headers.Authorization?.Parameter == liveAuth ? liveInvoker : testInvoker).SendAsync(request, ct);
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { liveInvoker.Dispose(); testInvoker.Dispose(); }
+            if (disposing)
+            { liveInvoker.Dispose(); testInvoker.Dispose(); }
             base.Dispose(disposing);
         }
     }

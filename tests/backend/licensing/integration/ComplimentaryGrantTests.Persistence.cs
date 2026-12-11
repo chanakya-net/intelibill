@@ -19,7 +19,10 @@ public sealed partial class ComplimentaryGrantTests
         var (account, payer, free) = await fixture.SeedAccountAsync(1);
         var paid = await fixture.AffiliatedShopAsync(account, payer, new Seed(AccessStatusFixture.Utc("2027-02-01T04:30:00Z"), PaidEnds,
             AnchorLocal: "2027-02-01 10:00:00"));
-        var future = await fixture.AffiliatedShopAsync(account, payer, new Seed(FutureStarts, AccessStatusFixture.Utc("2027-04-15T04:30:00Z"),
+        var future = await fixture.AffiliatedShopAsync(
+            account,
+            payer,
+            new Seed(FutureStarts, AccessStatusFixture.Utc("2027-04-15T04:30:00Z"),
             AnchorLocal: "2027-03-15 10:00:00"));
         var legacy = await fixture.AffiliatedShopAsync(account, payer, new Seed(AccessStatusFixture.Utc("2027-01-01T00:00:00Z"),
             AccessStatusFixture.Utc("2027-06-01T00:00:00Z"), Basis: null));
@@ -114,25 +117,70 @@ public sealed partial class ComplimentaryGrantTests
         await Refused(Draft(shops, reason: new string('r', 501)), HttpStatusCode.BadRequest, "Grant.Invalid");
         await Refused(Draft(shops, reason: "line\nbreak"), HttpStatusCode.BadRequest, "Grant.Invalid");
         await Refused(Draft([.. Enumerable.Range(0, 101).Select(_ => Guid.NewGuid())]), HttpStatusCode.BadRequest, "Grant.Invalid");
-        await Refused(new { shopIds = shops, startsAt = "2027-03-01T00:00:00", endsAt = "2027-04-01T00:00:00Z", memberAllowance = 2, reason = "No offset" },
+        await Refused(
+            new
+            {
+                shopIds = shops,
+                startsAt = "2027-03-01T00:00:00",
+                endsAt = "2027-04-01T00:00:00Z",
+                memberAllowance = 2,
+                reason = "No offset"
+            },
             HttpStatusCode.BadRequest, "Grant.Invalid");
-        await Refused(new { shopIds = shops, startsAt = "2027-03-01T00:00:00.0000001Z", endsAt = "2027-04-01T00:00:00Z", memberAllowance = 2, reason = "Sub-microsecond" },
+        await Refused(
+            new
+            {
+                shopIds = shops,
+                startsAt = "2027-03-01T00:00:00.0000001Z",
+                endsAt = "2027-04-01T00:00:00Z",
+                memberAllowance = 2,
+                reason = "Sub-microsecond"
+            },
             HttpStatusCode.BadRequest, "Grant.Invalid");
-        await Refused(new { shopIds = shops, startsAt = "9999-12-31T23:59:59Z", endsAt = "+10000-01-01T00:00:00Z", memberAllowance = 2, reason = "Overflow" },
+        await Refused(
+            new
+            {
+                shopIds = shops,
+                startsAt = "9999-12-31T23:59:59Z",
+                endsAt = "+10000-01-01T00:00:00Z",
+                memberAllowance = 2,
+                reason = "Overflow"
+            },
             HttpStatusCode.BadRequest, "Grant.Invalid");
-        await Refused(new { shopIds = shops, startsAt = (string?)null, endsAt = "2027-04-01T00:00:00Z", memberAllowance = 2, reason = "Open" },
+        await Refused(
+            new { shopIds = shops, startsAt = (string?)null, endsAt = "2027-04-01T00:00:00Z", memberAllowance = 2, reason = "Open" },
             HttpStatusCode.BadRequest, "Grant.Invalid");
-        await Refused(new { shopIds = shops, startsAt = "2027-03-01T00:00:00Z", endsAt = "2027-04-01T00:00:00Z", memberAllowance = "2", reason = "String number" },
+        await Refused(
+            new
+            {
+                shopIds = shops,
+                startsAt = "2027-03-01T00:00:00Z",
+                endsAt = "2027-04-01T00:00:00Z",
+                memberAllowance = "2",
+                reason = "String number"
+            },
             HttpStatusCode.BadRequest, "Grant.Invalid");
         await Refused(Draft(foreign), HttpStatusCode.BadRequest, "Grant.ShopNotAffiliated");
         await Refused(Draft([Guid.NewGuid()]), HttpStatusCode.BadRequest, "Grant.ShopNotAffiliated");
         await Refused(Draft(shops, Now.AddDays(-30), Now), HttpStatusCode.BadRequest, "Grant.AlreadyEnded");
 
+        await VerifyPastStartRefusedAsync(fixture, manager, account, shops);
+    }
+
+    private static async Task VerifyPastStartRefusedAsync(
+        ComplimentaryGrantFixture fixture,
+        SessionRefreshCookieBrowser manager,
+        Guid account,
+        Guid[] shops)
+    {
         // An explicit already-started interval keeps its recorded start; offsets normalize to the same instant.
         var started = await PreviewAsync(manager, account, new
         {
-            shopIds = shops, startsAt = "2027-02-20T05:30:00+05:30", endsAt = "2027-03-31T18:30:00.000001Z",
-            memberAllowance = 2, reason = "Already started",
+            shopIds = shops,
+            startsAt = "2027-02-20T05:30:00+05:30",
+            endsAt = "2027-03-31T18:30:00.000001Z",
+            memberAllowance = 2,
+            reason = "Already started",
         });
         Assert.Equal("2027-02-20T00:00:00.000000Z", started.GetProperty("startsAt").GetString());
         Assert.Equal("2027-03-31T18:30:00.000001Z", started.GetProperty("endsAt").GetString());

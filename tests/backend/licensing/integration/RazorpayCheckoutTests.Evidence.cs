@@ -29,13 +29,27 @@ public sealed class RazorpayCheckoutTestsEvidence(LicensingPostgreSqlFixture dat
         var full = rig.Quote.AmountPaise;
         switch (defect)
         {
-            case "short-capture": rig.Fake.Payment(payment)["amount_captured"] = full - 1; break;
-            case "order-paid-short": rig.Fake.Order(order)["amount_paid"] = full - 1; break;
-            case "order-due-remaining": rig.Fake.Order(order)["amount_due"] = 1; break;
-            case "order-totals-disagree": (rig.Fake.Order(order)["amount_paid"], rig.Fake.Order(order)["amount_due"]) = (full, 5); break;
-            case "refunded-before-first-verification": rig.Fake.Payment(payment)["amount_refunded"] = 100; break;
-            case "malformed-partial-payment": rig.Fake.Order(order)["partial_payment"] = "yes"; break;
-            default: rig.Fake.Payment(payment)["amount_captured"] = "all"; break;
+            case "short-capture":
+                rig.Fake.Payment(payment)["amount_captured"] = full - 1;
+                break;
+            case "order-paid-short":
+                rig.Fake.Order(order)["amount_paid"] = full - 1;
+                break;
+            case "order-due-remaining":
+                rig.Fake.Order(order)["amount_due"] = 1;
+                break;
+            case "order-totals-disagree":
+                (rig.Fake.Order(order)["amount_paid"], rig.Fake.Order(order)["amount_due"]) = (full, 5);
+                break;
+            case "refunded-before-first-verification":
+                rig.Fake.Payment(payment)["amount_refunded"] = 100;
+                break;
+            case "malformed-partial-payment":
+                rig.Fake.Order(order)["partial_payment"] = "yes";
+                break;
+            default:
+                rig.Fake.Payment(payment)["amount_captured"] = "all";
+                break;
         }
 
         Assert.NotEqual("Fulfilled", (await rig.VerifyAsync(attempt, null, null)).GetProperty("fulfilment").GetString());
@@ -76,12 +90,16 @@ public sealed class RazorpayCheckoutTestsEvidence(LicensingPostgreSqlFixture dat
         var full = rig.Quote.AmountPaise;
         switch (variant)
         {
-            case "collection-omits": rig.Fake.OmitFromCollectionEntry(payment, "amount_captured"); break;
+            case "collection-omits":
+                rig.Fake.OmitFromCollectionEntry(payment, "amount_captured");
+                break;
             case "entity-omits":
                 rig.Fake.Payment(payment).Remove("amount_captured");
                 rig.Fake.PatchCollectionEntry(payment, "amount_captured", full);
                 break;
-            case "collection-short": rig.Fake.PatchCollectionEntry(payment, "amount_captured", full - 1); break;
+            case "collection-short":
+                rig.Fake.PatchCollectionEntry(payment, "amount_captured", full - 1);
+                break;
             default:
                 rig.Fake.Payment(payment)["amount_captured"] = full - 1;
                 rig.Fake.PatchCollectionEntry(payment, "amount_captured", full);
@@ -142,24 +160,52 @@ public sealed class RazorpayCheckoutTestsEvidence(LicensingPostgreSqlFixture dat
         var entity = fake.Order(order);
         switch (defect)
         {
-            case "order-attempted": entity["status"] = "attempted"; break;
-            case "order-created": entity["status"] = "created"; break;
-            case "order-amount-paid-missing": entity.Remove("amount_paid"); break;
-            case "order-amount-paid-null": entity["amount_paid"] = null; break;
-            case "order-amount-due-missing": entity.Remove("amount_due"); break;
-            case "order-amount-due-null": entity["amount_due"] = null; break;
-            case "payment-amount-refunded-missing": fake.Payment(payment).Remove("amount_refunded"); break;
-            case "payment-amount-refunded-null": fake.Payment(payment)["amount_refunded"] = null; break;
-            case "collection-amount-differs": fake.PatchCollectionEntry(payment, "amount", full + 100); break;
-            case "collection-currency-differs": fake.PatchCollectionEntry(payment, "currency", "USD"); break;
-            case "collection-method-differs": fake.PatchCollectionEntry(payment, "method", "card"); break;
-            case "collection-refunded": fake.PatchCollectionEntry(payment, "amount_refunded", 100); break;
-            case "collection-created-at-differs": fake.PatchCollectionEntry(payment, "created_at", 1); break;
+            case "order-attempted":
+                entity["status"] = "attempted";
+                break;
+            case "order-created":
+                entity["status"] = "created";
+                break;
+            case "order-amount-paid-missing":
+                entity.Remove("amount_paid");
+                break;
+            case "order-amount-paid-null":
+                entity["amount_paid"] = null;
+                break;
+            case "order-amount-due-missing":
+                entity.Remove("amount_due");
+                break;
+            case "order-amount-due-null":
+                entity["amount_due"] = null;
+                break;
+            case "payment-amount-refunded-missing":
+                fake.Payment(payment).Remove("amount_refunded");
+                break;
+            case "payment-amount-refunded-null":
+                fake.Payment(payment)["amount_refunded"] = null;
+                break;
+            case "collection-amount-differs":
+                fake.PatchCollectionEntry(payment, "amount", full + 100);
+                break;
+            case "collection-currency-differs":
+                fake.PatchCollectionEntry(payment, "currency", "USD");
+                break;
+            case "collection-method-differs":
+                fake.PatchCollectionEntry(payment, "method", "card");
+                break;
+            case "collection-refunded":
+                fake.PatchCollectionEntry(payment, "amount_refunded", 100);
+                break;
+            case "collection-created-at-differs":
+                fake.PatchCollectionEntry(payment, "created_at", 1);
+                break;
             case "entity-authorized-only":
                 (fake.Payment(payment)["status"], fake.Payment(payment)["captured"]) = ("authorized", false);
                 fake.Payment(payment).Remove("amount_captured");
                 break;
-            default: fake.AddPayment(order, "captured", method: "card"); break;
+            default:
+                fake.AddPayment(order, "captured", method: "card");
+                break;
         }
     }
 
@@ -228,7 +274,7 @@ public sealed class RazorpayCheckoutTestsEvidence(LicensingPostgreSqlFixture dat
     [InlineData("Payments:Razorpay:KeyId", "rzp_test_otheraccount")]
     public async Task CredentialsThatTheProviderDoesNotRecogniseNeverProduceVerifiedFunds(string key, string value)
     {
-        var fake = new FakeRazorpay();
+        using var fake = new FakeRazorpay();
         var settings = FakeRazorpay.Settings();
         settings[key] = value;
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(

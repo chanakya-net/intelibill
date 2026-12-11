@@ -28,11 +28,15 @@ public sealed class ReadProviderLicenseNoticesQueryHandler(
         return statusStore.InProviderTransactionAsync<ProviderNotificationsPageV1>(async token =>
         {
             if (accountId == Guid.Empty || after == Guid.Empty)
+            {
                 return Errors.Notifications.InvalidCursor;
+            }
 
             var grant = await AuthorizeProviderAsync(caller, token);
             if (grant.IsError)
+            {
                 return grant.Errors;
+            }
 
             await statusStore.UseAccountAsync(accountId, token);
             var now = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
@@ -43,7 +47,9 @@ public sealed class ReadProviderLicenseNoticesQueryHandler(
                 LicenseNoticesV1.PageSize,
                 token);
             if (page.IsError)
+            {
                 return page.Errors;
+            }
 
             var commercial = grant.Value;
             var items = page.Value.Rows
@@ -73,7 +79,9 @@ public sealed class ReadProviderLicenseNoticesQueryHandler(
         }
 
         if ((actor.Capabilities & Readers) == 0)
+        {
             return Errors.Status.AccessDenied;
+        }
 
         return (actor.Capabilities & CommercialReaders) != 0;
     }

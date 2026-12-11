@@ -24,7 +24,9 @@ public sealed partial class CoverageExceptionTests
         using var _ = manager;
         var preview = await AdminPreviewAsync(manager, p.Account, id);
         using (var approved = await AdminApproveAsync(manager, p.Account, id, Guid.NewGuid(), preview, "Fenced handoff"))
+        {
             Assert.Equal(HttpStatusCode.Created, approved.StatusCode);
+        }
         // Prepare, its receipt, then Consume; the merchant's consume receipt is the next licensing delivery.
         await DrainAtAsync(f, EarlyStart, licensing: true);
         await DrainAtAsync(f, EarlyStart, licensing: false);
@@ -38,7 +40,9 @@ public sealed partial class CoverageExceptionTests
         var receipt = f.Checkout.Delivery.DrainAsync(false);
         await WaitBehindFenceAsync(f, fence.Pid, 1, receipt);
         Assert.Equal(0L, await f.CountAsync("paid_slot_handoffs", $"exception_id='{id}'"));
-        var competing = p.Payer.Client.PostAsJsonAsync(SlotAssignmentTests.Slots(p, term), SlotAssignmentTests.Request(incoming, Guid.NewGuid()));
+        var competing = p.Payer.Client.PostAsJsonAsync(
+            SlotAssignmentTests.Slots(p, term),
+            SlotAssignmentTests.Request(incoming, Guid.NewGuid()));
         await WaitBehindFenceAsync(f, fence.Pid, 2, competing);
         await fence.ReleaseAsync();
 
@@ -52,7 +56,9 @@ public sealed partial class CoverageExceptionTests
 
     private static async Task<SimulatorPurchaseTests.TableFence> IncomingShopFenceAsync(SubscriptionRenewalFixture f, Guid shop)
     {
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         var connection = new NpgsqlConnection(f.Hosts.LicensingOwner.ConnectionString);
+#pragma warning restore CA2000
         await connection.OpenAsync();
         var transaction = await connection.BeginTransactionAsync();
         await using var command = new NpgsqlCommand(

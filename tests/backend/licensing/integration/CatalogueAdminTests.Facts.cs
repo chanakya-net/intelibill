@@ -15,7 +15,17 @@ public sealed partial class CatalogueAdminTests
         "created_at", "created_by_admin_id", "currency", "customer_terms_version", "duration_days",
         "extra_shop_annual_price_paise", "extra_shop_monthly_price_paise", "extra_shops_offered", "id", "included_shops",
         "kind", "max_concurrent_trial_shops", "members_per_shop", "monthly_price_paise", "name", "negotiation_reason",
-        "occurred_at", "plan_id", "reason", "refund_policy_version", "revision", "source", "source_expected_version", "source_version_id", "status", "target_id", "target_kind",
+        "occurred_at",
+        "plan_id",
+        "reason",
+        "refund_policy_version",
+        "revision",
+        "source",
+        "source_expected_version",
+        "source_version_id",
+        "status",
+        "target_id",
+        "target_kind",
         "trial_terms_version", "updated_at", "updated_by_admin_id", "version_number"];
 
     /// <summary>The exact draft version an ordinary save edits; a create names none.</summary>
@@ -26,13 +36,24 @@ public sealed partial class CatalogueAdminTests
     {
         var body = new Dictionary<string, object?>
         {
-            ["expectedVersion"] = expectedVersion, ["kind"] = "multi-shop", ["name"] = "Growth (local fixture)",
-            ["monthlyPricePaise"] = 149900L, ["annualPricePaise"] = 1499000L, ["includedShops"] = 3,
-            ["membersPerShop"] = 5, ["extraShopsOffered"] = true, ["extraShopMonthlyPricePaise"] = 39900L,
-            ["extraShopAnnualPricePaise"] = 399000L, ["customerTermsVersion"] = "terms-2026.11",
+            ["expectedVersion"] = expectedVersion,
+            ["kind"] = "multi-shop",
+            ["name"] = "Growth (local fixture)",
+            ["monthlyPricePaise"] = 149900L,
+            ["annualPricePaise"] = 1499000L,
+            ["includedShops"] = 3,
+            ["membersPerShop"] = 5,
+            ["extraShopsOffered"] = true,
+            ["extraShopMonthlyPricePaise"] = 39900L,
+            ["extraShopAnnualPricePaise"] = 399000L,
+            ["customerTermsVersion"] = "terms-2026.11",
             ["refundPolicyVersion"] = "refund-2026.11",
         };
-        foreach (var (name, value) in overrides) body[name] = value;
+        foreach (var (name, value) in overrides)
+        {
+            body[name] = value;
+        }
+
         return body;
     }
 
@@ -62,7 +83,10 @@ public sealed partial class CatalogueAdminTests
 
         var single = await SaveAsync(manager, Guid.NewGuid(), new
         {
-            expectedVersion = 0, kind = "single-shop", name = "Solo (local fixture)", monthlyPricePaise = 49900L,
+            expectedVersion = 0,
+            kind = "single-shop",
+            name = "Solo (local fixture)",
+            monthlyPricePaise = 49900L,
         }, HttpStatusCode.Created);
         Assert.Equal(1, single.GetProperty("includedShops").GetInt32());
         Assert.False(single.GetProperty("extraShopsOffered").GetBoolean());
@@ -112,7 +136,10 @@ public sealed partial class CatalogueAdminTests
             Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
             Assert.Equal("Catalogue.DraftInvalid", await CatalogueAdminFixture.CodeAsync(malformed));
         }
-        using var kindChange = await CatalogueAdminFixture.PutPlanAsync(manager, planId, MultiShop(1, ("kind", "custom"), ("reason", "Negotiated"),
+        using var kindChange = await CatalogueAdminFixture.PutPlanAsync(
+            manager,
+            planId,
+            MultiShop(1, ("kind", "custom"), ("reason", "Negotiated"),
             ("extraShopsOffered", null), ("extraShopMonthlyPricePaise", null), ("extraShopAnnualPricePaise", null)));
         Assert.Equal(HttpStatusCode.Conflict, kindChange.StatusCode);
         Assert.Equal("Catalogue.PlanKindFixed", await CatalogueAdminFixture.CodeAsync(kindChange));
@@ -155,8 +182,14 @@ public sealed partial class CatalogueAdminTests
         var planId = Guid.NewGuid();
         object Custom(int version, string? reason, Guid? expectedDraftVersionId = null) => new
         {
-            expectedVersion = version, kind = "custom", name = "Chain negotiated (local fixture)",
-            annualPricePaise = 5000000L, includedShops = 12, membersPerShop = 8, reason, expectedDraftVersionId,
+            expectedVersion = version,
+            kind = "custom",
+            name = "Chain negotiated (local fixture)",
+            annualPricePaise = 5000000L,
+            includedShops = 12,
+            membersPerShop = 8,
+            reason,
+            expectedDraftVersionId,
         };
         foreach (var reason in new[] { null, "   " })
         {
@@ -200,7 +233,9 @@ public sealed partial class CatalogueAdminTests
         using var _manager = manager;
         using var refused = await CatalogueAdminFixture.PutPlanAsync(manager, Guid.NewGuid(), new
         {
-            expectedVersion = 0, kind, name = kind == "custom" ? "Negotiated plan" : text,
+            expectedVersion = 0,
+            kind,
+            name = kind == "custom" ? "Negotiated plan" : text,
             reason = kind == "custom" ? text : null,
         });
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);

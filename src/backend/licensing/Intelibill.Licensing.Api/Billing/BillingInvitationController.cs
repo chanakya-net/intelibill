@@ -44,7 +44,9 @@ public sealed class BillingInvitationController(IMessageBus bus) : ControllerBas
             proof,
             MaximumRequestBytes,
             ct) is not { } body)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new IssueBillingInvitationCommand(proof, body);
         return MerchantDelegationRequest.Respond(
@@ -97,7 +99,9 @@ public sealed class BillingInvitationController(IMessageBus bus) : ControllerBas
             proof,
             MaximumRequestBytes,
             ct) is not { } body)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new AcceptBillingInvitationCommand(proof, invitationId, body);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingAccountV1>>(command, ct));

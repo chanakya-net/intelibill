@@ -58,7 +58,11 @@ public sealed partial class SubscriptionRenewalTests(LicensingPostgreSqlFixture 
 
         await fixture.Checkout.Delivery.DrainAsync(source: true);
         await fixture.Checkout.Delivery.DrainAsync(source: false);
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, accepted), "Verified", "Fulfilled", "Applied");
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, accepted),
+            "Verified",
+            "Fulfilled",
+            "Applied");
 
         // The superseded period can never be renewed again; the chain tail renews again from 31 May.
         using var stale = await TryRenewalQuoteAsync(package, first, "Month");

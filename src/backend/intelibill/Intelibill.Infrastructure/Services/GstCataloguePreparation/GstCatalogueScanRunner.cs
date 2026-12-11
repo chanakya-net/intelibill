@@ -46,18 +46,24 @@ internal sealed partial class GstCatalogueScanRunner(
     {
         var scanHeader = await ReadScanHeaderAsync(claim, ct);
         if (scanHeader is null)
+        {
             return;
+        }
 
         workerSessionScope.Enter(scanHeader.Value.RequestedByUserId, claim.ShopId);
 
         try
         {
             if (!await EnumerateCataloguePagesAsync(claim, ct))
+            {
                 return;
+            }
 
             var evalResult = await EvaluatePendingRowsAsync(claim, ct);
             if (!evalResult.ClaimHeld)
+            {
                 return;
+            }
 
             if (evalResult.RequeueForRetry)
             {
@@ -72,7 +78,9 @@ internal sealed partial class GstCatalogueScanRunner(
         {
             await ReturnToQueueOnShutdownAsync(claim);
         }
+#pragma warning disable CA1031 // Narrowing this catch would propagate previously handled failures.
         catch (Exception)
+#pragma warning restore CA1031
         {
             await MarkScanFailedAsync(claim, "GstCatalogueScan.ExecutionFailed");
         }
@@ -102,28 +110,38 @@ internal sealed partial class GstCatalogueScanRunner(
     {
         var pageSize = Math.Min(options.Value.PageSize, 25);
         var barcodeCache = new Dictionary<string, (ExternalProductLookupResult? Result, bool Failed)>(StringComparer.OrdinalIgnoreCase);
-        var hsnLookupCache = new Dictionary<string, (IReadOnlyList<ExternalHsnSuggestion>? Results, bool Failed)>(StringComparer.OrdinalIgnoreCase);
+        var hsnLookupCache = new Dictionary<string, (IReadOnlyList<ExternalHsnSuggestion>? Results, bool Failed)>(
+            StringComparer.OrdinalIgnoreCase);
         var consecutiveZeroProgress = 0;
 
         while (!ct.IsCancellationRequested)
         {
             var batch = await LoadPendingBatchForEvaluationAsync(claim, pageSize, ct);
             if (batch is null)
+            {
                 return (false, false);
+            }
+
             if (batch.Rows.Count == 0)
+            {
                 return (true, false);
+            }
 
             var evaluatedAt = clock.GetUtcNow();
             var evaluated = await EvaluateBatchOutsideTransactionAsync(batch, barcodeCache, hsnLookupCache, evaluatedAt, ct);
             var outcome = await PersistEvaluatedBatchAsync(claim, evaluated, evaluatedAt, ct);
             if (!outcome.ClaimHeld)
+            {
                 return (false, false);
+            }
 
             if (outcome.UpdatedCount == 0)
             {
                 consecutiveZeroProgress++;
                 if (consecutiveZeroProgress >= 3)
+                {
                     return (true, true);
+                }
             }
             else
             {
@@ -148,7 +166,9 @@ internal sealed partial class GstCatalogueScanRunner(
             if (row.SellableKind == GstCatalogueSellableKind.Service)
             {
                 if (!batch.Services.TryGetValue(row.SellableId, out var service))
+                {
                     continue;
+                }
 
                 var outcome = GstCatalogueEvidenceEvaluator.EvaluateService(service, batch.Target, evaluatedAt);
                 evaluated.Add(new EvaluatedScanRow(
@@ -158,9 +178,11 @@ internal sealed partial class GstCatalogueScanRunner(
             }
 
             if (!batch.Items.TryGetValue(row.SellableId, out var item))
+            {
                 continue;
+            }
 
-            var entry = await EvaluateItemRowAsync(row, item, batch, barcodeCache, hsnLookupCache, evaluatedAt, ct);
+            var entry = await EvaluateItemRowAsync((row, item), batch, barcodeCache, hsnLookupCache, evaluatedAt, ct);
             evaluated.Add(entry);
         }
 
@@ -168,14 +190,14 @@ internal sealed partial class GstCatalogueScanRunner(
     }
 
     private async Task<EvaluatedScanRow> EvaluateItemRowAsync(
-        GstCatalogueScanRow row,
-        Item item,
+        (GstCatalogueScanRow Row, Item Item) sellable,
         PendingEvaluationBatch batch,
         Dictionary<string, (ExternalProductLookupResult? Result, bool Failed)> barcodeCache,
         Dictionary<string, (IReadOnlyList<ExternalHsnSuggestion>? Results, bool Failed)> hsnLookupCache,
         DateTimeOffset evaluatedAt,
         CancellationToken ct)
     {
+        var (row, item) = sellable;
         var itemBatches = batch.Batches.GetValueOrDefault(item.Id, []);
         var supplierEvidence = batch.Supplier.GetValueOrDefault(item.Id, []);
         var lotsHash = GstCatalogueEvidenceEvaluator.ComputeLotsVersionHash(itemBatches);
@@ -184,7 +206,7 @@ internal sealed partial class GstCatalogueScanRunner(
         var included = itemBatches.Count > 0 ? itemBatches[0].TaxIncluded : item.DefaultTaxIncluded;
 
         var localFirst = GstCatalogueEvidenceEvaluator.EvaluateItem(
-            item, itemBatches, supplierEvidence, null, null, false, batch.Target, evaluatedAt);
+            item, itemBatches, new(supplierEvidence, null, null, false), batch.Target, evaluatedAt);
         if (localFirst.Status is GstCatalogueScanRowStatus.Applied or GstCatalogueScanRowStatus.ReadyToApply
             || localFirst.ReviewReasonCode == GstCatalogueEvidenceEvaluator.ReasonConflictingLots)
         {
@@ -197,8 +219,11 @@ internal sealed partial class GstCatalogueScanRunner(
         var lookupName = barcodeResult?.ProductName ?? item.Name;
         var (hsnSuggestions, hsnFailed) = await lookupClient.LookupHsnAsync(lookupName, hsnLookupCache, ct);
         var outcome = GstCatalogueEvidenceEvaluator.EvaluateItem(
-            item, itemBatches, supplierEvidence, barcodeResult, hsnSuggestions,
-            barcodeFailed || hsnFailed, batch.Target, evaluatedAt);
+            item, itemBatches, new(
+                    supplierEvidence,
+                    barcodeResult,
+                    hsnSuggestions,
+                    barcodeFailed || hsnFailed), batch.Target, evaluatedAt);
         return new EvaluatedScanRow(
             row.Id, row.SellableKind, item.Id, outcome, item.Version, lotsHash,
             price, item.HsnCode, item.SupplyClass, rate, included);
@@ -216,11 +241,15 @@ internal sealed partial class GstCatalogueScanRunner(
             await tenantScope.EnterAsync(claim.ShopId, ct);
             var scan = await LoadClaimedScanAsync(claim, ct);
             if (scan is null)
+            {
                 return null;
+            }
 
             var shop = await db.Shops.AsNoTracking().SingleOrDefaultAsync(s => s.Id == claim.ShopId, ct);
             if (shop is null)
+            {
                 return null;
+            }
 
             var pending = await repository.GetPendingRowsAsync(claim.ShopId, claim.ScanId, pageSize, ct);
             if (pending.Count == 0)
@@ -230,12 +259,15 @@ internal sealed partial class GstCatalogueScanRunner(
                 return new PendingEvaluationBatch(BuildTarget(scan, shop), pending, [], [], [], []);
             }
 
-            var itemIds = pending.Where(r => r.SellableKind == GstCatalogueSellableKind.Item).Select(r => r.SellableId).Distinct().ToArray();
-            var serviceIds = pending.Where(r => r.SellableKind == GstCatalogueSellableKind.Service).Select(r => r.SellableId).Distinct().ToArray();
+            var itemIds = pending.Where(
+                r => r.SellableKind == GstCatalogueSellableKind.Item).Select(r => r.SellableId).Distinct().ToArray();
+            var serviceIds = pending.Where(
+                r => r.SellableKind == GstCatalogueSellableKind.Service).Select(r => r.SellableId).Distinct().ToArray();
 
             var items = itemIds.Length == 0
                 ? []
-                : await db.Items.AsNoTracking().Where(i => i.ShopId == claim.ShopId && itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
+                : await db.Items.AsNoTracking().Where(
+                    i => i.ShopId == claim.ShopId && itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
             var batches = (await repository.GetNonVoidedBatchesForItemsAsync(claim.ShopId, itemIds, ct))
                 .GroupBy(b => b.ItemId)
                 .ToDictionary(g => g.Key, g => (IReadOnlyList<InventoryBatch>)g.ToList());
@@ -244,7 +276,8 @@ internal sealed partial class GstCatalogueScanRunner(
                 .ToDictionary(g => g.Key, g => (IReadOnlyList<SupplierBillItemTaxEvidence>)g.ToList());
             var services = serviceIds.Length == 0
                 ? []
-                : await db.Services.AsNoTracking().Where(s => s.ShopId == claim.ShopId && serviceIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
+                : await db.Services.AsNoTracking().Where(
+                    s => s.ShopId == claim.ShopId && serviceIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
 
             await unitOfWork.CommitTransactionAsync(ct);
             committed = true;
@@ -253,7 +286,9 @@ internal sealed partial class GstCatalogueScanRunner(
         finally
         {
             if (!committed)
+            {
                 await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            }
         }
     }
 
@@ -264,7 +299,9 @@ internal sealed partial class GstCatalogueScanRunner(
         CancellationToken ct)
     {
         if (evaluated.Count == 0)
+        {
             return (true, 0);
+        }
 
         await unitOfWork.BeginTransactionAsync(ct);
         var committed = false;
@@ -273,47 +310,39 @@ internal sealed partial class GstCatalogueScanRunner(
             await tenantScope.EnterAsync(claim.ShopId, ct);
             var scan = await LoadClaimedScanAsync(claim, ct);
             if (scan is null)
+            {
                 return (false, 0);
+            }
 
             var rowIds = evaluated.Select(e => e.RowId).ToArray();
             var trackedRows = (await repository.GetRowsByIdsAsync(claim.ShopId, claim.ScanId, rowIds, ct))
                 .ToDictionary(r => r.Id);
 
-            // Recheck current item, lot, and service versions before saving fresh evidence so edits made
-            // during external lookups never get overwritten by stale classification output.
-            var itemIds = evaluated.Where(e => e.Kind == GstCatalogueSellableKind.Item).Select(e => e.SellableId).Distinct().ToArray();
-            var serviceIds = evaluated.Where(e => e.Kind == GstCatalogueSellableKind.Service).Select(e => e.SellableId).Distinct().ToArray();
-            var liveItemVersions = itemIds.Length == 0
-                ? []
-                : await db.Items.AsNoTracking().Where(i => i.ShopId == claim.ShopId && itemIds.Contains(i.Id))
-                    .ToDictionaryAsync(i => i.Id, i => (long)i.Version, ct);
-            var liveBatchHashes = itemIds.Length == 0
-                ? []
-                : (await repository.GetNonVoidedBatchesForItemsAsync(claim.ShopId, itemIds, ct))
-                    .GroupBy(b => b.ItemId)
-                    .ToDictionary(g => g.Key, g => GstCatalogueEvidenceEvaluator.ComputeLotsVersionHash(g.ToList()));
-            var liveServiceVersions = serviceIds.Length == 0
-                ? []
-                : await db.Services.AsNoTracking().Where(s => s.ShopId == claim.ShopId && serviceIds.Contains(s.Id))
-                    .ToDictionaryAsync(s => s.Id, s => (long)s.Version, ct);
+            var (liveItemVersions, liveBatchHashes, liveServiceVersions) = await ReadCurrentVersionsAsync(claim, evaluated, ct);
 
             var updatedCount = 0;
             foreach (var entry in evaluated)
             {
                 if (!trackedRows.TryGetValue(entry.RowId, out var row) || row.Status == GstCatalogueScanRowStatus.Applied)
+                {
                     continue;
+                }
 
                 var liveVersion = entry.Kind == GstCatalogueSellableKind.Item
                     ? liveItemVersions.GetValueOrDefault(entry.SellableId, -1L)
                     : liveServiceVersions.GetValueOrDefault(entry.SellableId, -1L);
                 if (liveVersion != entry.InputVersion)
+                {
                     continue;
+                }
 
                 if (entry.Kind == GstCatalogueSellableKind.Item)
                 {
                     var liveLotsHash = liveBatchHashes.GetValueOrDefault(entry.SellableId, "empty");
                     if (!string.Equals(liveLotsHash, entry.LotsHash ?? "empty", StringComparison.Ordinal))
+                    {
                         continue;
+                    }
                 }
 
                 row.RecordEvaluation(
@@ -336,8 +365,34 @@ internal sealed partial class GstCatalogueScanRunner(
         finally
         {
             if (!committed)
+            {
                 await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            }
         }
+    }
+
+    private async Task<(Dictionary<Guid, long> Items, Dictionary<Guid, string> Lots, Dictionary<Guid, long> Services)>
+        ReadCurrentVersionsAsync(ClaimedGstCatalogueScan claim, List<EvaluatedScanRow> evaluated, CancellationToken ct)
+    {
+        // Recheck current item, lot, and service versions before saving fresh evidence so edits made
+        // during external lookups never get overwritten by stale classification output.
+        var itemIds = evaluated.Where(e => e.Kind == GstCatalogueSellableKind.Item).Select(e => e.SellableId).Distinct().ToArray();
+        var serviceIds = evaluated.Where(
+            e => e.Kind == GstCatalogueSellableKind.Service).Select(e => e.SellableId).Distinct().ToArray();
+        var liveItemVersions = itemIds.Length == 0
+            ? []
+            : await db.Items.AsNoTracking().Where(i => i.ShopId == claim.ShopId && itemIds.Contains(i.Id))
+                .ToDictionaryAsync(i => i.Id, i => (long)i.Version, ct);
+        var liveBatchHashes = itemIds.Length == 0
+            ? []
+            : (await repository.GetNonVoidedBatchesForItemsAsync(claim.ShopId, itemIds, ct))
+                .GroupBy(b => b.ItemId)
+                .ToDictionary(g => g.Key, g => GstCatalogueEvidenceEvaluator.ComputeLotsVersionHash(g.ToList()));
+        var liveServiceVersions = serviceIds.Length == 0
+            ? []
+            : await db.Services.AsNoTracking().Where(s => s.ShopId == claim.ShopId && serviceIds.Contains(s.Id))
+                .ToDictionaryAsync(s => s.Id, s => (long)s.Version, ct);
+        return (liveItemVersions, liveBatchHashes, liveServiceVersions);
     }
 
     private async Task CompleteScanAsync(ClaimedGstCatalogueScan claim, CancellationToken ct)
@@ -349,7 +404,9 @@ internal sealed partial class GstCatalogueScanRunner(
             await tenantScope.EnterAsync(claim.ShopId, ct);
             var scan = await LoadClaimedScanAsync(claim, ct);
             if (scan is null)
+            {
                 return;
+            }
 
             var counts = await repository.CountStatusesAsync(claim.ShopId, claim.ScanId, ct);
             scan.RefreshCounts(counts.Total, counts.Scanned, counts.Ready, counts.NeedsReview, counts.Applied, counts.Failed);
@@ -361,7 +418,9 @@ internal sealed partial class GstCatalogueScanRunner(
         finally
         {
             if (!committed)
+            {
                 await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            }
         }
     }
 
@@ -379,7 +438,9 @@ internal sealed partial class GstCatalogueScanRunner(
             }
             await unitOfWork.CommitTransactionAsync(CancellationToken.None);
         }
+#pragma warning disable CA1031 // Narrowing this catch would propagate previously handled failures.
         catch
+#pragma warning restore CA1031
         {
             await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
         }
@@ -399,7 +460,9 @@ internal sealed partial class GstCatalogueScanRunner(
             }
             await unitOfWork.CommitTransactionAsync(CancellationToken.None);
         }
+#pragma warning disable CA1031 // Narrowing this catch would propagate previously handled failures.
         catch
+#pragma warning restore CA1031
         {
             await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
         }

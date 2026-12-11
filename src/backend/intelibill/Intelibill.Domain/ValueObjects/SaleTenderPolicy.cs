@@ -10,12 +10,25 @@ public static class SaleTenderPolicy
     public static ErrorOr<Success> Validate(PaymentMethod method, decimal paidAmount, IReadOnlyList<TenderLine>? lines)
     {
         if (lines is { Count: > 1 })
+        {
             return Error.Validation("Till.MixedTenderUnsupported", "Mixed tender is unavailable.");
+        }
+
         if (lines is null && paidAmount > 0 || lines?.Any(line => line is null) == true)
+        {
             return Errors.Till.TenderRequired;
+        }
+
         var valid = TenderLine.ValidateLines(lines ?? [], paidAmount);
-        if (valid.IsError) return valid.Errors;
-        if (paidAmount == 0) return Result.Success;
+        if (valid.IsError)
+        {
+            return valid.Errors;
+        }
+
+        if (paidAmount == 0)
+        {
+            return Result.Success;
+        }
         // These enums deliberately have different numeric values. Credit is never an external tender.
         var expected = method switch
         {

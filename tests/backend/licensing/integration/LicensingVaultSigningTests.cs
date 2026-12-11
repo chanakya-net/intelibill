@@ -82,12 +82,14 @@ public sealed class LicensingVaultSigningTests
             PeerOrigin = "https://merchant.test",
             KeyVaultKeyId = $"https://unit.vault.azure.net/keys/{KeyName}/{KeyVersion}",
         };
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         return new LicensingEntitlementTransport(
             new FixedOptions(settings),
             new ConfigurationBuilder().Build(),
             new HostingEnvironment { EnvironmentName = "Production" },
             _clock,
             new LicensingVaultSigningKeys(_clock, (_, _) => vault));
+#pragma warning restore CA2000
     }
 
     private VerifiedServiceAssertion? Verify(string? token, RSA rsa) =>

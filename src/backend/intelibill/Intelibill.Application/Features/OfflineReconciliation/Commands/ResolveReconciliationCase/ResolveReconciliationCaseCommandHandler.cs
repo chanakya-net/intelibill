@@ -37,6 +37,7 @@ public sealed class ResolveReconciliationCaseCommandHandler(
 
     private static readonly ResolveReconciliationCaseCommandValidator Validator = new();
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.Recovery)]
     public async Task<ErrorOr<ReconciliationCaseDto>> HandleAsync(
         ResolveReconciliationCaseCommand command,
@@ -53,7 +54,9 @@ public sealed class ResolveReconciliationCaseCommandHandler(
         // Authorize target visibility before the executor so a replayed answer never reaches an unauthorized viewer.
         var authorized = await caseAuthorizer.AuthorizeRequestAsync(command, cancellationToken);
         if (authorized.IsError)
+        {
             return authorized.Errors;
+        }
 
         var request = new ResolutionRequest(
             command,
@@ -79,7 +82,10 @@ public sealed class ResolveReconciliationCaseCommandHandler(
             RecheckBeforeCommit = async ct =>
             {
                 if (await caseAuthorizer.AuthorizeLiveActorAsync(command, request.Action, ct) is { } actorDenied)
+                {
                     return actorDenied;
+                }
+
                 return activeLicence?.CurrentDecision().EnforcedDenial();
             },
         };
@@ -92,6 +98,7 @@ public sealed class ResolveReconciliationCaseCommandHandler(
             ct => ResolveAsync(request, lease => activeLicence = lease, ct),
             cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ReconciliationCaseDto>> ResolveAsync(
         ResolutionRequest request,
@@ -103,57 +110,48 @@ public sealed class ResolveReconciliationCaseCommandHandler(
         // Lock order across all writers: operation receipt -> device lock -> case lock -> licence fence -> period/expiry/till/business.
         var lockResult = await LockDeviceAndCaseAsync(request, cancellationToken);
         if (lockResult.IsError)
+        {
             return lockResult.Errors;
+        }
 
         var liveRoleResult = await caseAuthorizer.ResolveLiveRoleAsync(command, cancellationToken);
         if (liveRoleResult.IsError)
+        {
             return liveRoleResult.Errors;
+        }
+
         var liveRole = liveRoleResult.Value;
 
         var issueResult = await caseAuthorizer.LoadResolvableIssueAsync(command, liveRole, cancellationToken);
         if (issueResult.IsError)
+        {
             return issueResult.Errors;
+        }
+
         var issue = issueResult.Value;
 
         var fence = await EnterLicenceFenceAsync(command, captureLicence, cancellationToken);
         if (fence.IsError)
+        {
             return fence.Errors;
+        }
+
         var fencedLicence = fence.Value.Lease;
 
-        var submission = issue.OfflineSubmissionId is { } submissionId
-            ? await submissionRepository.GetByIdAsync(submissionId, cancellationToken)
-            : null;
-        if (submission is not null && submission.ShopId != command.ShopId)
-            submission = null;
+        var assessment = await AssessCaseAsync(request, command, liveRole, issue, fencedLicence, cancellationToken);
+        if (assessment.IsError)
+        {
+            return assessment.Errors;
+        }
 
-        var lease = await saleLinker.ResolveLeaseAsync(command.ShopId, submission, cancellationToken);
-        var now = timeProvider.GetUtcNow();
-
-        var expiryChecks = await expiryReviewVerifier.VerifyExpiryReviewAsync(issue, submission, command, now, cancellationToken);
-
-        LicenseHistoryCaseEvaluation? historyEval = historyAssessment is null
-            ? null
-            : await historyAssessment.EvaluateAsync(issue, submission, lease, now, fencedLicence, command.LinkedOperationId, cancellationToken);
-        if (historyEval?.Denial is { } historyDenial)
-            return historyDenial;
-
-        var isHistoryCase = ReconciliationActionPolicy.IsLicenceHistoryCase(issue, historyEval?.HasSavedObservations ?? false);
-        if (CheckActionAvailable(issue, submission, liveRole, request, expiryChecks, historyEval) is { } unavailable)
-            return unavailable;
+        var (submission, _, now, _) = assessment.Value;
 
         var fromStatus = issue.Status;
-        ErrorOr<Effect> effect = request.Action switch
-        {
-            ReconciliationAction.Escalate => Escalate(issue, request, now),
-            ReconciliationAction.AcknowledgeVariance => Close(issue, request, now, linkedOperationId: null, stockTransactionId: null),
-            ReconciliationAction.LinkStockCorrection => await stockCorrectionLinker.LinkStockCorrectionAsync(issue, request, now, cancellationToken),
-            ReconciliationAction.LinkExistingSale => await saleLinker.LinkExistingSaleAsync(issue, submission, isHistoryCase, request, now, cancellationToken),
-            ReconciliationAction.ReconcileTillSale => await saleLinker.RetryHistoricalLeaseUnderPostingLocksAsync(issue, submission, lease, isHistoryCase, fencedLicence, request, now, cancellationToken),
-            ReconciliationAction.RetryHistoricalLease => await saleLinker.RetryHistoricalLeaseUnderPostingLocksAsync(issue, submission, lease, isHistoryCase, fencedLicence, request, now, cancellationToken),
-            _ => Errors.Reconciliation.UnknownAction,
-        };
+        var effect = await ApplyActionUnderLocksAsync(issue, request, assessment.Value, fencedLicence, cancellationToken);
         if (effect.IsError)
+        {
             return effect.Errors;
+        }
 
         await caseEventRepository.AddAsync(
             ReconciliationCaseEvent.Record(
@@ -163,9 +161,91 @@ public sealed class ResolveReconciliationCaseCommandHandler(
 
         var saved = await SaveAsync(cancellationToken);
         if (saved.IsError)
+        {
             return saved.Errors;
+        }
 
         return await mapper.ToDetailAsync(issue, submission, liveRole, command.ActorUserId, cancellationToken, fencedLicence);
+    }
+
+    private async Task<ErrorOr<Effect>> ApplyActionUnderLocksAsync(
+        ReconciliationIssue issue,
+        ResolutionRequest request,
+        CaseAssessment assessment,
+        ShopLicenceLease? fencedLicence,
+        CancellationToken cancellationToken)
+    {
+        var (submission, _, now, isHistoryCase) = assessment;
+        return request.Action switch
+        {
+            ReconciliationAction.Escalate => Escalate(issue, request, now),
+            ReconciliationAction.AcknowledgeVariance => Close(issue, request, now, linkedOperationId: null, stockTransactionId: null),
+            ReconciliationAction.LinkStockCorrection => await stockCorrectionLinker.LinkStockCorrectionAsync(
+                issue,
+                request,
+                now,
+                cancellationToken),
+            ReconciliationAction.LinkExistingSale => await saleLinker.LinkExistingSaleAsync(
+                issue,
+                submission,
+                isHistoryCase,
+                request,
+                now,
+                cancellationToken),
+            ReconciliationAction.ReconcileTillSale or ReconciliationAction.RetryHistoricalLease =>
+                await saleLinker.RetryHistoricalLeaseUnderPostingLocksAsync(issue, assessment, fencedLicence, request, cancellationToken),
+            _ => Errors.Reconciliation.UnknownAction,
+        };
+    }
+
+    internal sealed record CaseAssessment(
+        OfflineSubmission? Submission,
+        InvoiceLease? Lease,
+        DateTimeOffset Now,
+        bool IsHistoryCase);
+
+    private async Task<ErrorOr<CaseAssessment>> AssessCaseAsync(
+        ResolutionRequest request,
+        ResolveReconciliationCaseCommand command,
+        ShopRole liveRole,
+        ReconciliationIssue issue,
+        ShopLicenceLease? fencedLicence,
+        CancellationToken cancellationToken)
+    {
+        var submission = issue.OfflineSubmissionId is { } submissionId
+            ? await submissionRepository.GetByIdAsync(submissionId, cancellationToken)
+            : null;
+        if (submission is not null && submission.ShopId != command.ShopId)
+        {
+            submission = null;
+        }
+
+        var lease = await saleLinker.ResolveLeaseAsync(command.ShopId, submission, cancellationToken);
+        var now = timeProvider.GetUtcNow();
+
+        var expiryChecks = await expiryReviewVerifier.VerifyExpiryReviewAsync(issue, submission, command, now, cancellationToken);
+
+        LicenseHistoryCaseEvaluation? historyEval = historyAssessment is null
+            ? null
+            : await historyAssessment.EvaluateAsync(
+                issue,
+                (submission, lease),
+                now,
+                fencedLicence,
+                command.LinkedOperationId,
+                cancellationToken);
+        if (historyEval?.Denial is { } historyDenial)
+        {
+            return historyDenial;
+        }
+
+        var isHistoryCase = ReconciliationActionPolicy.IsLicenceHistoryCase(issue, historyEval?.HasSavedObservations ?? false);
+        if (CheckActionAvailable(issue, submission, liveRole, request, expiryChecks, historyEval) is { } unavailable)
+        {
+            return unavailable;
+        }
+
+        return new CaseAssessment(submission, lease, now, isHistoryCase);
     }
 
     private async Task<ErrorOr<Success>> LockDeviceAndCaseAsync(
@@ -174,16 +254,24 @@ public sealed class ResolveReconciliationCaseCommandHandler(
     {
         var command = request.Command;
         if (!string.IsNullOrWhiteSpace(request.DeviceId)
-            && await submissionRepository.LockDeviceIntakeAsync(command.ShopId, request.DeviceId, cancellationToken) == RowLockOutcome.TimedOut)
+            && await submissionRepository.LockDeviceIntakeAsync(
+                command.ShopId,
+                request.DeviceId,
+                cancellationToken) == RowLockOutcome.TimedOut)
         {
             return Errors.Reconciliation.ConcurrentChange;
         }
 
         var locked = await issueRepository.LockForResolutionAsync(command.ShopId, command.CaseId, cancellationToken);
         if (locked == RowLockOutcome.TimedOut)
+        {
             return Errors.Reconciliation.ConcurrentChange;
+        }
+
         if (locked != RowLockOutcome.Acquired)
+        {
             return Errors.Reconciliation.CaseNotFound;
+        }
 
         return Result.Success;
     }
@@ -197,8 +285,16 @@ public sealed class ResolveReconciliationCaseCommandHandler(
         if (licenceFence is not null)
         {
             var entered = await licenceFence.EnterAsync(command.ShopId, LicenceAction.Recovery, cancellationToken);
-            if (entered.IsError) return entered.Errors;
-            if (entered.Value.CurrentDecision().EnforcedDenial() is { } licenceDenial) return licenceDenial;
+            if (entered.IsError)
+            {
+                return entered.Errors;
+            }
+
+            if (entered.Value.CurrentDecision().EnforcedDenial() is { } licenceDenial)
+            {
+                return licenceDenial;
+            }
+
             fencedLicence = entered.Value;
             captureLicence(fencedLicence);
         }
@@ -262,9 +358,15 @@ public sealed class ResolveReconciliationCaseCommandHandler(
         catch (Exception ex) when (unitOfWork.IsWriteFailure(ex) && OfflineSaleSyncHelpers.ContainsExceptionText(ex, UniqueViolationState))
         {
             if (OfflineSaleSyncHelpers.ContainsExceptionText(ex, LinkedOperationIndex))
+            {
                 return Errors.Reconciliation.OperationAlreadyLinked;
+            }
+
             if (OfflineSaleSyncHelpers.ContainsExceptionText(ex, SaleInvoiceNumberIndex))
+            {
                 return Errors.Sale.InvoiceNumberAlreadyUsed;
+            }
+
             return Errors.Reconciliation.ConcurrentChange;
         }
         catch (Exception ex) when (unitOfWork.IsWriteFailure(ex) && OfflineSaleSyncHelpers.ContainsExceptionText(ex, LockNotAvailableState))
@@ -293,6 +395,7 @@ public sealed class ResolveReconciliationCaseCommandHandler(
         string Action,
         string Reason,
         Guid? LinkedOperationId,
-        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition
+            .WhenWritingNull)]
         TillReconciliationEvidence? TillReconciliationEvidence);
 }

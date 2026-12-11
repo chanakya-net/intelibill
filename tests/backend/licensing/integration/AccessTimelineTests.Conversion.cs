@@ -26,7 +26,11 @@ public sealed partial class AccessTimelineTests
         var paidStarts = SubscriptionRenewalTests.March31.AddDays(4).AddSeconds(1);
 
         using var platform = await SignInPlatformAsync(fixture.Checkout.Delivery);
-        using var support = await SignInRoleAsync(fixture.Checkout.Delivery, platform, "support", "access-timeline-convert-support@example.test");
+        using var support = await SignInRoleAsync(
+            fixture.Checkout.Delivery,
+            platform,
+            "support",
+            "access-timeline-convert-support@example.test");
         await AssertSourceSwitchAsync(fixture, support, package.Account, package.Payer.ShopId, paidStarts,
             ("Active", "Trial"), ("Active", "Paid"));
     }
@@ -37,15 +41,29 @@ public sealed partial class AccessTimelineTests
         using var key = TestRsaKeys.Create(TestRsaKeyPurpose.General);
         await using var f = await CoverageExceptionTests.StartPermitFixtureAsync(database, key, CapacityIncreaseQuoteTests.January31);
         var (p, term) = await CoverageExceptionTests.PrepareWithTradingNorthAsync(f);
-        var permit = await CoverageExceptionTests.IssueRealPermitAsync(f, p.Shops[2], CoverageExceptionTests.EarlyStart, deliverObservation: true);
+        var permit = await CoverageExceptionTests.IssueRealPermitAsync(
+            f,
+            p.Shops[2],
+            CoverageExceptionTests.EarlyStart,
+            deliverObservation: true);
         var cutover = permit.ValidUntil;
-        var id = await CoverageExceptionTests.CreateConsentedExceptionAsync(f, p, term, CoverageExceptionTests.EarlyStart, cutover, "CourtesyBridge", cutover);
+        var id = await CoverageExceptionTests.CreateConsentedExceptionAsync(
+            f,
+            p,
+            term,
+            CoverageExceptionTests.EarlyStart,
+            cutover,
+            "CourtesyBridge",
+            cutover);
         var (manager, _) = await f.Checkout.Trial.Catalogue.ManagerAsync("access-timeline.cutover.manager@example.test");
         using var _ = manager;
         var preview = await CoverageExceptionTests.AdminPreviewAsync(manager, p.Account, id);
         using (var approved = await CoverageExceptionTests.AdminApproveAsync(manager, p.Account, id, Guid.NewGuid(), preview,
                    "Approved mid-term branch handover with auditable courtesy bridge"))
+        {
             Assert.Equal(HttpStatusCode.Created, approved.StatusCode);
+        }
+
         await CoverageExceptionTests.DrainExceptionProtocolAsync(f);
 
         var south = p.Shops[3].ShopId;
@@ -68,8 +86,16 @@ public sealed partial class AccessTimelineTests
         await SeedPaidFactsAsync(fixture.Checkout.Delivery, package.Account, CapacityIncreaseQuoteTests.January31.AddDays(-1), 1);
 
         using var platform = await fixture.Checkout.Trial.Catalogue.SignInOwnerAsync();
-        using var billing = await SignInRoleAsync(fixture.Checkout.Delivery, platform, "billing", "access-timeline-capacity-billing@example.test");
-        using var support = await SignInRoleAsync(fixture.Checkout.Delivery, platform, "support", "access-timeline-capacity-support@example.test");
+        using var billing = await SignInRoleAsync(
+            fixture.Checkout.Delivery,
+            platform,
+            "billing",
+            "access-timeline-capacity-billing@example.test");
+        using var support = await SignInRoleAsync(
+            fixture.Checkout.Delivery,
+            platform,
+            "support",
+            "access-timeline-capacity-support@example.test");
         var (beforePage, cursor) = await PageAsync(billing, TimelinePath(package.Account, query: "limit=1"));
         Assert.Equal("PaidTermRecorded", Kind(Assert.Single(beforePage)));
         Assert.NotNull(cursor);
@@ -98,7 +124,10 @@ public sealed partial class AccessTimelineTests
     [Fact]
     public async Task ManualCapacityIncreaseUsesReceiptTimestampsWithoutLeakingOrderId()
     {
-        await using var fixture = await SubscriptionRenewalFixture.StartAsync(database, CapacityIncreaseQuoteTests.January31, ManualPaymentTests.Settings);
+        await using var fixture = await SubscriptionRenewalFixture.StartAsync(
+            database,
+            CapacityIncreaseQuoteTests.January31,
+            ManualPaymentTests.Settings);
         var package = await fixture.PackageAsync(3);
         var (purchase, term) = await PurchaseAsync(package, "Month");
         var receivedAt = CapacityIncreaseQuoteTests.February14;
@@ -109,10 +138,24 @@ public sealed partial class AccessTimelineTests
 
         fixture.At(verifiedAt);
         using var platform = await SignInPlatformAsync(fixture.Checkout.Delivery);
-        using var billing = await SignInRoleAsync(fixture.Checkout.Delivery, platform, "billing", "access-timeline-manual-billing@example.test");
-        using var support = await SignInRoleAsync(fixture.Checkout.Delivery, platform, "support", "access-timeline-manual-support@example.test");
-        using (var confirmed = await ComplimentaryGrantFixture.PostAsync(billing, ManualPaymentTests.Path(order), ManualPaymentTests.Receipt(order, receivedAt)))
+        using var billing = await SignInRoleAsync(
+            fixture.Checkout.Delivery,
+            platform,
+            "billing",
+            "access-timeline-manual-billing@example.test");
+        using var support = await SignInRoleAsync(
+            fixture.Checkout.Delivery,
+            platform,
+            "support",
+            "access-timeline-manual-support@example.test");
+        using (var confirmed = await ComplimentaryGrantFixture.PostAsync(
+            billing,
+            ManualPaymentTests.Path(order),
+            ManualPaymentTests.Receipt(order, receivedAt)))
+        {
             Assert.Equal(HttpStatusCode.Created, confirmed.StatusCode);
+        }
+
         await FreshPaidStartTests.DrainAsync(fixture);
         await FreshPaidStartTests.DrainAsync(fixture);
         Assert.Equal(1L, await fixture.CountAsync("capacity_increases",
@@ -121,9 +164,14 @@ public sealed partial class AccessTimelineTests
             purchase.PreviewEndsAt);
     }
 
-    private static async Task AssertCapacityTimelineAsync(SubscriptionRenewalFixture fixture, Package package, SessionRefreshCookieBrowser billing,
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+    private static async Task AssertCapacityTimelineAsync(
+        SubscriptionRenewalFixture fixture,
+        Package package,
+        SessionRefreshCookieBrowser billing,
         SessionRefreshCookieBrowser support, Guid term, Guid orderId, DateTimeOffset verifiedAt, DateTimeOffset effectiveAt,
         DateTimeOffset endsAt)
+#pragma warning restore IB1004
     {
         var target = (long)(await fixture.ScalarAsync($"SELECT target_revision FROM capacity_increases WHERE order_id='{orderId}'"))!;
         var consumeEvent = (Guid)(await fixture.ScalarAsync($"SELECT consume_event FROM capacity_increases WHERE order_id='{orderId}'"))!;
@@ -160,9 +208,15 @@ public sealed partial class AccessTimelineTests
         Assert.DoesNotContain(orderId.ToString("D"), JsonSerializer.Serialize(supportItems), StringComparison.OrdinalIgnoreCase);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     /// <summary>One microsecond before the switch the prediction names it; at and after it the new source is read.</summary>
-    private static async Task AssertSourceSwitchAsync(SubscriptionRenewalFixture fixture, SessionRefreshCookieBrowser admin, Guid account, Guid shop,
+    private static async Task AssertSourceSwitchAsync(
+        SubscriptionRenewalFixture fixture,
+        SessionRefreshCookieBrowser admin,
+        Guid account,
+        Guid shop,
         DateTimeOffset boundary, (string State, string Basis) before, (string State, string Basis) after)
+#pragma warning restore IB1004
     {
         fixture.At(boundary - Microsecond);
         var early = await ShopAccessAsync(admin, account, shop);

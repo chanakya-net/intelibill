@@ -9,6 +9,7 @@ public sealed partial class ShopTallySettings
     public long ExportRevision { get; private set; }
     public string VoucherTypesJson { get; private set; } = "{}";
 
+#pragma warning disable CA1062 // An explicit null guard on values would change exception behavior.
     public bool ChangeExportProfile(ShopTallyProfileValues values, Guid actor, DateTimeOffset now)
     {
         if (CompanyName == values.CompanyName
@@ -30,6 +31,7 @@ public sealed partial class ShopTallySettings
         MarkUpdated(actor, now);
         return true;
     }
+#pragma warning restore CA1062
 
     public void RecordExport() => ExportRevision = checked(ExportRevision + 1);
 

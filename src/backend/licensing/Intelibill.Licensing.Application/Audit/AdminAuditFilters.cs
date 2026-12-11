@@ -15,12 +15,16 @@ public sealed partial record AdminAuditFilters(BootstrapAuditAction? Action, Dat
         var pageSize = 25;
         if (size is not null && (!int.TryParse(size, NumberStyles.None, CultureInfo.InvariantCulture, out pageSize)
             || pageSize is < 1 or > AdminAuditScope.MaxPageSize))
+        {
             return null;
+        }
 
         var actionEntry = action is null ? null : AdminAuditActions.Find(action);
         if ((action is not null && actionEntry is null) || !TryReadTime(from, out var start)
             || !TryReadTime(to, out var end) || start >= end)
+        {
             return null;
+        }
 
         var filters = new AdminAuditFilters(actionEntry?.Id, start, end, pageSize);
         return cursor is null ? filters : filters.DecodeCursor(cursor);
@@ -32,13 +36,19 @@ public sealed partial record AdminAuditFilters(BootstrapAuditAction? Action, Dat
 
     private AdminAuditFilters? DecodeCursor(string value)
     {
-        if (value.Length is < 1 or > 160 || !Base64Url.IsValid(value)) return null;
+        if (value.Length is < 1 or > 160 || !Base64Url.IsValid(value))
+        {
+            return null;
+        }
+
         var parts = Encoding.ASCII.GetString(Base64Url.DecodeFromChars(value)).Split('|');
         if (parts.Length != 4 || parts[0] != "1" || parts[3] != Fingerprint()
             || !long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks)
             || ticks > DateTimeOffset.MaxValue.Ticks || ticks % 10 != 0
             || !Guid.TryParseExact(parts[2], "N", out var id))
+        {
             return null;
+        }
 
         var time = new DateTimeOffset(ticks, TimeSpan.Zero);
         return time < FromUtc || time >= ToUtc ? null : this with { BeforeTime = time, BeforeId = id };
@@ -50,10 +60,17 @@ public sealed partial record AdminAuditFilters(BootstrapAuditAction? Action, Dat
     private static bool TryReadTime(string? value, out DateTimeOffset? time)
     {
         time = null;
-        if (value is null) return true;
+        if (value is null)
+        {
+            return true;
+        }
+
         if (value.Length is < 20 or > 32 || !UtcFilterPattern().IsMatch(value)
             || !DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+        {
             return false;
+        }
+
         time = parsed.ToUniversalTime();
         return true;
     }

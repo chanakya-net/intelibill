@@ -37,13 +37,21 @@ public sealed partial class CoverageReplacementTests
         Assert.Equal("Applying", pending.GetProperty("access").GetString());
         await VerifyTradingAsync(f, p, February29.AddTicks(-10), "Allowed", "Licence.PendingActivation");
         Assert.Equal("Active", (await ShopTermAsync(p, p.Shops[2])).GetProperty("state").GetString());
-        Assert.Equal(0L, await f.Checkout.Delivery.MerchantScalarAsync($"SELECT count(*) FROM coverage_replacement_activations WHERE replacement_id='{id}'"));
+        Assert.Equal(
+            0L,
+            await f.Checkout.Delivery.MerchantScalarAsync(
+                $"SELECT count(*) FROM coverage_replacement_activations WHERE replacement_id='{id}'"));
         await VerifyTradingAsync(f, p, February29, "Licence.Expired", "Allowed", deliverReceipts: true);
-        Assert.Equal(1L, await f.Checkout.Delivery.MerchantScalarAsync($"SELECT count(*) FROM coverage_replacement_activations WHERE replacement_id='{id}'"));
+        Assert.Equal(
+            1L,
+            await f.Checkout.Delivery.MerchantScalarAsync(
+                $"SELECT count(*) FROM coverage_replacement_activations WHERE replacement_id='{id}'"));
         var confirmed = await SimulatorPurchaseFixture.StatusAsync(p.Payer.Client, quote);
         Assert.Equal("Applied", confirmed.GetProperty("access").GetString());
         var preview = await p.Payer.Client.GetFromJsonAsync<JsonElement>(PathFor(p, term));
-        Assert.Equal("Acknowledged", Assert.Single(preview.GetProperty("replacements").EnumerateArray()).GetProperty("activation").GetString());
+        Assert.Equal(
+            "Acknowledged",
+            Assert.Single(preview.GetProperty("replacements").EnumerateArray()).GetProperty("activation").GetString());
     }
 
     internal static async Task VerifyTradingAsync(SubscriptionRenewalFixture f, SubscriptionRenewalFixture.Package p, DateTimeOffset at,
@@ -60,7 +68,11 @@ public sealed partial class CoverageReplacementTests
             f.Checkout.Delivery.Transport.LeaseClock.Now = at.AddSeconds(1);
             await f.Checkout.Delivery.ScanAsync(true);
             await f.Checkout.Delivery.DrainAsync(true);
-            if (deliverReceipts) await f.Checkout.Delivery.DrainAsync(false);
+            if (deliverReceipts)
+            {
+                await f.Checkout.Delivery.DrainAsync(false);
+            }
+
             Assert.Equal(outgoing, await SlotAssignmentTests.FencedTradingAsync(f, p.Shops[2].ShopId));
             Assert.Equal(incoming, await SlotAssignmentTests.FencedTradingAsync(f, p.Shops[3].ShopId));
         }

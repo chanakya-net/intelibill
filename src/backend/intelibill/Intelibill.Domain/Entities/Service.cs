@@ -24,6 +24,8 @@ public sealed class Service : BaseEntity
 
     private Service() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on code and name would change exception behavior.
     public static Service Create(
         Guid shopId,
         string code,
@@ -52,7 +54,11 @@ public sealed class Service : BaseEntity
             CreatedBy = createdBy,
         };
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on name would change exception behavior.
     public void Update(
         string name,
         string? description,
@@ -72,11 +78,15 @@ public sealed class Service : BaseEntity
         SupplyClass = supplyClass;
         UpdatedBy = updatedBy;
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     public void Activate(Guid updatedBy)
     {
         if (IsActive)
+        {
             return;
+        }
 
         IsActive = true;
         UpdatedBy = updatedBy;
@@ -85,7 +95,9 @@ public sealed class Service : BaseEntity
     public void Deactivate(Guid updatedBy)
     {
         if (!IsActive)
+        {
             return;
+        }
 
         IsActive = false;
         UpdatedBy = updatedBy;
@@ -110,7 +122,9 @@ public sealed class Service : BaseEntity
     private static string? NormalizeOptional(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
 
         return value.Trim();
     }

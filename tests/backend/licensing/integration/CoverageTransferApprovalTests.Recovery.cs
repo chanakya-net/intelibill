@@ -7,10 +7,12 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class CoverageTransferApprovalTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task LostAndReorderedDeliveryRecoversOriginalOperation(bool loseActivationReceipt)
+#pragma warning restore CA1506
     {
         using var rsa = TestRsaKeys.Create(TestRsaKeyPurpose.General);
         await using var s = await StartAsync(database, rsa);
@@ -30,9 +32,16 @@ public sealed partial class CoverageTransferApprovalTests
         var url = loseActivationReceipt ? EntitlementSnapshotsV1.AcknowledgementPath : CoverageTransferApprovalsV1.ReceiptPath;
         delivery.Transport.BeforeDispatch = async (r, ct) =>
         {
-            if (r.RequestUri!.AbsolutePath != url) return;
+            if (r.RequestUri!.AbsolutePath != url)
+            {
+                return;
+            }
+
             using var json = JsonDocument.Parse(await r.Content!.ReadAsByteArrayAsync(ct));
-            if (json.RootElement.GetProperty("eventId").GetGuid() == missing) throw new IOException("Receipt withheld by fixture");
+            if (json.RootElement.GetProperty("eventId").GetGuid() == missing)
+            {
+                throw new IOException("Receipt withheld by fixture");
+            }
         };
         var job = $"SELECT status FROM entitlement_outbox WHERE event_id='{missing}'";
         for (var retry = 0; retry < 15 && !Equals("DeadLetter", await delivery.MerchantScalarAsync(job)); retry++)

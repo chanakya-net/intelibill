@@ -23,7 +23,10 @@ public sealed partial class SupplierReturnGateLicensingTests
         await AddMemberAsync(host, owner, staff, source.Shop, "Staff");
         await PostAsync(owner, $"/api/suppliers/{source.Supplier}/payments", new
         {
-            amount = 1000, paymentDate = BusinessCalendar.DateOf(_clock.Now), operationKey = NewKey(), method = "Cash",
+            amount = 1000,
+            paymentDate = BusinessCalendar.DateOf(_clock.Now),
+            operationKey = NewKey(),
+            method = "Cash",
             allocations = new[] { new { targetId = source.Receipt, amount = 1000 } },
         });
         var end = _clock.Now.AddMinutes(1);
@@ -78,7 +81,8 @@ public sealed partial class SupplierReturnGateLicensingTests
         Assert.Single(await db.PaymentReceipts.Where(x => x.ShopId == source.Shop).ToListAsync(Ct));
         Assert.Equal(-300, await db.SupplierLedgerEntries.Where(x => x.ShopId == source.Shop &&
             x.EntryType == SupplierLedgerEntryType.SupplierReturnCredit).Select(x => x.Amount).SingleAsync(Ct));
-        _output.WriteLine("Expired paid receipt: 7 units, payable 700, allocated 1000, outstanding 0, supplier credit 300, one credit ledger entry.");
+        _output.WriteLine(
+            "Expired paid receipt: 7 units, payable 700, allocated 1000, outstanding 0, supplier credit 300, one credit ledger entry.");
     }
 
     [Theory]

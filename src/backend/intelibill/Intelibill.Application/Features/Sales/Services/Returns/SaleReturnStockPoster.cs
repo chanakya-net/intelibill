@@ -20,6 +20,7 @@ public sealed class SaleReturnStockPoster(
     IStockTransactionRepository stockTransactionRepository,
     BatchDispositionService dispositions)
 {
+#pragma warning disable CA1062 // An explicit null guard on command and validated would change exception behavior.
     /// <summary>
     /// Builds the return's lines and puts the restockable stock back; the caller has already locked the batches.
     /// </summary>
@@ -53,17 +54,22 @@ public sealed class SaleReturnStockPoster(
                 calculated.Notes));
 
             if (line.SaleItem.LineType == SaleLineType.Service || line.Request.Condition == SaleReturnCondition.Wastage)
+            {
                 continue;
+            }
 
             var restoration = await RestoreLineStockAsync(command, line, returnNumber, processedAt, cancellationToken);
             if (restoration.IsError)
+            {
                 return restoration.Errors;
+            }
 
             restorations.Add(restoration.Value);
         }
 
         return new StockRestoration(returnLines, restorations);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Restoration>> RestoreLineStockAsync(
         RecordSaleReturnCommand command,
@@ -73,17 +79,23 @@ public sealed class SaleReturnStockPoster(
         CancellationToken cancellationToken)
     {
         if (!line.SaleItem.ItemId.HasValue || !line.SaleItem.InventoryBatchId.HasValue)
+        {
             return Errors.Sale.ReturnSaleItemNotFound(line.SaleItem.Id);
+        }
 
         var itemId = line.SaleItem.ItemId.Value;
         var batchId = line.SaleItem.InventoryBatchId.Value;
         var batch = line.Batch;
         if (batch is null)
+        {
             return Errors.Sale.ReturnBatchNotFound(batchId);
+        }
 
         var inventory = await inventoryRepository.GetByItemAsync(command.ShopId, itemId, cancellationToken);
         if (inventory is null)
+        {
             return Errors.Sale.ReturnInventoryAggregateNotFound(itemId);
+        }
 
         var transaction = StockTransaction.Create(
             command.ShopId,
@@ -98,11 +110,15 @@ public sealed class SaleReturnStockPoster(
             command.ActorUserId);
 
         if (transaction.IsError)
+        {
             return transaction.Errors;
+        }
 
         var inventoryResult = inventory.AddQuantity(line.Request.Quantity, command.ActorUserId);
         if (inventoryResult.IsError)
+        {
             return inventoryResult.Errors;
+        }
 
         var restoration = new Restoration(line, batch, transaction.Value);
         inventoryRepository.Update(inventory);
@@ -110,6 +126,7 @@ public sealed class SaleReturnStockPoster(
         return restoration;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on these inputs would change exception behavior.
     /// <summary>
     /// Stages each restored batch's disposition; a quarantine re-takes the batch lock the caller already holds.
     /// </summary>
@@ -125,15 +142,23 @@ public sealed class SaleReturnStockPoster(
         {
             var returnedLine = saleReturn.Items.Single(x => x.SaleItemId == restoration.Line.SaleItem.Id);
             var disposition = restoration.Line.Disposition!;
-            var staged = await dispositions.StageRestorationAsync(command.ActorUserId, restoration.Batch, returnedLine,
-                restoration.Movement, disposition, businessDay.Date, processedAt, cancellationToken);
-            if (staged.IsError) return staged.Errors;
+            var staged = await dispositions.StageRestorationAsync(command.ActorUserId, restoration.Batch, (
+                    returnedLine,
+                    restoration.Movement,
+                    disposition), (businessDay.Date, processedAt), cancellationToken);
+            if (staged.IsError)
+            {
+                return staged.Errors;
+            }
+
             inventoryBatchRepository.Update(restoration.Batch);
         }
 
         return Result.Success;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on these inputs would change exception behavior.
     /// <summary>
     /// Takes the restockable stock back out; the caller has already locked the batches, and a quarantine
     /// reversal re-takes the batch lock. The movements are returned unsaved for <see cref="AddReversalsAsync"/>.
@@ -151,54 +176,69 @@ public sealed class SaleReturnStockPoster(
         foreach (var returnItem in saleReturn.Items.Where(item => item.Condition == SaleReturnCondition.Restockable))
         {
             if (!saleItemsById.TryGetValue(returnItem.SaleItemId, out var saleItem))
+            {
                 return Errors.Sale.ReturnSaleItemNotFound(returnItem.SaleItemId);
+            }
 
             var reversal = await ReverseLineStockAsync(
                 command,
                 saleReturn,
                 returnItem,
                 saleItem,
-                processedAt,
-                voidDate,
+                (processedAt, voidDate),
                 cancellationToken);
             if (reversal.IsError)
+            {
                 return reversal.Errors;
+            }
 
             stockReversals.Add(reversal.Value);
         }
 
         return stockReversals;
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<StockTransaction>> ReverseLineStockAsync(
         VoidSaleReturnCommand command,
         SaleReturn saleReturn,
         SaleReturnItem returnItem,
         SaleItem saleItem,
-        DateTimeOffset processedAt,
-        DateOnly voidDate,
+        (DateTimeOffset ProcessedAt, DateOnly VoidDate) posting,
         CancellationToken cancellationToken)
     {
+        var (processedAt, voidDate) = posting;
+
         if (!saleItem.ItemId.HasValue || !saleItem.InventoryBatchId.HasValue)
+        {
             return Errors.Sale.ReturnSaleItemNotFound(returnItem.SaleItemId);
+        }
 
         var itemId = saleItem.ItemId.Value;
         var batchId = saleItem.InventoryBatchId.Value;
 
         var batch = await inventoryBatchRepository.GetByIdAsync(batchId, cancellationToken);
         if (batch is null || batch.ShopId != command.ShopId)
+        {
             return Errors.Sale.ReturnBatchNotFound(batchId);
+        }
 
         var inventory = await inventoryRepository.GetByItemAsync(command.ShopId, itemId, cancellationToken);
         if (inventory is null)
+        {
             return Errors.Sale.ReturnInventoryAggregateNotFound(itemId);
+        }
 
         if (batch.Quantity < returnItem.Quantity || inventory.Quantity < returnItem.Quantity)
+        {
             return Errors.Sale.ReturnVoidInsufficientStock;
+        }
 
         var inventoryResult = inventory.SubtractQuantity(returnItem.Quantity, command.ActorUserId);
         if (inventoryResult.IsError)
+        {
             return inventoryResult.Errors;
+        }
 
         var stockTransaction = StockTransaction.Create(
             command.ShopId,
@@ -212,26 +252,41 @@ public sealed class SaleReturnStockPoster(
             command.ActorUserId,
             command.ActorUserId);
         if (stockTransaction.IsError)
+        {
             return stockTransaction.Errors;
+        }
 
         ErrorOr<Success> batchResult;
         if (returnItem.QuarantineChangeId.HasValue)
+        {
             batchResult = await dispositions.StageReversalAsync(command.ActorUserId, batch, returnItem, stockTransaction.Value,
-                voidDate, processedAt, cancellationToken);
+                (voidDate, processedAt), cancellationToken);
+        }
         else
+        {
             batchResult = batch.SubtractQuantity(returnItem.Quantity, command.ActorUserId);
-        if (batchResult.IsError) return batchResult.Errors;
+        }
+
+        if (batchResult.IsError)
+        {
+            return batchResult.Errors;
+        }
+
         inventoryBatchRepository.Update(batch);
         inventoryRepository.Update(inventory);
         return stockTransaction.Value;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on stockReversals would change exception behavior.
     /// <summary>Adds the void's stock reversal movements, in order, to the unit of work.</summary>
     public async Task AddReversalsAsync(List<StockTransaction> stockReversals, CancellationToken cancellationToken)
     {
         foreach (var stockReversal in stockReversals)
+        {
             await stockTransactionRepository.AddAsync(stockReversal, cancellationToken);
+        }
     }
+#pragma warning restore CA1062
 
     public sealed record Restoration(ValidatedSaleReturnLine Line, InventoryBatch Batch, StockTransaction Movement);
 

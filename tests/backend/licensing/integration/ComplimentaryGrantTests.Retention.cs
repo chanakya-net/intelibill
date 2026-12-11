@@ -37,7 +37,10 @@ public sealed partial class ComplimentaryGrantTests
             """, "42501");
 
         // Retained: no rewrite, deletion, truncation or revision jump, even for the owner.
-        await AssertRefusedAsync(fixture.Owner, $"UPDATE complimentary_grants SET ends_at = ends_at + interval '1 day' WHERE grant_id = '{grantId:D}'", "55000");
+        await AssertRefusedAsync(
+            fixture.Owner,
+            $"UPDATE complimentary_grants SET ends_at = ends_at + interval '1 day' WHERE grant_id = '{grantId:D}'",
+            "55000");
         await AssertRefusedAsync(fixture.Owner, "DELETE FROM complimentary_grant_shops", "55000");
         await AssertRefusedAsync(fixture.Owner, "UPDATE complimentary_grant_receipts SET reason = 'Rewritten'", "55000");
         await AssertRefusedAsync(fixture.Owner, "TRUNCATE complimentary_grants CASCADE", "55000");
@@ -58,8 +61,13 @@ public sealed partial class ComplimentaryGrantTests
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         if (scope.Length > 0)
+        {
             await using (var set = new NpgsqlCommand(scope, connection, transaction))
+            {
                 await set.ExecuteNonQueryAsync();
+            }
+        }
+
         await using var count = new NpgsqlCommand(sql, connection, transaction);
         return (long)(await count.ExecuteScalarAsync())!;
     }

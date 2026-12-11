@@ -25,12 +25,23 @@ public sealed class CatalogueRetirementController(IMessageBus bus, AdminSignInHt
         [FromRoute] Guid planId,
         [FromRoute] Guid versionId)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<RetirePlanVersion>(HttpContext);
-        if (body.Refusal is not null) return body.Refusal;
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
         var caller = body.Caller!;
         if (!ProviderConsoleRequests.MatchesSession(HttpContext, caller))
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var command = new RetirePlanVersionCommand(caller, planId, versionId, body.Value);
         // The retirement completes even if the client disconnects, so a confirmed change is never half-applied: it
         // ignores the request token.
@@ -41,7 +52,10 @@ public sealed class CatalogueRetirementController(IMessageBus bus, AdminSignInHt
     public async Task<IResult> RecoverAsync([FromRoute] Guid operationKey)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !ProviderConsoleRequests.MatchesSession(HttpContext, caller))
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new RecoverPlanRetirementQuery(caller, operationKey);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<PlanRetirementView>>(query, HttpContext.RequestAborted));
     }

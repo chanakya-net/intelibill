@@ -39,6 +39,7 @@ public sealed record PaidShopLinkFacts(
 /// </summary>
 public static class PaidShopCoveragePolicy
 {
+#pragma warning disable CA1062 // An explicit null guard on scope and shop would change exception behavior.
     /// <summary>
     /// A renewal (not a restored-access fresh start) keeps the prior term's link for the shop, else the slot handoff
     /// that put the shop on the prior roster, else the replacement this renewal applied for it. Anything else starts
@@ -47,16 +48,27 @@ public static class PaidShopCoveragePolicy
     public static CarriedShopCoverage Carry(PaidShopLinkScope scope, PaidShopLinkFacts shop)
     {
         if (scope.PriorTermId is null || scope.RestoredAccess)
+        {
             return CarriedShopCoverage.None;
+        }
+
         if (shop.PriorLink is { } link)
+        {
             return link;
+        }
+
         if (shop.RosterHandoff is { } handoff)
+        {
             return handoff;
+        }
+
         return scope.Replacement is { } r && r.IncomingShopId == shop.ShopId && r.IncomingAffiliationId == shop.AffiliationRequestId
             ? new(r.IncomingCoverageFrom, null, r.ReplacementId)
             : CarriedShopCoverage.None;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on carried and scope and shop would change exception behavior.
     /// <summary>
     /// The shop must be on the order under its current affiliation. A first purchase needs a shop no paid term holds
     /// and whose affiliation is attached to no other term (unless that term handed the shop off). A renewal keeps only
@@ -66,15 +78,27 @@ public static class PaidShopCoveragePolicy
     {
         var renewal = scope.PriorTermId is not null;
         if (!shop.InOrder || !shop.CurrentlyAffiliated || !renewal && !shop.AffiliationUnattached)
+        {
             return false;
+        }
+
         if (!renewal && shop.PaidElsewhere)
+        {
             return false;
+        }
+
         if (renewal && carried.ReplacementId is null && !shop.InPriorRoster)
+        {
             return false;
+        }
+
         return !shop.Trialled || (renewal ? shop.ConvertedOnAccount : shop.ConvertedByOrder);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on carried would change exception behavior.
     /// <summary>The window the link must not share with another paid coverage of the same shop.</summary>
     public static DateTimeOffset WindowStart(DateTimeOffset termStartsAt, CarriedShopCoverage carried) =>
         carried.CoverageFrom is { } from && from > termStartsAt ? from : termStartsAt;
+#pragma warning restore CA1062
 }

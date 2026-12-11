@@ -12,7 +12,11 @@ public sealed class ListPlanDraftsQueryHandler(ICatalogueDraftStore store, Appli
         var (caller, after) = query;
         return store.InTransactionAsync<PlanPage>(async ct =>
         {
-            if (await CatalogueAuthority.EnterAsync(store, caller, clock.Time, ct) is { } denied) return denied;
+            if (await CatalogueAuthority.EnterAsync(store, caller, clock.Time, ct) is { } denied)
+            {
+                return denied;
+            }
+
             var rows = await store.ListPlanDraftsAsync(after, PageSize + 1, ct);
             var items = rows.Take(PageSize).Select(row => CatalogueDraftViews.ToItem(row.Plan, row.Draft)).ToArray();
             return new PlanPage(items, rows.Count > PageSize ? items[^1].PlanId : null);

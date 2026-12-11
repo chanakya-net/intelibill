@@ -23,15 +23,15 @@ public sealed class GstCatalogueBulkApply : BaseEntity
     private GstCatalogueBulkApply() { }
 
     public static GstCatalogueBulkApply Create(
-        Guid shopId,
-        Guid scanId,
-        string operationKey,
-        string requestHash,
+        (Guid ShopId, Guid ScanId) scope,
+        (string OperationKey, string RequestHash) operation,
         int activationRevision,
         GstCataloguePricePolicy pricePolicy,
         Guid requestedByUserId,
         int totalCount)
     {
+        var (shopId, scanId) = scope;
+        var (operationKey, requestHash) = operation;
         return new GstCatalogueBulkApply
         {
             ShopId = shopId,

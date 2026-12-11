@@ -34,7 +34,9 @@ public sealed class CustomerShopClosureController(IMessageBus bus) : ControllerB
             proof,
             ShopClosuresV1.BodyLimit,
             ct) is not { } input)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         return MerchantDelegationRequest.Respond(
             HttpContext,
@@ -83,7 +85,9 @@ public sealed class CustomerShopClosureController(IMessageBus bus) : ControllerB
             proof,
             ShopClosuresV1.BodyLimit,
             ct) is not { } notice)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new RecordOwnerClosureNoticeCommand(proof, shop, notice);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<OwnerClosureProposalV1>>(command, ct));

@@ -15,26 +15,39 @@ internal static class RegistrationFactoryTypes
     {
         Delegate? factory = descriptor.IsKeyedService ? descriptor.KeyedImplementationFactory : descriptor.ImplementationFactory;
         if (factory is null)
+        {
             yield break;
+        }
+
         foreach (var member in References(factory.Method).Prepend(factory.Method))
         {
             if (member.DeclaringType is { } owner)
+            {
                 yield return owner;
+            }
+
             if (member is MethodInfo method)
             {
                 yield return method.ReturnType;
                 foreach (var argument in method.GetGenericArguments())
+                {
                     yield return argument;
+                }
             }
         }
 
         if (factory.Target is not { } target)
+        {
             yield break;
+        }
+
         foreach (var field in target.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
         {
             yield return field.FieldType;
             if (field.GetValue(target) is { } captured)
+            {
                 yield return captured.GetType();
+            }
         }
     }
 
@@ -45,11 +58,17 @@ internal static class RegistrationFactoryTypes
         {
             short code = il[offset++];
             if (code == 0xfe)
+            {
                 code = (short)(0xfe00 | il[offset++]);
+            }
+
             var operand = Opcodes[code].OperandType;
             if (operand is OperandType.InlineMethod or OperandType.InlineField or OperandType.InlineType or OperandType.InlineTok
                 && Resolve(method, BitConverter.ToInt32(il, offset)) is { } member)
+            {
                 yield return member;
+            }
+
             offset += OperandSize(operand, il, offset);
         }
     }

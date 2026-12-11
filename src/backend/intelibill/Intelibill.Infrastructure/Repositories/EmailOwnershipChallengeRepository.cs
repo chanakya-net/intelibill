@@ -17,12 +17,17 @@ internal sealed class EmailOwnershipChallengeRepository(ApplicationDbContext db,
         await db.AcquireAdvisoryXactLockAsync(7463218941L, ct);
         return transaction;
     }
-    public Task<EmailOwnershipChallenge?> FindAsync(Guid id, CancellationToken ct) => db.Set<EmailOwnershipChallenge>().FirstOrDefaultAsync(x => x.Id == id, ct);
+    public Task<EmailOwnershipChallenge?> FindAsync(
+        Guid id,
+        CancellationToken ct) => db.Set<EmailOwnershipChallenge>().FirstOrDefaultAsync(x => x.Id == id, ct);
     public async Task SupersedeAsync(string destination, string purpose, Guid? userId, DateTimeOffset now, CancellationToken ct)
     {
         var existing = await db.Set<EmailOwnershipChallenge>().Where(x => x.Purpose == purpose && x.ConsumedAt == null &&
             (x.Destination == destination || (userId != null && x.UserId == userId))).ToListAsync(ct);
-        foreach (var challenge in existing) challenge.Consume(now);
+        foreach (var challenge in existing)
+        {
+            challenge.Consume(now);
+        }
     }
     public async Task<bool> HasSendBudgetAsync(string destination, DateTimeOffset now, CancellationToken ct)
     {

@@ -24,7 +24,8 @@ public sealed class RefundRequestBrowserTests(LicensingPostgreSqlFixture databas
         Assert.False(string.IsNullOrWhiteSpace(evidence), "Set REFUND_REQUEST_EVIDENCE_DIR.");
         Directory.CreateDirectory(evidence);
         var scratch = Directory.CreateTempSubdirectory("intelibill-refund-request-");
-        try { await RunAsync(evidence, scratch.FullName); }
+        try
+        { await RunAsync(evidence, scratch.FullName); }
         finally { scratch.Delete(recursive: true); }
     }
 
@@ -70,7 +71,11 @@ public sealed class RefundRequestBrowserTests(LicensingPostgreSqlFixture databas
         string seed, CancellationToken ct)
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, "sessions.json"), options);
         await JsonSerializer.SerializeAsync(file, new
         {
@@ -83,8 +88,10 @@ public sealed class RefundRequestBrowserTests(LicensingPostgreSqlFixture databas
         }, cancellationToken: ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static ProcessStartInfo BrowserStart(string root, string adminOrigin, string merchantOrigin,
         string scratch, string evidence, Guid account, Guid order, Guid confirmation)
+#pragma warning restore IB1004
     {
         var start = new ProcessStartInfo("bun")
         {
@@ -93,7 +100,10 @@ public sealed class RefundRequestBrowserTests(LicensingPostgreSqlFixture databas
             RedirectStandardError = true,
         };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         foreach (var (key, value) in new Dictionary<string, string>
         {
             ["ADMIN_WEB"] = adminOrigin,
@@ -103,13 +113,19 @@ public sealed class RefundRequestBrowserTests(LicensingPostgreSqlFixture databas
             ["ACCOUNT"] = account.ToString("D"),
             ["ORDER"] = order.ToString("D"),
             ["CONFIRMATION"] = confirmation.ToString("D"),
-        }) start.Environment["REFUND_REQUEST_" + key] = value;
+        })
+        {
+            start.Environment["REFUND_REQUEST_" + key] = value;
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(root, "node_modules");
         return start;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task RecordAsync(SubscriptionRenewalFixture fixture, string evidence, string merchantRoot,
         string adminRoot, string before, string after, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var refundId = (await File.ReadAllTextAsync(Path.Combine(evidence, "refund-request-id.txt"), ct)).Trim();
         using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(
@@ -126,7 +142,9 @@ public sealed class RefundRequestBrowserTests(LicensingPostgreSqlFixture databas
             command = "bun x playwright test --config " + Configuration,
             passed = 1,
             skipped = 0,
-            boundary = "Development simulator receipt fixture and shipping local merchant/admin builds only; no live payment provider verification.",
+            boundary =
+                "Development simulator receipt fixture and shipping local merchant/admin builds only; no live " +
+                "payment provider verification.",
         }, Indented), ct);
     }
 }
@@ -139,6 +157,8 @@ internal sealed class RefundRequestBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("REFUND_REQUEST_RUN_BROWSER") != "1")
+        {
             Skip = "Set REFUND_REQUEST_RUN_BROWSER=1 after building both current apps.";
+        }
     }
 }

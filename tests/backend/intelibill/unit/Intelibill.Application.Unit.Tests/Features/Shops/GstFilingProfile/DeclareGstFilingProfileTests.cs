@@ -114,9 +114,7 @@ public sealed class DeclareGstFilingProfileTests
             new DateOnly(2026, 4, 1),
             GstFilingFrequency.Monthly,
             AggregateTurnoverBand.UpToFiveCrore,
-            owner.Id,
-            Now,
-            "Initial"));
+            (owner.Id, Now, "Initial")));
 
         var sut = CreateHandlerSut();
         var command = new DeclareGstFilingProfileCommand(

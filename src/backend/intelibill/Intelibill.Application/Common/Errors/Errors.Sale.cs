@@ -98,7 +98,9 @@ public static partial class Errors
             Error.Validation("Sale.CreditRequiresDueAmount", "Credit sale must include a due amount greater than zero.");
 
         public static Error CustomerIdentityRequiredForDue =>
-            Error.Validation("Sale.CustomerIdentityRequiredForDue", "Customer id or customer phone is required when due amount is greater than zero.");
+            Error.Validation(
+                "Sale.CustomerIdentityRequiredForDue",
+                "Customer id or customer phone is required when due amount is greater than zero.");
 
         public static Error IdempotencyKeyRequired =>
             Error.Validation("Sale.IdempotencyKeyRequired", "Idempotency key is required.");
@@ -184,10 +186,14 @@ public static partial class Errors
             Error.Validation("Sale.LineAmountsInvalid", "Line amounts cannot be negative.");
 
         public static Error OfflineArithmeticMismatch =>
-            Error.Validation("Sale.OfflineArithmeticMismatch", "Offline invoice amounts do not reconcile with its own prices, quantities, discounts and taxes; it was held for review.");
+            Error.Validation(
+                "Sale.OfflineArithmeticMismatch",
+                "Offline invoice amounts do not reconcile with its own prices, quantities, discounts and taxes; it was held for review.");
 
         public static Error OfflineCalculationVersionUnsupported =>
-            Error.Validation("Sale.OfflineCalculationVersionUnsupported", "Offline invoice uses a calculation version this server does not support; it was held for review.");
+            Error.Validation(
+                "Sale.OfflineCalculationVersionUnsupported",
+                "Offline invoice uses a calculation version this server does not support; it was held for review.");
 
         public static Error OfflineTextInvalid =>
             Error.Validation("Sale.OfflineTextInvalid", "The offline sale contains a character that cannot be stored.");
@@ -205,7 +211,9 @@ public static partial class Errors
             Error.Validation("SaleReturn.ItemsRequired", "At least one return item is required.");
 
         public static Error ReturnQuantityMustBePositive(Guid saleItemId) =>
-            Error.Validation("SaleReturn.QuantityMustBePositive", $"Return quantity for sale item '{saleItemId}' must be greater than zero.");
+            Error.Validation(
+                "SaleReturn.QuantityMustBePositive",
+                $"Return quantity for sale item '{saleItemId}' must be greater than zero.");
 
         public static Error ReturnQuantityPrecisionExceeded(string lineName, int scale) =>
             Error.Validation(
@@ -222,13 +230,17 @@ public static partial class Errors
             Error.Validation("SaleReturn.SaleItemNotFound", $"Sale item '{saleItemId}' does not belong to this sale.");
 
         public static Error ReturnLineTypeMismatch(Guid saleItemId) =>
-            Error.Validation("SaleReturn.LineTypeMismatch", $"Return line type for sale item '{saleItemId}' does not match original sale line type.");
+            Error.Validation(
+                "SaleReturn.LineTypeMismatch",
+                $"Return line type for sale item '{saleItemId}' does not match original sale line type.");
 
         public static Error ReturnServiceMustBeRefundOnly(Guid saleItemId) =>
             Error.Validation("SaleReturn.ServiceRefundOnly", $"Service sale item '{saleItemId}' supports refund-only returns.");
 
         public static Error ReturnGoodsConditionInvalid(Guid saleItemId) =>
-            Error.Validation("SaleReturn.GoodsConditionInvalid", $"Goods sale item '{saleItemId}' must be marked as restockable or wastage.");
+            Error.Validation(
+                "SaleReturn.GoodsConditionInvalid",
+                $"Goods sale item '{saleItemId}' must be marked as restockable or wastage.");
 
         public static Error ReturnNotFound(Guid saleReturnId) =>
             Error.NotFound("SaleReturn.NotFound", $"Sale return '{saleReturnId}' was not found.");
@@ -243,7 +255,9 @@ public static partial class Errors
             Error.Conflict("SaleReturn.VoidInsufficientStock", "Void would make returned stock negative.");
 
         public static Error ReturnQuantityExceedsRemaining(Guid saleItemId, decimal remainingQuantity) =>
-            Error.Validation("SaleReturn.QuantityExceedsRemaining", $"Return quantity for sale item '{saleItemId}' exceeds remaining returnable quantity '{remainingQuantity}'.");
+            Error.Validation(
+                "SaleReturn.QuantityExceedsRemaining",
+                $"Return quantity for sale item '{saleItemId}' exceeds remaining returnable quantity '{remainingQuantity}'.");
 
         public static Error ReturnBatchNotFound(Guid batchId) =>
             Error.Validation("SaleReturn.BatchNotFound", $"Original batch '{batchId}' was not found for this sale item.");
@@ -252,13 +266,17 @@ public static partial class Errors
             Error.Validation("SaleReturn.BatchVoided", $"Restockable return is blocked because original batch '{batchNumber}' is voided.");
 
         public static Error ReturnBatchExpired(string batchNumber) =>
-            Error.Validation("SaleReturn.BatchExpired", $"Restockable return is blocked because original batch '{batchNumber}' is expired.");
+            Error.Validation(
+                "SaleReturn.BatchExpired",
+                $"Restockable return is blocked because original batch '{batchNumber}' is expired.");
 
         public static Error ReturnForbidden =>
             Error.Forbidden("SaleReturn.Forbidden", "Only owners and managers can record sale returns.");
 
         public static Error ReturnPayoutDestinationRequired =>
-            Error.Validation("SaleReturn.PayoutDestinationRequired", "Payout destination is required when payout amount is greater than zero.");
+            Error.Validation(
+                "SaleReturn.PayoutDestinationRequired",
+                "Payout destination is required when payout amount is greater than zero.");
 
         public static Error ReturnPayoutDestinationInvalid =>
             Error.Validation("SaleReturn.PayoutDestinationInvalid", "Return payout destination must be a recognised value.");
@@ -270,7 +288,9 @@ public static partial class Errors
             Error.Validation("SaleReturn.NoteRequired", $"Return line note is required for {reason}.");
 
         public static Error ReturnDueOverrideReasonRequired =>
-            Error.Validation("SaleReturn.DueOverrideReasonRequired", "Due override reason is required when payout happens while customer due remains.");
+            Error.Validation(
+                "SaleReturn.DueOverrideReasonRequired",
+                "Due override reason is required when payout happens while customer due remains.");
 
         public static Error ReturnDueReductionExceedsOutstandingDue =>
             Error.Validation("SaleReturn.DueReductionExceedsOutstandingDue", "Due reduction cannot exceed current outstanding due.");
@@ -278,16 +298,21 @@ public static partial class Errors
         public static Error ReturnAccountingPolicyUnsupported(Guid saleItemId) =>
             Error.Validation(
                 "SaleReturn.AccountingPolicyUnsupported",
-                $"The refund for sale item '{saleItemId}' cannot be classified for tax under the shop's return accounting policy: the returned share has no paid value to apportion. Approve a zero refund or review the sale.");
+                $"The refund for sale item '{saleItemId}' cannot be classified for tax under the shop's return accounting policy: "
+                + "the returned share has no paid value to apportion. Approve a zero refund or review the sale.");
 
         public static Error ReturnRefundOverrideReasonRequired =>
-            Error.Validation("SaleReturn.RefundOverrideReasonRequired", "Refund override reason is required when approving a refund above the discounted paid amount.");
+            Error.Validation(
+                "SaleReturn.RefundOverrideReasonRequired",
+                "Refund override reason is required when approving a refund above the discounted paid amount.");
 
         public static Error ReturnSaleBusy =>
             Error.Conflict("SaleReturn.SaleBusy", "Another return or void on this sale is in progress. Refresh the sale and try again.");
 
         public static Error ReturnConcurrentChange =>
-            Error.Conflict("SaleReturn.ConcurrentChange", "Stock for this sale changed while the return was being saved. Refresh the sale and try again.");
+            Error.Conflict(
+                "SaleReturn.ConcurrentChange",
+                "Stock for this sale changed while the return was being saved. Refresh the sale and try again.");
 
         public static Error ReturnCreditNoteHasRedemptions =>
             Error.Conflict("SaleReturn.CreditNoteHasRedemptions", "Cannot void return because its credit note has already been redeemed.");
@@ -305,7 +330,12 @@ public static partial class Errors
             Error.Validation("SalePricing.InvalidDiscount", $"Invalid discount input for batch '{inventoryBatchId}'.");
 
         public static Error BelowRecordedCost(string code, Guid batchId, decimal netRevenue, decimal recordedCost) =>
-            Error.Validation(code, FormattableString.Invariant($"Batch '{batchId}': requested net revenue {netRevenue:0.00}, recorded cost {recordedCost:0.00}, loss {Math.Max(0m, recordedCost - netRevenue):0.00}. Reduce the discount or increase the net price."));
+            Error.Validation(
+                code,
+                FormattableString.Invariant(
+                    $"Batch '{batchId}': requested net revenue {netRevenue:0.00}, recorded cost {recordedCost:0.00}, loss {Math.Max(
+                        0m,
+                        recordedCost - netRevenue):0.00}. Reduce the discount or increase the net price."));
 
         public static Error ItemDiscountWouldBeBelowCost(Guid inventoryBatchId) =>
             Error.Validation("SalePricing.ItemDiscountBelowCost", $"Item discount would make batch '{inventoryBatchId}' sell below cost.");

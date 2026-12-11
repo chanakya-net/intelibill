@@ -25,6 +25,7 @@ public sealed class ClosePostingPeriodCommandHandler(
 {
     private static readonly ClosePostingPeriodCommandValidator Validator = new();
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<PostingPeriodDto>> HandleAsync(
         ClosePostingPeriodCommand command,
@@ -32,18 +33,28 @@ public sealed class ClosePostingPeriodCommandHandler(
     {
         var validation = Validator.Validate(command);
         if (!validation.IsValid)
+        {
             return validation.Errors.Select(e => Error.Validation(e.ErrorCode, e.ErrorMessage)).ToList();
+        }
 
-        var runner = new PostingPeriodTransitionRunner(shopRepository, periodRepository, operationExecutor, unitOfWork, businessClock, authority);
+        var runner = new PostingPeriodTransitionRunner(
+            shopRepository,
+            periodRepository,
+            operationExecutor,
+            unitOfWork,
+            businessClock,
+            authority);
         return await runner.RunAsync(
-            FinancialOperationType.PostingPeriodClose,
-            command.ShopId,
-            command.ActorUserId,
-            command.PeriodStart,
-            command.Reason,
-            command.OperationKey,
+            new(
+                FinancialOperationType.PostingPeriodClose,
+                command.ShopId,
+                command.ActorUserId,
+                command.PeriodStart,
+                command.Reason,
+                command.OperationKey),
             command.Session,
             (period, now, today, _) => Task.FromResult(period.Close(command.ActorUserId, now, today, command.Reason)),
             cancellationToken);
     }
+#pragma warning restore CA1062
 }

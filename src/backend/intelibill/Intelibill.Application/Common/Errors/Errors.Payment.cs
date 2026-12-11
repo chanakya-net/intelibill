@@ -73,9 +73,13 @@ public static partial class Errors
             Error.NotFound("Payment.PartyNotFound", "Customer or supplier not found.");
 
         public static Error DocumentHasAllocations =>
-            Error.Conflict("Payment.DocumentHasAllocations", "Payments are allocated to this purchase receipt. Reverse those payments first.");
+            Error.Conflict(
+                "Payment.DocumentHasAllocations",
+                "Payments are allocated to this purchase receipt. Reverse those payments first.");
 
         public static Error CorrectionBelowAllocated(decimal allocated) =>
-            Error.Conflict("Payment.CorrectionBelowAllocated", $"Payments of {allocated:0.00} are allocated to this purchase receipt; the corrected total cannot be lower.");
+            Error.Conflict(
+                "Payment.CorrectionBelowAllocated",
+                $"Payments of {allocated:0.00} are allocated to this purchase receipt; the corrected total cannot be lower.");
     }
 }

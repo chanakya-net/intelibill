@@ -119,11 +119,14 @@ internal sealed partial class ClosureStore(LicensingDbContext db, EntitlementPub
         }
 
         foreach (var target in targets)
+        {
             await PublishTargetAsync(
                     saved,
                     target,
                     consent.Targets.Single(proof => proof.ShopId == target.ShopId),
                     ct);
+        }
+
         return await ReadSavedAsync(saved, ct);
     }
 

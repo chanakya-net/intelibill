@@ -18,7 +18,9 @@ public sealed partial class SimulatorPurchaseTests
     [Fact]
     public async Task TrialWaitingBehindFulfilmentLosesToThePaidTerm()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = SimulatorPurchaseFixture.WholeSecondStart });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = SimulatorPurchaseFixture.WholeSecondStart });
         var (payer, account, _, quote) = await fixture.AcceptedQuoteAsync(1);
         var attempt = (await StartAsync(payer.Client, quote, HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
         await CaptureAsync(payer.Client, quote, attempt);
@@ -49,7 +51,9 @@ public sealed partial class SimulatorPurchaseTests
     [Fact]
     public async Task FulfilmentWaitingBehindTrialRetainsMoneyForReview()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start });
         var (payer, _, _, quote) = await fixture.AcceptedQuoteAsync(1);
         var attempt = (await StartAsync(payer.Client, quote, HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
         await CaptureAsync(payer.Client, quote, attempt);
@@ -90,7 +94,9 @@ public sealed partial class SimulatorPurchaseTests
 
     internal static async Task<TableFence> FenceAsync(SimulatorPurchaseFixture fixture, string table)
     {
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         var connection = new NpgsqlConnection(fixture.Hosts.LicensingOwner.ConnectionString);
+#pragma warning restore CA2000
         await connection.OpenAsync();
         var transaction = await connection.BeginTransactionAsync();
         await using var command = new NpgsqlCommand($"LOCK TABLE public.{table} IN SHARE MODE", connection, transaction);
@@ -98,7 +104,8 @@ public sealed partial class SimulatorPurchaseTests
         return new(connection, transaction);
     }
 
-    /// <summary>Waits until <paramref name="expected"/> licensing sessions are blocked, directly or through each other, by the fence.</summary>
+    /// <summary>Waits until <paramref name="expected"/> licensing sessions are blocked, directly or through each other, by the
+    /// fence.</summary>
     internal static async Task<int[]> WaitForBlockedChainAsync(SimulatorPurchaseFixture fixture, int fence, int expected)
     {
         await using var observer = new NpgsqlConnection(fixture.Hosts.LicensingOwner.ConnectionString);
@@ -116,7 +123,11 @@ public sealed partial class SimulatorPurchaseTests
         while (true)
         {
             var pids = (int[])(await count.ExecuteScalarAsync(timeout.Token))!;
-            if (pids.Length >= expected) return pids;
+            if (pids.Length >= expected)
+            {
+                return pids;
+            }
+
             await Task.Delay(15, timeout.Token);
         }
     }

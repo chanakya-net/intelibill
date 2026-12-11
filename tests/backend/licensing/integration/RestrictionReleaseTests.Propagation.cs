@@ -57,7 +57,9 @@ public sealed partial class RestrictionReleaseTests
     private static async Task RaceReleasesAsync(SessionRefreshCookieBrowser admin, SessionRefreshCookieBrowser other, string path,
         ReleaseRequest first, ReleaseRequest second, HttpStatusCode replayStatus)
     {
-        var results = await Task.WhenAll(ComplimentaryGrantFixture.PostAsync(admin, path, first), ComplimentaryGrantFixture.PostAsync(other, path, second));
+        var results = await Task.WhenAll(
+            ComplimentaryGrantFixture.PostAsync(admin, path, first),
+            ComplimentaryGrantFixture.PostAsync(other, path, second));
         try
         {
             Assert.Single(results, response => response.StatusCode == HttpStatusCode.Created);
@@ -65,7 +67,10 @@ public sealed partial class RestrictionReleaseTests
         }
         finally
         {
-            foreach (var response in results) response.Dispose();
+            foreach (var response in results)
+            {
+                response.Dispose();
+            }
         }
     }
 
@@ -86,18 +91,24 @@ public sealed partial class RestrictionReleaseTests
         Assert.Equal("Applied", await DispositionAsync(fixture, before));
         await SubmitReleaseAsync(admin, $"{path}/{id:D}/release");
         var released = await fixture.LatestSnapshotAsync(shop.ShopId);
-        var markerless = released with { EventId = Guid.NewGuid(),
+        var markerless = released with
+        {
+            EventId = Guid.NewGuid(),
             Account = released.Account! with { ReleasedRevision = null },
-            Shop = released.Shop! with { ReleasedRevision = null } };
+            Shop = released.Shop! with { ReleasedRevision = null }
+        };
         Assert.Equal($"Conflicting{scope}Scope", await DispositionAsync(fixture, markerless));
         fixture.Hosts.StatusClock.Now = fixture.Hosts.StatusClock.Now.AddMicroseconds(1);
         await SuspendAsync(admin, path, scope, selected);
         var replacement = await fixture.LatestSnapshotAsync(shop.ShopId);
         Assert.Equal("Applied", await DispositionAsync(fixture, replacement));
         Assert.Equal("Superseded", await DispositionAsync(fixture, released));
-        var regressed = replacement with { EventId = Guid.NewGuid(),
+        var regressed = replacement with
+        {
+            EventId = Guid.NewGuid(),
             Account = replacement.Account! with { Revision = replacement.Account.Revision + 1, PreviousReleaseRevision = null },
-            Shop = replacement.Shop! with { Revision = replacement.Shop.Revision + 1, ReleasedRevision = null } };
+            Shop = replacement.Shop! with { Revision = replacement.Shop.Revision + 1, ReleasedRevision = null }
+        };
         Assert.Equal($"Conflicting{scope}Scope", await DispositionAsync(fixture, regressed));
         Assert.Equal("Security", await fixture.MerchantScalarAsync(
             $"SELECT restriction FROM account_license_restrictions WHERE account_id = '{account:D}'"));
@@ -114,11 +125,14 @@ public sealed partial class RestrictionReleaseTests
         var snapshot = await fixture.LatestSnapshotAsync(shop.ShopId);
         var restricted = snapshot.Account! with
         {
-            Revision = snapshot.Account!.Revision + 1, Restriction = "Security"
+            Revision = snapshot.Account!.Revision + 1,
+            Restriction = "Security"
         };
         var released = restricted with
         {
-            Revision = restricted.Revision + 1, Restriction = "Unrestricted", ReleasedRevision = restricted.Revision
+            Revision = restricted.Revision + 1,
+            Restriction = "Unrestricted",
+            ReleasedRevision = restricted.Revision
         };
         var legacy = restricted with
         {
@@ -190,7 +204,11 @@ public sealed partial class RestrictionReleaseTests
     private static async Task<string?> DispositionAsync(EntitlementDeliveryFixture fixture, EntitlementSnapshotV1 snapshot)
     {
         var (response, acknowledgement) = await fixture.SendAsync(snapshot with { EventId = Guid.NewGuid() });
-        using (response) Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using (response)
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
         return acknowledgement?.Disposition;
     }
 

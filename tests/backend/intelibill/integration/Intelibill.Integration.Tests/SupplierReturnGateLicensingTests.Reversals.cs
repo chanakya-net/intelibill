@@ -21,7 +21,8 @@ public sealed partial class SupplierReturnGateLicensingTests
         await PostAsync(client, $"/api/inventory/receipts/{correctedLot}/cost-corrections", new
         {
             expectedVersion = (await DetailAsync(client, correctedLot)).GetProperty("receiptVersion").GetUInt32(),
-            revisedTotalCost = correctedTotal, reason = "Supplier invoice correction",
+            revisedTotalCost = correctedTotal,
+            reason = "Supplier invoice correction",
         });
         var end = _clock.Now.AddMinutes(1);
         await ApplyAsync(source.Binding, end);
@@ -58,7 +59,11 @@ public sealed partial class SupplierReturnGateLicensingTests
     private static async Task<object> GroupPayloadAsync(HttpClient client, Group group, bool invalidateLast = false)
     {
         var lines = await Task.WhenAll(group.Lots.Order().Select(async id => ReversalLine(await DetailAsync(client, id))));
-        if (invalidateLast) lines[^1] = lines[^1] with { ExpectedBatchVersion = 0 };
+        if (invalidateLast)
+        {
+            lines[^1] = lines[^1] with { ExpectedBatchVersion = 0 };
+        }
+
         return new { operationKey = NewKey(), reason = "Reverse incorrect delivery", lines };
     }
 
@@ -81,8 +86,19 @@ public sealed partial class SupplierReturnGateLicensingTests
         Assert.Equal(0, after.GetProperty("netRetainedQuantity").GetDecimal());
         var beforeLine = before.GetProperty("lines")[0];
         var afterLine = after.GetProperty("lines")[0];
-        foreach (var field in new[] { "lineId", "itemId", "description", "expectedQuantity", "receivedQuantity", "remainingQuantity", "unitCost", "lineTotal" })
+        foreach (var field in new[] {
+            "lineId",
+            "itemId",
+            "description",
+            "expectedQuantity",
+            "receivedQuantity",
+            "remainingQuantity",
+            "unitCost",
+            "lineTotal" })
+        {
             Assert.True(JsonElement.DeepEquals(beforeLine.GetProperty(field), afterLine.GetProperty(field)), field);
+        }
+
         Assert.Equal(0, afterLine.GetProperty("netRetainedQuantity").GetDecimal());
         _output.WriteLine("Group reversal preserved PO status and lines, with 10 historically received and 0 net retained.");
     }

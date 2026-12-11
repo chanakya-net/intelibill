@@ -54,7 +54,8 @@ public sealed partial class ShopAccountClosureTests
     public async Task AffiliationAndAccountClosureRespectTheAccountFence(bool affiliationFirst)
     {
         await using var fixture = await EntitlementDeliveryFixture.StartAsync(database,
-            businessClock: new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() }, observeDelegation: !affiliationFirst);
+            businessClock: new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() },
+            observeDelegation: !affiliationFirst);
         var owner = await CreateTradingShopAsync(fixture.Hosts);
         var incoming = await CreateTradingShopAsync(fixture.Hosts);
         var account = await CreateAccountAsync(owner.Client);
@@ -89,7 +90,11 @@ public sealed partial class ShopAccountClosureTests
         var deliverAffiliation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         fixture.Transport.BeforeDispatch = async (request, token) =>
         {
-            if (request.RequestUri?.AbsolutePath != ShopAffiliationsV1.DeliveryPath) return;
+            if (request.RequestUri?.AbsolutePath != ShopAffiliationsV1.DeliveryPath)
+            {
+                return;
+            }
+
             affiliationReady.TrySetResult();
             await deliverAffiliation.Task.WaitAsync(token);
         };
@@ -130,7 +135,11 @@ public sealed partial class ShopAccountClosureTests
                 SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database()
                     AND cardinality(pg_blocking_pids(pid)) > 0 AND query LIKE '%pg_advisory_xact_lock(hashtextextended%')
                 """);
-            if (waiting is true) return true;
+            if (waiting is true)
+            {
+                return true;
+            }
+
             await Task.Delay(TimeSpan.FromMilliseconds(25));
         }
         return false;

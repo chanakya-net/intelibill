@@ -47,13 +47,19 @@ internal static class Gstr2bMatchDifferences
             | OverTolerance(Difference(book.DocumentValue, line.DocumentValue), tolerance, Gstr2bDifference.DocumentValue);
 
         if (Math.Abs(book.DocumentDate.DayNumber - line.DocumentDate.DayNumber) > options.DateToleranceDays)
+        {
             flags |= Gstr2bDifference.Date;
+        }
 
         if (!string.Equals(line.PlaceOfSupplyStateCode, book.PlaceOfSupplyStateCode, StringComparison.Ordinal))
+        {
             flags |= Gstr2bDifference.PlaceOfSupply;
+        }
 
         if (line.ReverseCharge != book.ReverseCharge)
+        {
             flags |= Gstr2bDifference.ReverseCharge;
+        }
 
         return flags;
     }

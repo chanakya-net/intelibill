@@ -13,10 +13,17 @@ internal sealed class TillSessionConfiguration : IEntityTypeConfiguration<TillSe
         b.ToTable("till_sessions", t =>
         {
             t.HasCheckConstraint("ck_till_sessions_state", "state IN (1,2)");
-            t.HasCheckConstraint("ck_till_sessions_amount", "opening_float >= 0 AND opening_float <= 9999999999999999.99 AND opening_float = round(opening_float,2)");
+            t.HasCheckConstraint(
+                "ck_till_sessions_amount",
+                "opening_float >= 0 AND opening_float <= 9999999999999999.99 AND opening_float = round(opening_float,2)");
             t.HasCheckConstraint("ck_till_sessions_sequence", "last_movement_sequence >= 0 AND source_count >= 0");
-            t.HasCheckConstraint("ck_till_sessions_labels", "length(btrim(till_name)) BETWEEN 1 AND 100 AND length(btrim(cashier_name)) BETWEEN 1 AND 200 AND length(btrim(business_time_zone_id)) BETWEEN 1 AND 64");
-            t.HasCheckConstraint("ck_till_sessions_override", "opened_by = cashier_id OR (override_reason IS NOT NULL AND length(btrim(override_reason)) BETWEEN 1 AND 500)");
+            t.HasCheckConstraint(
+                "ck_till_sessions_labels",
+                "length(btrim(till_name)) BETWEEN 1 AND 100 AND length(btrim(cashier_name)) BETWEEN 1 AND 200 AND "
+                    + "length(btrim(business_time_zone_id)) BETWEEN 1 AND 64");
+            t.HasCheckConstraint(
+                "ck_till_sessions_override",
+                "opened_by = cashier_id OR (override_reason IS NOT NULL AND length(btrim(override_reason)) BETWEEN 1 AND 500)");
         });
         b.HasKey(x => x.Id);
         b.HasAlternateKey(x => new { x.Id, x.ShopId });

@@ -46,11 +46,26 @@ public sealed class PurchaseOrderRepositoryTests
         var pendingOrders = new[]
         {
             CreatePlacedPurchaseOrder(shop.Id, item.Id, supplierId, "PO-001", new DateTimeOffset(2026, 6, 1, 9, 0, 0, TimeSpan.Zero)),
-            CreatePartiallyReceivedPurchaseOrder(shop.Id, item.Id, supplierId, "PO-002", new DateTimeOffset(2026, 6, 2, 9, 0, 0, TimeSpan.Zero)),
+            CreatePartiallyReceivedPurchaseOrder(
+                shop.Id,
+                item.Id,
+                supplierId,
+                "PO-002",
+                new DateTimeOffset(2026, 6, 2, 9, 0, 0, TimeSpan.Zero)),
             CreatePlacedPurchaseOrder(shop.Id, item.Id, supplierId, "PO-003", new DateTimeOffset(2026, 6, 3, 9, 0, 0, TimeSpan.Zero)),
-            CreatePartiallyReceivedPurchaseOrder(shop.Id, item.Id, supplierId, "PO-004", new DateTimeOffset(2026, 6, 4, 9, 0, 0, TimeSpan.Zero)),
+            CreatePartiallyReceivedPurchaseOrder(
+                shop.Id,
+                item.Id,
+                supplierId,
+                "PO-004",
+                new DateTimeOffset(2026, 6, 4, 9, 0, 0, TimeSpan.Zero)),
             CreatePlacedPurchaseOrder(shop.Id, item.Id, supplierId, "PO-005", new DateTimeOffset(2026, 6, 5, 9, 0, 0, TimeSpan.Zero)),
-            CreatePartiallyReceivedPurchaseOrder(shop.Id, item.Id, supplierId, "PO-006", new DateTimeOffset(2026, 6, 6, 9, 0, 0, TimeSpan.Zero)),
+            CreatePartiallyReceivedPurchaseOrder(
+                shop.Id,
+                item.Id,
+                supplierId,
+                "PO-006",
+                new DateTimeOffset(2026, 6, 6, 9, 0, 0, TimeSpan.Zero)),
         };
         var excludedOrders = new[]
         {

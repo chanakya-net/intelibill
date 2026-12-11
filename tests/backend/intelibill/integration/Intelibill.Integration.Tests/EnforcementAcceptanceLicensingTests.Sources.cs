@@ -57,7 +57,9 @@ public sealed partial class EnforcementAcceptanceLicensingTests
         var write = await PrepareCorrectionAsync(client, route);
 
         if (route is "batch-void" or "adjustment-void" or "posting-period-close" or "supplier-delete")
+        {
             _clock.Now = end;
+        }
 
         var before = await CountSourceFactsAsync(binding.Shop);
         await using var holder = await HoldFenceAsync(binding);
@@ -88,7 +90,8 @@ public sealed partial class EnforcementAcceptanceLicensingTests
         var receipts = await db.OperationReceipts.CountAsync(x => x.ShopId == shop, Ct);
         var customers = await db.Customers.CountAsync(x => x.ShopId == shop, Ct);
         var suppliers = await db.Suppliers.CountAsync(x => x.ShopId == shop, Ct);
-        return $"suppliers={suppliers}, stock_transactions={movements}, posting_period_events={periodEvents}, discount_rules={discounts}, " +
+        return $"suppliers={suppliers}, stock_transactions={movements}, posting_period_events={periodEvents}, discount_rules={discounts}, "
+            +
             $"operation_receipts={receipts}, customers={customers}";
     }
 
@@ -99,46 +102,62 @@ public sealed partial class EnforcementAcceptanceLicensingTests
             case "discount-create":
                 return () => client.PostAsJsonAsync("/api/discounts", DiscountInput("After expiry"), Ct);
             case "discount-replace":
-            {
-                var id = (await ReadSuccessAsync(await client.PostAsJsonAsync("/api/discounts", DiscountInput("Before"), Ct)))
-                    .GetProperty("id").GetGuid();
-                return () => client.PutAsJsonAsync($"/api/discounts/{id}", DiscountInput("Replaced after expiry"), Ct);
-            }
+                {
+                    var id = (await ReadSuccessAsync(await client.PostAsJsonAsync("/api/discounts", DiscountInput("Before"), Ct)))
+                        .GetProperty("id").GetGuid();
+                    return () => client.PutAsJsonAsync($"/api/discounts/{id}", DiscountInput("Replaced after expiry"), Ct);
+                }
             case "item-reactivate":
-            {
-                var barcode = Guid.NewGuid().ToString("N");
-                var item = await ReadSuccessAsync(await client.PostAsJsonAsync("/api/items", new
                 {
-                    name = "Dormant " + barcode, barcode, uom = "pcs", isActive = false, defaultTaxRatePercent = 0m,
-                }, Ct));
-                var id = item.GetProperty("id").GetGuid();
-                return () => client.PatchAsJsonAsync($"/api/items/{id}", new
-                {
-                    name = "Dormant " + barcode, barcode, uom = "pcs", defaultTaxRatePercent = 0m, isActive = true,
-                }, Ct);
-            }
+                    var barcode = Guid.NewGuid().ToString("N");
+                    var item = await ReadSuccessAsync(await client.PostAsJsonAsync("/api/items", new
+                    {
+                        name = "Dormant " + barcode,
+                        barcode,
+                        uom = "pcs",
+                        isActive = false,
+                        defaultTaxRatePercent = 0m,
+                    }, Ct));
+                    var id = item.GetProperty("id").GetGuid();
+                    return () => client.PatchAsJsonAsync($"/api/items/{id}", new
+                    {
+                        name = "Dormant " + barcode,
+                        barcode,
+                        uom = "pcs",
+                        defaultTaxRatePercent = 0m,
+                        isActive = true,
+                    }, Ct);
+                }
             case "barcode-generate":
                 return () => client.PostAsync("/api/items/barcodes/generate", null, Ct);
             case "batch-prices":
-            {
-                var batch = await SeedGoodsAsync(client, $"Fixture stock {Guid.NewGuid():N}");
-                var version = await BatchVersionAsync(batch);
-                return () => client.PutAsJsonAsync($"/api/inventory/batches/{batch}/prices", new
                 {
-                    expectedVersion = version, mrp = 5m, salesPrice = 5m, taxRatePercent = 0m, taxIncluded = false,
-                    reason = "Price change after expiry",
-                }, Ct);
-            }
+                    var batch = await SeedGoodsAsync(client, $"Fixture stock {Guid.NewGuid():N}");
+                    var version = await BatchVersionAsync(batch);
+                    return () => client.PutAsJsonAsync($"/api/inventory/batches/{batch}/prices", new
+                    {
+                        expectedVersion = version,
+                        mrp = 5m,
+                        salesPrice = 5m,
+                        taxRatePercent = 0m,
+                        taxIncluded = false,
+                        reason = "Price change after expiry",
+                    }, Ct);
+                }
             case "supplier-delete":
-            {
-                var supplier = await ReadSuccessAsync(await client.PostAsJsonAsync("/api/suppliers", new
                 {
-                    name = "Fixture supplier", address = "42 MG Road", city = "Bengaluru", stateCode = "29",
-                    pin = "560001", isActive = true,
-                }, Ct));
-                var id = supplier.GetProperty("supplierId").GetGuid();
-                return () => client.DeleteAsync($"/api/suppliers/{id}", Ct);
-            }
+                    var supplier = await ReadSuccessAsync(await client.PostAsJsonAsync("/api/suppliers", new
+                    {
+                        name = "Fixture supplier",
+                        address = "42 MG Road",
+                        city = "Bengaluru",
+                        stateCode = "29",
+                        pin = "560001",
+                        isActive = true,
+                    }, Ct));
+                    var id = supplier.GetProperty("supplierId").GetGuid();
+                    return () => client.DeleteAsync($"/api/suppliers/{id}", Ct);
+                }
             default:
                 throw new ArgumentOutOfRangeException(nameof(route), route, null);
         }
@@ -149,25 +168,25 @@ public sealed partial class EnforcementAcceptanceLicensingTests
         switch (route)
         {
             case "batch-void":
-            {
-                var batch = await SeedGoodsAsync(client);
-                return () => client.PostAsync($"/api/inventory/batches/{batch}/void", null, Ct);
-            }
+                {
+                    var batch = await SeedGoodsAsync(client);
+                    return () => client.PostAsync($"/api/inventory/batches/{batch}/void", null, Ct);
+                }
             case "adjustment-void":
-            {
-                var batch = await SeedGoodsAsync(client);
-                var adjustment = (await ReadSuccessAsync(await client.PostAsJsonAsync($"/api/inventory/batches/{batch}/adjust",
-                    new { direction = 2, reason = 1, quantity = 2m, notes = "Damaged in store" }, Ct)))
-                    .GetProperty("adjustmentId").GetGuid();
-                return () => client.PostAsJsonAsync($"/api/inventory/adjustments/{adjustment}/void",
-                    new { reason = "Write-off entered in error" }, Ct);
-            }
+                {
+                    var batch = await SeedGoodsAsync(client);
+                    var adjustment = (await ReadSuccessAsync(await client.PostAsJsonAsync($"/api/inventory/batches/{batch}/adjust",
+                        new { direction = 2, reason = 1, quantity = 2m, notes = "Damaged in store" }, Ct)))
+                        .GetProperty("adjustmentId").GetGuid();
+                    return () => client.PostAsJsonAsync($"/api/inventory/adjustments/{adjustment}/void",
+                        new { reason = "Write-off entered in error" }, Ct);
+                }
             case "posting-period-close":
-            {
-                var month = _clock.Now.ToOffset(TimeSpan.FromHours(5.5)).AddMonths(-1);
-                return () => client.PostAsJsonAsync($"/api/posting-periods/{month:yyyy-MM}/close",
-                    new { reason = "Prior books complete", operationKey = $"close-{Guid.NewGuid():N}" }, Ct);
-            }
+                {
+                    var month = _clock.Now.ToOffset(TimeSpan.FromHours(5.5)).AddMonths(-1);
+                    return () => client.PostAsJsonAsync($"/api/posting-periods/{month:yyyy-MM}/close",
+                        new { reason = "Prior books complete", operationKey = $"close-{Guid.NewGuid():N}" }, Ct);
+                }
             case "discount-create":
                 return () => client.PostAsJsonAsync("/api/discounts", DiscountInput("Fence control"), Ct);
             case "supplier-delete":
@@ -175,7 +194,11 @@ public sealed partial class EnforcementAcceptanceLicensingTests
             case "customer-create":
                 return () => client.PostAsJsonAsync("/api/customers", new
                 {
-                    name = "Fenced customer", phoneNumber = "+919111111111", isActive = true, creditLimit = 0m, creditPolicyMode = "NoCredit",
+                    name = "Fenced customer",
+                    phoneNumber = "+919111111111",
+                    isActive = true,
+                    creditLimit = 0m,
+                    creditPolicyMode = "NoCredit",
                 }, Ct);
             default:
                 throw new ArgumentOutOfRangeException(nameof(route), route, null);
@@ -184,16 +207,27 @@ public sealed partial class EnforcementAcceptanceLicensingTests
 
     private static object DiscountInput(string name) => new
     {
-        ruleType = 2, name, percentage = 5m, belowCostConfirmed = false,
+        ruleType = 2,
+        name,
+        percentage = 5m,
+        belowCostConfirmed = false,
     };
 
     private static async Task<Guid> SeedGoodsAsync(HttpClient client, string itemName = "Fixture stock")
     {
         using var response = await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName, barcode = Guid.NewGuid().ToString("N"), uom = "pcs", batchNumber = "LOT",
-            quantity = 10m, totalPurchaseCost = 10m, mrp = 2m, salesPrice = 2m, taxRatePercent = 0m,
-            taxIncluded = false, purchaseTaxIncluded = false,
+            itemName,
+            barcode = Guid.NewGuid().ToString("N"),
+            uom = "pcs",
+            batchNumber = "LOT",
+            quantity = 10m,
+            totalPurchaseCost = 10m,
+            mrp = 2m,
+            salesPrice = 2m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
+            purchaseTaxIncluded = false,
         }, Ct);
         return (await ReadSuccessAsync(response)).GetProperty("inventoryBatchId").GetGuid();
     }

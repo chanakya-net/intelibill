@@ -289,8 +289,10 @@ public sealed class ItemsProductDetailsTests(PostgreSqlTestFixture fixture) : It
         Assert.True(batch.TaxIncluded);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task GetProductDetails_WhenBatchTaxUnavailable_UsesItemTaxDefaults()
+#pragma warning restore CA1506
     {
         using var client = CreateClient();
         var token = await RegisterAsync(client);

@@ -29,9 +29,15 @@ public sealed partial class ReviewedShopReopeningTests
         Assert.True(first.IsSuccessStatusCode, await first.Content.ReadAsStringAsync());
         var id = (await first.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         var route = $"/api/admin/accounts/{account:D}/closures/{id:D}/shops/{owner.ShopId:D}/reopening";
-        using var reopened = await ComplimentaryGrantFixture.PostAsync(manager, route, await CommandAsync(await PreviewAsync(manager, route), owner));
+        using var reopened = await ComplimentaryGrantFixture.PostAsync(
+            manager,
+            route,
+            await CommandAsync(await PreviewAsync(manager, route), owner));
         Assert.True(reopened.StatusCode == HttpStatusCode.Created, await reopened.Content.ReadAsStringAsync());
-        if (!deliveryBehind) await fixture.DrainAsync(source: true);
+        if (!deliveryBehind)
+        {
+            await fixture.DrainAsync(source: true);
+        }
 
         using var staleAccount = await ShopAccountClosureTests.ConfirmAccountAsync(owner, account, proposal);
         Assert.Equal(HttpStatusCode.Conflict, staleAccount.StatusCode);
@@ -43,12 +49,16 @@ public sealed partial class ReviewedShopReopeningTests
         Assert.Equal(id, (await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task PaymentOnAClosedShopRequiresANewReviewEvenWhenItRacesConfirmation()
+#pragma warning restore CA1506
     {
         await using var checkout = await SubscriptionRenewalFixture.StartAsync(database, CheckoutAt, ManualPaymentTests.Settings);
         var package = await checkout.PackageAsync(1);
-        var quote = await SubscriptionRenewalFixture.AcceptAsync(package, await SubscriptionRenewalFixture.FirstQuoteAsync(package, "Month"));
+        var quote = await SubscriptionRenewalFixture.AcceptAsync(
+            package,
+            await SubscriptionRenewalFixture.FirstQuoteAsync(package, "Month"));
         var attempt = await SubscriptionRenewalFixture.StartPaymentAsync(package, quote);
         await SimulatorPurchaseFixture.CaptureAsync(package.Payer.Client, quote, attempt);
         var delivery = checkout.Checkout.Delivery;
@@ -74,24 +84,40 @@ public sealed partial class ReviewedShopReopeningTests
         await RestrictionPropagationTests.QueueReconciliationAsync(delivery, package.Payer.ShopId);
         var pendingClosed = await delivery.LatestSnapshotAsync(package.Payer.ShopId);
         Assert.Equal("Closed", pendingClosed.Shop?.State);
-        using var reopened = await ComplimentaryGrantFixture.PostAsync(manager, route, await CommandAsync(await PreviewAsync(manager, route), package.Payer));
+        using var reopened = await ComplimentaryGrantFixture.PostAsync(
+            manager,
+            route,
+            await CommandAsync(await PreviewAsync(manager, route), package.Payer));
         Assert.True(reopened.StatusCode == HttpStatusCode.Created, await reopened.Content.ReadAsStringAsync());
         var reopenedSnapshot = await delivery.LatestSnapshotAsync(package.Payer.ShopId);
         var active = reopenedSnapshot.Shop!;
         Assert.Equal(retained.TermId, active.TermId);
         Assert.Equal(retained.AccessEndsAt, active.AccessEndsAt);
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, quote), "Verified", "Fulfilled", "Applying");
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, quote),
+            "Verified",
+            "Fulfilled",
+            "Applying");
         await AssertSnapshotDispositionAsync(delivery, reopenedSnapshot, "Applied");
         var olderReceipt = await EntitlementDeliveryTests.SendReceiptAsync(delivery, pendingClosed);
         Assert.Equal("Superseded", olderReceipt.Disposition);
         Assert.Equal(active.Revision, olderReceipt.AppliedShopRevision);
-        using var signed = await delivery.Transport.SignedAsync(JsonSerializer.SerializeToUtf8Bytes(olderReceipt, EntitlementSnapshotsV1.Json),
+        using var signed = await delivery.Transport.SignedAsync(
+            JsonSerializer.SerializeToUtf8Bytes(olderReceipt, EntitlementSnapshotsV1.Json),
             delivery.AuthClock, merchant: true, path: EntitlementSnapshotsV1.AcknowledgementPath);
         using var acceptedReceipt = await delivery.LicensingApi.SendAsync(signed);
         Assert.True(acceptedReceipt.IsSuccessStatusCode, await acceptedReceipt.Content.ReadAsStringAsync());
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, quote), "Verified", "Fulfilled", "Applying");
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, quote),
+            "Verified",
+            "Fulfilled",
+            "Applying");
         await delivery.DrainAsync(source: false);
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, quote), "Verified", "Fulfilled", "Applied");
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, quote),
+            "Verified",
+            "Fulfilled",
+            "Applied");
         Assert.Equal(1L, await checkout.CountAsync("payment_fulfilments"));
         Assert.Equal(0L, await checkout.CountAsync("trial_history"));
     }
@@ -142,7 +168,11 @@ public sealed partial class ReviewedShopReopeningTests
         await delivery.DrainAsync(source: true);
         var proposal = await ShopAccountClosureTests.ProposeAsync(package.Payer, package.Account);
         var proposalId = proposal.GetProperty("id").GetGuid();
-        foreach (var shop in package.Shops) await ShopAccountClosureTests.ConsentAsync(shop, proposalId);
+        foreach (var shop in package.Shops)
+        {
+            await ShopAccountClosureTests.ConsentAsync(shop, proposalId);
+        }
+
         using var closed = await ShopAccountClosureTests.ConfirmAccountAsync(package.Payer, package.Account, proposal);
         Assert.True(closed.IsSuccessStatusCode, await closed.Content.ReadAsStringAsync());
         var closureId = (await closed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
@@ -164,7 +194,10 @@ public sealed partial class ReviewedShopReopeningTests
         Assert.Equal(2, account.GetProperty("closed").GetProperty("shops").GetArrayLength());
     }
 
-    private static async Task CheckOverlapDeliveryAsync(EntitlementDeliveryFixture delivery, SessionRefreshCookieBrowser manager, Merchant owner,
+    private static async Task CheckOverlapDeliveryAsync(
+        EntitlementDeliveryFixture delivery,
+        SessionRefreshCookieBrowser manager,
+        Merchant owner,
         (string Route, JsonElement Impact) first, (string Route, JsonElement Impact) second)
     {
         await delivery.DrainAsync(source: true);
@@ -181,8 +214,11 @@ public sealed partial class ReviewedShopReopeningTests
         await AssertMerchantStatusAsync(owner, received: true, enforced: null, partial: true);
         await AssertTradingHeldAsync(owner);
 
-        await AssertSnapshotDispositionAsync(delivery, partial with { EventId = Guid.NewGuid(),
-            Shop = partial.Shop with { Revision = partial.Shop.Revision + 1, State = "Active" } }, "ConflictingShopScope");
+        await AssertSnapshotDispositionAsync(delivery, partial with
+        {
+            EventId = Guid.NewGuid(),
+            Shop = partial.Shop with { Revision = partial.Shop.Revision + 1, State = "Active" }
+        }, "ConflictingShopScope");
         await AssertAfterMerchantRestartAsync(delivery, owner);
 
         using var stale = await ComplimentaryGrantFixture.PostAsync(manager, second.Route, await CommandAsync(second.Impact, owner));
@@ -206,7 +242,9 @@ public sealed partial class ReviewedShopReopeningTests
     {
         var (http, receipt) = await delivery.SendAsync(snapshot);
         using (http)
+        {
             Assert.Equal(disposition, receipt?.Disposition);
+        }
     }
 
     private static async Task AssertAfterMerchantRestartAsync(EntitlementDeliveryFixture delivery, Merchant owner)

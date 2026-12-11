@@ -400,6 +400,9 @@ merchant_paths = %w[
   tests/release/**
   tests/contracts/**
   Directory.Build.props
+  Directory.Build.targets
+  .editorconfig
+  scripts/quality/SourceSizeAnalyzer.cs
   Directory.Packages.props
   global.json
 ]
@@ -637,6 +640,10 @@ assert(!backend_commands.include?("test-licensing-startup-without-handlers.sh"),
 assert(commands(startup_job).include?("test-licensing-startup-without-handlers.sh"),
        "Keep the source-only missing-handler probe in its independent job")
 assert(!commands(startup_job).include?("-- codegen write"), "The missing-handler probe must not generate handlers")
+startup_script = File.read(File.join(root, ".github/scripts/test-licensing-startup-without-handlers.sh"))
+%w[.editorconfig Directory.Build.targets scripts/quality/SourceSizeAnalyzer.cs].each do |input|
+  assert(startup_script.split.include?(input), "The isolated C# build must copy #{input}")
+end
 
 # Tests, fixtures and scripts are named for the behaviour they check, never for a phase or slice code such as P04.
 phase_path = /(?<![A-Za-z0-9])[Pp]0\d{1,3}(?![A-Za-z0-9])/

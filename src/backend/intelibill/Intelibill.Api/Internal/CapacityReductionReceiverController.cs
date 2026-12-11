@@ -38,10 +38,16 @@ public sealed class CapacityReductionReceiverController(
         {
             var input = JsonSerializer.Deserialize<ReductionObservationRequestV1>(request.Body, EntitlementSnapshotsV1.Json);
             if (input?.IsValid() != true)
+            {
                 return Results.BadRequest();
+            }
+
             var result = await receiver.ObserveAsync(input, proof, ct);
             if (result.IsError)
+            {
                 return result.FirstError.Type == ErrorType.Unauthorized ? Results.Unauthorized() : Results.StatusCode(503);
+            }
+
             var bytes = JsonSerializer.SerializeToUtf8Bytes(result.Value, EntitlementSnapshotsV1.Json);
             if (bytes.Length > ReductionTransportV1.BodyLimit
                 || await transport.SignReductionObservationAsync(bytes, ct) is not { } signature)
@@ -78,7 +84,10 @@ public sealed class CapacityReductionReceiverController(
         {
             var page = JsonSerializer.Deserialize<ReductionManifestPageV1>(request.Body, EntitlementSnapshotsV1.Json);
             if (page?.IsValid() != true)
+            {
                 return Results.BadRequest();
+            }
+
             return SignedWriteAnswers.From(
                 await receiver.ReceiveManifestAsync(page, request.Body, proof, HttpContext.RequestAborted));
         }
@@ -114,7 +123,10 @@ public sealed class CapacityReductionReceiverController(
         {
             var command = JsonSerializer.Deserialize<ReductionReservationV1>(request.Body, EntitlementSnapshotsV1.Json);
             if (command?.IsValid(phase) != true)
+            {
                 return Results.BadRequest();
+            }
+
             return SignedWriteAnswers.From(
                 await receiver.ReceiveReservationAsync(command, request.Body, proof, HttpContext.RequestAborted));
         }

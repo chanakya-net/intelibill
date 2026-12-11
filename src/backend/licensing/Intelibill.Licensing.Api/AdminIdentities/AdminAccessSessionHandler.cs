@@ -14,13 +14,23 @@ internal sealed class AdminAccessSessionHandler(
 {
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (!AdminSignInHttp.HasAccess(Context)) return AuthenticateResult.NoResult();
+        if (!AdminSignInHttp.HasAccess(Context))
+        {
+            return AuthenticateResult.NoResult();
+        }
+
         var origin = await http.ReadOriginAsync(Context);
         if (origin is null || tokens.Read(AdminSignInHttp.ReadAccess(Context, origin)) is not { } proof)
+        {
             return AuthenticateResult.NoResult();
+        }
 
         var access = await sessions.AuthorizeAsync(proof.AdminId, proof.SessionId, proof.ExpiresAt, Context.RequestAborted);
-        if (access is null) return AuthenticateResult.NoResult();
+        if (access is null)
+        {
+            return AuthenticateResult.NoResult();
+        }
+
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, access.AdminId.ToString()),
@@ -30,7 +40,10 @@ internal sealed class AdminAccessSessionHandler(
             new(ProviderSessions.BusinessClaim, "true"),
         };
         foreach (var capability in access.Capabilities)
+        {
             claims.Add(new Claim(ProviderSessions.CapabilityClaim, capability));
+        }
+
         return AuthenticateResult.Success(new AuthenticationTicket(
             new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name));
     }

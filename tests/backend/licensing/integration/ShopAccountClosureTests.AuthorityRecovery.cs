@@ -21,8 +21,15 @@ public sealed partial class ShopAccountClosureTests
         var path = $"/api/licensing/shops/{owner.ShopId:D}/closure";
         var command = ConfirmShopCommand(await owner.Client.GetFromJsonAsync<JsonElement>(path + "-preview"));
         var delivery = ShopClosuresV1.ShopPath(owner.ShopId);
-        if (committed) LoseReply(fixture, delivery);
-        else InterruptDelivery(fixture, delivery);
+        if (committed)
+        {
+            LoseReply(fixture, delivery);
+        }
+        else
+        {
+            InterruptDelivery(fixture, delivery);
+        }
+
         using var lost = await owner.Client.PostAsJsonAsync(path, command);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, lost.StatusCode);
         fixture.Transport.AfterCommit = null;
@@ -33,14 +40,18 @@ public sealed partial class ShopAccountClosureTests
             """);
         var current = await owner.Client.GetFromJsonAsync<JsonElement>(path + "-preview");
         Assert.True(current.GetProperty("ownerVersion").GetInt64() > command.OwnerVersion);
-        using var changed = await owner.Client.PostAsJsonAsync(path, command with { OwnerVersion = current.GetProperty("ownerVersion").GetInt64() });
+        using var changed = await owner.Client.PostAsJsonAsync(
+            path,
+            command with { OwnerVersion = current.GetProperty("ownerVersion").GetInt64() });
         Assert.Equal("Billing.OperationPayloadMismatch", await CatalogueAdminFixture.CodeAsync(changed));
         using var replay = await owner.Client.PostAsJsonAsync(path, command);
         Assert.Equal(committed ? 1L : 0L, await fixture.Trial.CountAsync("operational_closures"));
         if (committed)
         {
             Assert.True(replay.IsSuccessStatusCode, await replay.Content.ReadAsStringAsync());
-            Assert.Equal(command.OperationKey, (await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("operationKey").GetGuid());
+            Assert.Equal(
+                command.OperationKey,
+                (await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("operationKey").GetGuid());
         }
         else
         {

@@ -71,6 +71,11 @@ classify() {
       Intelibill.slnx | .dockerignore)
       select_all
       ;;
+    .editorconfig | Directory.Build.targets | scripts/quality/SourceSizeAnalyzer.cs)
+      merchant_backend=true
+      licensing_backend=true
+      hsn_finder=true
+      ;;
     src/backend/shared/* | scripts/db/* | scripts/dev/* | docker-compose.yml)
       merchant_backend=true
       licensing_backend=true

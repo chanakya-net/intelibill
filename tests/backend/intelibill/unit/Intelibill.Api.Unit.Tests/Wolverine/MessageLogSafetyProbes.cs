@@ -25,13 +25,17 @@ public sealed record EchoLogProbe(string SignedProof);
 
 public sealed class FailingLogProbeHandler
 {
+#pragma warning disable CA1062 // An explicit null guard on probe would change exception behavior.
     public static ErrorOr<string> Handle(FailingLogProbe probe) =>
         throw new InvalidOperationException($"The store refused proof {probe.SignedProof}.");
+#pragma warning restore CA1062
 }
 
 public sealed class EchoLogProbeHandler
 {
+#pragma warning disable CA1062 // An explicit null guard on probe would change exception behavior.
     public static ErrorOr<string> Handle(EchoLogProbe probe) => probe.SignedProof.Length.ToString(CultureInfo.InvariantCulture);
+#pragma warning restore CA1062
 }
 
 /// <summary>
@@ -42,7 +46,9 @@ internal static class MessageLogSafetyProbes
 {
     internal const string Sentinel = "SENTINEL-signed-proof-5b81d0c4";
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     internal static async Task<WebApplication> StartAsync(Action<IServiceCollection> services)
+#pragma warning restore CA1506
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {

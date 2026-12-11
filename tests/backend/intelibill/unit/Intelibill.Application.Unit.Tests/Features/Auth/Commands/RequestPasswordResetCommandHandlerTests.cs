@@ -18,7 +18,11 @@ public class RequestPasswordResetCommandHandlerTests
     {
         _ownership.BeginAsync(Arg.Any<CancellationToken>()).Returns(Substitute.For<IAsyncDisposable>());
         _ownership.CommitAsync(Arg.Any<CancellationToken>()).Returns(true);
-        _ownership.LockCurrentCredentialAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        _ownership.LockCurrentCredentialAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<long>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>()).Returns(true);
         _mail.Enabled.Returns(true);
         _handler = new RequestPasswordResetCommandHandler(_userRepository, _passwordResetTokenRepository, _mail, _ownership);
     }
@@ -87,7 +91,9 @@ public class RequestPasswordResetCommandHandlerTests
 
         Assert.NotNull(queued);
         Assert.NotEqual(queued, saved!.TokenHash);
-        Assert.Equal(Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(queued))), saved.TokenHash);
+        Assert.Equal(
+            Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(queued))),
+            saved.TokenHash);
     }
 
     [Fact]

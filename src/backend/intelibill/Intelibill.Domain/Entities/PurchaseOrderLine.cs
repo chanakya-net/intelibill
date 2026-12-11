@@ -58,7 +58,9 @@ public sealed class PurchaseOrderLine : BaseEntity
     public void ApplyReceipt(int quantity)
     {
         if (quantity <= 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(quantity), "Receipt quantity must be positive.");
+        }
 
         RecordReceivedQuantity(checked(ReceivedQuantity + quantity));
     }
@@ -66,18 +68,26 @@ public sealed class PurchaseOrderLine : BaseEntity
     private static void ValidateQuantities(int expectedQuantity, int receivedQuantity)
     {
         if (expectedQuantity <= 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(expectedQuantity), "Expected quantity must be positive.");
+        }
 
         if (receivedQuantity < 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(receivedQuantity), "Received quantity cannot be negative.");
+        }
 
         if (receivedQuantity > expectedQuantity)
+        {
             throw new ArgumentOutOfRangeException(nameof(receivedQuantity), "Received quantity cannot exceed expected quantity.");
+        }
     }
 
     private static void ValidateUnitCost(decimal unitCost)
     {
         if (unitCost < 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(unitCost), "Unit cost cannot be negative.");
+        }
     }
 }

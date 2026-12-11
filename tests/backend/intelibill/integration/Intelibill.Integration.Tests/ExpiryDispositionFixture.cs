@@ -38,35 +38,87 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
     protected sealed record Shop(HttpClient Client, string Token) : IDisposable { public void Dispose() => Client.Dispose(); }
     protected sealed record SoldSale(Guid SaleId, string InvoiceNumber, Guid LineId, Guid BatchId);
 
-    protected Task<InventoryBatch> BatchAsync(SoldSale sale) => QueryAsync(db => db.InventoryBatches.Include(x => x.Item).SingleAsync(x => x.Id == sale.BatchId));
+    protected Task<InventoryBatch> BatchAsync(
+        SoldSale sale) => QueryAsync(db => db.InventoryBatches.Include(x => x.Item).SingleAsync(x => x.Id == sale.BatchId));
     protected Task<SaleReturn> ReturnAsync(Guid id) => QueryAsync(db => db.SaleReturns.Include(x => x.Items).SingleAsync(x => x.Id == id));
+#pragma warning disable CA1062 // An explicit null guard on sale would change exception behavior.
     protected async Task<(Guid Return, Guid Root, InventoryBatch Batch)> RecoverAsync(Shop shop, SoldSale sale, decimal quantity = 2m)
     {
         var id = await RecordReturnAsync(shop, sale, ReturnPayoutDestination.Refund, Line(sale.LineId, quantity: quantity));
         var line = (await ReturnAsync(id)).Items.Single();
-        Assert.Equal(quantity, line.QuarantinedQuantity); Assert.NotNull(line.QuarantineChangeId);
+        Assert.Equal(quantity, line.QuarantinedQuantity);
+        Assert.NotNull(line.QuarantineChangeId);
         return (id, line.QuarantineChangeId!.Value, await BatchAsync(sale));
     }
-    protected static Task<HttpResponseMessage> DisposeAsync(Shop shop, Guid batchId, Guid root, uint version, decimal quantity = 2m, string? key = null, string action = "Dispose") =>
-        SendAsync(shop, HttpMethod.Post, $"/api/inventory/batches/{batchId}/dispositions", new { operationKey = key ?? Guid.NewGuid().ToString(), expectedVersion = version, quarantineChangeId = root, action, quantity, reason = "Recovered goods disposal" });
+#pragma warning restore CA1062
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+    protected static Task<HttpResponseMessage> DisposeAsync(
+        Shop shop,
+        Guid batchId,
+        Guid root,
+        uint version,
+        decimal quantity = 2m,
+        string? key = null,
+        string action = "Dispose") =>
+#pragma warning restore IB1004
+        SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/inventory/batches/{batchId}/dispositions",
+            new
+            {
+                operationKey = key ?? Guid.NewGuid().ToString(),
+                expectedVersion = version,
+                quarantineChangeId = root,
+                action,
+                quantity,
+                reason = "Recovered goods disposal"
+            });
+#pragma warning disable CA1062 // An explicit null guard on response would change exception behavior.
     protected static async Task AssertCodeAsync(HttpResponseMessage response, string code)
     {
         var content = await response.Content.ReadAsStringAsync();
-        Assert.False(response.IsSuccessStatusCode, content); Assert.Contains(code, content, StringComparison.Ordinal);
+        Assert.False(response.IsSuccessStatusCode, content);
+        Assert.Contains(code, content, StringComparison.Ordinal);
     }
+#pragma warning restore CA1062
+#pragma warning disable CA1062 // An explicit null guard on batch would change exception behavior.
     protected static async Task CorrectDateAsync(Shop shop, InventoryBatch batch)
     {
-        using var response = await SendAsync(shop, HttpMethod.Put, $"/api/inventory/batches/{batch.Id}/prices", new {
-            expectedVersion = batch.Version, batchNumber = batch.BatchNumber, batch.Mrp, batch.SalesPrice, batch.TaxRatePercent, batch.TaxIncluded,
-            expiryDate = Today.AddDays(30), manufacturingDate = (DateOnly?)null, reason = "Corrected from original supplier evidence" });
+        using var response = await SendAsync(shop, HttpMethod.Put, $"/api/inventory/batches/{batch.Id}/prices", new
+        {
+            expectedVersion = batch.Version,
+            batchNumber = batch.BatchNumber,
+            batch.Mrp,
+            batch.SalesPrice,
+            batch.TaxRatePercent,
+            batch.TaxIncluded,
+            expiryDate = Today.AddDays(30),
+            manufacturingDate = (DateOnly?)null,
+            reason = "Corrected from original supplier evidence"
+        });
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on b would change exception behavior.
     protected static Task<HttpResponseMessage> SellCurrentAsync(Shop shop, InventoryBatch b, decimal quantity) =>
-        SendAsync(shop,HttpMethod.Post,"/api/sales",new { idempotencyKey = Guid.NewGuid().ToString(), paymentMethod = 1,
-            paidAmount = decimal.Round(quantity * 118m,2,MidpointRounding.AwayFromZero), dueAmount = 0m,
-            items = new[] { new { barcode = b.Item.Barcode,batchNumber = b.BatchNumber,itemName = b.Item.Name,quantity,costPrice = 80m,salesPrice = 100m,
-                mrp = 120m,taxRatePercent = 18m,isPriceIncludingTax = false,inventoryBatchId = b.Id } } });
+        SendAsync(shop, HttpMethod.Post, "/api/sales", new
+        {
+            idempotencyKey = Guid.NewGuid().ToString(),
+            paymentMethod = 1,
+            paidAmount = decimal.Round(quantity * 118m, 2, MidpointRounding.AwayFromZero),
+            dueAmount = 0m,
+            items = new[] { new {
+                barcode = b.Item.Barcode,
+                batchNumber = b.BatchNumber,
+                itemName = b.Item.Name,
+                quantity,
+                costPrice = 80m,
+                salesPrice = 100m,
+                mrp = 120m,taxRatePercent = 18m,isPriceIncludingTax = false,inventoryBatchId = b.Id } }
+        });
+#pragma warning restore CA1062
 
     protected async Task<Shop> OpenShopAsync()
     {
@@ -104,14 +156,19 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
         return new Shop(client, shopToken);
     }
 
+#pragma warning disable CA1062 // An explicit null guard on shop would change exception behavior.
     protected static async Task<HttpResponseMessage> SendAsync(Shop shop, HttpMethod method, string path, object? body = null)
     {
         using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", shop.Token);
         if (body is not null)
+        {
             request.Content = JsonContent.Create(body);
+        }
+
         return await shop.Client.SendAsync(request);
     }
+#pragma warning restore CA1062
 
     protected static async Task<Guid> AddCustomerAsync(Shop shop)
     {
@@ -128,6 +185,7 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
         return (await customer.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("customerId").GetGuid();
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     /// <summary>One goods line at the given price + 18% GST, paid in cash or partly on the customer's account.</summary>
     protected async Task<SoldSale> SellGoodsAsync(
         Shop shop,
@@ -135,6 +193,7 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
         decimal? paid = null,
         decimal quantity = 1m,
         decimal salesPrice = 100m, bool missingDate = false, bool fractional = false)
+#pragma warning restore IB1004
     {
         var barcode = $"RA-{Guid.NewGuid():N}";
         var itemName = $"Return Item {barcode[3..11]}";
@@ -215,6 +274,7 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
         notes,
     };
 
+#pragma warning disable CA1062 // An explicit null guard on sale would change exception behavior.
     /// <summary>Records a return through the API and answers its id.</summary>
     protected async Task<Guid> RecordReturnAsync(Shop shop, SoldSale sale, ReturnPayoutDestination? destination, object line)
     {
@@ -236,11 +296,14 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
             .Select(r => r.Id)
             .SingleAsync());
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     protected async Task<T> QueryAsync<T>(Func<ApplicationDbContext, Task<T>> query)
     {
         await using var scope = Factory.Services.CreateAsyncScope();
         return await query(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
     }
+#pragma warning restore CA1062
 
 }

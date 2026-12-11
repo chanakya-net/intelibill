@@ -67,7 +67,9 @@ public sealed partial class SlotAssignmentTests
         var status = await SimulatorPurchaseFixture.StatusAsync(payer, quote);
         Assert.False(status.GetProperty("canStart").GetBoolean());
         Assert.True(!status.TryGetProperty("launch", out var launch) || launch.ValueKind == JsonValueKind.Null);
-        using var refused = await payer.PostAsJsonAsync(SimulatorPurchaseFixture.AttemptsPath(quote), SimulatorPurchaseFixture.Start(quote));
+        using var refused = await payer.PostAsJsonAsync(
+            SimulatorPurchaseFixture.AttemptsPath(quote),
+            SimulatorPurchaseFixture.Start(quote));
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         Assert.Equal(CheckoutOrdersV1.SourceChanged, await CatalogueAdminFixture.CodeAsync(refused));
         Assert.Equal(0L, await fixture.CountAsync("payment_attempts", $"order_id='{quote.OrderId}'"));
@@ -88,7 +90,9 @@ public sealed partial class SlotAssignmentTests
         // Commit order 1: assign named shop to Term 2 FIRST (using Term 2's April 1 shared end).
         var assignmentId = await AcceptIndependentSlotAsync(p, term2, named);
         await fixture.Checkout.Delivery.DrainAsync(false);
-        Assert.Equal("Applied", await fixture.ScalarAsync($"SELECT state FROM coverage_slot_assignments WHERE assignment_id='{assignmentId}'"));
+        Assert.Equal(
+            "Applied",
+            await fixture.ScalarAsync($"SELECT state FROM coverage_slot_assignments WHERE assignment_id='{assignmentId}'"));
 
         // A subsequent request for a restoration quote also sees the occupied window.
         using var newQuote = await TryRenewalQuoteAsync(p, term1, "Month");
@@ -125,8 +129,12 @@ public sealed partial class SlotAssignmentTests
 
         // Now deliver the pending slot consent for Term 2 -> must be refused (ShopCovered), and replay is idempotent.
         await fixture.Checkout.Delivery.DrainAsync(false);
-        Assert.Equal("Refused", await fixture.ScalarAsync($"SELECT state FROM coverage_slot_assignments WHERE assignment_id='{assignmentId}'"));
-        Assert.Equal("ShopCovered", await fixture.ScalarAsync($"SELECT reason FROM coverage_slot_assignments WHERE assignment_id='{assignmentId}'"));
+        Assert.Equal(
+            "Refused",
+            await fixture.ScalarAsync($"SELECT state FROM coverage_slot_assignments WHERE assignment_id='{assignmentId}'"));
+        Assert.Equal(
+            "ShopCovered",
+            await fixture.ScalarAsync($"SELECT reason FROM coverage_slot_assignments WHERE assignment_id='{assignmentId}'"));
         using var redelivery = await DeliverConsentAsync(fixture.Checkout.Delivery, bytes);
         Assert.Equal(HttpStatusCode.NoContent, redelivery.StatusCode);
 

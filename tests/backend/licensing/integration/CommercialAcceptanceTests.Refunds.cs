@@ -76,9 +76,11 @@ public sealed partial class CommercialAcceptanceTests
 
     private sealed record Winner(long Amount, Guid Loser);
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     /// <summary>Two independently authenticated operators race fresh previews behind one held receipt lock.</summary>
     private static async Task<Winner> CompeteForRemainderAsync(SubscriptionRenewalFixture fixture, Package package, Guid confirmation,
         SessionRefreshCookieBrowser alpha, SessionRefreshCookieBrowser beta, (Guid Request, long Paise) a, (Guid Request, long Paise) b)
+#pragma warning restore IB1004
     {
         var aPreview = await PreviewAsync(alpha, package.Account, a.Request, a.Paise, "Preserve");
         var bPreview = await PreviewAsync(beta, package.Account, b.Request, b.Paise, "Preserve");
@@ -122,7 +124,8 @@ public sealed partial class CommercialAcceptanceTests
         var only = $"reservation_id = '{reservation:D}'";
         Assert.Equal(1L, await fixture.CountAsync("refund_sends", only));
         Assert.Equal(1L, await fixture.CountAsync("refund_attempts", $"""
-            {only} AND provider_id = '{ProviderSwitchTests.A.ProviderId}' AND provider_account_id = '{ProviderSwitchTests.A.ProviderAccountId}'
+            {only} AND provider_id = '{ProviderSwitchTests.A.ProviderId}' AND provider_account_id =
+                '{ProviderSwitchTests.A.ProviderAccountId}'
                 AND environment = '{ProviderSwitchTests.A.Environment}'
                 AND configuration_version = '{ProviderSwitchTests.A.ConfigurationVersion}'
             """));
@@ -130,7 +133,8 @@ public sealed partial class CommercialAcceptanceTests
         Assert.Equal(1L, await fixture.CountAsync("refund_observations",
             $"{only} AND outcome = 'Confirmed' AND reason = 'OriginalProviderRead'"));
         Assert.Equal(1L, await fixture.CountAsync("refund_bindings", $"""
-            {only} AND provider_id = '{ProviderSwitchTests.A.ProviderId}' AND provider_account_id = '{ProviderSwitchTests.A.ProviderAccountId}'
+            {only} AND provider_id = '{ProviderSwitchTests.A.ProviderId}' AND provider_account_id =
+                '{ProviderSwitchTests.A.ProviderAccountId}'
             """));
         Assert.Equal(1L, await fixture.CountAsync("refund_applications a", $"""
             disposition = 'Applied' AND EXISTS (SELECT FROM public.refund_attempts t
@@ -148,7 +152,11 @@ public sealed partial class CommercialAcceptanceTests
     private static async Task<int> DrainRefundsAsync(SubscriptionRenewalFixture fixture)
     {
         var claimed = 0;
-        while (claimed < 8 && await RunOneRefundAsync(fixture)) claimed++;
+        while (claimed < 8 && await RunOneRefundAsync(fixture))
+        {
+            claimed++;
+        }
+
         return claimed;
     }
 
@@ -167,7 +175,11 @@ public sealed partial class CommercialAcceptanceTests
     private static async Task<long[]> CountAllAsync(SubscriptionRenewalFixture fixture, string[] tables)
     {
         var counts = new long[tables.Length];
-        for (var i = 0; i < tables.Length; i++) counts[i] = await fixture.CountAsync(tables[i]);
+        for (var i = 0; i < tables.Length; i++)
+        {
+            counts[i] = await fixture.CountAsync(tables[i]);
+        }
+
         return counts;
     }
 

@@ -17,10 +17,17 @@ public sealed class SaleCancellationRecorder(
     ISaleCancellationRepository cancellations)
 {
     /// <summary>Adds the due-reversing customer credit (when the sale has a due) and builds the cancellation fact.</summary>
-    internal async Task<ErrorOr<SaleCancellation>> StageDueCreditAndRecordAsync(Guid shopId, Sale sale, Guid actorUserId,
-        CancelSaleRequest request, BusinessDay day, DateTimeOffset now, IReadOnlyList<SaleCancellationLineInput> lines,
+    internal async Task<ErrorOr<SaleCancellation>> StageDueCreditAndRecordAsync(
+        Guid shopId,
+        Sale sale,
+        (Guid ActorUserId, CancelSaleRequest Request) cancellation,
+        (BusinessDay Day, DateTimeOffset Now) posting,
+        IReadOnlyList<SaleCancellationLineInput> lines,
         CancellationToken token)
     {
+        var (actorUserId, request) = cancellation;
+        var (day, now) = posting;
+
         var saleId = sale.Id;
         Guid? ledgerId = null;
         if (sale.DueAmount > 0)
@@ -34,7 +41,11 @@ public sealed class SaleCancellationRecorder(
                 day.Date,
                 request.Reason.Trim(),
                 actorUserId);
-            if (credit.IsError) return credit.Errors;
+            if (credit.IsError)
+            {
+                return credit.Errors;
+            }
+
             ledgerId = credit.Value.Id;
             await ledger.AddAsync(credit.Value, token);
         }
@@ -62,7 +73,11 @@ public sealed class SaleCancellationRecorder(
                 true,
                 request.CashRefundConfirmed,
                 lines));
-        if (fact.IsError) return fact.Errors;
+        if (fact.IsError)
+        {
+            return fact.Errors;
+        }
+
         return fact.Value;
     }
 
@@ -70,7 +85,11 @@ public sealed class SaleCancellationRecorder(
     internal async Task<ErrorOr<Success>> MarkCancelledAndAddAsync(Sale sale, SaleCancellation fact, CancellationToken token)
     {
         var cancelled = sale.MarkCancelled();
-        if (cancelled.IsError) return cancelled.Errors;
+        if (cancelled.IsError)
+        {
+            return cancelled.Errors;
+        }
+
         sales.Update(sale);
         await cancellations.AddAsync(fact, token);
         return Result.Success;

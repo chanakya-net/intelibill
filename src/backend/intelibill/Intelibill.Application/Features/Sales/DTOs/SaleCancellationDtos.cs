@@ -96,6 +96,7 @@ public sealed record SaleCancellationDto(
     bool CashRefundConfirmed,
     IReadOnlyList<SaleCancellationLineDto> Lines)
 {
+#pragma warning disable CA1062 // An explicit null guard on x would change exception behavior.
     public static SaleCancellationDto From(SaleCancellation x) => new(
         x.Id,
         x.SaleId,
@@ -136,4 +137,5 @@ public sealed record SaleCancellationDto(
                         l.QuarantinedQuantity,
                         l.DispositionReasonCode))
                 .ToArray());
+#pragma warning restore CA1062
 }

@@ -9,7 +9,9 @@ using Npgsql;
 
 namespace Intelibill.SharedSecurityConsumerRegressionTests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ConsumerTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task LicensingJwtCannotAuthorizeMerchantRequests()

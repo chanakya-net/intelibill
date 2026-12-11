@@ -37,7 +37,9 @@ public sealed partial class CatalogueAdminTests
                      TrialRow("duration_days", "30"),
                      TrialRow("active_member_cap", "0"),
                  })
+        {
             await AssertSqlStateAsync(fixture, sql, PostgresErrorCodes.CheckViolation);
+        }
 
         await fixture.ExecuteAsync(Version(id));
         await AssertSqlStateAsync(fixture, Version(Guid.NewGuid().ToString()).Replace(", 1, 1, 1,", ", 2, 1, 1,", StringComparison.Ordinal),
@@ -49,7 +51,10 @@ public sealed partial class CatalogueAdminTests
                      "DELETE FROM plans",
                      "TRUNCATE plan_versions, plans CASCADE",
                  })
+        {
             await AssertSqlStateAsync(fixture, sql, "55000");
+        }
+
         await fixture.ExecuteAsync($"UPDATE plan_versions SET revision = revision + 1, name = 'Renamed' WHERE id = '{id}'");
         Assert.Equal(2, await fixture.ScalarAsync($"SELECT revision FROM plan_versions WHERE id = '{id}'"));
     }

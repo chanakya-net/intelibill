@@ -56,8 +56,11 @@ public interface IRefundRequestStore
     Task<bool> ScheduleLookupAsync(Guid account, Guid request, DateTimeOffset at, string? simulated, CancellationToken ct);
     Task<StoredRefundRequest?> FindAsync(Guid account, Guid operationKey, CancellationToken ct);
     Task<RefundablePayment?> PaymentAsync(Guid account, Guid order, Guid confirmation, CancellationToken ct);
-    Task SaveAsync(RefundRequestV1 request, RefundablePayment payment, Guid actor, Guid operationKey,
-        string requestHash, Guid replay, CancellationToken ct);
+    Task SaveAsync(
+        RefundRequestV1 request,
+        RefundablePayment payment,
+        (Guid Actor, Guid OperationKey, string RequestHash, Guid Replay) operation,
+        CancellationToken ct);
     Task<RefundRequestPageV1> PageAsync(Guid account, Guid? after, CancellationToken ct);
     Task<RefundIntakePage> IntakeAsync(Guid account, Guid? after, CancellationToken ct, Guid? request = null);
 }

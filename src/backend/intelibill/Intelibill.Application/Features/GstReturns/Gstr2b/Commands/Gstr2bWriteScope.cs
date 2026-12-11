@@ -39,7 +39,9 @@ public sealed class Gstr2bWriteScope(Gstr2bAccess access, IBusinessClock clock)
     {
         var day = clock.GetBusinessDate(now, shop.TimeZoneId);
         if (month.LastDay >= day)
+        {
             return Errors.Gstr2b.ReportingMonthOpen;
+        }
 
         var end = clock.GetUtcWindow(month.FirstDay, month.LastDay, shop.TimeZoneId).EndExclusive;
         return lease.CurrentDecision().ExistingSourceDenial(end);
@@ -48,10 +50,16 @@ public sealed class Gstr2bWriteScope(Gstr2bAccess access, IBusinessClock clock)
     private async Task<Error?> RecheckAsync(Gstr2bActor actor, Gstr2bShop expected, CancellationToken ct)
     {
         if (await CheckActorAsync(actor, ct) is { } denied)
+        {
             return denied;
+        }
 
         var current = await access.ReadShopAsync(actor.ShopId, ct);
-        if (current.IsError) return current.FirstError;
+        if (current.IsError)
+        {
+            return current.FirstError;
+        }
+
         return current.Value.Gstin == expected.Gstin ? null : Errors.Gstr2b.ShopNotRegistered;
     }
 }

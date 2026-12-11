@@ -3,7 +3,9 @@ using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class SubscriptionPlanSwitchTests
+#pragma warning restore CA1506
 {
     public static bool BrowserEnabled => Environment.GetEnvironmentVariable("PLAN_SWITCH_RUN_BROWSER") == "1";
 

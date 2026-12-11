@@ -40,23 +40,34 @@ internal sealed class BootstrapEnrollmentAuthenticationHandler(
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (Context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+        {
             return AuthenticateResult.NoResult();
+        }
 
         var credential = Request.Cookies[BootstrapHttp.CookieName];
         if (!BootstrapValidation.IsEnrollmentValid(credential))
+        {
             return AuthenticateResult.NoResult();
+        }
 
         var state = await store.ReadAsync(Context.RequestAborted);
         if (!BootstrapHttp.MatchesHost(Context, state.AdminOrigin, environment))
+        {
             return AuthenticateResult.NoResult();
+        }
 
         var enrollment = await store.FindEnrollmentAsync(secrets.HashEnrollment(credential!), clock.GetUtcNow(), Context.RequestAborted);
-        if (enrollment is null) return AuthenticateResult.NoResult();
+        if (enrollment is null)
+        {
+            return AuthenticateResult.NoResult();
+        }
 
         var claims = new[]
         {
             new Claim(ClaimTypes.NameIdentifier, enrollment.OwnerId.ToString()),
-            new Claim(BootstrapAuthorization.ExpiryClaim, enrollment.ExpiresAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)),
+            new Claim(
+                BootstrapAuthorization.ExpiryClaim,
+                enrollment.ExpiresAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)),
         };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name));
         return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
