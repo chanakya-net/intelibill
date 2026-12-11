@@ -60,17 +60,17 @@ public sealed class UpdateServiceCommandHandler(
         if (shop is null)
             return Errors.Shop.ShopNotFound;
 
-        var noGst = SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
+        var preserveGst = command.TaxRatePercent is null || SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
 
         service.Update(
             normalizedName,
             command.Description,
             command.Price,
-            noGst ? service.HsnCode : command.HsnCode,
-            noGst ? service.TaxRatePercent : command.TaxRatePercent,
-            noGst ? service.TaxIncluded : command.TaxIncluded,
+            preserveGst ? service.HsnCode : command.HsnCode,
+            preserveGst ? service.TaxRatePercent : command.TaxRatePercent.GetValueOrDefault(),
+            preserveGst ? service.TaxIncluded : command.TaxIncluded,
             command.ActorUserId,
-            noGst ? service.SupplyClass : command.SupplyClass);
+            preserveGst ? service.SupplyClass : command.SupplyClass);
 
         serviceRepository.Update(service);
         await unitOfWork.SaveChangesAsync(cancellationToken);

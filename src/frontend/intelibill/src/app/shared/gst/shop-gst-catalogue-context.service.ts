@@ -1,13 +1,15 @@
-import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DOCUMENT } from '@angular/common';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Actions, ofType } from '@ngrx/effects';
-import { catchError, firstValueFrom, of } from 'rxjs';
+import { catchError, filter, firstValueFrom, fromEvent, map, merge, of, retry, tap, throwError, timer } from 'rxjs';
 
 import { SHOP_ENDPOINTS } from '../../core/auth/auth.constants';
 import { AuthService } from '../../core/auth/auth.service';
 import { scopedRequestContext } from '../../core/context/scoped-request';
 import { ShopContextService } from '../../core/context/shop-context.service';
+import type { ShopScope } from '../../core/context/shop-scope';
 import { ShopUpdatesSignalRService } from '../../core/services/shop-updates-signalr.service';
 import type { GstFilingProfileDto } from '../../features/shops/services/shop-gst-filing-profile.models';
 import type { ShopDetails } from '../../features/shops/services/shop.service';
@@ -21,28 +23,44 @@ export type GstReturnsCapability =
 
 @Injectable({ providedIn: 'root' })
 export class ShopGstCatalogueContextService {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly http = inject(HttpClient, { optional: true });
   private readonly auth = inject(AuthService, { optional: true });
   private readonly shopContext = inject(ShopContextService, { optional: true });
   private readonly actions = inject(Actions, { optional: true });
   private readonly updates = inject(ShopUpdatesSignalRService, { optional: true });
 
+  private readonly browser = inject(DOCUMENT).defaultView;
+  private readonly online = toSignal(this.browser ? merge(
+    fromEvent(this.browser, 'online').pipe(
+      tap(() => void this.updates?.startConnection()),
+      map(() => true),
+    ),
+    fromEvent(this.browser, 'offline').pipe(map(() => false)),
+  ) : of(false), { initialValue: this.browser?.navigator?.onLine ?? false });
+
+  private readonly activeScope = computed(() => {
+    const scope = this.shopContext?.scope();
+    return scope?.shopId && this.auth?.session()?.activeShopId === scope.shopId && !this.shopContext?.dataRestricted()
+      ? scope : null;
+  });
+  private readonly canReadFilingProfile = computed(() => {
+    const shopId = this.activeScope()?.shopId;
+    const role = this.auth?.session()?.shops?.find((shop) => shop.shopId === shopId)?.role.toLowerCase();
+    return role === 'owner' || role === 'manager';
+  });
+
   readonly isRegularShop = signal(false);
   readonly minHsnDigits = signal(4);
   private readonly refreshing = signal(false);
   private readonly details = signal<ShopDetails | null | undefined>(undefined);
-  private readonly readScope = signal<{ userId: string; shopId: string; epoch: number } | null>(null);
+  private readonly readScope = signal<ShopScope | null>(null);
   private readonly scopedDetails = computed(() => {
-    const scope = this.shopContext?.scope();
-    const readScope = this.readScope();
-    if (!scope || !readScope || this.shopContext?.dataRestricted()
-      || this.auth?.session()?.activeShopId !== scope.shopId
-      || scope.userId !== readScope.userId || scope.shopId !== readScope.shopId || scope.epoch !== readScope.epoch) {
-      return undefined;
-    }
-    return this.details();
+    const scope = this.activeScope();
+    return scope && scope === this.readScope() ? this.details() : undefined;
   });
   readonly capability = computed<GstReturnsCapability>(() => {
+    if (!this.activeScope() || !this.online()) return { status: 'ready', allowed: false };
     const details = this.scopedDetails();
     if (details === undefined || this.refreshing()) {
       return { status: 'loading' };
@@ -54,14 +72,13 @@ export class ShopGstCatalogueContextService {
   readonly salesGstMode = computed(() => this.refreshing() ? undefined : this.scopedDetails()?.salesGstMode);
   readonly noGst = computed(() => this.scopedDetails()?.salesGstMode === 'NoGst');
 
-  // The resolved details are also an identity for an asynchronous suggestion. A shop switch or
-  // a same-shop refresh invalidates it before another profile can be used.
+  // HSN suggestions made under an older profile must be discarded after a shop change or refresh.
   readonly salesHsnLookupContext = computed(() => {
-    if (this.noGst()) return null;
-    return this.refreshing() ? undefined : this.scopedDetails();
+    if (!this.activeScope() || !this.online()) return null;
+    if (this.refreshing()) return undefined;
+    return this.noGst() ? null : this.scopedDetails();
   });
 
-  private loadedScopeKey = '';
   private generation = 0;
 
   constructor() {
@@ -74,74 +91,75 @@ export class ShopGstCatalogueContextService {
         }
       });
     this.updates?.reconnected$.pipe(takeUntilDestroyed()).subscribe(() => this.refresh());
+    this.updates?.updates$?.pipe(
+      filter((event) => event.eventType === 'ShopTaxProfileChanged' && event.shopId === this.activeScope()?.shopId),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.refresh());
     effect(() => {
-      const shopId = this.auth?.session()?.activeShopId ?? null;
-      const scope = this.shopContext?.scope() ?? null;
-      const restricted = this.shopContext?.dataRestricted() ?? false;
-      if (!this.http || !shopId || !scope || scope.shopId !== shopId || restricted) {
-        this.loadedScopeKey = '';
-        this.readScope.set(null);
-        this.generation++;
-        this.details.set(undefined);
-        this.refreshing.set(false);
-        this.isRegularShop.set(false);
-        this.minHsnDigits.set(4);
-        return;
-      }
-      const key = `${scope.userId}:${shopId}:${scope.epoch}`;
-      if (key !== this.loadedScopeKey) {
-        this.loadedScopeKey = key;
-        this.details.set(undefined);
-        this.readScope.set(scope);
-        this.isRegularShop.set(false);
-        this.minHsnDigits.set(4);
-        this.startRead(shopId, { userId: scope.userId, shopId }, key);
-      }
+      const scope = this.activeScope();
+      const online = this.online();
+      const canReadFilingProfile = this.canReadFilingProfile();
+      untracked(() => {
+        if (this.readScope() !== scope) {
+          this.details.set(undefined);
+          this.readScope.set(scope);
+          this.isRegularShop.set(false);
+          this.minHsnDigits.set(4);
+        }
+        if (scope && online) {
+          void this.startRead(scope, canReadFilingProfile);
+        } else {
+          this.generation++;
+          this.refreshing.set(false);
+        }
+      });
     });
   }
 
   refresh(): void {
-    const scope = this.shopContext?.scope();
-    if (!scope || this.loadedScopeKey !== `${scope.userId}:${scope.shopId}:${scope.epoch}`
-      || this.auth?.session()?.activeShopId !== scope.shopId || this.shopContext?.dataRestricted()) {
-      return;
+    const scope = this.activeScope();
+    if (scope && this.readScope() === scope && this.online()) {
+      void this.startRead(scope, this.canReadFilingProfile());
     }
-    this.startRead(scope.shopId, { userId: scope.userId, shopId: scope.shopId }, this.loadedScopeKey);
   }
 
-  private startRead(shopId: string, owner: { userId: string; shopId: string }, key: string): void {
-    if (!this.http) {
-      return;
-    }
+  private async startRead(scope: ShopScope, canReadFilingProfile: boolean): Promise<void> {
+    if (!this.http) return;
+
     const generation = ++this.generation;
     this.refreshing.set(true);
-    const options = { context: scopedRequestContext(owner) };
-    const shop = firstValueFrom(this.http.get<ShopDetails>(SHOP_ENDPOINTS.details(shopId), options)
-      .pipe(catchError(() => of(null))));
-    const filing = firstValueFrom(this.http.get<GstFilingProfileDto>(SHOP_ENDPOINTS.gstFilingProfile(shopId), options)
-      .pipe(catchError(() => of(null))));
-    void shop.then((details) => {
-      if (!this.isCurrent(key, generation)) {
-        return;
-      }
-      this.details.set(details?.shopId === shopId ? details : null);
-      this.refreshing.set(false);
-    });
-    void Promise.all([shop, filing]).then(([details, profile]) => {
-      if (!this.isCurrent(key, generation)) {
-        return;
-      }
-      const tax = details?.taxProfile;
-      this.isRegularShop.set(tax?.taxRegime === 'Regular');
-      this.minHsnDigits.set(tax?.taxRegime === 'Regular'
-        ? minimumHsnDigits(profile?.inForceToday?.turnoverBand, tax.eInvoiceStatus) : 4);
-    });
+    const options = { context: scopedRequestContext(scope), timeout: 5_000 };
+    const details = await firstValueFrom(this.http.get<ShopDetails>(SHOP_ENDPOINTS.details(scope.shopId), options).pipe(
+      retry({ count: 2, delay: (error: HttpErrorResponse, attempt) =>
+        this.isCurrent(scope, generation) && (error.status === 0 || error.status >= 500)
+          ? timer(attempt * 500)
+          : throwError(() => error) }),
+      catchError(() => of(null)),
+      takeUntilDestroyed(this.destroyRef),
+    ), { defaultValue: null });
+    if (!this.isCurrent(scope, generation)) return;
+
+    const currentDetails = details?.shopId === scope.shopId ? details : null;
+    this.details.set(currentDetails);
+    this.refreshing.set(false);
+    const tax = currentDetails?.taxProfile;
+    this.isRegularShop.set(tax?.taxRegime === 'Regular');
+    this.minHsnDigits.set(tax?.taxRegime === 'Regular' ? minimumHsnDigits(undefined, tax.eInvoiceStatus) : 4);
+    if (tax?.taxRegime !== 'Regular' || !canReadFilingProfile) return;
+
+    const profile = await firstValueFrom(
+      this.http.get<GstFilingProfileDto>(SHOP_ENDPOINTS.gstFilingProfile(scope.shopId), options).pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      ),
+      { defaultValue: null },
+    );
+    if (this.isCurrent(scope, generation)) {
+      this.minHsnDigits.set(minimumHsnDigits(profile?.inForceToday?.turnoverBand, tax.eInvoiceStatus));
+    }
   }
 
-  private isCurrent(key: string, generation: number): boolean {
-    const scope = this.shopContext?.scope();
-    return !!scope && !this.shopContext?.dataRestricted() && this.auth?.session()?.activeShopId === scope.shopId
-      && `${scope.userId}:${scope.shopId}:${scope.epoch}` === key
-      && this.loadedScopeKey === key && this.generation === generation;
+  private isCurrent(scope: ShopScope, generation: number): boolean {
+    return this.activeScope() === scope && this.online() && this.generation === generation;
   }
 }

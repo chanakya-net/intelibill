@@ -150,10 +150,12 @@ export class EditServiceOverlayComponent implements OnInit {
         name: this.form.controls.name.value.trim(),
         description: this.nullableTrimmed(this.form.controls.description.value),
         price: Number(this.form.controls.price.value),
-        hsnCode: this.gstContext.noGst() ? null : this.nullableTrimmed(this.form.controls.hsnCode.value),
-        supplyClass: this.gstContext.noGst() ? 'Taxable' : this.form.controls.supplyClass.value,
-        taxRatePercent: this.gstContext.noGst() ? 0 : Number(this.form.controls.taxRatePercent.value),
-        taxIncluded: !this.gstContext.noGst() && this.form.controls.taxIncluded.value,
+        ...(this.gstContext.noGst() ? {} : {
+          hsnCode: this.nullableTrimmed(this.form.controls.hsnCode.value),
+          supplyClass: this.form.controls.supplyClass.value,
+          taxRatePercent: Number(this.form.controls.taxRatePercent.value),
+          taxIncluded: this.form.controls.taxIncluded.value,
+        }),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

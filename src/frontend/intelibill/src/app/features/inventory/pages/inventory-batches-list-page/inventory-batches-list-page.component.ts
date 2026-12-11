@@ -388,6 +388,12 @@ export class InventoryBatchesListPageComponent {
   });
 
   constructor() {
+    effect(() => {
+      const rate = this.editForm.controls.taxRatePercent;
+      if (this.noGst()) rate.disable({ emitEvent: false });
+      else rate.enable({ emitEvent: false });
+    });
+
     this.adjustmentForm.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.adjustmentFormValue.set(this.adjustmentForm.getRawValue()));

@@ -57,6 +57,42 @@ public sealed partial class HistoricalOfflineSyncLicensingTests
             .ToListAsync(Ct));
     }
 
+    [Theory]
+    [InlineData("Regular")]
+    [InlineData("Composition")]
+    public async Task Frozen_receipt_cannot_post_under_a_registered_lease(string taxRegime)
+    {
+        var start = At("2027-01-20T12:00:00Z");
+        var end = start.AddHours(1);
+        using var host = CreateHost();
+        await host.InitializeAsync();
+        using var client = CreateClient(host);
+        var actor = await OpenHistoricalShopAsync(client, start, end);
+        using var profile = await client.PutAsJsonAsync($"/api/shops/{actor.Shop}/tax-profile", new
+        {
+            taxRegime,
+            stateCode = "29",
+            invoiceSeriesCode = "A",
+            gstNumber = TestTaxProfile.NewGstin(),
+            eInvoiceStatus = "BelowThreshold",
+        }, Ct);
+        await ReadSuccessAsync(profile);
+
+        var sale = await IssuedInvoiceAsync(client, actor, start, end, "valid");
+        sale["frozenReceipt"] = JsonSerializer.SerializeToNode(new
+        {
+            buyer = new { },
+            lines = new[] { new { uom = "NOS", supplyClass = "Taxable" } },
+        });
+
+        _clock.Now = end.AddMinutes(5);
+        var result = await SyncAsync(client, sale);
+        Assert.Equal("Sale.FrozenReceiptRequiresUnregisteredLease", result.GetProperty("errors")[0].GetProperty("code").GetString());
+
+        await using var db = Open(Migrator);
+        Assert.False(await db.Sales.AnyAsync(x => x.ShopId == actor.Shop, Ct));
+    }
+
     [Fact]
     public async Task Offline_service_receipt_with_no_sac_posts_without_stock_changes()
     {

@@ -24,6 +24,7 @@ function details(shopId: string) {
   return {
     shopId, name: shopId === SHOP_A ? 'Shop A' : 'Shop B', address: '42 MG Road', city: 'Bengaluru',
     state: 'Karnataka', pincode: '560001', contactPerson: 'Owner', mobileNumber: '9999999999',
+    canUseGstReturns: false, salesGstMode: 'NoGst',
     gstNumber: null, bankName: null, bankAccountNumber: null, bankAccountType: null, ifscCode: null,
     accountHolderName: null, taxProfile: { taxRegime: 'Unregistered', legalName: 'Fixture',
       stateCode: '29', invoiceSeriesCode: 'A', eInvoiceStatus: 'NotAttested', eInvoiceAttestedAt: null },

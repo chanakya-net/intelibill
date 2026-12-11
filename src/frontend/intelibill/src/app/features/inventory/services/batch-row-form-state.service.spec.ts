@@ -19,7 +19,7 @@ import { InventoryInboundDraftRow } from '../../../core/storage/inventory-draft-
 
 describe('BatchRowFormStateService', () => {
   const noGst = signal(false);
-  const lookupProfile = signal<object | null>({});
+  const lookupProfile = signal<object | null | undefined>({});
   const inventoryService = {
     getProductDetailsByNameOrBarcode: vi.fn(),
     lookupHsn: vi.fn(),
@@ -282,6 +282,44 @@ describe('BatchRowFormStateService', () => {
     expect(state.form.controls.itemDescription.value).toBe('Fresh milk pack');
     expect(state.form.controls.uom.value).toBe('ltr');
     expect(state.selectedHsnCode()).toBe('0401');
+  });
+
+  it('waits for the shop profile before auto-adding a scanned lot', async () => {
+    lookupProfile.set(undefined);
+    const state = setup();
+    state.form.controls.batchNumber.setValue('LOT1');
+    inventoryService.getProductDetailsByNameOrBarcode.mockReturnValueOnce(of({
+      name: 'Milk', uom: 'PCS', costPrice: 100, mrp: 200, salesPrice: 150,
+      hsnCode: '0401', taxRatePercent: 18, taxIncluded: false, purchaseTaxIncluded: true,
+    }));
+
+    const scan = state.prepareScannedRow('B001');
+    await Promise.resolve();
+    expect(state.loadingProduct()).toBe(true);
+    lookupProfile.set({});
+    TestBed.tick();
+    await expect(scan).resolves.toMatchObject({
+      status: 'added',
+      row: { hsnCode: '0401', taxRatePercent: 18, taxIncluded: false },
+    });
+  });
+
+  it('keeps barcode tax defaults when the same shop refreshes during the lookup', async () => {
+    const state = setup();
+    state.form.controls.batchNumber.setValue('LOT1');
+    const lookup = new Subject<ProductDetailsDto>();
+    inventoryService.getProductDetailsByNameOrBarcode.mockReturnValueOnce(lookup);
+    const scan = state.prepareScannedRow('B001');
+    lookupProfile.set({});
+    lookup.next({
+      name: 'Milk', uom: 'PCS', costPrice: 100, mrp: 200, salesPrice: 150,
+      description: '', supplierId: null, supplierName: null,
+      hsnCode: '0401', taxRatePercent: 18, taxIncluded: false, purchaseTaxIncluded: true,
+    });
+    await expect(scan).resolves.toMatchObject({
+      status: 'added',
+      row: { hsnCode: '0401', taxRatePercent: 18, taxIncluded: false },
+    });
   });
 
   it('uses barcode details and purchase cost without requesting or applying sales GST', async () => {

@@ -381,7 +381,7 @@ public sealed class RecordSaleCommandHandler
             context.FiscalYear,
             ValidatedSaleLines.DocumentUnitsOf(lines.ValidatedLines),
             context.BusinessDay.Date,
-            context.SalesGstMode == SalesGstMode.NoGst ? null : ValidatedSaleLines.SupplyClassesOf(lines.ValidatedLines));
+            ValidatedSaleLines.SupplyClassesOf(lines.ValidatedLines));
         var documentOrError = InvoiceDocumentBuilder.Build(issueContext, sale);
         if (documentOrError.IsError)
             return documentOrError.Errors;

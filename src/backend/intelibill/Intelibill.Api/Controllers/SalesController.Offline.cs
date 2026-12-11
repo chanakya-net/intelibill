@@ -102,15 +102,15 @@ public sealed partial class SalesController : AuthenticatedControllerBase
                         i.ItemDiscountOverrideType,
                         i.ItemDiscountOverrideValue,
                         i.HsnCode,
-                        LineType: s.FrozenReceipt is null ? "Goods" : i.LineType ?? "Goods",
-                        ServiceId: s.FrozenReceipt is null ? null : i.ServiceId,
+                        LineType: i.LineType ?? nameof(SaleLineType.Goods),
+                        ServiceId: i.ServiceId,
                         ExpiryEvidence: i.ExpiryEvidence is null ? null : new OfflineExpiryLineEvidence(
                             i.ExpiryEvidence.EvidenceId,
                             i.ExpiryEvidence.CatalogVersion,
                             i.ExpiryEvidence.PolicyVersion,
                             i.ExpiryEvidence.BusinessDate,
                             i.ExpiryEvidence.ExpiryDate,
-                            i.ExpiryEvidence.DecisionCode!))).ToList(),
+                            i.ExpiryEvidence.DecisionCode!)).NormalizeForSubmission(s.FrozenReceipt)).ToList(),
                     s.CalculationVersion,
                     s.IssuedByUserId, s.Till, s.TenderLines, s.TillBusinessDate, s.TillCashierId, s.LicenceEvidence, s.FrozenReceipt))
                     .ToList()),

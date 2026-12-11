@@ -1,3 +1,4 @@
+@use './shell-scope-transition';
 .app-shell {
   display: flex;
   width: 100%;
@@ -362,12 +363,6 @@
       padding-block-end: 0.75rem;
     }
   }
-}
-
-.shell-scope-transition {
-  padding: 2rem;
-  color: var(--ib-muted);
-  font-size: 0.95rem;
 }
 
 @media (max-width: 1180px) {

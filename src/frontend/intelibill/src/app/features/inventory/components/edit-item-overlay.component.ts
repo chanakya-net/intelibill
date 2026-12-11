@@ -229,9 +229,11 @@ export class EditItemOverlayComponent implements OnInit {
           description: this.nullableTrimmed(this.form.controls.description.value),
           uom: this.form.controls.uom.value.trim(),
           ...this.scalePayload(),
-          hsnCode: this.gstContext.noGst() ? null : this.nullableTrimmed(this.form.controls.hsnCode.value),
-          supplyClass: this.gstContext.noGst() ? 'Taxable' : this.form.controls.supplyClass.value,
-          defaultTaxRatePercent: this.gstContext.noGst() ? 0 : Number(this.form.controls.defaultTaxRatePercent.value),
+          ...(this.gstContext.noGst() ? {} : {
+            hsnCode: this.nullableTrimmed(this.form.controls.hsnCode.value),
+            supplyClass: this.form.controls.supplyClass.value,
+            defaultTaxRatePercent: Number(this.form.controls.defaultTaxRatePercent.value),
+          }),
         },
       }),
     );

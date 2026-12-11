@@ -1,4 +1,5 @@
 import { of } from 'rxjs';
+import { TillContextService } from '../../tills/services/till-context.service';
 import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { Customer, CustomerService } from '../../customers/services/customer.service';
@@ -98,7 +99,8 @@ export abstract class NewSalePageStateService {
   protected readonly authService = inject(AuthService);
   protected readonly catalogSync = inject(ProductCatalogSyncService);
   protected readonly inventoryService = inject(InventoryService);
-  private readonly gstContext = inject(ShopGstCatalogueContextService);
+  protected readonly tillContext = inject(TillContextService);
+  protected readonly gstContext = inject(ShopGstCatalogueContextService);
   protected readonly partyContext = inject(ShopContextService);
   readonly saleLicence = inject(SaleLicenceGateService);
   protected readonly salesFacade = inject(SalesFacade);
@@ -349,11 +351,11 @@ export abstract class NewSalePageStateService {
     return goodsSubtotal + serviceSubtotal;
   });
   readonly totalTaxAmount = computed(() => {
-    if (this.noGstSale()) return 0;
     const preview = this.checkoutPreview();
     if (preview !== null) {
       return preview.totalTaxAmount;
     }
+    if (this.noGstSale()) return 0;
     const goodsTax = this.cart().reduce((sum, item) => sum + this.getLineTaxAmount(item), 0);
     const serviceTax = this.serviceCart().reduce(
       (sum, svc) => sum + this.cartState.getServiceLineTaxAmount(svc),
@@ -464,7 +466,7 @@ export abstract class NewSalePageStateService {
   readonly isOfflineMode = computed(() => !this.networkStatus.canReachApi());
   readonly noGstSale = computed(() => this.isOfflineMode()
     ? this.checkoutPreview()?.offlineGstMode === 'NoGst'
-    : this.gstContext.salesGstMode() === 'NoGst');
+    : this.gstContext.salesGstMode() === 'NoGst' && !(this.checkoutPreview()?.totalTaxAmount));
   readonly saleLicenceMessage = computed(() => this.isOfflineMode() ? null : this.saleLicence.blockingMessage());
 
   readonly isOfflineEligible = computed(() => {

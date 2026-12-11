@@ -50,7 +50,9 @@ public sealed partial class SalePostingGateLicensingTests
         Assert.Equal("Receipt", document.GetProperty("documentType").GetString());
         Assert.EndsWith("/000001", document.GetProperty("number").GetString());
         Assert.Contains(document.GetProperty("declarations").EnumerateArray(), d => d.GetString() == "NotRegisteredUnderGst");
-        Assert.Null(document.GetProperty("lines")[0].GetProperty("hsnOrSac").GetString());
+        var documentLine = document.GetProperty("lines")[0];
+        Assert.Null(documentLine.GetProperty("hsnOrSac").GetString());
+        Assert.Equal("Taxable", documentLine.GetProperty("supplyClass").GetString());
         AssertReplay(posted, await PostSaleAsync(client, Post(expected)));
 
         using var history = await client.GetAsync($"/api/sales/{posted.GetProperty("saleId").GetGuid()}", Ct);

@@ -245,6 +245,22 @@ describe('OfflineSaleFinalizationService', () => {
     expect(queueDb.savePendingSale).not.toHaveBeenCalled();
   });
 
+  it('leaves the invoice number and queue untouched when the current lease disallows service lines', async () => {
+    const { service, leaseDb, queueDb } = setup();
+    const request = makeRequest();
+    const result = await service.finalizeAndQueue({
+      ...request,
+      pricingInput: {
+        ...request.pricingInput,
+        lines: [{ ...request.pricingInput.lines[0], lineType: 'service', serviceId: 'service-1' }],
+      },
+    });
+
+    expect(result).toEqual({ ok: false, reason: 'SERVICES_NOT_SUPPORTED' });
+    expect(leaseDb.consumeNextInvoiceNumber).not.toHaveBeenCalled();
+    expect(queueDb.savePendingSale).not.toHaveBeenCalled();
+  });
+
   it('refuses a forged permit signature before consuming a number, queueing or reducing stock', async () => {
     const { service, leaseDb, queueDb, shadowDb, lease } = setup();
     // The only difference from the control above is the signature bytes of the stored token.

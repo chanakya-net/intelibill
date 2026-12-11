@@ -11,7 +11,7 @@ public sealed record UpdateServiceCommand(
     string? Description,
     decimal Price,
     string? HsnCode,
-    decimal TaxRatePercent,
+    decimal? TaxRatePercent,
     bool TaxIncluded,
     SessionClaims? Session,
     GstSupplyClass SupplyClass = GstSupplyClass.Taxable);

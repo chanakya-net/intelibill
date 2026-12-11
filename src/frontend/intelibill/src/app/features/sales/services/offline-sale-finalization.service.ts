@@ -283,6 +283,10 @@ export class OfflineSaleFinalizationService {
     const fiscalYearStart = fiscalYearStartOf(permission.lease.fiscalYear);
     if (!sellerProfile || !mode || fiscalYearStart === null) return { ok: false, reason: 'SELLER_PROFILE_UNAVAILABLE' };
 
+    if (mode !== 'NoGst' && pricingInput.lines.some((line) => line.lineType === 'service')) {
+      return { ok: false, reason: 'SERVICES_NOT_SUPPORTED' };
+    }
+
     const catalog = await readOfflineSaleCatalog(this.snapshotDb, shopId);
     const inventory = await prepareInventory(request, snapshot, catalog, this.shadowDb);
     if (!inventory.ok) return inventory;

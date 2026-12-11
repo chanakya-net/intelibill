@@ -24,6 +24,7 @@ import { SuppliersFacade } from '../../suppliers/state/suppliers.facade';
 import { BatchDraftStateService } from '../services/batch-draft-state.service';
 import { BatchRowFormStateService } from '../services/batch-row-form-state.service';
 import { stubMemoryStorage } from '../../billing/billing.test-utils';
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { ShopService } from '../../shops/services/shop.service';
 import { InventoryService } from '../services/inventory.service';
 import { InventoryBatchPageComponent } from './inventory-batch-page.component';
@@ -138,6 +139,10 @@ describe('InventoryBatchPageComponent', () => {
         { provide: AuthService, useValue: authService },
         { provide: InventoryService, useValue: inventoryService },
         { provide: ShopService, useValue: shopService },
+        { provide: ShopGstCatalogueContextService, useValue: {
+          noGst: signal(false), isRegularShop: signal(true), minHsnDigits: signal(4),
+          salesHsnLookupContext: signal({ shopId: 'shop-1', salesGstMode: 'Regular' }),
+        } },
         { provide: InventoryDraftIndexedDbService, useValue: draftStorage },
         { provide: ProductCatalogSyncService, useValue: productCatalogSync },
         { provide: SuppliersFacade, useValue: suppliersFacade },

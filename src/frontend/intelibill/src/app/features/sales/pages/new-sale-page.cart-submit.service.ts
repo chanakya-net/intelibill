@@ -1,6 +1,5 @@
 import { buildExpiryApprovals } from '../../expiry/services/expiry-approval';
 import { inject } from '@angular/core';
-import { TillContextService } from '../../tills/services/till-context.service';
 import { NewSalePageCartSelectionService } from './new-sale-page.cart-selection.service';
 import type {
   InstantDiscountRequest,
@@ -15,7 +14,6 @@ import type { CheckoutIntent } from '../../../core/storage/checkout-intent-index
 export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelectionService {
   private isPreparingCheckout = false;
   protected readonly salesCartStorage = inject(SalesCartIndexedDbService);
-  private readonly tillContext = inject(TillContextService);
 
   /**
    * Adds the picked sellable with the picker's quantity exactly as entered. A quantity its unit cannot hold (or more

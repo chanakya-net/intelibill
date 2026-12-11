@@ -149,8 +149,10 @@ public sealed class InventoryControllerTests(PostgreSqlTestFixture fixture) : IA
         await AssertReceiptCostAndRetailTermsAsync(db, itemId, "First");
     }
 
-    [Fact]
-    public async Task UnregisteredDefinitions_ApplyZeroGstToNewRecordsAndKeepLegacyMetadataOnEdits()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NonTaxEdits_PreserveLegacyMetadataAfterRegistrationChanges(bool activateBeforeEdit)
     {
         using var client = CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
@@ -170,12 +172,25 @@ public sealed class InventoryControllerTests(PostgreSqlTestFixture fixture) : IA
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
+        await AssertNewDefinitionsStartAtZeroAsync(client);
+        if (activateBeforeEdit)
+        {
+            using var profile = await client.PutAsJsonAsync($"/api/shops/{shop.Id}/tax-profile", new
+            {
+                taxRegime = "Regular",
+                stateCode = "29",
+                invoiceSeriesCode = "A",
+                gstNumber = TestTaxProfile.NewGstin(),
+                eInvoiceStatus = "BelowThreshold",
+            });
+            profile.EnsureSuccessStatusCode();
+        }
+
         using var rename = await client.PatchAsJsonAsync($"/api/items/{itemId}", new
         {
             name = "Renamed rice",
             barcode,
             uom = item.Uom,
-            defaultTaxRatePercent = 0m,
         });
         rename.EnsureSuccessStatusCode();
         var renamed = await db.Items.SingleAsync(i => i.Id == itemId);
@@ -187,8 +202,6 @@ public sealed class InventoryControllerTests(PostgreSqlTestFixture fixture) : IA
         var edited = await db.Services.SingleAsync(i => i.Id == serviceId);
         Assert.Equal(("Renamed service", 175m, "9987", 18m, true),
             (edited.Name, edited.Price, edited.HsnCode, edited.TaxRatePercent, edited.TaxIncluded));
-
-        await AssertNewDefinitionsStartAtZeroAsync(client);
     }
 
     private static async Task AssertNewDefinitionsStartAtZeroAsync(HttpClient client)

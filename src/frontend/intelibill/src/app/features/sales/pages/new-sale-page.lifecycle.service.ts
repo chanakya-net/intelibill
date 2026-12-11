@@ -120,7 +120,6 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => void this.refreshPendingCheckouts());
 
-    // Connect to shop updates on initialization
     void this.shopUpdatesService.startConnection();
 
     runInInjectionContext(this.injector, () => {
@@ -257,13 +256,19 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
         const offline = this.isOfflineMode();
         this.isOfflineEligible();
         this.snapshotCompletedAt();
-        if (!offline) this.noGstSale();
+        if (offline) {
+          this.tillContext.capability();
+          this.tillContext.selected();
+          this.selectedCustomerId();
+        } else {
+          this.gstContext.salesGstMode();
+        }
         this.saleDiscountType();
         this.saleDiscountValue();
         if (!this.cartBootstrapped()) {
           return;
         }
-        const hasOverrideErrors = !offline && this.revalidateLineOverrides(cart);
+        const hasOverrideErrors = !offline && untracked(() => this.revalidateLineOverrides(cart));
         if (cart.length === 0 && serviceCart.length === 0) {
           this.salePreview.clearPreviewState();
           return;
@@ -275,7 +280,7 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
         this.salePreview.clearPreviewError();
         if (offline) {
           if (this.isOfflineEligible()) {
-            void this.refreshOfflinePreview(cart);
+            void untracked(() => this.refreshOfflinePreview(cart));
           } else {
             this.salePreview.clearPreviewState();
           }
@@ -298,10 +303,6 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
         this.enforceNoCustomerCreditRestrictions();
       }
     }
-  }
-
-  onDestroy(): void {
-    void this.shopUpdatesService.stopConnection();
   }
 
   async onBarcodeSearch(): Promise<void> {

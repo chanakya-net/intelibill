@@ -64,7 +64,7 @@ public sealed class UpdateItemCommandHandler(
         if (shop is null)
             return Errors.Shop.ShopNotFound;
 
-        var noGst = SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
+        var preserveGst = command.DefaultTaxRatePercent is null || SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
 
         var normalizedName = command.Name.Trim();
         var normalizedBarcode = command.Barcode.Trim();
@@ -97,10 +97,10 @@ public sealed class UpdateItemCommandHandler(
             normalizedBarcode,
             targetIsActive,
             command.ActorUserId,
-            noGst ? item.HsnCode : command.HsnCode,
-            noGst ? item.DefaultTaxRatePercent : command.DefaultTaxRatePercent,
-            defaultTaxIncluded: noGst && item.DefaultTaxIncluded,
-            supplyClass: noGst ? item.SupplyClass : command.SupplyClass);
+            preserveGst ? item.HsnCode : command.HsnCode,
+            preserveGst ? item.DefaultTaxRatePercent : command.DefaultTaxRatePercent.GetValueOrDefault(),
+            defaultTaxIncluded: preserveGst && item.DefaultTaxIncluded,
+            supplyClass: preserveGst ? item.SupplyClass : command.SupplyClass);
 
         itemRepository.Update(item);
         await unitOfWork.SaveChangesAsync(cancellationToken);

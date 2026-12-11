@@ -188,7 +188,9 @@ public static class InvoiceDocumentBuilder
         for (var i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
-            var supplyClass = InvoiceSupplyClassRules.ResolveFor(line, context.SupplyClasses);
+            var supplyClass = seller.TaxRegime == TaxRegime.Unregistered
+                ? GstSupplyClass.Taxable
+                : InvoiceSupplyClassRules.ResolveFor(line, context.SupplyClasses);
             var isExempt = seller.TaxRegime == TaxRegime.Regular && supplyClass != GstSupplyClass.Taxable;
             var components = seller.TaxRegime == TaxRegime.Regular && !isExempt
                 ? GstComponentSplitter.SplitTax(line.TaxableAmount, line.TaxRatePercent, line.TaxAmount, isInterstate, unionTerritoryTax)

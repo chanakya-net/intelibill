@@ -159,7 +159,8 @@ Type in the Person, Action or Record type filter to find a choice, then select i
 
 The active-shop details response supplies `canUseGstReturns`. The Finance navigation and GST report routes require
 this capability in addition to the owner/manager permission. Loading, failed and older responses without the field
-keep the entry unavailable; a failed capability read can be retried. The API must be deployed before this web gate.
+keep the entry unavailable. Active-shop details are read again when the browser returns online.
+A failed capability read can also be retried. The API must be deployed before this web gate.
 
 ### Online receipts for unregistered sellers
 

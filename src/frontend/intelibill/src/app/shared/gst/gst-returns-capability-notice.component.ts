@@ -9,6 +9,7 @@ import { ShopGstCatalogueContextService } from './shop-gst-catalogue-context.ser
   standalone: true,
   imports: [TranslocoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: '../../core/layout/shell-scope-transition.scss',
   template: `
     @if (visible()) {
       <div role="alert" class="shell-scope-transition">

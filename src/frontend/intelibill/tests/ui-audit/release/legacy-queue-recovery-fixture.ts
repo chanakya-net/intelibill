@@ -141,7 +141,11 @@ function handleShopAndSnapshotApi(req: http.IncomingMessage, res: http.ServerRes
   if (path === '/api/shops/me')
     return sendJson(res, 200, [{ shopId: SHOP_ID, shopName: 'Live Changed Shop Name', role: 'Owner', isDefault: true, lastUsedAt: null }]);
   if (path === `/api/shops/${SHOP_ID}`)
-    return sendJson(res, 200, { shopId: SHOP_ID, name: 'Live Changed Shop Name', address: '99 New Street, Mumbai', city: 'Mumbai', state: 'Maharashtra', pincode: '400001', gstNumber: '27NEWCHANGED1Z5', businessTimeZone: 'Asia/Kolkata' });
+    return sendJson(res, 200, {
+      shopId: SHOP_ID, name: 'Live Changed Shop Name', address: '99 New Street, Mumbai', city: 'Mumbai',
+      state: 'Maharashtra', pincode: '400001', gstNumber: '27NEWCHANGED1Z5', businessTimeZone: 'Asia/Kolkata',
+      canUseGstReturns: false,
+    });
   if (/^\/api\/licensing\/shops\/[^/]+\/trading-authority$/.test(path))
     return sendJson(res, 403, { code: 'Licence.Expired', enforced: true });
   if (path.startsWith('/api/expiry-policies')) {

@@ -191,7 +191,7 @@ public sealed class ShopSetupSampleBuilder(
 
         var units = item is null ? null : new Dictionary<Guid, string> { [item.Id] = item.DocumentUnit };
         var classKey = item?.Id ?? line.ServiceId;
-        var supplyClasses = mode != SalesGstMode.NoGst && classKey is { } id
+        var supplyClasses = classKey is { } id
             ? new Dictionary<Guid, GstSupplyClass> { [id] = supplyClass }
             : null;
         var document = InvoiceDocumentBuilder.Build(

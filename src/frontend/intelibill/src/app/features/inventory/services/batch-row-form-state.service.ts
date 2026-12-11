@@ -9,9 +9,9 @@ import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service
 import type { ExpiryPolicy } from '../../expiry/services/expiry.models';
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import type { BarcodeFilterEvent } from '../components/barcode-field.component';
-import { firstValueFrom } from 'rxjs';
+import { filter, firstValueFrom, map } from 'rxjs';
 
 import { HsnLookupResult, ProductDetailsDto } from '../services/inventory.models';
 import { InventoryService } from '../services/inventory.service';
@@ -40,6 +40,13 @@ export class BatchRowFormStateService {
   private readonly catalogSync = inject(ProductCatalogSyncService);
   private readonly partyInjector = inject(Injector);
   private readonly partyContext = inject(ShopContextService);
+  private readonly productTaxContext = computed(() => ({
+    scope: this.partyContext.scope(),
+    profile: this.gstContext.salesHsnLookupContext(),
+  }));
+  private readonly productTaxContext$ = toObservable(this.productTaxContext).pipe(
+    takeUntilDestroyed(),
+  );
   private readonly supplierSearch = new RemotePartySearch<Supplier>(
     (search) =>
       this.partyInjector.get(SupplierService).getDirectory({
@@ -376,29 +383,46 @@ export class BatchRowFormStateService {
   async fetchProductDetails(options?: { lookupHsnIfMissing?: boolean }): Promise<{
     readonly patched: boolean;
     readonly hsnApplied: boolean;
+    readonly taxContextResolved: boolean;
     readonly error: boolean;
   }> {
     this.clearProductLookup();
     const itemName = this.form.controls.itemName.value?.trim();
     const barcode = this.form.controls.barcode.value?.trim();
-    if (!barcode) return { patched: false, hsnApplied: false, error: false };
+    if (!barcode) return { patched: false, hsnApplied: false, taxContextResolved: false, error: false };
 
     const revision = this.productLookupRevision;
-    const profile = this.gstContext.salesHsnLookupContext();
+    const scope = this.partyContext.scope();
     this.loadingProduct.set(true);
     let outcome: { patched: boolean; hsnApplied: boolean };
+    let taxContextResolved: boolean;
+    let profile: ReturnType<ShopGstCatalogueContextService['salesHsnLookupContext']>;
     try {
       const details = await firstValueFrom(
         this.inventoryService.getProductDetailsByNameOrBarcode(itemName || undefined, barcode),
       );
-      if (revision !== this.productLookupRevision) return { patched: false, hsnApplied: false, error: false };
-      outcome = this.applyProductDetails(details,
-        profile && profile === this.gstContext.salesHsnLookupContext() ? profile : null);
+      let taxContext = this.productTaxContext();
+      if (taxContext.scope === scope && taxContext.profile === undefined) {
+        await firstValueFrom(
+          this.productTaxContext$.pipe(
+            map(() => this.productTaxContext()),
+            filter((state) => state.scope !== scope || state.profile !== undefined),
+          ),
+          { defaultValue: null },
+        );
+        taxContext = this.productTaxContext();
+      }
+      if (taxContext.scope !== scope || revision !== this.productLookupRevision) {
+        return { patched: false, hsnApplied: false, taxContextResolved: false, error: false };
+      }
+      profile = taxContext.profile;
+      taxContextResolved = profile !== undefined && (!!profile || this.noGst());
+      outcome = this.applyProductDetails(details, profile);
     } catch (error) {
       if (revision === this.productLookupRevision) {
         this.productLookupError.set(operatingAccessErrorKey(error));
       }
-      return { patched: false, hsnApplied: false, error: true };
+      return { patched: false, hsnApplied: false, taxContextResolved: false, error: true };
     } finally {
       if (revision === this.productLookupRevision) this.loadingProduct.set(false);
     }
@@ -408,7 +432,7 @@ export class BatchRowFormStateService {
       await this.onItemNameBlur();
     }
 
-    return { ...outcome, error: false };
+    return { ...outcome, taxContextResolved, error: false };
   }
 
   private applyProductDetails(
@@ -476,8 +500,8 @@ export class BatchRowFormStateService {
       this.form.controls.itemName.setValue(catalogEntry.name);
     }
 
-    await this.fetchProductDetails();
-    if (this.canAutoAddScannedRow()) {
+    const lookup = await this.fetchProductDetails();
+    if (lookup.taxContextResolved && this.canAutoAddScannedRow()) {
       const row = this.buildDraftRow();
       return row ? { status: 'added', row } : { status: 'review' };
     }

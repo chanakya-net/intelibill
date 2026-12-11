@@ -154,6 +154,6 @@ public sealed record UpdateServiceRequest(
     string? Description,
     decimal Price,
     string? HsnCode,
-    decimal TaxRatePercent,
+    decimal? TaxRatePercent,
     bool TaxIncluded,
     GstSupplyClass SupplyClass = GstSupplyClass.Taxable);

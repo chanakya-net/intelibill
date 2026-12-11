@@ -394,7 +394,13 @@ test('verified owner previews a nonfiscal receipt and issues the first real cash
       await picker.locator('.batch-option').first().click();
       await picker.getByRole('button', { name: /Add to Cart$/i }).click();
     }
-    await expect(page.getByRole('heading', { name: 'Cart (1)' })).toBeVisible();
+    await expect(cart).toBeVisible();
+    await expect.poll(async () => {
+      const drafts = await readAll<{ items: unknown[] }>(page, 'intelibill-sales-cart', 'sales-cart-by-owner');
+      return drafts.some((draft) => draft.items.length === 1);
+    }).toBe(true);
+    await page.reload();
+    await expect(cart).toBeVisible();
     const summary = page.locator('app-cart-checkout-summary').filter({ visible: true });
     await expect(summary).toContainText('150.00');
     await expect(summary).not.toContainText('Total Tax');

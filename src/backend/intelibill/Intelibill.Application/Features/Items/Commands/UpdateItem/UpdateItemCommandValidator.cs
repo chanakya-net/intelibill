@@ -57,6 +57,6 @@ public sealed class UpdateItemCommandValidator : AbstractValidator<UpdateItemCom
             .Equal(0m)
             .WithErrorCode(Errors.Item.SupplyClassRateMismatch.Code)
             .WithMessage(Errors.Item.SupplyClassRateMismatch.Description)
-            .When(x => x.SupplyClass != GstSupplyClass.Taxable);
+            .When(x => x.DefaultTaxRatePercent.HasValue && x.SupplyClass != GstSupplyClass.Taxable);
     }
 }

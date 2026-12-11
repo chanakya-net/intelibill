@@ -59,6 +59,9 @@ internal sealed class OfflineSalePoster(
     public async Task<OfflineSalePostingOutcome> StageAsync(OfflineSalePostingRequest request, CancellationToken cancellationToken)
     {
         var sale = request.Sale;
+        if (sale.FrozenReceipt is not null && request.Lease?.SellerProfile?.Seller.TaxRegime != TaxRegime.Unregistered)
+            return new OfflineSalePostingOutcome.Rejected(Errors.Sale.FrozenReceiptRequiresUnregisteredLease);
+
         var structure = CheckStructure(sale);
         if (structure.IsError) return new OfflineSalePostingOutcome.Rejected(structure.FirstError);
 

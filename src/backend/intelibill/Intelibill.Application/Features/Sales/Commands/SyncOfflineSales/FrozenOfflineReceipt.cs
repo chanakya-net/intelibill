@@ -40,7 +40,6 @@ public sealed record FrozenOfflineReceipt(InvoiceBuyer Buyer, IReadOnlyList<Froz
             return Errors.Invoice.AmountsDoNotReconcile;
 
         var units = new Dictionary<Guid, string>();
-        var classes = new Dictionary<Guid, GstSupplyClass>();
         for (var index = 0; index < Lines.Count; index++)
         {
             var item = sale.Items[index];
@@ -49,11 +48,10 @@ public sealed record FrozenOfflineReceipt(InvoiceBuyer Buyer, IReadOnlyList<Froz
                 return Errors.Invoice.AmountsDoNotReconcile;
             if (item.ItemId is { } itemId)
                 units[itemId] = line.Uom;
-            classes[(item.ItemId ?? item.ServiceId)!.Value] = line.SupplyClass;
         }
 
         return InvoiceDocumentBuilder.Build(new InvoiceIssueContext(
-            profile, null, null, sale.SoldAt, fiscalYear, units, sale.BusinessDate, classes, Buyer), sale);
+            profile, null, null, sale.SoldAt, fiscalYear, units, sale.BusinessDate, FrozenBuyer: Buyer), sale);
     }
 
     private bool HasValidBuyer()

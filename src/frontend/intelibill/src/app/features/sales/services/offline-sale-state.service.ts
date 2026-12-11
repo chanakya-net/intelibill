@@ -479,6 +479,7 @@ export class OfflineSaleStateService {
         INSUFFICIENT_SHADOW_STOCK: 'sales.newSale.offline.blockInsufficientStock',
         MISSING_DUE_CUSTOMER: 'sales.newSale.offline.blockDueRequiresCustomer',
         INVOICE_UNAVAILABLE: 'sales.newSale.offline.blockInvoiceUnavailable',
+        SERVICES_NOT_SUPPORTED: 'sales.newSale.offline.servicesNotSupported',
         PAYMENT_TOTAL_CHANGED: 'sales.newSale.invalidPaymentSplit',
         INVALID_AMOUNT: 'sales.newSale.offline.blockInvalidAmount',
         SELLER_PROFILE_UNAVAILABLE: 'sales.newSale.offline.blockSellerProfileUnavailable',
