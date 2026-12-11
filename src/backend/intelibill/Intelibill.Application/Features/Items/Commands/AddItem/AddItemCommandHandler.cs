@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Sales.Services;
 using Intelibill.Application.Common.Licensing;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
@@ -11,6 +12,7 @@ namespace Intelibill.Application.Features.Items.Commands.AddItem;
 public sealed class AddItemCommandHandler(
     IUserRepository userRepository,
     IItemRepository itemRepository,
+    IShopRepository shopRepository,
     DefinitionCreationTransaction creation)
 {
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -45,6 +47,12 @@ public sealed class AddItemCommandHandler(
         if (existingName is not null)
             return Errors.Item.NameAlreadyExists;
 
+        var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
+        if (shop is null)
+            return Errors.Shop.ShopNotFound;
+
+        var noGst = SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
+
         var item = Item.Create(
             command.ActiveShopId,
             normalizedName,
@@ -53,11 +61,11 @@ public sealed class AddItemCommandHandler(
             normalizedBarcode,
             command.IsActive,
             command.ActorUserId,
-            command.HsnCode,
-            command.DefaultTaxRatePercent,
+            noGst ? null : command.HsnCode,
+            noGst ? 0m : command.DefaultTaxRatePercent,
             defaultTaxIncluded: false,
             quantityScale: command.QuantityScale,
-            supplyClass: command.SupplyClass);
+            supplyClass: noGst ? GstSupplyClass.Taxable : command.SupplyClass);
 
         await itemRepository.AddAsync(item, cancellationToken);
 

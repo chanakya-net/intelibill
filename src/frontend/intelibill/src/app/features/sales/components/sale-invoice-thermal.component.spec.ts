@@ -802,7 +802,9 @@ describe('SaleInvoiceThermalComponent', () => {
         }),
       );
 
-      expect(text).toContain('Total Tax');
+      expect(text).not.toContain('Total Tax');
+      expect(text).not.toContain('Taxable Value');
+      expect(text).not.toContain('HSN/SAC');
       expect(text).toContain('Rounding Adjustment');
       expect(text).toContain('Invoice Total');
       expect(text).toContain('₹200.00');

@@ -29,11 +29,12 @@
     <span>{{ 'sales.newSale.subtotal' | transloco }}</span>
     <span class="ib-num">{{ computedSubtotal | localeMoney }}</span>
   </div>
-  <div class="summary-line summary-line--muted">
-    <span>{{ 'sales.newSale.tax' | transloco }}</span>
-    <span class="ib-num">{{ totalTaxAmount | localeMoney }}</span>
-  </div>
-
+  @if (!noGstOnline()) {
+    <div class="summary-line summary-line--muted">
+      <span>{{ 'sales.newSale.tax' | transloco }}</span>
+      <span class="ib-num">{{ totalTaxAmount | localeMoney }}</span>
+    </div>
+  }
   <div class="sale-discount-row">
     <div class="sale-discount-header">
       <div class="sale-discount-tags">

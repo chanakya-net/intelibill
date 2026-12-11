@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Sales.Services;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Time;
@@ -19,6 +20,7 @@ public sealed class ReceiptStockAndPayablePoster(
         AddInventoryCommand command,
         Item item,
         Supplier effectiveSupplier,
+        SalesGstMode salesGstMode,
         CancellationToken cancellationToken)
     {
         var batchResult = InventoryBatch.Create(
@@ -29,8 +31,8 @@ public sealed class ReceiptStockAndPayablePoster(
             ComputeUnitCost(command.TotalPurchaseCost, command.Quantity),
             command.Mrp,
             command.SalesPrice,
-            command.TaxRatePercent,
-            command.TaxIncluded,
+            salesGstMode == SalesGstMode.NoGst ? 0m : command.TaxRatePercent,
+            salesGstMode != SalesGstMode.NoGst && command.TaxIncluded,
             command.ExpiryDate,
             command.ManufacturingDate,
             effectiveSupplier.Id,

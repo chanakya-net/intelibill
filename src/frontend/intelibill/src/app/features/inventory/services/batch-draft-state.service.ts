@@ -1,3 +1,4 @@
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type { ScopeOwner } from '../../../core/context/shop-scope';
 
@@ -162,10 +163,20 @@ export class BatchDraftStateService {
     return null;
   }
 
+  private readonly gstContext = inject(ShopGstCatalogueContextService);
+
   private freezeSubmission(owner: ScopeOwner, rows: readonly InventoryInboundDraftRow[]) {
     const submissionId = crypto.randomUUID();
     const performedAt = new Date().toISOString();
-    const frozenRows = rows.map(row => ({ ...row, performedAt: row.performedAt ?? performedAt }));
+    const noGst = this.gstContext.noGst();
+    const frozenRows = rows.map(row => ({
+      ...row,
+      performedAt: row.performedAt ?? performedAt,
+      hsnCode: noGst ? null : row.hsnCode,
+      taxRatePercent: noGst ? 0 : row.taxRatePercent,
+      taxIncluded: !noGst && row.taxIncluded,
+      purchaseTaxIncluded: row.purchaseTaxIncluded ?? row.taxIncluded,
+    }));
     const chunks = [];
     for (let index = 0; index < frozenRows.length; index += INBOUND_BATCH_CHUNK_SIZE) {
       chunks.push({

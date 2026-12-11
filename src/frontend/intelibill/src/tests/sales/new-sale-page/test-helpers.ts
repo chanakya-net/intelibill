@@ -30,6 +30,8 @@ import { OfflineSalesQueueIndexedDbService } from '../../../app/features/sales/s
 import { SaleService } from '../../../app/features/sales/services/sale.service';
 import type { SalePreviewDto } from '../../../app/features/sales/services/sale.models';
 import { SalesFacade } from '../../../app/features/sales/state/sales.facade';
+import type { ShopDetails } from '../../../app/features/shops/services/shop.service';
+import { ShopGstCatalogueContextService } from '../../../app/shared/gst/shop-gst-catalogue-context.service';
 import { NewSalePageComponent } from '../../../app/features/sales/pages/new-sale-page.component';
 
 export function createQrLikeBarcode(): string {
@@ -319,6 +321,7 @@ export function setupNewSalePageTestBed(overrides: Partial<NewSalePageTestDeps> 
     } as SalePreviewDto),
   );
 
+  const salesGstMode = signal<ShopDetails['salesGstMode']>(undefined);
   TestBed.configureTestingModule({
     imports: [
       NewSalePageComponent,
@@ -328,6 +331,7 @@ export function setupNewSalePageTestBed(overrides: Partial<NewSalePageTestDeps> 
       ...disabledTillProviders(),
       { provide: LocalizationService, useValue: { currentLanguage: signal('en-IN') } },
       { provide: AuthService, useValue: authService },
+      { provide: ShopGstCatalogueContextService, useValue: { salesGstMode } },
       { provide: CustomersFacade, useValue: customersFacade },
       { provide: ProductCatalogSyncService, useValue: productCatalogSync },
       { provide: InventoryService, useValue: inventoryService },
@@ -346,6 +350,7 @@ export function setupNewSalePageTestBed(overrides: Partial<NewSalePageTestDeps> 
   });
 
   return {
+    salesGstMode,
     deps: {
       inventoryService,
       router,

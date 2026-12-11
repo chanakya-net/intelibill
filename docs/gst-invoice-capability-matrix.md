@@ -45,7 +45,7 @@ scope remains subject to Review 2.
 | 7 | Regular, registered buyer (GSTIN 29…) | ₹100 @ 18%, HSN 8471 | Tax invoice with buyer name, address, GSTIN, state | CGST + SGST | ₹118 |
 | 8 | Regular, registered buyer in Tamil Nadu, counter sale | ₹100 @ 18% | Tax invoice | CGST + SGST (place of supply is the counter) | ₹118 |
 | 9 | Composition | ₹80 @ 0% | Bill of supply + "composition taxable person, not eligible to collect tax on supplies" | None | ₹80 |
-| 10 | Not registered | ₹80 @ 0% | Receipt + "not registered under GST" | None | ₹80 |
+| 10 | Not registered, online or under a usable offline lease | Saved selling price ₹100, legacy rate 18%, eligible discount ₹10 | Receipt + "not registered under GST" | None | ₹90 |
 | 11 | Regular, service to a registered buyer in Tamil Nadu | ₹100 @ 18%, SAC 998719 | Tax invoice, place of supply 33 (the recipient's location) | IGST 18% ₹18 | ₹118 |
 | 12 | Regular, service to an unregistered buyer, no state on record | ₹100 @ 18% | Tax invoice, place of supply 29 (the seller's location) | CGST + SGST | ₹118 |
 
@@ -59,7 +59,7 @@ seller's. A stated place of supply is used as given.
 |---|---|
 | Profile not declared | `Invoice.TaxProfileRequired` |
 | E-invoice required | `Invoice.EInvoiceUnsupported` |
-| Composition or not-registered seller charging any tax | `Invoice.CompositionCannotCollectTax` / `Invoice.UnregisteredCannotCollectTax` |
+| Composition or unregistered document with positive effective tax at issuance | `Invoice.CompositionCannotCollectTax` / `Invoice.UnregisteredCannotCollectTax` |
 | Composition interstate supply | `Invoice.CompositionInterstateUnsupported` |
 | Place of supply outside the domestic codes (96 export, 97 other territory) | `Invoice.PlaceOfSupplyInvalid` |
 | Registered buyer without name or address; unregistered buyer without name, address and state at ₹50,000 taxable or more | `Invoice.BuyerDetailsRequired` |

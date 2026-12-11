@@ -232,7 +232,7 @@ public sealed record UpdateItemRequest(
     string? Description,
     string Uom,
     string? HsnCode,
-    decimal DefaultTaxRatePercent,
+    decimal? DefaultTaxRatePercent,
     bool? IsActive,
     int? QuantityScale = null,
     GstSupplyClass SupplyClass = GstSupplyClass.Taxable);

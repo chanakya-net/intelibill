@@ -78,7 +78,7 @@ public sealed partial class SalePostingGateLicensingTests
     }
 
     [Fact]
-    public async Task Operating_licence_keeps_customer_credit_and_invoice_tax_checks()
+    public async Task Operating_licence_keeps_customer_credit_and_effective_total_checks()
     {
         using var host = CreateHost();
         await host.InitializeAsync();
@@ -92,10 +92,10 @@ public sealed partial class SalePostingGateLicensingTests
         await AssertProblemAsync(await client.PostAsJsonAsync("/api/sales", due, Ct),
             HttpStatusCode.Conflict, "Customer.CreditNotExtended");
 
-        // This document refusal happens after allocation. The sequence write must roll back.
+        // Tender must match the zero-GST price. The sequence write must roll back.
         var taxable = SaleRequest(service with { TaxRatePercent = 18m }) with { PaidAmount = 3.54m };
         await AssertProblemAsync(await client.PostAsJsonAsync("/api/sales", taxable, Ct),
-            HttpStatusCode.BadRequest, "Invoice.UnregisteredCannotCollectTax");
+            HttpStatusCode.BadRequest, "Sale.PaidAndDueAmountMismatch");
         await AssertNoPostingAsync(binding.Shop);
 
         await ApplyAsync(binding, _clock.Now.AddDays(2), 2);

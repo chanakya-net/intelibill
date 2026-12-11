@@ -102,7 +102,9 @@ describe('ServicesPageComponent', () => {
         { provide: ShopPermissionsService, useValue: permissionsService },
         {
           provide: ShopGstCatalogueContextService,
-          useValue: { isRegularShop: isRegularShopSignal, minHsnDigits: signal(4) },
+          useValue: { noGst: signal(false), salesHsnLookupContext: () => null,
+            isRegularShop: isRegularShopSignal, minHsnDigits: signal(4),
+          },
         },
       ],
     });

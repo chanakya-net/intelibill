@@ -309,6 +309,10 @@ the fact that an offline invoice has already been handed to a customer:
 - Nothing the device claims (issue time, issuer) is trusted on its own.
 - What cannot post cleanly becomes a review case for an owner or manager instead of being dropped.
 - Online and offline invoice numbers come from the same sequence, so they never overlap.
+- New unregistered receipts sync their original zero-GST arithmetic with the buyer and line particulars from the
+  device's issued copy. The server uses the original lease's seller profile, restores the document under the
+  original number, and replays the same submission on recovery. The optional particulars and service identity enter
+  the request digest only when present. Historical submissions keep their original digest and reconciliation rules.
 
 ## Integrations
 
@@ -508,3 +512,29 @@ reason; `Pending EF conversion:` is an explicit legacy exception, not a claim th
 
 GSTR-2B case locking is a bounded, ID-ordered query: the requested limit is part of the database SELECT before
 `FOR UPDATE`, not an in-memory cap. This avoids loading or locking cases beyond the reconciliation budget.
+
+## GST Returns registration capability
+
+Shop details and successful tax-profile updates expose `canUseGstReturns`, derived from the saved Regular regime
+and a normalized, checksum-valid GSTIN. The GST Returns overview uses the same rule. This flag does not grant
+access: membership, role and licence checks remain authoritative. A successful tax-profile declaration
+notifies the shop after commit so that active sessions can refresh. Deploy the API field before the web gate.
+
+### Online sales GST mode
+
+Scoped shop details expose `salesGstMode` independently of GST Returns eligibility.
+Online preview and posting share one pricing mapping. A saved unregistered seller sets the
+effective sales rate to zero before discounts and rounding. Unregistered receipt lines omit HSN/SAC.
+Their document snapshot uses the existing Taxable enum value with zero GST and no tax components.
+Catalogue data and purchase costs keep their own rules. Offline issuance resolves the same final-price
+treatment from its leased seller profile. Sync and recovery normalize line types consistently, and a frozen
+receipt requires an unregistered lease. Posting still captures the seller profile and checks issuance eligibility before
+allocating a document number. Setup uses the same pricing rule to evaluate the sample without writes.
+
+### Catalogue and receiving in NoGst mode
+
+The stock intake resolver and the bulk/PO line processor preserve item tax defaults when the saved profile
+resolves to `NoGst`. New lots store the submitted retail price with zero sales GST. Catalogue edits and
+batch price revisions leave existing GST metadata available for conversion. Receipt value and payable
+posting use the submitted purchase cost and supplier. The lot's purchase-tax flag and supplier-bill
+recoverable tax evidence retain their purchase meaning. Recovery replays the original operation payload.

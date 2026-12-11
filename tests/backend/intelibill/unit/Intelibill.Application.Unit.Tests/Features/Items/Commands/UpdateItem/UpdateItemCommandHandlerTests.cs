@@ -1,3 +1,4 @@
+using Intelibill.Application.Unit.Tests.Common.Time;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Unit.Tests.Common.Licensing;
 using Intelibill.Application.Common.Errors;
@@ -30,7 +31,7 @@ public class UpdateItemCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _itemRepository.LockForEditAsync(Arg.Any<Guid>(), Guid.NewGuid(), Arg.Any<CancellationToken>()).Returns((Item?)null);
 
-        var handler = new UpdateItemCommandHandler(_userRepository, _itemRepository, _unitOfWork, _messageBus, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
+        var handler = CreateHandler();
         var result = await handler.HandleAsync(CreateCommand(actor.Id, shop.Id), CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -49,7 +50,7 @@ public class UpdateItemCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _itemRepository.LockForEditAsync(Arg.Any<Guid>(), item.Id, Arg.Any<CancellationToken>()).Returns(item);
 
-        var handler = new UpdateItemCommandHandler(_userRepository, _itemRepository, _unitOfWork, _messageBus, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
+        var handler = CreateHandler();
         var result = await handler.HandleAsync(CreateCommand(actor.Id, shop.Id, item.Id), CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -70,7 +71,7 @@ public class UpdateItemCommandHandlerTests
         _itemRepository.LockForEditAsync(Arg.Any<Guid>(), item.Id, Arg.Any<CancellationToken>()).Returns(item);
         _itemRepository.GetByBarcodeAsync(shop.Id, "222", Arg.Any<CancellationToken>()).Returns(existing);
 
-        var handler = new UpdateItemCommandHandler(_userRepository, _itemRepository, _unitOfWork, _messageBus, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
+        var handler = CreateHandler();
         var result = await handler.HandleAsync(
             CreateCommand(actor.Id, shop.Id, item.Id, barcode: "222"),
             CancellationToken.None);
@@ -91,7 +92,7 @@ public class UpdateItemCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _itemRepository.LockForEditAsync(Arg.Any<Guid>(), item.Id, Arg.Any<CancellationToken>()).Returns(item);
 
-        var handler = new UpdateItemCommandHandler(_userRepository, _itemRepository, _unitOfWork, _messageBus, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
+        var handler = CreateHandler();
         var result = await handler.HandleAsync(
             CreateCommand(actor.Id, shop.Id, item.Id, name: "Updated Rice", barcode: "111"),
             CancellationToken.None);
@@ -118,7 +119,7 @@ public class UpdateItemCommandHandlerTests
         _itemRepository.LockForEditAsync(Arg.Any<Guid>(), item.Id, Arg.Any<CancellationToken>()).Returns(item);
         _itemRepository.GetByBarcodeAsync(shop.Id, "222", Arg.Any<CancellationToken>()).Returns((Item?)null);
 
-        var handler = new UpdateItemCommandHandler(_userRepository, _itemRepository, _unitOfWork, _messageBus, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
+        var handler = CreateHandler();
         var result = await handler.HandleAsync(
             CreateCommand(actor.Id, shop.Id, item.Id, name: "Premium Rice", description: "Best Quality", barcode: "222", uom: "kg"),
             CancellationToken.None);
@@ -152,7 +153,7 @@ public class UpdateItemCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _itemRepository.LockForEditAsync(Arg.Any<Guid>(), item.Id, Arg.Any<CancellationToken>()).Returns(item);
 
-        var handler = new UpdateItemCommandHandler(_userRepository, _itemRepository, _unitOfWork, _messageBus, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
+        var handler = CreateHandler();
         var result = await handler.HandleAsync(CreateCommand(actor.Id, shop1.Id, item.Id), CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -171,7 +172,7 @@ public class UpdateItemCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _itemRepository.LockForEditAsync(Arg.Any<Guid>(), item.Id, Arg.Any<CancellationToken>()).Returns(item);
 
-        var handler = new UpdateItemCommandHandler(_userRepository, _itemRepository, _unitOfWork, _messageBus, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
+        var handler = CreateHandler();
         var result = await handler.HandleAsync(
             CreateCommand(
                 actor.Id,
@@ -203,7 +204,7 @@ public class UpdateItemCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _itemRepository.LockForEditAsync(Arg.Any<Guid>(), item.Id, Arg.Any<CancellationToken>()).Returns(item);
 
-        var handler = new UpdateItemCommandHandler(_userRepository, _itemRepository, _unitOfWork, _messageBus, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
+        var handler = CreateHandler();
         var result = await handler.HandleAsync(
             CreateCommand(
                 actor.Id,
@@ -232,7 +233,7 @@ public class UpdateItemCommandHandlerTests
         _itemRepository.GetStockHistoryAsync(shop.Id, item.Id, Arg.Any<CancellationToken>())
             .Returns(new ItemStockHistory(true));
 
-        var handler = new UpdateItemCommandHandler(_userRepository, _itemRepository, _unitOfWork, _messageBus, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
+        var handler = CreateHandler();
         var result = await handler.HandleAsync(
             CreateCommand(actor.Id, shop.Id, item.Id, name: "Renamed", barcode: "111", uom: "pcs"),
             CancellationToken.None);
@@ -256,7 +257,7 @@ public class UpdateItemCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _itemRepository.LockForEditAsync(Arg.Any<Guid>(), item.Id, Arg.Any<CancellationToken>()).Returns(item);
 
-        var handler = new UpdateItemCommandHandler(_userRepository, _itemRepository, _unitOfWork, _messageBus, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
+        var handler = CreateHandler();
         var result = await handler.HandleAsync(
             CreateCommand(actor.Id, shop.Id, item.Id, barcode: "111", uom: "KGS"),
             CancellationToken.None);
@@ -287,4 +288,9 @@ public class UpdateItemCommandHandlerTests
             5m,
             Session: null,
             IsActive: isActive);
+    private UpdateItemCommandHandler CreateHandler() =>
+        new(_userRepository, _itemRepository, BusinessTestDoubles.AnyShop(), _unitOfWork,
+            _messageBus,
+            LicenceTestDoubles.ObserveOnly(),
+            Substitute.For<ILiveSessionAuthority>());
 }

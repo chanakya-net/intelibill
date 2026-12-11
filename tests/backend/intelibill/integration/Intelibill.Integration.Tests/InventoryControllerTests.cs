@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -89,6 +90,192 @@ public sealed class InventoryControllerTests(PostgreSqlTestFixture fixture) : IA
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         return body.GetProperty("supplierId").GetGuid();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnregisteredReceipt_PreservesStoredCatalogueDefaults(bool bulk)
+    {
+        using var client = CreateClient();
+        var token = await RegisterAsync(client);
+        var ownerToken = await CreateShopAsync(client, token);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        var barcode = $"INV-{Guid.NewGuid():N}";
+        var itemId = await ReceiveLotAsync(client, barcode, "Initial", bulk: false);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var item = await db.Items.SingleAsync(i => i.Id == itemId);
+        var shop = await db.Shops.SingleAsync(s => s.Id == item.ShopId);
+        DeclareUnregistered(shop, item.CreatedBy);
+        item.UpdateTaxDefaults("1001", 12m, true, GstSupplyClass.Exempt);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        Assert.Equal(itemId, await ReceiveLotAsync(client, barcode, "Next", bulk));
+
+        var saved = await db.Items.SingleAsync(i => i.Id == itemId);
+        Assert.Equal(("1001", 12m, true, GstSupplyClass.Exempt),
+            (saved.HsnCode, saved.DefaultTaxRatePercent, saved.DefaultTaxIncluded, saved.SupplyClass));
+        Assert.Equal(2m, (await db.Inventory.SingleAsync(i => i.ItemId == itemId)).Quantity);
+        await AssertReceiptCostAndRetailTermsAsync(db, itemId, "Next");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FirstUnregisteredReceipt_StartsNewItemAtZeroSalesGst(bool bulk)
+    {
+        using var client = CreateClient();
+        var token = await RegisterAsync(client);
+        var ownerToken = await CreateShopAsync(client, token);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        var barcode = $"INV-{Guid.NewGuid():N}";
+        var seedId = await ReceiveLotAsync(client, barcode, "Seed", bulk: false);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var seed = await db.Items.SingleAsync(i => i.Id == seedId);
+        var shop = await db.Shops.SingleAsync(s => s.Id == seed.ShopId);
+        DeclareUnregistered(shop, seed.CreatedBy);
+        await db.SaveChangesAsync();
+
+        var itemId = await ReceiveLotAsync(client, $"INV-{Guid.NewGuid():N}", "First", bulk, "New Rice");
+        var item = await db.Items.SingleAsync(i => i.Id == itemId);
+        Assert.Null(item.HsnCode);
+        Assert.Equal(0m, item.DefaultTaxRatePercent);
+        Assert.False(item.DefaultTaxIncluded);
+        await AssertReceiptCostAndRetailTermsAsync(db, itemId, "First");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NonTaxEdits_PreserveLegacyMetadataAfterRegistrationChanges(bool activateBeforeEdit)
+    {
+        using var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", await CreateShopAsync(client, await RegisterAsync(client)));
+        var barcode = $"INV-{Guid.NewGuid():N}";
+        var itemId = await ReceiveLotAsync(client, barcode, "Initial", bulk: false);
+        using var oldService = await client.PostAsJsonAsync("/api/services", ServiceTerms("Old service", 150m));
+        oldService.EnsureSuccessStatusCode();
+        var serviceId = (await oldService.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("serviceId").GetGuid();
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var item = await db.Items.SingleAsync(i => i.Id == itemId);
+        var shop = await db.Shops.SingleAsync(s => s.Id == item.ShopId);
+        DeclareUnregistered(shop, item.CreatedBy);
+        item.UpdateTaxDefaults("HSN-1001", 12m, true, GstSupplyClass.Exempt);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        await AssertNewDefinitionsStartAtZeroAsync(client);
+        if (activateBeforeEdit)
+        {
+            using var profile = await client.PutAsJsonAsync($"/api/shops/{shop.Id}/tax-profile", new
+            {
+                taxRegime = "Regular",
+                stateCode = "29",
+                invoiceSeriesCode = "A",
+                gstNumber = TestTaxProfile.NewGstin(),
+                eInvoiceStatus = "BelowThreshold",
+            });
+            profile.EnsureSuccessStatusCode();
+        }
+
+        using var rename = await client.PatchAsJsonAsync($"/api/items/{itemId}", new
+        {
+            name = "Renamed rice",
+            barcode,
+            uom = item.Uom,
+        });
+        rename.EnsureSuccessStatusCode();
+        var renamed = await db.Items.SingleAsync(i => i.Id == itemId);
+        Assert.Equal(("Renamed rice", "HSN-1001", 12m, true, GstSupplyClass.Exempt),
+            (renamed.Name, renamed.HsnCode, renamed.DefaultTaxRatePercent, renamed.DefaultTaxIncluded, renamed.SupplyClass));
+
+        using var editService = await client.PatchAsJsonAsync($"/api/services/{serviceId}", new { name = "Renamed service", price = 175m });
+        editService.EnsureSuccessStatusCode();
+        var edited = await db.Services.SingleAsync(i => i.Id == serviceId);
+        Assert.Equal(("Renamed service", 175m, "9987", 18m, true),
+            (edited.Name, edited.Price, edited.HsnCode, edited.TaxRatePercent, edited.TaxIncluded));
+    }
+
+    private static async Task AssertNewDefinitionsStartAtZeroAsync(HttpClient client)
+    {
+        using var addItem = await client.PostAsJsonAsync("/api/items", new
+        {
+            name = "New item",
+            barcode = $"INV-{Guid.NewGuid():N}",
+            uom = "PCS",
+            hsnCode = "1006",
+            defaultTaxRatePercent = 18m,
+            isActive = true,
+        });
+        addItem.EnsureSuccessStatusCode();
+        var item = await addItem.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(item.TryGetProperty("hsnCode", out var hsn) && hsn.ValueKind != JsonValueKind.Null);
+        Assert.Equal(0m, item.GetProperty("defaultTaxRatePercent").GetDecimal());
+
+        using var addService = await client.PostAsJsonAsync("/api/services", ServiceTerms("New service", 150m));
+        addService.EnsureSuccessStatusCode();
+        var service = await addService.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(service.TryGetProperty("hsnCode", out var sac) && sac.ValueKind != JsonValueKind.Null);
+        Assert.Equal(0m, service.GetProperty("taxRatePercent").GetDecimal());
+        Assert.False(service.GetProperty("taxIncluded").GetBoolean());
+        Assert.Equal(150m, service.GetProperty("price").GetDecimal());
+    }
+
+    private static object ServiceTerms(string name, decimal price) =>
+        new { name, price, hsnCode = "9987", taxRatePercent = 18m, taxIncluded = true, isActive = true };
+
+    private static void DeclareUnregistered(Shop shop, Guid actor) =>
+        Assert.False(shop.DeclareTaxProfile(null, "29", TaxRegime.Unregistered, null, null,
+            EInvoiceStatus.NotAttested, actor, DateTimeOffset.UtcNow).IsError);
+
+    private static async Task<Guid> ReceiveLotAsync(
+        HttpClient client, string barcode, string batchNumber, bool bulk, string itemName = "Rice")
+    {
+        var row = new
+        {
+            clientRowId = "one",
+            itemName,
+            barcode,
+            uom = "PCS",
+            batchNumber,
+            quantity = 1m,
+            totalPurchaseCost = 118m,
+            mrp = 200m,
+            salesPrice = 150m,
+            taxRatePercent = 18m,
+            taxIncluded = true,
+            purchaseTaxIncluded = true,
+            hsnCode = "1006",
+            referenceNumber = "Supplier 123",
+        };
+        using var response = bulk
+            ? await client.PostAsJsonAsync("/api/inventory/inbound/batch", new { operationKey = Guid.NewGuid(), items = new[] { row } })
+            : await client.PostAsJsonAsync("/api/inventory/inbound", row);
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        if (bulk)
+        {
+            Assert.Equal(1, body.GetProperty("successCount").GetInt32());
+            body = body.GetProperty("succeeded")[0].GetProperty("result");
+        }
+        return body.GetProperty("itemId").GetGuid();
+    }
+
+    private static async Task AssertReceiptCostAndRetailTermsAsync(ApplicationDbContext db, Guid itemId, string batchNumber)
+    {
+        var lot = await db.InventoryBatches.SingleAsync(b => b.ItemId == itemId && b.BatchNumber == batchNumber);
+        Assert.Equal((118m, 118m, true), (lot.CostPrice, lot.GetProfitCostPrice(), lot.PurchaseTaxIncluded));
+        Assert.Equal((150m, 0m, false), (lot.SalesPrice, lot.TaxRatePercent, lot.TaxIncluded));
+        var receipt = await db.PurchaseReceiptValues.SingleAsync(v => v.InventoryBatchId == lot.Id);
+        Assert.Equal(118m, receipt.OriginalTotalCost);
     }
 
     [Fact]

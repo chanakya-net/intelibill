@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Intelibill.Domain.Enums;
 using Intelibill.Infrastructure.Data;
 using Intelibill.Tests.Fixtures;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +11,50 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class SupplierBillRecordingTests
 {
+    [Fact]
+    public async Task UnregisteredShop_RecordsSupplierGstAndSellsAtTheFinalRetailPrice()
+    {
+        var (client, supplier) = await CreateSut(new { stateCode = "29", taxRegime = "Unregistered" });
+        using var scope = client;
+        var barcode = $"B-{Guid.NewGuid():N}";
+        var intake = await JsonAsync(await client.PostAsJsonAsync("/api/inventory/inbound", new
+        {
+            itemName = "Unregistered goods", barcode, hsnCode = "1006", uom = "PCS", batchNumber = "UNREG",
+            quantity = 1, totalPurchaseCost = 118m, mrp = 200m, salesPrice = 150m,
+            taxRatePercent = 18m, taxIncluded = true, purchaseTaxIncluded = true, supplierId = supplier,
+        }));
+        var batchId = intake.GetProperty("inventoryBatchId").GetGuid();
+        var lots = await JsonAsync(await client.GetAsync($"/api/supplier-bills/unbilled-lots?supplierId={supplier}"));
+        var lotId = Assert.Single(lots.EnumerateArray()).GetProperty("receiptValueId").GetGuid();
+
+        var saved = await JsonAsync(await client.PostAsJsonAsync("/api/supplier-bills",
+            Bill(supplier, "UNREG-118", Guid.NewGuid(), lot: lotId, itcEligibility: "IneligibleOther")));
+        var billId = saved.GetProperty("id").GetGuid();
+        var bill = await JsonAsync(await client.GetAsync($"/api/supplier-bills/{billId}"));
+        Assert.Equal(118m, bill.GetProperty("documentTotal").GetDecimal());
+        Assert.Equal(9m, bill.GetProperty("cgstTotal").GetDecimal());
+        Assert.Equal(9m, bill.GetProperty("sgstUtgstTotal").GetDecimal());
+        Assert.Equal(118m, await StoredCostAsync(batchId));
+
+        var sale = await JsonAsync(await client.PostAsJsonAsync("/api/sales", new
+        {
+            idempotencyKey = Guid.NewGuid().ToString("N"),
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 150m,
+            items = new[]
+            {
+                new
+                {
+                    barcode, batchNumber = "UNREG", itemName = "Unregistered goods", quantity = 1m,
+                    inventoryBatchId = batchId, salesPrice = 150m, mrp = 200m, taxRatePercent = 18m, isPriceIncludingTax = true,
+                },
+            },
+        }));
+        Assert.Equal(150m, sale.GetProperty("totalAmount").GetDecimal());
+        Assert.Equal(0m, sale.GetProperty("totalTaxAmount").GetDecimal());
+        Assert.Equal("Receipt", sale.GetProperty("document").GetProperty("documentType").GetString());
+    }
+
     [Fact]
     public async Task PayableSwitch_KeepsLegacyLotsAndSettlesNewBillsOnce()
     {

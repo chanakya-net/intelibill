@@ -5192,6 +5192,7 @@
     "gstReturns": "GST Returns"
   },
   "gstReturns": {
+    "capabilityUnavailable": "GST Returns availability could not be checked. Try again.",
     "gstr3b": {
       "quarterRange": "{{start}} – {{end}}",
       "row": {

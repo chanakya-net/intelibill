@@ -1,8 +1,9 @@
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { knownExpiryPolicyProviders } from '../../../../tests/expiry/expiry-policy.providers';
 import { HttpErrorResponse } from '@angular/common/http';
 import { IDBFactory } from 'fake-indexeddb';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of } from 'rxjs';
@@ -65,6 +66,8 @@ beforeEach(() => {
 });
 
 describe('ReceivePurchaseOrderDialogComponent', () => {
+  const noGst = signal(false);
+  const lookupProfile = signal<object | null>({});
   let fixture: ComponentFixture<ReceivePurchaseOrderDialogComponent>;
   /** Every dialog a test created: each one's last draft save must land before the next test's IndexedDB. */
   let created: ComponentFixture<ReceivePurchaseOrderDialogComponent>[] = [];
@@ -108,6 +111,8 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
   };
 
   beforeEach(async () => {
+    noGst.set(false);
+    lookupProfile.set({});
     vi.stubGlobal('indexedDB', new IDBFactory());
     results.set({});
     batchSequence = 0;
@@ -175,6 +180,10 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
         }),
       ],
       providers: [
+        { provide: ShopGstCatalogueContextService, useValue: {
+          noGst, salesHsnLookupContext: computed(() => noGst() ? null : lookupProfile()),
+          isRegularShop: signal(false), minHsnDigits: signal(4),
+        } },
         ...knownExpiryPolicyProviders(),
         { provide: PurchaseOrdersFacade, useValue: facade },
         { provide: InventoryBatchDefaultsService, useValue: batchDefaults },
@@ -501,6 +510,38 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     c['removeLine'](0);
     expect(c['lines'].at(0).controls.clientLineId.value).toBe(secondId);
     expect(secondId).not.toBe(firstId);
+  });
+
+  it('resumes an unregistered PO lot and freezes only the purchase facts and final price', async () => {
+    const original = fixture.componentInstance;
+    original['lines'].at(0).patchValue({
+      batchNumber: 'draft-lot',
+      totalPurchaseCost: 118,
+      mrp: 200,
+      salesPrice: 150,
+      taxRatePercent: 18,
+      taxIncluded: true,
+      purchaseTaxIncluded: true,
+    });
+    await original['hide']();
+    noGst.set(true);
+    batchDefaults.lookupHsn.mockClear();
+    const resumed = createDialog();
+    resumed.componentRef.setInput('order', order);
+    resumed.componentRef.setInput('visible', true);
+    resumed.detectChanges();
+    await vi.waitFor(() => expect(resumed.componentInstance['loading']()).toBe(false));
+    resumed.detectChanges();
+
+    expect(document.querySelector('input[formcontrolname="taxRatePercent"]')).toBeNull();
+    expect(batchDefaults.lookupHsn).not.toHaveBeenCalled();
+    const emit = vi.spyOn(resumed.componentInstance.receive, 'emit');
+    await resumed.componentInstance['submit']();
+
+    expect(emit.mock.calls[0]?.[0]?.payload.lines[0]).toMatchObject({
+      batchNumber: 'draft-lot', taxRatePercent: 0, taxIncluded: false,
+      totalPurchaseCost: 118, purchaseTaxIncluded: true, salesPrice: 150,
+    });
   });
 
   it('preserves every edited field and client ID when the same PO refreshes', async () => {

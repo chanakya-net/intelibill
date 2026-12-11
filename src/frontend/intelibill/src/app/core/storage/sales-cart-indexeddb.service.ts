@@ -51,6 +51,7 @@ interface SalesCartRecord {
   readonly shopId: string;
   readonly items: readonly unknown[];
   readonly serviceItems?: readonly unknown[];
+  readonly offlineCheckoutId?: string;
   readonly updatedAt: string;
 }
 
@@ -170,20 +171,50 @@ export class SalesCartIndexedDbService {
       return;
     }
 
-    const database = await this.openDatabase();
-    await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction(this.storeName, 'readwrite');
-      const request = transaction.objectStore(this.storeName).put({
-        ownerKey: ownerKey(owner),
-        userId: owner.userId,
-        shopId: owner.shopId,
-        items,
-        serviceItems,
-        updatedAt: new Date().toISOString(),
-      } satisfies SalesCartRecord);
+    const lineIds = new Set([...items, ...serviceItems].map(line => line.clientLineKey));
+    await this.writeOwnerCart(owner, current => ({
+      ownerKey: ownerKey(owner),
+      userId: owner.userId,
+      shopId: owner.shopId,
+      items,
+      serviceItems,
+      offlineCheckoutId: current && sharesCartLine(current, lineIds) ? current.offlineCheckoutId : undefined,
+      updatedAt: new Date().toISOString(),
+    }));
+  }
 
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
+  async loadOfflineCheckoutId(owner: ScopeOwner, maxAgeMs: number, lineIds: readonly string[]): Promise<string | null> {
+    const draft = await this.readFreshRecord(owner, maxAgeMs);
+    if (!draft || !sharesCartLine(draft, new Set(lineIds))) return null;
+    return draft.offlineCheckoutId ?? null;
+  }
+
+  async reserveOfflineCheckoutId(owner: ScopeOwner, lineIds: readonly string[]): Promise<string | null> {
+    const [firstLineId] = lineIds;
+    if (!isComplete(owner) || !firstLineId || typeof indexedDB === 'undefined') return null;
+    const record = await this.writeOwnerCart(owner, current => {
+      if (!current || !sharesCartLine(current, new Set(lineIds))) return undefined;
+      return current.offlineCheckoutId ? current : { ...current, offlineCheckoutId: firstLineId };
+    });
+    return record?.offlineCheckoutId ?? null;
+  }
+
+  private async writeOwnerCart(
+    owner: ScopeOwner,
+    change: (current: SalesCartRecord | undefined) => SalesCartRecord | undefined,
+  ): Promise<SalesCartRecord | undefined> {
+    const database = await this.openDatabase();
+    return await new Promise<SalesCartRecord | undefined>((resolve, reject) => {
+      const transaction = database.transaction(this.storeName, 'readwrite');
+      const store = transaction.objectStore(this.storeName);
+      const read = store.get(ownerKey(owner));
+      let record: SalesCartRecord | undefined;
+      read.onsuccess = () => {
+        record = change(read.result as SalesCartRecord | undefined);
+        if (record) store.put(record);
+      };
+      transaction.oncomplete = () => resolve(record);
+      transaction.onabort = () => reject(transaction.error);
     });
   }
 
@@ -277,4 +308,13 @@ export class SalesCartIndexedDbService {
 
 function isComplete(owner: ScopeOwner): boolean {
   return !!owner.userId && !!owner.shopId;
+}
+
+function sharesCartLine(draft: SalesCartRecord, lineIds: ReadonlySet<string>): boolean {
+  const goods = Array.isArray(draft.items) ? draft.items : [];
+  const services = Array.isArray(draft.serviceItems) ? draft.serviceItems : [];
+  return [...goods, ...services].some(line =>
+    typeof line === 'object' && line !== null && 'clientLineKey' in line &&
+    typeof line.clientLineKey === 'string' && lineIds.has(line.clientLineKey),
+  );
 }

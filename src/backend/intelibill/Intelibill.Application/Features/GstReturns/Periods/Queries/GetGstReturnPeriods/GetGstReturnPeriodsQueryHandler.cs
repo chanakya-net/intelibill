@@ -51,7 +51,7 @@ public sealed class GetGstReturnPeriodsQueryHandler(
         }
 
         var gstin = Gstin.Normalize(shop.GstNumber);
-        if (shop.TaxRegime != TaxRegime.Regular || gstin is null || !Gstin.IsValid(gstin))
+        if (!GstReturnsEligibility.CanUse(shop))
         {
             return new GstReturnPeriodsOverviewDto(
                 fiscalYear,
@@ -62,7 +62,7 @@ public sealed class GetGstReturnPeriodsQueryHandler(
                 Periods: []);
         }
 
-        return await BuildApplicableOverviewAsync(shop.Id, shop.TaxRegime, gstin, fiscalYear, today, cancellationToken);
+        return await BuildApplicableOverviewAsync(shop.Id, shop.TaxRegime, gstin!, fiscalYear, today, cancellationToken);
     }
 
     private async Task<GstReturnPeriodsOverviewDto> BuildApplicableOverviewAsync(

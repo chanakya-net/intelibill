@@ -136,7 +136,7 @@ Playwright suites under `tests/ui-audit/`. Install the browser once with `bun ru
 | `bun run audit:ui:baseline` | Rewrites the mocked screenshot baselines. Only on purpose. |
 | `bun run audit:ui:release` | The production build with service workers on. Build first. Only when explicitly requested. |
 | `bun run audit:ui:live` | A smoke run against a real API. Copy `tests/ui-audit/live/live.env.example` first. |
-| `bun run audit:ui:onboarding` | Guided onboarding against a fixture merchant API on its own PostgreSQL. Needs the build, Docker and the .NET SDK. |
+| `bun run audit:ui:onboarding` | Guided onboarding and disconnected receipt parity against a fixture merchant API on its own PostgreSQL. Builds a web bundle with a throwaway permit key. Needs Docker and the .NET SDK. |
 
 Owners and managers can open GST Returns → GSTR-3B worksheet to review the books alongside the available GST return
 comparisons and download Excel or PDF. Select a financial year and an applicable monthly or quarterly period.
@@ -154,3 +154,30 @@ Shop owners can open **Audit log** (`/audit`) from the Shop settings navigation 
 shop activity within the 7-day search window, inspect field diffs (with personal fields marked as
 redacted changes), and start background `AuditSearch` exports for archived ranges up to 366 days.
 Type in the Person, Action or Record type filter to find a choice, then select it and use **Search**.
+
+## GST Returns registration capability
+
+The active-shop details response supplies `canUseGstReturns`. The Finance navigation and GST report routes require
+this capability in addition to the owner/manager permission. Loading, failed and older responses without the field
+keep the entry unavailable. Active-shop details are read again when the browser returns online.
+A failed capability read can also be retried. The API must be deployed before this web gate.
+
+### Online receipts for unregistered sellers
+
+When the active shop is saved as **Unregistered**, online checkout displays final selling prices
+and hides GST and HSN/SAC controls. A4 and thermal copies print the declaration on the issued
+receipt. The onboarding audit covers a real checkout with a legacy GST rate and checks the receipt
+and stock movement against the API and database.
+
+### Offline receipts for unregistered sellers
+
+The signed permit, lease and catalogue snapshot for the current shop supply the offline checkout's pricing context.
+An unregistered device receipt uses the same final-price rule and print layouts as online sales. Reconnect to
+refresh expired or incomplete issuance authority. The cart and queued receipts remain available.
+
+### Catalogue and receiving for unregistered shops
+
+An **Unregistered** shop enters final selling prices for services and lots. Product and service editors,
+stock intake and lot and PO receiving editors hide sales GST and HSN/SAC controls. Barcode details and
+supplier cost, document reference and purchase tax choices remain available. Saved sales GST metadata
+is preserved when editing existing records. Regular shops retain their catalogue GST fields.

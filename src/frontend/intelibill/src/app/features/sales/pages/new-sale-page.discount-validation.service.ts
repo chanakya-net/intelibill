@@ -119,7 +119,7 @@ export abstract class NewSalePageDiscountValidationService extends NewSalePageDi
   }
 
   revalidateLineOverrides(cart: readonly CartItem[]): boolean {
-    if (cart.length === 0) {
+    if (this.noGstSale() || cart.length === 0) {
       this.cartItemHsnErrorByKey.set({});
       this.cartItemTaxErrorByKey.set({});
       return false;

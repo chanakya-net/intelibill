@@ -39,6 +39,6 @@ internal sealed class UpdateServiceCommandValidator : AbstractValidator<UpdateSe
             .Equal(0m)
             .WithErrorCode(Errors.Service.SupplyClassRateMismatch.Code)
             .WithMessage(Errors.Service.SupplyClassRateMismatch.Description)
-            .When(x => x.SupplyClass != GstSupplyClass.Taxable);
+            .When(x => x.TaxRatePercent.HasValue && x.SupplyClass != GstSupplyClass.Taxable);
     }
 }

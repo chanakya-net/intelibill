@@ -232,6 +232,18 @@
       "rows": []
     },
     {
+      "name": "unregistered receipt from inclusive batch final price",
+      "rows": []
+    },
+    {
+      "name": "unregistered receipt from exclusive batch final price after discount",
+      "rows": []
+    },
+    {
+      "name": "unregistered receipt from old service rate without SAC",
+      "rows": []
+    },
+    {
       "name": "regular seller mixing taxable and exempt goods to a walk-in issues an invoice-cum-bill",
       "rows": [
         {

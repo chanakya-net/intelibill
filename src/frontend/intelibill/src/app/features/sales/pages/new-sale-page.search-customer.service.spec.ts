@@ -207,7 +207,7 @@ describe('NewSalePageSearchCustomerService', () => {
         },
         {
           provide: ShopUpdatesSignalRService,
-          useValue: { updates$: EMPTY, startConnection: vi.fn(), stopConnection: vi.fn() },
+          useValue: { updates$: EMPTY, reconnected$: EMPTY, startConnection: vi.fn(), stopConnection: vi.fn() },
         },
         { provide: CustomersFacade, useValue: { allCustomers: customers, loadingCustomers } },
         { provide: InventoryService, useValue: {} },

@@ -50,6 +50,10 @@ export function documentTitleKey(document: InvoiceDocument): string {
   return DOCUMENT_TITLE_KEYS[document.documentType] ?? 'sales.invoice.title';
 }
 
+export function isUnregisteredReceipt(document: InvoiceDocument): boolean {
+  return document.documentType === 'Receipt' && document.seller.taxRegime === 'Unregistered';
+}
+
 export function declarationKey(declaration: InvoiceDeclaration): string {
   return DECLARATION_KEYS[declaration] ?? 'shops.unknown';
 }

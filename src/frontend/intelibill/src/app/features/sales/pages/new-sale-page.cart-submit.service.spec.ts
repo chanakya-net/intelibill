@@ -17,6 +17,7 @@ import { ShopUpdatesSignalRService } from '../../../core/services/shop-updates-s
 import { CustomersFacade } from '../../customers/state/customers.facade';
 import { InventoryService } from '../../inventory/services/inventory.service';
 import { OfflineSaleStateService } from '../services/offline-sale-state.service';
+import { SalesCartIndexedDbService } from '../../../core/storage/sales-cart-indexeddb.service';
 import { SaleCartStateService } from '../services/sale-cart-state.service';
 import { SalePreviewService } from '../services/sale-preview.service';
 import { SaleService } from '../services/sale.service';
@@ -218,7 +219,7 @@ function buildService() {
       },
       {
         provide: ShopUpdatesSignalRService,
-        useValue: { updates$: EMPTY, startConnection: vi.fn(), stopConnection: vi.fn() },
+        useValue: { updates$: EMPTY, reconnected$: EMPTY, startConnection: vi.fn(), stopConnection: vi.fn() },
       },
       {
         provide: CustomersFacade,
@@ -244,8 +245,16 @@ function buildService() {
         },
       },
       {
+        provide: SalesCartIndexedDbService,
+        useValue: {
+          loadOfflineCheckoutId: vi.fn().mockResolvedValue(null),
+          reserveOfflineCheckoutId: vi.fn().mockResolvedValue('offline-checkout'),
+        },
+      },
+      {
         provide: SaleCartStateService,
         useValue: {
+          persistCart: vi.fn(async () => true),
           cart,
           serviceCart: signal([]),
           cartBootstrapped: signal(false),
@@ -295,6 +304,7 @@ function buildService() {
           searchOfflineCatalog: vi.fn(),
           buildOfflinePreview: vi.fn(),
           submitOfflineSale: vi.fn(),
+          findIssuedCheckout: vi.fn().mockResolvedValue(null),
           refreshSnapshot: vi.fn(),
         },
       },

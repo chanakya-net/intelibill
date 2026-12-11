@@ -5192,6 +5192,7 @@
     "gstReturns": "জিএসটি রিটার্ন"
   },
   "gstReturns": {
+    "capabilityUnavailable": "GST রিটার্নের উপলব্ধতা যাচাই করা যায়নি। আবার চেষ্টা করুন।",
     "gstr3b": {
       "quarterRange": "{{start}} – {{end}}",
       "row": {

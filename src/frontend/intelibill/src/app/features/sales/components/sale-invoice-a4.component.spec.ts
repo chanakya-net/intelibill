@@ -1330,7 +1330,7 @@ describe('SaleInvoiceA4Component', () => {
       expect(fixture.nativeElement.querySelector('.invoice__shop-trade-name')).toBeNull();
     });
 
-    it('omits the GSTIN line for an unregistered seller', () => {
+    it('omits GST columns for the issued unregistered receipt even after the shop registers', () => {
       render(
         makeDocument({
           documentType: 'Receipt',
@@ -1344,6 +1344,8 @@ describe('SaleInvoiceA4Component', () => {
       expect(fixture.nativeElement.querySelector('.invoice__header')?.textContent).not.toContain(
         'GSTIN',
       );
+      expect(fixture.nativeElement.querySelector('.invoice__col-hsn')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.invoice__col-tax')).toBeNull();
       expect(fixture.nativeElement.querySelector('.invoice__declarations')?.textContent).toContain(
         'not registered under GST',
       );

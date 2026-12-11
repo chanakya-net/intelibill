@@ -170,6 +170,69 @@
       }
     },
     {
+      "name": "unregistered receipt from inclusive batch final price",
+      "seller": "unregisteredKarnataka",
+      "customer": null,
+      "saleCustomerName": null,
+      "saleCustomerPhone": null,
+      "cataloguePrice": { "taxRatePercent": 18, "taxIncluded": true},
+      "lines": [
+        {"lineType": "goods", "description": "Rice", "hsn": null, "supplyClass": "Taxable", "quantity": 1, "unitPrice": 100, "discountAmount": 0, "taxableAmount": 100, "taxRatePercent": 0, "taxAmount": 0, "lineTotal": 100}
+      ],
+      "expected": {
+        "documentType": "Receipt",
+        "isInterstate": false,
+        "placeOfSupplyStateCode": "29",
+        "placeOfSupplyStateName": "Karnataka",
+        "buyer": { "name": null, "phone": null, "address": null, "gstin": null, "stateCode": null, "stateName": null},
+        "declarations": ["NotRegisteredUnderGst"],
+        "lines": [{ "uom": "NOS", "isExempt": false, "supplyClass": "Taxable", "components": []}],
+        "totals": { "taxableValue": 100, "exemptValue": 0, "totalTax": 0, "invoiceTotal": 100, "components": []}
+      }
+    },
+    {
+      "name": "unregistered receipt from exclusive batch final price after discount",
+      "seller": "unregisteredKarnataka",
+      "customer": null,
+      "saleCustomerName": null,
+      "saleCustomerPhone": null,
+      "cataloguePrice": { "taxRatePercent": 18, "taxIncluded": false},
+      "lines": [
+        {"lineType": "goods", "description": "Rice", "hsn": null, "supplyClass": "Taxable", "quantity": 1, "unitPrice": 100, "discountAmount": 10, "taxableAmount": 90, "taxRatePercent": 0, "taxAmount": 0, "lineTotal": 90}
+      ],
+      "expected": {
+        "documentType": "Receipt",
+        "isInterstate": false,
+        "placeOfSupplyStateCode": "29",
+        "placeOfSupplyStateName": "Karnataka",
+        "buyer": { "name": null, "phone": null, "address": null, "gstin": null, "stateCode": null, "stateName": null},
+        "declarations": ["NotRegisteredUnderGst"],
+        "lines": [{ "uom": "NOS", "isExempt": false, "supplyClass": "Taxable", "components": []}],
+        "totals": { "taxableValue": 90, "exemptValue": 0, "totalTax": 0, "invoiceTotal": 90, "components": []}
+      }
+    },
+    {
+      "name": "unregistered receipt from old service rate without SAC",
+      "seller": "unregisteredKarnataka",
+      "customer": null,
+      "saleCustomerName": null,
+      "saleCustomerPhone": null,
+      "cataloguePrice": { "taxRatePercent": 18, "taxIncluded": true},
+      "lines": [
+        {"lineType": "service", "description": "Repair", "hsn": null, "supplyClass": "Taxable", "quantity": 1, "unitPrice": 100, "discountAmount": 0, "taxableAmount": 100, "taxRatePercent": 0, "taxAmount": 0, "lineTotal": 100}
+      ],
+      "expected": {
+        "documentType": "Receipt",
+        "isInterstate": false,
+        "placeOfSupplyStateCode": "29",
+        "placeOfSupplyStateName": "Karnataka",
+        "buyer": { "name": null, "phone": null, "address": null, "gstin": null, "stateCode": null, "stateName": null},
+        "declarations": ["NotRegisteredUnderGst"],
+        "lines": [{ "uom": "NA", "isExempt": false, "supplyClass": "Taxable", "components": []}],
+        "totals": { "taxableValue": 100, "exemptValue": 0, "totalTax": 0, "invoiceTotal": 100, "components": []}
+      }
+    },
+    {
       "name": "regular seller mixing taxable and exempt goods to a walk-in issues an invoice-cum-bill",
       "seller": "regularKarnataka",
       "customer": null,

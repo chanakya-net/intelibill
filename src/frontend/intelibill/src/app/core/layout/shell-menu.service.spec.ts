@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ShopGstCatalogueContextService, type GstReturnsCapability } from '../../shared/gst/shop-gst-catalogue-context.service';
 import { LocalizationService } from '../i18n/localization.service';
 import { ShopSubscriptionCueService } from '../../features/billing/status/shop-subscription-cue.service';
 import { ShopPermissionsService } from './shop-permissions.service';
@@ -14,6 +15,7 @@ describe('ShellMenuService', () => {
   const activeShopId = signal<string | null>('shop-a');
   const currentLanguage = signal('en');
   const needsAttention = signal(false);
+  const capability = signal<GstReturnsCapability>({ status: 'ready', allowed: true });
 
   const permissionsService = {
     isOwnerOfActiveShop: computed(() => ['owner'].includes(roleSignal().toLowerCase())),
@@ -41,6 +43,7 @@ describe('ShellMenuService', () => {
     activeShopId.set('shop-a');
     currentLanguage.set('en');
     needsAttention.set(false);
+    capability.set({ status: 'ready', allowed: true });
     TestBed.resetTestingModule();
   });
 
@@ -49,6 +52,7 @@ describe('ShellMenuService', () => {
       imports: [RouterTestingModule.withRoutes([])],
       providers: [
         ShellMenuService,
+        { provide: ShopGstCatalogueContextService, useValue: { capability } },
         { provide: ShopPermissionsService, useValue: permissionsService },
         { provide: LocalizationService, useValue: localizationService },
         { provide: ShopSubscriptionCueService, useValue: { needsAttention } },
@@ -289,6 +293,15 @@ describe('ShellMenuService', () => {
     const moneyGroup = service.navGroups().find((group) => group.id === 'finance');
     expect(moneyGroup?.items.some((item) => item.id === 'gst-returns')).toBe(false);
     expect(hasLabel(service.mainMenuItems(), 'i18n:nav.gstReturns')).toBe(false);
+  });
+
+  it('hides GST Returns until the current shop is eligible', () => {
+    const service = createService();
+    for (const state of [{ status: 'loading' }, { status: 'error' }, { status: 'ready', allowed: false }] as const) {
+      capability.set(state);
+      expect(service.navGroups().find((group) => group.id === 'finance')?.items.some((item) => item.id === 'gst-returns')).toBe(false);
+      expect(hasLabel(service.mainMenuItems(), 'i18n:nav.gstReturns')).toBe(false);
+    }
   });
 
   it('shows Audit log entry to Owner only, hiding it from Manager and Staff', () => {

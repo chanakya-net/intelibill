@@ -5192,6 +5192,7 @@
     "gstReturns": "ജിഎസ്ടി റിട്ടേണുകൾ"
   },
   "gstReturns": {
+    "capabilityUnavailable": "GST റിട്ടേണുകളുടെ ലഭ്യത പരിശോധിക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.",
     "gstr3b": {
       "quarterRange": "{{start}} – {{end}}",
       "row": {

@@ -435,7 +435,7 @@ public sealed class SubmitRecoveryBundleCommandHandler(
         if (invoice.Items is null) return invoice;
         return invoice with
         {
-            Items = [.. invoice.Items.Select(line => line with { LineType = nameof(SaleLineType.Goods), ServiceId = null })],
+            Items = [.. invoice.Items.Select(line => line.NormalizeForSubmission(invoice.FrozenReceipt))],
         };
     }
 

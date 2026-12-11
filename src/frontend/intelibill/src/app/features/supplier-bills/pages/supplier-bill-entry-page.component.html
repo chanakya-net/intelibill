@@ -8,7 +8,7 @@
     </div>
   </ib-page-header>
 
-  @if (gstr2bPrefill(); as prefill) {
+  @if (canReturnToGstr2b() && gstr2bPrefill(); as prefill) {
     <p>{{ 'gstReturns.gstr2b.bookingHint' | transloco }}</p>
     <a ibButton variant="secondary" routerLink="/reports/gst/gstr2b" [queryParams]="{ period: prefill.period, case: prefill.caseId }">
       {{ 'gstReturns.gstr2b.caseDetail' | transloco }}

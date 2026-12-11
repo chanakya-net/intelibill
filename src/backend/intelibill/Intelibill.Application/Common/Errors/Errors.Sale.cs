@@ -163,6 +163,10 @@ public static partial class Errors
                 "Sale.QuantityPrecisionExceeded",
                 $"Quantity for '{barcode}' is sold in {unit} and allows {DecimalPlaces(scale)}.");
 
+        public static Error FrozenReceiptRequiresUnregisteredLease =>
+            Error.Validation("Sale.FrozenReceiptRequiresUnregisteredLease",
+                "A frozen offline receipt requires an invoice lease issued to an unregistered seller.");
+
         public static Error OfflineLineQuantityMustBePositive =>
             Error.Validation("Sale.QuantityMustBePositive", "Quantity must be greater than zero.");
 

@@ -44,6 +44,7 @@ public sealed class PreviewSaleQueryHandler(
         if (membership is null)
             return Errors.Shop.MembershipNotFound;
 
+        var mode = SalesGstPolicy.From(shop.TaxRegime);
         var recordSaleItems = MapToRecordSaleItems(query);
 
         return await PostingTransaction.RunAsync<SalePreviewDto>(unitOfWork, async ct =>
@@ -57,17 +58,19 @@ public sealed class PreviewSaleQueryHandler(
                 query.ShopId,
                 recordSaleItems,
                 validationWarnings,
-                cancellationToken);
+                ct,
+                mode: mode);
 
             if (validationOrError.IsError)
                 return validationOrError.Errors;
 
             var validatedLines = validationOrError.Value.Lines;
-            var hsnCheck = SaleLineHsn.CheckClientAgrees(validatedLines);
+            var hsnCheck = SaleLineHsn.CheckClientAgrees(validatedLines, mode);
             if (hsnCheck.IsError)
                 return hsnCheck.Errors;
 
-            var pricingRequest = BuildPricingRequest(query, evaluatedAt, validatedLines);
+            var pricingRequest = RecordSaleLineMapping.BuildPricingRequest(
+                query.ShopId, evaluatedAt, validatedLines, query.SaleDiscount, mode);
 
             var pricingOrError = await pricingCalculator.CalculateAsync(pricingRequest, cancellationToken);
             if (pricingOrError.IsError)
@@ -106,32 +109,6 @@ public sealed class PreviewSaleQueryHandler(
                 i.LineType,
                 i.ServiceId))
             .ToList();
-    }
-
-    private static SalePricingCalculationRequest BuildPricingRequest(
-        PreviewSaleQuery query,
-        DateTimeOffset evaluatedAt,
-        IReadOnlyList<ValidatedSaleLine> validatedLines)
-    {
-        return new SalePricingCalculationRequest(
-            query.ShopId,
-            evaluatedAt,
-            validatedLines.Select(line =>
-            {
-                return new SalePricingLineCalculationRequest(
-                    line.LineType,
-                    line.Batch?.Id ?? Guid.Empty,
-                    line.Service?.Id,
-                    line.Command.Quantity,
-                    line.LineType == SaleLineType.Goods ? line.Batch!.GetProfitCostPrice() : 0m,
-                    line.LineType == SaleLineType.Goods ? line.Batch!.SalesPrice : line.Command.SalesPrice,
-                    line.LineType == SaleLineType.Goods ? line.Batch!.Mrp : line.Command.Mrp,
-                    line.Command.TaxRatePercent,
-                    line.LineType == SaleLineType.Goods ? line.Batch!.TaxIncluded : line.Command.IsPriceIncludingTax,
-                    line.Command.ItemDiscount ?? new InstantDiscount(InstantDiscountType.None, 0m),
-                    line.LineType == SaleLineType.Goods);
-            }).ToList(),
-            query.SaleDiscount);
     }
 
     private static List<SalePreviewLineDto> BuildLineDtos(

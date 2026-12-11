@@ -1,3 +1,4 @@
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -7,12 +8,14 @@ import type { HsnLookupResult } from './inventory.models';
 import { InventoryService } from './inventory.service';
 
 describe('HsnSuggestionLookupService', () => {
+  const profile = {};
   const lookupHsn = vi.fn<(productName: string) => Observable<HsnLookupResult>>();
 
   function setup(): HsnSuggestionLookupService {
     TestBed.configureTestingModule({
       providers: [
         HsnSuggestionLookupService,
+        { provide: ShopGstCatalogueContextService, useValue: { salesHsnLookupContext: () => profile } },
         { provide: InventoryService, useValue: { lookupHsn } },
       ],
     });
@@ -79,11 +82,11 @@ describe('HsnSuggestionLookupService', () => {
     const service = setup();
 
     await service.lookup('Pen');
-    service.choices.set([]);
+    const choices = service.choices();
     await service.lookup('Pen ');
 
     expect(lookupHsn).toHaveBeenCalledTimes(1);
-    expect(service.choices()).toEqual([]);
+    expect(service.choices()).toBe(choices);
   });
 
   it('looks up again after the name changes', async () => {

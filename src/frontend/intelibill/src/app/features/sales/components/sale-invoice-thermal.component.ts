@@ -27,6 +27,7 @@ import { ShopDetails } from '../../shops/services/shop.service';
 import {
   type TaxSummaryRow,
   declarationKey,
+  isUnregisteredReceipt,
   discountIncludingTax,
   documentTitleKey,
   groupTaxComponents,
@@ -81,6 +82,11 @@ export class SaleInvoiceThermalComponent implements AfterViewInit, OnDestroy {
 
   get document(): InvoiceDocument | null {
     return this.sampleDocument ?? this.sale?.document ?? null;
+  }
+
+  get showGstDetails(): boolean {
+    const document = this.document;
+    return document !== null && !isUnregisteredReceipt(document);
   }
 
   get legacyDiscountIncludingTax(): number {

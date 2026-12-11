@@ -24,9 +24,9 @@ export function mapOfflineQueuedSaleToSaleDto(payload: OfflineQueuedSalePayload)
     isLegacyDocument: !payload.document,
     items: payload.pricing.lines.map((line) => ({
       saleItemId: line.clientLineId,
-      lineType: 'Goods',
-      itemId: line.itemId,
-      serviceId: null,
+      lineType: payload.syncReceipt && line.lineType === 'service' ? 'Service' : 'Goods',
+      itemId: payload.syncReceipt && line.lineType === 'service' ? null : line.itemId,
+      serviceId: payload.syncReceipt ? line.serviceId : null,
       itemName: line.itemName,
       lineCode: line.barcode,
       inventoryBatchId: line.inventoryBatchId,

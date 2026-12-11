@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Sales.Services;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Features.Inventory.Commands.AddInventoryBatch;
@@ -38,7 +39,9 @@ internal sealed class BatchFactory(
 
         var isSystemSupplier = row.SupplierId is null;
 
-        var batchOrError = await AddBatchAsync(shopId, itemId, normalizedBatchNumber, row, supplier, actorUserId, cancellationToken);
+        var salesGstMode = SalesGstPolicy.From(shop.TaxRegime);
+        var batchOrError = await AddBatchAsync(
+            shopId, itemId, normalizedBatchNumber, row, supplier, actorUserId, salesGstMode, cancellationToken);
         if (batchOrError.IsError)
             return batchOrError.Errors;
 
@@ -64,14 +67,14 @@ internal sealed class BatchFactory(
 
         // A free receipt (sample, bonus stock) owes the supplier nothing: no zero-value payable.
         if (ledgerAmount == 0 || receiptValue.PayableBasis == SupplierPayableBasis.SupplierBills)
-            return new BatchCreationResult(batch, stockTransaction, null, receiptValue);
+            return new BatchCreationResult(batch, stockTransaction, null, receiptValue, salesGstMode);
 
         var ledgerEntryOrError = await AddSupplierLedgerEntryAsync(
             shopId, supplier, batch, ledgerAmount, performedAt, shop.BusinessTimeZoneId, isSystemSupplier, actorUserId, cancellationToken);
         if (ledgerEntryOrError.IsError)
             return ledgerEntryOrError.Errors;
 
-        return new BatchCreationResult(batch, stockTransaction, ledgerEntryOrError.Value, receiptValue);
+        return new BatchCreationResult(batch, stockTransaction, ledgerEntryOrError.Value, receiptValue, salesGstMode);
     }
 
     private async Task<ErrorOr<InventoryBatch>> AddBatchAsync(
@@ -81,6 +84,7 @@ internal sealed class BatchFactory(
         InboundInventoryLineInput row,
         Supplier supplier,
         Guid actorUserId,
+        SalesGstMode salesGstMode,
         CancellationToken cancellationToken)
     {
         var batchResult = InventoryBatch.Create(
@@ -91,8 +95,8 @@ internal sealed class BatchFactory(
             ComputeUnitCost(row.TotalPurchaseCost, row.Quantity),
             row.Mrp,
             row.SalesPrice,
-            row.TaxRatePercent,
-            row.TaxIncluded,
+            salesGstMode == SalesGstMode.NoGst ? 0m : row.TaxRatePercent,
+            salesGstMode != SalesGstMode.NoGst && row.TaxIncluded,
             row.ExpiryDate,
             row.ManufacturingDate,
             supplier.Id,

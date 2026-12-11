@@ -66,8 +66,8 @@ export interface UpdateServiceRequest {
   readonly name: string;
   readonly description: string | null;
   readonly price: number;
-  readonly hsnCode: string | null;
+  readonly hsnCode?: string | null;
   readonly supplyClass?: GstSupplyClass;
-  readonly taxRatePercent: number;
-  readonly taxIncluded: boolean;
+  readonly taxRatePercent?: number;
+  readonly taxIncluded?: boolean;
 }

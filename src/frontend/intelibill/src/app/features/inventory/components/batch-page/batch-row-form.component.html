@@ -3,7 +3,7 @@
     <div class="ib-field item-name-field">
       <div class="item-name-label-row">
         <label for="batch-item-name">{{ 'inventory.name' | transloco }}</label>
-        @if (state.isLoadingHsn()) {
+        @if (!state.noGst() && state.isLoadingHsn()) {
           <div class="hsn-loading">
             <span class="ib-spinner hsn-loading__spinner" aria-hidden="true"></span>
             <span>{{ 'hsn.loading' | transloco }}</span>
@@ -118,7 +118,9 @@
             role="region"
             [attr.aria-label]="'inventory.optionalDetailsHeading' | transloco"
           >
-        <app-batch-hsn-picker-dialog />
+        @if (!state.noGst()) {
+          <app-batch-hsn-picker-dialog />
+        }
 
         <div class="ib-field supplier-field">
           <label for="batch-supplier">{{ 'inventory.supplierIdOptional' | transloco }}</label>
@@ -213,15 +215,17 @@
                 [placeholder]="'inventory.quantityPlaceholder' | transloco"
               />
             </div>
-            <select
-              class="ib-select tax-mode-select"
-              formControlName="taxIncluded"
-              [attr.aria-label]="'inventory.taxRatePercent' | transloco"
-            >
-              @for (option of state.taxModeOptions(); track option.value) {
-                <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
-              }
-            </select>
+            @if (!state.noGst()) {
+              <select
+                class="ib-select tax-mode-select"
+                formControlName="taxIncluded"
+                [attr.aria-label]="'inventory.taxRatePercent' | transloco"
+              >
+                @for (option of state.taxModeOptions(); track option.value) {
+                  <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
+                }
+              </select>
+            }
           </div>
         </div>
 
@@ -253,19 +257,21 @@
           </p>
         }
 
-        <div class="ib-field">
-          <label for="batch-tax-rate">{{ 'inventory.taxRatePercent' | transloco }}</label>
-          <input
-            id="batch-tax-rate"
-            type="number"
-            class="ib-input ib-num"
-            min="0"
-            max="100"
-            step="0.01"
-            formControlName="taxRatePercent"
-          />
-        </div>
+        @if (!state.noGst()) {
+          <div class="ib-field">
+            <label for="batch-tax-rate">{{ 'inventory.taxRatePercent' | transloco }}</label>
+            <input
+              id="batch-tax-rate"
+              type="number"
+              class="ib-input ib-num"
+              min="0"
+              max="100"
+              step="0.01"
+              formControlName="taxRatePercent"
+            />
+          </div>
 
+        }
         <div class="ib-field">
           <label for="batch-expiry-date">
             {{ 'inventory.expiryDate' | transloco }}

@@ -251,6 +251,7 @@ export interface SalePreviewWarningDto {
 }
 
 export interface SalePreviewDto {
+  readonly offlineGstMode?: import('./offline-sale-pricing-calculator').OfflineSalesGstMode;
   readonly expiryDecisions?: readonly import('../../expiry/services/expiry.models').SaleExpiryLineDecision[] | null;
   readonly totalAmount: number;
   readonly totalTaxableAmount: number;
@@ -809,6 +810,10 @@ export interface OfflineSalesSyncLineRequest {
 }
 
 export interface OfflineSaleSyncRequest extends TillSourceFields {
+  readonly frozenReceipt?: {
+    readonly buyer: InvoiceDocumentBuyer;
+    readonly lines: readonly Pick<InvoiceDocumentLine, 'uom' | 'supplyClass'>[];
+  };
   readonly licenceEvidence?: import('./offline-sale-core.types').OfflineSaleLicenceEvidence;
   readonly tillBusinessDate?: string;
   readonly tillCashierId?: string;

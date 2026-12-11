@@ -8,6 +8,25 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class ShopSetupTests
 {
+    [Fact]
+    public async Task GstReturnsEligibilityIsReturnedByDetailsAndTaxProfileSave()
+    {
+        using var client = CreateClient();
+        var shop = await CreateShopAsync(client);
+        var before = await ReadAsync(await client.GetAsync($"/api/shops/{shop}"));
+        Assert.False(before.GetProperty("canUseGstReturns").GetBoolean());
+        var saved = await ReadAsync(await client.PutAsJsonAsync($"/api/shops/{shop}/tax-profile", new
+        {
+            taxRegime = "Regular", stateCode = "29", invoiceSeriesCode = "A",
+            gstNumber = TestTaxProfile.NewGstin(), eInvoiceStatus = "BelowThreshold"
+        }));
+        Assert.True(saved.GetProperty("canUseGstReturns").GetBoolean());
+        var details = await ReadAsync(await client.GetAsync($"/api/shops/{shop}"));
+        Assert.True(details.GetProperty("canUseGstReturns").GetBoolean());
+        var overview = await ReadAsync(await client.GetAsync("/api/gst-returns/periods?fiscalYear=2026"));
+        Assert.True(overview.GetProperty("applicable").GetBoolean());
+    }
+
     private static readonly string[] TaxComponentKinds = ["Cgst", "Sgst"];
 
     [Fact]
@@ -47,24 +66,12 @@ public sealed partial class ShopSetupTests
     }
 
     [Fact]
-    public async Task Sample_ContinuesPastUnsuitableCatalogAndUsesRealDocumentRules()
+    public async Task Sample_UsesFinalServicePriceWithoutGstForAnUnregisteredShop()
     {
         using var client = CreateClient();
         var shop = await CreateShopAsync(client);
-        _ = await AddServiceAsync(client, name: "A Tax-bearing service", taxRate: 18);
-        var status = await GetStatusAsync(client, shop);
-        Assert.False(status.GetProperty("canTrade").GetBoolean());
-        Assert.Contains("Invoice.UnregisteredCannotCollectTax", Reasons(status));
-        using (var unavailable = await client.GetAsync($"/api/shops/{shop}/setup/sample"))
-        {
-            Assert.Equal(HttpStatusCode.Conflict, unavailable.StatusCode);
-            var body = await unavailable.Content.ReadFromJsonAsync<JsonElement>();
-            Assert.Equal("ShopSetup.SampleUnavailable", body.GetProperty("title").GetString());
-            Assert.Contains(body.GetProperty("errors").EnumerateArray(),
-                error => error.GetProperty("code").GetString() == "Invoice.UnregisteredCannotCollectTax");
-        }
-
-        _ = await AddServiceAsync(client, name: "Z Valid service");
+        _ = await AddServiceAsync(client, name: "Legacy tax-bearing service", taxRate: 18, hsn: "998313");
+        var before = await SnapshotAsync(shop);
         var sample = await ReadAsync(await client.GetAsync($"/api/shops/{shop}/setup/sample"));
         Assert.True(sample.GetProperty("isSample").GetBoolean());
         Assert.Equal("Service", sample.GetProperty("lineType").GetString());
@@ -72,7 +79,10 @@ public sealed partial class ShopSetupTests
         Assert.Equal("", document.GetProperty("number").GetString());
         Assert.Equal("Receipt", document.GetProperty("documentType").GetString());
         var line = Assert.Single(document.GetProperty("lines").EnumerateArray());
-        Assert.Equal("Z Valid service", line.GetProperty("description").GetString());
+        Assert.Equal("Legacy tax-bearing service", line.GetProperty("description").GetString());
+        Assert.Null(line.GetProperty("hsnOrSac").GetString());
+        Assert.Equal(0m, document.GetProperty("totals").GetProperty("totalTax").GetDecimal());
+        Assert.Equal(before, await SnapshotAsync(shop));
         Assert.Equal("NA", line.GetProperty("uom").GetString());
         Assert.Equal(50m, document.GetProperty("totals").GetProperty("invoiceTotal").GetDecimal());
         Assert.True((await GetStatusAsync(client, shop)).GetProperty("canTrade").GetBoolean());
@@ -83,6 +93,10 @@ public sealed partial class ShopSetupTests
     {
         using var client = CreateClient();
         var shop = await CreateShopAsync(client);
+        _ = await ReadAsync(await client.PutAsJsonAsync($"/api/shops/{shop}/tax-profile", new
+        {
+            taxRegime = "Composition", stateCode = "29", invoiceSeriesCode = "A", gstNumber = TestTaxProfile.NewGstin(),
+        }));
         for (var index = 0; index < 33; index++)
             _ = await AddServiceAsync(client, $"Tax-bearing service {index:D2}", taxRate: 18);
 

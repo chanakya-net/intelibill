@@ -43,7 +43,7 @@ const reportCase = {
 };
 const raw = '{"data": { "rtnprd": "112026", "amount":9007199254740993 }}';
 
-test('preserves the exact import document on retry and downloads both workbooks', async ({ page }) => {
+test('preserves the exact import document on retry and queues both workbooks', async ({ page }) => {
   const fixture = await setup(page, { loseFirstUpload: true });
   await page.goto(url);
   await expect(page.getByRole('heading', { name: 'GSTR-2B reconciliation' })).toBeVisible();
@@ -67,9 +67,16 @@ test('preserves the exact import document on retry and downloads both workbooks'
 
   await page.getByRole('button', { name: 'Summary', exact: true }).click();
   for (const [kind, label] of [['reconciliation', 'Download reconciliation workbook'], ['ims-advice', 'Download IMS advice workbook']]) {
-    const download = page.waitForEvent('download');
+    const queued = page.waitForResponse((response) => response.request().method() === 'POST'
+      && new URL(response.url()).pathname === '/api/exports/jobs');
     await page.getByRole('button', { name: label }).click();
-    expect((await download).suggestedFilename()).toBe(`GSTR-2B_${period}_${kind}.xlsx`);
+    const response = await queued;
+    expect(response.ok()).toBe(true);
+    expect(response.request().postDataJSON()).toEqual({
+      kind: 'Gstr2b',
+      operationKey: expect.any(String),
+      parameters: { period, kind, format: 'xlsx' },
+    });
   }
 });
 
@@ -189,12 +196,15 @@ async function setup(page: Page, options?: { loseFirstUpload?: boolean }) {
         event = { id: 'event1', action: body.action, reason: body.reason, occurredAt: '2026-12-01T12:00:00Z' };
         return route.fulfill({ json: { ...reportCase, status: 'Resolved' } });
       }
-      case 'export':
-        return route.fulfill({ contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: 'workbook' });
       default:
         return route.fulfill({ status: 404 });
     }
   });
+  await page.route('**/api/exports/jobs', (route) => route.request().method() === 'POST'
+    ? route.fulfill({ status: 202, json: {
+      id: crypto.randomUUID(), kind: 'Gstr2b', state: 'Queued', createdAt: '2026-12-01T12:00:00Z',
+    } })
+    : route.fallback());
   return { uploads, actions };
 }
 

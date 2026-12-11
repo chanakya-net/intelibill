@@ -46,6 +46,7 @@ import {
 import { LocalizationService } from '../i18n/localization.service';
 import { ShopSubscriptionCueService } from '../../features/billing/status/shop-subscription-cue.service';
 import { ShopPermissionsService } from './shop-permissions.service';
+import { ShopGstCatalogueContextService } from '../../shared/gst/shop-gst-catalogue-context.service';
 
 export interface ShellNavItem {
   readonly id: string;
@@ -87,6 +88,12 @@ export interface ShellProfileCallbacks {
 @Injectable({ providedIn: 'root' })
 export class ShellMenuService {
   private readonly permissions = inject(ShopPermissionsService);
+  private readonly gstContext = inject(ShopGstCatalogueContextService);
+
+  private canUseGstReturns(): boolean {
+    const capability = this.gstContext.capability();
+    return this.permissions.isOwnerOrManagerOfActiveShop() && capability.status === 'ready' && capability.allowed;
+  }
   private readonly router = inject(Router);
   private readonly localizationService = inject(LocalizationService);
   private readonly subscriptionCue = inject(ShopSubscriptionCueService);
@@ -132,11 +139,11 @@ export class ShellMenuService {
     if (this.permissions.canManageExpenses()) {
       items.push(this.menuLink('shell.manageExpenses', 'pi pi-wallet', '/expenses'));
     }
+    if (this.canUseGstReturns()) {
+      items.push(this.menuLink('nav.gstReturns', 'pi pi-file', '/reports/gst'));
+    }
     if (this.permissions.isOwnerOrManagerOfActiveShop()) {
-      items.push(
-        this.menuLink('nav.gstReturns', 'pi pi-file', '/reports/gst'),
-        this.menuLink('tally.title', 'pi pi-file-export', '/reports/tally'),
-      );
+      items.push(this.menuLink('tally.title', 'pi pi-file-export', '/reports/tally'));
     }
     if (this.permissions.isOwnerOfActiveShop()) {
       items.push(this.menuLink('shell.auditLog', 'pi pi-history', '/audit'));
@@ -416,7 +423,7 @@ export class ShellMenuService {
         icon: LucideTrendingUp.icon,
       });
     }
-    if (this.permissions.isOwnerOrManagerOfActiveShop()) {
+    if (this.canUseGstReturns()) {
       items.push(
         {
           id: 'gst-returns',
@@ -424,6 +431,10 @@ export class ShellMenuService {
           route: '/reports/gst',
           icon: LucideFileSpreadsheet.icon,
         },
+      );
+    }
+    if (this.permissions.isOwnerOrManagerOfActiveShop()) {
+      items.push(
         {
           id: 'tally',
           label: this.t('tally.title'),

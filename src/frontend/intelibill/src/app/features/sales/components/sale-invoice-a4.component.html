@@ -68,20 +68,20 @@
       <thead class="invoice__items-header">
         <tr>
           <th class="invoice__col-item">{{ 'inventory.name' | transloco }}</th>
-          <th class="invoice__col-hsn">{{ 'services.hsnSac' | transloco }}</th>
+          <th *ngIf="showGstDetails" class="invoice__col-hsn">{{ 'services.hsnSac' | transloco }}</th>
           <th class="invoice__col-qty">{{ 'sales.detail.qty' | transloco }}</th>
           <th class="invoice__col-price">{{ 'sales.detail.pricePerUnit' | transloco }}</th>
           <th class="invoice__col-discount">{{ 'sales.detail.discount' | transloco }}</th>
-          <th class="invoice__col-taxable">{{ 'sales.invoice.taxableValue' | transloco }}</th>
-          <th class="invoice__col-tax">{{ 'sales.invoice.tax' | transloco }} %</th>
-          <th class="invoice__col-tax-amt">{{ 'sales.detail.taxAmount' | transloco }}</th>
+          <th *ngIf="showGstDetails" class="invoice__col-taxable">{{ 'sales.invoice.taxableValue' | transloco }}</th>
+          <th *ngIf="showGstDetails" class="invoice__col-tax">{{ 'sales.invoice.tax' | transloco }} %</th>
+          <th *ngIf="showGstDetails" class="invoice__col-tax-amt">{{ 'sales.detail.taxAmount' | transloco }}</th>
           <th class="invoice__col-total">{{ 'sales.detail.itemTotal' | transloco }}</th>
         </tr>
       </thead>
       <tbody class="invoice__items-body">
         <tr *ngFor="let line of doc.lines" class="invoice__item-row">
           <td class="invoice__col-item">{{ line.description }}</td>
-          <td class="invoice__col-hsn">{{ line.hsnOrSac }}</td>
+          <td *ngIf="showGstDetails" class="invoice__col-hsn">{{ line.hsnOrSac }}</td>
           <td class="invoice__col-qty invoice__cell-right">{{ line.quantity }} {{ line.uom }}</td>
           <td class="invoice__col-price invoice__cell-right">
             {{ line.unitPrice | localeMoney }}
@@ -89,11 +89,11 @@
           <td class="invoice__col-discount invoice__cell-right">
             {{ line.discountAmount | localeMoney }}
           </td>
-          <td class="invoice__col-taxable invoice__cell-right">
+          <td *ngIf="showGstDetails" class="invoice__col-taxable invoice__cell-right">
             {{ line.taxableValue | localeMoney }}
           </td>
-          <td class="invoice__col-tax invoice__cell-right">{{ line.taxRatePercent }}%</td>
-          <td class="invoice__col-tax-amt invoice__cell-right">
+          <td *ngIf="showGstDetails" class="invoice__col-tax invoice__cell-right">{{ line.taxRatePercent }}%</td>
+          <td *ngIf="showGstDetails" class="invoice__col-tax-amt invoice__cell-right">
             {{ lineTaxAmount(line) | localeMoney }}
           </td>
           <td class="invoice__col-total invoice__cell-right">
@@ -105,7 +105,7 @@
   </div>
 
   @if (document; as doc) {
-    <app-gst-document-tax-summary [components]="doc.totals.components" />
+    <app-gst-document-tax-summary *ngIf="showGstDetails" [components]="doc.totals.components" />
   }
 
   <ng-template #legacyItems>
@@ -239,24 +239,26 @@
   <!-- Payment Summary -->
   <section class="invoice__totals">
     <ng-container *ngIf="document as doc; else legacyTotals">
-      <div class="invoice__totals-row">
-        <span class="invoice__totals-label">{{ 'sales.invoice.taxableValue' | transloco }}</span>
-        <span class="invoice__totals-value">
-          {{ doc.totals.taxableValue | localeMoney }}
-        </span>
-      </div>
-      <div *ngIf="doc.totals.exemptValue > 0" class="invoice__totals-row">
-        <span class="invoice__totals-label">{{ 'sales.invoice.exemptValue' | transloco }}</span>
-        <span class="invoice__totals-value">
-          {{ doc.totals.exemptValue | localeMoney }}
-        </span>
-      </div>
-      <div class="invoice__totals-row">
-        <span class="invoice__totals-label">{{ 'sales.invoice.totalTax' | transloco }}</span>
-        <span class="invoice__totals-value">
-          {{ doc.totals.totalTax | localeMoney }}
-        </span>
-      </div>
+      @if (showGstDetails) {
+        <div class="invoice__totals-row">
+          <span class="invoice__totals-label">{{ 'sales.invoice.taxableValue' | transloco }}</span>
+          <span class="invoice__totals-value">
+            {{ doc.totals.taxableValue | localeMoney }}
+          </span>
+        </div>
+        <div *ngIf="doc.totals.exemptValue > 0" class="invoice__totals-row">
+          <span class="invoice__totals-label">{{ 'sales.invoice.exemptValue' | transloco }}</span>
+          <span class="invoice__totals-value">
+            {{ doc.totals.exemptValue | localeMoney }}
+          </span>
+        </div>
+        <div class="invoice__totals-row">
+          <span class="invoice__totals-label">{{ 'sales.invoice.totalTax' | transloco }}</span>
+          <span class="invoice__totals-value">
+            {{ doc.totals.totalTax | localeMoney }}
+          </span>
+        </div>
+      }
       <div class="invoice__totals-row">
         <span class="invoice__totals-label">{{
           'sales.invoice.roundingAdjustment' | transloco

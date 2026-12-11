@@ -260,3 +260,36 @@ dialog, which enqueues `POST /api/exports/jobs` with `kind: 'AuditSearch'` throu
 (capped at 366 days, handling `Audit.SearchRangeTooLarge`) and surfaces completed downloads both inline and in the
 topbar notification center via `ExportJobCompleted`.
 The Person, Action and Record type comboboxes match display labels locally. Search submits the selected IDs and codes.
+
+## GST Returns registration capability
+
+The active-shop details response supplies `canUseGstReturns`. The Finance navigation and GST report routes require
+this capability in addition to the owner/manager permission. Loading, failed and older responses without the field
+keep the entry unavailable. Missing shop selection, offline status and restricted data access resolve the gate
+as denied. Reconnect and committed profile updates trigger a new scoped read. Only owners and managers of a
+Regular shop read its filing profile. The API must be deployed before this web gate.
+
+### Online checkout GST mode
+
+Checkout uses the resolved `salesGstMode` from active-shop details to hide GST controls only in
+online `NoGst` mode. A pending, failed or stale shop read cannot enable that mode. The cart keeps
+stored line inputs for checkout. A4 and thermal views use the receipt type and
+seller regime in the document snapshot so reprints keep the original treatment after a profile change.
+
+### Offline checkout GST mode
+
+Offline preview checks the signed permit against the active owner, lease and usable snapshot. Restoring or changing
+the selected till reruns preview. Offline services require an unregistered lease. Finalization makes
+the decision again under the device issuance lock and uses the selected quantities, discounts and captured
+catalogue prices. The unregistered rule sets the line tax rate and tax-included flag to zero and false before
+money calculations, and omits HSN/SAC. Finalization validates the document before claiming the number. A retry
+with the same checkout ID reads the durable queued receipt. Printing and sync read its frozen document and prices.
+
+### Catalogue and receiving GST mode
+
+Catalogue and receiving forms use the active shop's resolved `salesGstMode`. Barcode details still
+populate product identity, prices and purchase defaults. Barcode scans wait for the active shop's profile before
+applying GST defaults or auto-adding the row. A shop switch invalidates the lookup, and a same-shop refresh
+lets the lookup use the resolved profile. Edits with hidden tax fields omit those fields from item and service PATCH requests. New bulk and
+PO submissions freeze zero sales GST in `NoGst` mode while retaining the purchase inputs. Already
+submitted drafts replay with the same operation key and payload.

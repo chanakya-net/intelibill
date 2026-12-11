@@ -39,6 +39,7 @@ export interface OfflineInvoiceDocumentInput {
   readonly sellerProfile: InvoiceSellerProfile;
   readonly fiscalYearStart: number;
   readonly soldAt: string;
+  readonly businessDate?: string;
   /** The snapshot's record of the sale's customer, or null for a walk-in. */
   readonly customer: OfflineCustomerLiteSnapshot | null;
   readonly customerName: string | null;
@@ -88,7 +89,7 @@ export function buildOfflineInvoiceDocument(input: OfflineInvoiceDocumentInput):
       version: 3,
       documentType: classification.documentType,
       issuedAt: input.soldAt,
-      businessDate: indiaBusinessDate(input.soldAt),
+      businessDate: input.businessDate ?? indiaBusinessDate(input.soldAt),
       fiscalYearStart: input.fiscalYearStart,
       seriesCode: profile.seriesCode,
       seller: { ...seller },
@@ -172,7 +173,7 @@ function buildDocumentLines(
     return {
       lineNumber: index + 1,
       description: line.itemName,
-      hsnOrSac: line.hsnCode,
+      hsnOrSac: seller.taxRegime === 'Unregistered' ? null : line.hsnCode,
       uom: line.lineType === 'service' ? SERVICE_UOM : (line.documentUnit ?? GOODS_UOM),
       quantity: line.quantity,
       unitPrice: line.salesPrice,

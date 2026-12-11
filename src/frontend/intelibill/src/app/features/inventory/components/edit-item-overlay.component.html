@@ -71,7 +71,7 @@
     >
       <div class="product-form__section-head">
         <h3 id="edit-product-classification" class="ib-section-label">
-          {{ 'inventory.productFormSections.classification' | transloco }}
+          {{ (gstContext.noGst() ? 'inventory.uom' : 'inventory.productFormSections.classification') | transloco }}
         </h3>
         <div class="stock-display">
           <span class="stock-label">{{ 'inventory.currentStock' | transloco }}</span>
@@ -112,15 +112,17 @@
           </small>
         </div>
 
-        <app-gst-classification-fields
-          [formGroup]="form"
-          idPrefix="edit-product"
-          taxRateControlName="defaultTaxRatePercent"
-          hsnLabelKey="hsn.hsnCode"
-          taxRateLabelKey="inventory.taxRatePercent"
-          [isRegularShop]="gstContext.isRegularShop()"
-          [minHsnDigits]="gstContext.minHsnDigits()"
-        />
+        @if (!gstContext.noGst()) {
+          <app-gst-classification-fields
+            [formGroup]="form"
+            idPrefix="edit-product"
+            taxRateControlName="defaultTaxRatePercent"
+            hsnLabelKey="hsn.hsnCode"
+            taxRateLabelKey="inventory.taxRatePercent"
+            [isRegularShop]="gstContext.isRegularShop()"
+            [minHsnDigits]="gstContext.minHsnDigits()"
+          />
+        }
       </div>
     </section>
   </form>

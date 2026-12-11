@@ -1,3 +1,4 @@
+import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { migrateLegacyCartItem, SalesCartIndexedDbService, type SalesCartDraftItem } from './sales-cart-indexeddb.service';
@@ -294,6 +295,34 @@ describe('SalesCartIndexedDbService', () => {
     };
   }
 
+  it('retains one offline checkout ID across reload and draft edits without sharing it with another basket', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    const original = makeRow('batch-original');
+    const retained = makeRow('batch-retained');
+    const independent = makeRow('batch-independent');
+    const lineIds = [original.clientLineKey, retained.clientLineKey];
+    await service.saveCart(ownerA, [original, retained]);
+
+    const [first, retry] = await Promise.all([
+      service.reserveOfflineCheckoutId(ownerA, lineIds),
+      service.reserveOfflineCheckoutId(ownerA, lineIds),
+    ]);
+    expect(first).toBe(original.clientLineKey);
+    expect(retry).toBe(first);
+
+    await service.saveCart(ownerA, [retained]);
+    const reader = new SalesCartIndexedDbService();
+    expect(await reader.loadOfflineCheckoutId(ownerA, 60_000, [retained.clientLineKey])).toBe(first);
+    expect(await reader.loadOfflineCheckoutId(ownerA, 60_000, [independent.clientLineKey])).toBeNull();
+    expect(await reader.reserveOfflineCheckoutId(ownerA, [independent.clientLineKey])).toBeNull();
+    await service.saveCart(ownerA, [independent]);
+    expect(await reader.reserveOfflineCheckoutId(ownerA, [independent.clientLineKey])).toBe(independent.clientLineKey);
+
+    await service.clearCart(ownerA);
+    await service.saveCart(ownerA, [original, retained]);
+    expect(await reader.reserveOfflineCheckoutId(ownerA, lineIds)).toBe(first);
+  });
+
   function makeRow(inventoryBatchId: string): SalesCartDraftItem {
     return {
       clientLineKey: `clk-${inventoryBatchId}`,
@@ -361,16 +390,26 @@ class FakeCartDatabase {
         stores.add(name);
         this.createdStores.push(name);
       },
-      transaction: () => ({
-        objectStore: () => ({
-          get: (key: string) => this.settle(() => this.rows.get(key)),
-          put: (value: Record<string, unknown> & { ownerKey: string }) =>
-            this.settle(() => {
-              this.rows.set(value.ownerKey, structuredClone(value));
-            }),
-          delete: (key: string) => this.settle(() => this.rows.delete(key)),
-        }),
-      }),
+      transaction: () => {
+        let pending = 0;
+        const transaction = {
+          oncomplete: null as null | (() => void),
+          objectStore: () => ({
+            get: (key: string) => request(() => this.rows.get(key)),
+            put: (value: Record<string, unknown> & { ownerKey: string }) =>
+              request(() => this.rows.set(value.ownerKey, structuredClone(value))),
+            delete: (key: string) => request(() => this.rows.delete(key)),
+          }),
+        };
+        const request = (work: () => unknown) => {
+          pending++;
+          return this.settle(work, () => {
+            pending--;
+            if (pending === 0) transaction.oncomplete?.();
+          });
+        };
+        return transaction;
+      },
     };
 
     vi.stubGlobal('indexedDB', {
@@ -400,7 +439,7 @@ class FakeCartDatabase {
     });
   }
 
-  private settle(work: () => unknown) {
+  private settle(work: () => unknown, complete: () => void) {
     const request = {
       result: undefined as unknown,
       error: null,
@@ -410,6 +449,7 @@ class FakeCartDatabase {
     queueMicrotask(() => {
       request.result = work();
       request.onsuccess?.();
+      complete();
     });
     return request;
   }

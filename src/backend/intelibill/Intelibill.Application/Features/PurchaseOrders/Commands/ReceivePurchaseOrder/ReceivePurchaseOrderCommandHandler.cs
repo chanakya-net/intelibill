@@ -239,17 +239,18 @@ public sealed class ReceivePurchaseOrderCommandHandler(
                 error.Code == Errors.Inventory.BatchNumberAlreadyExists.Code ? "batchNumber" : "purchaseOrderLineId")).ToList();
         }
 
+        var batch = inboundResult.Value.Batch;
         var receiptLine = receipt.AddLine(
             poLine.Id,
             poLine.ItemId,
-            inboundResult.Value.Batch.Id,
+            batch.Id,
             inboundResult.Value.StockTransaction.Id,
             lineInput.Quantity,
             lineInput.TotalPurchaseCost,
             lineInput.Mrp,
             lineInput.SalesPrice,
-            lineInput.TaxRatePercent,
-            lineInput.TaxIncluded,
+            batch.TaxRatePercent,
+            batch.TaxIncluded,
             lineInput.PurchaseTaxIncluded,
             lineInput.ClientLineId);
 

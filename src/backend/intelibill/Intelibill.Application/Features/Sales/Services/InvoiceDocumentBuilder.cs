@@ -23,7 +23,8 @@ public sealed record InvoiceIssueContext(
     FiscalYear FiscalYear,
     IReadOnlyDictionary<Guid, string>? DocumentUnits = null,
     DateOnly? BusinessDate = null,
-    IReadOnlyDictionary<Guid, GstSupplyClass>? SupplyClasses = null);
+    IReadOnlyDictionary<Guid, GstSupplyClass>? SupplyClasses = null,
+    InvoiceBuyer? FrozenBuyer = null);
 
 /// <summary>
 /// Decides which document a priced sale may be issued as and freezes it. The capability matrix is
@@ -59,7 +60,7 @@ public static class InvoiceDocumentBuilder
         if (!Reconciles(sale))
             return Errors.Invoice.AmountsDoNotReconcile;
 
-        var buyer = BuildBuyer(context.Customer, sale);
+        var buyer = context.FrozenBuyer ?? BuildBuyer(context.Customer, sale);
         if (buyer is null)
             return Errors.Invoice.BuyerDetailsRequired;
 
@@ -187,7 +188,9 @@ public static class InvoiceDocumentBuilder
         for (var i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
-            var supplyClass = InvoiceSupplyClassRules.ResolveFor(line, context.SupplyClasses);
+            var supplyClass = seller.TaxRegime == TaxRegime.Unregistered
+                ? GstSupplyClass.Taxable
+                : InvoiceSupplyClassRules.ResolveFor(line, context.SupplyClasses);
             var isExempt = seller.TaxRegime == TaxRegime.Regular && supplyClass != GstSupplyClass.Taxable;
             var components = seller.TaxRegime == TaxRegime.Regular && !isExempt
                 ? GstComponentSplitter.SplitTax(line.TaxableAmount, line.TaxRatePercent, line.TaxAmount, isInterstate, unionTerritoryTax)

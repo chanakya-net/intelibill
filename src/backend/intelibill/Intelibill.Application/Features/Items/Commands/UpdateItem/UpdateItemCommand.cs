@@ -12,7 +12,7 @@ public sealed record UpdateItemCommand(
     string? Description,
     string Uom,
     string? HsnCode,
-    decimal DefaultTaxRatePercent,
+    decimal? DefaultTaxRatePercent,
     SessionClaims? Session,
     bool? IsActive = null,
     int? QuantityScale = null,

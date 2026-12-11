@@ -73,9 +73,9 @@ export interface UpdateItemRequest {
   readonly barcode: string;
   readonly description: string | null;
   readonly uom: string;
-  readonly hsnCode: string | null;
+  readonly hsnCode?: string | null;
   readonly supplyClass?: GstSupplyClass;
-  readonly defaultTaxRatePercent: number;
+  readonly defaultTaxRatePercent?: number;
   /** Precision of a custom unit label; omitted or null for a catalog unit, which has its own. */
   readonly quantityScale?: number | null;
 }

@@ -86,7 +86,7 @@
 
     <section class="product-form__section ib-dialog-split__rail product-form__classification">
       <p class="ib-section-label">
-        {{ 'inventory.productFormSections.classification' | transloco }}
+        {{ (gstContext.noGst() ? 'inventory.uom' : 'inventory.productFormSections.classification') | transloco }}
       </p>
 
       <div class="ib-form-grid product-form__tax-grid">
@@ -120,33 +120,35 @@
           </small>
         </div>
 
-        <app-gst-classification-fields
-          #gstFields
-          [formGroup]="form"
-          idPrefix="add-product"
-          taxRateControlName="defaultTaxRatePercent"
-          hsnLabelKey="hsn.hsnCode"
-          taxRateLabelKey="inventory.taxRatePercent"
-          [isRegularShop]="gstContext.isRegularShop()"
-          [minHsnDigits]="gstContext.minHsnDigits()"
-          [hsnComboboxRole]="true"
-          [hsnAriaExpanded]="hsnPopup.isOpen()"
-          [hsnAriaControls]="hsnPopup.isOpen() ? hsnPopup.listId : null"
-          [hsnAriaActiveDescendant]="
-            hsnPopup.isOpen() ? hsnPopup.optionId(hsnPopup.activeIndex()) : null
-          "
-          (hsnFocusChange)="hsnFocused.set($event)"
-          (hsnKeydown)="hsnPopup.onKeydown($event)"
-        >
-          <app-hsn-suggestion-popup
-            gstHsnPopup
-            #hsnPopup
-            focusTarget="anchor"
-            [anchor]="gstFields.hsnInputEl()?.nativeElement ?? null"
-            [suggestions]="hsnFocused() ? hsnLookup.choices() : []"
-            (selected)="onHsnSuggestionPicked($event)"
-          />
-        </app-gst-classification-fields>
+        @if (!gstContext.noGst()) {
+          <app-gst-classification-fields
+            #gstFields
+            [formGroup]="form"
+            idPrefix="add-product"
+            taxRateControlName="defaultTaxRatePercent"
+            hsnLabelKey="hsn.hsnCode"
+            taxRateLabelKey="inventory.taxRatePercent"
+            [isRegularShop]="gstContext.isRegularShop()"
+            [minHsnDigits]="gstContext.minHsnDigits()"
+            [hsnComboboxRole]="true"
+            [hsnAriaExpanded]="hsnPopup.isOpen()"
+            [hsnAriaControls]="hsnPopup.isOpen() ? hsnPopup.listId : null"
+            [hsnAriaActiveDescendant]="
+              hsnPopup.isOpen() ? hsnPopup.optionId(hsnPopup.activeIndex()) : null
+            "
+            (hsnFocusChange)="hsnFocused.set($event)"
+            (hsnKeydown)="hsnPopup.onKeydown($event)"
+          >
+            <app-hsn-suggestion-popup
+              gstHsnPopup
+              #hsnPopup
+              focusTarget="anchor"
+              [anchor]="gstFields.hsnInputEl()?.nativeElement ?? null"
+              [suggestions]="hsnFocused() ? hsnLookup.choices() : []"
+              (selected)="onHsnSuggestionPicked($event)"
+            />
+          </app-gst-classification-fields>
+        }
       </div>
 
       <div class="product-form__status-bar">

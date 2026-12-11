@@ -189,50 +189,51 @@
               <tr class="advanced-line-edit-row" [hidden]="!advancedLineEditOpen">
                 <td colspan="4">
                   <div class="advanced-line-edit">
-                    <div class="line-override">
-                      <!-- Display only: the server refuses an HSN that differs from the item master. -->
-                      <span class="ib-label">{{ 'sales.newSale.hsnCode' | transloco }}</span>
-                      <p>{{ item.hsnCode }}</p>
-                      @if (getCartItemHsnError(item.clientLineKey)) {
-                        <p class="error-hint" [id]="controlId(item, 'hsn-error')">
-                          {{ getCartItemHsnError(item.clientLineKey) | transloco }}
-                        </p>
-                      }
-                    </div>
+                    @if (!noGstOnline()) {
+                      <div class="line-override">
+                        <!-- Display only: the server refuses an HSN that differs from the item master. -->
+                        <span class="ib-label">{{ 'sales.newSale.hsnCode' | transloco }}</span>
+                        <p>{{ item.hsnCode }}</p>
+                        @if (getCartItemHsnError(item.clientLineKey)) {
+                          <p class="error-hint" [id]="controlId(item, 'hsn-error')">
+                            {{ getCartItemHsnError(item.clientLineKey) | transloco }}
+                          </p>
+                        }
+                      </div>
 
-                    <div class="line-override">
-                      <label class="ib-label" [for]="controlId(item, 'tax')">
-                        {{ 'sales.newSale.taxRatePercent' | transloco }}
-                      </label>
-                      <input
-                        class="ib-input ib-num"
-                        type="number"
-                        [ngModel]="item.taxRatePercent"
-                        [ngModelOptions]="{ standalone: true }"
-                        [id]="controlId(item, 'tax')"
-                        [attr.aria-label]="
-                          'sales.newSale.taxRatePercentOf' | transloco: { item: goodsContext }
-                        "
-                        [attr.aria-invalid]="
-                          getCartItemTaxError(item.clientLineKey) ? 'true' : null
-                        "
-                        [attr.aria-describedby]="
-                          getCartItemTaxError(item.clientLineKey)
-                            ? controlId(item, 'tax-error')
-                            : null
-                        "
-                        (ngModelChange)="emitTaxRate(item.clientLineKey, $event)"
-                        [min]="0"
-                        [max]="100"
-                        step="0.01"
-                      />
-                      @if (getCartItemTaxError(item.clientLineKey)) {
-                        <p class="error-hint" [id]="controlId(item, 'tax-error')">
-                          {{ getCartItemTaxError(item.clientLineKey) | transloco }}
-                        </p>
-                      }
-                    </div>
-
+                      <div class="line-override">
+                        <label class="ib-label" [for]="controlId(item, 'tax')">
+                          {{ 'sales.newSale.taxRatePercent' | transloco }}
+                        </label>
+                        <input
+                          class="ib-input ib-num"
+                          type="number"
+                          [ngModel]="item.taxRatePercent"
+                          [ngModelOptions]="{ standalone: true }"
+                          [id]="controlId(item, 'tax')"
+                          [attr.aria-label]="
+                            'sales.newSale.taxRatePercentOf' | transloco: { item: goodsContext }
+                          "
+                          [attr.aria-invalid]="
+                            getCartItemTaxError(item.clientLineKey) ? 'true' : null
+                          "
+                          [attr.aria-describedby]="
+                            getCartItemTaxError(item.clientLineKey)
+                              ? controlId(item, 'tax-error')
+                              : null
+                          "
+                          (ngModelChange)="emitTaxRate(item.clientLineKey, $event)"
+                          [min]="0"
+                          [max]="100"
+                          step="0.01"
+                        />
+                        @if (getCartItemTaxError(item.clientLineKey)) {
+                          <p class="error-hint" [id]="controlId(item, 'tax-error')">
+                            {{ getCartItemTaxError(item.clientLineKey) | transloco }}
+                          </p>
+                        }
+                      </div>
+                    }
                     <div class="discount-editor">
                       <select
                         [ngModel]="item.itemDiscountType"
@@ -363,19 +364,25 @@
                   />
                 </td>
                 <td>
-                  <input
-                    class="ib-input ib-num cart-service-price"
-                    type="number"
-                    [ngModel]="item.unitPrice"
-                    [ngModelOptions]="{ standalone: true }"
-                    [id]="controlId(item, 'price')"
-                    [attr.aria-label]="
-                      'sales.newSale.servicePriceOf' | transloco: { item: serviceContext }
-                    "
-                    (ngModelChange)="emitServiceUnitPrice(item.clientLineKey, $event)"
-                    [min]="0"
-                    step="0.01"
-                  />
+                  @if (noGstOnline()) {
+                    <span class="ib-num">
+                      {{ (getPreviewLine(item.clientLineKey)?.salesPrice ?? item.unitPrice) | localeMoney }}
+                    </span>
+                  } @else {
+                    <input
+                      class="ib-input ib-num cart-service-price"
+                      type="number"
+                      [ngModel]="item.unitPrice"
+                      [ngModelOptions]="{ standalone: true }"
+                      [id]="controlId(item, 'price')"
+                      [attr.aria-label]="
+                        'sales.newSale.servicePriceOf' | transloco: { item: serviceContext }
+                      "
+                      (ngModelChange)="emitServiceUnitPrice(item.clientLineKey, $event)"
+                      [min]="0"
+                      step="0.01"
+                    />
+                  }
                 </td>
                 <td class="cart-line-total ib-table__num ib-num">
                   {{ getServiceLineTotal(item) | localeMoney }}

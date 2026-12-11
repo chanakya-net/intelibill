@@ -30,8 +30,15 @@ export function buildSyncRequestFromQueuedSale(
 ): OfflineSaleSyncRequest {
   const payload = record.payload;
   const totals = payload.pricing.totals;
+  const document = payload.syncReceipt ? payload.document : null;
 
   return {
+    ...(document ? {
+      frozenReceipt: {
+        buyer: document.buyer,
+        lines: document.lines.map(({ uom, supplyClass }) => ({ uom, supplyClass })),
+      },
+    } : {}),
     ...(payload.licenceEvidence === undefined ? {} : { licenceEvidence: payload.licenceEvidence }),
     ...(payload.till === undefined ? {} : { till: payload.till }),
     ...(payload.tenderLines === undefined ? {} : { tenderLines: payload.tenderLines }),

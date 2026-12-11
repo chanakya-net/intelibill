@@ -19,7 +19,7 @@ const adjustedRow = {
 };
 const url = '/reports/gst/gstr3b?period=' + period;
 
-test('uses quarterly worksheet keys and downloads the selected snapshot', async ({ page }) => {
+test('uses quarterly worksheet keys and queues the selected snapshot', async ({ page }) => {
   const requests = await setup(page, 'Filed');
   await page.goto(url);
   await expect(page.getByRole('heading', { name: 'GSTR-3B worksheet' })).toBeVisible();
@@ -29,9 +29,9 @@ test('uses quarterly worksheet keys and downloads the selected snapshot', async 
   await expect(page.getByRole('link', { name: 'Open GSTR-2B cases (0)' })).toHaveAttribute('href', '/reports/gst/gstr2b?period=2026-12');
   await expect(page.getByText('Current figures have changed since filing.')).toBeVisible();
   await expect(page.getByText('Unavailable', { exact: true }).first()).toBeVisible();
-  await download(page, 'Download Excel', 'filed', 'xlsx');
+  await queueDownload(page, 'Download Excel');
   await page.getByRole('button', { name: 'Current figures' }).click();
-  await download(page, 'Download PDF', 'current', 'pdf');
+  await queueDownload(page, 'Download PDF');
   expect(requests.worksheetPeriods).toContain(quarter);
   expect(requests.exports).toEqual([
     { period: quarter, format: 'xlsx', view: 'filed' },
@@ -67,10 +67,13 @@ test('records offset provenance and appends a reversal', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Reverse adjustment' })).toHaveCount(0);
 });
 
-async function download(page: Page, label: string, view: string, format: string) {
-  const downloaded = page.waitForEvent('download');
+async function queueDownload(page: Page, label: string) {
+  const queued = page.waitForResponse((response) => response.request().method() === 'POST'
+    && new URL(response.url()).pathname === '/api/exports/jobs');
   await page.getByRole('button', { name: label }).click();
-  expect((await downloaded).suggestedFilename()).toBe(`GSTR-3B_${quarter}_${view}.${format}`);
+  const response = await queued;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON()).toMatchObject({ kind: 'Gstr3b', operationKey: expect.any(String) });
 }
 
 async function setup(page: Page, status: 'Open' | 'Filed') {
@@ -105,10 +108,6 @@ async function setup(page: Page, status: 'Open' | 'Filed') {
   await page.route(/\/api\/gst-returns\/gstr3b(?:[/?]|$)/, (route) => {
     const request = route.request();
     const target = new URL(request.url());
-    if (target.pathname.endsWith('/export')) {
-      exports.push(Object.fromEntries(target.searchParams));
-      return route.fulfill({ body: 'mock export' });
-    }
     if (request.method() === 'POST') {
       const payload = request.postDataJSON();
       writes.push(payload);
@@ -126,6 +125,13 @@ async function setup(page: Page, status: 'Open' | 'Filed') {
       current: { ...figures, adjustments },
       filed: status === 'Filed' ? { ...figures, figuresHash: 'fff123fff123fff123', adjustments: [] } : null,
       changedSinceFiling: status === 'Filed', canPrepare: false, canFile: false,
+    } });
+  });
+  await page.route('**/api/exports/jobs', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    exports.push(route.request().postDataJSON().parameters);
+    return route.fulfill({ status: 202, json: {
+      id: crypto.randomUUID(), kind: 'Gstr3b', state: 'Queued', createdAt: '2026-12-07T12:00:00Z',
     } });
   });
   return { worksheetPeriods: worksheets, exports, writes };

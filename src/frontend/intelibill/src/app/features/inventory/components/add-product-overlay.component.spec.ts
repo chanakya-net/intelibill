@@ -1,3 +1,4 @@
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { knownExpiryPolicyProviders } from '../../../../tests/expiry/expiry-policy.providers';
 import { signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -19,6 +20,8 @@ import { InventoryService } from '../services/inventory.service';
 import type { HsnLookupResult } from '../services/inventory.models';
 
 describe('AddProductOverlayComponent', () => {
+  const noGst = signal(false);
+  const lookupProfile = signal<object | null>({});
   const dispatch = vi.fn();
   const isSubmittingSignal = signal(false);
   const errorSignal = signal('');
@@ -107,6 +110,10 @@ describe('AddProductOverlayComponent', () => {
         TranslocoTestingModule.forRoot({ langs: {}, preloadLangs: true }),
       ],
       providers: [
+        { provide: ShopGstCatalogueContextService, useValue: {
+          noGst, salesHsnLookupContext: () => noGst() ? null : lookupProfile(),
+          isRegularShop: signal(false), minHsnDigits: signal(4),
+        } },
         ...knownExpiryPolicyProviders(),
         { provide: Store, useValue: store },
         { provide: ProductCatalogSyncService, useValue: productCatalogSync },
@@ -120,6 +127,8 @@ describe('AddProductOverlayComponent', () => {
   }
 
   beforeEach(() => {
+    noGst.set(false);
+    lookupProfile.set({});
     dispatch.mockReset();
     store.selectSignal.mockClear();
     productCatalogSync.filterByName.mockClear();
@@ -283,6 +292,27 @@ describe('AddProductOverlayComponent', () => {
     expect(dispatch).not.toHaveBeenCalledWith(
       expect.objectContaining({ type: InventoryActions.addItemRequested.type }),
     );
+  });
+
+  it('drops an in-flight suggestion when the next shop is unregistered', async () => {
+    const response = new Subject<HsnLookupResult>();
+    inventoryService.lookupHsn.mockReturnValueOnce(response);
+    const component = setup();
+    component.form.patchValue({ name: 'Premium Tea', barcode: 'T01', uom: 'PCS' });
+    component.onNameBlur();
+    expect(inventoryService.lookupHsn).toHaveBeenCalledTimes(1);
+
+    lookupProfile.set(null);
+    noGst.set(true);
+    response.next({ suggestions: [{ hsnCode: '0902', gstRate: 18 }] });
+    response.complete();
+    await settleLookup();
+
+    expect(document.querySelector('#add-product-hsn')).toBeNull();
+    expect(component.form.controls.hsnCode.value).toBe('');
+    expect(component.form.controls.defaultTaxRatePercent.value).toBe(0);
+    component.onNameBlur();
+    expect(inventoryService.lookupHsn).toHaveBeenCalledTimes(1);
   });
 
   it('looks up HSN and tax on name blur and autofills when there is a single match', async () => {

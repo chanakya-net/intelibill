@@ -85,6 +85,7 @@ internal static class OfflineSaleSyncHelpers
     /// </summary>
     internal static bool ContainsUnstorableText(OfflineSaleSyncCommand sale) =>
         sale.LicenceEvidence is { IsStorable: false }
+        || sale.FrozenReceipt is { IsStorable: false }
         || !StorableText.IsStorable(sale.ClientSaleId)
         || !StorableText.IsStorable(sale.InvoiceNumber)
         || !StorableText.IsStorable(sale.CustomerName)

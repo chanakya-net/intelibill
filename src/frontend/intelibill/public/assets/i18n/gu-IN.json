@@ -5192,6 +5192,7 @@
     "gstReturns": "જીએસટી રિટર્ન"
   },
   "gstReturns": {
+    "capabilityUnavailable": "GST રિટર્નની ઉપલબ્ધતા તપાસી શકાઈ નથી. ફરી પ્રયાસ કરો.",
     "gstr3b": {
       "quarterRange": "{{start}} – {{end}}",
       "row": {

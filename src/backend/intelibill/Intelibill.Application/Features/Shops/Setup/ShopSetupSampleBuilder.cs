@@ -161,14 +161,16 @@ public sealed class ShopSetupSampleBuilder(
         GstSupplyClass supplyClass,
         CancellationToken ct)
     {
-        if (!SaleLineValidator.IsValidTaxRatePercent(request.TaxRatePercent))
+        var mode = SalesGstPolicy.From(context.Profile!.Seller.TaxRegime);
+        if (mode != SalesGstMode.NoGst && !SaleLineValidator.IsValidTaxRatePercent(request.TaxRatePercent))
             return Errors.Sale.InvalidTaxRatePercent;
-        if (!string.IsNullOrWhiteSpace(hsn) && !Domain.Common.HsnCode.IsWellFormed(hsn))
+        if (mode != SalesGstMode.NoGst && !string.IsNullOrWhiteSpace(hsn) && !Domain.Common.HsnCode.IsWellFormed(hsn))
             return Errors.Sale.InvalidHsnCode;
 
         var rules = await context.DiscountRules.Value;
         ct.ThrowIfCancellationRequested();
-        var priced = SalePricingCalculator.Calculate(new SalePricingCalculationRequest(context.ShopId, context.Now, [request], NoDiscount), rules);
+        var priced = SalePricingCalculator.Calculate(
+            new SalePricingCalculationRequest(context.ShopId, context.Now, [SalesGstPolicy.Apply(mode, request)], NoDiscount), rules);
         if (priced.IsError)
             return priced.Errors;
 
@@ -178,7 +180,7 @@ public sealed class ShopSetupSampleBuilder(
             line.ServiceId, name, code, line.Quantity, line.CostPrice, line.SalesPrice, request.Mrp, line.TaxRatePercent,
             line.IsPriceIncludingTax, HasPriceMismatch: false, line.PreTaxAmountBeforeDiscount, line.ItemDiscountAmount,
             line.SaleDiscountAmount, line.TaxableAmount, line.TaxAmount, line.TotalAmount,
-            line.ConfiguredBatchRuleId, line.ConfiguredBatchRulePercentage, HsnCode: hsn);
+            line.ConfiguredBatchRuleId, line.ConfiguredBatchRulePercentage, HsnCode: mode == SalesGstMode.NoGst ? null : hsn);
 
         var configured = totals.ConfiguredSaleRule;
         var sale = Sale.Record(context.ShopId, context.Actor, "SAMPLE", "SAMPLE", "SAMPLE", [input],

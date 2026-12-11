@@ -63,7 +63,14 @@ internal static class OfflineSubmissionPayload
         {
             var sale = Deserialize(submission.PayloadJson);
             if (!HasValidHasherInputs(sale)) return null;
-            if (requireV1GoodsLines && !HasCompatibleV1GoodsLines(sale!)) return null;
+            if (sale!.FrozenReceipt is not null)
+            {
+                if (!sale.Items.All(HasValidSyncLineSemantics)) return null;
+            }
+            else if (requireV1GoodsLines && !HasCompatibleV1GoodsLines(sale))
+            {
+                return null;
+            }
             if (submittedCommand is not null && !MatchesUnhashedLineSemantics(sale!, submittedCommand)) return null;
             var recomputed = OfflineSaleSyncIdempotencyHasher.ComputeHash(shopId, submission.DeviceId, sale!);
             return string.Equals(recomputed, submission.PayloadHash, StringComparison.Ordinal) ? sale : null;

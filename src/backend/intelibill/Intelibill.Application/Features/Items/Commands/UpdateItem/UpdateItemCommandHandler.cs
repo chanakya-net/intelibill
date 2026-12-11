@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Sales.Services;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
 using ErrorOr;
@@ -15,6 +16,7 @@ namespace Intelibill.Application.Features.Items.Commands.UpdateItem;
 public sealed class UpdateItemCommandHandler(
     IUserRepository userRepository,
     IItemRepository itemRepository,
+    IShopRepository shopRepository,
     IUnitOfWork unitOfWork,
     IMessageBus messageBus,
     IShopLicenceFence licenceFence,
@@ -58,6 +60,12 @@ public sealed class UpdateItemCommandHandler(
         if (item.ShopId != command.ActiveShopId)
             return Errors.Item.ItemNotFound;
 
+        var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
+        if (shop is null)
+            return Errors.Shop.ShopNotFound;
+
+        var preserveGst = command.DefaultTaxRatePercent is null || SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
+
         var normalizedName = command.Name.Trim();
         var normalizedBarcode = command.Barcode.Trim();
         var normalizedUom = command.Uom.Trim();
@@ -89,10 +97,10 @@ public sealed class UpdateItemCommandHandler(
             normalizedBarcode,
             targetIsActive,
             command.ActorUserId,
-            command.HsnCode,
-            command.DefaultTaxRatePercent,
-            defaultTaxIncluded: false,
-            supplyClass: command.SupplyClass);
+            preserveGst ? item.HsnCode : command.HsnCode,
+            preserveGst ? item.DefaultTaxRatePercent : command.DefaultTaxRatePercent.GetValueOrDefault(),
+            defaultTaxIncluded: preserveGst && item.DefaultTaxIncluded,
+            supplyClass: preserveGst ? item.SupplyClass : command.SupplyClass);
 
         itemRepository.Update(item);
         await unitOfWork.SaveChangesAsync(cancellationToken);

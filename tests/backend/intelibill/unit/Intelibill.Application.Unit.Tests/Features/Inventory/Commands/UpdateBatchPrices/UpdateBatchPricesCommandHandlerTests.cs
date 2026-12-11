@@ -132,6 +132,7 @@ public sealed class UpdateBatchPricesCommandHandlerTests
         new(
             _userRepository,
             _batchRepository,
+            BusinessTestDoubles.AnyShop(),
             new BatchRetailTermsReviser(_batchRepository, _revisionRepository, ExpiryTestDoubles.Dates()),
             _unitOfWork,
             _messageBus, ExpiryTestDoubles.Fence(), LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());

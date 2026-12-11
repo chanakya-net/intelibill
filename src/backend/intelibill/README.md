@@ -246,3 +246,31 @@ PostgreSQL primitives. Existing read-only views are keyless EF mappings, not new
 
 GSTR-2B reconciliation case locks apply their caller-supplied cap after deterministic ID ordering and before
 `FOR UPDATE`; rows outside that page remain available to other transactions.
+
+## GST Returns registration capability
+
+Shop details and successful tax-profile updates expose `canUseGstReturns`, derived from the saved Regular regime
+and a normalized, checksum-valid GSTIN. The GST Returns overview uses the same rule. This flag does not grant
+access: membership, role and licence checks remain authoritative. Deploy the API field before the web gate.
+
+### Online receipts for unregistered sellers
+
+A shop with a saved **Unregistered** seller profile uses its final selling price for online sales.
+Checkout ignores legacy GST defaults on sale lines and issues a numbered receipt with the
+unregistered declaration. The setup sample uses the same pricing and does not allocate a number.
+
+### Offline receipts for unregistered sellers
+
+Deploy the online and offline final-price changes together. Deploy the merchant API before serving the new web
+bundle so it can read frozen receipt particulars during sync and support recovery. A new unregistered offline
+receipt uses the seller on the signed permit's lease and retains its issue date, amount and number when posted.
+Sync accepts frozen receipt particulars only under a lease issued to an unregistered seller.
+
+### Catalogue and receiving for unregistered shops
+
+The API uses the saved shop's `salesGstMode` on catalogue writes and stock intake. New products, services
+and lots use zero sales GST in `NoGst` mode. A service's price or a lot's sales price is the final
+selling price. Product, service and lot edits preserve saved sales GST and HSN/SAC metadata in NoGst mode.
+Item and service PATCH requests can omit the sales GST fields together to preserve them under any registration.
+Single intake, bulk intake and purchase-order receiving keep the entered purchase cost, supplier
+and `purchaseTaxIncluded`. Supplier bills still record printed GST amounts and ITC evidence independently.

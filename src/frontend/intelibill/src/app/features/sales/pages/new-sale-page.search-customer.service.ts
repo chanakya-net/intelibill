@@ -305,11 +305,10 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
     void this.onBarcodeSearch();
   }
 
-  override onDestroy(): void {
+  onDestroy(): void {
     this.onlineCustomerSearch.destroy();
     this.routeCustomerSubscription?.unsubscribe();
     this.searchSuggestionsSubscription?.unsubscribe();
     this.searchSuggestionsSubscription = null;
-    super.onDestroy();
   }
 }
