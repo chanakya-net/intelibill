@@ -171,9 +171,10 @@
           {{ 'billing.checkout.payment.reviewPayment' | transloco }}
         </p>
       }
+      @let reviewAvailable = status.fulfilment === 'NeedsReview' &&
+        !pending();
       @if (
-        status.fulfilment === 'NeedsReview' &&
-        !pending() &&
+        reviewAvailable &&
         (!status.restorationHeld || !status.attemptId || status.payment !== 'Verified')
       ) {
         <div class="billing-actions">

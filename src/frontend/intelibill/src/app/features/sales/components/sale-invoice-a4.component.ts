@@ -6,15 +6,15 @@ import { SaleCancellationRecordComponent } from './sale-cancellation-record.comp
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { SALE_RETURN_CONDITIONS } from '../services/sale.models';
-import type {
-  InvoiceDeclaration,
-  InvoiceDocument,
-  InvoiceDocumentLine,
-  SaleDto,
-  SaleItemDto,
+import {
+  SALE_RETURN_CONDITIONS,
+  type InvoiceDeclaration,
+  type InvoiceDocument,
+  type InvoiceDocumentLine,
+  type SaleDto,
+  type SaleItemDto,
 } from '../services/sale.models';
-import { ShopDetails } from '../../shops/services/shop.service';
+import type { ShopDetails } from '../../shops/services/shop.service';
 import {
   declarationKey,
   isUnregisteredReceipt,

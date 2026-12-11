@@ -1,6 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
 import { SUPPORTED_LANGUAGES } from '../../../src/app/core/i18n/language.constants';
-import type { ShopUser } from '../../../src/app/features/users/services/user-account.service';
 import {
   createShellScenario,
   filterDeclaredShellFailures,
@@ -9,6 +8,7 @@ import {
   type ShellApiState,
   type ShellRole,
   type ShellScenario,
+  type ShellDirectoryUser,
 } from '../fixtures/shell.fixture';
 import {
   assertNoUnexpectedBrowserFailures,
@@ -19,7 +19,7 @@ import { chooseStatusFilter } from './filter.helpers';
 const API_BASE = 'http://localhost:5277/api';
 interface UsersScenarioOptions {
   readonly role?: ShellRole;
-  readonly users?: readonly ShopUser[];
+  readonly users?: readonly ShellDirectoryUser[];
   readonly locale?: (typeof SUPPORTED_LANGUAGES)[number];
   readonly longLabels?: boolean;
   readonly apiStates?: Readonly<Partial<Record<'users', ShellApiState>>>;
@@ -29,6 +29,7 @@ type MutationOptions = Readonly<
   Partial<Record<'addFailures' | 'editFailures' | 'defaultFailures', number>>
 >;
 type MutationCounts = Record<'add' | 'edit' | 'setDefault' | 'directoryLoads', number>;
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('users', () => {
   test('renders the owner directory with summary counts and user rows', async ({ page }, testInfo) => {
     const scenario = usersScenario();
@@ -227,7 +228,7 @@ function usersScenario(options: UsersScenarioOptions = {}): ShellScenario {
   });
   return { ...base, users: options.users ?? directoryUsers(base) };
 }
-function directoryUsers(scenario: ShellScenario): readonly ShopUser[] {
+function directoryUsers(scenario: ShellScenario): readonly ShellDirectoryUser[] {
   return [
     {
       userId: scenario.session.user.id,
@@ -376,7 +377,7 @@ async function fillUserForm(
   await dialog.locator('input[formcontrolname="password"]').fill(passwords.password);
   await dialog.locator('input[formcontrolname="confirmPassword"]').fill(passwords.confirm);
 }
-function denseUsers(scenario: ShellScenario): readonly ShopUser[] {
+function denseUsers(scenario: ShellScenario): readonly ShellDirectoryUser[] {
   return [
     ...directoryUsers(scenario),
     ...Array.from({ length: 36 }, (_, index) => ({

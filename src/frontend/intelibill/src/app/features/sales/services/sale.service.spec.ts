@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -23,6 +24,7 @@ import type {
   SalePreviewDto,
 } from './sale.models';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SaleService', () => {
   function setup(): { service: SaleService; http: HttpTestingController } {
     TestBed.configureTestingModule({
@@ -72,7 +74,46 @@ describe('SaleService', () => {
       page: 2,
       pageSize: 25,
     };
-    const sales: SaleListItemDto[] = [
+    const sales: SaleListItemDto[] = saleHistoryRows();
+    const summary: SalesHistorySummaryDto = {
+      periodSales: 995,
+      invoiceCount: 2,
+      refundAmount: 25,
+    };
+    const result: SalesHistoryResultDto = {
+      items: sales,
+      totalCount: 2,
+      pageNumber: 2,
+      pageSize: 25,
+      summary,
+    };
+
+    service.getSales(queryParams).subscribe((response) => {
+      expect(response.items).toHaveLength(2);
+      expect(response.items[0].totalBeforeDiscount).toBe(500);
+      expect(response.items[0].totalDiscountAmount).toBe(0);
+      expect(response.items[1].totalBeforeDiscount).toBe(550);
+      expect(response.items[1].totalDiscountAmount).toBe(55);
+      expect(response.totalCount).toBe(2);
+      expect(response.pageNumber).toBe(2);
+      expect(response.pageSize).toBe(25);
+      expect(response.summary).toEqual(summary);
+    });
+
+    const req = http.expectOne((request) => request.url === SALE_ENDPOINTS.list);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('from')).toBe('2026-05-01');
+    expect(req.request.params.get('to')).toBe('2026-05-12');
+    expect(req.request.params.get('search')).toBe('john');
+    expect(req.request.params.get('status')).toBe('refunded');
+    expect(req.request.params.get('page')).toBe('2');
+    expect(req.request.params.get('pageSize')).toBe('25');
+    req.flush(result);
+    http.verify();
+  });
+
+  function saleHistoryRows(): SaleListItemDto[] {
+    return [
       {
         saleId: 'sale-1',
         invoiceNumber: 'INV-001',
@@ -116,42 +157,7 @@ describe('SaleService', () => {
         creditNoteAppliedAmount: 0,
       },
     ];
-    const summary: SalesHistorySummaryDto = {
-      periodSales: 995,
-      invoiceCount: 2,
-      refundAmount: 25,
-    };
-    const result: SalesHistoryResultDto = {
-      items: sales,
-      totalCount: 2,
-      pageNumber: 2,
-      pageSize: 25,
-      summary,
-    };
-
-    service.getSales(queryParams).subscribe((response) => {
-      expect(response.items).toHaveLength(2);
-      expect(response.items[0].totalBeforeDiscount).toBe(500);
-      expect(response.items[0].totalDiscountAmount).toBe(0);
-      expect(response.items[1].totalBeforeDiscount).toBe(550);
-      expect(response.items[1].totalDiscountAmount).toBe(55);
-      expect(response.totalCount).toBe(2);
-      expect(response.pageNumber).toBe(2);
-      expect(response.pageSize).toBe(25);
-      expect(response.summary).toEqual(summary);
-    });
-
-    const req = http.expectOne((request) => request.url === SALE_ENDPOINTS.list);
-    expect(req.request.method).toBe('GET');
-    expect(req.request.params.get('from')).toBe('2026-05-01');
-    expect(req.request.params.get('to')).toBe('2026-05-12');
-    expect(req.request.params.get('search')).toBe('john');
-    expect(req.request.params.get('status')).toBe('refunded');
-    expect(req.request.params.get('page')).toBe('2');
-    expect(req.request.params.get('pageSize')).toBe('25');
-    req.flush(result);
-    http.verify();
-  });
+  }
 
   it('sends GET request to detail endpoint', () => {
     const { service, http } = setup();
@@ -367,38 +373,7 @@ describe('SaleService', () => {
       page: 3,
       pageSize: 15,
     };
-    const report: ProfitLossReportItemDto[] = [
-      {
-        saleId: 'sale-1',
-        referenceNumber: 'INV-001',
-        occurredAt: new Date().toISOString(),
-        partyName: 'John',
-        totalCost: 80,
-        wastageCost: 0,
-        revenueBeforeTax: 100,
-        revenueAfterTax: 118,
-        profitBeforeTax: 38,
-        profitAfterTax: 20,
-        marginPercent: 25,
-        rowType: 'Sale',
-        inventoryAdjustmentId: null,
-      },
-      {
-        saleId: null,
-        referenceNumber: 'ADJ-001',
-        occurredAt: new Date().toISOString(),
-        partyName: null,
-        totalCost: 0,
-        wastageCost: 80,
-        revenueBeforeTax: 0,
-        revenueAfterTax: 0,
-        profitBeforeTax: -80,
-        profitAfterTax: -80,
-        marginPercent: null,
-        rowType: 'InventoryAdjustment',
-        inventoryAdjustmentId: 'adjustment-1',
-      },
-    ];
+    const report: ProfitLossReportItemDto[] = profitLossRows();
     const summary: ProfitLossSummaryDto = {
       netProfitAfterTax: -60,
       revenueIncludingTax: 118,
@@ -451,6 +426,41 @@ describe('SaleService', () => {
     req.flush(result);
     http.verify();
   });
+
+  function profitLossRows(): ProfitLossReportItemDto[] {
+    return [
+      {
+        saleId: 'sale-1',
+        referenceNumber: 'INV-001',
+        occurredAt: new Date().toISOString(),
+        partyName: 'John',
+        totalCost: 80,
+        wastageCost: 0,
+        revenueBeforeTax: 100,
+        revenueAfterTax: 118,
+        profitBeforeTax: 38,
+        profitAfterTax: 20,
+        marginPercent: 25,
+        rowType: 'Sale',
+        inventoryAdjustmentId: null,
+      },
+      {
+        saleId: null,
+        referenceNumber: 'ADJ-001',
+        occurredAt: new Date().toISOString(),
+        partyName: null,
+        totalCost: 0,
+        wastageCost: 80,
+        revenueBeforeTax: 0,
+        revenueAfterTax: 0,
+        profitBeforeTax: -80,
+        profitAfterTax: -80,
+        marginPercent: null,
+        rowType: 'InventoryAdjustment',
+        inventoryAdjustmentId: 'adjustment-1',
+      },
+    ];
+  }
 
   it('sends POST request to preview endpoint', () => {
     const { service, http } = setup();

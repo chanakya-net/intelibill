@@ -1,20 +1,21 @@
+import { requiredValue } from './required-value';
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { adminPost, createOwner, origin as admin, otp, signIn, type Enrolled } from './admin-recovery-fixture';
 
-export const merchant = process.env['ENTITLEMENT_DELIVERY_MERCHANT_WEB']!;
-export const evidence = process.env['ENTITLEMENT_DELIVERY_EVIDENCE']!;
-export const account = process.env['ENTITLEMENT_DELIVERY_ACCOUNT']!;
+export const merchant = requiredValue(process.env['ENTITLEMENT_DELIVERY_MERCHANT_WEB']);
+export const evidence = requiredValue(process.env['ENTITLEMENT_DELIVERY_EVIDENCE']);
+export const account = requiredValue(process.env['ENTITLEMENT_DELIVERY_ACCOUNT']);
 
 export async function merchantSession(page: Page, role: 'owner' | 'staff'): Promise<string> {
   await page.goto(merchant + '/login');
-  await page.locator('#identifier').fill(process.env[`ENTITLEMENT_DELIVERY_${role.toUpperCase()}_EMAIL`]!);
+  await page.locator('#identifier').fill(requiredValue(process.env[`ENTITLEMENT_DELIVERY_${role.toUpperCase()}_EMAIL`]));
   await page.locator('#password').evaluate((input: HTMLInputElement, secret) => {
     input.value = secret;
     input.dispatchEvent(new Event('input', { bubbles: true }));
-  }, process.env['ENTITLEMENT_DELIVERY_MERCHANT_PASSWORD']!);
+  }, requiredValue(process.env['ENTITLEMENT_DELIVERY_MERCHANT_PASSWORD']));
   const signedIn = page.waitForResponse(response => new URL(response.url()).pathname === '/api/auth/login'
     && response.request().method() === 'POST');
   await page.locator('button[type=submit]').click();
@@ -68,7 +69,7 @@ export async function prepareProvider(page: Page) {
   await page.getByRole('button', { name: 'Save administrator access' }).click();
   await expect.poll(async () => (await page.request.get(admin + '/api/admin/auth/session')).status()).toBe(401);
   const active = await publishTrialPolicy(page, await signIn(page, owner));
-  await page.context().storageState({ path: process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']! });
+  await page.context().storageState({ path: requiredValue(process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']) });
   writeFileSync(join(evidence, 'observations-prepare.json'), JSON.stringify({ signedInWithMfa: true, publishedLocalTrialPolicy: true }));
   return active;
 }

@@ -1,10 +1,12 @@
+import { writeEvidence } from './evidence';
+import { requiredValue } from './required-value';
 import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-const origin = process.env['ADMIN_SIGN_IN_ADMIN_WEB']!;
-const mailpit = process.env['ADMIN_SIGN_IN_MAILPIT']!;
-const proofFile = process.env['ADMIN_SIGN_IN_PROOF_FILE']!;
+const origin = (process.env['ADMIN_SIGN_IN_ADMIN_WEB'] ?? '');
+const mailpit = (process.env['ADMIN_SIGN_IN_MAILPIT'] ?? '');
+const proofFile = (process.env['ADMIN_SIGN_IN_PROOF_FILE'] ?? '');
 const ownerEmail = 'admin-sign-in-owner@example.test';
 const inviteeEmail = 'admin-sign-in-invitee@example.test';
 const signIn = '/api/admin/auth/sign-in';
@@ -44,7 +46,10 @@ test('real sign-in, reload, invitation scope and request boundaries', async ({ b
     await expect(inviteePage.getByText('No provider capabilities are assigned to this account.')).toBeVisible();
     await expect(inviteePage.getByRole('link', { name: 'Manage administrator invitations' })).toHaveCount(0);
     await assertInvitationDenied(inviteePage);
-    console.log('Anonymous dashboard redirect, owner sign-in and reload, invitee direct-route 403, private cookies, no browser storage, missing CSRF 403 and cross-origin 403 verified.');
+    writeEvidence(
+      'Anonymous dashboard redirect, owner sign-in and reload, invitee direct-route 403, private cookies, ' +
+        'no browser storage, missing CSRF 403 and cross-origin 403 verified.'
+    );
   } finally {
     await invitee.close();
     await owner.close();
@@ -64,7 +69,7 @@ async function enroll(page: Page) {
   await page.getByRole('link', { name: 'Set up authenticator' }).click();
   const key = page.getByTestId('setup-key');
   await expect(key).toBeVisible();
-  const seed = (await key.textContent())!;
+  const seed = requiredValue((await key.textContent()));
   const time = Date.now();
   await fillSecret(page, 'Authenticator code', otp(seed, time));
   await page.getByRole('button', { name: 'Verify authenticator' }).click();
@@ -121,7 +126,7 @@ async function invite(page: Page) {
   const message = await (await fetch(mailpit + '/api/v1/message/' + messages.messages[0].ID)).json() as { Text: string };
   const token = /#token=(i1_[A-Za-z0-9_-]{86})/.exec(message.Text)?.[1];
   expect(Boolean(token), 'Mailpit received the fixture invitation').toBe(true);
-  return token!;
+  return requiredValue(token);
 }
 
 async function acceptInvite(page: Page, invitation: string, password: string) {
@@ -150,14 +155,16 @@ async function fillSecret(page: Page, label: string, value: string) {
   }, value);
 }
 
-function randomPassword() { return 'Fixture-' + randomBytes(20).toString('hex'); }
+function randomPassword() {
+  return 'Fixture-' + randomBytes(20).toString('hex');
+}
 
 function otp(seed: string, timestamp: number) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   const bits = [...seed].map(character => alphabet.indexOf(character).toString(2).padStart(5, '0')).join('');
-  const bytes = Buffer.from(bits.match(/.{8}/g)!.map(byte => parseInt(byte, 2)));
+  const bytes = Buffer.from(requiredValue(bits.match(/.{8}/g)).map(byte => parseInt(byte, 2)));
   const step = Buffer.alloc(8);
   step.writeBigUInt64BE(BigInt(Math.floor(timestamp / 30_000)));
   const mac = createHmac('sha1', bytes).update(step).digest();
-  return String((mac.readUInt32BE(mac.at(-1)! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+  return String((mac.readUInt32BE(requiredValue(mac.at(-1)) & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }

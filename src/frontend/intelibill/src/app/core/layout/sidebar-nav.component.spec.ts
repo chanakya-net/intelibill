@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ShellNavGroup } from './shell-menu.service';
 import { SidebarNavComponent } from './sidebar-nav.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SidebarNavComponent', () => {
   const navGroups: ShellNavGroup[] = [
     {

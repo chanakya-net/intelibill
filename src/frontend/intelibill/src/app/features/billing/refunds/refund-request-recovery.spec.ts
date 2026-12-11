@@ -17,6 +17,7 @@ import type { CreateRefundRequest, RefundRequestItem, RefundRequestPage } from '
 import { installRefundSpecGlobals, restoreRefundSpecGlobals } from './refund-request.test-utils';
 import { RefundRequestService } from './refund-request.service';
 import { RefundRequestsPageComponent } from './refund-requests-page.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const account = '11111111-1111-4111-8111-111111111111';
 const order = '33333333-3333-4333-8333-333333333333';
@@ -99,6 +100,7 @@ afterEach(() => {
   TestBed.resetTestingModule();
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('merchant refund request draft recovery', () => {
   it.each([
     { label: 'route-level 404', retryError: new HttpErrorResponse({ status: 404 }) },
@@ -114,7 +116,8 @@ describe('merchant refund request draft recovery', () => {
         savedAtTransportEntry = localStorage.getItem(storageKey);
         throw new HttpErrorResponse({ status: 0 });
       }
-      if (attempt === 2) throw retryError;
+      if (attempt === 2)
+        throw retryError;
       return makeCreated(command);
     });
 
@@ -128,7 +131,7 @@ describe('merchant refund request draft recovery', () => {
     await first.settle();
 
     expect(savedAtTransportEntry).not.toBeNull();
-    const originalKey = JSON.parse(savedAtTransportEntry!).command.operationKey as string;
+    const originalKey = JSON.parse(requiredValue(savedAtTransportEntry)).command.operationKey as string;
     expect(localStorage.getItem(storageKey)).toContain(originalKey);
     first.fixture.destroy();
 
@@ -169,7 +172,8 @@ describe('merchant refund request draft recovery', () => {
 
   it('surfaces an existing pending intent accurately when a second tab submits different values', async () => {
     const create = vi.fn(async (_scope: CheckoutScope, command: CreateRefundRequest) => {
-      if (create.mock.calls.length === 1) throw new HttpErrorResponse({ status: 503 });
+      if (create.mock.calls.length === 1)
+        throw new HttpErrorResponse({ status: 503 });
       return makeCreated(command);
     });
     configure(create);
@@ -197,7 +201,9 @@ describe('merchant refund request draft recovery', () => {
     expect(tab2.page.querySelector('[data-testid="refund-pending-amount"]')?.textContent).toContain('45.00');
     expect(tab2.page.querySelector('[data-testid="refund-pending-reason"]')?.textContent).toBe('First tab partial refund');
     expect((tab2.page.querySelector('[data-testid="refund-request-amount"]') as HTMLInputElement).value).toBe('45.00');
-    expect((tab2.page.querySelector('[data-testid="refund-request-reason"]') as HTMLTextAreaElement).value).toBe('First tab partial refund');
+    expect((tab2.page.querySelector('[data-testid="refund-request-reason"]') as HTMLTextAreaElement).value).toBe(
+      'First tab partial refund'
+    );
 
     (tab2.page.querySelector('[data-testid="refund-request-retry"]') as HTMLButtonElement).click();
     await tab2.settle();

@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 
 import { SUPPORTED_LANGUAGES } from '../../../src/app/core/i18n/language.constants';
@@ -24,6 +25,7 @@ interface Scenario {
 
 const scenario = (): Scenario => ({ detailMode: 'ready', previewMode: 'ready' });
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('sale-detail', () => {
   test('scrolls invoice line items independently of dialog controls', async ({ page }) => {
     await installScenario(page, scenario());
@@ -272,7 +274,13 @@ function listItem(): SaleListItemDto {
   };
 }
 
-function detailSale(): SaleDto {
+type DetailLine = Omit<SaleItemDto, 'quantityScale' | 'uom'>;
+type DetailResponse = SaleListItemDto & Pick<SaleDto, 'returns' | 'warnings'> & {
+  creditNoteRedemptionSummaries: readonly { creditNoteId: string; code: string; amount: number }[];
+  items: readonly DetailLine[];
+};
+
+function detailSale(): DetailResponse {
   const items = Array.from({ length: 10 }, (_, index) =>
     saleLine(index, index < 7 ? 'Goods' : 'Service'),
   );
@@ -304,7 +312,7 @@ function detailSale(): SaleDto {
   };
 }
 
-function saleLine(index: number, lineType: 'Goods' | 'Service'): SaleItemDto {
+function saleLine(index: number, lineType: 'Goods' | 'Service'): DetailLine {
   const authoritativeTotals = [205, 95, 330, 440, 550, 660, 770, 880, 990, 1100];
   return {
     saleItemId: `line-${index}`,
@@ -387,10 +395,10 @@ async function assertOverlayFits(
   await expect(overlay).toBeVisible();
   const bounds = await overlay.boundingBox();
   expect(bounds).not.toBeNull();
-  expect(bounds!.x).toBeGreaterThanOrEqual(-1);
-  expect(bounds!.y).toBeGreaterThanOrEqual(-1);
-  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width + 1);
-  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport.height + 1);
+  expect(requiredValue(bounds).x).toBeGreaterThanOrEqual(-1);
+  expect(requiredValue(bounds).y).toBeGreaterThanOrEqual(-1);
+  expect(requiredValue(bounds).x + requiredValue(bounds).width).toBeLessThanOrEqual(viewport.width + 1);
+  expect(requiredValue(bounds).y + requiredValue(bounds).height).toBeLessThanOrEqual(viewport.height + 1);
 }
 
 async function assertNoDocumentOverflow(page: Page, viewportWidth: number): Promise<void> {

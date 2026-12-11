@@ -1,12 +1,13 @@
+import type { TillSettlementEvidence } from '../../tills/services/till.models';
 import {
-  PartyDirectoryQuery,
-  CustomerDirectoryPage,
+  type PartyDirectoryQuery,
+  type CustomerDirectoryPage,
   directoryParams,
 } from '../../../shared/models/party-directory.models';
-import { TillSourceService, TillSourceFields } from '../../tills/services/till-source.service';
+import { type TillSourceFields, TillSourceService } from '../../tills/services/till-source.service';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import type { Observable } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 
@@ -250,7 +251,7 @@ export interface PaymentReceiptDetail {
     amount: number;
   }[];
   reversal: {
-    settlementEvidence?: import('../../tills/services/till.models').TillSettlementEvidence | null;
+    settlementEvidence?: TillSettlementEvidence | null;
     reversalId: string;
     amount: number;
     reason: string;

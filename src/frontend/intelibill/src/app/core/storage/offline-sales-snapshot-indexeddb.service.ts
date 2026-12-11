@@ -14,7 +14,6 @@ import {
   type OfflineCustomerLiteSnapshot,
   type OfflineDiscountRuleSnapshot,
   type OfflineSalesSnapshotAttemptRecord,
-  type OfflineSalesSnapshotAttemptStatus,
   type OfflineSalesSnapshotMetadata,
   type OfflineSalesSnapshotScopedRecord,
   type OfflineSalesSnapshotShopPointerRecord,
@@ -59,7 +58,10 @@ export class OfflineSalesSnapshotIndexedDbService {
     };
 
     await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction([OFFLINE_SALES_SNAPSHOT_ATTEMPTS_STORE, OFFLINE_SALES_SNAPSHOT_SHOP_POINTERS_STORE], 'readwrite');
+      const transaction = database.transaction(
+        [OFFLINE_SALES_SNAPSHOT_ATTEMPTS_STORE, OFFLINE_SALES_SNAPSHOT_SHOP_POINTERS_STORE],
+        'readwrite',
+      );
 
       const attempts = transaction.objectStore(OFFLINE_SALES_SNAPSHOT_ATTEMPTS_STORE);
       const pointers = transaction.objectStore(OFFLINE_SALES_SNAPSHOT_SHOP_POINTERS_STORE);
@@ -77,7 +79,7 @@ export class OfflineSalesSnapshotIndexedDbService {
           lastAttemptSnapshotId: metadata.snapshotId,
           lastAttemptStartedAt: metadata.startedAt,
           lastAttemptStatus: 'incomplete',
-        } as OfflineSalesSnapshotShopPointerRecord);
+        });
         updatePointer.onerror = () => reject(updatePointer.error);
       };
 
@@ -115,22 +117,49 @@ export class OfflineSalesSnapshotIndexedDbService {
     const attempt = await new Promise<OfflineSalesSnapshotAttemptRecord | undefined>((resolve, reject) => {
       const tx = database.transaction(OFFLINE_SALES_SNAPSHOT_ATTEMPTS_STORE, 'readonly');
       const r = tx.objectStore(OFFLINE_SALES_SNAPSHOT_ATTEMPTS_STORE).get(snapshotId);
-      r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
     });
-    if (!attempt || attempt.shopId !== shopId || attempt.status !== 'incomplete' || attempt.schemaVersion !== 4 || !isOfflineSalesSnapshotMetadata(attempt))
+    if (
+      !attempt ||
+      attempt.shopId !== shopId ||
+      attempt.status !== 'incomplete' ||
+      attempt.schemaVersion !== 4 ||
+      !isOfflineSalesSnapshotMetadata(attempt)
+    )
       throw new Error('Incomplete snapshot authority.');
     if (attempt.schemaVersion === 4) {
       const rows = await new Promise<OfflineSalesSnapshotScopedRecord<OfflineSellableBatchSnapshot>[]>((resolve, reject) => {
         const tx = database.transaction(OFFLINE_SALES_SNAPSHOT_BATCHES_STORE, 'readonly');
         const r = tx.objectStore(OFFLINE_SALES_SNAPSHOT_BATCHES_STORE).getAll();
-        r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
       });
-      if (rows.filter(r => r.snapshotId === snapshotId && r.shopId === shopId).some(r => !hasOfflineExpiryAuthority(r.entity, attempt.catalogVersion!)))
+      if (
+        rows
+          .filter((r) => r.snapshotId === snapshotId && r.shopId === shopId)
+          // Schema 4 metadata validation above requires a catalog version.
+          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+          .some((r) => !hasOfflineExpiryAuthority(r.entity, attempt.catalogVersion!))
+      )
         throw new Error('Incomplete snapshot lot authority.');
     }
     signal?.throwIfAborted();
-    await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction([OFFLINE_SALES_SNAPSHOT_ATTEMPTS_STORE, OFFLINE_SALES_SNAPSHOT_SHOP_POINTERS_STORE], 'readwrite');
+    await this.promoteSnapshot(database, snapshotId, shopId, completedAt, signal);
+  }
+
+  private promoteSnapshot(
+    database: IDBDatabase,
+    snapshotId: string,
+    shopId: string,
+    completedAt: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction(
+        [OFFLINE_SALES_SNAPSHOT_ATTEMPTS_STORE, OFFLINE_SALES_SNAPSHOT_SHOP_POINTERS_STORE],
+        'readwrite',
+      );
       const abort = () => transaction.abort();
       signal?.addEventListener('abort', abort, { once: true });
       const attempts = transaction.objectStore(OFFLINE_SALES_SNAPSHOT_ATTEMPTS_STORE);
@@ -161,7 +190,7 @@ export class OfflineSalesSnapshotIndexedDbService {
           lastAttemptSnapshotId: snapshotId,
           lastAttemptStartedAt: attempt.startedAt,
           lastAttemptStatus: 'complete',
-        } as OfflineSalesSnapshotShopPointerRecord);
+        });
         putPointer.onerror = () => reject(putPointer.error);
       };
 
@@ -189,7 +218,10 @@ export class OfflineSalesSnapshotIndexedDbService {
 
     const database = await this.openDatabase();
     await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction([OFFLINE_SALES_SNAPSHOT_ATTEMPTS_STORE, OFFLINE_SALES_SNAPSHOT_SHOP_POINTERS_STORE], 'readwrite');
+      const transaction = database.transaction(
+        [OFFLINE_SALES_SNAPSHOT_ATTEMPTS_STORE, OFFLINE_SALES_SNAPSHOT_SHOP_POINTERS_STORE],
+        'readwrite',
+      );
       const attempts = transaction.objectStore(OFFLINE_SALES_SNAPSHOT_ATTEMPTS_STORE);
       const pointers = transaction.objectStore(OFFLINE_SALES_SNAPSHOT_SHOP_POINTERS_STORE);
 
@@ -215,7 +247,7 @@ export class OfflineSalesSnapshotIndexedDbService {
         const getPointer = pointers.get(shopId);
         getPointer.onerror = () => reject(getPointer.error);
         getPointer.onsuccess = () => {
-          const pointer = (getPointer.result as OfflineSalesSnapshotShopPointerRecord | undefined) ?? ({ shopId } as OfflineSalesSnapshotShopPointerRecord);
+          const pointer = (getPointer.result as OfflineSalesSnapshotShopPointerRecord | undefined) ?? ({ shopId });
           const updatedPointer: OfflineSalesSnapshotShopPointerRecord = {
             ...pointer,
             shopId,
@@ -266,10 +298,12 @@ export class OfflineSalesSnapshotIndexedDbService {
       return null;
     }
 
+    const { usableSnapshotId } = pointer;
     const attempt = await new Promise<OfflineSalesSnapshotAttemptRecord | undefined>((resolve, reject) => {
       const tx = database.transaction(OFFLINE_SALES_SNAPSHOT_ATTEMPTS_STORE, 'readonly');
-      const r = tx.objectStore(OFFLINE_SALES_SNAPSHOT_ATTEMPTS_STORE).get(pointer.usableSnapshotId!);
-      r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
+      const r = tx.objectStore(OFFLINE_SALES_SNAPSHOT_ATTEMPTS_STORE).get(usableSnapshotId);
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
     });
     return { snapshotId: pointer.usableSnapshotId, completedAt: pointer.usableCompletedAt,
       schemaVersion: attempt?.schemaVersion, businessTimeZoneId: attempt?.businessTimeZoneId, catalogVersion: attempt?.catalogVersion,
@@ -284,8 +318,11 @@ export class OfflineSalesSnapshotIndexedDbService {
       const tx = db.transaction(OFFLINE_SALES_SNAPSHOT_SHOP_POINTERS_STORE, 'readwrite');
       const store = tx.objectStore(OFFLINE_SALES_SNAPSHOT_SHOP_POINTERS_STORE);
       const r = store.get(shopId);
-      r.onsuccess = () => { if (r.result) store.put({ ...r.result, stale: true }); };
-      tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
+      r.onsuccess = () => {
+        if (r.result) store.put({ ...r.result, stale: true });
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
     });
   }
 

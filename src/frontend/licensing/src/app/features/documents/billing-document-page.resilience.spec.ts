@@ -38,6 +38,7 @@ function assertNoProtectedFinanceContent(h: Harness, tokens: readonly string[]) 
   expect(h.page().querySelectorAll('button')).toHaveLength(0);
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('accounting invoice local draft cleanup failures (R002)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -45,7 +46,14 @@ describe('accounting invoice local draft cleanup failures (R002)', () => {
     const v1 = v1Doc(), v2 = v2Doc();
     const h = await open(['billing'], [v1], [op2]);
 
-    await openCorrectionPreview(h, other, 1, [v1], v2Metadata, v2Bytes, 'Fix GSTIN', 'c'.repeat(64));
+    await openCorrectionPreview(
+      h,
+      { predecessorId: other, predecessorVersion: 1, docs: [v1] },
+      v2Metadata,
+      v2Bytes,
+      'Fix GSTIN',
+      'c'.repeat(64),
+    );
     const upload = await confirmCorrectionUpload(h, other);
     h.failNext('readwrite');
     upload.flush(v2);
@@ -62,7 +70,10 @@ describe('accounting invoice local draft cleanup failures (R002)', () => {
 
     click(h, 'Refresh invoice history');
     (await h.take('GET', path)).flush(view([v2, v1]));
-    await vi.waitFor(() => { h.sync(); expect(badges(h)).toEqual(['Current', 'Historical']); });
+    await vi.waitFor(() => {
+      h.sync();
+      expect(badges(h)).toEqual(['Current', 'Historical']);
+    });
     expect(h.page().textContent).toContain('Corrective invoice version attached.');
     expect(h.records.get(draftKey)).toEqual({ revision: 1 });
     h.http.verify();
@@ -72,7 +83,14 @@ describe('accounting invoice local draft cleanup failures (R002)', () => {
     const v1 = v1Doc(), v2 = v2Doc();
     const h = await open(['billing'], [v1], [op2]);
 
-    await openCorrectionPreview(h, other, 1, [v1], v2Metadata, v2Bytes, 'Fix GSTIN', 'c'.repeat(64));
+    await openCorrectionPreview(
+      h,
+      { predecessorId: other, predecessorVersion: 1, docs: [v1] },
+      v2Metadata,
+      v2Bytes,
+      'Fix GSTIN',
+      'c'.repeat(64),
+    );
     const upload = await confirmCorrectionUpload(h, other);
     h.failNext('readonly');
     upload.flush(v2);
@@ -87,7 +105,10 @@ describe('accounting invoice local draft cleanup failures (R002)', () => {
 
     click(h, 'Refresh invoice history');
     (await h.take('GET', path)).flush(view([v2, v1]));
-    await vi.waitFor(() => { h.sync(); expect(badges(h)).toEqual(['Current', 'Historical']); });
+    await vi.waitFor(() => {
+      h.sync();
+      expect(badges(h)).toEqual(['Current', 'Historical']);
+    });
     expect(h.records.get(draftKey)).toEqual({ revision: 1 });
     h.http.verify();
   });
@@ -115,7 +136,10 @@ describe('accounting invoice local draft cleanup failures (R002)', () => {
 
     click(h, 'Refresh invoice history');
     (await h.take('GET', path)).flush(view([v1]));
-    await vi.waitFor(() => { h.sync(); expect(badges(h)).toEqual(['Current']); });
+    await vi.waitFor(() => {
+      h.sync();
+      expect(badges(h)).toEqual(['Current']);
+    });
     expect(h.records.get(draftKey)).toEqual({ revision: 1 });
     h.http.verify();
   });
@@ -136,15 +160,26 @@ describe('accounting invoice local draft cleanup failures (R002)', () => {
 
     click(h, 'Refresh invoice history');
     (await h.take('GET', path)).flush(view([v1]));
-    await vi.waitFor(() => { h.sync(); expect(badges(h)).toEqual(['Current']); });
+    await vi.waitFor(() => {
+      h.sync();
+      expect(badges(h)).toEqual(['Current']);
+    });
     h.http.verify();
   });
 
-  it('invalidates stale Current immediately on 409 PredecessorStale when settle rejects, then retries cleanup without a mutation', async () => {
+  it('invalidates stale Current immediately on 409 PredecessorStale when settle rejects, then retries cleanup without a mutation',
+    async () => {
     const v1 = v1Doc(), v2 = v2Doc('Concurrent fix');
     const h = await open(['billing'], [v1], [op2]);
 
-    await openCorrectionPreview(h, other, 1, [v1], v2Metadata, v2Bytes, 'My fix', 'c'.repeat(64));
+    await openCorrectionPreview(
+      h,
+      { predecessorId: other, predecessorVersion: 1, docs: [v1] },
+      v2Metadata,
+      v2Bytes,
+      'My fix',
+      'c'.repeat(64),
+    );
     const upload = await confirmCorrectionUpload(h, other);
     h.failNext('readwrite');
     upload.flush({ code: 'BillingDocument.PredecessorStale' }, { status: 409, statusText: 'Conflict' });
@@ -159,7 +194,10 @@ describe('accounting invoice local draft cleanup failures (R002)', () => {
 
     click(h, 'Refresh invoice history');
     (await h.take('GET', path)).flush(view([v2, v1]));
-    await vi.waitFor(() => { h.sync(); expect(badges(h)).toEqual(['Current', 'Historical']); });
+    await vi.waitFor(() => {
+      h.sync();
+      expect(badges(h)).toEqual(['Current', 'Historical']);
+    });
     expect(h.records.get(draftKey)).toEqual({ revision: 1 });
     h.http.verify();
   });
@@ -168,7 +206,14 @@ describe('accounting invoice local draft cleanup failures (R002)', () => {
     const v1 = v1Doc(), v2 = v2Doc('Concurrent fix');
     const h = await open(['billing'], [v1], [op2]);
 
-    await openCorrectionPreview(h, other, 1, [v1], v2Metadata, v2Bytes, 'My fix', 'c'.repeat(64));
+    await openCorrectionPreview(
+      h,
+      { predecessorId: other, predecessorVersion: 1, docs: [v1] },
+      v2Metadata,
+      v2Bytes,
+      'My fix',
+      'c'.repeat(64),
+    );
     const upload = await confirmCorrectionUpload(h, other);
     h.failNext('readonly');
     upload.flush({ code: 'BillingDocument.PredecessorStale' }, { status: 409, statusText: 'Conflict' });
@@ -183,12 +228,16 @@ describe('accounting invoice local draft cleanup failures (R002)', () => {
 
     click(h, 'Refresh invoice history');
     (await h.take('GET', path)).flush(view([v2, v1]));
-    await vi.waitFor(() => { h.sync(); expect(badges(h)).toEqual(['Current', 'Historical']); });
+    await vi.waitFor(() => {
+      h.sync();
+      expect(badges(h)).toEqual(['Current', 'Historical']);
+    });
     expect(h.records.get(draftKey)).toEqual({ revision: 1 });
     h.http.verify();
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('accounting invoice authority loss and ended sessions (R007)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -196,7 +245,14 @@ describe('accounting invoice authority loss and ended sessions (R007)', () => {
     const v1 = v1Doc(), v2 = v2Doc('Fix GSTIN');
     const h = await open(['billing'], [v1], [op2]);
 
-    await openCorrectionPreview(h, other, 1, [v1], v2Metadata, v2Bytes, 'Fix GSTIN', 'c'.repeat(64));
+    await openCorrectionPreview(
+      h,
+      { predecessorId: other, predecessorVersion: 1, docs: [v1] },
+      v2Metadata,
+      v2Bytes,
+      'Fix GSTIN',
+      'c'.repeat(64),
+    );
     (await confirmCorrectionUpload(h, other)).flush(v2);
     (await h.take('GET', path)).flush({ code: 'ManualPayment.AccessDenied' }, { status: 403, statusText: 'Forbidden' });
 
@@ -247,7 +303,14 @@ describe('accounting invoice authority loss and ended sessions (R007)', () => {
     const v1 = v1Doc(), v2 = v2Doc('Fix GSTIN');
     const h = await open(['billing'], [v1], [op2], { withSettle: true });
 
-    await openCorrectionPreview(h, other, 1, [v1], v2Metadata, v2Bytes, 'Fix GSTIN', 'c'.repeat(64));
+    await openCorrectionPreview(
+      h,
+      { predecessorId: other, predecessorVersion: 1, docs: [v1] },
+      v2Metadata,
+      v2Bytes,
+      'Fix GSTIN',
+      'c'.repeat(64),
+    );
     (await confirmCorrectionUpload(h, other)).flush({ code: 'Admin.SessionEnded' }, { status: 401, statusText: 'Unauthorized' });
 
     await h.waitForText('Sign in with MFA');
@@ -271,7 +334,14 @@ describe('accounting invoice authority loss and ended sessions (R007)', () => {
     const v1 = v1Doc(), v2 = v2Doc('Fix GSTIN');
     const h = await open(['billing'], [v1], [op2]);
 
-    await openCorrectionPreview(h, other, 1, [v1], v2Metadata, v2Bytes, 'Fix GSTIN', 'c'.repeat(64));
+    await openCorrectionPreview(
+      h,
+      { predecessorId: other, predecessorVersion: 1, docs: [v1] },
+      v2Metadata,
+      v2Bytes,
+      'Fix GSTIN',
+      'c'.repeat(64),
+    );
     (await confirmCorrectionUpload(h, other)).flush(v2);
     (await h.take('GET', path)).flush({ code: 'Admin.SessionEnded' }, { status: 401, statusText: 'Unauthorized' });
 
@@ -312,7 +382,14 @@ describe('accounting invoice authority loss and ended sessions (R007)', () => {
     const v1 = v1Doc();
     const h = await open(['billing'], [v1], [op2]);
 
-    await openCorrectionPreview(h, other, 1, [v1], v2Metadata, v2Bytes, 'Fix GSTIN', 'c'.repeat(64));
+    await openCorrectionPreview(
+      h,
+      { predecessorId: other, predecessorVersion: 1, docs: [v1] },
+      v2Metadata,
+      v2Bytes,
+      'Fix GSTIN',
+      'c'.repeat(64),
+    );
     (await confirmCorrectionUpload(h, other)).flush(
       { code: 'ManualPayment.RecentMfaRequired' }, { status: 403, statusText: 'Forbidden' },
     );

@@ -1,8 +1,5 @@
 import { closePrintView, injectScopedPrint } from '../../../../core/context/scoped-print';
-import {
-  ApiErrorMessageService,
-  type LocalizedError,
-} from '../../../../core/i18n/api-error-message.service';
+import { ApiErrorMessageService, type LocalizedError } from '../../../../core/i18n/api-error-message.service';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -22,15 +19,12 @@ import { LucidePrinter, LucideX } from '@lucide/angular';
 import { forkJoin } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { ShopDetails, ShopService } from '../../../shops/services/shop.service';
+import { type ShopDetails, ShopService } from '../../../shops/services/shop.service';
 import { SaleService } from '../../services/sale.service';
 import type { SaleDto } from '../../services/sale.models';
 import { SaleInvoiceA4Component } from '../../components/sale-invoice-a4.component';
 import { SaleInvoiceThermalComponent } from '../../components/sale-invoice-thermal.component';
-import {
-  OfflineInvoiceAccessService,
-  type OfflineInvoiceAccessDenial,
-} from '../../services/offline-invoice-access.service';
+import { OfflineInvoiceAccessService, type OfflineInvoiceAccessDenial } from '../../services/offline-invoice-access.service';
 import type { OfflineSaleQueueStatus } from '../../services/offline-sale-core.types';
 import { mapOfflineQueuedSaleToSaleDto } from '../../services/offline-sale-invoice.mapper';
 import { UiKitStylesComponent } from '../../../../shared/styles/ui-kit/ui-kit-styles.component';

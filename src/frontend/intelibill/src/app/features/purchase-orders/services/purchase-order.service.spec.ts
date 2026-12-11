@@ -2,16 +2,18 @@ import { REQUEST_SCOPE } from '../../../core/context/scoped-request';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { vi } from 'vitest';
-import { of } from 'rxjs';
-import { firstValueFrom } from 'rxjs';
+import { of, firstValueFrom } from 'rxjs';
 
-import {
+import type {
   PurchaseOrderListItem,
   PurchaseOrderListResult,
   ReceivePurchaseOrderRequest,
+} from './purchase-order.service';
+import {
   PurchaseOrderService,
 } from './purchase-order.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('PurchaseOrderService', () => {
   const http = {
     get: vi.fn(),

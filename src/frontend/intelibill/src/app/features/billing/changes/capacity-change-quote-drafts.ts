@@ -9,7 +9,12 @@ import type { CreateCapacityChangeQuote } from './capacity-change-quote.service'
 export interface CapacityChangeDraft {
   readonly schemaVersion: 1;
   readonly command: CreateCapacityChangeQuote;
-  readonly purchase?: { readonly quoteId: string; readonly snapshotHash: string; readonly operationKey: string; readonly reference?: string };
+  readonly purchase?: {
+    readonly quoteId: string;
+    readonly snapshotHash: string;
+    readonly operationKey: string;
+    readonly reference?: string;
+  };
 }
 
 export class InvalidCapacityChangeDraft extends Error {}
@@ -32,13 +37,25 @@ export class CapacityChangeQuoteDrafts {
       throw new InvalidCapacityChangeDraft();
     }
     const command = value?.command;
-    if (value?.schemaVersion !== 1 || !command || !isUuid(command.operationKey) || !isUuid(command.targetPlanVersionId) ||
-      !Number.isSafeInteger(command.targetCapacity) || !Number.isSafeInteger(command.observedCapacity) ||
-      command.targetCapacity < command.observedCapacity || typeof command.observedPaidThrough !== 'string' || !Number.isFinite(Date.parse(command.observedPaidThrough)))
+    if (
+      this.invalidQuoteDraft(value, command)
+    )
       throw new InvalidCapacityChangeDraft();
     if (value.purchase && (!isUuid(value.purchase.quoteId) || !isUuid(value.purchase.operationKey) ||
       !/^[a-f0-9]{64}$/.test(value.purchase.snapshotHash))) throw new InvalidCapacityChangeDraft();
     return value;
+  }
+
+  private invalidQuoteDraft(value: CapacityChangeDraft, command: CreateCapacityChangeQuote) {
+    return value?.schemaVersion !== 1 ||
+      !command ||
+      !isUuid(command.operationKey) ||
+      !isUuid(command.targetPlanVersionId) ||
+      !Number.isSafeInteger(command.targetCapacity) ||
+      !Number.isSafeInteger(command.observedCapacity) ||
+      command.targetCapacity < command.observedCapacity ||
+      typeof command.observedPaidThrough !== 'string' ||
+      !Number.isFinite(Date.parse(command.observedPaidThrough));
   }
 
   /** Saves the request unless one is already pending for this term; returns whichever is saved. */

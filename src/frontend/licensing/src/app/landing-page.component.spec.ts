@@ -9,6 +9,7 @@ import ta from '../assets/i18n/ta-IN.json';
 import { describe, expect, it, vi } from 'vitest';
 import { AdminSessionService, type SessionNotice } from './features/auth/admin-session.service';
 import { LandingPageComponent } from './landing-page.component';
+import { requiredValue } from '../../tests/helpers/required-value';
 
 function render(notice: SessionNotice = 'none', grants: string[] = ['admin.invitations.manage']) {
   const state = signal<SessionState>('authenticated');
@@ -31,6 +32,7 @@ function render(notice: SessionNotice = 'none', grants: string[] = ['admin.invit
   return { state, reason, check, view, page: view.nativeElement as HTMLElement };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('provider console landing', () => {
   it('clears grants after the session ends without consulting browser storage', () => {
     const readStorage = vi.spyOn(Storage.prototype, 'getItem');
@@ -56,7 +58,7 @@ describe('provider console landing', () => {
     view.detectChanges();
     expect(page.querySelector('a[href="/admin-users/invite"]')).toBeNull();
     expect(page.textContent).toContain('Your provider access paused.');
-    page.querySelector<HTMLButtonElement>('button')!.click();
+    requiredValue(page.querySelector<HTMLButtonElement>('button')).click();
     expect(check).toHaveBeenCalledOnce();
   });
 
@@ -69,7 +71,7 @@ describe('provider console landing', () => {
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('could not confirm your provider session');
     expect(page.querySelector('a[href="/auth/sign-in"]')).toBeNull();
     expect(check).not.toHaveBeenCalled();
-    page.querySelector<HTMLButtonElement>('button')!.click();
+    requiredValue(page.querySelector<HTMLButtonElement>('button')).click();
     expect(check).toHaveBeenCalledOnce();
   });
 

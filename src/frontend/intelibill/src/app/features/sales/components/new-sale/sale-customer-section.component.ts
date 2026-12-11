@@ -1,25 +1,22 @@
 import { CommonModule } from '@angular/common';
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   EventEmitter,
   Input,
-  OnInit,
   Output,
   inject,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { type FormControl, ReactiveFormsModule } from '@angular/forms';
 import { IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { customerOptionLabel } from '../../../../shared/models/party-directory.models';
-import {
-  nextComboboxIndex,
-  scrollComboboxOptionIntoView,
-} from '../../../../shared/utils/combobox-navigation.util';
+import { nextComboboxIndex, scrollComboboxOptionIntoView } from '../../../../shared/utils/combobox-navigation.util';
 
 export interface CustomerDto {
   readonly customerId: string;
@@ -57,8 +54,8 @@ export class SaleCustomerSectionComponent implements OnInit {
   @Input() searchLoading = false;
   @Input() searchError = false;
 
-  @Output() customerSelected = new EventEmitter<CustomerDto | null>();
-  @Output() searchCustomers = new EventEmitter<string>();
+  @Output() readonly customerSelected = new EventEmitter<CustomerDto | null>();
+  @Output() readonly searchCustomers = new EventEmitter<string>();
 
   readonly popupOpen = signal(false);
   readonly activeIndex = signal(-1);

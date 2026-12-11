@@ -1,3 +1,5 @@
+import { requiredValue } from '../../helpers/required-value';
+import type { Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -82,7 +84,7 @@ const SAMPLE_JOBS: readonly ExportJobDto[] = [
 ];
 
 async function maybeCapture(
-  page: import('@playwright/test').Page,
+  page: Page,
   filename: string,
 ): Promise<void> {
   const dir = process.env['SWARM_CAPTURE_DIR'];
@@ -93,6 +95,7 @@ async function maybeCapture(
   await page.screenshot({ path: join(dir, filename), fullPage: false, animations: 'disabled' });
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('notifications center', () => {
   for (const theme of ['light', 'dark'] as const) {
     test(`renders queued, ready, and failed exports with accessible contrast (${theme})`, async ({
@@ -126,10 +129,10 @@ test.describe('notifications center', () => {
         await expect(panel).toContainText('sales-summary-2026-07.xlsx');
 
         const box = await panel.boundingBox();
-        const viewport = page.viewportSize()!;
+        const viewport = requiredValue(page.viewportSize());
         expect(box).not.toBeNull();
-        expect(box!.x).toBeGreaterThanOrEqual(0);
-        expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width + 1);
+        expect(requiredValue(box).x).toBeGreaterThanOrEqual(0);
+        expect(requiredValue(box).x + requiredValue(box).width).toBeLessThanOrEqual(viewport.width + 1);
 
         await expectAxeColorContrastClean(page, '[data-testid="notifications-panel"]');
 
@@ -202,13 +205,13 @@ test.describe('notifications center', () => {
       await page.goto('/sales');
       await waitForStablePage(page);
 
-      const viewport = page.viewportSize()!;
+      const viewport = requiredValue(page.viewportSize());
       const bell = page.getByTestId('notifications-bell');
       await expect(bell).toBeVisible();
       const bellBox = await bell.boundingBox();
       expect(bellBox).not.toBeNull();
-      expect(bellBox!.x).toBeGreaterThanOrEqual(0);
-      expect(bellBox!.x + bellBox!.width).toBeLessThanOrEqual(viewport.width);
+      expect(requiredValue(bellBox).x).toBeGreaterThanOrEqual(0);
+      expect(requiredValue(bellBox).x + requiredValue(bellBox).width).toBeLessThanOrEqual(viewport.width);
 
       const docWidth = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(docWidth).toBeLessThanOrEqual(viewport.width);

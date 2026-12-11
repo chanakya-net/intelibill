@@ -10,7 +10,8 @@
 
     <div class="till-pending__list">
       @for (r of records(); track r.targetId) {
-        @let p = r.pending!.payload;
+        @let pendingOperation = r.pending;
+        @let p = pendingOperation.payload;
         <section class="till-pending__item">
           <h4>{{ actionLabel(r) | transloco }}</h4>
           <dl class="till-pending__dl">
@@ -28,7 +29,7 @@
             <dd>{{ p['reason'] || p['description'] || '—' }}</dd>
           </dl>
           <small class="till-pending__ref">
-            {{ 'tills.operationReference' | transloco }}: <code>{{ r.pending!.operationKey }}</code>
+            {{ 'tills.operationReference' | transloco }}: <code>{{ pendingOperation.operationKey }}</code>
           </small>
           <details class="till-pending__details">
             <summary>{{ 'tills.preservedDetails' | transloco }}</summary>

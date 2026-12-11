@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openRazorpayCheckout, razorpayLaunch, RAZORPAY_SCRIPT_URL } from './razorpay-checkout';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const launch = { keyId: 'rzp_test_fixture', orderId: 'order_abc123', amount: 27000, currency: 'INR' as const, methods: ['card', 'upi'] };
 
@@ -8,6 +9,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('Razorpay checkout opener', () => {
   it('loads only the fixed provider script and hides instalment methods', async () => {
     const options: Record<string, unknown>[] = [];
@@ -66,7 +68,7 @@ describe('Razorpay checkout opener', () => {
     const parsed = razorpayLaunch({ flow: 'razorpay-standard', parameters: {
       keyId: 'rzp_test_fixture', orderId: 'order_abc123', amount: '27000', currency: 'INR', methods: declared } });
     expect(parsed?.methods).toEqual(methods);
-    await openRazorpayCheckout(parsed!);
+    await openRazorpayCheckout(requiredValue(parsed));
     expect(options[0]['config']).toEqual({ display: {
       blocks: { pinned: { name: 'Pay the full amount', instruments: methods.map(method => ({ method })) } },
       sequence: ['block.pinned'],

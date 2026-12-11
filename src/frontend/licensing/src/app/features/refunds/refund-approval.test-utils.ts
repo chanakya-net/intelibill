@@ -1,3 +1,4 @@
+import { requiredValue } from '../../../../tests/helpers/required-value';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
 import { signal, type Type } from '@angular/core';
@@ -32,8 +33,10 @@ export const item = {
 const access = {
   treatment: 'Preserve', termId: term, effectiveAt: null,
   shops: [
-    { shopId: '99999999-9999-4999-8999-000000000001', shopName: 'Refund Central', restricted: false, closed: false, scheduledRestrictionAt: null, courtesyEndsAt: null },
-    { shopId: '99999999-9999-4999-8999-000000000002', shopName: 'Refund East', restricted: true, closed: false, scheduledRestrictionAt: null, courtesyEndsAt: null },
+    { shopId: '99999999-9999-4999-8999-000000000001', shopName: 'Refund Central', restricted: false,
+      closed: false, scheduledRestrictionAt: null, courtesyEndsAt: null },
+    { shopId: '99999999-9999-4999-8999-000000000002', shopName: 'Refund East', restricted: true,
+      closed: false, scheduledRestrictionAt: null, courtesyEndsAt: null },
   ],
   previousPaidThrough: paidThrough, previousAccessEndsAt: accessEnds, newPaidThrough: paidThrough, newAccessEndsAt: accessEnds,
 };
@@ -67,7 +70,10 @@ export function installStorage() {
             objectStore: () => ({
               get(key: string) {
                 const read = { result: structuredClone(records.get(key)), onsuccess: () => {} };
-                queueMicrotask(() => { read.onsuccess(); tx.oncomplete(); });
+                queueMicrotask(() => {
+                  read.onsuccess();
+                  tx.oncomplete();
+                });
                 return read;
               },
               put(value: unknown, key: string) { records.set(key, structuredClone(value)); },
@@ -76,7 +82,10 @@ export function installStorage() {
         },
       };
       const opening = { result: database, onupgradeneeded: () => {}, onsuccess: () => {}, onerror: () => {} };
-      queueMicrotask(() => { opening.onupgradeneeded(); opening.onsuccess(); });
+      queueMicrotask(() => {
+        opening.onupgradeneeded();
+        opening.onsuccess();
+      });
       return opening;
     },
   });
@@ -95,7 +104,12 @@ export async function loadApprovalPage(): Promise<Type<unknown> | null> {
   return route?.loadComponent ? await route.loadComponent() as Type<unknown> : null;
 }
 
-export async function open(options: { pending?: unknown; status?: string; unavailable?: boolean; itemOverrides?: Record<string, unknown> } = {}) {
+export async function open(options: {
+  pending?: unknown;
+  status?: string;
+  unavailable?: boolean;
+  itemOverrides?: Record<string, unknown>;
+} = {}) {
   const component = await loadApprovalPage();
   expect(component, 'the approval route must exist').not.toBeNull();
   const records = installStorage();
@@ -109,7 +123,7 @@ export async function open(options: { pending?: unknown; status?: string; unavai
     { provide: ActivatedRoute, useValue: { paramMap: params } },
     { provide: AdminSessionService, useValue: { adminId, sessionId, capabilities: signal(['billing']) } },
   ] });
-  const fixture = TestBed.createComponent(component!);
+  const fixture = TestBed.createComponent(requiredValue(component));
   const http = TestBed.inject(HttpTestingController);
   const page = fixture.nativeElement as HTMLElement;
   const update = () => fixture.detectChanges();
@@ -124,15 +138,19 @@ export async function open(options: { pending?: unknown; status?: string; unavai
     return take('POST', suffix);
   };
   const find = <T extends HTMLElement>(id: string) => page.querySelector<T>(`[data-testid="${id}"]`);
-  const shown = (id: string) => vi.waitFor(() => { update(); expect(find(id), id).not.toBeNull(); return find(id)!; });
+  const shown = (id: string) => vi.waitFor(() => {
+    update();
+    expect(find(id), id).not.toBeNull();
+    return requiredValue(find(id));
+  });
   const set = (selector: string, value: string) => {
-    const input = page.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
+    const input = requiredValue(page.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector));
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     update();
   };
   const choose = (treatment: string) => {
-    const radio = page.querySelector<HTMLInputElement>(`input[name="treatment"][value="${treatment}"]`)!;
+    const radio = requiredValue(page.querySelector<HTMLInputElement>(`input[name="treatment"][value="${treatment}"]`));
     radio.checked = true;
     radio.dispatchEvent(new Event('change', { bubbles: true }));
     update();
@@ -158,11 +176,11 @@ export async function reviewed(harness: Harness) {
   harness.set('#refund-approval-amount', '45.00');
   harness.set('#refund-approval-reason', '  Duplicate branch purchased before go-live ');
   harness.choose('Preserve');
-  harness.find<HTMLButtonElement>('refund-approval-preview')!.click();
+  requiredValue(harness.find<HTMLButtonElement>('refund-approval-preview')).click();
   const previewed = await harness.post('/approval-preview');
   previewed.flush(preview);
   await harness.shown('refund-approval-impact');
-  const confirm = harness.page.querySelector<HTMLInputElement>('#refund-approval-confirm')!;
+  const confirm = requiredValue(harness.page.querySelector<HTMLInputElement>('#refund-approval-confirm'));
   confirm.checked = true;
   confirm.dispatchEvent(new Event('change', { bubbles: true }));
   harness.update();

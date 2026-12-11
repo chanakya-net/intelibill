@@ -65,6 +65,7 @@ describe('finalizeServiceWorker', () => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep test registration order and the shared suite scope intact.
 describe('writeOfflinePackManifests', () => {
   let browserDir: string;
 
@@ -73,8 +74,22 @@ describe('writeOfflinePackManifests', () => {
     timestamp: 1_700_000_000_000,
     index: '/index.html',
     assetGroups: [
-      { name: 'app', installMode: 'prefetch', updateMode: 'prefetch', cacheQueryOptions: { ignoreVary: true }, urls: ['/index.html', '/main-ABC.js'], patterns: [] },
-      { name: 'offline', installMode: 'prefetch', updateMode: 'prefetch', cacheQueryOptions: { ignoreVary: true }, urls: ['/assets/i18n/en-IN.json'], patterns: [] },
+      {
+        name: 'app',
+        installMode: 'prefetch',
+        updateMode: 'prefetch',
+        cacheQueryOptions: { ignoreVary: true },
+        urls: ['/index.html', '/main-ABC.js'],
+        patterns: []
+      },
+      {
+        name: 'offline',
+        installMode: 'prefetch',
+        updateMode: 'prefetch',
+        cacheQueryOptions: { ignoreVary: true },
+        urls: ['/assets/i18n/en-IN.json'],
+        patterns: []
+      },
     ],
     dataGroups: [],
     hashTable: { '/index.html': 'aaa', '/main-ABC.js': 'bbb', '/assets/i18n/en-IN.json': 'ccc' },

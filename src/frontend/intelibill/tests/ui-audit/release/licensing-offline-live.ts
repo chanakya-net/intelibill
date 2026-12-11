@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -23,11 +24,11 @@ interface LiveConfig {
 
 export function readLiveConfig(): LiveConfig {
   return {
-    origin: process.env['BOUNDED_OFFLINE_ACCEPTANCE_ORIGIN']!,
-    email: process.env['BOUNDED_OFFLINE_ACCEPTANCE_EMAIL']!,
-    password: process.env['BOUNDED_OFFLINE_ACCEPTANCE_PASSWORD']!,
-    barcode: process.env['BOUNDED_OFFLINE_ACCEPTANCE_BARCODE']!,
-    evidence: process.env['BOUNDED_OFFLINE_ACCEPTANCE_EVIDENCE']!,
+    origin: requiredValue(process.env['BOUNDED_OFFLINE_ACCEPTANCE_ORIGIN']),
+    email: requiredValue(process.env['BOUNDED_OFFLINE_ACCEPTANCE_EMAIL']),
+    password: requiredValue(process.env['BOUNDED_OFFLINE_ACCEPTANCE_PASSWORD']),
+    barcode: requiredValue(process.env['BOUNDED_OFFLINE_ACCEPTANCE_BARCODE']),
+    evidence: requiredValue(process.env['BOUNDED_OFFLINE_ACCEPTANCE_EVIDENCE']),
   };
 }
 
@@ -112,12 +113,12 @@ async function enableOfflineAndVerifyPack(page: Page, config: LiveConfig, scope:
   expect(deviceId).toBeTruthy();
 
   await expect
-    .poll(async () => (await readScopedLease(page, scope.shopId, deviceId!))?.lease.offlinePermit?.['signedPermit'] ?? null, {
+    .poll(async () => (await readScopedLease(page, scope.shopId, requiredValue(deviceId)))?.lease.offlinePermit?.['signedPermit'] ?? null, {
       timeout: 30_000,
     })
     .toBeTruthy();
   await expect
-    .poll(async () => (await readScopedClock(page, scope.shopId, deviceId!, scope.userId))?.checkpoint['blocked'], {
+    .poll(async () => (await readScopedClock(page, scope.shopId, requiredValue(deviceId), scope.userId))?.checkpoint['blocked'], {
       timeout: 30_000,
     })
     .toBeNull();
@@ -128,8 +129,8 @@ async function enableOfflineAndVerifyPack(page: Page, config: LiveConfig, scope:
   await expect.poll(() => missingFromCurrentPack(page, manifest), { timeout: 60_000 }).toEqual([]);
   expect(await readWorkerState(page)).toContain('Driver state: NORMAL');
 
-  const leaseRow = (await readScopedLease(page, scope.shopId, deviceId!))!;
-  return { deviceId: deviceId!, leaseRow };
+  const leaseRow = requiredValue((await readScopedLease(page, scope.shopId, requiredValue(deviceId))));
+  return { deviceId: requiredValue(deviceId), leaseRow };
 }
 
 async function addGoodsAndQueueOffline(page: Page, barcode: string): Promise<void> {
@@ -169,9 +170,7 @@ async function reconnectAndCaptureSync(
   page: Page,
   context: BrowserContext,
   scope: { shopId: string },
-  deviceId: string,
-  clientSaleId: string,
-  rawPayloadSha256: string,
+  { deviceId, clientSaleId, rawPayloadSha256 }: { deviceId: string; clientSaleId: string; rawPayloadSha256: string },
   expectedQueueStatus: 'Synced' | 'NeedsReview',
 ) {
   const isSyncUpload = (res: Response) =>
@@ -184,7 +183,7 @@ async function reconnectAndCaptureSync(
   const httpStatus = response.status();
   expect(httpStatus).toBe(200);
   const wireBody = response.request().postDataJSON() as { deviceId: string; sales: Record<string, unknown>[] };
-  const wireSale = wireBody.sales.find((s) => s['clientSaleId'] === clientSaleId)!;
+  const wireSale = requiredValue(wireBody.sales.find((s) => s['clientSaleId'] === clientSaleId));
   expect(wireSale).toBeTruthy();
 
   await expect
@@ -192,7 +191,7 @@ async function reconnectAndCaptureSync(
       timeout: 30_000,
     })
     .toBe(expectedQueueStatus);
-  const afterSyncRow = (await readScopedQueue(page, scope.shopId, deviceId)).find((r) => r.clientSaleId === clientSaleId)!;
+  const afterSyncRow = requiredValue((await readScopedQueue(page, scope.shopId, deviceId)).find((r) => r.clientSaleId === clientSaleId));
   expect(sha256Hex(JSON.stringify(afterSyncRow.payload))).toBe(rawPayloadSha256);
 
   return {
@@ -211,7 +210,7 @@ export async function runLiveOrdinaryExpiryScenario(page: Page, context: Browser
   const config = readLiveConfig();
   const scope = await signInMerchant(page, config);
   const { deviceId, leaseRow } = await enableOfflineAndVerifyPack(page, config, scope);
-  const permit = leaseRow.lease.offlinePermit!;
+  const permit = requiredValue(leaseRow.lease.offlinePermit);
 
   await disconnectAndProveOffline(page, context);
   await addGoodsAndQueueOffline(page, config.barcode);
@@ -233,7 +232,13 @@ export async function runLiveOrdinaryExpiryScenario(page: Page, context: Browser
   });
 
   await waitForSignal(config.evidence, 'expired.ready');
-  const synced = await reconnectAndCaptureSync(page, context, scope, deviceId, queuedRow.clientSaleId, rawPayloadSha256, 'Synced');
+  const synced = await reconnectAndCaptureSync(
+    page,
+    context,
+    scope,
+    { deviceId, clientSaleId: queuedRow.clientSaleId, rawPayloadSha256 },
+    'Synced'
+  );
   writePhase(config.evidence, 'synced', synced);
 }
 
@@ -241,7 +246,7 @@ export async function runLiveMissedSuspensionScenario(page: Page, context: Brows
   const config = readLiveConfig();
   const scope = await signInMerchant(page, config);
   const { deviceId, leaseRow } = await enableOfflineAndVerifyPack(page, config, scope);
-  const permit = leaseRow.lease.offlinePermit!;
+  const permit = requiredValue(leaseRow.lease.offlinePermit);
 
   await disconnectAndProveOffline(page, context);
   writePhase(config.evidence, 'offline', {
@@ -271,6 +276,12 @@ export async function runLiveMissedSuspensionScenario(page: Page, context: Brows
   });
 
   await waitForSignal(config.evidence, 'reconnect.ready');
-  const synced = await reconnectAndCaptureSync(page, context, scope, deviceId, queuedRow.clientSaleId, rawPayloadSha256, 'NeedsReview');
+  const synced = await reconnectAndCaptureSync(
+    page,
+    context,
+    scope,
+    { deviceId, clientSaleId: queuedRow.clientSaleId, rawPayloadSha256 },
+    'NeedsReview'
+  );
   writePhase(config.evidence, 'synced', synced);
 }

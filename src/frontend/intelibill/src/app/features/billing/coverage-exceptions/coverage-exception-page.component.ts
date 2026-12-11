@@ -9,9 +9,16 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { formatBillingInstant } from '../status/subscription-status.models';
 import {
-  CoverageExceptionDrafts, CoverageExceptionService, type ConsentDecision, type CoveredShop,
-  type EarlyReplacementIntent, type EarlyReplacementOwnerView, type EarlyReplacementPreview,
-  type EarlyReplacementScope, type EligibleShop, type OverlapDisposition,
+  CoverageExceptionDrafts,
+  CoverageExceptionService,
+  type ConsentDecision,
+  type CoveredShop,
+  type EarlyReplacementIntent,
+  type EarlyReplacementOwnerView,
+  type EarlyReplacementPreview,
+  type EarlyReplacementScope,
+  type EligibleShop,
+  type OverlapDisposition,
 } from './coverage-exception.service';
 
 @Component({
@@ -72,14 +79,18 @@ export class CoverageExceptionPageComponent {
     effect(() => {
       const s = this.scope();
       untracked(() => {
-        this.preview.set(null); this.owner.set(null); this.draft.set(null); this.resetForm();
+        this.preview.set(null);
+        this.owner.set(null);
+        this.draft.set(null);
+        this.resetForm();
         if (s) void this.load(s);
       });
     });
   }
 
   protected async load(s: EarlyReplacementScope, more = false) {
-    this.busy.set(true); this.error.set('');
+    this.busy.set(true);
+    this.error.set('');
     try {
       this.draft.set(this.storage.read(s));
       if (s.exceptionId) {
@@ -183,31 +194,46 @@ export class CoverageExceptionPageComponent {
   protected async dispatch(command: EarlyReplacementIntent, retry = false) {
     const s = this.scope();
     if (!s || this.busy()) return;
-    this.busy.set(true); this.error.set('');
+    this.busy.set(true);
+    this.error.set('');
     try {
       const saved = retry ? this.storage.read(s) : await this.storage.freeze(s, command);
       if (s !== this.scope()) return;
       this.draft.set(saved);
       if (!saved || saved.body.operationKey !== command.body.operationKey) {
-        this.error.set('billing.slot.pendingConflict'); return;
+        this.error.set('billing.slot.pendingConflict');
+        return;
       }
       await this.api.send(s, saved);
       await this.storage.settle(s, saved.body.operationKey);
       if (s === this.scope()) await this.load(s);
     } catch (e) {
       if (s !== this.scope()) return;
-      if (e instanceof HttpErrorResponse && [400, 409].includes(e.status) && e.error?.code !== 'Billing.OperationPayloadMismatch') {
+      if (
+        this.isRejectedRequest(e)
+      ) {
         await this.storage.settle(s, command.body.operationKey);
         if (s === this.scope()) await this.load(s);
       }
       if (s === this.scope()) this.error.set('billing.unavailable');
-    } finally { if (s === this.scope()) this.busy.set(false); }
+    } finally {
+      if (s === this.scope()) this.busy.set(false);
+    }
+  }
+
+  private isRejectedRequest(e: unknown) {
+    return e instanceof HttpErrorResponse &&
+      [400, 409].includes(e.status) &&
+      e.error?.code !== 'Billing.OperationPayloadMismatch';
   }
 
   private resetForm() {
-    this.outgoing.set(null); this.incoming.set(null);
-    this.earlyStart.set(''); this.paidCutover.set('');
-    this.disposition.set('Wait'); this.reason.set('');
+    this.outgoing.set(null);
+    this.incoming.set(null);
+    this.earlyStart.set('');
+    this.paidCutover.set('');
+    this.disposition.set('Wait');
+    this.reason.set('');
     this.confirms.set([false, false, false, false]);
   }
 }

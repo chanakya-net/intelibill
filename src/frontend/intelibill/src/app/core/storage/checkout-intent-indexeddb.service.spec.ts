@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CheckoutIntent, CheckoutIntentIndexedDbService } from './checkout-intent-indexeddb.service';
+import type { CheckoutIntent } from './checkout-intent-indexeddb.service';
+import { CheckoutIntentIndexedDbService } from './checkout-intent-indexeddb.service';
 
 describe('CheckoutIntentIndexedDbService', () => {
   let service: CheckoutIntentIndexedDbService;
@@ -118,7 +119,12 @@ function stubIndexedDb() {
   const openTransactions: FakeTransaction[] = [];
 
   const request = <T>(produce: () => T) => {
-    const req = { result: undefined as T | undefined, error: null as unknown, onsuccess: null as null | (() => void), onerror: null as null | (() => void) };
+    const req = {
+      result: undefined as T | undefined,
+      error: null as unknown,
+      onsuccess: null as null | (() => void),
+      onerror: null as null | (() => void)
+    };
     queueMicrotask(() => {
       req.result = produce();
       req.onsuccess?.();
@@ -143,7 +149,8 @@ function stubIndexedDb() {
           put: (value: CheckoutIntent) => request(() => records.set(value.intentId, value)),
         }),
       };
-      if (mode === 'readwrite') openTransactions.push(transaction);
+      if (mode === 'readwrite')
+        openTransactions.push(transaction);
       return transaction;
     },
   };

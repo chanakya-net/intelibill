@@ -3,10 +3,10 @@ import { CustomerService } from '../../customers/services/customer.service';
 import { customerOptionLabel } from '../../../shared/models/party-directory.models';
 import { NewSalePageLifecycleService } from './new-sale-page.lifecycle.service';
 import { effect, runInInjectionContext, untracked } from '@angular/core';
-import { BarcodeDetection } from '../../../core/services/barcode-detector.service';
-import { AvailableBatchDto } from '../../inventory/services/inventory.models';
-import { CreditNoteRedemptionRequest, SellableDto } from '../services/sale.models';
-import { CustomerDto } from '../components/new-sale/sale-customer-section.component';
+import type { BarcodeDetection } from '../../../core/services/barcode-detector.service';
+import type { AvailableBatchDto } from '../../inventory/services/inventory.models';
+import type { CreditNoteRedemptionRequest, SellableDto } from '../services/sale.models';
+import type { CustomerDto } from '../components/new-sale/sale-customer-section.component';
 import { batchToGoodsSellable } from '../utils/sellable-goods.mapper';
 import type { Subscription } from 'rxjs';
 

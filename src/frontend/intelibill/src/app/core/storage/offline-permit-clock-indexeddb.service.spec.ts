@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OfflinePermitClockIndexedDbService } from './offline-permit-clock-indexeddb.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('OfflinePermitClockIndexedDbService', () => {
   const SERVER = Date.parse('2026-11-22T11:59:30.123Z');
   const owner = { shopId: 'shop', deviceId: 'device', userId: 'user', sessionId: 'session' };
@@ -61,7 +62,12 @@ describe('OfflinePermitClockIndexedDbService', () => {
     expect(await tab.evaluate(owner, 'permit-1')).toBe('blocked');
 
     vi.setSystemTime(SERVER + 3_800_000);
-    const later = { ...observation, permitId: 'permit-2', serverObservedMs: SERVER + 3_799_000, serverObservedAt: '2026-11-22T13:02:49.123456Z' };
+    const later = {
+      ...observation,
+      permitId: 'permit-2',
+      serverObservedMs: SERVER + 3_799_000,
+      serverObservedAt: '2026-11-22T13:02:49.123456Z'
+    };
     expect(await tab.rebase(later)).toBe(true);
     expect(await tab.evaluate(owner, 'permit-2')).toBe('consistent');
     expect(await tab.evaluate(owner, 'permit-1')).toBe('unverified');

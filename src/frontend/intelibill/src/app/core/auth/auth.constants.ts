@@ -67,6 +67,7 @@ export const SHOP_ENDPOINTS = {
     `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/tally-profile/ledger-mappings`,
   gstFilingProfile: (shopId: string) =>
     `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/gst-filing-profile`,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the shared callback signature for existing callers.
   addBankAccount: (_: string) => `${API_BASE_URL}/bank-accounts`,
 } as const;
 

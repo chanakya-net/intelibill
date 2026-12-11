@@ -1,7 +1,10 @@
 import { Injectable } from '@angular/core';
 import { isHash, isUuid, type CheckoutScope } from '../checkout/checkout.models';
 import type {
-  CreateCapacityReductionPreview, CreateReductionOrder, ResolveCapacityReduction, ScheduleCapacityReduction,
+  CreateCapacityReductionPreview,
+  CreateReductionOrder,
+  ResolveCapacityReduction,
+  ScheduleCapacityReduction,
 } from './capacity-reduction.service';
 
 export interface CapacityReductionDraft {
@@ -88,7 +91,9 @@ export class CapacityReductionDrafts {
 
   discardAll(scope: CheckoutScope, term: string): Promise<void> {
     const key = this.key(scope, term);
-    return navigator.locks.request(key, () => { localStorage.removeItem(key); });
+    return navigator.locks.request(key, () => {
+      localStorage.removeItem(key);
+    });
   }
 
   private update<T>(scope: CheckoutScope, term: string,
@@ -103,13 +108,12 @@ export class CapacityReductionDrafts {
   }
 
   private isValid(d: CapacityReductionDraft): boolean {
-    if (d.preview && (!isUuid(d.preview.operationKey) || !isUuid(d.preview.targetPlanVersionId) ||
-      !Number.isSafeInteger(d.preview.targetCapacity) || !Number.isSafeInteger(d.preview.observedCapacity) ||
-      !Number.isSafeInteger(d.preview.observedMemberAllowance) || !Number.isFinite(Date.parse(d.preview.observedPaidThrough))))
+    if (this.invalidPreview(d))
       return false;
-    if (d.schedule && (!isUuid(d.schedule.operationKey) || !isUuid(d.schedule.previewId) ||
+    const invalidSchedule = () => d.schedule && (!isUuid(d.schedule.operationKey) || !isUuid(d.schedule.previewId) ||
       !isHash(d.schedule.previewSnapshotHash) || !Array.isArray(d.schedule.retainedShopIds) ||
-      d.schedule.retainedShopIds.length === 0 || !d.schedule.retainedShopIds.every(isUuid)))
+      d.schedule.retainedShopIds.length === 0 || !d.schedule.retainedShopIds.every(isUuid));
+    if (invalidSchedule())
       return false;
     if (d.order && (!isUuid(d.order.scheduleId) || !isUuid(d.order.command.operationKey) || !isHash(d.order.command.snapshotHash)))
       return false;
@@ -117,5 +121,11 @@ export class CapacityReductionDrafts {
       !Number.isSafeInteger(d.resolve.command.expectedGeneration) || !isHash(d.resolve.command.snapshotHash)))
       return false;
     return true;
+  }
+
+  private invalidPreview(d: CapacityReductionDraft) {
+    return d.preview && (!isUuid(d.preview.operationKey) || !isUuid(d.preview.targetPlanVersionId) ||
+      !Number.isSafeInteger(d.preview.targetCapacity) || !Number.isSafeInteger(d.preview.observedCapacity) ||
+      !Number.isSafeInteger(d.preview.observedMemberAllowance) || !Number.isFinite(Date.parse(d.preview.observedPaidThrough)));
   }
 }

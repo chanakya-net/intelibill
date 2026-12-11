@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -17,7 +18,9 @@ const term = env('TERM');
 const northId = env('SHOP');
 const secrets = JSON.parse(readFileSync(join(scratch, 'sessions.json'), 'utf8')) as Record<string, string>;
 
-function signal(name: string) { writeFileSync(join(scratch, name + '.txt'), name); }
+function signal(name: string) {
+  writeFileSync(join(scratch, name + '.txt'), name);
+}
 async function waitFor(name: string) {
   await expect.poll(() => existsSync(join(scratch, name + '.txt')), { timeout: 60_000 }).toBe(true);
 }
@@ -107,7 +110,7 @@ async function giveSourceConsent(payer: Page): Promise<string> {
   await payer.screenshot({ path: join(evidence, '03-partial-consent.png'), fullPage: true });
   const shopLink = await item.getByTestId('transfer-shop-link').getAttribute('href');
   expect(shopLink).toContain(`/billing/transfer-consent/${source}/${northId}/`);
-  return shopLink!;
+  return requiredValue(shopLink);
 }
 
 // 3. An unrelated signed-in owner is refused; nothing about the request is shown to them.

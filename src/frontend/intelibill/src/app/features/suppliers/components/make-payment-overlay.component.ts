@@ -1,10 +1,10 @@
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   EventEmitter,
   Input,
-  OnInit,
   Output,
   computed,
   inject,
@@ -20,7 +20,7 @@ import {
   PendingFinancialOperationComponent,
 } from '../../../shared/components/pending-financial-operation/pending-financial-operation.component';
 import type { MakePaymentRequest } from '../services/supplier-ledger.service';
-import { Supplier } from '../services/supplier.service';
+import type { Supplier } from '../services/supplier.service';
 import { SuppliersFacade } from '../state/suppliers.facade';
 import { SupplierPaymentFormComponent } from './supplier-detail/supplier-payment-form.component';
 

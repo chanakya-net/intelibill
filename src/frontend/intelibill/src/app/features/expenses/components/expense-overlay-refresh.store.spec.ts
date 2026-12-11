@@ -4,7 +4,7 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { Store, provideState, provideStore } from '@ngrx/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ExpenseDto, ExpenseListQuery } from '../services/expense.service';
+import type { ExpenseDto, ExpenseListQuery } from '../services/expense.service';
 import { ExpensesActions } from '../state/expenses.actions';
 import { ExpensesFacade } from '../state/expenses.facade';
 import { expensesFeature } from '../state/expenses.reducer';

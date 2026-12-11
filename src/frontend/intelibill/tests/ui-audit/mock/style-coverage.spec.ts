@@ -40,7 +40,7 @@ test.describe('complete mocked Chromium CSS coverage catalog', () => {
 });
 
 test.describe('merchant palette route sweep', () => {
-  test('sweeps all 54 shell and 5 standalone routes with Cobalt Light desktop and Lagoon Dark phone @palette-route', async ({
+  test('sweeps all 64 shell and 7 standalone routes with Cobalt Light desktop and Lagoon Dark phone @palette-route', async ({
     page,
   }, testInfo) => {
     test.setTimeout(180_000);
@@ -49,8 +49,8 @@ test.describe('merchant palette route sweep', () => {
     const mode = isMobile ? 'dark' : 'light';
     const records: PaletteRouteRecord[] = [];
 
-    expect(PALETTE_SWEEP_ROUTES.filter((s) => s.zone === 'shell')).toHaveLength(54);
-    expect(PALETTE_SWEEP_ROUTES.filter((s) => s.zone === 'standalone-print')).toHaveLength(5);
+    expect(PALETTE_SWEEP_ROUTES.filter((s) => s.zone === 'shell')).toHaveLength(64);
+    expect(PALETTE_SWEEP_ROUTES.filter((s) => s.zone === 'standalone-print')).toHaveLength(7);
 
     await installPaletteRouteFixture(page, { role: 'Owner', palette: spec.id, mode });
     for (const scenario of PALETTE_SWEEP_ROUTES) {
@@ -59,8 +59,8 @@ test.describe('merchant palette route sweep', () => {
 
     const evidencePath = await writePaletteRouteEvidence(isMobile ? 'mobile' : 'desktop', records);
     expect(evidencePath).toContain('.ui-audit/palette-routes/');
-    expect(records.filter((r) => r.outcome === 'themed-shell')).toHaveLength(54);
-    expect(records.filter((r) => r.outcome === 'standalone-print-paper-exception')).toHaveLength(5);
+    expect(records.filter((r) => r.outcome === 'themed-shell')).toHaveLength(64);
+    expect(records.filter((r) => r.outcome === 'standalone-print-paper-exception')).toHaveLength(7);
   });
 
   test('verifies Manager and Staff allowed and redirected role routes preserve palette @palette-route', async ({

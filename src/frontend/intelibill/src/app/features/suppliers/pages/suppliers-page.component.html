@@ -95,9 +95,9 @@
     <app-add-supplier-overlay (closeRequested)="onCloseAddSupplier()"></app-add-supplier-overlay>
   }
 
-  @if (showEditSupplierOverlay() && editingSupplier()) {
+  @if (showEditSupplierOverlay() && editingSupplier(); as supplierToEdit) {
     <app-edit-supplier-overlay
-      [supplier]="editingSupplier()!"
+      [supplier]="supplierToEdit"
       (closeRequested)="onCloseEditSupplier()"
     ></app-edit-supplier-overlay>
   }
@@ -111,9 +111,9 @@
     ></app-supplier-detail>
   }
 
-  @if (showMakePaymentOverlay() && paymentSupplier()) {
+  @if (showMakePaymentOverlay() && paymentSupplier(); as supplierToPay) {
     <app-make-payment-overlay
-      [supplier]="paymentSupplier()!"
+      [supplier]="supplierToPay"
       (closeRequested)="onCloseMakePayment()"
     ></app-make-payment-overlay>
   }

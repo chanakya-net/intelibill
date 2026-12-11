@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NewSalePageComponent } from '../../../app/features/sales/pages/new-sale-page.component';
 import { setupNewSalePageTestBed } from './test-helpers';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 describe('new-sale-page: confirmation dialog orchestration', () => {
   let deps: ReturnType<typeof setupNewSalePageTestBed>['deps'];
@@ -55,7 +56,7 @@ describe('new-sale-page: confirmation dialog orchestration', () => {
     const doneButton = document.querySelector<HTMLButtonElement>('button.sale-confirmation__done');
     expect(doneButton).toBeTruthy();
 
-    doneButton!.click();
+    requiredValue(doneButton).click();
     fixture.detectChanges();
 
     expect(vm.showConfirmation()).toBe(false);

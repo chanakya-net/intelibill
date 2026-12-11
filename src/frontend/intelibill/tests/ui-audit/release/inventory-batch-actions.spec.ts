@@ -1,9 +1,10 @@
+import { writeEvidence } from './evidence';
 import { batchPage, isBatchPageUrl } from '../fixtures/batch-directory.fixture';
 import { expect, test, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
 import { session, SHOP_A, USER, startPurchaseReceivingServer } from './purchase-receiving-server';
 import {
-  batch, targetBatch, json, receiptDrafts, installReceiptFixture, openReceiptCorrection,
+  batch, targetBatch, json, receiptDrafts, installReceiptFixture,
   enterReceiptCorrection, switchReceiptShop,
 } from './inventory-batch-actions-fixture';
 
@@ -112,11 +113,16 @@ for (const width of [1440, 390]) {
   });
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('ReceiptCorrectionGate receipt correction recovery', () => {
   const build = resolve(__dirname, '../../../dist/INVENTORY/browser');
   const check = (page: Page) => page.getByRole('button', { name: 'Check correction outcome' }).first();
 
-  test('ReceiptCorrectionGate desktop restores a lost correction across shops and confirms without reposting', async ({ page, context }, info) => {
+  test('ReceiptCorrectionGate desktop restores a lost correction across shops and confirms without reposting', async ({
+    page,
+    context
+  // eslint-disable-next-line max-lines-per-function -- Keep this sequence of actions in one browser session and trace.
+  }, info) => {
     const server = await startPurchaseReceivingServer(build);
     const url = `${server.origin}/inventory/batches`;
     const state = await installReceiptFixture(page);
@@ -190,7 +196,11 @@ test.describe('ReceiptCorrectionGate receipt correction recovery', () => {
       await expect.poll(() => receiptDrafts(page)).toEqual([]);
       expect(state.sequence).toEqual(['POST', 'GET denied', 'GET mismatch', 'GET match']);
       expect(otherState.posts).toEqual([]);
-      console.log('ReceiptCorrectionGate desktop 1440px: persisted key suffix %s; original owner recovery after reload and shop switch; POST → denied GET → mismatched GET → matching GET; zero resends.', frozen.operationKey.slice(-8));
+      writeEvidence(
+        'ReceiptCorrectionGate desktop 1440px: persisted key suffix %s; original owner recovery after ' +
+          'reload and shop switch; POST → denied GET → mismatched GET → matching GET; zero resends.',
+        frozen.operationKey.slice(-8)
+      );
 
       const later = await enterReceiptCorrection(page, '450');
       await expect(later.getByTestId('receipt-cost-delta')).toContainText('-₹50.00');
@@ -233,7 +243,10 @@ test.describe('ReceiptCorrectionGate receipt correction recovery', () => {
       expect(state.posts).toHaveLength(2);
       expect(state.postBodies[1]).toBe(state.postBodies[0]);
       expect(state.sequence).toEqual(['POST', 'GET other-404', 'GET miss', 'POST']);
-      console.log('ReceiptCorrectionGate narrow 390px: POST → unrelated 404 GET → Operation.NotFound GET → one identical POST; key suffix %s.', state.posts[0].operationKey.slice(-8));
+      writeEvidence(
+        'ReceiptCorrectionGate narrow 390px: POST → unrelated 404 GET → Operation.NotFound GET → one identical POST; key suffix %s.',
+        state.posts[0].operationKey.slice(-8)
+      );
       await page.screenshot({ animations: 'disabled', path: info.outputPath('confirmed-narrow.png') });
     } finally {
       await server.close();
@@ -272,7 +285,7 @@ test.describe('ReceiptCorrectionGate receipt correction recovery', () => {
       expect(state.posts).toHaveLength(3);
       expect(state.posts[2].expectedVersion).toBe(4);
       expect(state.posts[2].operationKey).not.toBe(frozen.operationKey);
-      console.log('Stale resend reused key suffix %s. Explicit version 4 correction used distinct key suffix %s.',
+      writeEvidence('Stale resend reused key suffix %s. Explicit version 4 correction used distinct key suffix %s.',
         frozen.operationKey.slice(-8), state.posts[2].operationKey.slice(-8));
     } finally {
       await server.close();
@@ -341,7 +354,9 @@ test.describe('ReceiptCorrectionGate receipt correction recovery', () => {
         if (read === 'authorized') {
           await expect(banner).toContainText(batch.batchNumber);
         } else {
-          await expect(page.locator('section.batches-page [role=alert]').filter({ hasText: 'Failed to load inventory batches' })).toBeVisible();
+          await expect(
+            page.locator('section.batches-page [role=alert]').filter({ hasText: 'Failed to load inventory batches' })
+          ).toBeVisible();
           await expect(page.getByText(batch.batchNumber, { exact: true })).toHaveCount(0);
         }
         await expect(check(page)).toBeEnabled();

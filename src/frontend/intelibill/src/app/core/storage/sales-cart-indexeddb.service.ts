@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 
 import { QUANTITY_SCALE_MAX } from '../../shared/quantity/quantity-units';
-import { ScopeOwner, ownerKey } from '../context/shop-scope';
+import { type ScopeOwner, ownerKey } from '../context/shop-scope';
 
 export interface SalesCartDraftItem {
   readonly expiryDate?: string | null;
@@ -65,12 +65,25 @@ export function migrateLegacyCartItem(item: unknown): SalesCartDraftItem | null 
     return null;
   }
   return {
-    ...(typeof obj['expiryDate'] === 'string' || obj['expiryDate'] === null ? { expiryDate: obj['expiryDate'] as string | null } : {}),
+    ...(typeof obj['expiryDate'] === 'string' || obj['expiryDate'] === null ? { expiryDate: obj['expiryDate'] } : {}),
     clientLineKey: typeof obj['clientLineKey'] === 'string' ? obj['clientLineKey'] : crypto.randomUUID(),
     barcode: typeof obj['barcode'] === 'string' ? obj['barcode'] : '',
     itemName: typeof obj['itemName'] === 'string' ? obj['itemName'] : '',
     batchNumber: typeof obj['batchNumber'] === 'string' ? obj['batchNumber'] : '',
-    inventoryBatchId: obj['inventoryBatchId'] as string,
+    inventoryBatchId: obj['inventoryBatchId'],
+    ...legacyLineAmounts(obj),
+    hsnCode: typeof obj['hsnCode'] === 'string' ? obj['hsnCode'] : null,
+    // A line saved before units keeps its place in the draft, as whole units printed NOS; refreshing the line from a
+    // search brings its unit back.
+    uom: typeof obj['uom'] === 'string' ? obj['uom'] : '',
+    quantityScale: isQuantityScale(obj['quantityScale']) ? obj['quantityScale'] : 0,
+    documentUnit:
+      typeof obj['documentUnit'] === 'string' && obj['documentUnit'].trim() ? obj['documentUnit'] : 'NOS',
+  };
+}
+
+function legacyLineAmounts(obj: Record<string, unknown>) {
+  return {
     quantity: typeof obj['quantity'] === 'number' ? obj['quantity'] : 0,
     availableQuantity: typeof obj['availableQuantity'] === 'number' ? obj['availableQuantity'] : 0,
     salesPrice: typeof obj['salesPrice'] === 'number' ? obj['salesPrice'] : 0,
@@ -80,13 +93,6 @@ export function migrateLegacyCartItem(item: unknown): SalesCartDraftItem | null 
     costPrice: typeof obj['costPrice'] === 'number' ? obj['costPrice'] : 0,
     itemDiscountType: typeof obj['itemDiscountType'] === 'number' ? obj['itemDiscountType'] : 0,
     itemDiscountValue: typeof obj['itemDiscountValue'] === 'number' ? obj['itemDiscountValue'] : 0,
-    hsnCode: typeof obj['hsnCode'] === 'string' ? obj['hsnCode'] : null,
-    // A line saved before units keeps its place in the draft, as whole units printed NOS; refreshing the line from a
-    // search brings its unit back.
-    uom: typeof obj['uom'] === 'string' ? obj['uom'] : '',
-    quantityScale: isQuantityScale(obj['quantityScale']) ? obj['quantityScale'] : 0,
-    documentUnit:
-      typeof obj['documentUnit'] === 'string' && obj['documentUnit'].trim() ? obj['documentUnit'] : 'NOS',
   };
 }
 
@@ -105,9 +111,9 @@ export function migrateLegacyServiceCartItem(item: unknown): SalesCartDraftServi
   }
   return {
     kind: 'service',
-    ...(typeof obj['expiryDate'] === 'string' || obj['expiryDate'] === null ? { expiryDate: obj['expiryDate'] as string | null } : {}),
+    ...(typeof obj['expiryDate'] === 'string' || obj['expiryDate'] === null ? { expiryDate: obj['expiryDate'] } : {}),
     clientLineKey: typeof obj['clientLineKey'] === 'string' ? obj['clientLineKey'] : crypto.randomUUID(),
-    serviceId: obj['serviceId'] as string,
+    serviceId: obj['serviceId'],
     serviceName: typeof obj['serviceName'] === 'string' ? obj['serviceName'] : '',
     serviceCode: typeof obj['serviceCode'] === 'string' ? obj['serviceCode'] : '',
     quantity: typeof obj['quantity'] === 'number' ? obj['quantity'] : 1,

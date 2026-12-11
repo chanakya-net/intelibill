@@ -19,14 +19,11 @@ import {
 } from '@lucide/angular';
 
 import {
-  CartItem,
-  ServiceCartLine,
+  type CartItem,
+  type ServiceCartLine,
   canDecreaseCartLine,
 } from '../../../../features/sales/services/sale-cart-state.service';
-import {
-  SalePreviewDto,
-  SalePreviewLineDto,
-} from '../../../../features/sales/services/sale.models';
+import type { SalePreviewDto, SalePreviewLineDto } from '../../../../features/sales/services/sale.models';
 import { LocaleBusinessDatePipe } from '../../../../shared/pipes/locale-business-date.pipe';
 import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
 import { QuantityFieldComponent } from '../../../../shared/quantity/quantity-field.component';
@@ -93,31 +90,31 @@ export class CartTableComponent {
   @Input() checkoutPreview: SalePreviewDto | null = null;
   @Input() saleDiscountType = 0 as 0 | 1 | 2;
   @Input() saleDiscountError = '';
-  @Input() isLineDiscountEditorOpen = (_itemId: string): boolean => false;
-  @Input() hasTax = (_item: CartItem) => false;
-  @Input() canIncrease = (_item: CartItem) => false;
+  @Input() isLineDiscountEditorOpen: (itemId: string) => boolean = () => false;
+  @Input() hasTax: (item: CartItem) => boolean = () => false;
+  @Input() canIncrease: (item: CartItem) => boolean = () => false;
   @Input() canDecrease = (item: CartItem): boolean => canDecreaseCartLine(item);
-  @Input() getLineSubtotal = (_item: CartItem) => 0;
-  @Input() getLineTaxAmount = (_item: CartItem) => 0;
-  @Input() getLineTotal = (_item: CartItem) => 0;
-  @Input() getUnitSubtotal = (_item: CartItem) => 0;
-  @Input() getUnitTaxAmount = (_item: CartItem) => 0;
-  @Input() getUnitFinalPrice = (_item: CartItem) => 0;
-  @Input() getServiceLineTotal = (_item: ServiceCartLine) => 0;
+  @Input() getLineSubtotal: (item: CartItem) => number = () => 0;
+  @Input() getLineTaxAmount: (item: CartItem) => number = () => 0;
+  @Input() getLineTotal: (item: CartItem) => number = () => 0;
+  @Input() getUnitSubtotal: (item: CartItem) => number = () => 0;
+  @Input() getUnitTaxAmount: (item: CartItem) => number = () => 0;
+  @Input() getUnitFinalPrice: (item: CartItem) => number = () => 0;
+  @Input() getServiceLineTotal: (item: ServiceCartLine) => number = () => 0;
   @Input() getPreviewLine: (itemId: string) => SalePreviewLineDto | null = () => null;
-  @Input() getCartItemHsnError = (_itemId: string) => '';
-  @Input() getCartItemTaxError = (_itemId: string) => '';
-  @Input() getCartItemDiscountError = (_itemId: string) => '';
+  @Input() getCartItemHsnError: (itemId: string) => string = () => '';
+  @Input() getCartItemTaxError: (itemId: string) => string = () => '';
+  @Input() getCartItemDiscountError: (itemId: string) => string = () => '';
   @Input() instantDiscountTypeOptions: InstantDiscountOption[] = [];
   @Input() totalAmount = 0;
 
-  @Output() quantityChanged = new EventEmitter<CartQuantityChangedEvent>();
-  @Output() itemRemoved = new EventEmitter<string>();
-  @Output() serviceUnitPriceChanged = new EventEmitter<CartLineNumberEvent>();
-  @Output() cartItemTaxRateChange = new EventEmitter<CartLineNumberEvent>();
-  @Output() cartItemDiscountTypeChange = new EventEmitter<CartLineNumberEvent>();
-  @Output() cartItemDiscountValueChange = new EventEmitter<CartLineTextEvent>();
-  @Output() lineDiscountEditorToggled = new EventEmitter<string>();
+  @Output() readonly quantityChanged = new EventEmitter<CartQuantityChangedEvent>();
+  @Output() readonly itemRemoved = new EventEmitter<string>();
+  @Output() readonly serviceUnitPriceChanged = new EventEmitter<CartLineNumberEvent>();
+  @Output() readonly cartItemTaxRateChange = new EventEmitter<CartLineNumberEvent>();
+  @Output() readonly cartItemDiscountTypeChange = new EventEmitter<CartLineNumberEvent>();
+  @Output() readonly cartItemDiscountValueChange = new EventEmitter<CartLineTextEvent>();
+  @Output() readonly lineDiscountEditorToggled = new EventEmitter<string>();
 
   /**
    * A line keeps its row when its quantity or price changes, so the field being typed in, or the button tabbed to
@@ -178,7 +175,7 @@ export class CartTableComponent {
   }
 
   emitDiscountType(itemId: string, value: number | null): void {
-    this.cartItemDiscountTypeChange.emit({ itemId, value: Number(value ?? 0) as 0 | 1 | 2 });
+    this.cartItemDiscountTypeChange.emit({ itemId, value: Number(value ?? 0) });
   }
 
   emitDiscountValue(itemId: string, value: number | null): void {

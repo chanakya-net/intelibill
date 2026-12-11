@@ -1,7 +1,9 @@
+import { requiredValue } from '../../helpers/required-value';
 import { expect, test, type Page } from '@playwright/test';
 
 import {
   assertNoUnexpectedBrowserFailures,
+  type BrowserFailure,
   collectBrowserFailures,
   waitForStablePage,
 } from '../support/audit-page';
@@ -20,11 +22,12 @@ const LONG_REASON = Array.from(
   () => 'Deterministic long return explanation for A4 pagination coverage.',
 ).join(' ');
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('credit-note-print (A4 media audit)', () => {
   test('renders normal document sections, totals, deterministic fonts, and no controls', async ({
     page,
   }) => {
-    const creditNote = CREDIT_NOTE_STATUSES[0]!;
+    const creditNote = requiredValue(CREDIT_NOTE_STATUSES[0]);
     await withPrintDocument(
       page,
       createCreditNoteScenario({ creditNotes: [creditNote] }),
@@ -82,7 +85,7 @@ test.describe('credit-note-print (A4 media audit)', () => {
   test('renders the loading print document without document sections or controls', async ({
     page,
   }) => {
-    const code = CREDIT_NOTE_STATUSES[0]!.code;
+    const code = requiredValue(CREDIT_NOTE_STATUSES[0]).code;
     await withPrintState(
       page,
       createCreditNoteScenario({ apiState: 'loading' }),
@@ -98,7 +101,7 @@ test.describe('credit-note-print (A4 media audit)', () => {
   test('renders the declared error print document without document sections or controls', async ({
     page,
   }) => {
-    const code = CREDIT_NOTE_STATUSES[0]!.code;
+    const code = requiredValue(CREDIT_NOTE_STATUSES[0]).code;
     const declaredError = {
       url: `http://localhost:5277/api/credit-notes/${code}/print`,
       status: 503,
@@ -206,10 +209,11 @@ async function assertScreenControlsHidden(page: Page): Promise<void> {
 }
 
 async function assertExactPrintFonts(page: Page): Promise<void> {
-  const fonts = await page.locator('.credit-note').evaluate((article) => ({
-    document: getComputedStyle(article).fontFamily,
-    heading: getComputedStyle(article.querySelector('h1')!).fontFamily,
-  }));
+  const fonts = await page.locator('.credit-note').evaluate((article) => {
+    const heading = article.querySelector('h1');
+    if (!heading) throw new Error('Missing document heading.');
+    return { document: getComputedStyle(article).fontFamily, heading: getComputedStyle(heading).fontFamily };
+  });
   expect(fonts.document).toBe('Arial, sans-serif');
   expect(fonts.heading).toBe('Georgia, "Times New Roman", serif');
 }
@@ -233,7 +237,10 @@ async function assertA4Output(page: Page, minimumPages: number): Promise<void> {
       })
       .find((rule) => rule.cssText.includes('@page'));
     return {
-      breaks: targets.map((target) => getComputedStyle(target!).breakInside),
+      breaks: targets.map((target) => {
+        if (!target) throw new Error('Missing print section.');
+        return getComputedStyle(target).breakInside;
+      }),
       pageRule: pageRule?.cssText ?? '',
     };
   });
@@ -286,7 +293,7 @@ interface DeclaredError {
 }
 
 function assertOnlyDeclaredFailures(
-  failures: readonly { kind: string; message: string; url?: string }[],
+  failures: readonly BrowserFailure[],
   declaredError?: DeclaredError,
 ): void {
   if (!declaredError) {
@@ -303,7 +310,7 @@ function assertOnlyDeclaredFailures(
 }
 
 function isDeclaredFailure(
-  failure: { kind: string; message: string; url?: string },
+  failure: BrowserFailure,
   declaredError: DeclaredError,
 ): boolean {
   if (failure.kind === 'response')
@@ -313,6 +320,6 @@ function isDeclaredFailure(
   return (
     failure.kind === 'request' &&
     failure.message === 'net::ERR_ABORTED' &&
-    failure.url?.includes('/api/shops/')
+    failure.url?.includes('/api/shops/') === true
   );
 }

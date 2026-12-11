@@ -195,30 +195,7 @@ interface Harness {
   closeTab(clientId: string): void;
 }
 
-async function createHarness(): Promise<Harness> {
-  const full = await fullManifest();
-  const lite = liteManifest(full);
-  const caches = new MemoryCacheStorage();
-  const network: Network = { online: true, variant: 'lite', failing: new Set(), requests: [] };
-  const messages = new Map<string, Record<string, unknown>[]>();
-  const openTabs = new Set<string>();
-
-  class Client {
-    constructor(
-      readonly id: string,
-      readonly url = `${ORIGIN}/`,
-    ) {}
-
-    postMessage(message: Record<string, unknown>): void {
-      messages.set(this.id, [...(messages.get(this.id) ?? []), message]);
-    }
-  }
-
-  const clientFor = (id: string) => {
-    openTabs.add(id);
-    return new Client(id);
-  };
-
+function manifestFetch(network: Network, full: Manifest, lite: Manifest) {
   /** The browser's network, as the wrapper worker would reach it. */
   const networkFetch = async (input: Request | string): Promise<Response> => {
     const url = new URL(typeof input === 'string' ? input : input.url, WORKER_URL);
@@ -246,15 +223,17 @@ async function createHarness(): Promise<Harness> {
     }
     return networkFetch(input);
   };
+  return wrappedFetch;
+}
 
+function workerRuntime(
+  caches: MemoryCacheStorage,
+  openTabs: Set<string>,
+  Client: new (id: string) => object,
+  WorkerRequest: typeof Request,
+  wrappedFetch: (input: Request | string) => Promise<Response>,
+) {
   let listeners = new Map<string, ((event: unknown) => void)[]>();
-
-  /** A worker global resolves relative Request URLs against its own script URL. */
-  class WorkerRequest extends Request {
-    constructor(input: RequestInfo | URL, init?: RequestInit) {
-      super(typeof input === 'string' ? new URL(input, WORKER_URL).href : input, init);
-    }
-  }
 
   const dispatch = async (type: string, event: Record<string, unknown>): Promise<unknown> => {
     const pending: Promise<unknown>[] = [];
@@ -308,6 +287,43 @@ async function createHarness(): Promise<Harness> {
       setTimeout: (callback: () => void) => queueMicrotask(callback),
     });
   };
+  return { start, dispatch };
+}
+
+async function createHarness(): Promise<Harness> {
+  const full = await fullManifest();
+  const lite = liteManifest(full);
+  const caches = new MemoryCacheStorage();
+  const network: Network = { online: true, variant: 'lite', failing: new Set(), requests: [] };
+  const messages = new Map<string, Record<string, unknown>[]>();
+  const openTabs = new Set<string>();
+
+  class Client {
+    constructor(
+      readonly id: string,
+      readonly url = `${ORIGIN}/`,
+    ) {}
+
+    postMessage(message: Record<string, unknown>): void {
+      messages.set(this.id, [...(messages.get(this.id) ?? []), message]);
+    }
+  }
+
+  const clientFor = (id: string) => {
+    openTabs.add(id);
+    return new Client(id);
+  };
+
+  const wrappedFetch = manifestFetch(network, full, lite);
+
+  /** A worker global resolves relative Request URLs against its own script URL. */
+  class WorkerRequest extends Request {
+    constructor(input: RequestInfo | URL, init?: RequestInit) {
+      super(typeof input === 'string' ? new URL(input, WORKER_URL).href : input, init);
+    }
+  }
+
+  const { start, dispatch } = workerRuntime(caches, openTabs, Client, WorkerRequest, wrappedFetch);
 
   return {
     network,
@@ -346,6 +362,7 @@ function types(harness: Harness, clientId: string): unknown[] {
   return (harness.messages.get(clientId) ?? []).map((message) => message['type']);
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep test registration order and the shared suite scope intact.
 describe("Angular's worker and a switched manifest (spike B)", () => {
   it('fetches the manifest through the worker global fetch with a cache-busting query', () => {
     // Driver.fetchLatestManifest -> Driver.safeFetch -> this.scope.fetch(req), with scope = self.

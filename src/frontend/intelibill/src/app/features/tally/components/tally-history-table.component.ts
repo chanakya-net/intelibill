@@ -1,7 +1,7 @@
 import {
+  type TemplateRef,
   ChangeDetectionStrategy,
   Component,
-  TemplateRef,
   computed,
   inject,
   input,

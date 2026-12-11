@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
 import { DashboardService } from './dashboard.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('DashboardService', () => {
   let service: DashboardService;
   let httpMock: HttpTestingController;

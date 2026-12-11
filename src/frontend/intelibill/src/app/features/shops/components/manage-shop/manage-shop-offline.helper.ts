@@ -1,6 +1,6 @@
 import { invoiceErrorKey } from '../../../sales/utils/invoice-error-keys';
 import type { OfflineIssuanceReadiness } from '../../../sales/services/offline-licence-permit.service';
-import { OfflineSalesDeviceSettings } from '../../../../core/storage/offline-sales-device-settings.storage';
+import type { OfflineSalesDeviceSettings } from '../../../../core/storage/offline-sales-device-settings.storage';
 import type { OfflinePackStatus } from '../../../../core/storage/offline-pack-status.storage';
 
 export type OfflineReadinessState = 'enabled' | 'cannotIssue' | 'needsSetup';

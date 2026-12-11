@@ -18,6 +18,7 @@ const LONG_ACCOUNT: MockBankAccount = {
   accountHolderName: 'Alexandria Cassandra Long Account Holder Name',
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('bank-accounts', () => {
   test('renders an authenticated Owner list with account values', async ({ page }) => {
     const collector = collectBrowserFailures(page);

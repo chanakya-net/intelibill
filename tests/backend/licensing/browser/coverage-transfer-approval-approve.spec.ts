@@ -1,13 +1,14 @@
+import { requiredValue } from './required-value';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { fillSecret, otp } from './admin-recovery-fixture';
 
-const scratch = process.env['COVERAGE_TRANSFER_APPROVAL_TEMPORARY']!;
-const merchant = process.env['COVERAGE_TRANSFER_APPROVAL_MERCHANT_WEB']!;
-const admin = process.env['COVERAGE_TRANSFER_APPROVAL_ADMIN_WEB']!;
-const evidence = process.env['COVERAGE_TRANSFER_APPROVAL_EVIDENCE_DIR']!;
+const scratch = requiredValue(process.env['COVERAGE_TRANSFER_APPROVAL_TEMPORARY']);
+const merchant = requiredValue(process.env['COVERAGE_TRANSFER_APPROVAL_MERCHANT_WEB']);
+const admin = requiredValue(process.env['COVERAGE_TRANSFER_APPROVAL_ADMIN_WEB']);
+const evidence = requiredValue(process.env['COVERAGE_TRANSFER_APPROVAL_EVIDENCE_DIR']);
 const f = JSON.parse(readFileSync(join(scratch, 'sessions.json'), 'utf8'));
 async function checkpoint(signal: string, ack: string) {
   writeFileSync(join(scratch, signal), signal);
@@ -24,7 +25,9 @@ async function login(browser: Browser, email: string) {
 }
 
 async function consent(browser: Browser, payer: Page, receiver: Page) {
-  await payer.goto(merchant + '/billing/accounts/' + f.sourceId + '/subscriptions/' + f.term + '/transfers?sharedAccount=' + f.destinationId);
+  await payer.goto(
+    merchant + '/billing/accounts/' + f.sourceId + '/subscriptions/' + f.term + '/transfers?sharedAccount=' + f.destinationId
+  );
   await payer.getByTestId('transfer-shop').selectOption(f.shop);
   await expect(payer.getByTestId('transfer-destination')).toContainText('awaiting owner consent');
   await payer.getByTestId('transfer-treatment').selectOption('ReviewedAllocation');
@@ -36,7 +39,7 @@ async function consent(browser: Browser, payer: Page, receiver: Page) {
   await payer.getByTestId('transfer-submit').click();
   await payer.getByTestId('transfer-accept-SourceBillingOwner').click();
   await expect(payer.getByTestId('transfer-progress')).toContainText('1 of 3');
-  const link = (await payer.getByTestId('transfer-shop-link').getAttribute('href'))!;
+  const link = requiredValue((await payer.getByTestId('transfer-shop-link').getAttribute('href')));
   await receiver.goto(merchant + '/billing/accounts/' + f.destinationId + '/transfers');
   await receiver.getByTestId('transfer-accept-DestinationBillingOwner').click();
   await expect(receiver.getByTestId('transfer-progress')).toContainText('2 of 3');
@@ -49,7 +52,7 @@ async function consent(browser: Browser, payer: Page, receiver: Page) {
   await checkpoint('consented', 'ready');
   await payer.reload();
   await expect(payer.getByTestId('transfer-progress')).toContainText('3 of 3');
-  return link.split('/').at(-1)!;
+  return requiredValue(link.split('/').at(-1));
 }
 
 async function approve(browser: Browser, transfer: string) {
@@ -76,7 +79,7 @@ async function approve(browser: Browser, transfer: string) {
   await expect(page.getByRole('alert')).toContainText('Outcome unconfirmed');
   const key = await page.getByText(/Saved approval ·/).textContent();
   await page.reload();
-  await expect(page.getByText(/Saved approval ·/)).toHaveText(key!);
+  await expect(page.getByText(/Saved approval ·/)).toHaveText(requiredValue(key));
   const check = page.getByRole('button', { name: 'Check saved decision' });
   await check.click();
   await expect(page.getByTestId('transfer-outcome')).toContainText('Preparing');

@@ -17,7 +17,9 @@ test('@window-hold an open window keeps its hold against another page\'s idle re
   await expect(pageB.getByTestId('payment-razorpay-pay')).toBeVisible();
 
   // A opens the hosted window; its callback is held. B restores the pending claim and rechecks while A is open.
-  await pageA.evaluate(() => { (window as unknown as FixtureWindow).__razorpayHold = true; });
+  await pageA.evaluate(() => {
+    (window as unknown as FixtureWindow).__razorpayHold = true;
+  });
   const idleRecheck = verifyAnswer(pageB);
   await pageA.getByTestId('payment-razorpay-pay').click();
   await expect.poll(() => pageA.evaluate(() => typeof (window as unknown as FixtureWindow).__razorpayComplete)).toBe('function');

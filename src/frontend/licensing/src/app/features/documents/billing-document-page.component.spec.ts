@@ -31,7 +31,9 @@ import {
   v3VersionId,
   view,
 } from './billing-document-page.test-utils';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('accounting invoice attachment and supersession', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -75,7 +77,10 @@ describe('accounting invoice attachment and supersession', () => {
     const v1 = savedVersion(pending.operationKey);
     retry.flush(v1);
     (await h.take('GET', path)).flush(view([v1]));
-    await vi.waitFor(() => { h.sync(); expect(badges(h)).toEqual(['Current']); });
+    await vi.waitFor(() => {
+      h.sync();
+      expect(badges(h)).toEqual(['Current']);
+    });
     expect(h.page().textContent).toContain('Accounting invoice attached.');
     expect(h.records.get(draftKey)).toEqual({ revision: 1 });
     h.http.verify();
@@ -87,7 +92,14 @@ describe('accounting invoice attachment and supersession', () => {
     const op3 = '99999999-9999-4999-8999-999999999993';
     const h = await open(['billing'], [v1], [op2, op3]);
 
-    await openCorrectionPreview(h, other, 1, [v1], v2Metadata, v2Bytes, 'Fix GSTIN on customer invoice', 'c'.repeat(64));
+    await openCorrectionPreview(
+      h,
+      { predecessorId: other, predecessorVersion: 1, docs: [v1] },
+      v2Metadata,
+      v2Bytes,
+      'Fix GSTIN on customer invoice',
+      'c'.repeat(64),
+    );
     expect(h.page().textContent).toContain('INV-114');
     const upload = await confirmCorrectionUpload(h, other);
     const savedDraft = h.records.get(draftKey) as { pending: InvoiceIntent };
@@ -106,19 +118,32 @@ describe('accounting invoice attachment and supersession', () => {
     });
     (await h.take('GET', `${path}/operations/${op2}`)).flush(v2);
     (await h.take('GET', path)).flush(view([v2, v1]));
-    await vi.waitFor(() => { h.sync(); expect(badges(h)).toEqual(['Current', 'Historical']); });
+    await vi.waitFor(() => {
+      h.sync();
+      expect(badges(h)).toEqual(['Current', 'Historical']);
+    });
     expect(h.page().textContent).toContain('Corrective invoice version attached.');
     expect(h.records.get(draftKey)).toEqual({ revision: 1 });
 
     // Issue v3 from the same screen after settlement reloaded revision & canonical history.
-    await openCorrectionPreview(h, v2VersionId, 2, [v2, v1], v3Metadata, v3Bytes, 'Second reissue', 'd'.repeat(64));
+    await openCorrectionPreview(
+      h,
+      { predecessorId: v2VersionId, predecessorVersion: 2, docs: [v2, v1] },
+      v3Metadata,
+      v3Bytes,
+      'Second reissue',
+      'd'.repeat(64),
+    );
     const v3 = savedVersion(op3, {
       ...v3Metadata, version: 3, versionId: v3VersionId, supersedesVersionId: v2VersionId,
       supersessionReason: 'Second reissue',
     });
     (await confirmCorrectionUpload(h, v2VersionId)).flush(v3);
     (await h.take('GET', path)).flush(view([v3, v2, v1]));
-    await vi.waitFor(() => { h.sync(); expect(badges(h)).toEqual(['Current', 'Historical', 'Historical']); });
+    await vi.waitFor(() => {
+      h.sync();
+      expect(badges(h)).toEqual(['Current', 'Historical', 'Historical']);
+    });
     expect(h.page().textContent).toContain('Corrective invoice version attached.');
     expect(h.records.get(draftKey)).toEqual({ revision: 2 });
     h.http.verify();
@@ -132,7 +157,14 @@ describe('accounting invoice attachment and supersession', () => {
     });
     const h = await open(['billing'], [v1], [op2]);
 
-    await openCorrectionPreview(h, other, 1, [v1], v2Metadata, v2Bytes, 'Fix GSTIN', 'c'.repeat(64));
+    await openCorrectionPreview(
+      h,
+      { predecessorId: other, predecessorVersion: 1, docs: [v1] },
+      v2Metadata,
+      v2Bytes,
+      'Fix GSTIN',
+      'c'.repeat(64),
+    );
     (await confirmCorrectionUpload(h, other)).flush(v2);
     (await h.take('GET', path)).flush({ code: 'Service.Unavailable' }, { status: 503, statusText: 'Service Unavailable' });
 
@@ -146,7 +178,10 @@ describe('accounting invoice attachment and supersession', () => {
 
     click(h, 'Refresh invoice history');
     (await h.take('GET', path)).flush(view([v2, v1]));
-    await vi.waitFor(() => { h.sync(); expect(badges(h)).toEqual(['Current', 'Historical']); });
+    await vi.waitFor(() => {
+      h.sync();
+      expect(badges(h)).toEqual(['Current', 'Historical']);
+    });
     expect(h.page().textContent).toContain('Corrective invoice version attached.');
     h.http.verify();
   });
@@ -171,7 +206,10 @@ describe('accounting invoice attachment and supersession', () => {
 
     click(h, 'Refresh invoice history');
     (await h.take('GET', path)).flush(view([v1]));
-    await vi.waitFor(() => { h.sync(); expect(badges(h)).toEqual(['Current']); });
+    await vi.waitFor(() => {
+      h.sync();
+      expect(badges(h)).toEqual(['Current']);
+    });
     h.http.verify();
   });
 
@@ -196,7 +234,14 @@ describe('accounting invoice attachment and supersession', () => {
     expect(h.page().querySelector('[data-version="1"]')?.textContent).toContain('Historical');
     expect(h.page().textContent).not.toContain('Correction preview');
 
-    await openCorrectionPreview(h, v2VersionId, 2, [v2, v1], v3Metadata, v3Bytes, 'Correction on v2', 'd'.repeat(64));
+    await openCorrectionPreview(
+      h,
+      { predecessorId: v2VersionId, predecessorVersion: 2, docs: [v2, v1] },
+      v3Metadata,
+      v3Bytes,
+      'Correction on v2',
+      'd'.repeat(64),
+    );
     expect(h.page().textContent).toContain('INV-114-CORR-1');
     h.http.verify();
   });
@@ -207,7 +252,14 @@ describe('accounting invoice attachment and supersession', () => {
       ...v2Metadata, version: 2, versionId: v2VersionId, supersedesVersionId: other, supersessionReason: 'Concurrent fix',
     });
     const h = await open(['billing'], [v1]);
-    await openCorrectionPreview(h, other, 1, [v1], v2Metadata, v2Bytes, 'My correction', 'e'.repeat(64));
+    await openCorrectionPreview(
+      h,
+      { predecessorId: other, predecessorVersion: 1, docs: [v1] },
+      v2Metadata,
+      v2Bytes,
+      'My correction',
+      'e'.repeat(64),
+    );
     (await confirmCorrectionUpload(h, other)).flush(
       { code: 'BillingDocument.PredecessorStale' }, { status: 409, statusText: 'Conflict' },
     );
@@ -284,25 +336,33 @@ describe('accounting invoice attachment and supersession', () => {
     expect(h.page().querySelector('[role="alert"]')?.textContent?.trim()).toBe(hi.resolution.documents.errors.invalidFileName);
 
     // Missing metadata client-side validation error must resolve from hi-IN dictionary.
-    const fileInput = h.page().querySelector<HTMLInputElement>('input[type=file]')!;
+    const fileInput = requiredValue(h.page().querySelector<HTMLInputElement>('input[type=file]'));
     Object.defineProperty(fileInput, 'files', {
       configurable: true,
-      value: { item: () => ({ name: metadata.fileName, type: 'application/pdf', size: bytes.length, arrayBuffer: async () => Uint8Array.from(bytes).buffer }) },
+      value: { item: () => ({
+        name: metadata.fileName,
+        type: 'application/pdf',
+        size: bytes.length,
+        arrayBuffer: async () => Uint8Array.from(bytes).buffer
+      }) },
     });
-    h.page().querySelector<HTMLInputElement>('[name=issuerName]')!.value = '';
-    fileInput.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    requiredValue(h.page().querySelector<HTMLInputElement>('[name=issuerName]')).value = '';
+    requiredValue(fileInput.form).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await h.waitForText(hi.resolution.documents.errors.missingMetadata);
     expect(h.page().querySelector('[role="alert"]')?.textContent?.trim()).toBe(hi.resolution.documents.errors.missingMetadata);
 
     // Valid preview shows localized attestation checkbox accessible name and heading.
-    await vi.waitFor(() => { h.sync(); expect(h.page().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false); });
+    await vi.waitFor(() => {
+      h.sync();
+      expect(h.page().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
+    });
     review(h);
     (await post(h, '/preview')).flush({ ...view(), metadata, version: 1, previewDigest: 'b'.repeat(64) });
     await vi.waitFor(() => {
       h.sync();
       expect(h.page().querySelector('#invoice-preview-heading')?.textContent?.trim()).toBe(hi.resolution.documents.previewHeading);
     });
-    const checkboxLabel = h.page().querySelector('input[type=checkbox]')!.closest('label')?.textContent?.trim() ?? '';
+    const checkboxLabel = requiredValue(h.page().querySelector('input[type=checkbox]')).closest('label')?.textContent?.trim() ?? '';
     expect(checkboxLabel).toBe(hi.resolution.documents.confirmAttach);
     h.http.verify();
   });

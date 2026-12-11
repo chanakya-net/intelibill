@@ -153,7 +153,10 @@ export class CheckoutReview {
         return;
       }
       await this.writeLocal(() => this.drafts.finishAccept(scope, order, draft.command.operationKey, false));
-      if (current()) { this.acceptDraft.set(null); this.problem.set(null); }
+      if (current()) {
+        this.acceptDraft.set(null);
+        this.problem.set(null);
+      }
     }
     await this.show(invocation, quote);
   }
@@ -205,11 +208,19 @@ export class CheckoutReview {
   }
 
   private readLocal<T>(operation: () => T): T {
-    try { return operation(); } catch { throw new DraftError(); }
+    try {
+      return operation();
+    } catch {
+      throw new DraftError();
+    }
   }
 
   private async writeLocal<T>(operation: () => Promise<T>): Promise<T> {
-    try { return await operation(); } catch { throw new DraftError(); }
+    try {
+      return await operation();
+    } catch {
+      throw new DraftError();
+    }
   }
 }
 

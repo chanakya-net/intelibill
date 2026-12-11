@@ -1,5 +1,5 @@
-import { SupplierLedgerEntry } from '../services/supplier-ledger.service';
-import { Supplier } from '../services/supplier.service';
+import type { SupplierLedgerEntry } from '../services/supplier-ledger.service';
+import type { Supplier } from '../services/supplier.service';
 import { SuppliersActions } from './suppliers.actions';
 import { suppliersReducer } from './suppliers.reducer';
 
@@ -44,6 +44,7 @@ const ledgerEntries: readonly SupplierLedgerEntry[] = [
   },
 ];
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('suppliersReducer', () => {
   const initialState = suppliersReducer(undefined, { type: '@@INIT' } as never);
 

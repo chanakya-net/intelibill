@@ -31,6 +31,7 @@ function makeEvent(id: string, occurredAt: string, overrides: Partial<AuditEvent
 
 const SCOPE: ShopScope = { userId: 'user-1', shopId: 'shop-1', epoch: 1 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('auditFeature reducer and helpers', () => {
   it('replaces events on initial load and sorts descending by occurredAt', () => {
     const older = makeEvent('e-1', '2026-12-08T09:00:00.000Z');

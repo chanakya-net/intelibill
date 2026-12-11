@@ -2,11 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import type { DiscountConditions } from './discount-conditions-form.component';
 import {
-  DiscountConditions,
   DiscountConditionsFormComponent,
 } from './discount-conditions-form.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('DiscountConditionsFormComponent', () => {
   const makeConditions = (overrides: Partial<DiscountConditions> = {}): DiscountConditions => ({
     ruleType: 'BatchPercentage',

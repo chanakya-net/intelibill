@@ -2,6 +2,8 @@
 
 Provider Console Angular app (`ADMIN`, package `intelibill-admin`) operating `/api/admin/**` on the [licensing service](../../backend/licensing/README.md). Architecture and proxy traps: [architecture_doc/architecture.md](architecture_doc/architecture.md). Cross-service local stack: [docs/licensing-rollout.md](../../../docs/licensing-rollout.md).
 
+Run `bun run lint` from the repository root after `bun install --frozen-lockfile`. ESLint checks TypeScript and Angular templates. Stylelint checks CSS and SCSS. Warnings and unused exceptions fail the check. See [frontend checks](../../../scripts/quality/README.md).
+
 ## Commands
 
 Run from `src/frontend/licensing` after `bun install` at the repository root (Bun only, never `npm` or `yarn`):

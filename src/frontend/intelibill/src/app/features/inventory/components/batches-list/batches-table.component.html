@@ -25,6 +25,7 @@
     @for (batch of batches; track batch.id) {
       <article class="batch-card-item" [class.batch-card-item--voided]="batch.isVoided">
         <div class="batch-card-content">
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- This wrapper only stops child clicks from reaching the row action. -->
           <div class="batch-card-selection" (click)="$event.stopPropagation()">
             <input
               type="checkbox"
@@ -79,6 +80,7 @@
             {{ 'common.currencySymbol' | transloco }} {{ batch.salesPrice | number: '1.2-2' }}
           </div>
 
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- This wrapper only stops child clicks from reaching the row action. -->
           <div class="batch-card-actions" (click)="$event.stopPropagation()">
             <button
               type="button"

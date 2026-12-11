@@ -445,6 +445,7 @@
                             </div>
                           </td>
                           <td class="ib-table__num">
+                            @let fractionStep = lot.quantityScale === 2 ? 0.01 : 0.001;
                             <input
                               type="number"
                               class="ib-input ib-num text-right font-semibold"
@@ -459,9 +460,7 @@
                                   ? 1
                                   : lot.quantityScale === 1
                                     ? 0.1
-                                    : lot.quantityScale === 2
-                                      ? 0.01
-                                      : 0.001
+                                    : fractionStep
                               "
                               [disabled]="!shippable(lot)"
                               [(ngModel)]="quantities[lot.receiptValueId]"

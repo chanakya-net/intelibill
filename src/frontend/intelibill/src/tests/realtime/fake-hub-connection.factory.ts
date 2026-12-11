@@ -1,8 +1,8 @@
 import {
+  type HubConnectionLike,
+  type HubConnectionRequest,
+  type HubRetryPolicy,
   HubConnectionFactory,
-  HubConnectionLike,
-  HubConnectionRequest,
-  HubRetryPolicy,
 } from '../../app/core/services/hub-connection.factory';
 
 /**
@@ -21,7 +21,7 @@ export class FakeHubConnection implements HubConnectionLike {
   startFailure: Error | null = null;
 
   on<TPayload>(event: string, handler: (payload: TPayload) => void): void {
-    this.handlers.set(event, handler as (payload: never) => void);
+    this.handlers.set(event, handler);
   }
 
   onreconnected(callback: (connectionId?: string) => void): void {

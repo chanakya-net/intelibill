@@ -2,9 +2,9 @@ import {
   DEFAULT_DIRECTORY_QUERY,
   EMPTY_SUPPLIER_SUMMARY,
 } from '../../../shared/models/party-directory.models';
-import { SupplierLedgerEntry } from '../services/supplier-ledger.service';
-import { Supplier } from '../services/supplier.service';
-import { SuppliersState } from './suppliers.reducer';
+import type { SupplierLedgerEntry } from '../services/supplier-ledger.service';
+import type { Supplier } from '../services/supplier.service';
+import type { SuppliersState } from './suppliers.reducer';
 import {
   selectLedgerEntries,
   selectLedgerErrorMessage,

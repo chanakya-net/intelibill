@@ -119,7 +119,9 @@ test('affected owner consent and Billing Owner account request recover independe
     // The Billing Owner can see a prior notice. Finalization uses the latest merchant consent.
     let latestConsentKey: string | undefined;
     let finalizedConsentKey: string | undefined;
-    const account = accountFixture(() => { finalizedConsentKey = latestConsentKey; });
+    const account = accountFixture(() => {
+      finalizedConsentKey = latestConsentKey;
+    });
     const billingOwner = await browser.newPage({ serviceWorkers: 'block' });
     await mockSession(billingOwner, accountId, SHOP_B);
     await account.install(billingOwner);
@@ -197,7 +199,7 @@ async function loseShopConsentReply(page: Page, origin: string, record: (key: st
     expect(requests).toHaveLength(2);
     expect(requests[1]).toEqual(requests[0]);
     const storageKey = 'intelibill.billing.closure.v1:' + JSON.stringify([USER, SHOP_A, 'account']);
-    const draft = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), storageKey);
+    const draft = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), storageKey);
     expect(draft).toMatchObject({ operationKey: requests[0].operationKey, settled: true });
   };
 }
@@ -348,7 +350,10 @@ test('shop owner reviews again when licensing proves the old key has no decision
 
 async function mockSession(page: Page, visibleAccount: string | null = accountId, shop = SHOP_A) {
   await page.addInitScript(value => localStorage.setItem('inventory.auth.session.local', JSON.stringify(value)), session(shop));
-  await page.route(`**/api/licensing/shops/${SHOP_A}/status`, route => route.fulfill({ json: { ...fixtureStatus, accountId: visibleAccount } }));
+  await page.route(
+    `**/api/licensing/shops/${SHOP_A}/status`,
+    route => route.fulfill({ json: { ...fixtureStatus, accountId: visibleAccount } })
+  );
   await page.route(`**/api/licensing/shops/${SHOP_A}/trading-authority`, route => route.fulfill({ status: 403, json: {
     code: 'Licence.PendingActivation', status: 403,
   } }));
@@ -372,8 +377,14 @@ function updateQueue(page: Page, seed: boolean) {
       const store = tx.objectStore('queued-sales');
       if (seed) store.put(row);
       const read = store.get(row.key);
-      tx.oncomplete = () => { db.close(); resolve(read.result); };
-      tx.onerror = () => { db.close(); reject(tx.error); };
+      tx.oncomplete = () => {
+        db.close();
+        resolve(read.result);
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error);
+      };
     };
   }), { seed, row: queueRecord });
 }

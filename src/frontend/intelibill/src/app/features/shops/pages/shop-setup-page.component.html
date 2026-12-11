@@ -66,10 +66,12 @@
             @if (step.id === 'bank' && step.state === 'optional') {
               <p class="setup-muted">{{ 'shopSetup.bankHint' | transloco }}</p>
             }
-            @if ((step.id === 'business' || step.id === 'tax') && step.state === 'incomplete' && !setup.permissions.canEditShop) {
+            @let shopStep = step.id === 'business' || step.id === 'tax';
+            @if (shopStep && step.state === 'incomplete' && !setup.permissions.canEditShop) {
               <p class="setup-muted">{{ 'shopSetup.ownerOnly' | transloco }}</p>
             }
-            @if ((step.id === 'catalog' || step.id === 'stock') && step.state === 'incomplete' && !setup.permissions.canEditCatalog) {
+            @let catalogueStep = step.id === 'catalog' || step.id === 'stock';
+            @if (catalogueStep && step.state === 'incomplete' && !setup.permissions.canEditCatalog) {
               <p class="setup-muted">{{ 'shopSetup.catalogRole' | transloco }}</p>
             }
           </div>

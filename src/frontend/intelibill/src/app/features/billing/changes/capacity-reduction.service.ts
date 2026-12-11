@@ -190,74 +190,162 @@ export class CapacityReductionService {
     return this.payments.read(scope, orderId);
   }
 
-  createPreview(scope: CheckoutScope, term: string, command: CreateCapacityReductionPreview): Promise<CapacityReductionPreview> {
-    return firstValueFrom(this.http.post<CapacityReductionPreview>(this.basePath(scope, term) + '/previews', command,
-      { context: scopedRequestContext(scope) }));
+  createPreview(
+    scope: CheckoutScope,
+    term: string,
+    command: CreateCapacityReductionPreview,
+  ): Promise<CapacityReductionPreview> {
+    return firstValueFrom(
+      this.http.post<CapacityReductionPreview>(this.basePath(scope, term) + '/previews', command, {
+        context: scopedRequestContext(scope),
+      }),
+    );
   }
 
-  schedule(scope: CheckoutScope, term: string, command: ScheduleCapacityReduction): Promise<ScheduledCapacityReduction> {
-    return firstValueFrom(this.http.post<ScheduledCapacityReduction>(this.basePath(scope, term), command,
-      { context: scopedRequestContext(scope) }));
+  schedule(
+    scope: CheckoutScope,
+    term: string,
+    command: ScheduleCapacityReduction,
+  ): Promise<ScheduledCapacityReduction> {
+    return firstValueFrom(
+      this.http.post<ScheduledCapacityReduction>(this.basePath(scope, term), command, {
+        context: scopedRequestContext(scope),
+      }),
+    );
   }
 
   readSchedule(scope: CheckoutScope, term: string): Promise<ScheduledCapacityReduction> {
-    return firstValueFrom(this.http.get<ScheduledCapacityReduction>(this.basePath(scope, term),
-      { context: scopedRequestContext(scope) }));
+    return firstValueFrom(
+      this.http.get<ScheduledCapacityReduction>(this.basePath(scope, term), {
+        context: scopedRequestContext(scope),
+      }),
+    );
   }
 
-  recoverSchedule(scope: CheckoutScope, term: string, operationKey: string): Promise<ScheduledCapacityReduction> {
-    return firstValueFrom(this.http.get<ScheduledCapacityReduction>(
-      this.basePath(scope, term) + '/operations/' + encodeURIComponent(operationKey),
-      { context: scopedRequestContext(scope) }));
+  recoverSchedule(
+    scope: CheckoutScope,
+    term: string,
+    operationKey: string,
+  ): Promise<ScheduledCapacityReduction> {
+    return firstValueFrom(
+      this.http.get<ScheduledCapacityReduction>(
+        this.basePath(scope, term) + '/operations/' + encodeURIComponent(operationKey),
+        { context: scopedRequestContext(scope) },
+      ),
+    );
   }
 
-  createOrder(scope: CheckoutScope, term: string, scheduleId: string, command: CreateReductionOrder): Promise<Quote> {
-    return firstValueFrom(this.http.post<Quote>(
-      this.basePath(scope, term) + '/' + encodeURIComponent(scheduleId) + '/order', command,
-      { context: scopedRequestContext(scope) }));
+  createOrder(
+    scope: CheckoutScope,
+    term: string,
+    scheduleId: string,
+    command: CreateReductionOrder,
+  ): Promise<Quote> {
+    return firstValueFrom(
+      this.http.post<Quote>(
+        this.basePath(scope, term) + '/' + encodeURIComponent(scheduleId) + '/order',
+        command,
+        { context: scopedRequestContext(scope) },
+      ),
+    );
   }
 
-  resolve(scope: CheckoutScope, term: string, scheduleId: string, command: ResolveCapacityReduction): Promise<ScheduledCapacityReduction> {
-    return firstValueFrom(this.http.post<ScheduledCapacityReduction>(
-      this.basePath(scope, term) + '/' + encodeURIComponent(scheduleId) + '/resolve', command,
-      { context: scopedRequestContext(scope) }));
+  resolve(
+    scope: CheckoutScope,
+    term: string,
+    scheduleId: string,
+    command: ResolveCapacityReduction,
+  ): Promise<ScheduledCapacityReduction> {
+    return firstValueFrom(
+      this.http.post<ScheduledCapacityReduction>(
+        this.basePath(scope, term) + '/' + encodeURIComponent(scheduleId) + '/resolve',
+        command,
+        { context: scopedRequestContext(scope) },
+      ),
+    );
   }
 
-  async previewShops(scope: CheckoutScope, preview: CapacityReductionPreview, current: () => boolean): Promise<CapacityReductionShop[]> {
-    const url = this.basePath(scope, preview.termId) + '/previews/' + encodeURIComponent(preview.previewId) + '/shops';
-    return this.loadShops(scope, url, preview.previewId, preview.sourceShopCount, preview.sourceShopHash, current);
+  async previewShops(
+    scope: CheckoutScope,
+    preview: CapacityReductionPreview,
+    current: () => boolean,
+  ): Promise<CapacityReductionShop[]> {
+    const url =
+      this.basePath(scope, preview.termId) + '/previews/' + encodeURIComponent(preview.previewId) + '/shops';
+    return this.loadShops(
+      scope,
+      url,
+      preview.previewId,
+      preview.sourceShopCount,
+      preview.sourceShopHash,
+      current,
+    );
   }
 
-  async scheduleShops(scope: CheckoutScope, schedule: ScheduledCapacityReduction, current: () => boolean): Promise<CapacityReductionShop[]> {
-    const url = this.basePath(scope, schedule.termId) + '/' + encodeURIComponent(schedule.scheduleId) + '/shops';
-    const shops = await this.loadShops(scope, url, schedule.scheduleId, schedule.sourceShopCount, schedule.sourceShopHash, current);
-    const retained = shops.filter(s => s.retained === true);
-    if (retained.length !== schedule.retainedShopCount ||
-      await shopSetHash(retained.map(s => s.shopId)) !== schedule.retainedShopHash)
+  async scheduleShops(
+    scope: CheckoutScope,
+    schedule: ScheduledCapacityReduction,
+    current: () => boolean,
+  ): Promise<CapacityReductionShop[]> {
+    const url =
+      this.basePath(scope, schedule.termId) + '/' + encodeURIComponent(schedule.scheduleId) + '/shops';
+    const shops = await this.loadShops(
+      scope,
+      url,
+      schedule.scheduleId,
+      schedule.sourceShopCount,
+      schedule.sourceShopHash,
+      current,
+    );
+    const retained = shops.filter((s) => s.retained === true);
+    if (
+      retained.length !== schedule.retainedShopCount ||
+      (await shopSetHash(retained.map((s) => s.shopId))) !== schedule.retainedShopHash
+    )
       throw new Error('Invalid reduction retained shop set');
     return shops;
   }
 
-  private async loadShops(scope: CheckoutScope, url: string, referenceId: string, expectedCount: number,
-    expectedHash: string, current: () => boolean): Promise<CapacityReductionShop[]> {
+  private async loadShops(
+    scope: CheckoutScope,
+    url: string,
+    referenceId: string,
+    expectedCount: number,
+    expectedHash: string,
+    current: () => boolean,
+  ): Promise<CapacityReductionShop[]> {
     const shops: CapacityReductionShop[] = [];
     let after: string | null = null;
     do {
-      const page: CapacityReductionShopPage = await firstValueFrom(this.http.get<CapacityReductionShopPage>(url,
-        { context: scopedRequestContext(scope), params: after ? { after } : {} }));
-      if (!current() || page.accountId !== scope.account || page.referenceId !== referenceId ||
-        (page.nextCursor && after && page.nextCursor <= after))
+      const page: CapacityReductionShopPage = await firstValueFrom(
+        this.http.get<CapacityReductionShopPage>(url, {
+          context: scopedRequestContext(scope),
+          params: after ? { after } : {},
+        }),
+      );
+      if (
+        !current() ||
+        page.accountId !== scope.account ||
+        page.referenceId !== referenceId ||
+        (page.nextCursor && after && page.nextCursor <= after)
+      )
         throw new Error('Invalid capacity reduction shop page');
       shops.push(...page.items);
       after = page.nextCursor;
     } while (after && shops.length <= expectedCount);
-    if (shops.length !== expectedCount || await shopSetHash(shops.map(s => s.shopId)) !== expectedHash)
+    if (shops.length !== expectedCount || (await shopSetHash(shops.map((s) => s.shopId))) !== expectedHash)
       throw new Error('Invalid capacity reduction shop set');
     return shops;
   }
 
   private basePath(scope: CheckoutScope, term: string): string {
-    return API_BASE_URL + '/billing/accounts/' + encodeURIComponent(scope.account) + '/subscriptions/' +
-      encodeURIComponent(term) + '/capacity-reductions';
+    return (
+      API_BASE_URL +
+      '/billing/accounts/' +
+      encodeURIComponent(scope.account) +
+      '/subscriptions/' +
+      encodeURIComponent(term) +
+      '/capacity-reductions'
+    );
   }
 }

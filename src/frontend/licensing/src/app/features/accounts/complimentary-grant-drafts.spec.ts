@@ -11,12 +11,18 @@ const command: GrantCommand = {
 function memoryStorage(): Storage {
   const items = new Map<string, string>();
   return {
-    get length() { return items.size; },
+    get length() {
+      return items.size;
+    },
     clear: () => items.clear(),
     getItem: (key: string) => items.get(key) ?? null,
     key: (index: number) => [...items.keys()][index] ?? null,
-    removeItem: (key: string) => { items.delete(key); },
-    setItem: (key: string, value: string) => { items.set(key, String(value)); },
+    removeItem: (key: string) => {
+      items.delete(key);
+    },
+    setItem: (key: string, value: string) => {
+      items.set(key, String(value));
+    },
   };
 }
 
@@ -34,7 +40,9 @@ describe('complimentary grant drafts', () => {
   });
 
   it('reports a storage failure instead of pretending the request is recoverable', () => {
-    const failing = { setItem: () => { throw new Error('quota'); }, getItem: () => null, removeItem: () => undefined } as unknown as Storage;
+    const failing = { setItem: () => {
+      throw new Error('quota');
+    }, getItem: () => null, removeItem: () => undefined } as unknown as Storage;
     expect(grantDrafts.write({ adminId: 'a1', accountId: 'acc-1', createdAt: 1, command }, failing)).toBe(false);
   });
 

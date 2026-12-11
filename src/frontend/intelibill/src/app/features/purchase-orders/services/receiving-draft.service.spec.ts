@@ -2,7 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { IDBFactory, IDBDatabase as FakeDatabase } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReceivingDraftService } from './receiving-draft.service';
-import { ReceivingEditableDraft } from './receiving.models';
+import type { ReceivingEditableDraft } from './receiving.models';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 const owner = { userId: 'user-1', shopId: 'shop-1' };
 const draft: ReceivingEditableDraft = {
   referenceNumber: ' reference ',
@@ -26,6 +27,7 @@ const draft: ReceivingEditableDraft = {
     },
   ],
 };
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ReceivingDraftService', () => {
   let service: ReceivingDraftService;
   beforeEach(() => {
@@ -53,38 +55,38 @@ describe('ReceivingDraftService', () => {
         0,
       ),
     ]);
-    expect(a.pending!.payload).toEqual(b.pending!.payload);
-    expect(a.pending!.operationId).toBe(b.pending!.operationId);
-    expect(b.pending!.status).toBe('unknown');
+    expect(requiredValue(a.pending).payload).toEqual(requiredValue(b.pending).payload);
+    expect(requiredValue(a.pending).operationId).toBe(requiredValue(b.pending).operationId);
+    expect(requiredValue(b.pending).status).toBe('unknown');
     await expect(service.save(owner, 'po-1', draft, a.revision)).rejects.toThrow();
-    await service.markUnknown(owner, 'po-1', a.pending!.operationId);
+    await service.markUnknown(owner, 'po-1', requiredValue(a.pending).operationId);
     const replay = await new ReceivingDraftService().prepare(
       owner,
       'po-1',
       { ...draft, lines: [] },
       0,
     );
-    expect(JSON.stringify(replay.pending!.payload)).toBe(JSON.stringify(a.pending!.payload));
+    expect(JSON.stringify(requiredValue(replay.pending).payload)).toBe(JSON.stringify(requiredValue(a.pending).payload));
     await expect(service.discard(owner, 'po-1', replay.revision)).rejects.toThrow();
   });
   it('rejects stale editor revisions without losing the saved fields, including invalid input', async () => {
     const invalid = { ...draft, lines: [{ ...draft.lines[0], quantity: null }] };
     await service.save(owner, 'po-1', invalid, 0);
     await expect(service.save(owner, 'po-1', draft, 0)).rejects.toThrow();
-    expect((await service.load(owner, 'po-1'))!.draft).toEqual(invalid);
+    expect(requiredValue((await service.load(owner, 'po-1'))).draft).toEqual(invalid);
   });
   it('settles only the matching operation; rejection keeps editable input; confirmation tombstones it', async () => {
     const prepared = await service.prepare(owner, 'po-1', draft, 0);
     await service.settle(owner, 'po-1', 'unrelated', 'confirmed');
-    expect((await service.load(owner, 'po-1'))!.pending).toEqual(prepared.pending);
-    await service.settle(owner, 'po-1', prepared.pending!.operationId, 'rejected');
-    const rejected = (await service.load(owner, 'po-1'))!;
+    expect(requiredValue((await service.load(owner, 'po-1'))).pending).toEqual(prepared.pending);
+    await service.settle(owner, 'po-1', requiredValue(prepared.pending).operationId, 'rejected');
+    const rejected = requiredValue((await service.load(owner, 'po-1')));
     expect(rejected.pending).toBeNull();
     expect(rejected.draft).toEqual(draft);
     const next = await service.prepare(owner, 'po-1', draft, rejected.revision);
-    await service.settle(owner, 'po-1', next.pending!.operationId, 'confirmed');
-    const tombstone = (await new ReceivingDraftService().load(owner, 'po-1'))!;
-    expect(tombstone.confirmedOperationId).toBe(next.pending!.operationId);
+    await service.settle(owner, 'po-1', requiredValue(next.pending).operationId, 'confirmed');
+    const tombstone = requiredValue((await new ReceivingDraftService().load(owner, 'po-1')));
+    expect(tombstone.confirmedOperationId).toBe(requiredValue(next.pending).operationId);
     await expect(service.prepare(owner, 'po-1', draft, tombstone.revision)).rejects.toThrow();
     await expect(service.save(owner, 'po-1', draft, tombstone.revision)).rejects.toThrow();
   });
@@ -130,16 +132,16 @@ describe('ReceivingDraftService', () => {
     let failing = abortWrites();
     await expect(service.prepare(owner, 'po-1', draft, saved.revision)).rejects.toThrow();
     failing.mockRestore();
-    expect((await service.load(owner, 'po-1'))!.pending).toBeNull();
+    expect(requiredValue((await service.load(owner, 'po-1'))).pending).toBeNull();
     const prepared = await service.prepare(owner, 'po-1', draft, saved.revision);
-    await service.settle(owner, 'po-1', prepared.pending!.operationId, 'confirmed');
-    const confirmed = (await service.load(owner, 'po-1'))!;
+    await service.settle(owner, 'po-1', requiredValue(prepared.pending).operationId, 'confirmed');
+    const confirmed = requiredValue((await service.load(owner, 'po-1')));
     failing = abortWrites();
     await expect(service.discard(owner, 'po-1', confirmed.revision)).rejects.toThrow();
     failing.mockRestore();
     await expect(service.prepare(owner, 'po-1', draft, confirmed.revision)).rejects.toThrow();
-    expect((await service.load(owner, 'po-1'))!.confirmedOperationId).toBe(
-      prepared.pending!.operationId,
+    expect(requiredValue((await service.load(owner, 'po-1'))).confirmedOperationId).toBe(
+      requiredValue(prepared.pending).operationId,
     );
   });
   it('classifies failure and updates the current unknown record inside one transaction; unmatched settlement is a no-op', async () => {
@@ -149,13 +151,13 @@ describe('ReceivingDraftService', () => {
     const failed = await service.settleFailure(
       owner,
       'po-1',
-      first.pending!.operationId,
+      requiredValue(first.pending).operationId,
       new HttpErrorResponse({ status: 401 }),
       false,
     );
     expect(failed.outcome).toBe('unknown');
     expect(failed.matched).toBe(true);
-    expect(failed.record!.pending!.operationId).toBe(first.pending!.operationId);
+    expect(requiredValue(requiredValue(failed.record).pending).operationId).toBe(requiredValue(first.pending).operationId);
     const before = await service.load(owner, 'po-1');
     expect(await service.settle(owner, 'po-1', 'unrelated', 'confirmed')).toEqual(before);
     expect(await service.isConfirmed(owner, 'po-1', 'unrelated')).toBe(false);
@@ -174,21 +176,21 @@ describe('ReceivingDraftService', () => {
 
   it('retains exact durable proof after another tab cleans the tombstone, without granting authority over a replacement', async () => {
     const prepared = await service.prepare(owner, 'po-1', draft, 0);
-    const op = prepared.pending!.operationId;
+    const op = requiredValue(prepared.pending).operationId;
     const confirmed = await service.settle(owner, 'po-1', op, 'confirmed');
-    expect(confirmed!.confirmedOperationId).toBe(op);
+    expect(requiredValue(confirmed).confirmedOperationId).toBe(op);
     expect(await new ReceivingDraftService().clearConfirmed(owner, 'po-1', op)).toBe(true);
     expect(await service.load(owner, 'po-1')).toBeNull();
     expect(await service.isConfirmed(owner, 'po-1', op)).toBe(true);
     const replacement = await service.save(owner, 'po-1', { ...draft, notes: 'new work' }, 0);
     expect(await service.clearConfirmed(owner, 'po-1', op)).toBe(false);
     expect(await service.settle(owner, 'po-1', op, 'confirmed')).toEqual(replacement);
-    expect((await service.load(owner, 'po-1'))!.draft.notes).toBe('new work');
+    expect(requiredValue((await service.load(owner, 'po-1'))).draft.notes).toBe('new work');
     expect(await service.isConfirmed({ ...owner, shopId: 'other-shop' }, 'po-1', op)).toBe(false);
   });
   it('claims recovery only for the exact current operation and frozen payload, refusing vanished/replaced work', async () => {
     const prepared = await service.prepare(owner, 'po-1', draft, 0);
-    const pending = prepared.pending!;
+    const pending = requiredValue(prepared.pending);
     await expect(
       service.claimRecovery(owner, 'po-1', 'wrong-operation', pending.payload),
     ).rejects.toThrow();
@@ -208,10 +210,10 @@ describe('ReceivingDraftService', () => {
       pending.operationId,
       pending.payload,
     );
-    expect(claimed.pending!.status).toBe('unknown');
-    expect(claimed.pending!.payload).toEqual(pending.payload);
+    expect(requiredValue(claimed.pending).status).toBe('unknown');
+    expect(requiredValue(claimed.pending).payload).toEqual(pending.payload);
     await service.settle(owner, 'po-1', pending.operationId, 'rejected');
-    const rejected = (await service.load(owner, 'po-1'))!;
+    const rejected = requiredValue((await service.load(owner, 'po-1')));
     const replacement = await service.save(
       owner,
       'po-1',

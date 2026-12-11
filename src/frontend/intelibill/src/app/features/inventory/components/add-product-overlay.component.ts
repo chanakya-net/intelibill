@@ -1,5 +1,14 @@
+import type { GstSupplyClass } from '../../../shared/gst/gst-supply-class';
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, OnInit, Output, inject, signal,
+  type OnInit,
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  EventEmitter,
+  Output,
+  inject,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -11,11 +20,11 @@ import { firstValueFrom } from 'rxjs';
 
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
-import { BarcodeFilterEvent, InventoryBarcodeFieldComponent } from './barcode-field.component';
+import { type BarcodeFilterEvent, InventoryBarcodeFieldComponent } from './barcode-field.component';
 import { fillFromPickedHsnSuggestion, fillUntouchedFromHsnSuggestion } from './hsn-suggestion-popup/hsn-suggestion-form';
 import { HsnSuggestionPopupComponent } from './hsn-suggestion-popup/hsn-suggestion-popup.component';
 import { BarcodeScannerDialogComponent } from '../../../shared/components/barcode-scanner-dialog.component';
-import { RootState } from '../../../core/state/app.state';
+import type { RootState } from '../../../core/state/app.state';
 import { ProductCatalogSyncService } from '../../../core/services/product-catalog-sync.service';
 import { InventoryActions } from '../state/inventory.actions';
 import { HsnSuggestionLookupService } from '../services/hsn-suggestion-lookup.service';
@@ -25,7 +34,6 @@ import type { BarcodeDetection } from '../../../core/services/barcode-detector.s
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { GstClassificationFieldsComponent } from '../../../shared/gst/gst-classification-fields.component';
 import { bindGstClassificationControls, gstClassificationValidator } from '../../../shared/gst/gst-classification-form';
-import type { GstSupplyClass } from '../../../shared/gst/gst-supply-class';
 import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { ITEM_QUANTITY_SCALE_OPTIONS, bindQuantityScaleToUnit, quantityScaleToSend } from './item-unit-scale';
 import { selectInventoryErrorMessage, selectInventorySubmitting } from '../state/inventory.selectors';
@@ -85,7 +93,7 @@ export class AddProductOverlayComponent implements OnInit {
       description: ['', InputValidators.optionalText(1000)],
       uom: ['', InputValidators.requiredText(32)],
       quantityScale: [0],
-      supplyClass: ['Taxable' as GstSupplyClass],
+      supplyClass: this.formBuilder.nonNullable.control<GstSupplyClass>('Taxable'),
       hsnCode: ['', InputValidators.hsnSacCode()],
       defaultTaxRatePercent: [0, InputValidators.percentage()],
       isActive: [true],

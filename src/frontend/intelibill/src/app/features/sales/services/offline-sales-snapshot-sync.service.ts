@@ -2,7 +2,7 @@ import { underOfflineAuthorityLock } from '../../../core/storage/offline-issuanc
 import { observeShopDataRefusal } from '../../../core/context/shop-data-response';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { isOfflineSalesSnapshotMetadata, hasOfflineExpiryAuthority } from '../utils/offline-sales-snapshot.schema';
-import { Injectable, Optional } from '@angular/core';
+import { Inject, Injectable, Optional } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { SALE_ENDPOINTS } from '../../../core/auth/auth.constants';
@@ -16,7 +16,11 @@ import {
   type OfflineSellableBatchSnapshot,
   type OfflineSellableServiceSnapshot,
 } from '../../../core/storage/offline-sales-snapshot-indexeddb.service';
-import { parseInstantNanos, type OfflineLicencePermitBinding, type OfflineSnapshotLicencePermitRecord } from '../utils/offline-licence-permit';
+import {
+  parseInstantNanos,
+  type OfflineLicencePermitBinding,
+  type OfflineSnapshotLicencePermitRecord,
+} from '../utils/offline-licence-permit';
 import { OfflineLicencePermitService } from './offline-licence-permit.service';
 
 type OfflineSnapshotStreamRecord =
@@ -32,7 +36,11 @@ type OfflineSnapshotStreamRecord =
       readonly complete: {
         readonly snapshotId: string;
         readonly completedAt: string;
-        readonly batchCount: number; readonly customerCount: number; readonly discountRuleCount: number; readonly activeLeaseCount: number; readonly serviceCount: number;
+        readonly batchCount: number;
+        readonly customerCount: number;
+        readonly discountRuleCount: number;
+        readonly activeLeaseCount: number;
+        readonly serviceCount: number;
       };
     }
   | {
@@ -65,13 +73,25 @@ function buildSnapshotStreamUrl(binding: OfflineLicencePermitBinding | null): st
 @Injectable({ providedIn: 'root' })
 export class OfflineSalesSnapshotSyncService {
   constructor(
-    private readonly authService: AuthService,
+    // eslint-disable-next-line @angular-eslint/prefer-inject -- The snapshot service also supports direct construction outside Angular.
+    @Inject(AuthService) private readonly authService: AuthService,
+    // eslint-disable-next-line @angular-eslint/prefer-inject -- The snapshot service also supports direct construction outside Angular.
+    @Inject(OfflineSalesSnapshotIndexedDbService)
     private readonly snapshotDb: OfflineSalesSnapshotIndexedDbService,
-    private readonly context: ShopContextService,
-    @Optional() private readonly licencePermit?: OfflineLicencePermitService,
+    // eslint-disable-next-line @angular-eslint/prefer-inject -- The snapshot service also supports direct construction outside Angular.
+    @Inject(ShopContextService) private readonly context: ShopContextService,
+    // eslint-disable-next-line @angular-eslint/prefer-inject -- The snapshot service also supports direct construction outside Angular.
+    @Optional()
+    @Inject(OfflineLicencePermitService)
+    private readonly licencePermit?: OfflineLicencePermitService,
   ) {}
 
-  async syncForShop(shopId: string, explicitBinding?: OfflineLicencePermitBinding | null, candidate?: PromotePermitCandidate): Promise<void> {
+  // eslint-disable-next-line complexity, max-lines-per-function -- Keep stream processing and promotion in the original async sequence.
+  async syncForShop(
+    shopId: string,
+    explicitBinding?: OfflineLicencePermitBinding | null,
+    candidate?: PromotePermitCandidate,
+  ): Promise<void> {
     const token = this.authService.getAccessToken();
     if (!token || !shopId) return;
 
@@ -85,36 +105,60 @@ export class OfflineSalesSnapshotSyncService {
     const epoch = this.context.epoch();
     const originalLease = this.licencePermit?.activeLeaseId(shopId);
     const binding =
-      explicitBinding === undefined ? ((await this.licencePermit?.resolveBinding(shopId)) ?? null) : explicitBinding;
+      explicitBinding === undefined
+        ? ((await this.licencePermit?.resolveBinding(shopId)) ?? null)
+        : explicitBinding;
     const abort = new AbortController();
     const unregister = this.context.onDetach(() => abort.abort());
     const ensureScope = () => {
-      if (this.context.epoch() !== epoch || !this.context.isCurrent(invocation) || this.context.dataRestricted())
+      if (
+        this.context.epoch() !== epoch ||
+        !this.context.isCurrent(invocation) ||
+        this.context.dataRestricted()
+      )
         throw new Error('Snapshot scope changed.');
     };
-    const received = { batchCount: 0, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 0 };
+    const received = {
+      batchCount: 0,
+      customerCount: 0,
+      discountRuleCount: 0,
+      activeLeaseCount: 0,
+      serviceCount: 0,
+    };
     const seen = new Set<string>();
     const promote = async (value: Extract<OfflineSnapshotStreamRecord, { type: 'complete' }>['complete']) => {
       ensureScope();
-      if (!authority || value.snapshotId !== snapshotId || Object.entries(received).some(([key, count]) => value[key as keyof typeof received] !== count)) throw new Error('Incomplete snapshot record counts.');
+      if (
+        !authority ||
+        value.snapshotId !== snapshotId ||
+        Object.entries(received).some(([key, count]) => value[key as keyof typeof received] !== count)
+      )
+        throw new Error('Incomplete snapshot record counts.');
       await underOfflineAuthorityLock(shopId, async () => {
         ensureScope();
         const usable = await this.snapshotDb.getUsableSnapshotInfo(shopId);
         const prior = parseInstantNanos(usable?.completedAt);
         const completed = parseInstantNanos(value.completedAt);
-        if (completed === null || (prior !== null && completed < prior)) throw new Error('Reordered snapshot completion.');
+        if (completed === null || (prior !== null && completed < prior))
+          throw new Error('Reordered snapshot completion.');
         const complete = async () => {
           ensureScope();
           await this.snapshotDb.markComplete(value.snapshotId, shopId, value.completedAt, abort.signal);
           snapshotCommitted = true;
         };
-        if (originalLease !== this.licencePermit?.activeLeaseId(shopId)) throw new Error('Snapshot lease changed.');
+        if (originalLease !== this.licencePermit?.activeLeaseId(shopId))
+          throw new Error('Snapshot lease changed.');
         if (candidate) return candidate(pendingPermitRecord, value.snapshotId, value.completedAt, complete);
         await complete();
         if (!binding || !pendingPermitRecord || !this.licencePermit) return;
         try {
           ensureScope();
-          await this.licencePermit.acceptDeliveredPermitUnderLock(binding, pendingPermitRecord, value.snapshotId, value.completedAt);
+          await this.licencePermit.acceptDeliveredPermitUnderLock(
+            binding,
+            pendingPermitRecord,
+            value.snapshotId,
+            value.completedAt,
+          );
         } catch {
           // The snapshot remains usable if permit storage or verification fails.
         }
@@ -158,35 +202,37 @@ export class OfflineSalesSnapshotSyncService {
           if (!trimmed) continue;
 
           ensureScope();
-          let record: OfflineSnapshotStreamRecord;
-          try {
-            record = JSON.parse(trimmed) as OfflineSnapshotStreamRecord;
-          } catch { throw new Error('Malformed snapshot record.'); }
+          const record = readSnapshotRecord(trimmed);
 
           if (record.type === 'metadata') {
-            if (snapshotId) throw new Error('Duplicate snapshot metadata.');
-            if (candidate && record.metadata.shopId !== shopId) throw new Error('Wrong candidate shop.');
+            validateMetadata(snapshotId, candidate, record, shopId);
             catalogVersion = record.metadata.catalogVersion ?? 0;
-            authority = record.metadata.shopId === shopId && record.metadata.schemaVersion === 4 && isOfflineSalesSnapshotMetadata(record.metadata);
+            authority =
+              record.metadata.shopId === shopId &&
+              record.metadata.schemaVersion === 4 &&
+              isOfflineSalesSnapshotMetadata(record.metadata);
             await this.snapshotDb.beginAttempt(record.metadata, !!candidate);
             snapshotId = record.metadata.snapshotId;
-            if (!authority) {
-              await this.snapshotDb.markFailed(snapshotId, shopId, 'Expiry.RefreshRequired', 'Refresh the expiry catalog online.');
-              return;
-            }
-            continue;
+          }
+          if (record.type === 'metadata' && authority) continue;
+          if (record.type === 'metadata') {
+            await this.snapshotDb.markFailed(
+              record.metadata.snapshotId,
+              shopId,
+              'Expiry.RefreshRequired',
+              'Refresh the expiry catalog online.',
+            );
+            return;
           }
 
           if (!snapshotId) {
             continue;
           }
 
-          const entityId = record.type === 'batch' ? record.batch.batchId : record.type === 'customer' ? record.customer.customerId : record.type === 'discountRule' ? record.discountRule.ruleId : record.type === 'activeLease' ? record.activeLease.leaseId : record.type === 'service' ? record.service.serviceId : null;
-          if (!['complete', 'error', 'licencePermit'].includes(record.type) && !entityId) throw new Error('Missing snapshot entity identity.');
-          if (entityId) { const key = `${record.type}:${entityId}`; if (seen.has(key)) throw new Error('Duplicate snapshot entity.'); seen.add(key); }
+          trackEntity(record, seen);
           switch (record.type) {
             case 'batch':
-              if (!hasOfflineExpiryAuthority(record.batch, catalogVersion)) throw new Error('Incomplete lot authority.');
+              requireLotAuthority(record.batch, catalogVersion);
               received.batchCount++;
               await this.snapshotDb.writeBatch(snapshotId, shopId, record.batch);
               break;
@@ -207,8 +253,7 @@ export class OfflineSalesSnapshotSyncService {
               await this.snapshotDb.writeService(snapshotId, shopId, record.service);
               break;
             case 'licencePermit':
-              if (candidate && pendingPermitRecord) throw new Error('Duplicate candidate permit.');
-              pendingPermitRecord = record.licencePermit;
+              pendingPermitRecord = pendingPermit(candidate, pendingPermitRecord, record.licencePermit);
               break;
             case 'complete':
               await promote(record.complete);
@@ -222,7 +267,7 @@ export class OfflineSalesSnapshotSyncService {
                 shopId,
                 record.error.code,
                 record.error.message,
-                record.error.traceId
+                record.error.traceId,
               );
               return;
             default:
@@ -240,7 +285,12 @@ export class OfflineSalesSnapshotSyncService {
       if (remaining) {
         try {
           const record = JSON.parse(remaining) as OfflineSnapshotStreamRecord;
-          if (record.type === 'complete' && snapshotId && authority && record.complete.snapshotId === snapshotId) {
+          if (
+            record.type === 'complete' &&
+            snapshotId &&
+            authority &&
+            record.complete.snapshotId === snapshotId
+          ) {
             await promote(record.complete);
             return;
           }
@@ -254,7 +304,7 @@ export class OfflineSalesSnapshotSyncService {
           snapshotId,
           shopId,
           'OfflineSnapshot.Incomplete',
-          'Stream ended before complete record.'
+          'Stream ended before complete record.',
         );
       }
     } catch {
@@ -269,4 +319,62 @@ export class OfflineSalesSnapshotSyncService {
       abort.abort();
     }
   }
+}
+
+function readSnapshotRecord(trimmed: string): OfflineSnapshotStreamRecord {
+  let record: OfflineSnapshotStreamRecord;
+  try {
+    record = JSON.parse(trimmed) as OfflineSnapshotStreamRecord;
+  } catch {
+    throw new Error('Malformed snapshot record.');
+  }
+  return record;
+}
+
+function validateMetadata(
+  snapshotId: string | null,
+  candidate: PromotePermitCandidate | undefined,
+  record: Extract<OfflineSnapshotStreamRecord, { type: 'metadata' }>,
+  shopId: string,
+): void {
+  if (snapshotId) throw new Error('Duplicate snapshot metadata.');
+  if (candidate && record.metadata.shopId !== shopId) throw new Error('Wrong candidate shop.');
+}
+
+function trackEntity(
+  record: Exclude<OfflineSnapshotStreamRecord, { type: 'metadata' }>,
+  seen: Set<string>,
+): void {
+  const entityId =
+    record.type === 'batch'
+      ? record.batch.batchId
+      : record.type === 'customer'
+        ? record.customer.customerId
+        : record.type === 'discountRule'
+          ? record.discountRule.ruleId
+          : record.type === 'activeLease'
+            ? record.activeLease.leaseId
+            : record.type === 'service'
+              ? record.service.serviceId
+              : null;
+  if (!['complete', 'error', 'licencePermit'].includes(record.type) && !entityId)
+    throw new Error('Missing snapshot entity identity.');
+  if (entityId) {
+    const key = `${record.type}:${entityId}`;
+    if (seen.has(key)) throw new Error('Duplicate snapshot entity.');
+    seen.add(key);
+  }
+}
+
+function requireLotAuthority(batch: OfflineSellableBatchSnapshot, catalogVersion: number): void {
+  if (!hasOfflineExpiryAuthority(batch, catalogVersion)) throw new Error('Incomplete lot authority.');
+}
+
+function pendingPermit(
+  candidate: PromotePermitCandidate | undefined,
+  previous: OfflineSnapshotLicencePermitRecord | null,
+  permit: OfflineSnapshotLicencePermitRecord,
+): OfflineSnapshotLicencePermitRecord {
+  if (candidate && previous) throw new Error('Duplicate candidate permit.');
+  return permit;
 }

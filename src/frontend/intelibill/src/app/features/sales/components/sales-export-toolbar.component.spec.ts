@@ -41,6 +41,7 @@ const exportJobs = {
   enqueue: vi.fn(),
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SalesExportToolbarComponent', () => {
   beforeEach(() => {
     exportJobs.enqueue.mockReset();

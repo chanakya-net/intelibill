@@ -1,10 +1,10 @@
 import { effect, inject } from '@angular/core';
-import { Observable, Subject } from 'rxjs';
+import { type Observable, Subject } from 'rxjs';
 
 import { AuthService } from '../auth/auth.service';
 import { HUB_BASE_URL } from '../auth/auth.constants';
 import { ShopContextService } from '../context/shop-context.service';
-import { HubConnectionFactory, HubConnectionLike } from './hub-connection.factory';
+import { type HubConnectionLike, HubConnectionFactory } from './hub-connection.factory';
 
 // Backoff for an ordinary network interruption, in milliseconds. It deliberately starts above
 // zero: the server can refuse a connection *after* the handshake, which the client sees as a
@@ -106,6 +106,7 @@ export abstract class RealtimeHubConnection<TPayload extends ShopScopedPayload> 
         await this.applyConnectionState();
       }
     } catch (err) {
+      // eslint-disable-next-line no-console -- Keep failed hub operations visible to operators.
       console.error(`${this.logPrefix} Sync failed:`, err);
     }
   }
@@ -151,9 +152,7 @@ export abstract class RealtimeHubConnection<TPayload extends ShopScopedPayload> 
             return null;
           }
 
-          return RECONNECT_DELAYS_MS[
-            Math.min(context.previousRetryCount, RECONNECT_DELAYS_MS.length - 1)
-          ];
+          return RECONNECT_DELAYS_MS[Math.min(context.previousRetryCount, RECONNECT_DELAYS_MS.length - 1)];
         },
       },
     });
@@ -187,6 +186,7 @@ export abstract class RealtimeHubConnection<TPayload extends ShopScopedPayload> 
     try {
       await this.connection.start();
     } catch (err) {
+      // eslint-disable-next-line no-console -- Keep failed hub operations visible to operators.
       console.error(`${this.logPrefix} Connection failed:`, err);
       await this.disposeConnection();
     }
@@ -206,6 +206,7 @@ export abstract class RealtimeHubConnection<TPayload extends ShopScopedPayload> 
     try {
       await connection.stop();
     } catch (err) {
+      // eslint-disable-next-line no-console -- Keep failed hub operations visible to operators.
       console.error(`${this.logPrefix} Stop failed:`, err);
     }
   }

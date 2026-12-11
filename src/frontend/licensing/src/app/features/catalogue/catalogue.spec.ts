@@ -11,6 +11,7 @@ import { CatalogueApi, type PlanItem, type TrialDraft } from './catalogue-api.se
 import { formatInr, invalid, paiseToRupees, parseCount, rupeesToPaise } from './catalogue-money';
 import type { PlanRetirement, PlanRetirementTarget, PublishedVersion } from './catalogue-publication.models';
 import { CataloguePageComponent } from './catalogue-page.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 // Browser-only fixtures: every API answer below is mocked. The real licensing API is exercised by CatalogueAdminBrowserTests.
 const incomplete: PlanItem = {
@@ -39,8 +40,14 @@ function render(capabilities: string[] = ['licensing-manager'], trial: TrialDraf
   const api = {
     listPlans: vi.fn(() => of({ items: [incomplete], nextCursor: null })),
     history: vi.fn(() => of({ items: history, nextCursor: null, currentTrialVersionId: null })),
-    retirePlan: vi.fn((_target: PlanRetirementTarget, _body: { operationKey: string; reason: string }, _session: string): Observable<PlanRetirement> =>
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
+    retirePlan: vi.fn((_target: PlanRetirementTarget, _body: {
+      operationKey: string;
+      reason: string
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
+    }, _session: string): Observable<PlanRetirement> =>
       throwError(() => new HttpErrorResponse({ status: 0 }))),
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     recoverRetirement: vi.fn((_key: string, _session: string) => throwError(() => new HttpErrorResponse({ status: 404 }))),
     trialDraft: vi.fn(() => of({ draft: trial })),
     savePlan: vi.fn((_id: string, command: { name: string }) =>
@@ -63,17 +70,17 @@ function renderCatalogue() {
   view.detectChanges();
   const page = view.nativeElement as HTMLElement;
   const field = (selector: string, value: string) => {
-    const element = page.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(selector)!;
+    const element = requiredValue(page.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(selector));
     element.value = value;
     element.dispatchEvent(new Event('change'));
     view.detectChanges();
   };
   const submit = (selector: string) => {
-    page.querySelector(selector)!.dispatchEvent(new Event('submit', { cancelable: true }));
+    requiredValue(page.querySelector(selector)).dispatchEvent(new Event('submit', { cancelable: true }));
     view.detectChanges();
   };
   const click = (text: string) => {
-    [...page.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent!.includes(text))!.click();
+    requiredValue([...page.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent.includes(text))).click();
     view.detectChanges();
   };
   return { page, view, field, submit, click };
@@ -101,6 +108,7 @@ describe('catalogue money and capacity parsing', () => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('catalogue draft editor', () => {
   it('makes no catalogue call without the Licensing Manager grant', () => {
     const { page, api } = render(['support', 'platform-owner']);
@@ -115,8 +123,8 @@ describe('catalogue draft editor', () => {
     click('Growth');
     expect(page.querySelector('[data-testid="draft-status"]')?.textContent).toContain('Draft · not published');
     expect(page.querySelector('[data-testid="missing-facts"]')?.textContent).toContain('Annual base price');
-    expect(page.querySelector<HTMLInputElement>('#monthly')!.value).toBe('1499.00');
-    expect(page.querySelector<HTMLInputElement>('#annual')!.value).toBe('');
+    expect(requiredValue(page.querySelector<HTMLInputElement>('#monthly')).value).toBe('1499.00');
+    expect(requiredValue(page.querySelector<HTMLInputElement>('#annual')).value).toBe('');
   });
 
   it('sends blank as missing, zero as a fact and the loaded draft version and revision', () => {
@@ -233,16 +241,16 @@ it('retires after confirmation and keeps the original key after an unknown outco
   const { page, view, api, click, field, submit } = render(undefined, null, [publishedPlan]);
   click('Published History');
   click('Retire from new purchase');
-  const confirm = page.querySelector<HTMLButtonElement>('adm-catalogue-retirement button[type="submit"]')!;
+  const confirm = requiredValue(page.querySelector<HTMLButtonElement>('adm-catalogue-retirement button[type="submit"]'));
   expect(confirm.disabled).toBe(true);
   field('#retirement-reason', 'Local fixture withdrawal');
-  const checkbox = page.querySelector<HTMLInputElement>('adm-catalogue-retirement input[type="checkbox"]')!;
+  const checkbox = requiredValue(page.querySelector<HTMLInputElement>('adm-catalogue-retirement input[type="checkbox"]'));
   checkbox.checked = true;
   checkbox.dispatchEvent(new Event('change'));
   view.detectChanges();
   expect(confirm.disabled).toBe(false);
   submit('adm-catalogue-retirement form');
-  const key = api.retirePlan.mock.calls[0]![1].operationKey;
+  const key = api.retirePlan.mock.calls[0][1].operationKey;
   expect(TestBed.inject(Location).path()).toContain('retirement=' + key);
   expect(page.querySelector('[role="alert"]')?.textContent).toContain('retirement outcome is unconfirmed');
 
@@ -259,10 +267,10 @@ it('retries an uncommitted retirement after fresh MFA only for the original admi
   initial.click('Published History');
   initial.click('Retire from new purchase');
   initial.field('#retirement-reason', 'Local fixture withdrawal');
-  initial.page.querySelector<HTMLInputElement>('adm-catalogue-retirement input[type="checkbox"]')!.click();
+  requiredValue(initial.page.querySelector<HTMLInputElement>('adm-catalogue-retirement input[type="checkbox"]')).click();
   initial.view.detectChanges();
   initial.submit('adm-catalogue-retirement form');
-  const original = api.retirePlan.mock.calls[0]!;
+  const original = api.retirePlan.mock.calls[0];
   const { operationKey } = original[1];
   const storageKey = 'catalogue.retirement.' + operationKey;
   const pending = sessionStorage.getItem(storageKey);

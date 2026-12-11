@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { chooseRecord } from './record-picker';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,8 +13,8 @@ interface Fixture {
   operators: Record<string, { Email: string; Seed: string }>;
 }
 
-const scratch = process.env['REMINDER_SUPPRESSION_TEMPORARY']!;
-const origin = process.env['REMINDER_SUPPRESSION_ADMIN_WEB']!;
+const scratch = requiredValue(process.env['REMINDER_SUPPRESSION_TEMPORARY']);
+const origin = requiredValue(process.env['REMINDER_SUPPRESSION_ADMIN_WEB']);
 const fixture: Fixture = JSON.parse(readFileSync(join(scratch, 'fixture.json'), 'utf8'));
 const path = '/api/admin/accounts/' + fixture.account + '/notifications';
 
@@ -54,7 +55,7 @@ async function checkRenewal(page: Page) {
   const account = page.locator('#status-account');
   const reference = /ACC-[0-9A-Z]{4}-[0-9A-Z]{4}/;
   await expect(account).toContainText(reference);
-  const sharedReference = (await account.innerText()).match(reference)![0];
+  const sharedReference = requiredValue((await account.innerText()).match(reference))[0];
   const row = page.locator('[data-job-id="' + fixture.job + '"]');
   await expect(row.getByTestId('email-state')).toHaveText('Queued');
   writeFileSync(join(scratch, 'renew.req'), 'renew');
@@ -79,7 +80,7 @@ async function checkRenewal(page: Page) {
   await page.getByTestId('provider-notifications-locale').selectOption('hi-IN');
   await expect(reason).toHaveText('अनुबंध बदल गया है।');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await row.screenshot({ path: join(process.env['REMINDER_SUPPRESSION_EVIDENCE_DIR']!, 'suppressed-hi.png') });
+  await row.screenshot({ path: join(requiredValue(process.env['REMINDER_SUPPRESSION_EVIDENCE_DIR']), 'suppressed-hi.png') });
   return sharedReference;
 }
 

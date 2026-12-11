@@ -9,7 +9,9 @@ import {
   INVOICE_LEASE_RENEWAL_THRESHOLD,
   type InvoiceLeaseSnapshot,
 } from './invoice-lease-indexeddb.service';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('InvoiceLeaseIndexedDbService', () => {
   let service: InvoiceLeaseIndexedDbService;
 
@@ -30,8 +32,8 @@ describe('InvoiceLeaseIndexedDbService', () => {
 
     const loaded = await service.loadLease('shop-1', 'device-1', '2025-26');
     expect(loaded).not.toBeNull();
-    expect(loaded!.leaseId).toBe('lease-1');
-    expect(loaded!.remainingCount).toBe(2);
+    expect(requiredValue(loaded).leaseId).toBe('lease-1');
+    expect(requiredValue(loaded).remainingCount).toBe(2);
   });
 
   it('consumes the next invoice number atomically', async () => {
@@ -53,10 +55,10 @@ describe('InvoiceLeaseIndexedDbService', () => {
     const result = await service.consumeNextInvoiceNumber('shop-1', 'device-1', '2025-26');
     const restored = await service.rollbackConsumedInvoiceNumber('shop-1', 'device-1', '2025-26', result.lease.nextNumber);
 
-    expect(restored!.nextNumber).toBe(1);
+    expect(requiredValue(restored).nextNumber).toBe(1);
     const loaded = await service.loadLease('shop-1', 'device-1', '2025-26');
-    expect(loaded!.nextNumber).toBe(1);
-    expect(loaded!.remainingCount).toBe(2);
+    expect(requiredValue(loaded).nextNumber).toBe(1);
+    expect(requiredValue(loaded).remainingCount).toBe(2);
   });
 
   it('does not roll back when another consumption has advanced the cursor', async () => {
@@ -67,9 +69,9 @@ describe('InvoiceLeaseIndexedDbService', () => {
     await service.consumeNextInvoiceNumber('shop-1', 'device-1', '2025-26');
     const restored = await service.rollbackConsumedInvoiceNumber('shop-1', 'device-1', '2025-26', first.lease.nextNumber);
 
-    expect(restored!.nextNumber).toBe(3);
+    expect(requiredValue(restored).nextNumber).toBe(3);
     const loaded = await service.loadLease('shop-1', 'device-1', '2025-26');
-    expect(loaded!.nextNumber).toBe(3);
+    expect(requiredValue(loaded).nextNumber).toBe(3);
   });
 
   it('throws when the lease is expired', async () => {
@@ -206,6 +208,7 @@ describe('InvoiceLeaseIndexedDbService', () => {
     }
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('guarded allocation and number claims (IndexedDB transactions)', () => {
     const KEY = ['shop-1', 'device-1', '2025-26'] as const;
     const permit = { signedPermit: 'token-a' } as never;
@@ -219,9 +222,9 @@ describe('InvoiceLeaseIndexedDbService', () => {
     });
 
     it('refuses a refresh during an unsettled claim and admits only one competing replacement after settlement', async () => {
-      const previous = (await service.loadLease(...KEY))!;
+      const previous = requiredValue((await service.loadLease(...KEY)));
       await service.consumeNextInvoiceNumber(...KEY, guard());
-      const next = { ...previous, leaseId: 'lease-2', offlinePermit: { ...previous.offlinePermit!, signedPermit: 'new' } };
+      const next = { ...previous, leaseId: 'lease-2', offlinePermit: { ...requiredValue(previous.offlinePermit), signedPermit: 'new' } };
       expect(await service.replaceVerifiedLeaseUnderLock(previous, next, () => true)).toBe(false);
       expect(await service.loadPendingClaim(...KEY)).toMatchObject({ clientSaleId: 'sale-1' });
       await service.settleClaim(...KEY, 'sale-1');
@@ -233,7 +236,7 @@ describe('InvoiceLeaseIndexedDbService', () => {
     });
 
     it('retires the old year and protects claims and cursors in the destination year', async () => {
-      const previous = (await service.loadLease(...KEY))!;
+      const previous = requiredValue((await service.loadLease(...KEY)));
       const nextKey = [KEY[0], KEY[1], '2026-27'] as const;
       const prior = { ...previous, fiscalYear: nextKey[2] };
       await service.saveLease(prior);
@@ -248,7 +251,7 @@ describe('InvoiceLeaseIndexedDbService', () => {
     });
 
     it('completes an interrupted rollover without rewinding the destination cursor', async () => {
-      const previous = (await service.loadLease(...KEY))!;
+      const previous = requiredValue((await service.loadLease(...KEY)));
       const next = { ...previous, leaseId: 'renewed', fiscalYear: '2026-27' };
       const nextKey = [KEY[0], KEY[1], next.fiscalYear] as const;
       await service.saveLease(next);
@@ -263,7 +266,7 @@ describe('InvoiceLeaseIndexedDbService', () => {
       const consumed = await service.consumeNextInvoiceNumber(...KEY, guard());
 
       expect(consumed.invoiceNumber).toBe('INV-2025-26-0001');
-      expect((await service.loadLease(...KEY))!.nextNumber).toBe(2);
+      expect(requiredValue((await service.loadLease(...KEY))).nextNumber).toBe(2);
       expect(await service.loadPendingClaim(...KEY)).toEqual({ leaseId: 'lease-1', number: 1, clientSaleId: 'sale-1' });
     });
 
@@ -275,7 +278,7 @@ describe('InvoiceLeaseIndexedDbService', () => {
       it(`takes nothing when the stored record holds ${name} than was verified`, async () => {
         await expect(service.consumeNextInvoiceNumber(...KEY, guard(overrides))).rejects.toBeInstanceOf(InvoiceLeaseChangedError);
 
-        expect((await service.loadLease(...KEY))!.nextNumber).toBe(1);
+        expect(requiredValue((await service.loadLease(...KEY))).nextNumber).toBe(1);
         expect(await service.loadPendingClaim(...KEY)).toBeNull();
       });
     }
@@ -286,7 +289,7 @@ describe('InvoiceLeaseIndexedDbService', () => {
 
       const restored = await service.rollbackConsumedInvoiceNumber(...KEY, 2, claim);
 
-      expect(restored!.nextNumber).toBe(1);
+      expect(requiredValue(restored).nextNumber).toBe(1);
       expect(await service.loadPendingClaim(...KEY)).toBeNull();
     });
 
@@ -295,11 +298,11 @@ describe('InvoiceLeaseIndexedDbService', () => {
 
       await service.rollbackConsumedInvoiceNumber(...KEY, 2, { leaseId: 'lease-1', number: 1, clientSaleId: 'sale-2' });
       await service.rollbackConsumedInvoiceNumber(...KEY, 2, { leaseId: 'lease-2', number: 1, clientSaleId: 'sale-1' });
-      expect((await service.loadLease(...KEY))!.nextNumber).toBe(2);
+      expect(requiredValue((await service.loadLease(...KEY))).nextNumber).toBe(2);
 
       await service.settleClaim(...KEY, 'sale-1');
       await service.rollbackConsumedInvoiceNumber(...KEY, 2, { leaseId: 'lease-1', number: 1, clientSaleId: 'sale-1' });
-      expect((await service.loadLease(...KEY))!.nextNumber).toBe(2);
+      expect(requiredValue((await service.loadLease(...KEY))).nextNumber).toBe(2);
       expect(await service.loadPendingClaim(...KEY)).toBeNull();
     });
 
@@ -310,7 +313,7 @@ describe('InvoiceLeaseIndexedDbService', () => {
       expect(await service.loadPendingClaim(...KEY)).not.toBeNull();
       await service.settleClaim(...KEY, 'sale-1');
       expect(await service.loadPendingClaim(...KEY)).toBeNull();
-      expect((await service.loadLease(...KEY))!.nextNumber).toBe(2);
+      expect(requiredValue((await service.loadLease(...KEY))).nextNumber).toBe(2);
     });
 
     it('never hands one number to two queued allocations', async () => {
@@ -320,7 +323,7 @@ describe('InvoiceLeaseIndexedDbService', () => {
       const results = await Promise.allSettled([first, second]);
 
       expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
-      expect((await service.loadLease(...KEY))!.nextNumber).toBe(2);
+      expect(requiredValue((await service.loadLease(...KEY))).nextNumber).toBe(2);
     });
   });
 

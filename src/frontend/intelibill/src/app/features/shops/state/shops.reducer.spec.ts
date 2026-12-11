@@ -1,7 +1,7 @@
-import { UserShop } from '../../../core/auth/auth.models';
-import { ShopDetails } from '../services/shop.service';
+import type { UserShop } from '../../../core/auth/auth.models';
+import type { ShopDetails } from '../services/shop.service';
 import { ShopsActions } from './shops.actions';
-import { ShopsState, shopsReducer } from './shops.reducer';
+import { shopsReducer } from './shops.reducer';
 
 const shopA: UserShop = { shopId: 'sh1', shopName: 'Shop A', isDefault: true, role: 'Owner', lastUsedAt: null };
 const shopB: UserShop = { shopId: 'sh2', shopName: 'Shop B', isDefault: false, role: 'Manager', lastUsedAt: null };
@@ -12,6 +12,7 @@ const detailA: ShopDetails = {
   bankName: null, bankAccountNumber: null, bankAccountType: null, ifscCode: null, accountHolderName: null,
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('shopsReducer', () => {
   const initial = shopsReducer(undefined, { type: '@@INIT' } as never);
 
@@ -51,7 +52,10 @@ describe('shopsReducer', () => {
   });
 
   it('marks success on createShopSucceeded', () => {
-    const submitting = shopsReducer(initial, ShopsActions.createShopRequested({ payload: { name: 'N', address: 'A', city: 'C', state: 'S', pincode: '560001' } }));
+    const submitting = shopsReducer(
+      initial,
+      ShopsActions.createShopRequested({ payload: { name: 'N', address: 'A', city: 'C', state: 'S', pincode: '560001' } })
+    );
     const next = shopsReducer(submitting, ShopsActions.createShopSucceeded());
     expect(next.submitting).toBe(false);
     expect(next.lastMutationSucceeded).toBe(true);
@@ -202,6 +206,7 @@ describe('shopsReducer', () => {
     });
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('saves overtaken by a licence refusal', () => {
     const detailB: ShopDetails = { ...detailA, shopId: 'sh2', name: 'Shop B' };
     const access = { contractVersion: 1, shopId: 'sh1', enforced: true, status: 'Active', writableProfileFields: ['name'],

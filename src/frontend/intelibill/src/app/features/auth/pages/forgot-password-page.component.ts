@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { type OnInit, ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -8,9 +8,9 @@ import { LucideArrowLeft, LucideGlobe, LucideSend } from '@lucide/angular';
 import { Store } from '@ngrx/store';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { NATIVE_LANGUAGE_NAMES, SupportedLanguage } from '../../../core/i18n/language.constants';
+import { NATIVE_LANGUAGE_NAMES } from '../../../core/i18n/language.constants';
 import { LocalizationService } from '../../../core/i18n/localization.service';
-import { RootState } from '../../../core/state/app.state';
+import type { RootState } from '../../../core/state/app.state';
 import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-styles.component';
 
 @Component({
@@ -95,7 +95,7 @@ export class ForgotPasswordPageComponent implements OnInit {
   async onLanguageChanged(event: Event): Promise<void> {
     const select = event.target as HTMLSelectElement | null;
     if (select) {
-      await this.localizationService.setLanguage(select.value as SupportedLanguage);
+      await this.localizationService.setLanguage(select.value);
     }
   }
 }

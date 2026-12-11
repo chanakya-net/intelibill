@@ -1,6 +1,6 @@
 import { createActionGroup, emptyProps, props } from '@ngrx/store';
 
-import {
+import type {
   ChangeMyPasswordRequest,
   InviteMemberRequest,
   Membership,
@@ -9,7 +9,7 @@ import {
   UpdateMembershipRequest,
   UpdateMyProfileRequest,
 } from '../services/user-account.service';
-import { MemberCapacity } from '../services/member-capacity';
+import type { MemberCapacity } from '../services/member-capacity';
 
 export type UserMutationType =
   | 'update-profile'

@@ -39,9 +39,11 @@ export function offlinePosLocalStorageEntries(): Readonly<Record<string, string>
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Playwright serializes the entire browser callback without module imports.
 export async function seedOfflinePosSnapshot(page: Page): Promise<void> {
   await page.goto('/');
   await page.evaluate(
+    // eslint-disable-next-line max-lines-per-function -- Playwright serializes the entire browser callback without module imports.
     async ({ shopId, deviceId, snapshotId, completedAt, expiresAt, sellerProfile }) => {
       const openDatabase = (
         name: string,

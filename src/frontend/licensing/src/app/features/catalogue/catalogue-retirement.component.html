@@ -44,17 +44,17 @@
       <form class="ib-form-section" (submit)="submit($event)">
         <div class="adm-field">
           <label for="retirement-reason">{{ 'catalogue.retirement.reasonLabel' | transloco }}</label>
-          <textarea
+          <textarea #reasonField
             id="retirement-reason"
             required
             maxlength="500"
             [value]="reason()"
-            (input)="reason.set($any($event.target).value)"
-            (change)="reason.set($any($event.target).value)"
+            (input)="reason.set(reasonField.value)"
+            (change)="reason.set(reasonField.value)"
           ></textarea>
         </div>
         <label class="adm-choice-card acknowledgement">
-          <input type="checkbox" [checked]="confirmed()" (change)="confirmed.set($any($event.target).checked)" />
+          <input #confirmedField type="checkbox" [checked]="confirmed()" (change)="confirmed.set(confirmedField.checked)" />
           <span>{{ 'catalogue.retirement.confirmCheck' | transloco }}</span>
         </label>
         <div class="actions adm-actions">

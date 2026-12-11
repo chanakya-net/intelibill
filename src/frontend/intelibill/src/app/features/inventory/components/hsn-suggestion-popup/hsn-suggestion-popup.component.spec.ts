@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { vi } from 'vitest';
 
 import type { HsnSuggestion } from '../../services/inventory.models';
 import { HsnSuggestionPopupComponent } from './hsn-suggestion-popup.component';
+import { requiredValue } from '../../../../../../tests/helpers/required-value';
 
 @Component({
   standalone: true,
@@ -33,6 +35,7 @@ const PEN: readonly HsnSuggestion[] = [
   { hsnCode: '96083019', gstRate: 5 },
 ];
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('HsnSuggestionPopupComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
@@ -85,7 +88,7 @@ describe('HsnSuggestionPopupComponent', () => {
 
   async function press(key: string): Promise<KeyboardEvent> {
     const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
-    listbox()!.dispatchEvent(event);
+    requiredValue(listbox()).dispatchEvent(event);
     await settle();
     return event;
   }
@@ -107,7 +110,7 @@ describe('HsnSuggestionPopupComponent', () => {
     await open();
 
     expect(listbox()).not.toBeNull();
-    expect(listbox()!.getAttribute('aria-label')).toBe('HSN code and GST rate suggestions');
+    expect(requiredValue(listbox()).getAttribute('aria-label')).toBe('HSN code and GST rate suggestions');
     expect(options().map((option) => option.textContent?.trim())).toEqual([
       '96081019 · GST 18%',
       '96083011 · GST 18%',
@@ -120,7 +123,7 @@ describe('HsnSuggestionPopupComponent', () => {
 
     const [first, second] = options();
     expect(first.id).toBeTruthy();
-    expect(listbox()!.getAttribute('aria-activedescendant')).toBe(first.id);
+    expect(requiredValue(listbox()).getAttribute('aria-activedescendant')).toBe(first.id);
     expect(first.getAttribute('aria-selected')).toBe('true');
     expect(second.getAttribute('aria-selected')).toBe('false');
     expect(document.activeElement).toBe(listbox());
@@ -142,7 +145,7 @@ describe('HsnSuggestionPopupComponent', () => {
 
     await press('ArrowDown');
     expect(highlighted()).toBe('96083011');
-    expect(listbox()!.getAttribute('aria-activedescendant')).toBe(options()[1].id);
+    expect(requiredValue(listbox()).getAttribute('aria-activedescendant')).toBe(options()[1].id);
 
     await press('ArrowDown');
     await press('ArrowDown');

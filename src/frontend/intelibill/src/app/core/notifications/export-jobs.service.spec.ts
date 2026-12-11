@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { API_BASE_URL } from '../auth/auth.constants';
 import { REQUEST_SCOPE } from '../context/scoped-request';
 import { ExportJobsService } from './export-jobs.service';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const OWNER = { userId: 'user-1', shopId: 'shop-1' } as const;
 
@@ -102,7 +103,7 @@ describe('ExportJobsService', () => {
     });
 
     expect(response?.body).toBe(blob);
-    expect(service.extractFilename(response!, 'fallback.xlsx')).toBe('sales-report.xlsx');
+    expect(service.extractFilename(requiredValue(response), 'fallback.xlsx')).toBe('sales-report.xlsx');
   });
 
   it('falls back to job filename when Content-Disposition header is absent', () => {

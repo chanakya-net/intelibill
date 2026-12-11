@@ -1,14 +1,15 @@
+import { requiredValue } from './required-value';
 import { chooseRecord } from './record-picker';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { fillSecret, origin, otp } from './admin-recovery-fixture';
 
-const scratch = process.env['MANUAL_PAYMENT_TEMPORARY']!;
-const merchantOrigin = process.env['MANUAL_PAYMENT_MERCHANT']!;
-const evidence = process.env['MANUAL_PAYMENT_EVIDENCE_DIR']!;
-const account = process.env['MANUAL_PAYMENT_ACCOUNT']!;
-const order = process.env['MANUAL_PAYMENT_ORDER']!;
+const scratch = requiredValue(process.env['MANUAL_PAYMENT_TEMPORARY']);
+const merchantOrigin = requiredValue(process.env['MANUAL_PAYMENT_MERCHANT']);
+const evidence = requiredValue(process.env['MANUAL_PAYMENT_EVIDENCE_DIR']);
+const account = requiredValue(process.env['MANUAL_PAYMENT_ACCOUNT']);
+const order = requiredValue(process.env['MANUAL_PAYMENT_ORDER']);
 const amount = Number(process.env['MANUAL_PAYMENT_AMOUNT']);
 const payments = `${origin}/payments?account=${account}&order=${order}`;
 const api = `/api/admin/accounts/${account}/orders/${order}/manual-payments`;
@@ -34,7 +35,9 @@ async function preview(page: Page) {
   await expect(shops).toHaveCount(3);
   expect((await shops.allTextContents()).sort()).toEqual(['Manual Central', 'Manual East', 'Manual North']);
   await expect(page.getByRole('button', { name: 'Confirm verified receipt' })).toBeDisabled();
-  await expect(page.getByText(new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount / 100), { exact: false }).last()).toBeVisible();
+  await expect(
+    page.getByText(new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount / 100), { exact: false }).last()
+  ).toBeVisible();
   await page.getByRole('checkbox').check();
   await page.locator('section[aria-labelledby="preview-heading"]').screenshot({ path: evidence + '/full-order-preview.png' });
 }
@@ -73,7 +76,7 @@ test('Billing reauthenticates, settles one full receipt and recovers the same op
   await page.getByRole('button', { name: 'Confirm verified receipt' }).click();
   expect((await stale).status()).toBe(403);
   const saved = page.getByText(/^Operation /);
-  const operation = (await saved.textContent())!.trim();
+  const operation = requiredValue((await saved.textContent())).trim();
   await page.getByRole('link', { name: 'Sign in with MFA' }).click();
   await signIn(page, 'clock-aged');
   await expect(saved).toHaveText(operation);
@@ -126,7 +129,8 @@ test('Billing reauthenticates, settles one full receipt and recovers the same op
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: evidence + '/mobile-applied.png', fullPage: true });
   writeFileSync(evidence + '/observations.json', JSON.stringify({
-    openMerchantCheckoutAndReceiptUpdated: true, frozenShops: 3, exactAmountPaise: amount, staleMfa: 403, committedBeforeResponseLoss: committed,
+    openMerchantCheckoutAndReceiptUpdated: true, frozenShops: 3, exactAmountPaise: amount, staleMfa: 403,
+    committedBeforeResponseLoss: committed,
     lookup404PreservedOperation: true, samePayloadReplay: 200, money: 'Verified', originalSource: 'Manual',
     fulfilment: 'Fulfilled', accessBeforeAck: 'Applying', accessAfterAck: 'Applied',
   }, null, 2));

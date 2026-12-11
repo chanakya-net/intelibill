@@ -1,3 +1,4 @@
+import { requiredValue } from '../helpers/required-value';
 import { serveChoices, selectFixture } from './record-picker-fixture';
 import {
   assertMoneyFocus, assertRefundSelection, assertSelectChevron, assertSelectForcedColors, switchReportPalette,
@@ -285,7 +286,7 @@ async function continueAndFilterOrders(page: Page, fixture: Fixture) {
   expect(secondPage.url.searchParams.get('limit')).toBe('25');
   expect(secondPage.url.searchParams.get('after')).toBe(firstPage.nextCursor);
   expect(secondPage.nextCursor).toBeNull();
-  const boundary = parseSeekKey(firstPage.nextCursor!);
+  const boundary = parseSeekKey(requiredValue(firstPage.nextCursor));
   for (const row of secondPage.items) {
     expect(compareFacts(boundary, row)).toBeLessThan(0);
   }
@@ -309,7 +310,7 @@ async function filterToAccount(page: Page, fixture: Fixture, width: number) {
   await expect(page.getByTestId('money-refunds')).toContainText('₹45.00 · 1 recorded');
   await expect(page.getByTestId('money-settlement')).toContainText('Unavailable');
   await expect(page.getByTestId('money-forecast')).toContainText('₹0.00 · 0 recorded');
-  const filtered = fixture.pages.at(-1)!;
+  const filtered = requiredValue(fixture.pages.at(-1));
   expect(filtered.url.searchParams.get('from')).toBe('2028-01-31T00:00:00+05:30');
   expect(filtered.url.searchParams.get('to')).toBe('2028-02-02T00:00:00+05:30');
   expect(filtered.url.searchParams.get('accountId')).toBe(account);

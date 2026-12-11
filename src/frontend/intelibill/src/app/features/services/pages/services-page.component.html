@@ -125,9 +125,9 @@
     ></app-add-service-overlay>
   }
 
-  @if (editingService()) {
+  @if (editingService(); as serviceBeingEdited) {
     <app-edit-service-overlay
-      [service]="editingService()!"
+      [service]="serviceBeingEdited"
       (saved)="onServiceSaved()"
       (closeRequested)="onCloseEditService()"
     ></app-edit-service-overlay>

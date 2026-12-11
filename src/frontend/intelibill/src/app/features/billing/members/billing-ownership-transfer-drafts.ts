@@ -48,10 +48,11 @@ export class BillingOwnershipTransferDrafts {
     if (draft.action === 'accept') {
       return draft.body.acceptResponsibility === true && draft.body.responsibilityPolicyVersion === OWNERSHIP_POLICY;
     }
-    return draft.action === 'issue' && draft.target === draft.accountId && draft.body.confirmTransfer === true &&
+    const isIssueDraft = () => draft.action === 'issue' && draft.target === draft.accountId && draft.body.confirmTransfer === true &&
       ['email', 'phone'].includes(draft.body.recipientKind) &&
       typeof draft.body.recipient === 'string' && draft.body.recipient.length > 0 && draft.body.recipient.length <= 254 &&
       typeof draft.body.reason === 'string' && draft.body.reason.length > 0 && draft.body.reason.length <= 500;
+    return isIssueDraft();
   }
 
   private id(value: unknown): value is string {

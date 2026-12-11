@@ -8,6 +8,7 @@ import { Chart } from 'chart.js';
 
 import { DashboardChartComponent } from './dashboard-chart.component';
 import type { DashboardDto } from '../../../services/dashboard.models';
+import { requiredValue } from '../../../../../../../tests/helpers/required-value';
 
 function createStubCanvasContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const base: Record<string, unknown> = {
@@ -56,6 +57,7 @@ const stubDashboard: DashboardDto = {
   stockValue: null,
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('DashboardChartComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -168,9 +170,9 @@ describe('DashboardChartComponent', () => {
       const comparison = Chart.getChart(canvases[1]);
       expect(sales).toBeDefined();
       expect(comparison).toBeDefined();
-      const salesUpdateSpy = vi.spyOn(sales!, 'update');
-      const comparisonUpdateSpy = vi.spyOn(comparison!, 'update');
-      const before = sales!.data.datasets[0].borderColor;
+      const salesUpdateSpy = vi.spyOn(requiredValue(sales), 'update');
+      const comparisonUpdateSpy = vi.spyOn(requiredValue(comparison), 'update');
+      const before = requiredValue(sales).data.datasets[0].borderColor;
       expect(before).toBe('#c2410c');
 
       document.documentElement.style.setProperty('--ib-primary', '#504c8c');
@@ -179,36 +181,28 @@ describe('DashboardChartComponent', () => {
       theme.setPalette('indigo-ink');
       fixture.detectChanges();
       expect(Chart.getChart(canvases[0])).toBe(sales);
-      expect(sales!.data.datasets[0].borderColor).toBe('#504c8c');
-      expect(sales!.data.datasets[0].backgroundColor).toBe('rgba(80, 76, 140, 0.86)');
-      expect(sales!.data.datasets[0].borderColor).not.toBe(before);
-      expect(comparison!.data.datasets[0].borderColor).toBe('#504c8c');
-      expect(comparison!.data.datasets[1].borderColor).toBe('#0d9488');
-      expect(comparison!.data.datasets[1].backgroundColor).toBe('rgba(13, 148, 136, 0.82)');
-      expect(sales!.options.scales?.['x']?.ticks?.color).toBe('rgba(39, 40, 59, 0.78)');
-      expect(comparison!.options.plugins?.tooltip?.titleColor).toBe('#27283b');
-      expect(comparison!.options.scales?.['y']?.grid?.color).toBe('rgba(39, 40, 59, 0.1)');
+      verifyIndigoCharts(sales, comparison, before);
       expect(salesUpdateSpy).toHaveBeenCalledWith('none');
       expect(comparisonUpdateSpy).toHaveBeenCalledWith('none');
 
       // Activate a real tooltip under Indigo Ink Light, then switch to Dark and verify cached labelTextColors refresh.
-      sales!.tooltip?.setActiveElements([{ datasetIndex: 0, index: 0 }], { x: 40, y: 40 });
-      sales!.update('none');
-      expect(sales!.tooltip?.labelTextColors).toEqual(['#27283b']);
+      requiredValue(sales).tooltip?.setActiveElements([{ datasetIndex: 0, index: 0 }], { x: 40, y: 40 });
+      requiredValue(sales).update('none');
+      expect(requiredValue(sales).tooltip?.labelTextColors).toEqual(['#27283b']);
 
       document.documentElement.style.setProperty('--ib-primary', 'rgb(183, 177, 237)');
       document.documentElement.style.setProperty('--ib-ink', '#f1f0f9');
       document.documentElement.style.setProperty('--ib-surface', '#242638');
       theme.setPreference('dark');
       fixture.detectChanges();
-      expect(sales!.data.datasets[0].borderColor).toBe('rgb(183, 177, 237)');
-      expect(sales!.data.datasets[0].backgroundColor).toBe('rgba(183, 177, 237, 0.88)');
-      expect(comparison!.data.datasets[1].borderColor).toBe('#5eead4');
-      expect(comparison!.options.scales?.['y']?.ticks?.color).toBe('rgba(241, 240, 249, 0.78)');
-      expect(comparison!.options.scales?.['y']?.grid?.color).toBe('rgba(241, 240, 249, 0.12)');
-      expect(comparison!.options.plugins?.tooltip?.backgroundColor).toBe('#242638');
-      expect(comparison!.options.plugins?.tooltip?.bodyColor).toBe('#f1f0f9');
-      expect(sales!.tooltip?.labelTextColors).toEqual(['#f1f0f9']);
+      expect(requiredValue(sales).data.datasets[0].borderColor).toBe('rgb(183, 177, 237)');
+      expect(requiredValue(sales).data.datasets[0].backgroundColor).toBe('rgba(183, 177, 237, 0.88)');
+      expect(requiredValue(comparison).data.datasets[1].borderColor).toBe('#5eead4');
+      expect(requiredValue(comparison).options.scales?.['y']?.ticks?.color).toBe('rgba(241, 240, 249, 0.78)');
+      expect(requiredValue(comparison).options.scales?.['y']?.grid?.color).toBe('rgba(241, 240, 249, 0.12)');
+      expect(requiredValue(comparison).options.plugins?.tooltip?.backgroundColor).toBe('#242638');
+      expect(requiredValue(comparison).options.plugins?.tooltip?.bodyColor).toBe('#f1f0f9');
+      expect(requiredValue(sales).tooltip?.labelTextColors).toEqual(['#f1f0f9']);
     } finally {
       fixture.destroy();
       document.documentElement.removeAttribute('style');
@@ -218,3 +212,19 @@ describe('DashboardChartComponent', () => {
   });
 
 });
+
+function verifyIndigoCharts(
+  sales: ReturnType<typeof Chart.getChart>,
+  comparison: ReturnType<typeof Chart.getChart>,
+  before: unknown,
+): void {
+  expect(requiredValue(sales).data.datasets[0].borderColor).toBe('#504c8c');
+  expect(requiredValue(sales).data.datasets[0].backgroundColor).toBe('rgba(80, 76, 140, 0.86)');
+  expect(requiredValue(sales).data.datasets[0].borderColor).not.toBe(before);
+  expect(requiredValue(comparison).data.datasets[0].borderColor).toBe('#504c8c');
+  expect(requiredValue(comparison).data.datasets[1].borderColor).toBe('#0d9488');
+  expect(requiredValue(comparison).data.datasets[1].backgroundColor).toBe('rgba(13, 148, 136, 0.82)');
+  expect(requiredValue(sales).options.scales?.['x']?.ticks?.color).toBe('rgba(39, 40, 59, 0.78)');
+  expect(requiredValue(comparison).options.plugins?.tooltip?.titleColor).toBe('#27283b');
+  expect(requiredValue(comparison).options.scales?.['y']?.grid?.color).toBe('rgba(39, 40, 59, 0.1)');
+}

@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output, effect, inject, signal } from '@angular/core';
+import { type OnInit, ChangeDetectionStrategy, Component, EventEmitter, Input, Output, effect, inject, signal } from '@angular/core';
 import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCheck, LucideStore } from '@lucide/angular';
 import { Store } from '@ngrx/store';
 
-import { UserShop } from '../../../core/auth/auth.models';
-import { RootState } from '../../../core/state/app.state';
+import type { UserShop } from '../../../core/auth/auth.models';
+import type { RootState } from '../../../core/state/app.state';
 import { ShopsActions } from '../../shops/state/shops.actions';
 import {
   selectShopsErrorMessage,

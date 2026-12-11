@@ -1,8 +1,8 @@
 import { createFeature, createReducer, on } from '@ngrx/store';
 
-import { UserShop } from '../../../core/auth/auth.models';
-import { ShopDetails } from '../services/shop.service';
-import { ShopMutationType, ShopsActions } from './shops.actions';
+import type { UserShop } from '../../../core/auth/auth.models';
+import type { ShopDetails } from '../services/shop.service';
+import { type ShopMutationType, ShopsActions } from './shops.actions';
 
 export const shopsFeatureKey = 'shops';
 

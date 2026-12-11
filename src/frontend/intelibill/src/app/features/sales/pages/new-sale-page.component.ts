@@ -1,12 +1,12 @@
 import { CommonModule } from '@angular/common';
 import {
+  type OnDestroy,
+  type OnInit,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
   Injector,
-  OnDestroy,
-  OnInit,
   afterNextRender,
   inject,
   signal,
@@ -25,33 +25,30 @@ import {
   LucideRefreshCw,
 } from '@lucide/angular';
 
-import { AffectedSaleItem } from '../../../core/i18n/api-error-message.service';
-import { BarcodeDetection } from '../../../core/services/barcode-detector.service';
+import type { AffectedSaleItem } from '../../../core/i18n/api-error-message.service';
+import type { BarcodeDetection } from '../../../core/services/barcode-detector.service';
 import { OfflineSalesSnapshotIndexedDbService } from '../../../core/storage/offline-sales-snapshot-indexeddb.service';
 import { BarcodeScannerDialogComponent } from '../../../shared/components/barcode-scanner-dialog.component';
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import { millisecondsUntilShopDateChange } from '../../expiry/services/expiry-policy-evaluator';
 import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service';
-import { AvailableBatchDto } from '../../inventory/services/inventory.models';
+import type { AvailableBatchDto } from '../../inventory/services/inventory.models';
 import { BatchPickerDialogComponent } from '../components/new-sale/batch-picker-dialog.component';
 import { BatchSearchBarComponent } from '../components/new-sale/batch-search-bar.component';
 import { CartCheckoutSummaryComponent } from '../components/new-sale/cart-checkout-summary.component';
 import {
-  CartLineNumberEvent,
-  CartLineTextEvent,
-  CartQuantityChangedEvent,
+  type CartLineNumberEvent,
+  type CartLineTextEvent,
+  type CartQuantityChangedEvent,
   CartTableComponent,
 } from '../components/new-sale/cart-table.component';
 import { OfflineStatusBannerComponent } from '../components/new-sale/offline-status-banner.component';
 import { SaleConfirmationDialogComponent } from '../components/new-sale/sale-confirmation-dialog.component';
 import { SaleCreditPanelComponent } from '../components/new-sale/sale-credit-panel.component';
-import {
-  CustomerDto,
-  SaleCustomerSectionComponent,
-} from '../components/new-sale/sale-customer-section.component';
+import { type CustomerDto, SaleCustomerSectionComponent } from '../components/new-sale/sale-customer-section.component';
 import { SalePaymentSectionComponent } from '../components/new-sale/sale-payment-section.component';
-import { PaymentMethod, SellableDto } from '../services/sale.models';
+import type { PaymentMethod, SellableDto } from '../services/sale.models';
 import { isValidShopZone } from '../utils/offline-sales-snapshot.schema';
 import { NewSalePageCoordinatorService } from './new-sale-page.coordinator.service';
 

@@ -1,3 +1,5 @@
+import { writeEvidence } from './evidence';
+import { requiredValue } from './required-value';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -5,7 +7,7 @@ import { createOwner, origin, proofFile, signIn } from './admin-recovery-fixture
 
 // Real Chromium, real licensing API and PostgreSQL behind the shipping admin web; nothing is intercepted.
 // Every amount is a local INR fixture value.
-const evidence = process.env['CATALOGUE_ADMIN_EVIDENCE']!;
+const evidence = (process.env['CATALOGUE_ADMIN_EVIDENCE'] ?? '');
 const plansPath = '/api/admin/plans';
 const growth = 'Growth (local fixture)';
 const growthPattern = new RegExp(growth.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -15,7 +17,7 @@ test.skip(!origin || !proofFile || !evidence, 'Run through CatalogueAdminBrowser
 
 function observe(note: string) {
   observations.push(note);
-  console.log(note);
+  writeEvidence(note);
 }
 
 async function plans(page: Page) {
@@ -47,6 +49,7 @@ async function grantSelfLicensingManager(page: Page, email: string) {
   expect(owner).toBe(401);
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
 test('licensing manager drafts plans and the trial policy through the admin console', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const fresh = await browser.newContext();
@@ -84,7 +87,10 @@ test('licensing manager drafts plans and the trial policy through the admin cons
     expect(saved.draft['monthlyPricePaise']).toBe(149900);
     expect(saved.draft['annualPricePaise']).toBeNull();
     expect(saved.draft['complete']).toBe(false);
-    observe('Incomplete multi-shop draft saved with only a name and ₹1,499.00 monthly; after reload the API reports monthlyPricePaise 149900, annualPricePaise null, complete false, status draft.');
+    observe(
+      'Incomplete multi-shop draft saved with only a name and ₹1,499.00 monthly; after reload the API ' +
+        'reports monthlyPricePaise 149900, annualPricePaise null, complete false, status draft.'
+    );
 
     await page.getByLabel('Annual base price (₹)').fill('14,990.00');
     await page.getByLabel('Purchased shop slots').fill('3');
@@ -111,7 +117,10 @@ test('licensing manager drafts plans and the trial policy through the admin cons
     });
     await expect(page.getByText('Draft · not published · complete')).toBeVisible();
     await page.screenshot({ path: join(evidence, 'catalogue-desktop.png'), fullPage: true });
-    observe('Explicit annual/monthly INR prices, 3 shop slots, 5 members per shop, explicit extra-shop prices and both policy versions saved; after reload the draft is complete and still status draft (not published).');
+    observe(
+      'Explicit annual/monthly INR prices, 3 shop slots, 5 members per shop, explicit extra-shop prices and ' +
+        'both policy versions saved; after reload the draft is complete and still status draft (not published).'
+    );
 
     await page.getByRole('button', { name: 'New plan draft' }).click();
     await page.getByLabel('Plan kind').selectOption('custom');
@@ -126,7 +135,7 @@ test('licensing manager drafts plans and the trial policy through the admin cons
     await page.getByRole('button', { name: 'Save draft' }).click();
     await expect(page.getByRole('status')).toContainText('Draft saved');
     await page.reload();
-    const custom = (await plans(page)).find((item) => item.kind === 'custom')!;
+    const custom = requiredValue((await plans(page)).find((item) => item.kind === 'custom'));
     expect(custom.draft).toMatchObject({
       negotiationReason: 'Twelve-shop chain negotiated annual terms', annualPricePaise: 5000000, status: 'draft',
       complete: false, monthlyPricePaise: null,
@@ -150,7 +159,7 @@ test('licensing manager drafts plans and the trial policy through the admin cons
 
     await page.reload();
     await page.getByRole('button', { name: growthPattern }).click();
-    const current = (await plans(page)).find((item) => item.kind === 'multi-shop')!;
+    const current = requiredValue((await plans(page)).find((item) => item.kind === 'multi-shop'));
     const { requestToken } = await (await page.request.get(origin + '/api/admin/auth/sign-in/context')).json();
     const bump = await page.request.put(origin + plansPath + '/' + current.planId + '/draft', {
       headers: { Origin: origin, 'X-Admin-CSRF': requestToken },
@@ -168,9 +177,11 @@ test('licensing manager drafts plans and the trial policy through the admin cons
     await expect(page.getByText('A draft changed elsewhere. Reload before editing.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Reload catalogue' })).toBeVisible();
     await expect(page.getByLabel('Plan name')).toHaveCount(0);
-    saved = (await plans(page)).find((item) => item.kind === 'multi-shop')!;
+    saved = requiredValue((await plans(page)).find((item) => item.kind === 'multi-shop'));
     expect(saved.draft['membersPerShop']).toBe(5);
-    observe('A stale save after another revision answered 409; the editor cleared and required a reload; the saved draft kept 5 members per shop.');
+    observe(
+      'A stale save after another revision answered 409; the editor cleared and required a reload; the saved draft kept 5 members per shop.'
+    );
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Reload catalogue' }).click();
@@ -183,7 +194,9 @@ test('licensing manager drafts plans and the trial policy through the admin cons
     await anonymous.goto(origin + '/catalogue');
     await expect(anonymous).toHaveURL(origin + '/auth/sign-in');
     expect((await anonymous.request.get(origin + '/api/billing/plans')).status()).toBe(404);
-    observe('A fresh browser context got 401 from /api/admin/plans and was sent to sign-in; /api/billing/plans on the admin origin answered 404.');
+    observe(
+      'A fresh browser context got 401 from /api/admin/plans and was sent to sign-in; /api/billing/plans on the admin origin answered 404.'
+    );
 
     writeFileSync(join(evidence, 'observations.json'), JSON.stringify({
       fixture: 'Local INR fixture amounts; real Chromium, real licensing API and PostgreSQL; no live provider.',

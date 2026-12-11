@@ -33,6 +33,7 @@ function loadDictionaries(): Record<string, Record<string, unknown>> {
   return langs;
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('coverage resolution producer-consumer code mapping', () => {
   afterEach(() => TestBed.resetTestingModule());
 
@@ -88,26 +89,7 @@ describe('coverage resolution producer-consumer code mapping', () => {
         expect(text, `${locale} exception reason ${code}`).toBe(ce['reasons'][code]);
         if (locale !== ADMIN_DEFAULT_LANGUAGE) expect(text).not.toBe(enExceptions['reasons'][code]);
       }
-      for (const code of COVERAGE_TRANSFER_STATES) {
-        const text = translateTransferState(transloco, code);
-        expect(text, `${locale} transfer state ${code}`).toBe(ct['states'][code]);
-        if (locale !== ADMIN_DEFAULT_LANGUAGE) expect(text).not.toBe(enTransfers['states'][code]);
-      }
-      for (const code of COVERAGE_TRANSFER_CONSENT_PURPOSES) {
-        const text = translateTransferConsentPurpose(transloco, code);
-        expect(text, `${locale} transfer purpose ${code}`).toBe(ct['consentPurposes'][code]);
-        if (locale !== ADMIN_DEFAULT_LANGUAGE) expect(text).not.toBe(enTransfers['consentPurposes'][code]);
-      }
-      for (const code of COVERAGE_TRANSFER_CONSENT_STATUSES) {
-        const text = translateTransferConsentStatus(transloco, code);
-        expect(text, `${locale} transfer consent status ${code}`).toBe(ct['consentStatuses'][code]);
-        if (locale !== ADMIN_DEFAULT_LANGUAGE) expect(text).not.toBe(enTransfers['consentStatuses'][code]);
-      }
-      for (const code of COVERAGE_TRANSFER_REASONS) {
-        const text = translateTransferReason(transloco, code);
-        expect(text, `${locale} transfer reason ${code}`).toBe(ct['reasons'][code]);
-        if (locale !== ADMIN_DEFAULT_LANGUAGE) expect(text).not.toBe(enTransfers['reasons'][code]);
-      }
+      verifyTransferLabels(transloco, locale, ct, enTransfers);
     }
   });
 
@@ -147,3 +129,31 @@ describe('coverage resolution producer-consumer code mapping', () => {
     }
   });
 });
+
+function verifyTransferLabels(
+  transloco: TranslocoService,
+  locale: string,
+  ct: Record<string, Record<string, string>>,
+  enTransfers: Record<string, Record<string, string>>,
+): void {
+  for (const code of COVERAGE_TRANSFER_STATES) {
+    const text = translateTransferState(transloco, code);
+    expect(text, `${locale} transfer state ${code}`).toBe(ct['states'][code]);
+    if (locale !== ADMIN_DEFAULT_LANGUAGE) expect(text).not.toBe(enTransfers['states'][code]);
+  }
+  for (const code of COVERAGE_TRANSFER_CONSENT_PURPOSES) {
+    const text = translateTransferConsentPurpose(transloco, code);
+    expect(text, `${locale} transfer purpose ${code}`).toBe(ct['consentPurposes'][code]);
+    if (locale !== ADMIN_DEFAULT_LANGUAGE) expect(text).not.toBe(enTransfers['consentPurposes'][code]);
+  }
+  for (const code of COVERAGE_TRANSFER_CONSENT_STATUSES) {
+    const text = translateTransferConsentStatus(transloco, code);
+    expect(text, `${locale} transfer consent status ${code}`).toBe(ct['consentStatuses'][code]);
+    if (locale !== ADMIN_DEFAULT_LANGUAGE) expect(text).not.toBe(enTransfers['consentStatuses'][code]);
+  }
+  for (const code of COVERAGE_TRANSFER_REASONS) {
+    const text = translateTransferReason(transloco, code);
+    expect(text, `${locale} transfer reason ${code}`).toBe(ct['reasons'][code]);
+    if (locale !== ADMIN_DEFAULT_LANGUAGE) expect(text).not.toBe(enTransfers['reasons'][code]);
+  }
+}

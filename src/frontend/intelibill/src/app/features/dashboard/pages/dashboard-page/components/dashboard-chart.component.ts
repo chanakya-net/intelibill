@@ -1,9 +1,9 @@
 import { DOCUMENT } from '@angular/common';
 import {
+  type ElementRef,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   computed,
   effect,
   inject,
@@ -25,7 +25,7 @@ import {
   Tooltip,
 } from 'chart.js';
 
-import {
+import type {
   DashboardDto,
   RevenueVsExpensesPointDto,
   SalesTrendPointDto,

@@ -1,8 +1,10 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Actions } from '@ngrx/effects';
-import { Action } from '@ngrx/store';
-import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
+import type { Action } from '@ngrx/store';
+import type { Observable } from 'rxjs';
+import { Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { take, toArray } from 'rxjs/operators';
 import { vi } from 'vitest';
 
@@ -24,6 +26,7 @@ import type {
 import { SalesActions } from './sales.actions';
 import { SalesEffects } from './sales.effects';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SalesEffects', () => {
   let actions$: Subject<Action>;
   let effects: SalesEffects;
@@ -661,6 +664,7 @@ describe('SalesEffects', () => {
     expect(saleService.getProfitLossReport).toHaveBeenCalledWith(undefined);
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('checkout intents', () => {
     it('sends the stored intent and confirms it on success', async () => {
       const sale = makeSaleDto('sale-intent');

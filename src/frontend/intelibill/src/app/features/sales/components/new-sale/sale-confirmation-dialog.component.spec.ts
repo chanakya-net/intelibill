@@ -5,10 +5,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { CreateSaleResponse } from './sale-confirmation-dialog.component';
 import {
-  CreateSaleResponse,
   SaleConfirmationDialogComponent,
 } from './sale-confirmation-dialog.component';
+import { requiredValue } from '../../../../../../tests/helpers/required-value';
 
 const enIN = JSON.parse(
   readFileSync(join(process.cwd(), 'public/assets/i18n/en-IN.json'), 'utf-8'),
@@ -20,6 +21,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SaleConfirmationDialogComponent', () => {
   it('focuses confirmation and restores a detached opener to the page fallback', async () => {
     TestBed.configureTestingModule({
@@ -211,7 +213,7 @@ describe('SaleConfirmationDialogComponent', () => {
 
     const doneButton = document.querySelector<HTMLButtonElement>('button.sale-confirmation__done');
     expect(doneButton).toBeTruthy();
-    doneButton!.click();
+    requiredValue(doneButton).click();
     expect(closeSpy).toHaveBeenCalledTimes(1);
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

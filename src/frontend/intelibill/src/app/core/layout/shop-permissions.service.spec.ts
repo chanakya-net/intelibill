@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { AuthService } from '../auth/auth.service';
 import { ShopPermissionsService } from './shop-permissions.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ShopPermissionsService', () => {
   const sessionSignal = signal({
     activeShopId: 'shop-1',
@@ -37,18 +38,18 @@ describe('ShopPermissionsService', () => {
     ['staff', false, false, false, false, false, false, false, false, true],
   ] satisfies Array<[string, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean]>)(
     'computes permissions for %s role',
-    (
-      role,
-      isOwner,
-      isOwnerManager,
-      canManageSuppliers,
-      canManageCustomers,
-      canManageExpenses,
-      canManageDiscounts,
-      canManageServices,
-      canManageBankAccounts,
-      canViewInventory,
-    ) => {
+    (role, ...permissions) => {
+      const [
+        isOwner,
+        isOwnerManager,
+        canManageSuppliers,
+        canManageCustomers,
+        canManageExpenses,
+        canManageDiscounts,
+        canManageServices,
+        canManageBankAccounts,
+        canViewInventory,
+      ] = permissions;
       const service = createService();
       sessionSignal.set({
         activeShopId: 'shop-1',

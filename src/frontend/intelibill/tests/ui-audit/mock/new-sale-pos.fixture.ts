@@ -7,7 +7,8 @@ import { offlinePosLocalStorageEntries } from './new-sale-pos.offline-fixture';
 export const SELLABLES = [
   goods(
     'batch-long',
-    'A product name intentionally long enough to prove that the POS picker and cart keep localized inventory data readable on narrow screens',
+    'A product name intentionally long enough to prove that the POS picker and cart keep localized ' +
+      'inventory data readable on narrow screens',
     'BATCH-LONG-001',
   ),
   goods('batch-duplicate-a', 'Reusable audit product', 'BATCH-A-001'),

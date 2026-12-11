@@ -1,12 +1,12 @@
 import { CommonModule } from '@angular/common';
 import {
+  type ElementRef,
+  type OnChanges,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   EventEmitter,
   Input,
-  OnChanges,
   Output,
   inject,
   signal,
@@ -17,10 +17,7 @@ import { IbButtonDirective, IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCamera, LucidePackage, LucideSearch } from '@lucide/angular';
 
-import {
-  nextComboboxIndex,
-  scrollComboboxOptionIntoView,
-} from '../../../../shared/utils/combobox-navigation.util';
+import { nextComboboxIndex, scrollComboboxOptionIntoView } from '../../../../shared/utils/combobox-navigation.util';
 
 export interface SearchQueryEvent {
   readonly query: string;
@@ -57,12 +54,13 @@ export class BatchSearchBarComponent implements OnChanges {
   @Input() loading = false;
   @Input() searchSuggestions: string[] = [];
 
-  @Output() search = new EventEmitter<string>();
-  @Output() openPicker = new EventEmitter<void>();
-  @Output() searchTermChanged = new EventEmitter<string>();
-  @Output() suggestionFilter = new EventEmitter<string>();
-  @Output() suggestionSelected = new EventEmitter<string>();
-  @Output() cameraOpen = new EventEmitter<void>();
+  // eslint-disable-next-line @angular-eslint/no-output-native -- Existing parent templates bind to the search output.
+  @Output() readonly search = new EventEmitter<string>();
+  @Output() readonly openPicker = new EventEmitter<void>();
+  @Output() readonly searchTermChanged = new EventEmitter<string>();
+  @Output() readonly suggestionFilter = new EventEmitter<string>();
+  @Output() readonly suggestionSelected = new EventEmitter<string>();
+  @Output() readonly cameraOpen = new EventEmitter<void>();
 
   readonly suggestionsOpen = signal(false);
   readonly hasSearched = signal(false);

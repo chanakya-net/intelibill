@@ -6,6 +6,7 @@ import { SubscriptionStatusService } from '../../features/billing/status/subscri
 import { ShopUpdatesSignalRService } from '../services/shop-updates-signalr.service';
 import { ShopContextService } from './shop-context.service';
 import { ShopDataAccessService } from './shop-data-access.service';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 describe('ShopDataAccessService', () => {
   afterEach(() => {
@@ -36,7 +37,7 @@ describe('ShopDataAccessService', () => {
     expect(tradingAuthority).toHaveBeenCalledTimes(1);
     expect(tradingAuthority).toHaveBeenLastCalledWith('shop-1');
 
-    const scope = context.scope()!;
+    const scope = requiredValue(context.scope());
     expect(context.setDataRestricted(scope, true)).toBe(true);
     TestBed.flushEffects();
 

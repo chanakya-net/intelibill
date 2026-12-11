@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { session, startPurchaseReceivingServer, USER } from './purchase-receiving-server';
 import type { TillSession } from '../../../src/app/features/tills/services/till.models';
 let server: Awaited<ReturnType<typeof startPurchaseReceivingServer>>;
-const OUTPUT = process.env.TILL_SESSION_GATE_EVIDENCE_DIR ?? resolve(__dirname, '../../../.ui-audit/licensing-till-completion');
+const OUTPUT = process.env['TILL_SESSION_GATE_EVIDENCE_DIR'] ?? resolve(__dirname, '../../../.ui-audit/licensing-till-completion');
 const json = (route: Route, value: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(value) });
 const today = () =>
@@ -70,6 +70,7 @@ test.beforeEach(async ({ page }) => {
   await mkdir(OUTPUT, { recursive: true });
 });
 test.afterEach(async () => server.close());
+// eslint-disable-next-line max-lines-per-function -- Keep route registration order and per-test closure state intact.
 async function fixture(
   page: Page,
   state: 'normal' | 'empty' | 'error' | 'overdue' | 'closed' | 'unknown' = 'normal',

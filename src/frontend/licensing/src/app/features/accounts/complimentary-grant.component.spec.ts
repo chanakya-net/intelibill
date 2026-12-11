@@ -9,6 +9,7 @@ import { AdminSessionService } from '../auth/admin-session.service';
 import { ComplimentaryGrantApi, type GrantPreview, type GrantResult, istInstant } from './complimentary-grant-api.service';
 import { grantDrafts } from './complimentary-grant-drafts';
 import { ComplimentaryGrantComponent } from './complimentary-grant.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const account = '33333333-3333-4333-8333-333333333333';
 const shop = '11111111-1111-4111-8111-111111111111';
@@ -17,7 +18,13 @@ const preview: GrantPreview = {
   endsAt: '2027-03-31T18:30:00.000001Z', memberAllowance: 4, reason: 'Launch partner', timeZone: 'Asia/Kolkata',
   coverageMode: 'Independent', shopCapacity: 1, expectedVersion: 0, sourceHash: 'a'.repeat(64),
   evaluatedAt: '2027-03-01T00:00:00Z', paymentRecorded: false, graceEndsAt: null,
-  shops: [{ shopId: shop, shopName: 'Fixture Shop', baselineState: 'Active', baselineBasis: 'Paid', baselineAccessEndsAt: '2027-03-08T04:30:00Z' }],
+  shops: [{
+    shopId: shop,
+    shopName: 'Fixture Shop',
+    baselineState: 'Active',
+    baselineBasis: 'Paid',
+    baselineAccessEndsAt: '2027-03-08T04:30:00Z'
+  }],
 };
 const granted: GrantResult = {
   operationKey: 'k', grantId: 'g', accountId: account, shopIds: [shop], startsAt: preview.startsAt, endsAt: preview.endsAt,
@@ -44,7 +51,7 @@ function render(api: Partial<Record<keyof ComplimentaryGrantApi, ReturnType<type
       view.detectChanges();
       return;
     }
-    const field = page.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
+    const field = requiredValue(page.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector));
     field.value = value;
     field.dispatchEvent(new Event('input'));
     view.detectChanges();
@@ -55,15 +62,15 @@ function render(api: Partial<Record<keyof ComplimentaryGrantApi, ReturnType<type
     type('#grant-ends', '2027-04-01T00:00:00');
     type('#grant-members', '4');
     type('#grant-reason', 'Launch partner');
-    page.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    requiredValue(page.querySelector('form')).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     view.detectChanges();
   };
   const confirm = () => {
-    const box = page.querySelector<HTMLInputElement>('.acknowledgement input')!;
+    const box = requiredValue(page.querySelector<HTMLInputElement>('.acknowledgement input'));
     box.checked = true;
     box.dispatchEvent(new Event('change'));
     view.detectChanges();
-    [...page.querySelectorAll('button')].find(button => button.textContent?.includes('Confirm grant'))!.click();
+    requiredValue([...page.querySelectorAll('button')].find(button => button.textContent?.includes('Confirm grant'))).click();
     view.detectChanges();
   };
   return { view, page, type, fill, confirm, adminId, sessionId };
@@ -72,12 +79,18 @@ function render(api: Partial<Record<keyof ComplimentaryGrantApi, ReturnType<type
 function memoryStorage(): Storage {
   const items = new Map<string, string>();
   return {
-    get length() { return items.size; },
+    get length() {
+      return items.size;
+    },
     clear: () => items.clear(),
     getItem: (key: string) => items.get(key) ?? null,
     key: (index: number) => [...items.keys()][index] ?? null,
-    removeItem: (key: string) => { items.delete(key); },
-    setItem: (key: string, value: string) => { items.set(key, String(value)); },
+    removeItem: (key: string) => {
+      items.delete(key);
+    },
+    setItem: (key: string, value: string) => {
+      items.set(key, String(value));
+    },
   };
 }
 
@@ -85,6 +98,7 @@ beforeEach(() => vi.stubGlobal('localStorage', memoryStorage()));
 afterEach(() => vi.unstubAllGlobals());
 afterEach(() => TestBed.resetTestingModule());
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('complimentary grant editor', () => {
   it('previews exact IST facts with no payment or grace and sends the explicit IST instants', () => {
     const previewCall = vi.fn(() => of(preview));
@@ -94,9 +108,11 @@ describe('complimentary grant editor', () => {
       shopIds: [shop], startsAt: '2027-03-01T00:00:00+05:30', endsAt: '2027-04-01T00:00:00+05:30',
       memberAllowance: 4, reason: 'Launch partner',
     }, 'session-1');
-    const text = page.querySelector('[data-testid="grant-preview"]')!.textContent!;
-    expect(page.querySelector('[data-testid="grant-preview-ends"]')!.textContent).toContain('1 Apr 2027, 00:00:00.000001 IST');
-    expect(page.querySelector('[data-testid="grant-preview-starts"]')!.textContent).toContain('1 Mar 2027, 00:00:00 IST');
+    const text = requiredValue(page.querySelector('[data-testid="grant-preview"]')).textContent;
+    expect(requiredValue(page.querySelector('[data-testid="grant-preview-ends"]')).textContent).toContain(
+      '1 Apr 2027, 00:00:00.000001 IST'
+    );
+    expect(requiredValue(page.querySelector('[data-testid="grant-preview-starts"]')).textContent).toContain('1 Mar 2027, 00:00:00 IST');
     expect(text).toContain('None recorded; this is not revenue');
     expect(text).toContain('No grace period');
     expect(text).toContain('Existing access stays in effect first.');
@@ -122,7 +138,7 @@ describe('complimentary grant editor', () => {
     type('#grant-members', '5');
     expect(page.querySelector('[data-testid="grant-preview"]')).toBeNull();
     type('#grant-ends', '');
-    page.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    requiredValue(page.querySelector('form')).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(previewCall).toHaveBeenCalledTimes(1);
     expect(istInstant('2027-03-01')).toBeNull();
   });
@@ -139,7 +155,7 @@ describe('complimentary grant editor', () => {
     const command = (confirmCall.mock.calls[0] as unknown[])[1] as { operationKey: string };
     expect(stored).toEqual(command);
     expect(command).toMatchObject({ expectedVersion: 0, sourceHash: 'a'.repeat(64), confirmed: true, endsAt: preview.endsAt });
-    expect(page.querySelector('[data-testid="grant-result"]')!.textContent).toContain('1 Apr 2027, 00:00:00.000001 IST');
+    expect(requiredValue(page.querySelector('[data-testid="grant-result"]')).textContent).toContain('1 Apr 2027, 00:00:00.000001 IST');
     expect(grantDrafts.read('admin-1', account)).toBeNull();
   });
 
@@ -150,7 +166,7 @@ describe('complimentary grant editor', () => {
     fill();
     confirm();
     expect(confirmCall).not.toHaveBeenCalled();
-    expect(page.querySelector('[data-testid="grant-error"]')!.textContent).toContain('was not sent');
+    expect(requiredValue(page.querySelector('[data-testid="grant-error"]')).textContent).toContain('was not sent');
     write.mockRestore();
   });
 
@@ -160,21 +176,25 @@ describe('complimentary grant editor', () => {
     first.fill();
     first.confirm();
     const key = ((lost.mock.calls[0] as unknown[])[1] as { operationKey: string }).operationKey;
-    expect(first.page.querySelector('[data-testid="grant-pending-key"]')!.textContent).toBe(key);
+    expect(requiredValue(first.page.querySelector('[data-testid="grant-pending-key"]')).textContent).toBe(key);
     TestBed.resetTestingModule();
 
     const missing = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 })));
     const confirmAgain = vi.fn(() => of({ ...granted, operationKey: key }));
     const reloaded = render({ recover: missing, confirm: confirmAgain });
     expect(reloaded.page.querySelector('form')).toBeNull();
-    [...reloaded.page.querySelectorAll('button')].find(button => button.textContent?.includes('Check grant outcome'))!.click();
+    requiredValue(
+      [...reloaded.page.querySelectorAll('button')].find(button => button.textContent?.includes('Check grant outcome'))
+    ).click();
     reloaded.view.detectChanges();
     expect(missing).toHaveBeenCalledWith(account, key, 'session-1');
-    expect(reloaded.page.querySelector('[data-testid="grant-pending-key"]')!.textContent).toBe(key);
-    [...reloaded.page.querySelectorAll('button')].find(button => button.textContent?.includes('Retry original grant'))!.click();
+    expect(requiredValue(reloaded.page.querySelector('[data-testid="grant-pending-key"]')).textContent).toBe(key);
+    requiredValue(
+      [...reloaded.page.querySelectorAll('button')].find(button => button.textContent?.includes('Retry original grant'))
+    ).click();
     reloaded.view.detectChanges();
     expect(((confirmAgain.mock.calls[0] as unknown[])[1] as { operationKey: string }).operationKey).toBe(key);
-    expect(reloaded.page.querySelector('[data-testid="grant-result-key"]')!.textContent).toBe(key);
+    expect(requiredValue(reloaded.page.querySelector('[data-testid="grant-result-key"]')).textContent).toBe(key);
   });
 
   it('a definitive first refusal releases the request for a new preview; another admin never sees it', () => {
@@ -182,9 +202,14 @@ describe('complimentary grant editor', () => {
     const { page, fill, confirm } = render({ preview: vi.fn(() => of(preview)), confirm: conflict });
     fill();
     confirm();
-    expect(page.querySelector('[data-testid="grant-error"]')!.textContent).toContain('Preview again');
+    expect(requiredValue(page.querySelector('[data-testid="grant-error"]')).textContent).toContain('Preview again');
     expect(grantDrafts.read('admin-1', account)).toBeNull();
-    grantDrafts.write({ adminId: 'admin-1', accountId: account, createdAt: 1, command: { ...preview, operationKey: 'x', confirmed: true } });
+    grantDrafts.write({
+      adminId: 'admin-1',
+      accountId: account,
+      createdAt: 1,
+      command: { ...preview, operationKey: 'x', confirmed: true }
+    });
     TestBed.resetTestingModule();
     const other = render({}, 'admin-2');
     expect(other.page.querySelector('[data-testid="grant-pending"]')).toBeNull();
@@ -192,6 +217,7 @@ describe('complimentary grant editor', () => {
 
   it('discards a preview that was still pending when the draft changed; only a fresh preview enables confirmation', () => {
     const answers = [new Subject<GrantPreview>(), new Subject<GrantPreview>()];
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     const previewCall = vi.fn((_account: string, _draft: unknown, _session: string) => answers[previewCall.mock.calls.length - 1]);
     const { view, page, fill, type } = render({ preview: previewCall });
     fill();
@@ -201,19 +227,19 @@ describe('complimentary grant editor', () => {
     view.detectChanges();
     expect(page.querySelector('[data-testid="grant-preview"]')).toBeNull();
     expect([...page.querySelectorAll('button')].some(button => button.textContent?.includes('Confirm grant'))).toBe(false);
-    expect(page.querySelector<HTMLInputElement>('#grant-members')!.value).toBe('9');
+    expect(requiredValue(page.querySelector<HTMLInputElement>('#grant-members')).value).toBe('9');
 
-    page.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    requiredValue(page.querySelector('form')).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     view.detectChanges();
     expect((previewCall.mock.calls[1][1] as { memberAllowance: number }).memberAllowance).toBe(9);
     answers[1].next({ ...preview, memberAllowance: 9 });
     view.detectChanges();
-    expect(page.querySelector('[data-testid="grant-preview-members"]')!.textContent).toBe('9');
-    const box = page.querySelector<HTMLInputElement>('.acknowledgement input')!;
+    expect(requiredValue(page.querySelector('[data-testid="grant-preview-members"]')).textContent).toBe('9');
+    const box = requiredValue(page.querySelector<HTMLInputElement>('.acknowledgement input'));
     box.checked = true;
     box.dispatchEvent(new Event('change'));
     view.detectChanges();
-    const confirmButton = [...page.querySelectorAll('button')].find(button => button.textContent?.includes('Confirm grant'))!;
+    const confirmButton = requiredValue([...page.querySelectorAll('button')].find(button => button.textContent?.includes('Confirm grant')));
     expect(confirmButton.disabled).toBe(false);
   });
 
@@ -227,13 +253,13 @@ describe('complimentary grant editor', () => {
     grantDrafts.write(otherTab);
     tabB.confirm();
     expect(confirmCall).not.toHaveBeenCalled();
-    expect(tabB.page.querySelector('[data-testid="grant-pending-key"]')!.textContent).toBe('tab-a-key');
-    expect(tabB.page.querySelector('[data-testid="grant-error"]')!.textContent).toContain('another tab');
+    expect(requiredValue(tabB.page.querySelector('[data-testid="grant-pending-key"]')).textContent).toBe('tab-a-key');
+    expect(requiredValue(tabB.page.querySelector('[data-testid="grant-error"]')).textContent).toContain('another tab');
     expect(grantDrafts.list('admin-1', account).map(item => item.command.operationKey)).toEqual(['tab-a-key']);
     TestBed.resetTestingModule();
 
     const reloadedA = render({});
-    expect(reloadedA.page.querySelector('[data-testid="grant-pending-key"]')!.textContent).toBe('tab-a-key');
+    expect(requiredValue(reloadedA.page.querySelector('[data-testid="grant-pending-key"]')).textContent).toBe('tab-a-key');
   });
 
   it('a definitive refusal of one operation clears only that operation', () => {
@@ -259,6 +285,6 @@ describe('complimentary grant editor', () => {
     answers.next(preview);
     view.detectChanges();
     expect(page.querySelector('[data-testid="grant-preview"]')).toBeNull();
-    expect(page.querySelector<HTMLTextAreaElement>('#grant-shops')!.value).toBe('');
+    expect(requiredValue(page.querySelector<HTMLTextAreaElement>('#grant-shops')).value).toBe('');
   });
 });

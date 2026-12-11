@@ -3,10 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
+import type {
   CheckoutIntent,
-  CheckoutIntentIndexedDbService,
   CheckoutIntentUpdate,
+} from '../../../core/storage/checkout-intent-indexeddb.service';
+import {
+  CheckoutIntentIndexedDbService
 } from '../../../core/storage/checkout-intent-indexeddb.service';
 import { CheckoutIntentService, classifyCheckoutSendFailure } from './checkout-intent.service';
 import type { RecordSaleRequest, SaleDto } from './sale.models';
@@ -77,6 +79,7 @@ function makeRequest(overrides: Partial<RecordSaleRequest> = {}): RecordSaleRequ
 
 const sale = { saleId: 'sale-1', invoiceNumber: 'INV-1' } as SaleDto;
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CheckoutIntentService', () => {
   let store: InMemoryCheckoutIntentStore;
   let saleService: { recordSale: ReturnType<typeof vi.fn>; getSaleByIdempotencyKey: ReturnType<typeof vi.fn> };

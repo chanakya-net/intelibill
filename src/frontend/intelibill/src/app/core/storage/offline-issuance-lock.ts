@@ -22,7 +22,7 @@ export type ExclusiveResult<T> = { readonly acquired: true; readonly value: T } 
 export async function underOfflineAuthorityLock<T>(shopId: string, work: () => Promise<T>): Promise<T> {
   const locks = lockManager();
   if (!locks || !shopId) return await work();
-  return (await locks.request(lockName(shopId), { mode: 'exclusive' }, work)) as T;
+  return (await locks.request(lockName(shopId), { mode: 'exclusive' }, work));
 }
 
 @Injectable({ providedIn: 'root' })

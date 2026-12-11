@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mapOfflineQueuedSaleToSaleDto } from './offline-sale-invoice.mapper';
 import type { InvoiceDocument } from './sale.models';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('mapOfflineQueuedSaleToSaleDto', () => {
   it('maps offline queued payload into sale invoice dto', () => {
     const dto = mapOfflineQueuedSaleToSaleDto({
@@ -17,44 +18,7 @@ describe('mapOfflineQueuedSaleToSaleDto', () => {
       customerName: 'Jane Doe',
       customerPhone: '+919999111222',
       issuedByUserId: 'user-1',
-      pricing: {
-        calculationVersion: 1,
-        lines: [
-          {
-            clientLineId: 'line-1',
-            inventoryBatchId: 'batch-1',
-            itemId: 'item-1',
-            barcode: '12345',
-            itemName: 'Test Item',
-            batchNumber: 'B-1',
-            quantity: 3,
-            salesPrice: 100,
-            mrp: 120,
-            costPrice: 60,
-            taxRatePercent: 18,
-            taxIncluded: true,
-            hsnCode: '1001',
-            preTaxAmount: 254.24,
-            itemDiscountAmount: 10,
-            saleDiscountAmount: 5,
-            taxableAmount: 239.24,
-            taxAmount: 43.06,
-            lineTotal: 282.3,
-            configuredRuleId: null,
-            lineType: 'goods',
-            serviceId: null,
-          },
-        ],
-        totals: {
-          subtotalBeforeDiscount: 280,
-          totalBeforeDiscount: 280,
-          totalDiscount: 15,
-          totalTax: 43.06,
-          grandTotal: 282.3,
-          paidAmount: 0,
-          dueAmount: 282.3,
-        },
-      },
+      pricing: invoicePricing(),
     });
 
     expect(dto).toEqual({
@@ -112,6 +76,47 @@ describe('mapOfflineQueuedSaleToSaleDto', () => {
     });
   });
 
+  function invoicePricing(): Parameters<typeof mapOfflineQueuedSaleToSaleDto>[0]['pricing'] {
+    return {
+      calculationVersion: 1,
+      lines: [
+        {
+          clientLineId: 'line-1',
+          inventoryBatchId: 'batch-1',
+          itemId: 'item-1',
+          barcode: '12345',
+          itemName: 'Test Item',
+          batchNumber: 'B-1',
+          quantity: 3,
+          salesPrice: 100,
+          mrp: 120,
+          costPrice: 60,
+          taxRatePercent: 18,
+          taxIncluded: true,
+          hsnCode: '1001',
+          preTaxAmount: 254.24,
+          itemDiscountAmount: 10,
+          saleDiscountAmount: 5,
+          taxableAmount: 239.24,
+          taxAmount: 43.06,
+          lineTotal: 282.3,
+          configuredRuleId: null,
+          lineType: 'goods',
+          serviceId: null,
+        },
+      ],
+      totals: {
+        subtotalBeforeDiscount: 280,
+        totalBeforeDiscount: 280,
+        totalDiscount: 15,
+        totalTax: 43.06,
+        grandTotal: 282.3,
+        paidAmount: 0,
+        dueAmount: 282.3,
+      },
+    };
+  }
+
   it('carries the printed unit and the precision a queued line was sold in', () => {
     const dto = mapOfflineQueuedSaleToSaleDto({
       clientSaleId: 'client-sale-3',
@@ -154,7 +159,15 @@ describe('mapOfflineQueuedSaleToSaleDto', () => {
             serviceId: null,
           },
         ],
-        totals: { subtotalBeforeDiscount: 100, totalBeforeDiscount: 100, totalDiscount: 0, totalTax: 0, grandTotal: 100, paidAmount: 100, dueAmount: 0 },
+        totals: {
+          subtotalBeforeDiscount: 100,
+          totalBeforeDiscount: 100,
+          totalDiscount: 0,
+          totalTax: 0,
+          grandTotal: 100,
+          paidAmount: 100,
+          dueAmount: 0
+        },
       },
     });
 
@@ -178,7 +191,15 @@ describe('mapOfflineQueuedSaleToSaleDto', () => {
       pricing: {
         calculationVersion: 1,
         lines: [],
-        totals: { subtotalBeforeDiscount: 0, totalBeforeDiscount: 0, totalDiscount: 0, totalTax: 0, grandTotal: 0, paidAmount: 0, dueAmount: 0 },
+        totals: {
+          subtotalBeforeDiscount: 0,
+          totalBeforeDiscount: 0,
+          totalDiscount: 0,
+          totalTax: 0,
+          grandTotal: 0,
+          paidAmount: 0,
+          dueAmount: 0
+        },
       },
       document,
     });

@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import {
   add, count, endpoint, enterRow, finish, frozen, intakeResult, name, openSibling, records, save, seedRows, withIntake,
@@ -32,7 +33,7 @@ for (const action of ['Remove', 'Edit', 'Add Row'] as const) {
       const posts: string[] = [];
       let refusal = 'Licence.Expired';
       await page.context().route(endpoint, async route => {
-        posts.push(route.request().postData()!);
+        posts.push(requiredValue(route.request().postData()));
         await route.fulfill({ status: 207, json: partialResult(route, refusal) });
       });
       await seedRows(page);

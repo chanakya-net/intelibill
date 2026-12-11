@@ -10,6 +10,7 @@ import { AdminSessionService } from '../auth/admin-session.service';
 import { ManualPaymentApi, type ManualPaymentCommand, type ManualPaymentView } from './manual-payment-api.service';
 import { ManualPaymentDrafts } from './manual-payment-drafts';
 import { ManualPaymentPageComponent } from './manual-payment-page.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const account = '11111111-1111-4111-8111-111111111111';
 const order = '22222222-2222-4222-8222-222222222222';
@@ -22,6 +23,7 @@ const command: ManualPaymentCommand = {
 
 afterEach(() => TestBed.resetTestingModule());
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('manual payment restoration', () => {
   it('retries the original frozen request and retains it until the current order is fulfilled', async () => {
     let held = true;
@@ -57,7 +59,7 @@ describe('manual payment restoration', () => {
       expect(page.querySelector('[data-testid="manual-restoration-hold"]'), page.textContent ?? '').not.toBeNull();
     });
 
-    retry()!.click();
+    requiredValue(retry()).click();
     await vi.waitFor(() => {
       update();
       expect(retry()?.disabled).toBe(false);
@@ -66,7 +68,7 @@ describe('manual payment restoration', () => {
     expect(settle).not.toHaveBeenCalled();
 
     held = false;
-    retry()!.click();
+    requiredValue(retry()).click();
     await vi.waitFor(() => {
       update();
       expect(page.querySelector('[data-testid="order-access"]')?.textContent).toContain('Applying');
@@ -106,12 +108,15 @@ describe('manual payment restoration', () => {
       fixture.detectChanges();
       expect(page.querySelector('#pending-heading')).not.toBeNull();
     });
-    const retryBtn = page.querySelector<HTMLButtonElement>('[aria-labelledby="pending-heading"] button[variant="primary"]')!;
+    const retryBtn = requiredValue(page.querySelector<HTMLButtonElement>('[aria-labelledby="pending-heading"] button[variant="primary"]'));
     retryBtn.click();
     await vi.waitFor(() => {
       fixture.detectChanges();
       const result = page.querySelector('[data-testid="receipt-result"]')?.textContent?.trim() ?? '';
-      expect(result).toBe(`${hi.resolution.payments.sources.Manual} भुगतान ${hi.resolution.payments.paymentStates.Verified} · ${hi.resolution.payments.fulfilmentStates.Fulfilled}`);
+      expect(result).toBe(
+        `${hi.resolution.payments.sources.Manual} भुगतान ${hi.resolution.payments.paymentStates.Verified} · ` +
+          `${hi.resolution.payments.fulfilmentStates.Fulfilled}`
+      );
     });
   });
 });
@@ -128,9 +133,15 @@ describe('original payment routing', () => {
         read: async () => ({ order: { planName: 'Plan', period: 'Month', shopCount: 1, amountPaise: 12000, shops: [] },
           status: { payment: 'PendingVerification', attemptId: 'original-attempt', access: 'NotApplicable' }, receipts: [] }),
         routing: async () => ({ schemaVersion: 1, accountId: account, orderId: order, attemptId: 'original-attempt',
-          original: { providerId: 'development-simulator', providerAccountId: 'simulator-a', environment: 'Development', configurationVersion: 'a/1' },
+          original: {
+            providerId: 'development-simulator',
+            providerAccountId: 'simulator-a',
+            environment: 'Development',
+            configurationVersion: 'a/1'
+          },
           currentSelection: { revision: 2, profileId: 'b', pin: {
-            providerId: 'development-simulator', providerAccountId: 'simulator-b', environment: 'Development', configurationVersion: 'b/1' } },
+            providerId: 'development-simulator', providerAccountId: 'simulator-b', environment: 'Development',
+              configurationVersion: 'b/1' } },
           recoveryAvailable: false, blocker: 'MissingProfile' }),
       } },
       { provide: ManualPaymentDrafts, useValue: { read: async () => ({ revision: 0 }) } },
@@ -139,7 +150,7 @@ describe('original payment routing', () => {
     await vi.waitFor(() => {
       fixture.detectChanges();
       const routing = fixture.nativeElement.querySelector('[data-testid="payment-routing"]') as HTMLElement | null;
-      const attempt = [...routing!.querySelectorAll('code')].find(node => node.textContent === 'original-attempt');
+      const attempt = [...requiredValue(routing).querySelectorAll('code')].find(node => node.textContent === 'original-attempt');
       expect(attempt?.closest('details')?.open).toBe(false);
       expect(routing?.textContent).toContain('simulator-a');
       expect(routing?.textContent).toContain('simulator-b');
@@ -174,7 +185,7 @@ describe('original payment routing', () => {
       fixture.detectChanges();
       expect(page.querySelector('input[name="amountPaise"]')).not.toBeNull();
     });
-    const input = page.querySelector<HTMLInputElement>('input[name="amountPaise"]')!;
+    const input = requiredValue(page.querySelector<HTMLInputElement>('input[name="amountPaise"]'));
     input.value = '149900';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();

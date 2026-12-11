@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { EMPTY, Observable, catchError, expand, reduce, throwError } from 'rxjs';
+import { type Observable, EMPTY, catchError, expand, reduce, throwError } from 'rxjs';
 import { API_BASE_URL } from '../../../core/auth/auth.constants';
 import type {
   AccountLicenseNoticeItem,

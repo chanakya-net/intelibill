@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CameraStreamService } from './camera-stream.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CameraStreamService', () => {
   const originalIsSecureContext = window.isSecureContext;
   const originalMediaDevices = navigator.mediaDevices;

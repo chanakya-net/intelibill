@@ -5,7 +5,7 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { ShopUser } from '../services/user-account.service';
+import type { ShopUser } from '../services/user-account.service';
 import { UsersActions } from '../state/users.actions';
 import {
   selectShopUsers,
@@ -16,6 +16,7 @@ import {
 } from '../state/users.selectors';
 import { UsersPageComponent } from './users-page.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('UsersPageComponent', () => {
   const shopUsersSignal = signal<ShopUser[]>([
     {

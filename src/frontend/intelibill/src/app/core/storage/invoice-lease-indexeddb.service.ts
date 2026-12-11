@@ -1,67 +1,18 @@
 import { Injectable } from '@angular/core';
 
-import type { InvoiceLeaseLicenceEvidenceDto, InvoiceSellerProfile } from '../../features/sales/services/sale.models';
 import type { StoredOfflineLicencePermit } from '../../features/sales/utils/offline-licence-permit';
 import { underOfflineAuthorityLock } from './offline-issuance-lock';
+import type {
+  InvoiceLeaseSnapshot,
+  InvoiceLeaseConsumptionResult,
+  InvoiceNumberGuard,
+  InvoiceNumberClaim,
+  InvoiceLeaseRecord,
+} from './invoice-lease.models';
+
+export type { InvoiceLeaseSnapshot, InvoiceLeaseConsumptionResult, InvoiceNumberGuard, InvoiceNumberClaim } from './invoice-lease.models';
 
 export const INVOICE_LEASE_RENEWAL_THRESHOLD = 25;
-
-export interface InvoiceLeaseSnapshot {
-  readonly leaseId: string;
-  readonly shopId: string;
-  readonly deviceId: string;
-  readonly fiscalYear: string;
-  readonly prefix: string;
-  readonly numberPadding: number;
-  readonly rangeStart: number;
-  readonly rangeEnd: number;
-  readonly nextNumber: number;
-  readonly remainingCount: number;
-  readonly reservedAt: string;
-  readonly expiresAt: string;
-  /**
-   * The seller identity the server froze on this lease; offline documents are issued under it. Absent from leases
-   * stored before documents were issued offline, which cannot issue until the device is enabled again.
-   */
-  readonly sellerProfile?: InvoiceSellerProfile | null;
-  /** Versioned reference to the server-side grant frozen when this lease was reserved. */
-  readonly licenceEvidence?: InvoiceLeaseLicenceEvidenceDto | null;
-  /** Latest verified offline licence permit bound to this lease. */
-  readonly offlinePermit?: StoredOfflineLicencePermit | null;
-}
-
-export interface InvoiceLeaseConsumptionResult {
-  readonly invoiceNumber: string;
-  readonly lease: InvoiceLeaseSnapshot;
-  readonly remainingCount: number;
-}
-
-/** The exact stored authority a number may be taken under; anything else in the record refuses the allocation. */
-export interface InvoiceNumberGuard {
-  readonly leaseId: string;
-  readonly nextNumber: number;
-  readonly signedPermit: string;
-  readonly clientSaleId: string;
-}
-
-/** A number taken for one sale and not yet settled by a durable queue row. */
-export interface InvoiceNumberClaim {
-  readonly leaseId: string;
-  readonly number: number;
-  readonly clientSaleId: string;
-}
-
-interface InvoiceLeaseRecord {
-  readonly key: string;
-  readonly shopId: string;
-  readonly deviceId: string;
-  readonly fiscalYear: string;
-  readonly lease: InvoiceLeaseSnapshot;
-  readonly updatedAt: string;
-  readonly replacementFiscalYear?: string;
-  /** Present from allocation until the sale's queue row is durable or the number is given back. */
-  readonly claim?: InvoiceNumberClaim | null;
-}
 
 export class InvoiceLeaseChangedError extends Error {
   constructor(message = 'Invoice lease changed since it was verified.') {
@@ -120,13 +71,19 @@ export class InvoiceLeaseIndexedDbService {
     await new Promise<void>((resolve, reject) => {
       const transaction = database.transaction(this.storeName, 'readwrite');
       transaction.oncomplete = () => resolve();
-      transaction.onabort = transaction.onerror = () => reject(transaction.error ?? new Error('Lease write aborted.'));
+      transaction.onabort = transaction.onerror = () =>
+        reject(transaction.error ?? new Error('Lease write aborted.'));
       transaction.objectStore(this.storeName).put(record);
     });
   }
 
   /** Refresh alone follows a retired fiscal row when settings still name the lease replaced there. */
-  async loadLease(shopId: string, deviceId: string, fiscalYear: string, followReplacementOf?: string): Promise<InvoiceLeaseSnapshot | null> {
+  async loadLease(
+    shopId: string,
+    deviceId: string,
+    fiscalYear: string,
+    followReplacementOf?: string,
+  ): Promise<InvoiceLeaseSnapshot | null> {
     if (!shopId || !deviceId || !fiscalYear || typeof indexedDB === 'undefined') {
       return null;
     }
@@ -134,7 +91,9 @@ export class InvoiceLeaseIndexedDbService {
     const database = await this.openDatabase();
     const record = await new Promise<InvoiceLeaseRecord | undefined>((resolve, reject) => {
       const transaction = database.transaction(this.storeName, 'readonly');
-      const request = transaction.objectStore(this.storeName).get(this.buildKey(shopId, deviceId, fiscalYear));
+      const request = transaction
+        .objectStore(this.storeName)
+        .get(this.buildKey(shopId, deviceId, fiscalYear));
 
       request.onsuccess = () => resolve(request.result as InvoiceLeaseRecord | undefined);
       request.onerror = () => reject(request.error);
@@ -156,7 +115,9 @@ export class InvoiceLeaseIndexedDbService {
     fiscalYear: string,
     permit: StoredOfflineLicencePermit,
   ): Promise<StoredOfflineLicencePermit | null> {
-    return underOfflineAuthorityLock(shopId, () => this.attachPermitUnderLock(shopId, deviceId, fiscalYear, permit));
+    return underOfflineAuthorityLock(shopId, () =>
+      this.attachPermitUnderLock(shopId, deviceId, fiscalYear, permit),
+    );
   }
 
   /** Caller holds the shop authority lock, including during snapshot promotion. */
@@ -172,7 +133,8 @@ export class InvoiceLeaseIndexedDbService {
       const transaction = database.transaction(this.storeName, 'readwrite');
       let result: StoredOfflineLicencePermit | null = null;
       transaction.oncomplete = () => resolve(result);
-      transaction.onabort = transaction.onerror = () => reject(transaction.error ?? new Error('Permit write aborted.'));
+      transaction.onabort = transaction.onerror = () =>
+        reject(transaction.error ?? new Error('Permit write aborted.'));
       const store = transaction.objectStore(this.storeName);
       const request = store.get(this.buildKey(shopId, deviceId, fiscalYear));
 
@@ -194,9 +156,13 @@ export class InvoiceLeaseIndexedDbService {
         }
 
         // Canonical UTC microsecond strings sort identically to chronological order.
-        if (lease.offlinePermit && (permit.issuedAt < lease.offlinePermit.issuedAt ||
+        if (
+          lease.offlinePermit &&
+          (permit.issuedAt < lease.offlinePermit.issuedAt ||
             permit.authorityVerifiedAt < lease.offlinePermit.authorityVerifiedAt ||
-            (permit.issuedAt === lease.offlinePermit.issuedAt && permit.signedPermit !== lease.offlinePermit.signedPermit))) {
+            (permit.issuedAt === lease.offlinePermit.issuedAt &&
+              permit.signedPermit !== lease.offlinePermit.signedPermit))
+        ) {
           return;
         }
 
@@ -213,7 +179,9 @@ export class InvoiceLeaseIndexedDbService {
 
   /** Under the issuance lock. A consumed number is fine, an unsettled claim or replaced permit is not. */
   async replaceVerifiedLeaseUnderLock(
-    previous: InvoiceLeaseSnapshot, next: InvoiceLeaseSnapshot, isCurrent: () => boolean,
+    previous: InvoiceLeaseSnapshot,
+    next: InvoiceLeaseSnapshot,
+    isCurrent: () => boolean,
   ): Promise<boolean> {
     const database = await this.openDatabase();
     const key = this.buildKey(previous.shopId, previous.deviceId, previous.fiscalYear);
@@ -227,10 +195,23 @@ export class InvoiceLeaseIndexedDbService {
       const read = store.get(key);
       read.onsuccess = () => {
         const row = read.result as InvoiceLeaseRecord | undefined;
-        if (!row || row.claim || row.lease.leaseId !== previous.leaseId || !previous.offlinePermit ||
-            row.lease.offlinePermit?.signedPermit !== previous.offlinePermit.signedPermit || !isCurrent()) return;
-        const updated: InvoiceLeaseRecord = { key: nextKey, shopId: next.shopId, deviceId: next.deviceId,
-          fiscalYear: next.fiscalYear, lease: this.normalizeLease(next), updatedAt: new Date().toISOString() };
+        if (
+          !row ||
+          row.claim ||
+          row.lease.leaseId !== previous.leaseId ||
+          !previous.offlinePermit ||
+          row.lease.offlinePermit?.signedPermit !== previous.offlinePermit.signedPermit ||
+          !isCurrent()
+        )
+          return;
+        const updated: InvoiceLeaseRecord = {
+          key: nextKey,
+          shopId: next.shopId,
+          deviceId: next.deviceId,
+          fiscalYear: next.fiscalYear,
+          lease: this.normalizeLease(next),
+          updatedAt: new Date().toISOString(),
+        };
         if (key === nextKey) {
           store.put(updated);
           swapped = true;
@@ -242,7 +223,11 @@ export class InvoiceLeaseIndexedDbService {
           if (!isCurrent() || existing?.claim || existing?.replacementFiscalYear) return;
           const lease = this.rolloverDestination(existing?.lease, next);
           if (!lease) return;
-          store.put({ ...row, replacementFiscalYear: next.fiscalYear, lease: { ...row.lease, offlinePermit: null } });
+          store.put({
+            ...row,
+            replacementFiscalYear: next.fiscalYear,
+            lease: { ...row.lease, offlinePermit: null },
+          });
           store.put({ ...updated, lease });
           swapped = true;
         };
@@ -250,13 +235,23 @@ export class InvoiceLeaseIndexedDbService {
     });
   }
 
-  private rolloverDestination(existing: InvoiceLeaseSnapshot | undefined, next: InvoiceLeaseSnapshot): InvoiceLeaseSnapshot | null {
+  private rolloverDestination(
+    existing: InvoiceLeaseSnapshot | undefined,
+    next: InvoiceLeaseSnapshot,
+  ): InvoiceLeaseSnapshot | null {
     if (!existing) return this.normalizeLease(next);
     if (existing.leaseId !== next.leaseId) {
-      return existing.prefix === next.prefix && existing.rangeEnd >= next.rangeStart ? null : this.normalizeLease(next);
+      return existing.prefix === next.prefix && existing.rangeEnd >= next.rangeStart
+        ? null
+        : this.normalizeLease(next);
     }
-    if (existing.prefix !== next.prefix || existing.rangeStart !== next.rangeStart || existing.rangeEnd !== next.rangeEnd ||
-        (existing.offlinePermit && existing.offlinePermit.signedPermit !== next.offlinePermit?.signedPermit)) return null;
+    if (
+      existing.prefix !== next.prefix ||
+      existing.rangeStart !== next.rangeStart ||
+      existing.rangeEnd !== next.rangeEnd ||
+      (existing.offlinePermit && existing.offlinePermit.signedPermit !== next.offlinePermit?.signedPermit)
+    )
+      return null;
     return this.normalizeLease({ ...next, nextNumber: Math.max(existing.nextNumber, next.nextNumber) });
   }
 
@@ -321,7 +316,9 @@ export class InvoiceLeaseIndexedDbService {
           lease: updatedLease,
           updatedAt: new Date().toISOString(),
           ...(guard
-            ? { claim: { leaseId: lease.leaseId, number: lease.nextNumber, clientSaleId: guard.clientSaleId } }
+            ? {
+                claim: { leaseId: lease.leaseId, number: lease.nextNumber, clientSaleId: guard.clientSaleId },
+              }
             : {}),
         };
         const consumed = { invoiceNumber, lease: updatedLease, remainingCount: updatedLease.remainingCount };
@@ -339,12 +336,18 @@ export class InvoiceLeaseIndexedDbService {
   }
 
   /** The number claim left on the record, if any: an issuance that was interrupted before it settled. */
-  async loadPendingClaim(shopId: string, deviceId: string, fiscalYear: string): Promise<InvoiceNumberClaim | null> {
+  async loadPendingClaim(
+    shopId: string,
+    deviceId: string,
+    fiscalYear: string,
+  ): Promise<InvoiceNumberClaim | null> {
     if (!shopId || !deviceId || !fiscalYear || typeof indexedDB === 'undefined') return null;
     const database = await this.openDatabase();
     return await new Promise<InvoiceNumberClaim | null>((resolve, reject) => {
       const transaction = database.transaction(this.storeName, 'readonly');
-      const request = transaction.objectStore(this.storeName).get(this.buildKey(shopId, deviceId, fiscalYear));
+      const request = transaction
+        .objectStore(this.storeName)
+        .get(this.buildKey(shopId, deviceId, fiscalYear));
       request.onsuccess = () => resolve((request.result as InvoiceLeaseRecord | undefined)?.claim ?? null);
       request.onerror = () => reject(request.error);
     });
@@ -354,7 +357,12 @@ export class InvoiceLeaseIndexedDbService {
    * Clears the claim of one sale, leaving the cursor advanced: the number stays used. Called once the sale's queue
    * row is durable, and for an interrupted claim, whose number is never handed out again.
    */
-  async settleClaim(shopId: string, deviceId: string, fiscalYear: string, clientSaleId: string): Promise<void> {
+  async settleClaim(
+    shopId: string,
+    deviceId: string,
+    fiscalYear: string,
+    clientSaleId: string,
+  ): Promise<void> {
     if (!shopId || !deviceId || !fiscalYear || typeof indexedDB === 'undefined') return;
     const database = await this.openDatabase();
     await new Promise<void>((resolve, reject) => {
@@ -364,7 +372,8 @@ export class InvoiceLeaseIndexedDbService {
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {
         const record = request.result as InvoiceLeaseRecord | undefined;
-        if (record?.claim?.clientSaleId === clientSaleId) store.put({ ...record, claim: null } satisfies InvoiceLeaseRecord);
+        if (record?.claim?.clientSaleId === clientSaleId)
+          store.put({ ...record, claim: null } satisfies InvoiceLeaseRecord);
       };
       transaction.oncomplete = () => resolve();
       transaction.onabort = () => reject(transaction.error);
@@ -387,7 +396,8 @@ export class InvoiceLeaseIndexedDbService {
       const transaction = database.transaction(this.storeName, 'readwrite');
       let result: InvoiceLeaseSnapshot | null = null;
       transaction.oncomplete = () => resolve(result);
-      transaction.onabort = transaction.onerror = () => reject(transaction.error ?? new Error('Lease rollback aborted.'));
+      transaction.onabort = transaction.onerror = () =>
+        reject(transaction.error ?? new Error('Lease rollback aborted.'));
       const store = transaction.objectStore(this.storeName);
       const request = store.get(this.buildKey(shopId, deviceId, fiscalYear));
 
@@ -438,7 +448,7 @@ export class InvoiceLeaseIndexedDbService {
 
   isBelowRenewalThreshold(
     lease: InvoiceLeaseSnapshot,
-    threshold: number = INVOICE_LEASE_RENEWAL_THRESHOLD
+    threshold: number = INVOICE_LEASE_RENEWAL_THRESHOLD,
   ): boolean {
     return this.getRemainingCount(lease) < threshold;
   }

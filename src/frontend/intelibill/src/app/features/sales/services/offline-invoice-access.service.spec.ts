@@ -7,6 +7,7 @@ import type { OfflineQueuedSaleRecord } from './offline-sale-core.types';
 import { OfflineInvoiceAccessService } from './offline-invoice-access.service';
 import { OfflineSalesQueueIndexedDbService } from './offline-sales-queue-indexeddb.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('OfflineInvoiceAccessService', () => {
   let session: {
     user: { id: string };

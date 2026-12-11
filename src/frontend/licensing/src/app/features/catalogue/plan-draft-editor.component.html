@@ -1,7 +1,8 @@
 <section class="ib-panel plan-editor-panel" aria-labelledby="plan-editor-heading">
   <div class="adm-panel-head">
     <div class="adm-panel-head__copy">
-      <h2 class="ib-panel__title" id="plan-editor-heading">{{ draft() ? draft()!.name : 'New plan draft' }}</h2>
+      @let draftPlan = draft();
+      <h2 class="ib-panel__title" id="plan-editor-heading">{{ draftPlan ? draftPlan.name : 'New plan draft' }}</h2>
       @if (draft(); as current) {
         <p class="adm-panel-sub">{{ current.complete ? 'All required facts are recorded.' : 'Incomplete draft.' }} Version {{ current.versionNumber }},
           revision {{ current.version }}. Prices in INR.</p>
@@ -62,7 +63,7 @@
             <div class="adm-field adm-span-2">
               <label for="offer">Extra shops</label>
               <select id="offer" name="extraShopsOffered">
-                <option value="" [selected]="draft()?.extraShopsOffered == null">Not decided</option>
+                <option value="" [selected]="draft()?.extraShopsOffered === null || draft()?.extraShopsOffered === undefined">Not decided</option>
                 <option value="yes" [selected]="draft()?.extraShopsOffered === true">Offered at an explicit price</option>
                 <option value="no" [selected]="draft()?.extraShopsOffered === false">Not offered</option>
               </select>

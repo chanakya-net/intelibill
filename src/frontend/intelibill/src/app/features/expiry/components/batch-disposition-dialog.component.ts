@@ -1,11 +1,11 @@
 import {
+  type OnChanges,
+  type OnDestroy,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   EventEmitter,
   Input,
-  OnChanges,
-  OnDestroy,
   Output,
   inject,
   signal,
@@ -29,9 +29,9 @@ import type { InventoryBatchDto } from '../../inventory/services/inventory.model
 import { QuantityFieldComponent } from '../../../shared/quantity/quantity-field.component';
 import { fitsQuantityScale } from '../../../shared/quantity/quantity-input';
 import {
-  BatchDispositionChange,
+  type BatchDispositionChange,
+  type BatchDispositionPayload,
   BatchDispositionDraftService,
-  BatchDispositionPayload,
   remainingQuarantine,
 } from '../services/batch-disposition-draft.service';
 import { ExpiryPolicyService } from '../services/expiry-policy.service';
@@ -64,8 +64,8 @@ export class BatchDispositionDialogComponent implements OnChanges, OnDestroy {
 
   private openingScope: ShopScope | null = null;
   @Input({ required: true }) batch!: InventoryBatchDto;
-  @Output() closed = new EventEmitter<void>();
-  @Output() changed = new EventEmitter<void>();
+  @Output() readonly closed = new EventEmitter<void>();
+  @Output() readonly changed = new EventEmitter<void>();
 
   readonly history = signal<readonly BatchDispositionChange[]>([]);
   readonly busy = signal(false);
@@ -163,6 +163,7 @@ export class BatchDispositionDialogComponent implements OnChanges, OnDestroy {
     return !!this.eligibleRoot();
   }
 
+  // eslint-disable-next-line complexity -- Release eligibility depends on the current batch, policy and root disposition.
   canRelease(): boolean {
     if (this.releaseDenial()) {
       return false;
@@ -275,6 +276,7 @@ export class BatchDispositionDialogComponent implements OnChanges, OnDestroy {
     }
   }
 
+  // eslint-disable-next-line complexity -- Preserve the sequence of pending checks and stock updates.
   async submit(recovery?: BatchDispositionPayload): Promise<void> {
     if (this.busy() || !this.canSeeDetails() || this.policies.role() !== 'owner') {
       return;

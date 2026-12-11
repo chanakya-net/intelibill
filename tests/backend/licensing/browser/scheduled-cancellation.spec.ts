@@ -1,12 +1,21 @@
+import { requiredValue } from './required-value';
 import { chooseRecord } from './record-picker';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { origin as admin, signIn, type Enrolled } from './admin-recovery-fixture';
-import { account, commerce, evidence, merchant, merchantSession, prepareProvider, storedMerchantToken } from './entitlement-browser-fixture';
+import {
+  account,
+  commerce,
+  evidence,
+  merchant,
+  merchantSession,
+  prepareProvider,
+  storedMerchantToken
+} from './entitlement-browser-fixture';
 
-const providerCredentials = join(process.env['SYNCHRONIZATION_STATUS_SESSION_DIR']!, 'provider-fixture.json');
-const sessionState = (role: 'owner' | 'staff') => join(process.env['SYNCHRONIZATION_STATUS_SESSION_DIR']!, role + '.json');
+const providerCredentials = join(requiredValue(process.env['SYNCHRONIZATION_STATUS_SESSION_DIR']), 'provider-fixture.json');
+const sessionState = (role: 'owner' | 'staff') => join(requiredValue(process.env['SYNCHRONIZATION_STATUS_SESSION_DIR']), role + '.json');
 const fixture = JSON.parse(readFileSync(join(evidence, 'fixture.json'), 'utf8')) as {
   term: string; end: string; otherTerm: string; otherAccount: string; affectedShops: string[]; distinctShop: string;
 };
@@ -147,8 +156,9 @@ async function assertRecoveryScope(owner: Page, otherTab: Page, staff: Page) {
   await expect(merchantPanel(otherTab).getByTestId('cancellation-check')).toBeVisible();
 
   const operation = await owner.evaluate(() => {
-    const key = Object.keys(localStorage).find(item => item.startsWith('intelibill.billing.cancellation.v1:'))!;
-    return JSON.parse(localStorage.getItem(key)!).command.operationKey as string;
+    const key = Object.keys(localStorage).find(item => item.startsWith('intelibill.billing.cancellation.v1:'));
+    if (!key) throw new Error('Missing stored operation.');
+    return JSON.parse(localStorage.getItem(key) ?? 'null').command.operationKey as string;
   });
   await staff.goto(merchant + '/billing/status');
   const staffToken = await storedMerchantToken(staff);
@@ -187,7 +197,9 @@ async function readProvider(page: Page, phase: string, expected: { effectiveAt: 
 for (const phase of ['pending', 'applied', 'before-end', 'exact-end']) {
   test(`@${phase} both builds show the same end and shop scope`, async ({ browser }) => {
     const merchantView = await browser.newPage({ storageState: sessionState('owner'), viewport: { width: 390, height: 844 } });
-    const provider = await browser.newPage({ storageState: process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']!, viewport: { width: 1280, height: 900 } });
+    const provider = await browser.newPage(
+      { storageState: requiredValue(process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']), viewport: { width: 1280, height: 900 } }
+    );
     const staff = await browser.newPage({ storageState: sessionState('staff') });
     try {
       await merchantView.goto(merchantPage);
@@ -217,7 +229,7 @@ for (const phase of ['pending', 'applied', 'before-end', 'exact-end']) {
 }
 
 test('@support redacts the paid amount while retaining the frozen scope', async ({ browser }) => {
-  const page = await browser.newPage({ storageState: process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']! });
+  const page = await browser.newPage({ storageState: requiredValue(process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']) });
   try {
     const actor = JSON.parse(readFileSync(providerCredentials, 'utf8')) as Enrolled;
     await page.goto(admin + '/');

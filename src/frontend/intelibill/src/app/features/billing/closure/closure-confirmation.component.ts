@@ -112,10 +112,9 @@ export class ClosureConfirmationComponent {
       if (generation !== this.generation || shop !== this.shop()) return;
       const proposal = this.mode() === 'account' ? await this.api.ownerProposal(shop) : null;
       if (generation !== this.generation || shop !== this.shop()) return;
-      if (review.shopId !== shop || !this.accountMatches(review.accountId) || review.disconnectedQueuesUnknown !== true || review.financialTreatment !== 'NoFinancialChange'
-        || (proposal && (proposal.accountId !== review.accountId || proposal.target.shopId !== shop
-          || proposal.target.affiliationRequestId !== review.affiliationRequestId
-          || proposal.target.closureVersion !== review.closureVersion))) {
+      if (
+        this.reviewDoesNotMatch(review, shop, proposal)
+      ) {
         this.message.set('unavailable');
         return;
       }
@@ -127,6 +126,18 @@ export class ClosureConfirmationComponent {
     } finally {
       if (generation === this.generation) this.busy.set(false);
     }
+  }
+
+  private reviewDoesNotMatch(review: ClosureReview, shop: string, proposal: OwnerClosureProposal | null) {
+    return review.shopId !== shop ||
+      !this.accountMatches(review.accountId) ||
+      review.disconnectedQueuesUnknown !== true ||
+      review.financialTreatment !== 'NoFinancialChange' ||
+      (proposal &&
+        (proposal.accountId !== review.accountId ||
+          proposal.target.shopId !== shop ||
+          proposal.target.affiliationRequestId !== review.affiliationRequestId ||
+          proposal.target.closureVersion !== review.closureVersion));
   }
 
   protected async confirm() {
@@ -199,13 +210,17 @@ export class ClosureConfirmationComponent {
     const { input } = draft;
     const command = input.command;
     // The original format binds the owner, shop and mode in the storage key. New records also carry that scope.
+    return this.matchesIntent(input, scope, command, draft) && command.consideredDeviceQueues === true &&
+      command.financialTreatment === 'NoFinancialChange';
+  }
+
+  private matchesIntent(input: ShopIntent, scope: string | null, command: ClosureCommand, draft: OwnerBoundClosureDraft<ShopIntent>) {
     return (input.scope === undefined || input.scope === scope) && isClosureId(input.accountId) &&
       this.accountMatches(input.accountId) &&
       (this.mode() === 'shop' ? input.proposalId === null : isClosureId(input.proposalId)) &&
       command?.operationKey === draft.operationKey && Number.isSafeInteger(command.expectedVersion) && command.expectedVersion >= 0 &&
       Number.isSafeInteger(command.ownerVersion) && command.ownerVersion >= 0 && isClosureDigest(command.workDigest) &&
-      command.reviewedKnownWork === true && command.consideredDeviceQueues === true &&
-      command.financialTreatment === 'NoFinancialChange';
+      command.reviewedKnownWork === true;
   }
 
   private accountMatches(accountId: string) {
@@ -221,8 +236,14 @@ export class ClosureConfirmationComponent {
 
   private async submitClosure(shop: string, account: string, command: ClosureCommand) {
     const saved = await this.api.close(shop, command);
-    return saved.accountId === account && saved.operationKey === command.operationKey && saved.scope === 'Shop' && saved.financialTreatment === 'NoFinancialChange'
-      && saved.shops.length === 1 && saved.shops[0].shopId === shop;
+    return (
+      saved.accountId === account &&
+      saved.operationKey === command.operationKey &&
+      saved.scope === 'Shop' &&
+      saved.financialTreatment === 'NoFinancialChange' &&
+      saved.shops.length === 1 &&
+      saved.shops[0].shopId === shop
+    );
   }
 
   private async handleFailure(error: unknown, scope: string, generation: number, key: string) {

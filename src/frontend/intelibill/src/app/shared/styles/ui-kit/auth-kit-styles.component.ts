@@ -15,7 +15,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
   selector: 'app-auth-kit-styles',
   standalone: true,
   template: '',
-  styleUrls: ['./ui-kit-layer-order.css', './ib-controls.css', './ib-auth.scss'],
+  styleUrls: ['./ui-kit-layer-order.css', './ib-controls.css', './ib-segmented.css', './ib-auth.scss'],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { hidden: '', 'aria-hidden': 'true' },

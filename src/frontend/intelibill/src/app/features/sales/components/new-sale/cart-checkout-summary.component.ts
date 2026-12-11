@@ -1,15 +1,15 @@
 import { CommonModule } from '@angular/common';
 import {
+  type OnChanges,
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
-  OnChanges,
   Output,
   inject,
   input,
 } from '@angular/core';
-import { AbstractControl, FormsModule } from '@angular/forms';
+import { type AbstractControl, FormsModule } from '@angular/forms';
 import {
   IbButtonDirective,
   IbKbdComponent,
@@ -19,7 +19,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCheck, LucideInfo, LucidePencil } from '@lucide/angular';
 
-import { SalePreviewDto } from '../../../../features/sales/services/sale.models';
+import type { SalePreviewDto } from '../../../../features/sales/services/sale.models';
 import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
 
 let checkoutSummarySequence = 0;
@@ -74,10 +74,10 @@ export class CartCheckoutSummaryComponent implements OnChanges {
   @Input() customerForm: AbstractControl | null = null;
   @Input() paymentForm: AbstractControl | null = null;
 
-  @Output() saleDiscountEditorToggled = new EventEmitter<void>();
-  @Output() saleDiscountTypeChanged = new EventEmitter<0 | 1 | 2>();
-  @Output() saleDiscountValueChanged = new EventEmitter<number>();
-  @Output() submitRequested = new EventEmitter<void>();
+  @Output() readonly saleDiscountEditorToggled = new EventEmitter<void>();
+  @Output() readonly saleDiscountTypeChanged = new EventEmitter<0 | 1 | 2>();
+  @Output() readonly saleDiscountValueChanged = new EventEmitter<number>();
+  @Output() readonly submitRequested = new EventEmitter<void>();
 
   ngOnChanges(): void {
     if (!this.loading) {
@@ -91,10 +91,12 @@ export class CartCheckoutSummaryComponent implements OnChanges {
 
   get recordedCost(): number | null {
     const lines = this.preview?.lines;
-    if (!lines?.length || lines.some((l) => !l.economics)) {
+    if (!lines?.length || !lines.every(
+      (line): line is typeof line & { economics: NonNullable<typeof line.economics> } => !!line.economics,
+    )) {
       return null;
     }
-    return lines.reduce((sum, line) => sum + line.economics!.economicCost, 0);
+    return lines.reduce((sum, line) => sum + line.economics.economicCost, 0);
   }
 
   get grossProfit(): number | null {
@@ -129,7 +131,7 @@ export class CartCheckoutSummaryComponent implements OnChanges {
   }
 
   onDiscountTypeChanged(value: 0 | 1 | 2 | null): void {
-    this.saleDiscountTypeChanged.emit((value ?? 0) as 0 | 1 | 2);
+    this.saleDiscountTypeChanged.emit((value ?? 0));
   }
 
   onDiscountValueChanged(value: number | null): void {

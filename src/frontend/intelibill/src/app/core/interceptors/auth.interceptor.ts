@@ -1,17 +1,17 @@
 import {
+  type HttpEvent,
+  type HttpHandlerFn,
+  type HttpRequest,
+  type HttpInterceptorFn,
   HttpContextToken,
   HttpErrorResponse,
-  HttpEvent,
-  HttpHandlerFn,
-  HttpRequest,
   HttpResponse,
-  HttpInterceptorFn,
 } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { problemCode } from '@intelibill/api';
-import { EMPTY, MonoTypeOperatorFunction, Observable, catchError, from, mergeMap, of, switchMap, tap, throwError } from 'rxjs';
+import { type MonoTypeOperatorFunction, type Observable, EMPTY, catchError, from, mergeMap, of, switchMap, tap, throwError } from 'rxjs';
 
 import { API_BASE_URL, AUTH_ENDPOINTS, SHOP_ENDPOINTS } from '../auth/auth.constants';
 import { AuthService } from '../auth/auth.service';
@@ -48,7 +48,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const workerBypass: Record<string, string> = routing.bypassServiceWorker
     ? { [SERVICE_WORKER_BYPASS_HEADER]: 'true' }
     : {};
-  const answer = sendWithRefresh(request, next, authService, router, workerBypass, path, scopeMoved);
+  const answer = sendWithRefresh(request, next, authService, router, { workerBypass, path, scopeMoved });
 
   if (!scoped) return answer;
   const currentAnswer = ignoreAnswersFromLeftScope(scopeMoved, owner !== null);
@@ -86,9 +86,11 @@ function sendWithRefresh(
   next: HttpHandlerFn,
   auth: AuthService,
   router: Router,
-  workerBypass: Record<string, string>,
-  path: string,
-  scopeMoved: () => boolean,
+  { workerBypass, path, scopeMoved }: {
+    workerBypass: Record<string, string>;
+    path: string;
+    scopeMoved: () => boolean;
+  },
 ): Observable<HttpEvent<unknown>> {
   const onboardingAction = invitationOnboardingAction(request.method, path);
   const sessionAtRequest = auth.session();
@@ -139,7 +141,7 @@ function observeSecurityRefusal(error: HttpErrorResponse, observed: () => void):
   };
   if (!(error.error instanceof Blob)) return finish(error.error);
 
-  const decoded = (error.error as Blob).text().then((body) => JSON.parse(body) as unknown).catch(() => null);
+  const decoded = (error.error).text().then((body) => JSON.parse(body) as unknown).catch(() => null);
   return from(decoded).pipe(switchMap(finish));
 }
 

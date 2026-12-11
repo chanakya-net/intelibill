@@ -5,6 +5,7 @@ import { AdminSessionService } from '../auth/admin-session.service';
 import {
   ManualPaymentApi,
   type ManualPaymentCommand,
+  type ManualPaymentReceipt,
   type ManualPaymentView,
   type PaymentScope,
 } from './manual-payment-api.service';
@@ -85,7 +86,7 @@ export async function fetchVerifiedPaymentRouting(
 }
 
 export interface SubmittedManualPayment {
-  readonly receipt: import('./manual-payment-api.service').ManualPaymentReceipt;
+  readonly receipt: ManualPaymentReceipt;
   readonly view: ManualPaymentView;
   readonly clearedPending: boolean;
 }
@@ -146,7 +147,9 @@ export function watchManualPaymentView(host: {
     if (host.busy() || !host.allowed() || !update.version || lastUpdate === update || !admin || !session ||
         !paymentRecordId.test(account) || !paymentRecordId.test(order)) return;
     let active = true;
-    cleanup(() => { active = false; });
+    cleanup(() => {
+      active = false;
+    });
     const current = () => active && !host.busy() && host.allowed() && host.live() === update &&
       account === host.account() && order === host.order() && admin === identity.adminId() && session === identity.sessionId();
     const scope = { admin, account, order };

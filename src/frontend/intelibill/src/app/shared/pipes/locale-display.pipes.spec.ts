@@ -11,7 +11,9 @@ import { LocaleInstantPipe } from './locale-instant.pipe';
 @Component({
   imports: [LocaleMoneyPipe, LocaleBusinessDatePipe, LocaleInstantPipe],
   template:
-    '<span id="money">{{ 123456.78 | localeMoney }}</span><span id="day">{{ "2024-02-29" | localeBusinessDate }}</span><span id="instant">{{ "2024-02-28T20:00:00Z" | localeInstant }}</span>',
+    '<span id="money">{{ 123456.78 | localeMoney }}</span>' +
+      '<span id="day">{{ "2024-02-29" | localeBusinessDate }}</span>' +
+      '<span id="instant">{{ "2024-02-28T20:00:00Z" | localeInstant }}</span>',
 })
 class HostComponent {}
 

@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 
 import type { Service } from '../../../src/app/features/services/services/service.models';
@@ -191,8 +192,8 @@ export async function assertServiceValueFitsContainer(page: Page, marker: string
 
   for (const measurement of [bounds.name, bounds.description]) {
     expect(measurement).not.toBeNull();
-    expect(measurement!.clipped).toBeLessThanOrEqual(1);
-    expect(measurement!.overflowRight).toBeLessThanOrEqual(1);
+    expect(requiredValue(measurement).clipped).toBeLessThanOrEqual(1);
+    expect(requiredValue(measurement).overflowRight).toBeLessThanOrEqual(1);
   }
 }
 

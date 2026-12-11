@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { resolve } from 'node:path';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import {
@@ -117,7 +118,7 @@ test('recovers original receipt after restriction and reload', async ({ page }, 
   await page.setViewportSize({ width: 390, height: 844 });
   const original = await beginReceipt(page);
   expect(await pending(page)).toEqual(original);
-  const stored = server.operations.get(original.operationId!)!.response;
+  const stored = requiredValue(server.operations.get(requiredValue(original.operationId))).response;
   server.setAccess('expired');
   server.missNextLookup();
   await page.reload();
@@ -141,7 +142,7 @@ test('recovers original receipt after restriction and reload', async ({ page }, 
       viewport: page.viewportSize(),
       message: expired,
       freshRequestsAfterRestriction: server.purchaseWrites.length - 1,
-      receiptId: stored.receipts![0].receiptId,
+      receiptId: requiredValue(stored.receipts)[0].receiptId,
       operationKey: original.operationId,
       received: stored.lines[0].receivedQuantity,
       remaining: stored.lines[0].remainingQuantity,
@@ -203,7 +204,7 @@ test('retries a failed IndexedDB read on the expired detail page', async ({ page
   const dialog = await openRestrictedRecovery(page);
   await expect(dialog.getByRole('alert').filter({ hasText: 'Unable to load saved receiving work' }))
     .toBeVisible();
-  await verifyOnPageRecovery(page, original.operationId!, info);
+  await verifyOnPageRecovery(page, requiredValue(original.operationId), info);
 });
 
 test('discovers a receipt saved later in another tab on the same expired detail page', async ({
@@ -223,7 +224,7 @@ test('discovers a receipt saved later in another tab on the same expired detail 
   await otherTab.close();
   server.setAccess('expired');
   expect(await pending(page)).toEqual(original);
-  await verifyOnPageRecovery(page, original.operationId!, info);
+  await verifyOnPageRecovery(page, requiredValue(original.operationId), info);
 });
 
 async function openRestrictedRecovery(page: Page) {
@@ -243,7 +244,7 @@ async function verifyOnPageRecovery(
   page.on('framenavigated', (frame) => {
     if (frame === page.mainFrame()) navigations.push(frame.url());
   });
-  const original = server.operations.get(key)!.response.receipts![0];
+  const original = requiredValue(requiredValue(server.operations.get(key)).response.receipts)[0];
   const dialog = receiptDialog(page);
   await dialog.getByRole('button', { name: 'Look for saved receipt' }).click();
   await dialog.getByRole('button', { name: 'Check receipt' }).click();

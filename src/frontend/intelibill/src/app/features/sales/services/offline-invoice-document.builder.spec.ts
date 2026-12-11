@@ -6,6 +6,7 @@ import type { OfflineCustomerLiteSnapshot } from '../utils/offline-sales-snapsho
 import type { OfflineFrozenSaleLine, OfflineFrozenSalePricing } from './offline-sale-core.types';
 import { buildOfflineInvoiceDocument, fiscalYearStartOf, indiaBusinessDate, splitTax } from './offline-invoice-document.builder';
 import type { InvoiceSellerProfile, TaxComponent } from './sale.models';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 interface ContractLine {
   readonly lineType: string;
@@ -131,6 +132,7 @@ function components(list: readonly TaxComponent[]): ContractComponent[] {
   return list.map((component) => [component.kind, component.ratePercent, component.taxableBase, component.amount]);
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('buildOfflineInvoiceDocument', () => {
   it.each(cases.map((testCase) => [testCase.name, testCase] as const))('%s', (_name, testCase) => {
     const result = buildOfflineInvoiceDocument({
@@ -151,7 +153,7 @@ describe('buildOfflineInvoiceDocument', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const draft = result.draft;
-    const expected = testCase.expected!;
+    const expected = requiredValue(testCase.expected);
     const profile = sellers[testCase.seller];
 
     expect(draft.version).toBe(3);

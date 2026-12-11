@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -43,6 +44,7 @@ describe('assertNoUnexpectedBrowserFailures', () => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 describe('compareScreenshot baseline contract', () => {
   const testDir = join(tmpdir(), `vitest-audit-${Date.now()}`);
 
@@ -60,7 +62,7 @@ describe('compareScreenshot baseline contract', () => {
     };
 
     const result = await compareScreenshot({
-      page: mockPage as any,
+      page: mockPage as unknown as Page,
       baselinePath,
       updateBaseline: true,
     });
@@ -85,7 +87,7 @@ describe('compareScreenshot baseline contract', () => {
 
     await expect(
       compareScreenshot({
-        page: mockPage as any,
+        page: mockPage as unknown as Page,
         baselinePath,
         updateBaseline: false,
       }),
@@ -107,7 +109,7 @@ describe('compareScreenshot baseline contract', () => {
     };
 
     const result = await compareScreenshot({
-      page: mockPage as any,
+      page: mockPage as unknown as Page,
       baselinePath,
       updateBaseline: false,
     });
@@ -126,7 +128,7 @@ describe('compareScreenshot baseline contract', () => {
 
     await expect(
       compareScreenshot({
-        page: mockPage as any,
+        page: mockPage as unknown as Page,
         baselinePath,
         updateBaseline: false,
         requireBaseline: true,

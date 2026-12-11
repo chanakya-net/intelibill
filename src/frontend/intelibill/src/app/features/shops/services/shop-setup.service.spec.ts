@@ -9,6 +9,7 @@ import { REQUEST_SCOPE, StaleScopeError } from '../../../core/context/scoped-req
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { AppReloadService } from '../../../core/services/app-reload.service';
 import { ShopSetupService } from './shop-setup.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const owner = { shopId: 'shop-a', userId: 'owner' };
 const nextShop = { ...owner, shopId: 'shop-b' };
@@ -34,7 +35,7 @@ describe(ShopSetupService.name, () => {
   });
 
   it('cancels an old-shop read and rejects an A → B → A result epoch', async () => {
-    const original = context.scope()!;
+    const original = requiredValue(context.scope());
     const show = vi.fn();
     service.getStatus(original).subscribe(show);
     const request = http.expectOne(SHOP_ENDPOINTS.setup(owner.shopId));
@@ -49,7 +50,7 @@ describe(ShopSetupService.name, () => {
 
   it('cancels a sample load on sign-out', () => {
     const show = vi.fn();
-    service.getSample(context.scope()!).subscribe(show);
+    service.getSample(requiredValue(context.scope())).subscribe(show);
     const request = http.expectOne(`${SHOP_ENDPOINTS.setup(owner.shopId)}/sample`);
     context.transition(null, 'sign-out', () => undefined);
     expect(request.cancelled).toBe(true);
@@ -58,7 +59,7 @@ describe(ShopSetupService.name, () => {
   });
 
   it('keeps a preference write scoped and blocks switching until it settles', async () => {
-    const pending = firstValueFrom(service.save(context.scope()!, {
+    const pending = firstValueFrom(service.save(requiredValue(context.scope()), {
       expectedVersion: 0, showOnStartup: false, acknowledgeSample: false,
     }));
     const request = http.expectOne(`${SHOP_ENDPOINTS.setup(owner.shopId)}/preferences`);

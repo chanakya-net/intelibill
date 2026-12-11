@@ -11,6 +11,10 @@ export function validRefundOutcome(row: Record<string, unknown>): boolean {
   if (amount == null && state == null && disposition == null) return true;
   if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0 ||
       typeof row['amountPaise'] !== 'number' || amount > row['amountPaise']) return false;
+  return matchesRefundStatus(row, state, disposition);
+}
+
+function matchesRefundStatus(row: Record<string, unknown>, state: unknown, disposition: unknown): boolean {
   switch (state) {
     case 'Manual': case 'Historical': return row['status'] === 'Pending' && disposition === 'Applied';
     case 'Reserved': case 'Pending': return row['status'] === 'Pending' && disposition === 'AwaitingConfirmation';

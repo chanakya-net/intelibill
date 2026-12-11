@@ -2,7 +2,9 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { migrateLegacyCartItem, SalesCartIndexedDbService, type SalesCartDraftItem } from './sales-cart-indexeddb.service';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('migrateLegacyCartItem', () => {
   it('returns null for null input', () => {
     expect(migrateLegacyCartItem(null)).toBeNull();
@@ -37,7 +39,7 @@ describe('migrateLegacyCartItem', () => {
     };
     const result = migrateLegacyCartItem(item);
     expect(result).not.toBeNull();
-    expect(result!.clientLineKey).toBe('existing-key');
+    expect(requiredValue(result).clientLineKey).toBe('existing-key');
   });
 
   it('generates a UUID clientLineKey when missing', () => {
@@ -57,7 +59,7 @@ describe('migrateLegacyCartItem', () => {
     };
     const result = migrateLegacyCartItem(item);
     expect(result).not.toBeNull();
-    expect(result!.clientLineKey).toMatch(
+    expect(requiredValue(result).clientLineKey).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
     );
   });
@@ -79,8 +81,8 @@ describe('migrateLegacyCartItem', () => {
     };
     const result = migrateLegacyCartItem(item);
     expect(result).not.toBeNull();
-    expect(result!.itemDiscountType).toBe(0);
-    expect(result!.itemDiscountValue).toBe(0);
+    expect(requiredValue(result).itemDiscountType).toBe(0);
+    expect(requiredValue(result).itemDiscountValue).toBe(0);
   });
 
   it('defaults hsnCode to null when missing', () => {
@@ -99,7 +101,7 @@ describe('migrateLegacyCartItem', () => {
     };
     const result = migrateLegacyCartItem(item);
     expect(result).not.toBeNull();
-    expect(result!.hsnCode).toBeNull();
+    expect(requiredValue(result).hsnCode).toBeNull();
   });
 
   it('restores a line saved before units as whole units, keeping the line', () => {
@@ -152,6 +154,7 @@ describe('migrateLegacyCartItem', () => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SalesCartIndexedDbService', () => {
   const ownerA = { userId: 'user-1', shopId: 'shop-a' };
   const ownerB = { userId: 'user-1', shopId: 'shop-b' };
@@ -205,6 +208,7 @@ describe('SalesCartIndexedDbService', () => {
   });
 
   it('restores a draft saved before units, as whole units, without dropping it', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
     const { uom: _uom, quantityScale: _scale, documentUnit: _unit, ...rowBeforeUnits } = makeRow('batch-1');
     db.seed({ ...recordFor(ownerA), items: [rowBeforeUnits] });
 
@@ -222,6 +226,7 @@ describe('SalesCartIndexedDbService', () => {
   });
 
   it('drops legacy cart rows without inventoryBatchId and clears storage', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
     const { inventoryBatchId: _dropped, ...rowWithoutBatch } = makeRow('batch-1');
     db.seed({ ...recordFor(ownerA), items: [rowWithoutBatch] });
 

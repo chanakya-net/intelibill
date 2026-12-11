@@ -49,7 +49,7 @@ export class ProductCatalogIndexedDbService {
         shopId,
         items,
         syncedAt: new Date().toISOString(),
-      } as CatalogRecord);
+      });
 
       request.onsuccess = () => resolve();
       request.onerror = () => reject(request.error);

@@ -42,7 +42,11 @@ export interface TermStatus {
   readonly memberAllowance: number | null;
   readonly sourceReference: string | null;
   readonly developmentFixture: boolean;
-  readonly commercial: { readonly pricePaise: number | null; readonly currency: string | null; readonly planVersionId: string | null } | null;
+  readonly commercial: {
+    readonly pricePaise: number | null;
+    readonly currency: string | null;
+    readonly planVersionId: string | null;
+  } | null;
 }
 
 export interface AccountTerm {

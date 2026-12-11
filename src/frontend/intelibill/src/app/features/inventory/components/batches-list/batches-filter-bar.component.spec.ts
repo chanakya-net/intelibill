@@ -1,9 +1,10 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it } from 'vitest';
 
 import { BatchesFilterBarComponent } from './batches-filter-bar.component';
-import { BatchFilters } from '../../services/inventory.models';
+import type { BatchFilters } from '../../services/inventory.models';
 
 describe('BatchesFilterBarComponent', () => {
   let fixture: ComponentFixture<BatchesFilterBarComponent>;

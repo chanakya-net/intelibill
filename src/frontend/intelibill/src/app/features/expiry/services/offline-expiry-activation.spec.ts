@@ -7,6 +7,7 @@ import {
   type OfflineSellableBatchSnapshot,
 } from '../../sales/utils/offline-sales-snapshot.schema';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('expiry snapshot activation', () => {
   beforeEach(() => {
     // Other snapshot tests can retain connections. A blocked deletion leaves subsequent opens

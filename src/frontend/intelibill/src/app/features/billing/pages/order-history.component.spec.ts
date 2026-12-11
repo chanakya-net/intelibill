@@ -11,6 +11,7 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { billingRoutes } from '../billing.routes';
 import { OrderHistoryComponent } from './order-history.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const accountId = '33333333-3333-4333-8333-333333333333';
 const firstId = '11111111-1111-4111-8111-111111111111';
@@ -40,7 +41,7 @@ describe('Merchant order history', () => {
       ],
     });
     const harness = await RouterTestingHarness.create(orders);
-    const root = harness.routeNativeElement!;
+    const root = requiredValue(harness.routeNativeElement);
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(`${API_BASE_URL}/billing/accounts`).flush({
       accounts: [{
@@ -48,17 +49,17 @@ describe('Merchant order history', () => {
       }],
     });
     harness.detectChanges();
-    root.querySelector<HTMLButtonElement>('ib-record-picker button')!.click();
+    requiredValue(root.querySelector<HTMLButtonElement>('ib-record-picker button')).click();
     const first = http.expectOne({ method: 'POST', url: lookup });
     expect(first.request.body).toEqual({ query: '', after: null });
     first.flush({ items: [order], nextCursor: 'next' });
     await Promise.resolve();
     harness.detectChanges();
-    const panel = () => document.querySelector<HTMLElement>('.ib-record-picker__panel')!;
+    const panel = () => requiredValue(document.querySelector<HTMLElement>('.ib-record-picker__panel'));
     expect(panel().textContent).toContain('ORD-8M7P-K9V2');
     expect(panel().textContent).toContain('₹12,000');
 
-    [...panel().querySelectorAll('button')].find(button => button.textContent?.trim() === 'Load more')!.click();
+    requiredValue([...panel().querySelectorAll('button')].find(button => button.textContent?.trim() === 'Load more')).click();
     const second = http.expectOne({ method: 'POST', url: lookup });
     expect(second.request.body).toEqual({ query: '', after: 'next' });
     second.flush({ items: [{ ...order, id: secondId, reference: 'ORD-7K3M-P9X2' }], nextCursor: null });
@@ -66,7 +67,7 @@ describe('Merchant order history', () => {
     harness.detectChanges();
     const choice = [...panel().querySelectorAll<HTMLButtonElement>('button[role="option"]')]
       .find(row => row.textContent?.includes('ORD-7K3M-P9X2'));
-    choice!.click();
+    requiredValue(choice).click();
     harness.detectChanges();
     expect(root.querySelector('[data-testid="billing-open-order"]')?.getAttribute('href'))
       .toBe(`/billing/accounts/${accountId}/checkout?order=${secondId}`);

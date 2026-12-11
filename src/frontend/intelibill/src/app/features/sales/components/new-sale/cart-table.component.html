@@ -98,8 +98,9 @@
                     </span>
                   </div>
 
+                  @let hasBatchRule = getPreviewLine(item.clientLineKey)?.configuredBatchRulePercentage !== null;
                   @if (
-                    getPreviewLine(item.clientLineKey)?.configuredBatchRulePercentage !== null ||
+                    hasBatchRule ||
                     (item.itemDiscountType !== 0 && item.itemDiscountValue > 0)
                   ) {
                     <div class="discount-badges">

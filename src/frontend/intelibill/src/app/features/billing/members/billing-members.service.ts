@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { API_BASE_URL } from '../../../core/auth/auth.constants';
-import { BillingAccount, BillingAccountRole } from '../services/billing-account.models';
+import type { BillingAccount, BillingAccountRole } from '../services/billing-account.models';
 
 export interface BillingInvitation {
   readonly invitationId: string;

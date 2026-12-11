@@ -21,7 +21,7 @@
         <label for="adjustment-batch">{{ 'inventory.selectBatch' | transloco }}</label>
         <div class="batch-autocomplete__control">
           <svg lucideSearch [size]="16" class="batch-autocomplete__icon" aria-hidden="true" />
-          <input
+          <input #batchInput
             id="adjustment-batch"
             type="text"
             class="ib-input batch-autocomplete__input"
@@ -33,7 +33,7 @@
             autocomplete="off"
             [value]="batchQuery()"
             [placeholder]="'inventory.searchBatchPlaceholder' | transloco"
-            (input)="onBatchInput($any($event.target).value)"
+            (input)="onBatchInput(batchInput.value)"
             (focus)="onBatchFocus()"
             (blur)="onBatchBlur()"
             (keydown)="onBatchKeydown($event)"
@@ -142,12 +142,12 @@
 
       <div class="ib-field">
         <label for="adjustment-performed-at">{{ 'inventory.performedAt' | transloco }}</label>
-        <input
+        <input #performedAtInput
           id="adjustment-performed-at"
           type="datetime-local"
           class="ib-input ib-num"
           [value]="formatDateTimeInput(adjustmentForm.controls.performedAt.value)"
-          (input)="onPerformedAtInput($any($event.target).value)"
+          (input)="onPerformedAtInput(performedAtInput.value)"
         />
       </div>
 

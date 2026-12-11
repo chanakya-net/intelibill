@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BatchSearchBarComponent } from './batch-search-bar.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BatchSearchBarComponent', () => {
   afterEach(() => {
     TestBed.resetTestingModule();

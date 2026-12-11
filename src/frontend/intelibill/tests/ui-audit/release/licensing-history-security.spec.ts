@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -175,7 +176,7 @@ test('a sibling restriction retires queued printing until local authority confir
     await expect(restricted(print)).toBeVisible();
     await expect(print.locator('app-sale-invoice-a4')).toHaveCount(0);
 
-    api.heldAuthority.shift()!();
+    requiredValue(api.heldAuthority.shift())();
     await print.evaluate(() => window.dispatchEvent(new Event('fixture-fonts-ready')));
     await expect(print.locator('html')).not.toHaveAttribute('data-printed');
     expect(await print.evaluate((key) => localStorage.getItem(key), marker)).toBeTruthy();

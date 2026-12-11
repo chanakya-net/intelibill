@@ -40,9 +40,9 @@
             (click)="toggleSidebarCollapsed()"
           >
             @if (sidebarCollapsed()) {
-              <svg lucidePanelLeftOpen [size]="17" aria-hidden="true" />
+              <svg [lucideIcon]="icons.panelLeftOpen" [size]="17" aria-hidden="true" />
             } @else {
-              <svg lucidePanelLeftClose [size]="17" aria-hidden="true" />
+              <svg [lucideIcon]="icons.panelLeftClose" [size]="17" aria-hidden="true" />
             }
           </button>
         </div>
@@ -114,7 +114,7 @@
             [attr.aria-expanded]="mobileNavOpen()"
             (click)="toggleMobileNav()"
           >
-            <svg lucideMenu [size]="20" />
+            <svg [lucideIcon]="icons.menu" [size]="20" />
           </button>
 
           <button
@@ -146,7 +146,7 @@
                 [attr.aria-label]="'console.language' | transloco"
                 [attr.title]="'console.language' | transloco"
               >
-                <svg lucideGlobe [size]="16" />
+                <svg [lucideIcon]="icons.globe" [size]="16" />
                 <span class="adm-lang-trigger__label">{{ activeLanguageLabel() }}</span>
               </button>
 
@@ -179,7 +179,7 @@
             [attr.title]="'console.shell.shortcuts' | transloco"
             (click)="shortcutsRegistry.openCheatsheet()"
           >
-            <svg lucideKeyboard [size]="18" />
+            <svg [lucideIcon]="icons.keyboard" [size]="18" />
           </button>
 
           <button type="button" ibButton variant="secondary" size="sm" (click)="session.signOut()">

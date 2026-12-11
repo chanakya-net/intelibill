@@ -16,8 +16,8 @@ import { IbAutocompleteComponent, IbButtonDirective } from '@intelibill/ui';
 import { LucideMinus, LucidePlus } from '@lucide/angular';
 import { BrnCollapsible, BrnCollapsibleContent, BrnCollapsibleTrigger } from '@spartan-ng/brain/collapsible';
 
-import { InventoryInboundDraftRow } from '../../../../core/storage/inventory-draft-indexeddb.service';
-import { BarcodeFilterEvent, InventoryBarcodeFieldComponent } from '../barcode-field.component';
+import type { InventoryInboundDraftRow } from '../../../../core/storage/inventory-draft-indexeddb.service';
+import { type BarcodeFilterEvent, InventoryBarcodeFieldComponent } from '../barcode-field.component';
 import { BatchHsnPickerDialogComponent } from './batch-hsn-picker-dialog.component';
 import { BatchRowFormStateService } from '../../services/batch-row-form-state.service';
 
@@ -175,7 +175,7 @@ export class BatchRowFormComponent {
   }
 
   onNameBlur(): void {
-    this.state.onItemNameBlur();
+    void this.state.onItemNameBlur();
   }
 
   onNameSuggestionPick(name: string): void {

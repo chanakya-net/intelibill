@@ -8,6 +8,7 @@ import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { ADMIN_LIVE_TRANSPORT } from '../../core/live/admin-live-transport';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { RegisteredShopsPageComponent } from './registered-shops-page.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 function setup(capabilities = ['shop-registrations.read']) {
   const live = vi.fn(() => () => {});
@@ -52,7 +53,7 @@ describe('RegisteredShopsPageComponent', () => {
     fixture.detectChanges();
 
     expect(el.querySelector('[data-testid="registered-shops-table"]')?.textContent).toContain('Indiranagar Mart');
-    el.querySelector<HTMLTableRowElement>('tbody tr')!.click();
+    requiredValue(el.querySelector<HTMLTableRowElement>('tbody tr')).click();
     fixture.detectChanges();
     const summary = el.querySelector('[data-testid="registered-shop-summary"]');
     expect(summary?.textContent).toContain('Indiranagar Mart');

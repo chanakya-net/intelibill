@@ -1,12 +1,21 @@
+import { requiredValue } from './required-value';
 import { chooseRecord } from './record-picker';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import type { EntitlementSynchronization } from '../../../../src/frontend/shared/api/src/entitlement-synchronization';
 import { origin as admin } from './admin-recovery-fixture';
-import { account, commerce, evidence, merchant, merchantSession, prepareProvider, storedMerchantToken } from './entitlement-browser-fixture';
+import {
+  account,
+  commerce,
+  evidence,
+  merchant,
+  merchantSession,
+  prepareProvider,
+  storedMerchantToken
+} from './entitlement-browser-fixture';
 
-const sessionState = (role: 'owner' | 'staff') => join(process.env['SYNCHRONIZATION_STATUS_SESSION_DIR']!, role + '.json');
+const sessionState = (role: 'owner' | 'staff') => join(requiredValue(process.env['SYNCHRONIZATION_STATUS_SESSION_DIR']), role + '.json');
 
 const states = {
   saved: ['Pending', 'Queued', 'Saved, waiting for confirmation', 'Queued'],
@@ -28,7 +37,7 @@ async function merchantStatus(page: Page) {
 
 async function readProvider(browser: Browser, phase: keyof typeof states, shopId: string, expected: EntitlementSynchronization) {
   const page = await browser.newPage({
-    viewport: { width: 1280, height: 900 }, storageState: process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']!,
+    viewport: { width: 1280, height: 900 }, storageState: requiredValue(process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']),
   });
   try {
     await page.goto(admin + '/accounts');
@@ -64,8 +73,10 @@ async function assertPanel(page: Page, sync: EntitlementSynchronization,
   await expect(page.getByTestId(prefix + 'sync-state')).toHaveText(label);
   await expect(page.getByTestId(prefix + 'sync-delivery')).toHaveText(deliveryLabel);
   await expect(page.getByTestId(prefix + 'sync-saved')).toHaveText(`Account ${sync.savedAccountRevision} · Shop ${sync.savedShopRevision}`);
-  await expect(page.getByTestId(prefix + 'sync-applied')).toHaveText(`Account ${sync.appliedAccountRevision} · Shop ${sync.appliedShopRevision}`);
-  await expect(page.getByTestId(prefix + 'sync-time')).toHaveText(ist(sync.lastSynchronizedAt!));
+  await expect(page.getByTestId(prefix + 'sync-applied')).toHaveText(
+    `Account ${sync.appliedAccountRevision} · Shop ${sync.appliedShopRevision}`
+  );
+  await expect(page.getByTestId(prefix + 'sync-time')).toHaveText(ist(requiredValue(sync.lastSynchronizedAt)));
   if (state === 'NeedsReview') await expect(page.getByTestId(prefix + 'sync-attention')).toHaveText('Unavailable');
 }
 

@@ -28,7 +28,7 @@ export class TableFilterBarComponent {
   @Input({ required: true }) table!: FilterableTable;
   @Input() placeholder = '';
   @Input() searchValue = '';
-  @Output() searchValueChange = new EventEmitter<string>();
+  @Output() readonly searchValueChange = new EventEmitter<string>();
 
   onSearchChange(value: string): void {
     this.searchValueChange.emit(value);

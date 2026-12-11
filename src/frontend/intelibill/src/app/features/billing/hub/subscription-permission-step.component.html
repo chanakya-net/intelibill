@@ -12,7 +12,8 @@
     </p>
   }
 
-  @if (!selectedAccount()) {
+  @let chosenAccount = selectedAccount();
+  @if (!chosenAccount) {
     <div class="billing-banner billing-banner--warn" data-testid="hub-permission-needs-account">
       <span>{{ 'billing.hub.permission.needsAccount' | transloco }}</span>
       <button
@@ -30,7 +31,7 @@
       <span>
         {{
           'billing.hub.permission.confirmed'
-            | transloco: { shop: activeShopName(), account: selectedAccount()!.name }
+            | transloco: { shop: activeShopName(), account: chosenAccount.name }
         }}
       </span>
       <button
@@ -55,7 +56,7 @@
     <div class="sub-link-bridge">
       <div>
         <span class="sub-fact__label">{{ 'billing.hub.permission.billingAccountLabel' | transloco }}</span>
-        <strong class="sub-fact__value">{{ selectedAccount()!.name }}</strong>
+        <strong class="sub-fact__value">{{ chosenAccount.name }}</strong>
       </div>
       <div class="sub-link-bridge__arrow">
         <svg lucideArrowRight [size]="15" aria-hidden="true" />
@@ -71,10 +72,10 @@
       <li>
         {{
           'billing.hub.permission.bulletTrial'
-            | transloco: { shop: activeShopName(), account: selectedAccount()!.name }
+            | transloco: { shop: activeShopName(), account: chosenAccount.name }
         }}
       </li>
-      <li>{{ 'billing.hub.permission.bulletReceipts' | transloco: { account: selectedAccount()!.name } }}</li>
+      <li>{{ 'billing.hub.permission.bulletReceipts' | transloco: { account: chosenAccount.name } }}</li>
       <li>{{ 'billing.hub.permission.bulletFlexible' | transloco }}</li>
     </ul>
 

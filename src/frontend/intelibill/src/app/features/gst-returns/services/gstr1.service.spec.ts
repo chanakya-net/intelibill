@@ -10,6 +10,7 @@ import { GST_FIGURES_HASH_HEADER, Gstr1Service } from './gstr1.service';
 
 const SAMPLE_HASH = 'b'.repeat(64);
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('Gstr1Service', () => {
   let service: Gstr1Service;
   let httpMock: HttpTestingController;

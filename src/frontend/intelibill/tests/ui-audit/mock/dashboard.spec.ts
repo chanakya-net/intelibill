@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import {
   chromium,
   expect,
@@ -30,6 +31,7 @@ const BROWSER_TYPES = [chromium, firefox, webkit] as const;
 const CHART_LEGEND_BAND_RATIO = 0.15;
 const CHART_MIN_PAINTED_RATIO = 0.001;
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('dashboard', () => {
   for (const state of ['normal', 'empty'] as const) {
     test(`styles profit and cancellation summaries for ${state} data`, async ({ page }, testInfo) => {
@@ -58,7 +60,7 @@ test.describe('dashboard', () => {
       await page.keyboard.press('Enter');
       await expect(limitation).toBeVisible();
       await expect(details.locator('ul')).toHaveCSS('list-style-type', 'disc');
-      await assertDashboardBounds(page, page.viewportSize()!.width);
+      await assertDashboardBounds(page, requiredValue(page.viewportSize()).width);
       await details.locator('summary').press('Space');
       await expect(limitation).toBeHidden();
     });
@@ -69,9 +71,9 @@ test.describe('dashboard', () => {
     const scenario: DashboardScenario = {
       ...base,
       dashboard: {
-        ...base.dashboard!,
+        ...requiredValue(base.dashboard),
         economics: {
-          ...base.dashboard!.economics!,
+          ...requiredValue(requiredValue(base.dashboard).economics),
           operatingProfit: null,
           operatingProfitStatus: 'UnclassifiedExpenses',
           unclassifiedExpenseCount: 1,
@@ -82,9 +84,10 @@ test.describe('dashboard', () => {
     await openDashboard(page, scenario);
     await expect(page.getByTestId('dashboard-economics')).toHaveCount(0);
     await expect(page.getByTestId('cancellation-summary')).toBeVisible();
-    await assertDashboardBounds(page, page.viewportSize()!.width);
+    await assertDashboardBounds(page, requiredValue(page.viewportSize()).width);
   });
 
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring before the testInfo argument.
   test('redirects staff to sales and renders dashboard for management roles', async ({}, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium-mobile', 'representative role profiles');
 
@@ -174,10 +177,11 @@ test.describe('dashboard', () => {
         await expect(selected).toHaveCSS('background-color', background);
         await expect(selected).toHaveCSS('color', foreground);
       }
-      await assertDashboardBounds(page, page.viewportSize()!.width);
+      await assertDashboardBounds(page, requiredValue(page.viewportSize()).width);
     }
   });
 
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring before the testInfo argument.
   test('renders loading, error, and empty dashboard states', async ({}, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium-mobile', 'representative response states');
 
@@ -221,6 +225,7 @@ test.describe('dashboard', () => {
     );
   });
 
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring before the testInfo argument.
   test('keeps large values and long labels inside every English viewport', async ({}, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium-mobile', 'manual browser and viewport matrix');
     test.setTimeout(240_000);
@@ -242,6 +247,7 @@ test.describe('dashboard', () => {
     }
   });
 
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring before the testInfo argument.
   test('renders localized dashboards inside mobile and desktop widths', async ({}, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium-mobile', 'manual locale matrix');
     // 9 languages x 2 viewports x 3 scenarios, each with its own browser launch.
@@ -371,10 +377,11 @@ async function assertResponsiveGrids(page: Page, viewportWidth: number): Promise
     panels: viewportWidth <= 1024 ? 1 : 2,
   };
   const actual = await page.evaluate(() => {
-    const columns = (selector: string) =>
-      getComputedStyle(document.querySelector<HTMLElement>(selector)!)
-        .gridTemplateColumns.split(' ')
-        .filter(Boolean).length;
+    const columns = (selector: string) => {
+      const grid = document.querySelector<HTMLElement>(selector);
+      if (!grid) throw new Error('Missing grid ' + selector);
+      return getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length;
+    };
     return {
       kpis: columns('.kpi-cards'),
       panels: columns('.dashboard-bento'),
@@ -438,7 +445,8 @@ async function probeChartCanvases(page: Page): Promise<ChartCanvasProbe[]> {
       elements.map((element) => {
         const canvas = element as HTMLCanvasElement;
         const box = canvas.getBoundingClientRect();
-        const context = canvas.getContext('2d')!;
+        const context = canvas.getContext('2d');
+    if (!context) throw new Error('Canvas support is required.');
         const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
         const legendFirstRow = Math.floor(canvas.height * (1 - bandRatio));
         let painted = 0;

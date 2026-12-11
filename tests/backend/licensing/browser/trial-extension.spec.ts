@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { chooseRecord } from './record-picker';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -5,12 +6,12 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { adminPost, createOwner, origin, signIn } from './admin-recovery-fixture';
 import { confirm, draftTrial, enableCatalogue, prepare, signInMerchant } from './catalogue-publication-fixture';
 
-const merchant = process.env['CATALOGUE_PUBLICATION_MERCHANT_WEB']!;
-const evidence = process.env['TRIAL_EXTENSION_EVIDENCE_DIR']!;
-const account = process.env['TRIAL_EXTENSION_ACCOUNT']!;
-const shop = process.env['TRIAL_EXTENSION_SHOP']!;
+const merchant = requiredValue(process.env['CATALOGUE_PUBLICATION_MERCHANT_WEB']);
+const evidence = requiredValue(process.env['TRIAL_EXTENSION_EVIDENCE_DIR']);
+const account = requiredValue(process.env['TRIAL_EXTENSION_ACCOUNT']);
+const shop = requiredValue(process.env['TRIAL_EXTENSION_SHOP']);
 const extension = `/api/admin/accounts/${account}/shops/${shop}/trial-extensions`;
-const storageState = join(process.env['TRIAL_EXTENSION_TEMPORARY']!, 'manager-session.json');
+const storageState = join(requiredValue(process.env['TRIAL_EXTENSION_TEMPORARY']), 'manager-session.json');
 const originalEnd = '24 Feb 2027, 05:30:00.123456 IST';
 const deadline = '10 Mar 2027, 18:45:30.123456 IST';
 const endsAt = '2027-03-10T13:15:30.123456Z';
@@ -75,10 +76,10 @@ test('@start publish a local policy and explicitly activate the original trial',
   expect(denied.status()).toBe(403);
   expect((await denied.json()).code).toBe('TrialExtension.AccessDenied');
 
-  await enableCatalogue(admin, owner);
+  const activeOwner = await enableCatalogue(admin, owner);
   await draftTrial(admin);
   await prepare(admin, 'trial policy');
-  await confirm(admin);
+  await confirm(admin, activeOwner);
   await admin.context().storageState({ path: storageState });
   await admin.context().close();
 
@@ -123,13 +124,13 @@ test('@extension approve the reviewed exact deadline and read it as the merchant
   await panelB.getByRole('checkbox').check();
   await panelB.getByRole('button', { name: 'Approve extension' }).click();
   await expect(tabB.getByTestId('trial-extension-error')).toContainText('Another tab');
-  await expect(tabB.getByTestId('trial-extension-pending')).toContainText(committed!.operationKey);
+  await expect(tabB.getByTestId('trial-extension-pending')).toContainText(requiredValue(committed).operationKey);
   expect(tabBPosts).toBe(0);
   await tabB.close();
 
   await tabA.unroute('**' + extension);
   const editor = await openAccount(tabA);
-  await expect(editor.getByTestId('trial-extension-pending')).toContainText(committed!.operationKey);
+  await expect(editor.getByTestId('trial-extension-pending')).toContainText(requiredValue(committed).operationKey);
   await editor.getByRole('button', { name: 'Check extension outcome' }).click();
   await expect(editor.getByTestId('trial-extension-result')).toContainText(deadline);
   await expect(tabA.getByTestId('provider-trial-ends')).toHaveText(deadline);

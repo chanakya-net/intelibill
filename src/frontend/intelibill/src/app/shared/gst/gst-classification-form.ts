@@ -1,4 +1,4 @@
-import { DestroyRef, effect, type Signal } from '@angular/core';
+import { type DestroyRef, effect, type Signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { AbstractControl, FormControl, FormGroup, ValidationErrors, ValidatorFn } from '@angular/forms';
 
@@ -20,7 +20,7 @@ export function gstClassificationValidator(
   taxRateControlName: string,
 ): ValidatorFn {
   return (group: AbstractControl): ValidationErrors | null => {
-    if (!isRegularShop() || group.get('hsnCode')?.disabled) {
+    if (skipClassificationValidation(isRegularShop, group)) {
       return null;
     }
 
@@ -43,6 +43,10 @@ export function gstClassificationValidator(
 
     return Object.keys(errors).length > 0 ? errors : null;
   };
+}
+
+function skipClassificationValidation(isRegularShop: Signal<boolean>, group: AbstractControl) {
+  return !isRegularShop() || group.get('hsnCode')?.disabled;
 }
 
 /**

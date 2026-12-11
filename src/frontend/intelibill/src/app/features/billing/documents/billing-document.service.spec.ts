@@ -57,6 +57,7 @@ function sampleRow(hash: string, byteLength = pdfBytes.byteLength): BillingDocum
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BillingDocumentService and contract', () => {
   let service: BillingDocumentService;
   let http: HttpTestingController;

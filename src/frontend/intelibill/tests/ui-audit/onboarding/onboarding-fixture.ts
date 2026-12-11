@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -50,7 +51,7 @@ function launch(executable: string, args: string[], env = process.env, cwd = rep
       child.off('exit', onExit);
       child.off('error', onError);
       if (error) reject(error);
-      else resolveLine(value!);
+      else resolveLine(requiredValue(value));
     };
     const onLine = (line: string) => {
       const match = pattern.exec(line);
@@ -132,7 +133,8 @@ async function withOnboardingFixture(use: (fixture: OnboardingFixture) => Promis
   }
 }
 
-export const test = base.extend<{}, { onboarding: OnboardingFixture }>({
+export const test = base.extend<Record<never, never>, { onboarding: OnboardingFixture }>({
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring before the testInfo argument.
   onboarding: [async ({}, use) => withOnboardingFixture(use), { scope: 'worker', timeout: 240_000 }],
 });
 

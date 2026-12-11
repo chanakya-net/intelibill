@@ -4,6 +4,7 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
+    "./shell": "./src/shell.ts",
     "./theme": "./src/theme/ib-theme.service.ts",
     "./styles/*": "./styles/*"
   },

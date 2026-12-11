@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -13,7 +14,7 @@ import { ProductCatalogSyncService } from '../../../core/services/product-catalo
 import { PurchaseOrderDraftIndexedDbService } from '../../../core/storage/purchase-order-draft-indexeddb.service';
 import { InventoryService } from '../../inventory/services/inventory.service';
 import { SuppliersFacade } from '../../suppliers/state/suppliers.facade';
-import { PurchaseOrderDetail, PurchaseOrderLine } from '../services/purchase-order.service';
+import type { PurchaseOrderDetail, PurchaseOrderLine } from '../services/purchase-order.service';
 import { PurchaseOrdersFacade } from '../state/purchase-orders.facade';
 import { PurchaseOrderDetailPageComponent } from './purchase-order-detail-page.component';
 
@@ -76,6 +77,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('PurchaseOrderDetailPageComponent', () => {
   const facade = {
     selectedOrder: purchaseOrderSignal,
@@ -120,75 +122,7 @@ describe('PurchaseOrderDetailPageComponent', () => {
       imports: [
         PurchaseOrderDetailPageComponent,
         TranslocoTestingModule.forRoot({
-          langs: {
-            en: {
-              purchaseOrders: {
-                editPo: 'Edit Purchase Order Draft',
-                statusLabel: 'Status',
-                expectedTotal: 'Expected Total',
-                status: {
-                  Draft: 'Draft',
-                  Placed: 'Placed',
-                  Cancelled: 'Cancelled',
-                  PartiallyReceived: 'Partially received',
-                  Received: 'Received',
-                  Closed: 'Closed',
-                },
-                actions: {
-                  print: 'Print',
-                  placeOrder: 'Place Order',
-                  deleteDraft: 'Delete Draft',
-                  cancelOrder: 'Cancel Order',
-                  receive: 'Receive',
-                  close: 'Close Order',
-                },
-                closeReason: 'Close reason',
-                receivedQuantity: 'Received',
-                remainingQuantity: 'Remaining',
-                receipts: {
-                  title: 'Receipts',
-                  receipt: 'Receipt',
-                  receivedAt: 'Received at',
-                  quantity: 'Quantity',
-                  totalCost: 'Total cost',
-                  batch: 'Batch',
-                  unitCost: 'Unit cost',
-                  pricing: 'Sales / MRP',
-                  tax: 'Tax',
-                  stockTransaction: 'Stock transaction',
-                  voided: 'Voided',
-                },
-                receiving: { recover: 'Recover receipt' },
-                receiveDialog: {
-                  title: 'Receive purchase order',
-                  line: 'Line',
-                  selectLine: 'Select line',
-                  batchNumber: 'Batch number',
-                  quantity: 'Quantity',
-                  totalPurchaseCost: 'Total purchase cost',
-                  mrp: 'MRP',
-                  salesPrice: 'Sales price',
-                  taxRate: 'Tax rate',
-                  expiryDate: 'Expiry date',
-                  manufacturingDate: 'Manufacturing date',
-                  reference: 'Reference',
-                  notes: 'Notes',
-                  taxIncluded: 'Tax included',
-                  purchaseTaxIncluded: 'Purchase tax included',
-                  quantityOverRemaining: 'Quantity cannot exceed remaining quantity.',
-                  addLine: 'Add line',
-                  removeLine: 'Remove',
-                  duplicateLine: 'Duplicate line',
-                },
-                dialog: {
-                  deleteDraftTitle: 'Delete Draft',
-                  deleteDraftBody: 'Are you sure you want to delete this draft purchase order?',
-                  cancelReasonLabel: 'Reason (required)',
-                  closeReasonLabel: 'Close reason (required)',
-                },
-              },
-            },
-          },
+          langs: purchaseOrderLanguages(),
           translocoConfig: {
             defaultLang: 'en',
             availableLangs: ['en'],
@@ -229,6 +163,78 @@ describe('PurchaseOrderDetailPageComponent', () => {
       ],
     });
   });
+
+  function purchaseOrderLanguages() {
+    return {
+      en: {
+        purchaseOrders: {
+          editPo: 'Edit Purchase Order Draft',
+          statusLabel: 'Status',
+          expectedTotal: 'Expected Total',
+          status: {
+            Draft: 'Draft',
+            Placed: 'Placed',
+            Cancelled: 'Cancelled',
+            PartiallyReceived: 'Partially received',
+            Received: 'Received',
+            Closed: 'Closed',
+          },
+          actions: {
+            print: 'Print',
+            placeOrder: 'Place Order',
+            deleteDraft: 'Delete Draft',
+            cancelOrder: 'Cancel Order',
+            receive: 'Receive',
+            close: 'Close Order',
+          },
+          closeReason: 'Close reason',
+          receivedQuantity: 'Received',
+          remainingQuantity: 'Remaining',
+          receipts: {
+            title: 'Receipts',
+            receipt: 'Receipt',
+            receivedAt: 'Received at',
+            quantity: 'Quantity',
+            totalCost: 'Total cost',
+            batch: 'Batch',
+            unitCost: 'Unit cost',
+            pricing: 'Sales / MRP',
+            tax: 'Tax',
+            stockTransaction: 'Stock transaction',
+            voided: 'Voided',
+          },
+          receiving: { recover: 'Recover receipt' },
+          receiveDialog: {
+            title: 'Receive purchase order',
+            line: 'Line',
+            selectLine: 'Select line',
+            batchNumber: 'Batch number',
+            quantity: 'Quantity',
+            totalPurchaseCost: 'Total purchase cost',
+            mrp: 'MRP',
+            salesPrice: 'Sales price',
+            taxRate: 'Tax rate',
+            expiryDate: 'Expiry date',
+            manufacturingDate: 'Manufacturing date',
+            reference: 'Reference',
+            notes: 'Notes',
+            taxIncluded: 'Tax included',
+            purchaseTaxIncluded: 'Purchase tax included',
+            quantityOverRemaining: 'Quantity cannot exceed remaining quantity.',
+            addLine: 'Add line',
+            removeLine: 'Remove',
+            duplicateLine: 'Duplicate line',
+          },
+          dialog: {
+            deleteDraftTitle: 'Delete Draft',
+            deleteDraftBody: 'Are you sure you want to delete this draft purchase order?',
+            cancelReasonLabel: 'Reason (required)',
+            closeReasonLabel: 'Close reason (required)',
+          },
+        },
+      },
+    };
+  }
 
   afterEach(() => {
     window.open = originalOpen;

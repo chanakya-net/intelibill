@@ -51,6 +51,7 @@
     (closed)="onPopoverClosed()"
   >
     <ng-template brnPopoverContent class="ib-popover-pane">
+      <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- This container handles bubbled key events while focus stays on its controls. -->
       <div
         #panel
         class="ib-record-picker__panel"

@@ -91,6 +91,7 @@ const makeSale = (overrides: Partial<SaleDto> = {}): SaleDto => ({
   ...overrides,
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SaleDetailOverlayComponent', () => {
   const selectedSale = signal<SaleDto | null>(makeSale());
   const loadingSaleDetail = signal(false);

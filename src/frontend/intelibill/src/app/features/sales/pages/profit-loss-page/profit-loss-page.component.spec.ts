@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import en from '../../../../../../public/assets/i18n/en-IN.json';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -14,6 +15,7 @@ import { SalesFacade } from '../../state/sales.facade';
 import { ProfitLossPageComponent } from './profit-loss-page.component';
 import { of } from 'rxjs';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ProfitLossPageComponent', () => {
   const reportSignal = signal<readonly ProfitLossReportItemDto[]>([]);
   const summarySignal = signal<ProfitLossSummaryDto | null>(null);
@@ -296,15 +298,20 @@ describe('ProfitLossPageComponent', () => {
 
   it.each(['FilteredActivity', 'UnclassifiedExpenses', 'ServiceCostsUnmodeled'] as const)(
     'keeps trading visible and explains unavailable operating profit: %s', (status) => {
-      summarySignal.set({ netProfitAfterTax: 999, revenueIncludingTax: 999, totalCost: 999, averageMarginPercent: 999, invoiceCount: 1, returnCount: 0, adjustmentCount: 0,
+      summarySignal.set({ netProfitAfterTax: 999, revenueIncludingTax: 999, totalCost: 999,
+        averageMarginPercent: 999, invoiceCount: 1, returnCount: 0, adjustmentCount: 0,
         economics: { version: 2, costBasis: 'recorded-sale-cost/1', netSalesExcludingTax: 200, cogs: 100, stockLoss: 0,
           returnedGoodsWastageIncludedInCogs: 0, grossTradingProfit: 100, operatingExpenses: status === 'FilteredActivity' ? null : 20,
           operatingProfit: null, grossMarginPercent: 50, markupPercent: 100, unclassifiedExpenseCount: 1, unclassifiedExpenseAmount: 20,
           operatingProfitStatus: status, limitations: ['service-costs-unmodeled'] } });
-      const fixture = TestBed.createComponent(ProfitLossPageComponent); fixture.detectChanges();
+      const fixture = TestBed.createComponent(ProfitLossPageComponent);
+      fixture.detectChanges();
       const text = fixture.nativeElement.textContent;
-      expect(text).toContain('₹100.00'); expect(text).toContain('50.0%'); expect(text).toContain('100.0%');
-      expect(text).toContain('Not available'); expect(text).toContain(en.sales.profitLoss.status[status]);
+      expect(text).toContain('₹100.00');
+      expect(text).toContain('50.0%');
+      expect(text).toContain('100.0%');
+      expect(text).toContain('Not available');
+      expect(text).toContain(en.sales.profitLoss.status[status]);
       expect(text).toContain('Period-wide unclassified expenses: 1, ₹20.00');
       expect(text).toContain('Service costs are not modeled.');
       expect(text).not.toContain('₹999.00');
@@ -505,7 +512,17 @@ describe('ProfitLossPageComponent', () => {
     reportSignal.set([
       createReportItem({
         referenceNumber: 'INV-MOBILE',
-        economics: { version: 2, netSalesExcludingTax: 200, cogs: 100, stockLoss: 0, returnedGoodsWastageIncludedInCogs: 0, grossTradingProfit: 100, grossMarginPercent: 50, markupPercent: 100, hasUnmodeledServiceCost: false },
+        economics: {
+          version: 2,
+          netSalesExcludingTax: 200,
+          cogs: 100,
+          stockLoss: 0,
+          returnedGoodsWastageIncludedInCogs: 0,
+          grossTradingProfit: 100,
+          grossMarginPercent: 50,
+          markupPercent: 100,
+          hasUnmodeledServiceCost: false
+        },
         occurredAt: '2026-05-27T09:15:00.000Z',
         partyName: null,
       }),
@@ -544,5 +561,13 @@ describe('ProfitLossPageComponent', () => {
     expect(element.querySelector('.mobile-report-card')).toBeNull();
     expect(element.querySelector('.report-footer')).toBeNull();
   });
- it('requests cancellation postings separately from ordinary returns',()=>{const f=TestBed.createComponent(ProfitLossPageComponent);const c=f.componentInstance;f.detectChanges();c.typeFilter.set('saleCancellation');f.detectChanges();expect(salesFacade.loadProfitLossReport).toHaveBeenLastCalledWith(expect.objectContaining({type:'saleCancellation'}));expect(c.getRowTypeTranslationKey('saleCancellation')).toBe('sales.profitLoss.rowTypes.saleCancellation');});
+ it('requests cancellation postings separately from ordinary returns',()=>{
+   const f=TestBed.createComponent(ProfitLossPageComponent);
+   const c=f.componentInstance;
+   f.detectChanges();
+   c.typeFilter.set('saleCancellation');
+   f.detectChanges();
+   expect(salesFacade.loadProfitLossReport).toHaveBeenLastCalledWith(expect.objectContaining({type:'saleCancellation'}));
+   expect(c.getRowTypeTranslationKey('saleCancellation')).toBe('sales.profitLoss.rowTypes.saleCancellation');
+ });
 });

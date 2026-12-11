@@ -1,13 +1,12 @@
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { createActionGroup, emptyProps, props } from '@ngrx/store';
 
-import {
+import type {
   CancelPurchaseOrderRequest,
   ClosePurchaseOrderRequest,
   CreatePurchaseOrderDraftRequest,
   PurchaseOrderDetail,
   PurchaseOrderListFilters,
-  PurchaseOrderListItem,
   PurchaseOrderListResult,
   ReceivePurchaseOrderRequest,
 } from '../services/purchase-order.service';

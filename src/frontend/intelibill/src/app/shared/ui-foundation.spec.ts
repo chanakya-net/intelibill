@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,6 +23,7 @@ import {
   type IbThemePreference,
   type IbTableColumn,
 } from '@intelibill/ui';
+import { requiredValue } from '../../../tests/helpers/required-value';
 
 interface SampleRow {
   id: string;
@@ -76,6 +78,7 @@ class AutocompleteHostComponent {
   }
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('@intelibill/ui foundation', () => {
   const storage = new Map<string, string>();
   const mockStorage: Storage = {
@@ -126,6 +129,7 @@ describe('@intelibill/ui foundation', () => {
     expect(window.localStorage.getItem(IB_THEME_STORAGE_KEY)).toBe('light');
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('Merchant palette preference and legacy callers (table-driven)', () => {
     const MERCHANT_PALETTE_KEY = ibPaletteStorageKey('merchant');
     const LICENSING_PALETTE_KEY = ibPaletteStorageKey('licensing');
@@ -739,7 +743,7 @@ describe('@intelibill/ui foundation', () => {
 
     const alertDialog = document.querySelector('[role="alertdialog"]') as HTMLElement | null;
     expect(alertDialog).toBeTruthy();
-    const buttons = alertDialog!.querySelectorAll('footer button') as NodeListOf<HTMLButtonElement>;
+    const buttons = requiredValue(alertDialog).querySelectorAll('footer button') as NodeListOf<HTMLButtonElement>;
     expect(buttons.length).toBe(2);
     buttons[1].click();
     fixture.detectChanges();

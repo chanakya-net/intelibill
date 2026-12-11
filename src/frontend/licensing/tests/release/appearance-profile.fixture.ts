@@ -28,7 +28,7 @@ async function buildBundle(workspace: string, app: SameOriginApp): Promise<void>
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(`Failed to build ${app} bundle for same-origin appearance verification: ${detail}`);
+    throw new Error(`Failed to build ${app} bundle for same-origin appearance verification: ${detail}`, { cause: error });
   }
 }
 
@@ -72,7 +72,7 @@ interface AppearanceProfileWorkerFixtures {
   appearanceProfile: AppearanceProfileFixture;
 }
 
-export const appearanceTest = base.extend<{}, AppearanceProfileWorkerFixtures>({
+export const appearanceTest = base.extend<Record<never, never>, AppearanceProfileWorkerFixtures>({
   licensingBundle: ['prebuilt', { scope: 'worker', option: true }],
   appearanceProfile: [
     async ({ licensingBundle }, use) => withAppearanceProfileFixture(licensingBundle, use),

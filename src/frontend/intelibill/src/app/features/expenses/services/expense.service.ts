@@ -1,7 +1,8 @@
-import { TillSourceService, TillSourceFields } from '../../tills/services/till-source.service';
+import type { TillSettlementEvidence } from '../../tills/services/till.models';
+import { type TillSourceFields, TillSourceService } from '../../tills/services/till-source.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, forkJoin, map, of } from 'rxjs';
+import { type Observable, catchError, forkJoin, map, of } from 'rxjs';
 
 import type { ExpenseGstDto, ExpenseGstRequest, ExpenseGstSupplierOption } from './expense-gst.models';
 import type { ScopeOwner } from '../../../core/context/shop-scope';
@@ -47,7 +48,7 @@ export interface RecordExpenseRequest extends TillSourceFields {
 export interface ExpenseDto {
   readonly gst?: ExpenseGstDto | null;
   readonly settlementEvidence?:
-    | import('../../tills/services/till.models').TillSettlementEvidence
+    | TillSettlementEvidence
     | null;
   readonly treatment?: ExpenseTreatment;
   readonly supplierLedgerEntryId?: string | null;

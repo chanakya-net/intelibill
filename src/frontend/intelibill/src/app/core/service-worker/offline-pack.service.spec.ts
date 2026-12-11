@@ -3,7 +3,8 @@ import { SwUpdate, type VersionEvent } from '@angular/service-worker';
 import { Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { OfflinePackStatus, OfflinePackStatusStorage } from '../storage/offline-pack-status.storage';
+import type { OfflinePackStatus } from '../storage/offline-pack-status.storage';
+import { OfflinePackStatusStorage } from '../storage/offline-pack-status.storage';
 import { OfflineSalesDeviceSettingsStorage } from '../storage/offline-sales-device-settings.storage';
 import { OFFLINE_PACK_STATE_CACHE, angularManifestHash } from './offline-pack-flag';
 import {
@@ -123,11 +124,7 @@ function setup(options: { swEnabled?: boolean; withSwUpdate?: boolean; controlle
     loadPackStatus: vi.fn((): OfflinePackStatus | null => null),
     savePackStatus: vi.fn(),
   };
-  const storage = {
-    estimate: vi.fn(async () => ({ quota: 1_000_000_000, usage: 1_000 })),
-    persist: vi.fn(async () => true),
-    persisted: vi.fn(async () => false),
-  };
+  const storage = createStorage();
   const clock = { now: Date.parse('2026-11-10T10:00:00Z') };
   const onPoll = { run: () => undefined as void };
   const controllerListeners: (() => void)[] = [];
@@ -190,10 +187,19 @@ function setup(options: { swEnabled?: boolean; withSwUpdate?: boolean; controlle
   });
 }
 
+function createStorage() {
+  return {
+    estimate: vi.fn(async () => ({ quota: 1_000_000_000, usage: 1_000 })),
+    persist: vi.fn(async () => true),
+    persisted: vi.fn(async () => false),
+  };
+}
+
 async function fullHash(): Promise<string> {
   return angularManifestHash(MANIFEST);
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('OfflinePackService', () => {
   afterEach(() => {
     TestBed.resetTestingModule();

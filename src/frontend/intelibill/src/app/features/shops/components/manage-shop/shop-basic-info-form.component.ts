@@ -1,14 +1,14 @@
 import {
+  type OnChanges,
+  type OnInit,
+  type SimpleChanges,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
   Input,
-  OnChanges,
-  OnInit,
   Output,
-  SimpleChanges,
   inject,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,7 +17,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { InputValidators } from '../../../../shared/forms/input-validation';
 import type { ShopProfileField } from '../../services/shop-setup-access';
-import { ShopDetailsDto, UpdateShopRequest } from '../../services/shop.service';
+import type { ShopDetailsDto, UpdateShopRequest } from '../../services/shop.service';
 import { isAnotherShop, toOptionalTrimmed } from './manage-shop-form.helper';
 
 @Component({
@@ -86,17 +86,17 @@ export class ShopBasicInfoFormComponent implements OnInit, OnChanges {
   }
 
   private patchFromInitialValues(): void {
-    const values = this.initialValues;
+    const values: Partial<ShopDetailsDto> = this.initialValues ?? {};
     this.form.patchValue(
       {
-        name: values?.name ?? '',
-        address: values?.address ?? '',
-        city: values?.city ?? '',
-        state: values?.state ?? '',
-        pincode: values?.pincode ?? '',
-        contactPerson: values?.contactPerson ?? '',
-        mobileNumber: values?.mobileNumber ?? '',
-        gstNumber: values?.gstNumber ?? '',
+        name: values.name ?? '',
+        address: values.address ?? '',
+        city: values.city ?? '',
+        state: values.state ?? '',
+        pincode: values.pincode ?? '',
+        contactPerson: values.contactPerson ?? '',
+        mobileNumber: values.mobileNumber ?? '',
+        gstNumber: values.gstNumber ?? '',
       },
       { emitEvent: false },
     );

@@ -4,8 +4,7 @@ import type { LocalizedError } from '../../../core/i18n/api-error-message.servic
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute } from '@angular/router';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,6 +28,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('PurchaseOrderBuilderPageComponent', () => {
   const selectedOrder = signal<PurchaseOrderDetail | null>(null);
   const suppliers = signal<readonly SupplierStub[]>([]);
@@ -256,7 +256,7 @@ describe('PurchaseOrderBuilderPageComponent', () => {
   it.each([false, true])(
     'restores only an untouched supplier field while preserving typed notes (supplier edited: %s)',
     async (editSupplier) => {
-      const pending = new Subject<any>();
+      const pending = new Subject<{ supplierId: string; name: string; isActive: boolean; isSystem: boolean }>();
       supplierService.getSupplier.mockReturnValueOnce(pending);
       const fixture = TestBed.createComponent(PurchaseOrderBuilderPageComponent);
       const component = fixture.componentInstance;
@@ -369,7 +369,7 @@ describe('PurchaseOrderBuilderPageComponent', () => {
     ]);
     component['onSupplierSearch']({ query: 'Same' } as never);
     vi.advanceTimersByTime(250);
-    const label = supplierOptionLabel(suppliers()[1] as any);
+    const label = supplierOptionLabel(suppliers()[1] as unknown as Parameters<typeof supplierOptionLabel>[0]);
     component.form.controls.supplierName.setValue(label);
     const selected = component['resolveSupplier'](label);
     expect(selected?.id).toBe('late');
@@ -408,7 +408,7 @@ describe('PurchaseOrderBuilderPageComponent', () => {
         pageSize: 20,
       }),
     );
-    expect(suggestions).toContain(supplierOptionLabel(suppliers()[0] as any));
+    expect(suggestions).toContain(supplierOptionLabel(suppliers()[0] as unknown as Parameters<typeof supplierOptionLabel>[0]));
     fixture.destroy();
     vi.useRealTimers();
   });

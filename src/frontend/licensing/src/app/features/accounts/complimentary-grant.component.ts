@@ -123,14 +123,14 @@ export class ComplimentaryGrantComponent {
       return;
     }
     this.pending.set(pending);
-    this.send(this.api.confirm(pending.accountId, command, sessionId), true);
+    this.send(pending, this.api.confirm(pending.accountId, command, sessionId), true);
   }
 
   protected checkOutcome() {
     const pending = this.pending();
     const sessionId = this.session.sessionId();
     if (pending && sessionId && !this.busy())
-      this.send(this.api.recover(pending.accountId, pending.command.operationKey, sessionId), false);
+      this.send(pending, this.api.recover(pending.accountId, pending.command.operationKey, sessionId), false);
   }
 
   protected retryOriginal() {
@@ -142,15 +142,14 @@ export class ComplimentaryGrantComponent {
       this.restart(pending.accountId, pending.adminId);
       return;
     }
-    this.send(this.api.confirm(pending.accountId, pending.command, sessionId), false);
+    this.send(pending, this.api.confirm(pending.accountId, pending.command, sessionId), false);
   }
 
   protected instant(value: string | null) {
     return formatIstExact(value);
   }
 
-  private send(request: Observable<GrantResult>, initial: boolean) {
-    const pending = this.pending()!;
+  private send(pending: PendingGrant, request: Observable<GrantResult>, initial: boolean) {
     this.phase.set('sending');
     this.error.set('');
     this.run(request, result => {

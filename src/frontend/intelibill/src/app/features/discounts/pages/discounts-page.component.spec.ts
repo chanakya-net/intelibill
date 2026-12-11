@@ -1,16 +1,20 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { of, Subject, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InventoryService } from '../../inventory/services/inventory.service';
-import {
+import type {
   DiscountRuleDto,
   DiscountRuleListItemDto,
+} from '../services/discount.service';
+import {
   DiscountService,
 } from '../services/discount.service';
 import { DiscountsPageComponent } from './discounts-page.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('DiscountsPageComponent', () => {
   const translations = {
     shell: {
@@ -379,7 +383,8 @@ describe('DiscountsPageComponent', () => {
       pageSize: number;
     }>();
     discountService.getDiscountRules.mockImplementation((params: { search?: string }) => {
-      if (params.search === 'stale') return stale;
+      if (params.search === 'stale')
+        return stale;
       if (params.search === 'current') {
         return of({
           items: [makeListItem({ id: 'rule-current' })],
@@ -450,8 +455,14 @@ describe('DiscountsPageComponent', () => {
     const failedRefresh = new Subject<ListResult>();
     const reselectedList = new Subject<ListResult>();
     const filteredList = new Subject<ListResult>();
-    discountService.getDiscountRules.mockReturnValueOnce(initialList).mockReturnValueOnce(failedRefresh).mockReturnValueOnce(reselectedList).mockReturnValueOnce(filteredList);
-    discountService.getDiscountRule.mockImplementation((id: string) => of(makeRuleDto({ id, name: id === 'rule-2' ? 'Different rule' : '10% off batch' })));
+    discountService.getDiscountRules.mockReturnValueOnce(initialList).mockReturnValueOnce(failedRefresh).mockReturnValueOnce(
+      reselectedList
+    ).mockReturnValueOnce(
+      filteredList
+    );
+    discountService.getDiscountRule.mockImplementation(
+      (id: string) => of(makeRuleDto({ id, name: id === 'rule-2' ? 'Different rule' : '10% off batch' }))
+    );
     discountService.disableDiscountRule.mockReturnValue(of(makeRuleDto({ isActive: false, disabledAt: '2026-02-01T00:00:00Z' })));
     const fixture = TestBed.createComponent(DiscountsPageComponent);
     fixture.detectChanges();

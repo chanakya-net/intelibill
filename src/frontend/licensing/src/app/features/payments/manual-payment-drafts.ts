@@ -40,7 +40,9 @@ export class PaymentDraftStore<T extends { readonly operationKey: string }> {
         const key = [scope.admin, scope.account.toLowerCase(), scope.order.toLowerCase()].join('.');
         const read = store.get(key);
         let result: TResult;
-        read.onsuccess = () => { result = visit(read.result ?? { revision: 0 }, store, key); };
+        read.onsuccess = () => {
+          result = visit(read.result ?? { revision: 0 }, store, key);
+        };
         tx.oncomplete = () => resolve(result);
         tx.onabort = () => reject(tx.error);
       });

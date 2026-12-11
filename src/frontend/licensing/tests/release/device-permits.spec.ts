@@ -1,3 +1,4 @@
+import { requiredValue } from '../helpers/required-value';
 import { serveChoices, selectFixture } from './record-picker-fixture';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -31,13 +32,16 @@ const ended = device({ deviceRef: 'cd'.repeat(32), shopId: otherShop, shopName: 
 // The provider session and HTTP facts are fixtures; the Angular assets are the actual production build.
 // This proves what the built panel shows for those facts, not what a live provider or device would report.
 for (const width of [1440, 390]) {
+  // eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
   test(`device permission panel at ${width}px`, async ({ page }, info) => {
     const server = await startStaticServer(resolve('dist/ADMIN/browser'));
     const problems: string[] = [];
     const reads: URL[] = [];
     const statusOrClosureCalls: string[] = [];
     let capabilities = ['support'];
-    page.on('console', message => { if (message.type() === 'error') problems.push(message.text()); });
+    page.on('console', message => {
+      if (message.type() === 'error') problems.push(message.text());
+    });
     page.on('pageerror', error => problems.push(error.message));
     try {
       await page.setViewportSize({ width, height: 860 });
@@ -133,7 +137,7 @@ for (const width of [1440, 390]) {
       await panel.getByLabel('Shop').selectOption(otherShop);
       await expect(panel.getByTestId('device-permit-device')).toHaveCount(1);
       await expect(panel.getByTestId('device-permit-device')).toContainText('Back Office Shop');
-      expect(reads.at(-1)!.searchParams.get('shop')).toBe(otherShop);
+      expect(requiredValue(reads.at(-1)).searchParams.get('shop')).toBe(otherShop);
 
       // Account scope: another account shows none of the first account's devices, and absence is not proof.
       await selectFixture(entry, other);

@@ -3,7 +3,7 @@ import { LocaleFormattingService } from '../../../core/i18n/locale-formatting.se
 import { OfflineSalePreviewError } from '../services/offline-sale-state.service';
 import { offlineSaleSelections } from '../services/offline-sale-catalog';
 import { batchToGoodsSellable } from '../utils/sellable-goods.mapper';
-import { CartItem } from '../services/sale-cart-state.service';
+import type { CartItem } from '../services/sale-cart-state.service';
 import { openDetachedPrintWindow, openPrintWindow } from '../utils/print-window';
 
 export abstract class NewSalePageOfflineFlowService extends NewSalePagePaymentFlowService {
@@ -80,6 +80,7 @@ export abstract class NewSalePageOfflineFlowService extends NewSalePagePaymentFl
     }
   }
 
+  // eslint-disable-next-line complexity -- Retain offline submission guards and their order of refusal.
   async onOfflineSubmit(): Promise<void> {
     if (this.isOfflineSubmitting()) return;
 

@@ -8,7 +8,7 @@
       @if (filterShops().length) {
         <div class="adm-field device-filter">
           <label for="device-permit-shop">Shop</label>
-          <select id="device-permit-shop" [value]="shop()" (change)="filter($any($event.target).value)">
+          <select #filterField id="device-permit-shop" [value]="shop()" (change)="filter(filterField.value)">
             <option value="">All shops in this account</option>
             @for (item of filterShops(); track item.shopId) {
               <option [value]="item.shopId">{{ item.shopName }}</option>
@@ -70,7 +70,7 @@
               <dd data-testid="device-permit-end">
                 @if (device.knownPermitEnd; as end) {
                   @if (device.outstanding) {
-                    {{ exact(end) }} · {{ left(device, seen.evaluatedAt) }} remaining at evaluation
+                    {{ exact(end) }} · {{ left(end, seen.evaluatedAt) }} remaining at evaluation
                     @if (device.outstandingPermits > 1) { · {{ device.outstandingPermits }} permits outstanding }
                   } @else {
                     No known outstanding permission; last ended {{ exact(end) }}

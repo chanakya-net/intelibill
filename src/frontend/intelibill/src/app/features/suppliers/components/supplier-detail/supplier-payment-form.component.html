@@ -80,9 +80,9 @@
     <input type="text" class="ib-input" formControlName="notes" />
   </label>
 
-  @if (serverError()) {
+  @if (serverError(); as errorKey) {
     <div class="error-message">
-      <ib-error-banner [message]="serverError()! | transloco" />
+      <ib-error-banner [message]="errorKey | transloco" />
     </div>
   }
 

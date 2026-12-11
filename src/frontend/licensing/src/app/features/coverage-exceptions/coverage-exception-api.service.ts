@@ -138,7 +138,8 @@ const isDisp = (v: unknown): v is OverlapDisposition => v === 'Wait' || v === 'C
 
 export function normalizeReviewReason(value: string): string | null {
   const trimmed = value.trim();
-  if (!trimmed || trimmed.length > 500 || /[\x00-\x1f\x7f]/.test(trimmed)) return null;
+  if (!trimmed || trimmed.length > 500 ||
+      Array.from(trimmed).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return null;
   return trimmed;
 }
 
@@ -149,13 +150,31 @@ function isConsent(v: unknown, leg: 'Outgoing' | 'Incoming'): v is CoverageExcep
     && str(r['status']) && optUuid(r['eventId']) && optUuid(r['actorId']);
 }
 
+function hasApprovalIdentity(r: Record<string, unknown>): boolean {
+  return str(r['approvalId']) && uuid.test(r['approvalId'])
+    && str(r['operationKey']) && uuid.test(r['operationKey'])
+    && str(r['adminId']) && uuid.test(r['adminId']);
+}
+
+function hasProposalVersion(r: Record<string, unknown>): boolean {
+  return typeof r['proposalRevision'] === 'number' && r['proposalRevision'] > 0
+    && str(r['sourceHash']) && hex64.test(r['sourceHash'])
+    && str(r['termsDigest']) && hex64.test(r['termsDigest'])
+    && typeof r['grantScopeVersion'] === 'number' && r['grantScopeVersion'] >= 0;
+}
+
+function hasProposalTerms(r: Record<string, unknown>): boolean {
+  return str(r['outgoingShopName']) && str(r['incomingShopName'])
+    && isDisp(r['overlapDisposition']) && typeof r['disconnectedQueuesUnknown'] === 'boolean'
+    && str(r['disconnectedQueuesNotice']) && typeof r['canApprove'] === 'boolean'
+    && Array.isArray(r['blockingReasons']) && optStr(r['observedPermitDeadline']);
+}
+
 function isApproval(v: unknown, account: string, exceptionId: string): v is CoverageExceptionApproval {
   if (!v || typeof v !== 'object') return false;
   const r = v as Record<string, unknown>;
   return r['accountId'] === account && r['exceptionId'] === exceptionId
-    && str(r['approvalId']) && uuid.test(r['approvalId'])
-    && str(r['operationKey']) && uuid.test(r['operationKey'])
-    && str(r['adminId']) && uuid.test(r['adminId'])
+    && hasApprovalIdentity(r)
     && isDisp(r['disposition']) && str(r['reason']) && str(r['state'])
     && optUuid(r['courtesyGrantId']) && str(r['outgoingActivation'])
     && str(r['incomingActivation']) && str(r['courtesyActivation']);
@@ -165,14 +184,7 @@ function isPreview(v: unknown, account: string, exceptionId: string): v is Cover
   if (!v || typeof v !== 'object') return false;
   const r = v as Record<string, unknown>;
   return r['accountId'] === account && r['exceptionId'] === exceptionId
-    && typeof r['proposalRevision'] === 'number' && r['proposalRevision'] > 0
-    && str(r['sourceHash']) && hex64.test(r['sourceHash'])
-    && str(r['termsDigest']) && hex64.test(r['termsDigest'])
-    && typeof r['grantScopeVersion'] === 'number' && r['grantScopeVersion'] >= 0
-    && str(r['outgoingShopName']) && str(r['incomingShopName'])
-    && isDisp(r['overlapDisposition']) && typeof r['disconnectedQueuesUnknown'] === 'boolean'
-    && str(r['disconnectedQueuesNotice']) && typeof r['canApprove'] === 'boolean'
-    && Array.isArray(r['blockingReasons']) && optStr(r['observedPermitDeadline'])
+    && hasProposalVersion(r) && hasProposalTerms(r)
     && isConsent(r['outgoingConsent'], 'Outgoing') && isConsent(r['incomingConsent'], 'Incoming')
     && (r['approval'] === null || isApproval(r['approval'], account, exceptionId));
 }

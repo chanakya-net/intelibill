@@ -14,6 +14,7 @@ import type {
   SaleCancellationDto,
 } from '../../services/sale-cancellation.models';
 import { SaleCancellationDialogComponent } from './sale-cancellation-dialog.component';
+import { requiredValue } from '../../../../../../tests/helpers/required-value';
 const security = () => new HttpErrorResponse({ status: 403, error: { code: 'Licence.SecuritySuspended' } });
 const owner = { userId: 'u', shopId: 's', epoch: 0 };
 const preview: SaleCancellationPreviewDto = {
@@ -44,6 +45,7 @@ const preview: SaleCancellationPreviewDto = {
   requiresGoodsConfirmation: true,
   requiresCashRefundConfirmation: true,
 };
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SaleCancellationDialogComponent', () => {
   let api: {
     preview: ReturnType<typeof vi.fn>;
@@ -164,7 +166,7 @@ describe('SaleCancellationDialogComponent', () => {
     expect(f.componentInstance.error()).toBe('billing.status.suspension.enforcedSecurity');
     expect(f.nativeElement.textContent).not.toContain('Original reason');
     const r = await drafts.load(owner, 'sale');
-    expect(r?.pending?.payload).toEqual(frozen.pending!.payload);
+    expect(r?.pending?.payload).toEqual(requiredValue(frozen.pending).payload);
     expect(r?.pending?.status).toBe('unknown');
   });
   it('does not render success after scope changes during HTTP', async () => {

@@ -3,7 +3,7 @@ import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideTrash2 } from '@lucide/angular';
 
-import { ShopMemberDto, ShopRole } from '../../services/shop.service';
+import type { ShopMemberDto, ShopRole } from '../../services/shop.service';
 
 @Component({
   selector: 'app-shop-members-table',

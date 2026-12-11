@@ -4,14 +4,17 @@ import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, afterEach } from 'vitest';
 
 import { DISCOUNT_ENDPOINTS } from '../../../core/auth/auth.constants';
-import {
-  DiscountService,
+import type {
   DiscountRuleDto,
   DiscountRuleListItemDto,
   DiscountRulePreviewDto,
   DiscountRuleType,
 } from './discount.service';
+import {
+  DiscountService
+} from './discount.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('DiscountService', () => {
   function setup(): { service: DiscountService; http: HttpTestingController } {
     TestBed.configureTestingModule({

@@ -4,12 +4,13 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, vi } from 'vitest';
 
 import { EditCustomerOverlayComponent } from './edit-customer-overlay.component';
-import { Customer } from '../services/customer.service';
+import type { Customer } from '../services/customer.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CustomersFacade } from '../state/customers.facade';
 
-let overlayRole = 'Owner';
+const overlayRole = 'Owner';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('EditCustomerOverlayComponent', () => {
   function setup(customer: Customer) {
     const facade = {
@@ -27,7 +28,10 @@ describe('EditCustomerOverlayComponent', () => {
       ],
       providers: [
         { provide: CustomersFacade, useValue: facade },
-        { provide: AuthService, useValue: { session: () => ({ activeShopId: 'shop-1', shops: [{ shopId: 'shop-1', role: overlayRole }] }) } },
+        {
+          provide: AuthService,
+          useValue: { session: () => ({ activeShopId: 'shop-1', shops: [{ shopId: 'shop-1', role: overlayRole }] }) }
+        },
       ],
     });
 

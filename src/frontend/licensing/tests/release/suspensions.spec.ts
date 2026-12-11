@@ -17,6 +17,7 @@ const shops = [
 ];
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  // eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
   test(`suspension impact and acknowledgement at ${viewport.width}px`, async ({ page }, testInfo) => {
     const server = await startStaticServer(resolve('dist/ADMIN/browser'));
     const status = {
@@ -52,7 +53,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
         }
         submitted++;
         expect(body).toMatchObject({ scope: 'Account', shopId: null, mode: 'Security', expectedVersion: 0,
-          effectiveAt: null, customerExplanation, internalReason, reviewReference: 'CASE-878', impactDigest: preview('Account').impactDigest });
+          effectiveAt: null, customerExplanation, internalReason, reviewReference: 'CASE-878', impactDigest: preview(
+            'Account'
+          ).impactDigest });
         expect(body).not.toHaveProperty('isValid');
         await route.fulfill({ status: 201, json: state('Pending') });
       });
@@ -119,6 +122,7 @@ function preview(scope: 'Account' | 'Shop') {
 }
 
 for (const scope of ['Account', 'Shop'] as const) {
+  // eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
   test(`recovers the saved ${scope} draft after reload, a lost response and failed CSRF context`, async ({ page }) => {
     const server = await startStaticServer(resolve('dist/ADMIN/browser'));
     const alternateAdmin = 'b2222222-2222-4222-8222-222222222222';
@@ -199,7 +203,10 @@ for (const scope of ['Account', 'Shop'] as const) {
       await expect(pending).toBeVisible();
       await reviewStored();
       await retry.click();
-      await expect(page.getByRole('heading', { name: scope === 'Account' ? 'Trading · Entire account' : 'Trading · One shop' })).toBeVisible();
+      await expect(page.getByRole(
+        'heading',
+        { name: scope === 'Account' ? 'Trading · Entire account' : 'Trading · One shop' }
+      )).toBeVisible();
       await expect(retry).toHaveCount(0);
       expect(submitted).toBe(3);
 
@@ -227,8 +234,14 @@ async function seedDraft(page: Page, draft: { adminId: string; accountId: string
       const db = request.result;
       const tx = db.transaction('pending', 'readwrite');
       tx.objectStore('pending').put(draft, `${draft.adminId}.${draft.accountId}`);
-      tx.oncomplete = () => { db.close(); resolve(); };
-      tx.onabort = () => { db.close(); reject(tx.error); };
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onabort = () => {
+        db.close();
+        reject(tx.error);
+      };
     };
   }), draft);
 }

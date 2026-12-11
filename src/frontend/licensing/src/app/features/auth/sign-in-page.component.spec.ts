@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdminRefreshCoordinator } from '../../core/auth/admin-refresh-coordinator';
 import { AdminSessionService } from './admin-session.service';
 import { SignInPageComponent, safeSignInReturnTarget } from './sign-in-page.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 async function submitSignIn(queryParams: Record<string, string>) {
   const signIn = vi.fn().mockResolvedValue(undefined);
@@ -31,10 +32,10 @@ async function submitSignIn(queryParams: Record<string, string>) {
   fixture.detectChanges();
 
   const el = fixture.nativeElement as HTMLElement;
-  el.querySelector<HTMLInputElement>('#sign-in-email')!.value = 'admin@example.test';
-  el.querySelector<HTMLInputElement>('#sign-in-password')!.value = 'secret-password';
-  el.querySelector<HTMLInputElement>('#sign-in-otp')!.value = '123456';
-  el.querySelector('form')!.dispatchEvent(new Event('submit'));
+  requiredValue(el.querySelector<HTMLInputElement>('#sign-in-email')).value = 'admin@example.test';
+  requiredValue(el.querySelector<HTMLInputElement>('#sign-in-password')).value = 'secret-password';
+  requiredValue(el.querySelector<HTMLInputElement>('#sign-in-otp')).value = '123456';
+  requiredValue(el.querySelector('form')).dispatchEvent(new Event('submit'));
   await vi.waitFor(() => expect(signIn).toHaveBeenCalledOnce());
   await fixture.whenStable();
   http.verify();

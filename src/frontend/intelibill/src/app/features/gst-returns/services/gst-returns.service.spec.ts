@@ -31,6 +31,7 @@ class MemoryStorage {
   }
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('GstReturnsService', () => {
   let service: GstReturnsService;
   let httpMock: HttpTestingController;

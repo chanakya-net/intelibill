@@ -195,7 +195,7 @@
               <dd class="ib-num font-semibold" data-testid="refund-request-row-amount">
                 {{ rupees(item.amountPaise) | localeMoney }}
               </dd>
-              @if (item.approvedAmountPaise != null) {
+              @if (item.approvedAmountPaise !== null && item.approvedAmountPaise !== undefined) {
                 <dt>{{ approvedAmountLabel(item) | transloco }}</dt>
                 <dd class="ib-num font-semibold" data-testid="refund-request-row-approved-amount">
                   {{ rupees(item.approvedAmountPaise) | localeMoney }}

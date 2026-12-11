@@ -1,14 +1,15 @@
+import { requiredValue } from './required-value';
 import { chooseRecord } from './record-picker';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { createOwner, origin, signIn, type Enrolled } from './admin-recovery-fixture';
 
-const merchant = process.env['COMPLIMENTARY_GRANT_MERCHANT_WEB']!;
-const evidence = process.env['COMPLIMENTARY_GRANT_EVIDENCE']!;
-const account = process.env['COMPLIMENTARY_GRANT_ACCOUNT']!;
-const [tradingShop, paidShop] = process.env['COMPLIMENTARY_GRANT_SHOPS']!.split(',');
-const password = process.env['COMPLIMENTARY_GRANT_PASSWORD']!;
+const merchant = requiredValue(process.env['COMPLIMENTARY_GRANT_MERCHANT_WEB']);
+const evidence = requiredValue(process.env['COMPLIMENTARY_GRANT_EVIDENCE']);
+const account = requiredValue(process.env['COMPLIMENTARY_GRANT_ACCOUNT']);
+const [tradingShop, paidShop] = requiredValue(process.env['COMPLIMENTARY_GRANT_SHOPS']).split(',');
+const password = requiredValue(process.env['COMPLIMENTARY_GRANT_PASSWORD']);
 const grantPath = `/api/admin/accounts/${account}/grants/complimentary`;
 // Fixture instants: 1 Mar 2027 00:00 IST to 1 Apr 2027 00:00 IST (end-exclusive), entered in IST.
 const courtesyStarts = '1 Mar 2027, 00:00:00 IST';
@@ -57,7 +58,8 @@ async function signInMerchant(page: Page, email: string) {
   await page.goto(merchant + '/login');
   await page.locator('#identifier').fill(email);
   await page.locator('#password').evaluate((input: HTMLInputElement, secret) => {
-    input.value = secret!;
+    if (secret == null) throw new Error('Missing sign-in credential.');
+    input.value = secret;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }, password);
   const signedIn = page.waitForResponse(response => new URL(response.url()).pathname === '/api/auth/login'
@@ -72,7 +74,7 @@ async function staffStatus(browser: Browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
     timezoneId: 'America/Los_Angeles' });
   const page = await context.newPage();
-  await signInMerchant(page, process.env['COMPLIMENTARY_GRANT_STAFF_EMAIL']!);
+  await signInMerchant(page, requiredValue(process.env['COMPLIMENTARY_GRANT_STAFF_EMAIL']));
   const read = page.waitForResponse(response => /^\/api\/licensing\/shops\/[0-9a-f-]{36}\/status$/.test(new URL(response.url()).pathname));
   await page.goto(merchant + '/billing/status');
   const response = await read;
@@ -81,23 +83,30 @@ async function staffStatus(browser: Browser) {
   return { context, page, body: await response.json() };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
 test('@grant provider previews, confirms and recovers a dated grant after a lost response', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: 'UTC' });
   const admin = await context.newPage();
   try {
-    let owner = await signIn(admin, await createOwner(admin));
+    const owner = await signIn(admin, await createOwner(admin));
     // Platform Owner alone: no editor and the API refuses before anything is disclosed.
     await admin.goto(origin + '/accounts');
     await expect(admin.getByTestId('grant-editor')).toHaveCount(0);
     const context0 = await (await admin.request.get(origin + '/api/admin/auth/sign-in/context')).json();
     const denied = await admin.request.post(origin + grantPath + '/preview', {
       headers: { 'X-Admin-CSRF': context0.requestToken, Origin: origin },
-      data: { shopIds: [tradingShop], startsAt: '2027-03-01T00:00:00+05:30', endsAt: '2027-04-01T00:00:00+05:30', memberAllowance: 4, reason: 'x' },
+      data: {
+        shopIds: [tradingShop],
+        startsAt: '2027-03-01T00:00:00+05:30',
+        endsAt: '2027-04-01T00:00:00+05:30',
+        memberAllowance: 4,
+        reason: 'x'
+      },
     });
     expect(denied.status()).toBe(403);
     expect((await denied.json()).code).toBe('Grant.AccessDenied');
 
-    owner = await grantCapability(admin, owner, 'Licensing Manager');
+    await grantCapability(admin, owner, 'Licensing Manager');
     await openAccount(admin);
     const editor = admin.getByTestId('grant-editor');
     await fillGrant(editor);
@@ -135,7 +144,7 @@ test('@grant provider previews, confirms and recovers a dated grant after a lost
     await preview.getByRole('button', { name: 'Confirm grant' }).click();
     await expect(editor.getByTestId('grant-error')).toContainText('unconfirmed');
     await expect(editor.getByTestId('grant-pending')).toBeVisible();
-    const key = (await editor.getByTestId('grant-pending-key').textContent())!.trim();
+    const key = requiredValue((await editor.getByTestId('grant-pending-key').textContent())).trim();
     await expect.poll(() => committed).toBe(201);
     await admin.unroute('**' + grantPath);
 
@@ -158,13 +167,16 @@ test('@grant provider previews, confirms and recovers a dated grant after a lost
     await expect(editor.getByTestId('grant-pending-key')).toHaveText(key);
     let missing = 0;
     await admin.route(`**${grantPath}/operations/${key}`, async route => {
-      if (missing++ === 0) return route.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"Grant.OperationNotFound"}' });
+      if (missing++ === 0)
+        return route.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"Grant.OperationNotFound"}' });
       return route.continue();
     });
     await editor.getByRole('button', { name: 'Check grant outcome' }).click();
     await expect(editor.getByTestId('grant-error')).toContainText('unconfirmed');
     await expect(editor.getByTestId('grant-pending-key')).toHaveText(key);
-    const recovered = admin.waitForResponse(response => new URL(response.url()).pathname === `${grantPath}/operations/${key}` && response.status() === 200);
+    const recovered = admin.waitForResponse(
+      response => new URL(response.url()).pathname === `${grantPath}/operations/${key}` && response.status() === 200
+    );
     await editor.getByRole('button', { name: 'Check grant outcome' }).click();
     const result = await (await recovered).json();
     await expect(editor.getByTestId('grant-result-key')).toHaveText(key);
@@ -186,7 +198,8 @@ test('@grant provider previews, confirms and recovers a dated grant after a lost
       secondTab: { previewedBeforeTabASent: true, grantRequestsSent: tabBGrantPosts, shownOperationKey: key,
         storedOperationKeys: stored.length, tabAKeyRetained: stored[0].endsWith(key) },
       reloadRecovery: { temporaryLookup404KeptKey: true, recoveredOperationKey: result.operationKey, sameKey: result.operationKey === key,
-        grantedVersion: result.grantedVersion, endsAt: result.endsAt, paymentRecorded: result.paymentRecorded, graceEndsAt: result.graceEndsAt },
+        grantedVersion: result.grantedVersion, endsAt: result.endsAt,
+        paymentRecorded: result.paymentRecorded, graceEndsAt: result.graceEndsAt },
       providerStatus: { basis: 'Courtesy access', ends: courtesyEnds, label: 'Included capacity', priceShown: false },
       viewports: ['1280x900', '390x844'],
       operationKey: key,
@@ -217,7 +230,7 @@ test('@active merchant staff and billing-only owner see the same exact courtesy 
     await staff.page.screenshot({ path: join(evidence, 'merchant-active.png'), fullPage: true });
 
     const payer = await payerContext.newPage();
-    await signInMerchant(payer, process.env['COMPLIMENTARY_GRANT_PAYER_EMAIL']!);
+    await signInMerchant(payer, requiredValue(process.env['COMPLIMENTARY_GRANT_PAYER_EMAIL']));
     const read = payer.waitForResponse(response => new URL(response.url()).pathname === `/api/billing/accounts/${account}/subscriptions`);
     await payer.goto(`${merchant}/billing/accounts/${account}/status`);
     expect((await read).status()).toBe(200);

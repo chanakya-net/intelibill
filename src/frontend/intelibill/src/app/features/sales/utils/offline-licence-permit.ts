@@ -154,6 +154,12 @@ export function parseInstantNanos(value: unknown): bigint | null {
   return utcSeconds * 1_000_000_000n + fracNanos;
 }
 
+/** Only for signed permit and reservation timestamps whose parsing has already succeeded. */
+export function verifiedInstantNanos(value: string): bigint {
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- Rechecking here would change malformed-record handling.
+  return parseInstantNanos(value)!;
+}
+
 /** Compact permit segments must have a single, unpadded base64url representation. */
 export function decodePermitSegment(segment: string): Uint8Array<ArrayBuffer> | null {
   if (!BASE64URL_SEGMENT.test(segment) || segment.length % 4 === 1) return null;
@@ -187,9 +193,21 @@ function readCanonicalHeaderKeyId(segment: string): string | null {
   return KEY_ID_PATTERN.test(keyId) ? keyId : null;
 }
 
+// eslint-disable-next-line complexity -- Keep canonical payload checks before constructing signed data.
 function parsePayload(raw: unknown): OfflineLicensePermitPayload | null {
   if (!isObject(raw) || raw['v'] !== OFFLINE_PERMIT_VERSION) return null;
-  const strings = ['permitId', 'grantId', 'shopId', 'accountId', 'userId', 'sessionId', 'deviceId', 'leaseId', 'snapshotId', 'limitingReason'] as const;
+  const strings = [
+    'permitId',
+    'grantId',
+    'shopId',
+    'accountId',
+    'userId',
+    'sessionId',
+    'deviceId',
+    'leaseId',
+    'snapshotId',
+    'limitingReason',
+  ] as const;
   if (strings.some((key) => !isNonEmptyString(raw[key]))) return null;
   if (typeof raw['grantSha256'] !== 'string' || !SHA256_HEX.test(raw['grantSha256'])) return null;
 
@@ -205,13 +223,15 @@ function parsePayload(raw: unknown): OfflineLicensePermitPayload | null {
   const till = raw['tillSessionId'];
   if (till !== null && !isNonEmptyString(till)) return null;
   if (raw['issuedAt'] !== raw['notBefore']) return null;
-  if (parseInstantNanos(raw['notBefore'])! >= parseInstantNanos(raw['validUntil'])!) return null;
+  const notBefore = parseInstantNanos(raw['notBefore']);
+  const validUntil = parseInstantNanos(raw['validUntil']);
+  if (notBefore === null || validUntil === null || notBefore >= validUntil) return null;
 
   return {
     v: 1,
     permitId: raw['permitId'] as string,
     grantId: raw['grantId'] as string,
-    grantSha256: raw['grantSha256'] as string,
+    grantSha256: raw['grantSha256'],
     shopId: raw['shopId'] as string,
     accountId: raw['accountId'] as string,
     userId: raw['userId'] as string,
@@ -230,7 +250,7 @@ function parsePayload(raw: unknown): OfflineLicensePermitPayload | null {
     notBefore: raw['notBefore'] as string,
     validUntil: raw['validUntil'] as string,
     limitingReason: raw['limitingReason'] as string,
-    tillSessionId: till as string | null,
+    tillSessionId: till,
   };
 }
 
@@ -243,6 +263,39 @@ export function isValidLeaseLicenceEvidence(value: unknown): value is InvoiceLea
     SHA256_HEX.test(value['grantSha256']) &&
     isNonEmptyString(value['keyId'])
   );
+}
+
+function matchesDeliveredPermit(
+  record: Record<string, unknown>,
+  keyId: string,
+  payload: OfflineLicensePermitPayload,
+  expected: OfflineLicencePermitExpected,
+): boolean {
+  const { binding } = expected;
+  if (
+    record['keyId'] !== keyId ||
+    record['permitId'] !== payload.permitId ||
+    record['leaseId'] !== payload.leaseId ||
+    record['grantId'] !== payload.grantId ||
+    record['snapshotId'] !== payload.snapshotId ||
+    record['limitingReason'] !== payload.limitingReason
+  ) {
+    return false;
+  }
+
+  if (
+    payload.shopId !== binding.shopId ||
+    payload.userId !== binding.userId ||
+    payload.deviceId !== binding.deviceId ||
+    payload.leaseId !== binding.leaseId ||
+    payload.grantId !== binding.grantId ||
+    payload.grantSha256 !== binding.grantSha256 ||
+    payload.snapshotId !== expected.snapshotId
+  ) {
+    return false;
+  }
+
+  return true;
 }
 
 /**
@@ -268,6 +321,7 @@ export function decodeOfflineLicencePermitToken(
   }
 }
 
+// eslint-disable-next-line complexity -- Validate signed times against lease and snapshot before acceptance.
 export function verifyDeliveredOfflineLicencePermit(
   record: unknown,
   expected: OfflineLicencePermitExpected,
@@ -280,28 +334,7 @@ export function verifyDeliveredOfflineLicencePermit(
   const { keyId, payload } = decoded;
   const { binding } = expected;
 
-  if (
-    record['keyId'] !== keyId ||
-    record['permitId'] !== payload.permitId ||
-    record['leaseId'] !== payload.leaseId ||
-    record['grantId'] !== payload.grantId ||
-    record['snapshotId'] !== payload.snapshotId ||
-    record['limitingReason'] !== payload.limitingReason
-  ) {
-    return null;
-  }
-
-  if (
-    payload.shopId !== binding.shopId ||
-    payload.userId !== binding.userId ||
-    payload.deviceId !== binding.deviceId ||
-    payload.leaseId !== binding.leaseId ||
-    payload.grantId !== binding.grantId ||
-    payload.grantSha256 !== binding.grantSha256 ||
-    payload.snapshotId !== expected.snapshotId
-  ) {
-    return null;
-  }
+  if (!matchesDeliveredPermit(record, keyId, payload, expected)) return null;
 
   if (isNonEmptyString(expected.sessionId) && payload.sessionId !== expected.sessionId) return null;
   const expectedTill = isNonEmptyString(binding.tillSessionId) ? binding.tillSessionId : null;

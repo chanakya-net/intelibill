@@ -36,7 +36,8 @@ export class AdminRefreshCoordinator {
   acceptsResponse(generation: string | undefined): boolean {
     try {
       const current = this.read();
-      return current.generation === generation && current.state !== 'ended' && current.state !== 'replacing' && !this.blocksForSignOut(current);
+      return current.generation === generation && current.state !== 'ended' && current.state !== 'replacing'
+        && !this.blocksForSignOut(current);
     } catch {
       return generation === undefined;
     }
@@ -71,7 +72,9 @@ export class AdminRefreshCoordinator {
   retry<T>(generation: string | undefined, request: () => Promise<T>): Promise<T> {
     return this.exclusive(() => {
       const current = this.read();
-      if (current.generation !== generation || current.state === 'ended' || this.blocksForSignOut(current)) throw new HttpErrorResponse({ status: 401 });
+      if (current.generation !== generation || current.state === 'ended' || this.blocksForSignOut(current)) {
+        throw new HttpErrorResponse({ status: 401 });
+      }
       return request();
     }, 'shared');
   }

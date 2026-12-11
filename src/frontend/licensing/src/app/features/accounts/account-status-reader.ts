@@ -1,9 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DestroyRef, ElementRef, Injector, computed, signal } from '@angular/core';
+import type { DestroyRef, ElementRef, Injector } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Subscription } from 'rxjs';
 import { restoreTriggerFocus } from '../attention/attention-focus';
-import { AccountStatusApi, type AccountStatus, type ProviderClosure } from './account-status-api.service';
+import type { AccountStatusApi } from './account-status-api.service';
+import { type AccountStatus, type ProviderClosure } from './account-status-api.service';
 import { statusRetryFocusSelectors } from './linked-attention-link';
 
 export type AccountStatusOutcome = 'idle' | 'loading' | 'denied' | 'missing' | 'unavailable' | 'session';

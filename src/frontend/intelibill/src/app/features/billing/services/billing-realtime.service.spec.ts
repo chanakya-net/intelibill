@@ -10,6 +10,7 @@ interface Observer {
   error(error: Error): void;
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BillingRealtime', () => {
   const account = '12345678-1234-4234-8234-123456789012';
   const session = signal({ user: { id: 'payer' }, sessionId: 'one', accessToken: 'first' });

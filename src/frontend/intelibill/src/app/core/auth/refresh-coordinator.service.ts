@@ -1,6 +1,6 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
 
-import { finalize, Observable, Subscription } from 'rxjs';
+import { type Subscription, finalize, Observable } from 'rxjs';
 
 /** The slice of the Web Locks API the coordinator uses; `navigator.locks` satisfies it. */
 export interface RefreshLockManager {

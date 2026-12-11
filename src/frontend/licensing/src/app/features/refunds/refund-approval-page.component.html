@@ -1,3 +1,4 @@
+@let decisionItem = item();
 <main class="adm-wide-main adm-table-page">
   <adm-workspace-header
     [title]="'resolution.refunds.title' | transloco"
@@ -74,7 +75,7 @@
           <dd data-testid="refund-approval-requested-amount">
             {{ money(shown.amountPaise) }} of {{ money(shown.paymentAmountPaise) }} · {{ instant(shown.requestedAt) }}
           </dd>
-          @if (shown.approvedAmountPaise != null) {
+          @if (shown.approvedAmountPaise !== null && shown.approvedAmountPaise !== undefined) {
             <dt>{{ approvedLabel(shown) }}</dt>
             <dd data-testid="refund-approval-approved-amount">{{ money(shown.approvedAmountPaise) }}</dd>
             <dt>{{ 'resolution.refunds.providerOutcome' | transloco }}</dt>
@@ -109,7 +110,8 @@
               <svg lucideRefreshCw [size]="14" aria-hidden="true" />
               <span>{{ 'resolution.refunds.refreshStatus' | transloco }}</span>
             </button>
-            @if (shown.providerState === 'Pending' || shown.providerState === 'Unknown' || shown.providerState === 'Failed') {
+            @let unsettledProvider = shown.providerState === 'Pending' || shown.providerState === 'Unknown';
+            @if (unsettledProvider || shown.providerState === 'Failed') {
               <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="checkProvider()">
                 {{ 'resolution.refunds.checkProvider' | transloco }}
               </button>
@@ -188,10 +190,10 @@
           </dl>
         </details>
       </section>
-    } @else if (item() && item()!.status !== 'Requested') {
+    } @else if (decisionItem && decisionItem.status !== 'Requested') {
       <section class="ib-panel">
         <p class="adm-callout" data-testid="refund-approval-decided">
-          {{ 'resolution.refunds.alreadyDecided' | transloco: { outcome: outcomeLabel(item()!) } }}
+          {{ 'resolution.refunds.alreadyDecided' | transloco: { outcome: outcomeLabel(decisionItem) } }}
         </p>
       </section>
     } @else if (item()) {

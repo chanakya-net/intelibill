@@ -4,9 +4,9 @@ import { EMPTY, catchError, exhaustMap, from, map, of, switchMap, tap } from 'rx
 
 import { ShopSetupSecurityEvents } from '../services/shop-setup-security-events';
 import { setupLicenceError, shopLicenceRefusal } from '../services/shop-setup-access';
-import { ApiErrorPayload } from '../../../core/auth/auth.models';
+import type { ApiErrorPayload } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
-import { LeaveReadiness, ShopContextService } from '../../../core/context/shop-context.service';
+import { type LeaveReadiness, ShopContextService } from '../../../core/context/shop-context.service';
 import { ShopService } from '../services/shop.service';
 import { ShopsActions } from './shops.actions';
 
@@ -319,7 +319,7 @@ function getShopMutationErrorMessage(
 ): string {
   const licence = setupLicenceError(error);
   if (licence) return licence;
-  const code = (error as { code?: string } | undefined)?.code ?? '';
+  const code = (error)?.code ?? '';
   const title = error?.title ?? '';
 
   if (title === 'Shop.SelectExistingShop') return 'shopSetup.selectExistingShop';
@@ -338,6 +338,10 @@ function getShopMutationErrorMessage(
     return 'errors.shops.onlyOwnersCanUpdate';
   }
 
+  return requiredShopFieldMessage(title, fallback);
+}
+
+function requiredShopFieldMessage(title: string, fallback: string): string {
   if (title === 'Shop.NameRequired') {
     return 'errors.shops.nameRequired';
   }

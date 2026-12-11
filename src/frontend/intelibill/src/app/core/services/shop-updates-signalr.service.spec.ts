@@ -5,15 +5,17 @@ import { firstValueFrom, timeout } from 'rxjs';
 
 import { AuthService } from '../auth/auth.service';
 import { HubConnectionFactory } from './hub-connection.factory';
-import { ShopUpdatePayload, ShopUpdatesSignalRService } from './shop-updates-signalr.service';
+import type { ShopUpdatePayload } from './shop-updates-signalr.service';
+import { ShopUpdatesSignalRService } from './shop-updates-signalr.service';
+import type { FakeHubConnection } from '../../../tests/realtime/fake-hub-connection.factory';
 import {
-  FakeHubConnection,
   FakeHubConnectionFactory,
 } from '../../../tests/realtime/fake-hub-connection.factory';
 
 // This suite was skipped for a pipeline-only race while it replaced the `@microsoft/signalr`
 // module: that only works when this file is evaluated before anything else imports the library.
 // Substituting HubConnectionFactory has no such ordering requirement.
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ShopUpdatesSignalRService', () => {
   const activeShopId = 'shop-xyz';
 

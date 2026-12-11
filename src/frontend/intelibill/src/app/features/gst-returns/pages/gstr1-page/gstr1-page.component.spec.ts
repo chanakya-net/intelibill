@@ -64,110 +64,10 @@ function makeSummary(overrides: Partial<Gstr1SummaryDto> = {}): Gstr1SummaryDto 
       docs: 1,
     },
     sections: {
-      b2b: [
-        {
-          recipientGstin: '33ABCDE1234F1Z2',
-          recipientName: 'Buyer A',
-          invoiceNumber: 'A/2627/000010',
-          invoiceDate: '2026-10-05',
-          invoiceValue: 11800,
-          placeOfSupply: '33',
-          rate: 18,
-          taxableValue: 10000,
-          igst: 1800,
-          cgst: 0,
-          sgstUtgst: 0,
-          cess: 0,
-          carriedForwardFrom: null,
-        },
-      ],
-      b2cl: [
-        {
-          invoiceNumber: 'A/2627/000011',
-          invoiceDate: '2026-10-06',
-          invoiceValue: 120000,
-          placeOfSupply: '33',
-          rate: 18,
-          taxableValue: 101694.92,
-          igst: 18305.08,
-          cess: 0,
-          carriedForwardFrom: null,
-        },
-      ],
-      b2cs: [
-        {
-          supplyType: 'INTRA',
-          placeOfSupply: '29',
-          rate: 18,
-          taxableValue: 2000,
-          igst: 0,
-          cgst: 180,
-          sgstUtgst: 180,
-          cess: 0,
-        },
-      ],
-      cdnr: [
-        {
-          recipientGstin: '33ABCDE1234F1Z2',
-          recipientName: 'Buyer A',
-          noteNumber: 'CN/2627/000001',
-          noteDate: '2026-10-15',
-          noteValue: 118,
-          placeOfSupply: '33',
-          rate: 18,
-          taxableValue: 100,
-          igst: 18,
-          cgst: 0,
-          sgstUtgst: 0,
-          cess: 0,
-          carriedForwardFrom: null,
-        },
-      ],
-      cdnur: [
-        {
-          supplyCategory: 'B2CL',
-          noteNumber: 'CN/2627/000002',
-          noteDate: '2026-10-16',
-          noteValue: 1180,
-          placeOfSupply: '33',
-          rate: 18,
-          taxableValue: 1000,
-          igst: 180,
-          cgst: 0,
-          sgstUtgst: 0,
-          cess: 0,
-          carriedForwardFrom: null,
-        },
-      ],
+      ...outwardSales(),
+      ...creditNotes(),
       exemp: [{ supplyType: 'INTRAB2C', nilRated: 0, exempt: 500, nonGst: 0 }],
-      hsnB2b: [
-        {
-          hsn: '8471',
-          description: 'Laptop',
-          uqc: 'NOS',
-          quantity: 1,
-          rate: 18,
-          taxableValue: 10000,
-          igst: 1800,
-          cgst: 0,
-          sgstUtgst: 0,
-          cess: 0,
-        },
-      ],
-      hsnB2c: [
-        {
-          hsn: '8471',
-          description: 'Laptop',
-          uqc: 'NOS',
-          quantity: 1,
-          rate: 18,
-          taxableValue: 2000,
-          igst: 0,
-          cgst: 180,
-          sgstUtgst: 180,
-          cess: 0,
-        },
-      ],
+      ...hsnRows(),
       docs: [
         {
           documentType: 'Invoices for outward supply',
@@ -188,6 +88,125 @@ function makeSummary(overrides: Partial<Gstr1SummaryDto> = {}): Gstr1SummaryDto 
   };
 }
 
+function creditNotes(): Pick<Gstr1SummaryDto['sections'], 'cdnr' | 'cdnur'> {
+  return {
+    cdnr: [
+      {
+        recipientGstin: '33ABCDE1234F1Z2',
+        recipientName: 'Buyer A',
+        noteNumber: 'CN/2627/000001',
+        noteDate: '2026-10-15',
+        noteValue: 118,
+        placeOfSupply: '33',
+        rate: 18,
+        taxableValue: 100,
+        igst: 18,
+        cgst: 0,
+        sgstUtgst: 0,
+        cess: 0,
+        carriedForwardFrom: null,
+      },
+    ],
+    cdnur: [
+      {
+        supplyCategory: 'B2CL',
+        noteNumber: 'CN/2627/000002',
+        noteDate: '2026-10-16',
+        noteValue: 1180,
+        placeOfSupply: '33',
+        rate: 18,
+        taxableValue: 1000,
+        igst: 180,
+        cgst: 0,
+        sgstUtgst: 0,
+        cess: 0,
+        carriedForwardFrom: null,
+      },
+    ],
+  };
+}
+
+function hsnRows(): Pick<Gstr1SummaryDto['sections'], 'hsnB2b' | 'hsnB2c'> {
+  return {
+    hsnB2b: [
+      {
+        hsn: '8471',
+        description: 'Laptop',
+        uqc: 'NOS',
+        quantity: 1,
+        rate: 18,
+        taxableValue: 10000,
+        igst: 1800,
+        cgst: 0,
+        sgstUtgst: 0,
+        cess: 0,
+      },
+    ],
+    hsnB2c: [
+      {
+        hsn: '8471',
+        description: 'Laptop',
+        uqc: 'NOS',
+        quantity: 1,
+        rate: 18,
+        taxableValue: 2000,
+        igst: 0,
+        cgst: 180,
+        sgstUtgst: 180,
+        cess: 0,
+      },
+    ],
+  };
+}
+
+function outwardSales(): Pick<Gstr1SummaryDto['sections'], 'b2b' | 'b2cl' | 'b2cs'> {
+  return {
+    b2b: [
+      {
+        recipientGstin: '33ABCDE1234F1Z2',
+        recipientName: 'Buyer A',
+        invoiceNumber: 'A/2627/000010',
+        invoiceDate: '2026-10-05',
+        invoiceValue: 11800,
+        placeOfSupply: '33',
+        rate: 18,
+        taxableValue: 10000,
+        igst: 1800,
+        cgst: 0,
+        sgstUtgst: 0,
+        cess: 0,
+        carriedForwardFrom: null,
+      },
+    ],
+    b2cl: [
+      {
+        invoiceNumber: 'A/2627/000011',
+        invoiceDate: '2026-10-06',
+        invoiceValue: 120000,
+        placeOfSupply: '33',
+        rate: 18,
+        taxableValue: 101694.92,
+        igst: 18305.08,
+        cess: 0,
+        carriedForwardFrom: null,
+      },
+    ],
+    b2cs: [
+      {
+        supplyType: 'INTRA',
+        placeOfSupply: '29',
+        rate: 18,
+        taxableValue: 2000,
+        igst: 0,
+        cgst: 180,
+        sgstUtgst: 180,
+        cess: 0,
+      },
+    ],
+  };
+}
+
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('Gstr1PageComponent', () => {
   const queryParamMap$ = new BehaviorSubject(convertToParamMap({ type: 'gstr1', period: '2026-10' }));
   const isOwner = signal(true);

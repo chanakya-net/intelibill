@@ -1,5 +1,5 @@
 import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import { AddBankAccountRequest, BankAccount, UpdateBankAccountRequest } from '../services/bank-account.service';
+import type { AddBankAccountRequest, BankAccount, UpdateBankAccountRequest } from '../services/bank-account.service';
 
 export const BankAccountsActions = createActionGroup({
   source: 'Bank Accounts',

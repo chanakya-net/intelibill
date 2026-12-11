@@ -239,9 +239,9 @@
   currency="INR"
 />
 
-@if (showCancellation() && visible && sale()) {
+@if (showCancellation() && visible && sale(); as currentSale) {
   <app-sale-cancellation-dialog
-    [saleId]="sale()!.saleId"
+    [saleId]="currentSale.saleId"
     [visible]="showCancellation()"
     (visibleChange)="showCancellation.set(false)"
     (securityRefused)="cancellationSecurityRefused.set(true)"

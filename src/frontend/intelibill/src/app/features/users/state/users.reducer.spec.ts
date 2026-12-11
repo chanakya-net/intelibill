@@ -1,9 +1,10 @@
-import { usersReducer, UsersState } from './users.reducer';
+import type { UsersState } from './users.reducer';
+import { usersReducer } from './users.reducer';
 import { combineReducers } from '@ngrx/store';
 
 import { ShopContextActions, scopeResetMetaReducer } from '../../../core/context/shop-context.actions';
 import { UsersActions } from './users.actions';
-import { ShopInvitation, ShopUser } from '../services/user-account.service';
+import type { ShopInvitation, ShopUser } from '../services/user-account.service';
 
 const ownerUser: ShopUser = {
   userId: 'u1',
@@ -29,6 +30,7 @@ const staffUser: ShopUser = {
   shopIds: ['shop-1'],
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('usersReducer', () => {
   const initialState = usersReducer(undefined, { type: '@@INIT' } as never);
 

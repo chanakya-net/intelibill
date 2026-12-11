@@ -110,6 +110,14 @@ export function billPreviewRequest(entry: BillEntry): SupplierBillPreviewRequest
   const lines = entry.lines.flatMap(toRequestLine);
   if (lines.length !== entry.lines.length) return null;
 
+  return formatBillPreview(entry, lines, entry.documentTotal);
+}
+
+function formatBillPreview(
+  entry: BillEntry,
+  lines: SupplierBillRequestLine[],
+  documentTotal: number,
+): SupplierBillPreviewRequest {
   return {
     ...entry,
     supplierDocumentNumber: entry.supplierDocumentNumber.trim(),
@@ -119,13 +127,14 @@ export function billPreviewRequest(entry: BillEntry): SupplierBillPreviewRequest
     externalSelfInvoiceDate: entry.reverseCharge ? entry.externalSelfInvoiceDate || null : null,
     originalBillId: entry.documentType === 'Invoice' ? null : entry.originalBillId || null,
     lines,
-    documentTotal: entry.documentTotal,
+    documentTotal,
     roundOff: entry.roundOff ?? 0,
     notes: entry.notes?.trim() || null,
   };
 }
 
 function toRequestLine(line: BillEntryLine): SupplierBillRequestLine[] {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Rest destructuring strips these fields from the outgoing object.
   const { key, receiptTotalCost, quantity, taxableValue, ratePercent, cessRatePercent, ...wire } = line;
   if (
     !wire.description.trim() || !isWellFormedHsnCode(wire.hsnSac) || !wire.uqc ||

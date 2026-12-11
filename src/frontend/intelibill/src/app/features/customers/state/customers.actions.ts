@@ -1,11 +1,8 @@
-import {
-  PartyDirectoryQuery,
-  CustomerDirectoryPage,
-} from '../../../shared/models/party-directory.models';
+import type { PartyDirectoryQuery, CustomerDirectoryPage } from '../../../shared/models/party-directory.models';
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { createActionGroup, emptyProps, props } from '@ngrx/store';
 
-import { AddCustomerRequest, Customer, EditCustomerRequest } from '../services/customer.service';
+import type { AddCustomerRequest, Customer, EditCustomerRequest } from '../services/customer.service';
 
 export type CustomerMutationType = 'add-customer' | 'edit-customer';
 

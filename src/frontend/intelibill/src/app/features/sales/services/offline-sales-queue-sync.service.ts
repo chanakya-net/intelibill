@@ -7,11 +7,13 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ScopeOwner } from '../../../core/context/shop-scope';
 import { NetworkStatusService } from '../../../core/services/network-status.service';
 import { OfflineSalesDeviceSettingsStorage } from '../../../core/storage/offline-sales-device-settings.storage';
-import { OfflineArithmeticMismatch, OfflineQueuedSaleRecord, OfflineQueueSyncResult } from './offline-sale-core.types';
+import type { OfflineArithmeticMismatch, OfflineQueuedSaleRecord, OfflineQueueSyncResult } from './offline-sale-core.types';
 import { OfflineSalesQueueIndexedDbService } from './offline-sales-queue-indexeddb.service';
 import { SaleService } from './sale.service';
 import type { OfflineSaleSyncResultDto } from './sale.models';
 import {
+  type OfflineSalesSyncRunResult,
+  type OfflineSalesVisibleQueueCounts,
   OFFLINE_SALES_SYNC_BATCH_SIZE,
   addOfflineSyncResultToTotals,
   buildSyncRequestFromQueuedSale,
@@ -19,8 +21,6 @@ import {
   isSubmittableBy,
   mapOfflineSyncResult,
   mapToVisibleQueueCounts,
-  OfflineSalesSyncRunResult,
-  OfflineSalesVisibleQueueCounts,
 } from '../utils/offline-sale-sync.mapper';
 
 export interface OfflineReviewSale {
@@ -83,30 +83,33 @@ export class OfflineSalesQueueSyncService {
     this.previousReachable = this.networkStatus.canReachApi();
     this.previousShopId = this.auth.session()?.activeShopId ?? null;
 
-    effect(() => {
-      const session = this.auth.session();
-      const shopId = session?.activeShopId ?? null;
-      const reachable = this.networkStatus.canReachApi();
-      const becameReachable = reachable && !this.previousReachable;
-      const switchedShop = !!shopId && shopId !== this.previousShopId;
+    effect(
+      () => {
+        const session = this.auth.session();
+        const shopId = session?.activeShopId ?? null;
+        const reachable = this.networkStatus.canReachApi();
+        const becameReachable = reachable && !this.previousReachable;
+        const switchedShop = !!shopId && shopId !== this.previousShopId;
 
-      this.previousReachable = reachable;
-      this.previousShopId = shopId;
+        this.previousReachable = reachable;
+        this.previousShopId = shopId;
 
-      if (!shopId) {
-        this.visibleCounts.set(EMPTY_COUNTS);
-        this.reviewSales.set([]);
-        this.awaitingIssuerSales.set([]);
-        this.unsentSales.set([]);
-        return;
-      }
+        if (!shopId) {
+          this.visibleCounts.set(EMPTY_COUNTS);
+          this.reviewSales.set([]);
+          this.awaitingIssuerSales.set([]);
+          this.unsentSales.set([]);
+          return;
+        }
 
-      void this.refreshActiveStatusCounts();
+        void this.refreshActiveStatusCounts();
 
-      if (reachable && (becameReachable || switchedShop)) {
-        void this.syncActiveShop();
-      }
-    }, { injector: this.injector });
+        if (reachable && (becameReachable || switchedShop)) {
+          void this.syncActiveShop();
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   runStartupSync(): void {
@@ -120,19 +123,40 @@ export class OfflineSalesQueueSyncService {
 
   async syncActiveShop(): Promise<OfflineSalesSyncRunResult> {
     if (!this.networkStatus.canReachApi()) {
-      return { attemptedCount: 0, syncedCount: 0, warningCount: 0, needsReviewCount: 0, failedCount: 0, skippedReason: 'API_UNREACHABLE' };
+      return {
+        attemptedCount: 0,
+        syncedCount: 0,
+        warningCount: 0,
+        needsReviewCount: 0,
+        failedCount: 0,
+        skippedReason: 'API_UNREACHABLE',
+      };
     }
 
     const session = this.auth.session();
     const shopId = session?.activeShopId ?? null;
     if (!shopId) {
       this.visibleCounts.set(EMPTY_COUNTS);
-      return { attemptedCount: 0, syncedCount: 0, warningCount: 0, needsReviewCount: 0, failedCount: 0, skippedReason: 'NO_ACTIVE_SHOP' };
+      return {
+        attemptedCount: 0,
+        syncedCount: 0,
+        warningCount: 0,
+        needsReviewCount: 0,
+        failedCount: 0,
+        skippedReason: 'NO_ACTIVE_SHOP',
+      };
     }
 
     const settings = this.settingsStorage.loadSettings(shopId);
     if (!settings?.deviceId) {
-      return { attemptedCount: 0, syncedCount: 0, warningCount: 0, needsReviewCount: 0, failedCount: 0, skippedReason: 'NO_DEVICE' };
+      return {
+        attemptedCount: 0,
+        syncedCount: 0,
+        warningCount: 0,
+        needsReviewCount: 0,
+        failedCount: 0,
+        skippedReason: 'NO_DEVICE',
+      };
     }
 
     return await this.syncForShop(shopId, settings.deviceId);
@@ -143,34 +167,69 @@ export class OfflineSalesQueueSyncService {
     const shopId = session?.activeShopId ?? null;
     if (!shopId) {
       this.visibleCounts.set(EMPTY_COUNTS);
-      return { attemptedCount: 0, syncedCount: 0, warningCount: 0, needsReviewCount: 0, failedCount: 0, skippedReason: 'NO_ACTIVE_SHOP' };
+      return {
+        attemptedCount: 0,
+        syncedCount: 0,
+        warningCount: 0,
+        needsReviewCount: 0,
+        failedCount: 0,
+        skippedReason: 'NO_ACTIVE_SHOP',
+      };
     }
 
     const settings = this.settingsStorage.loadSettings(shopId);
     if (!settings?.deviceId) {
-      return { attemptedCount: 0, syncedCount: 0, warningCount: 0, needsReviewCount: 0, failedCount: 0, skippedReason: 'NO_DEVICE' };
+      return {
+        attemptedCount: 0,
+        syncedCount: 0,
+        warningCount: 0,
+        needsReviewCount: 0,
+        failedCount: 0,
+        skippedReason: 'NO_DEVICE',
+      };
     }
 
     return await this.retryForShop(shopId, settings.deviceId);
   }
 
-  async retryQueuedSale(shopId: string, deviceId: string, clientSaleId: string): Promise<OfflineSalesSyncRunResult> {
+  async retryQueuedSale(
+    shopId: string,
+    deviceId: string,
+    clientSaleId: string,
+  ): Promise<OfflineSalesSyncRunResult> {
     if (!this.networkStatus.canReachApi()) {
-      return { attemptedCount: 0, syncedCount: 0, warningCount: 0, needsReviewCount: 0, failedCount: 0, skippedReason: 'API_UNREACHABLE' };
+      return {
+        attemptedCount: 0,
+        syncedCount: 0,
+        warningCount: 0,
+        needsReviewCount: 0,
+        failedCount: 0,
+        skippedReason: 'API_UNREACHABLE',
+      };
     }
 
     const lockKey = this.buildLockKey(shopId, deviceId);
     const existing = this.locks.get(lockKey);
     if (existing) return await existing;
 
-    const run = this.queueDb.getQueuedSale(shopId, deviceId, clientSaleId)
-      .then((record) => {
-        if (!record || !isOfflineSaleSyncRetryable(record.status) || !isSubmittableBy(record, this.currentUserId())) {
-          return { attemptedCount: 0, syncedCount: 0, warningCount: 0, needsReviewCount: 0, failedCount: 0, skippedReason: 'NOT_RETRYABLE' } satisfies OfflineSalesSyncRunResult;
-        }
+    const run = this.queueDb.getQueuedSale(shopId, deviceId, clientSaleId).then((record) => {
+      if (
+        !record ||
+        !isOfflineSaleSyncRetryable(record.status) ||
+        !isSubmittableBy(record, this.currentUserId())
+      ) {
+        return {
+          attemptedCount: 0,
+          syncedCount: 0,
+          warningCount: 0,
+          needsReviewCount: 0,
+          failedCount: 0,
+          skippedReason: 'NOT_RETRYABLE',
+        } satisfies OfflineSalesSyncRunResult;
+      }
 
-        return this.syncRecords(shopId, deviceId, [record]);
-      });
+      return this.syncRecords(shopId, deviceId, [record]);
+    });
     this.locks.set(lockKey, run);
 
     try {
@@ -182,14 +241,22 @@ export class OfflineSalesQueueSyncService {
 
   async retryForShop(shopId: string, deviceId: string): Promise<OfflineSalesSyncRunResult> {
     if (!this.networkStatus.canReachApi()) {
-      return { attemptedCount: 0, syncedCount: 0, warningCount: 0, needsReviewCount: 0, failedCount: 0, skippedReason: 'API_UNREACHABLE' };
+      return {
+        attemptedCount: 0,
+        syncedCount: 0,
+        warningCount: 0,
+        needsReviewCount: 0,
+        failedCount: 0,
+        skippedReason: 'API_UNREACHABLE',
+      };
     }
 
     const lockKey = this.buildLockKey(shopId, deviceId);
     const existing = this.locks.get(lockKey);
     if (existing) return await existing;
 
-    const run = this.queueDb.getRetryableSales(shopId, deviceId)
+    const run = this.queueDb
+      .getRetryableSales(shopId, deviceId)
       .then((records) => this.syncRecords(shopId, deviceId, records));
     this.locks.set(lockKey, run);
 
@@ -202,14 +269,22 @@ export class OfflineSalesQueueSyncService {
 
   async syncForShop(shopId: string, deviceId: string): Promise<OfflineSalesSyncRunResult> {
     if (!this.networkStatus.canReachApi()) {
-      return { attemptedCount: 0, syncedCount: 0, warningCount: 0, needsReviewCount: 0, failedCount: 0, skippedReason: 'API_UNREACHABLE' };
+      return {
+        attemptedCount: 0,
+        syncedCount: 0,
+        warningCount: 0,
+        needsReviewCount: 0,
+        failedCount: 0,
+        skippedReason: 'API_UNREACHABLE',
+      };
     }
 
     const lockKey = this.buildLockKey(shopId, deviceId);
     const existing = this.locks.get(lockKey);
     if (existing) return await existing;
 
-    const run = this.queueDb.getPendingSales(shopId, deviceId)
+    const run = this.queueDb
+      .getPendingSales(shopId, deviceId)
       .then((records) => this.syncRecords(shopId, deviceId, records));
     this.locks.set(lockKey, run);
 
@@ -253,7 +328,9 @@ export class OfflineSalesQueueSyncService {
         .sort((a, b) => a.soldAt.localeCompare(b.soldAt)),
     );
     this.reviewSales.set(needsReview ? this.toReviewSales(records) : []);
-    this.awaitingIssuerSales.set(hasUnsent ? this.toAwaitingIssuerSales(records, session?.user.id ?? null) : []);
+    this.awaitingIssuerSales.set(
+      hasUnsent ? this.toAwaitingIssuerSales(records, session?.user.id ?? null) : [],
+    );
     return visible;
   }
 
@@ -286,8 +363,7 @@ export class OfflineSalesQueueSyncService {
       failedCount: 0,
     };
 
-    // Every batch is sent as the user and shop this run started under. Once the tab moves, the
-    // remaining invoices wait for their own issuer's next sync instead of leaving with another token.
+    // After a shop switch, unsent invoices must wait for their own issuer's next sync.
     const owner: ScopeOwner = { userId: userId ?? '', shopId };
 
     for (let start = 0; start < records.length; start += OFFLINE_SALES_SYNC_BATCH_SIZE) {
@@ -304,10 +380,15 @@ export class OfflineSalesQueueSyncService {
       totals.attemptedCount += marked.length;
 
       try {
-        const response = await firstValueFrom(this.saleService.syncOfflineSales({
-          deviceId,
-          sales: marked.map((record) => buildSyncRequestFromQueuedSale(record)),
-        }, owner));
+        const response = await firstValueFrom(
+          this.saleService.syncOfflineSales(
+            {
+              deviceId,
+              sales: marked.map((record) => buildSyncRequestFromQueuedSale(record)),
+            },
+            owner,
+          ),
+        );
         const byClientSaleId = new Map(response.results.map((result) => [result.clientSaleId, result]));
 
         for (const record of marked) {
@@ -332,16 +413,7 @@ export class OfflineSalesQueueSyncService {
 
         const message = error instanceof Error ? error.message : 'Offline sale sync failed.';
         for (const record of marked) {
-          await this.queueDb.applySyncResult(
-            shopId,
-            deviceId,
-            record.clientSaleId,
-            whenUnreachable?.(record, message) ?? {
-              status: 'Failed',
-              errorCode: 'offline_sync.request_failed',
-              errorMessage: message,
-            },
-          );
+          await this.applyUnavailableResult(shopId, deviceId, record, whenUnreachable, message);
           totals.failedCount += 1;
         }
       }
@@ -353,6 +425,27 @@ export class OfflineSalesQueueSyncService {
     await this.refreshActiveStatusCounts();
 
     return totals;
+  }
+
+  private applyUnavailableResult(
+    shopId: string,
+    deviceId: string,
+    record: OfflineQueuedSaleRecord,
+    whenUnreachable:
+      | ((record: OfflineQueuedSaleRecord, message: string) => OfflineQueueSyncResult)
+      | undefined,
+    message: string,
+  ) {
+    return this.queueDb.applySyncResult(
+      shopId,
+      deviceId,
+      record.clientSaleId,
+      whenUnreachable?.(record, message) ?? {
+        status: 'Failed',
+        errorCode: 'offline_sync.request_failed',
+        errorMessage: message,
+      },
+    );
   }
 
   private async applyBackendResult(
@@ -371,7 +464,10 @@ export class OfflineSalesQueueSyncService {
     userId: string | null,
   ): readonly OfflineAwaitingIssuerSale[] {
     return records
-      .filter((record) => (record.status === 'Pending' || record.status === 'Failed') && !isSubmittableBy(record, userId))
+      .filter(
+        (record) =>
+          (record.status === 'Pending' || record.status === 'Failed') && !isSubmittableBy(record, userId),
+      )
       .sort((a, b) => a.soldAt.localeCompare(b.soldAt))
       .map((record) => ({
         clientSaleId: record.clientSaleId,

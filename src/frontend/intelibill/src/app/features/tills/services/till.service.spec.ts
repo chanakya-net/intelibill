@@ -10,6 +10,7 @@ import { TillService } from './till.service';
 import { TillDraftService } from './till-draft.service';
 const owner = { userId: 'u', shopId: 's' };
 const tick = () => new Promise((r) => setTimeout(r, 15));
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('TillService durable HTTP boundary', () => {
   let api: TillService, http: HttpTestingController, drafts: TillDraftService;
   beforeEach(() => {

@@ -1,0 +1,41 @@
+@media (max-width: 980px) {
+  .returns-workbench,
+  .returns-doc-split {
+    grid-template-columns: 1fr;
+  }
+
+  .returns-doc-split__rail {
+    border-inline-start: 0;
+    border-top: 1px solid var(--ib-border);
+  }
+}
+
+@media (max-width: 640px) {
+  .returns-form__footer > button {
+    width: 100%;
+  }
+
+  .returns-form__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .no-print,
+  form,
+  nav,
+  aside {
+    /* stylelint-disable-next-line declaration-no-important -- Hide interactive controls on paper even when their screen rules set display. */
+    display: none !important;
+  }
+
+  .returns-page,
+  .returns-document,
+  .returns-doc-split__main {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: #ffffff;
+    box-shadow: none;
+  }
+}

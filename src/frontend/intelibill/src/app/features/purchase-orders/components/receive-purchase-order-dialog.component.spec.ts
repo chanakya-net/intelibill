@@ -1,10 +1,12 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { knownExpiryPolicyProviders } from '../../../../tests/expiry/expiry-policy.providers';
 import { HttpErrorResponse } from '@angular/common/http';
 import { IDBFactory } from 'fake-indexeddb';
 import { computed, signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of } from 'rxjs';
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
@@ -12,13 +14,15 @@ import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { ReceivingDraftService } from '../services/receiving-draft.service';
-import { ReceivingOperationState, receivingKey } from '../services/receiving.models';
+import type { ReceivingOperationState } from '../services/receiving.models';
+import { receivingKey } from '../services/receiving.models';
 import { PurchaseOrdersFacade } from '../state/purchase-orders.facade';
 import { ProductCatalogSyncService } from '../../../core/services/product-catalog-sync.service';
 import { InventoryBatchDefaultsService } from '../../inventory/services/inventory-batch-defaults.service';
 import { InventoryService } from '../../inventory/services/inventory.service';
-import { PurchaseOrderDetail } from '../services/purchase-order.service';
+import type { PurchaseOrderDetail } from '../services/purchase-order.service';
 import { ReceivePurchaseOrderDialogComponent } from './receive-purchase-order-dialog.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const order: PurchaseOrderDetail = {
   purchaseOrderId: 'po-1',
@@ -65,6 +69,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ReceivePurchaseOrderDialogComponent', () => {
   const noGst = signal(false);
   const lookupProfile = signal<object | null>({});
@@ -130,54 +135,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     TestBed.configureTestingModule({
       imports: [
         ReceivePurchaseOrderDialogComponent,
-        TranslocoTestingModule.forRoot({
-          langs: {
-            en: {
-              inventory: {
-                barcode: 'Barcode',
-                openScanner: 'Open scanner',
-                generateBarcode: 'Generate',
-                generateBarcodeReplaceConfirm: 'Replace current barcode?',
-                confirmReplace: 'Replace',
-                keepCurrentBarcode: 'Keep current',
-                generateBarcodeError: 'Generate barcode failed',
-              },
-              purchaseOrders: {
-                actions: { cancel: 'Cancel', receive: 'Receive' },
-                receiveDialog: {
-                  title: 'Receive purchase order',
-                  line: 'Line',
-                  selectLine: 'Select line',
-                  barcode: 'Barcode',
-                  batchNumber: 'Batch number',
-                  generateBatchNumber: 'Generate batch number',
-                  quantity: 'Quantity',
-                  totalPurchaseCost: 'Total purchase cost',
-                  mrp: 'MRP',
-                  salesPrice: 'Sales price',
-                  taxRate: 'Tax rate',
-                  lookupTaxRate: 'Lookup tax rate',
-                  expiryDate: 'Expiry date',
-                  manufacturingDate: 'Manufacturing date',
-                  reference: 'Reference',
-                  notes: 'Notes',
-                  searchLines: 'Search by product name',
-                  taxIncluded: 'Tax included',
-                  purchaseTaxIncluded: 'Purchase tax included',
-                  quantityOverRemaining: 'Quantity cannot exceed remaining quantity.',
-                  addLine: 'Add line',
-                  removeLine: 'Remove',
-                  duplicateLine: 'Duplicate line',
-                },
-              },
-            },
-          },
-          translocoConfig: {
-            defaultLang: 'en',
-            availableLangs: ['en'],
-          },
-          preloadLangs: true,
-        }),
+        receiptTranslations(),
       ],
       providers: [
         { provide: ShopGstCatalogueContextService, useValue: {
@@ -205,6 +163,57 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   });
+
+  function receiptTranslations() {
+    return TranslocoTestingModule.forRoot({
+      langs: {
+        en: {
+          inventory: {
+            barcode: 'Barcode',
+            openScanner: 'Open scanner',
+            generateBarcode: 'Generate',
+            generateBarcodeReplaceConfirm: 'Replace current barcode?',
+            confirmReplace: 'Replace',
+            keepCurrentBarcode: 'Keep current',
+            generateBarcodeError: 'Generate barcode failed',
+          },
+          purchaseOrders: {
+            actions: { cancel: 'Cancel', receive: 'Receive' },
+            receiveDialog: {
+              title: 'Receive purchase order',
+              line: 'Line',
+              selectLine: 'Select line',
+              barcode: 'Barcode',
+              batchNumber: 'Batch number',
+              generateBatchNumber: 'Generate batch number',
+              quantity: 'Quantity',
+              totalPurchaseCost: 'Total purchase cost',
+              mrp: 'MRP',
+              salesPrice: 'Sales price',
+              taxRate: 'Tax rate',
+              lookupTaxRate: 'Lookup tax rate',
+              expiryDate: 'Expiry date',
+              manufacturingDate: 'Manufacturing date',
+              reference: 'Reference',
+              notes: 'Notes',
+              searchLines: 'Search by product name',
+              taxIncluded: 'Tax included',
+              purchaseTaxIncluded: 'Purchase tax included',
+              quantityOverRemaining: 'Quantity cannot exceed remaining quantity.',
+              addLine: 'Add line',
+              removeLine: 'Remove',
+              duplicateLine: 'Duplicate line',
+            },
+          },
+        },
+      },
+      translocoConfig: {
+        defaultLang: 'en',
+        availableLangs: ['en'],
+      },
+      preloadLangs: true,
+    });
+  }
 
   afterEach(async () => {
     // Destroying a dialog flushes its draft on a queue of IndexedDB writes. Wait for those writes while
@@ -288,8 +297,8 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     expect(searchInput).toBeTruthy();
     expect(document.querySelectorAll('[data-testid="receipt-row"]').length).toBe(2);
 
-    searchInput!.value = 'rapha';
-    searchInput!.dispatchEvent(new Event('input'));
+    requiredValue(searchInput).value = 'rapha';
+    requiredValue(searchInput).dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
     expect(component.lines.length).toBe(2);
@@ -571,8 +580,8 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
       { userId: 'user-1', shopId: 'shop-1' },
       'po-1',
     );
-    expect(record!.draft.lines[0].expiryDate).toBe('2027-05-21');
-    expect(record!.draft.notes).toBe('notes');
+    expect(requiredValue(record).draft.lines[0].expiryDate).toBe('2027-05-21');
+    expect(requiredValue(record).draft.notes).toBe('notes');
   });
 
   it('refuses invalid receipt date order before freezing or sending the PO group', async () => {
@@ -598,7 +607,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     await c['submit']();
     expect(c.visible).toBe(true);
     expect(closed).not.toHaveBeenCalled();
-    const command = emitted.mock.calls[0][0]!;
+    const command = requiredValue(emitted.mock.calls[0][0]);
     results.set({
       [receivingKey({ ...command.correlation, operationId: 'other' })]: {
         correlation: { ...command.correlation, operationId: 'other' },
@@ -634,9 +643,9 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     await vi.waitFor(() => expect(c['loading']()).toBe(false));
     expect(c['form'].enabled).toBe(true);
     expect(c.visible).toBe(true);
-    expect(c['errorsFor'](command.payload.lines[0].clientLineId!)).toHaveLength(1);
+    expect(c['errorsFor'](requiredValue(command.payload.lines[0].clientLineId))).toHaveLength(1);
     await c['submit']();
-    const next = emitted.mock.calls[1][0]!;
+    const next = requiredValue(emitted.mock.calls[1][0]);
     await TestBed.inject(ReceivingDraftService).settle(
       next.correlation.scope,
       'po-1',
@@ -665,7 +674,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
       purchaseTaxIncluded: false,
     });
     await c['submit']();
-    const command = emitted.mock.calls[0][0]!;
+    const command = requiredValue(emitted.mock.calls[0][0]);
     fixture.destroy();
     fixture = createDialog();
     fixture.componentRef.setInput('order', {
@@ -681,15 +690,15 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     expect(restored['form'].disabled).toBe(true);
     const replay = vi.spyOn(restored.receive, 'emit');
     restored['retryReceipt']();
-    expect(JSON.stringify(replay.mock.calls[0][0]!.payload)).toBe(JSON.stringify(command.payload));
-    expect(replay.mock.calls[0][0]!.correlation.operationId).toBe(command.correlation.operationId);
+    expect(JSON.stringify(requiredValue(replay.mock.calls[0][0]).payload)).toBe(JSON.stringify(command.payload));
+    expect(requiredValue(replay.mock.calls[0][0]).correlation.operationId).toBe(command.correlation.operationId);
   });
 
   it.each([false, true])(
     'handles a trading refusal during preparation (claimed by another tab: %s)',
     async (claimed) => {
       const c = fixture.componentInstance;
-      const scope = TestBed.inject(ShopContextService).scope()!;
+      const scope = requiredValue(TestBed.inject(ShopContextService).scope());
       const drafts = TestBed.inject(ReceivingDraftService);
       const prepare = drafts.prepare.bind(drafts);
       let recordPrepared!: (record: Awaited<ReturnType<typeof prepare>>) => void;
@@ -712,7 +721,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
       const fields = c['form'].getRawValue();
       const emit = vi.spyOn(c.receive, 'emit');
       const submitting = c['submit']();
-      const reservation = (await prepared).pending!;
+      const reservation = requiredValue((await prepared).pending);
       if (claimed) {
         await new ReceivingDraftService().claimRecovery(
           scope, order.purchaseOrderId, reservation.operationId, reservation.payload,
@@ -761,14 +770,14 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     c['form'].controls.notes.setValue('saved before switch');
     expect(await context.prepareToLeave()).toEqual({ ok: true });
     expect(
-      (await TestBed.inject(ReceivingDraftService).load(context.scope()!, 'po-1'))!.draft.notes,
+      requiredValue((await TestBed.inject(ReceivingDraftService).load(requiredValue(context.scope()), 'po-1'))).draft.notes,
     ).toBe('saved before switch');
     const mutation = context.beginMutation();
     expect(await context.prepareToLeave()).toEqual({ ok: false, reason: 'mutation-in-flight' });
     mutation.release();
     const emitted = vi.spyOn(c.receive, 'emit');
     await c['submit']();
-    const command = emitted.mock.calls[0][0]!;
+    const command = requiredValue(emitted.mock.calls[0][0]);
     context.transition(null, 'sign-out', () => {});
     results.set({
       [receivingKey(command.correlation)]: {
@@ -781,8 +790,8 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     fixture.detectChanges();
     expect(c['form'].disabled).toBe(true);
     expect(
-      (await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po-1'))!
-        .pending!.operationId,
+      requiredValue(requiredValue((await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po-1')))
+        .pending).operationId,
     ).toBe(command.correlation.operationId);
   });
 
@@ -824,10 +833,10 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     );
     await c['hide']();
     expect(c.visible).toBe(true);
-    const command = emitted.mock.calls[0][0]!;
+    const command = requiredValue(emitted.mock.calls[0][0]);
     expect(
-      (await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po-1'))!
-        .pending!.payload,
+      requiredValue(requiredValue((await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po-1')))
+        .pending).payload,
     ).toEqual(command.payload);
   });
   it('allows Escape after an unknown outcome and restores its exact durable intent on reopen', async () => {
@@ -835,7 +844,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     const storage = TestBed.inject(ReceivingDraftService);
     const emitted = vi.spyOn(c.receive, 'emit');
     await c['submit']();
-    const command = emitted.mock.calls[0][0]!;
+    const command = requiredValue(emitted.mock.calls[0][0]);
     await storage.settleFailure(
       command.correlation.scope,
       'po-1',
@@ -900,14 +909,14 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     const storage = TestBed.inject(ReceivingDraftService);
     const emitted = vi.spyOn(c.receive, 'emit');
     await c['submit']();
-    const command = emitted.mock.calls[0][0]!;
+    const command = requiredValue(emitted.mock.calls[0][0]);
     await storage.settle(
       command.correlation.scope,
       'po-1',
       command.correlation.operationId,
       'confirmed',
     );
-    const tombstone = (await storage.load(command.correlation.scope, 'po-1'))!;
+    const tombstone = requiredValue((await storage.load(command.correlation.scope, 'po-1')));
     let finish!: (value: typeof tombstone) => void;
     vi.spyOn(storage, 'load').mockImplementationOnce(
       () =>
@@ -948,9 +957,9 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
       const emitted = vi.spyOn(c.receive, 'emit');
       const closed = vi.spyOn(c.closed, 'emit');
       await c['submit']();
-      const command = emitted.mock.calls[0][0]!;
+      const command = requiredValue(emitted.mock.calls[0][0]);
       const storage = TestBed.inject(ReceivingDraftService);
-      const stored = (await storage.load(command.correlation.scope, 'po-1'))!;
+      const stored = requiredValue((await storage.load(command.correlation.scope, 'po-1')));
       if (mode === 'mismatched')
         vi.spyOn(storage, 'load').mockResolvedValueOnce({
           ...stored,
@@ -973,8 +982,8 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
       expect(c.visible).toBe(true);
       expect(closed).not.toHaveBeenCalled();
       expect(
-        (await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po-1'))!
-          .pending!.operationId,
+        requiredValue(requiredValue((await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po-1')))
+          .pending).operationId,
       ).toBe(command.correlation.operationId);
     },
   );
@@ -984,7 +993,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     const storage = TestBed.inject(ReceivingDraftService);
     const emitted = vi.spyOn(c.receive, 'emit');
     await c['submit']();
-    const command = emitted.mock.calls[0][0]!;
+    const command = requiredValue(emitted.mock.calls[0][0]);
     await storage.settle(
       command.correlation.scope,
       'po-1',
@@ -1017,7 +1026,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     const storage = TestBed.inject(ReceivingDraftService);
     const emitted = vi.spyOn(c.receive, 'emit');
     await c['submit']();
-    const command = emitted.mock.calls[0][0]!;
+    const command = requiredValue(emitted.mock.calls[0][0]);
     await storage.settle(
       command.correlation.scope,
       'po-1',
@@ -1035,7 +1044,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     });
     fixture.detectChanges();
     await vi.waitFor(() => expect(c.visible).toBe(false));
-    expect((await storage.load(command.correlation.scope, 'po-1'))!.confirmedOperationId).toBe(
+    expect(requiredValue((await storage.load(command.correlation.scope, 'po-1'))).confirmedOperationId).toBe(
       command.correlation.operationId,
     );
     await expect(
@@ -1055,7 +1064,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     c['form'].controls.notes.setValue('B draft remains');
     const before = c['form'].getRawValue();
     const unrelated = {
-      scope: TestBed.inject(ShopContextService).scope()!,
+      scope: requiredValue(TestBed.inject(ShopContextService).scope()),
       purchaseOrderId: 'po-A',
       operationId: 'op-A',
     };
@@ -1071,7 +1080,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     expect(c['form'].getRawValue()).toEqual(before);
     expect(c.visible).toBe(true);
     await c['submit']();
-    const command = emitted.mock.calls[0][0]!;
+    const command = requiredValue(emitted.mock.calls[0][0]);
     await storage.settleFailure(
       command.correlation.scope,
       'po-1',
@@ -1098,7 +1107,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     await vi.waitFor(() => expect(c['loading']()).toBe(false));
     expect(c['form'].disabled).toBe(true);
     expect(c.visible).toBe(true);
-    expect((await storage.load(command.correlation.scope, 'po-1'))!.pending!.payload).toEqual(
+    expect(requiredValue(requiredValue((await storage.load(command.correlation.scope, 'po-1'))).pending).payload).toEqual(
       command.payload,
     );
   });
@@ -1108,7 +1117,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     const storage = TestBed.inject(ReceivingDraftService);
     const emitted = vi.spyOn(c.receive, 'emit');
     await c['submit']();
-    const command = emitted.mock.calls[0][0]!;
+    const command = requiredValue(emitted.mock.calls[0][0]);
     await storage.settle(
       command.correlation.scope,
       'po-1',

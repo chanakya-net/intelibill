@@ -1,8 +1,10 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { LocalizationService } from '../../../../core/i18n/localization.service';
 import { disabledTillProviders } from '../../../../../tests/tills/disabled-till.providers';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,6 +35,7 @@ import {
   type OfflineReviewSale,
 } from '../../services/offline-sales-queue-sync.service';
 import { OfflineReconciliationPageComponent } from './offline-reconciliation-page.component';
+import { requiredValue } from '../../../../../../tests/helpers/required-value';
 
 const LAST_EXPORT_KEY = 'intelibill.offlineSales.lastSupportExport.v1:shop-1:device-1';
 const enIN = JSON.parse(
@@ -45,6 +48,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('OfflineReconciliationPageComponent', () => {
   const session = signal<AuthSession | null>(makeSession('Owner'));
   const canReachApi = signal(true);
@@ -191,14 +195,14 @@ describe('OfflineReconciliationPageComponent', () => {
   async function selectTab(tab: 'cases' | 'browser' | 'recovery'): Promise<void> {
     const btn = el().querySelector<HTMLButtonElement>(`[data-testid="rec-tab-${tab}"]`);
     expect(btn).toBeTruthy();
-    btn!.click();
+    requiredValue(btn).click();
     await settle();
   }
 
   async function selectDetailTab(tab: 'overview' | 'invoice' | 'audit'): Promise<void> {
     const btn = el().querySelector<HTMLButtonElement>(`[data-testid="detail-tab-${tab}"]`);
     expect(btn).toBeTruthy();
-    btn!.click();
+    requiredValue(btn).click();
     await settle();
   }
 
@@ -216,7 +220,7 @@ describe('OfflineReconciliationPageComponent', () => {
   async function submitResolve(): Promise<void> {
     const submit = el().querySelector<HTMLButtonElement>('.resolve-form button[type="submit"]');
     expect(submit).toBeTruthy();
-    submit!.click();
+    requiredValue(submit).click();
     await settle();
   }
 
@@ -428,9 +432,10 @@ describe('OfflineReconciliationPageComponent', () => {
     await fillResolveForm('LinkStockCorrection', 'Recount found them');
 
     expect(el().querySelector('.no-candidates')?.textContent).toContain(
-      'No stock adjustment covers the missing 2. Record a "Found stock" or "Other gain" increase of at least that much on this batch, then reload the case.',
+      'No stock adjustment covers the missing 2. Record a "Found stock" or "Other gain" increase of at least ' +
+        'that much on this batch, then reload the case.',
     );
-    buttonByText(el().querySelector('.no-candidates')!, 'Reload case')!.click();
+    requiredValue(buttonByText(requiredValue(el().querySelector('.no-candidates')), 'Reload case')).click();
     await settle();
 
     expect(reconciliation.getCase).toHaveBeenCalledTimes(2);
@@ -604,7 +609,8 @@ describe('OfflineReconciliationPageComponent', () => {
       'Checks only the shop open right now.',
     );
     expect(el().querySelector('.handoff-notice.unsafe')?.textContent).toContain(
-      '1 invoices for this shop on this browser have not reached the server. Export a support bundle before clearing or retiring this browser.',
+      '1 invoices for this shop on this browser have not reached the server. Export a support bundle before ' +
+        'clearing or retiring this browser.',
     );
 
     await component.exportBundle();
@@ -624,7 +630,7 @@ describe('OfflineReconciliationPageComponent', () => {
     expect(el().querySelector('.handoff-notice.safe')).toBeNull();
     expect(el().querySelector('.last-export')).toBeNull();
 
-    buttonByText(el().querySelector('.pending-export')!, 'I saved the file')!.click();
+    requiredValue(buttonByText(requiredValue(el().querySelector('.pending-export')), 'I saved the file')).click();
     await settle();
 
     expect(el().querySelector('.pending-export')).toBeNull();
@@ -659,7 +665,7 @@ describe('OfflineReconciliationPageComponent', () => {
           return digest(algorithm, data);
         });
       const context = TestBed.inject(ShopContextService);
-      const scope = context.scope()!;
+      const scope = requiredValue(context.scope());
 
       const exporting = component.exportBundle();
       await vi.waitFor(() => expect(checksum).toHaveBeenCalledOnce());
@@ -668,7 +674,7 @@ describe('OfflineReconciliationPageComponent', () => {
       } else {
         expect(context.setDataRestricted(scope, true)).toBe(true);
         if (retirement === 'restriction and release') {
-          expect(context.setDataRestricted(context.scope()!, false)).toBe(true);
+          expect(context.setDataRestricted(requiredValue(context.scope()), false)).toBe(true);
         }
         expect(context.isCurrent(scope)).toBe(true);
       }
@@ -707,7 +713,7 @@ describe('OfflineReconciliationPageComponent', () => {
     expect(el().querySelectorAll('.pending-export-files li')).toHaveLength(2);
 
     // Discarding records nothing.
-    buttonByText(el().querySelector('.pending-export')!, 'Discard this export')!.click();
+    requiredValue(buttonByText(requiredValue(el().querySelector('.pending-export')), 'Discard this export')).click();
     await settle();
     expect(el().querySelector('.pending-export')).toBeNull();
     expect(el().querySelector('.handoff-notice.unsafe')).toBeTruthy();
@@ -715,14 +721,14 @@ describe('OfflineReconciliationPageComponent', () => {
 
     await component.exportBundle();
     await settle();
-    buttonByText(el().querySelector('.pending-export')!, 'I saved all 2 files')!.click();
+    requiredValue(buttonByText(requiredValue(el().querySelector('.pending-export')), 'I saved all 2 files')).click();
     await settle();
 
     expect(el().querySelector('.handoff-notice.safe')?.textContent).toContain(
       'carries all 101 unsynced invoices',
     );
     expect(el().querySelector('.last-export')?.textContent).toContain('101 invoices in 2 files');
-    const stored = JSON.parse(localStorage.getItem(LAST_EXPORT_KEY)!) as {
+    const stored = JSON.parse(requiredValue(localStorage.getItem(LAST_EXPORT_KEY))) as {
       files: unknown[];
       clientSaleIds: string[];
     };
@@ -856,12 +862,12 @@ describe('OfflineReconciliationPageComponent', () => {
     await render();
     await selectTab('browser');
 
-    const row = el().querySelector('.queue-group.review .queue-row')!;
+    const row = requiredValue(el().querySelector('.queue-group.review .queue-row'));
     expect(row.textContent).toContain('INV-HELD');
     expect(row.querySelector<HTMLAnchorElement>('a.print-link')?.getAttribute('href')).toBe(
       '/sales/held-1/print?offline=1',
     );
-    buttonByText(row, 'Open case')!.click();
+    requiredValue(buttonByText(row, 'Open case')).click();
     await settle();
 
     expect(component.activeTab()).toBe('cases');
@@ -891,14 +897,14 @@ describe('OfflineReconciliationPageComponent', () => {
     expect(unsentRows).toHaveLength(1);
     expect(unsentRows[0].textContent).toContain('INV-own-failed');
 
-    const awaitingRow = el().querySelector('.queue-group.awaiting .queue-row')!;
+    const awaitingRow = requiredValue(el().querySelector('.queue-group.awaiting .queue-row'));
     expect(awaitingRow.textContent).toContain('user-2');
     expect(buttonByText(awaitingRow, 'Retry')).toBeUndefined();
     expect(awaitingRow.querySelector<HTMLAnchorElement>('a.print-link')?.getAttribute('href')).toBe(
       '/sales/other-pending/print?offline=1',
     );
 
-    buttonByText(unsentRows[0], 'Retry')!.click();
+    requiredValue(buttonByText(unsentRows[0], 'Retry')).click();
     await settle();
     expect(queueSync.retryQueuedSale).toHaveBeenCalledTimes(1);
     expect(queueSync.retryQueuedSale).toHaveBeenCalledWith('shop-1', 'device-1', 'own-failed');
@@ -957,7 +963,7 @@ describe('OfflineReconciliationPageComponent', () => {
     const rows = el().querySelectorAll('.import-result');
     expect(rows).toHaveLength(2);
     expect(rows[1].textContent).toContain('The invoice number was not reserved for the bundle');
-    buttonByText(rows[0], 'Open case')!.click();
+    requiredValue(buttonByText(rows[0], 'Open case')).click();
     await settle();
     expect(component.activeTab()).toBe('cases');
     expect(reconciliation.getCase).toHaveBeenCalledWith('case-r1');
@@ -1032,7 +1038,7 @@ describe('OfflineReconciliationPageComponent', () => {
 
     const alertBtn = el().querySelector<HTMLButtonElement>('[data-testid="unsynced-alert-jump"]');
     expect(alertBtn?.textContent).toContain('1 invoices on this browser have not reached the server yet.');
-    alertBtn!.click();
+    requiredValue(alertBtn).click();
     await settle();
     expect(component.activeTab()).toBe('browser');
 
@@ -1055,41 +1061,7 @@ describe('OfflineReconciliationPageComponent', () => {
   });
 
   it('renders licence history evidence, reloads after proof changes, and handles missing observations safely', async () => {
-    const heldEvidence = {
-      version: 1,
-      currentReasonCode: 'OfflineLicenceHistory.EvidenceInvalid',
-      currentSubreason: 'VerificationKeyUnavailable',
-      retryEligible: false,
-      linkEligible: false,
-      hasStoredObservations: true,
-      firstReceivedAt: '2027-02-01T12:00:00.000Z',
-      claimedPermitId: 'permit-1',
-      retainedPermitId: 'permit-1',
-      claimedGrantId: 'grant-1',
-      retainedGrantId: 'grant-1',
-      claimedLeaseId: 'lease-1',
-      originalLeaseId: 'lease-1',
-      claimedSnapshotId: 'snapshot-1',
-      claimedKeyId: 'key-1',
-      retainedKeyId: 'key-1',
-      permitNotBefore: '2027-01-31T12:00:00.000Z',
-      permitValidUntil: '2027-01-31T13:00:00.000Z',
-      sourceCompletionCutoff: '2027-01-31T13:00:00.000Z',
-      observations: [
-        {
-          reasonCode: 'OfflineLicenceHistory.EvidenceInvalid',
-          subreason: 'VerificationKeyUnavailable',
-          observedAt: '2027-02-01T12:00:00.000Z',
-          comparedField: 'keyId',
-          windowStart: '2027-01-31T12:00:00.000Z',
-          windowEnd: '2027-01-31T13:00:00.000Z',
-          observedAccountRevision: 2,
-          observedShopRevision: 3,
-          sourceCompletionCutoff: '2027-01-31T13:00:00.000Z',
-          competingSubmissionId: null,
-        },
-      ],
-    };
+    const heldEvidence = heldReviewEvidence();
     const readyEvidence = {
       ...heldEvidence,
       currentReasonCode: 'OfflineLicenceHistory.Supported',
@@ -1141,19 +1113,19 @@ describe('OfflineReconciliationPageComponent', () => {
 
     const section = el().querySelector('.licence-history');
     expect(section).toBeTruthy();
-    expect(section!.textContent).toContain('Licence history evidence');
-    expect(section!.textContent).toContain('Offline licence evidence could not be verified');
-    expect(section!.textContent).toContain(
+    expect(requiredValue(section).textContent).toContain('Licence history evidence');
+    expect(requiredValue(section).textContent).toContain('Offline licence evidence could not be verified');
+    expect(requiredValue(section).textContent).toContain(
       'The archived signing key is currently unavailable for verification.',
     );
-    expect(section!.textContent).toContain('permit-1');
-    expect(section!.textContent).not.toContain('VerificationKeyUnavailable');
+    expect(requiredValue(section).textContent).toContain('permit-1');
+    expect(requiredValue(section).textContent).not.toContain('VerificationKeyUnavailable');
     expect(el().querySelectorAll('.observation-item')).toHaveLength(1);
     expect(component.actionOptions().map((o) => o.value)).toEqual(['Escalate']);
 
-    el().querySelector<HTMLButtonElement>('.reload-licence-history-btn')!.click();
+    requiredValue(el().querySelector<HTMLButtonElement>('.reload-licence-history-btn')).click();
     await settle();
-    expect(section!.textContent).toContain('Original offline licence evidence is verified');
+    expect(requiredValue(section).textContent).toContain('Original offline licence evidence is verified');
     expect(component.actionOptions().map((o) => o.value)).toEqual([
       'RetryHistoricalLease',
       'Escalate',
@@ -1165,6 +1137,44 @@ describe('OfflineReconciliationPageComponent', () => {
     );
   });
 
+  function heldReviewEvidence() {
+    return {
+      version: 1,
+      currentReasonCode: 'OfflineLicenceHistory.EvidenceInvalid',
+      currentSubreason: 'VerificationKeyUnavailable',
+      retryEligible: false,
+      linkEligible: false,
+      hasStoredObservations: true,
+      firstReceivedAt: '2027-02-01T12:00:00.000Z',
+      claimedPermitId: 'permit-1',
+      retainedPermitId: 'permit-1',
+      claimedGrantId: 'grant-1',
+      retainedGrantId: 'grant-1',
+      claimedLeaseId: 'lease-1',
+      originalLeaseId: 'lease-1',
+      claimedSnapshotId: 'snapshot-1',
+      claimedKeyId: 'key-1',
+      retainedKeyId: 'key-1',
+      permitNotBefore: '2027-01-31T12:00:00.000Z',
+      permitValidUntil: '2027-01-31T13:00:00.000Z',
+      sourceCompletionCutoff: '2027-01-31T13:00:00.000Z',
+      observations: [
+        {
+          reasonCode: 'OfflineLicenceHistory.EvidenceInvalid',
+          subreason: 'VerificationKeyUnavailable',
+          observedAt: '2027-02-01T12:00:00.000Z',
+          comparedField: 'keyId',
+          windowStart: '2027-01-31T12:00:00.000Z',
+          windowEnd: '2027-01-31T13:00:00.000Z',
+          observedAccountRevision: 2,
+          observedShopRevision: 3,
+          sourceCompletionCutoff: '2027-01-31T13:00:00.000Z',
+          competingSubmissionId: null,
+        },
+      ],
+    };
+  }
+
   it('keeps overview definition list groups restricted to dt/dd and places technical details outside dl', async () => {
     reconciliation.getCase.mockReturnValue(of(caseDetail({ issueType: 'ExpiryReview' })));
     await render();
@@ -1174,7 +1184,7 @@ describe('OfflineReconciliationPageComponent', () => {
     expect(detailGrid).not.toBeNull();
     expect(detailGrid?.querySelector('details')).toBeNull();
 
-    for (const group of Array.from(detailGrid!.children)) {
+    for (const group of Array.from(requiredValue(detailGrid).children)) {
       expect(group.tagName).toBe('DIV');
       const childTags = Array.from(group.children).map((child) => child.tagName);
       expect(childTags).toEqual(['DT', 'DD']);
@@ -1185,7 +1195,7 @@ describe('OfflineReconciliationPageComponent', () => {
 
     const technicalDetails = el().querySelector('.case-detail__body details');
     expect(technicalDetails).not.toBeNull();
-    expect(detailGrid?.contains(technicalDetails!)).toBe(false);
+    expect(detailGrid?.contains(requiredValue(technicalDetails))).toBe(false);
   });
 });
 
@@ -1334,17 +1344,7 @@ function caseDetail(overrides: Partial<ReconciliationCase> = {}): Reconciliation
   };
 }
 
-function reviewRow(clientSaleId: string, reviewCaseId: string | null): OfflineReviewSale {
-  return {
-    clientSaleId,
-    invoiceNumber: `INV-${clientSaleId}`,
-    soldAt: '2026-11-01T10:00:00.000Z',
-    errorCode: 'OfflineReconciliation.HistoricalLeaseReviewRequired',
-    errorMessage: null,
-    reviewCaseId,
-    mismatches: [],
-  };
-}
+
 
 function record(
   clientSaleId: string,

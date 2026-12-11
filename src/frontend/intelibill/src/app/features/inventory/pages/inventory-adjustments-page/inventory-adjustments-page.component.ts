@@ -1,13 +1,6 @@
+import { adjustmentReasonOptions } from './adjustment-reason-options';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
-  Component,
-  DestroyRef,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -33,11 +26,8 @@ import {
 } from '@lucide/angular';
 import { finalize, type Subscription } from 'rxjs';
 
-import {
-  formatLocalIsoDate,
-  parseDateOnlyAsLocalDate,
-} from '../../../../shared/utils/date-time.util';
-import {
+import { formatLocalIsoDate, parseDateOnlyAsLocalDate } from '../../../../shared/utils/date-time.util';
+import type {
   AdjustmentRowDto,
   InventoryAdjustmentDirection,
   InventoryAdjustmentHistoryItem,
@@ -178,36 +168,9 @@ export class InventoryAdjustmentsPageComponent {
       .sort((a, b) => a.label.localeCompare(b.label)),
   );
 
-  readonly reasonOptionsByDirection = computed<{
-    Decrease: SelectOption<InventoryAdjustmentReason>[];
-    Increase: SelectOption<InventoryAdjustmentReason>[];
-  }>(() => {
+  readonly reasonOptionsByDirection = computed(() => {
     this.activeLanguage();
-    return {
-      Decrease: [
-        { label: this.translate('inventory.adjustmentReason.damaged'), value: 'Damaged' },
-        { label: this.translate('inventory.adjustmentReason.expired'), value: 'Expired' },
-        { label: this.translate('inventory.adjustmentReason.stolen'), value: 'Stolen' },
-        { label: this.translate('inventory.adjustmentReason.missingLost'), value: 'MissingLost' },
-        {
-          label: this.translate('inventory.adjustmentReason.stockCountCorrection'),
-          value: 'StockCountCorrection',
-        },
-        { label: this.translate('inventory.adjustmentReason.otherLoss'), value: 'OtherLoss' },
-      ],
-      Increase: [
-        { label: this.translate('inventory.adjustmentReason.foundStock'), value: 'FoundStock' },
-        {
-          label: this.translate('inventory.adjustmentReason.stockCountCorrection'),
-          value: 'StockCountCorrection',
-        },
-        {
-          label: this.translate('inventory.adjustmentReason.returnRestockCorrection'),
-          value: 'ReturnRestockCorrection',
-        },
-        { label: this.translate('inventory.adjustmentReason.otherGain'), value: 'OtherGain' },
-      ],
-    };
+    return adjustmentReasonOptions((key) => this.translate(key));
   });
 
   readonly directionOptions = computed<SelectOption<InventoryAdjustmentDirection>[]>(() => {

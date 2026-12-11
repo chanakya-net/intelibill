@@ -159,12 +159,19 @@ export class TransferReviewPageComponent {
     void this.load(generation, admin, session, account, this.id());
   }
 
-  protected async submit(mode: 'approve' | 'lookup' | 'retry'): Promise<void> {
+  private submissionScope() {
     const admin = this.session.adminId();
     const session = this.session.sessionId();
     const account = this.account();
     const id = this.id();
-    if (!this.allowed() || this.busy() || !admin || !session || !id) return;
+    if (!this.allowed() || this.busy() || !admin || !session || !id) return null;
+    return { admin, session, account, id };
+  }
+
+  protected async submit(mode: 'approve' | 'lookup' | 'retry'): Promise<void> {
+    const submission = this.submissionScope();
+    if (!submission) return;
+    const { admin, session, account, id } = submission;
     const gen = this.generation;
     const scope = { admin, account, order: id };
     const current = () =>
@@ -187,9 +194,7 @@ export class TransferReviewPageComponent {
           acknowledgedHistoricalBillsStay: true,
         });
         if (!current()) return;
-        command = draft.pending ?? null;
-        this.pending.set(command);
-        if (command?.operationKey !== operationKey) return;
+        command = this.recordClaim(draft.pending, operationKey);
       }
       if (!command) return;
       const receipt = await this.api.decide(account, id, session, command, mode === 'lookup');
@@ -201,16 +206,26 @@ export class TransferReviewPageComponent {
       }
     } catch (e) {
       if (!current()) return;
-      const code = e instanceof HttpErrorResponse ? problemCode(e.error) : null;
-      this.reauthenticate.set(code === 'Coverage.ExceptionRecentMfaRequired');
-      this.error.set(
-        code === 'Coverage.ExceptionRecentMfaRequired' ? 'resolution.coverageTransfers.errors.recentMfa'
-          : code === 'Coverage.TransferChanged' ? 'resolution.coverageTransfers.errors.changed'
-            : 'resolution.coverageTransfers.errors.unconfirmed',
-      );
+      this.showSubmissionError(e);
     } finally {
       if (current()) this.busy.set(false);
     }
+  }
+
+  private recordClaim(pending: TransferCommand | null | undefined, operationKey: string): TransferCommand | null {
+    const command = pending ?? null;
+    this.pending.set(command);
+    return command?.operationKey === operationKey ? command : null;
+  }
+
+  private showSubmissionError(e: unknown): void {
+    const code = e instanceof HttpErrorResponse ? problemCode(e.error) : null;
+    this.reauthenticate.set(code === 'Coverage.ExceptionRecentMfaRequired');
+    this.error.set(
+      code === 'Coverage.ExceptionRecentMfaRequired' ? 'resolution.coverageTransfers.errors.recentMfa'
+        : code === 'Coverage.TransferChanged' ? 'resolution.coverageTransfers.errors.changed'
+          : 'resolution.coverageTransfers.errors.unconfirmed',
+    );
   }
 
   private reset(): void {

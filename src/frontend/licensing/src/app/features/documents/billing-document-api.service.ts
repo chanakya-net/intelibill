@@ -107,6 +107,10 @@ function sameMetadata(raw: InvoiceMetadata, expected: InvoiceMetadata) {
     && raw.issuerReference === expected.issuerReference && raw.issuedOn === expected.issuedOn;
 }
 
+function hasInvoiceFile(raw: JsonObject): boolean {
+  return text(raw['sha256']) && digest.test(raw['sha256']) && integer(raw['byteLength'], 1) && raw['byteLength'] <= MAX_PDF_BYTES;
+}
+
 function version(raw: unknown, scope: InvoiceScope): raw is InvoiceVersion {
   if (!object(raw) || !scoped(raw, scope) || !integer(raw['version'], 1)) return false;
   const num = raw['version'];
@@ -119,7 +123,7 @@ function version(raw: unknown, scope: InvoiceScope): raw is InvoiceVersion {
     && raw['kind'] === ACCOUNTING_INVOICE && raw['mediaType'] === PDF_MEDIA_TYPE
     && ['documentId', 'versionId', 'operationKey', 'uploadedBy'].every(key => isUuid(raw[key]))
     && ['fileName', 'issuerName', 'issuerReference', 'issuedOn', 'uploadedAt'].every(key => text(raw[key]))
-    && text(raw['sha256']) && digest.test(raw['sha256']) && integer(raw['byteLength'], 1) && raw['byteLength'] <= MAX_PDF_BYTES;
+    && hasInvoiceFile(raw);
 }
 
 function normalizeVersion(raw: InvoiceVersion): InvoiceVersion {
@@ -145,7 +149,7 @@ export class BillingDocumentApi {
     const raw = await this.get(scope, suffix);
     if (!orderView(raw, scope) || !Array.isArray(raw['documents']) || !raw['documents'].every(row => version(row, scope)))
       throw new Error('Invalid invoice list');
-    const documents = (raw['documents'] as InvoiceVersion[]).map(normalizeVersion);
+    const documents = (raw['documents']).map(normalizeVersion);
     if (!hasDescendingVersions(documents, beforeVersion)) throw new Error('Invalid invoice list');
     return { ...raw, documents };
   }
@@ -188,7 +192,7 @@ export class BillingDocumentApi {
     const raw = lookup
       ? await this.get(scope, `/operations/${encodeURIComponent(intent.operationKey)}`)
       : supersede
-        ? await this.post(scope, `/${encodeURIComponent(intent.supersedesVersionId!)}/supersede`, this.form(intent, true))
+        ? await this.post(scope, `/${encodeURIComponent(String(intent.supersedesVersionId))}/supersede`, this.form(intent, true))
         : await this.post(scope, '', this.form(intent, false));
     if (!version(raw, scope) || raw.operationKey !== intent.operationKey || raw.uploadedBy !== scope.admin
       || !sameMetadata(raw, intent.metadata)) throw new Error('Invalid upload receipt');

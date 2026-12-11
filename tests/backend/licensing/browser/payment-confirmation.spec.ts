@@ -51,7 +51,9 @@ async function download(page: Page, testId: string, file: string) {
   const downloaded = page.waitForEvent('download');
   await page.getByTestId(testId).click();
   const attachment = await downloaded;
-  expect(attachment.suggestedFilename()).toMatch(/^payment-confirmation-(?:RCT-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}|[\da-f-]{36})\.txt$/);
+  expect(attachment.suggestedFilename()).toMatch(
+    /^payment-confirmation-(?:RCT-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}|[\da-f-]{36})\.txt$/
+  );
   await attachment.saveAs(join(evidence, file));
   const received = await response;
   expect(received.status()).toBe(200);
@@ -99,7 +101,8 @@ test('authenticated immutable confirmation from simulator fixture through real s
   expect(confirmationId).toMatch(/^[\da-f-]{36}$/);
   // Same authenticated billing member owns another account: a foreign document under that account still fails.
   expect(merchantAuthorization).toMatch(/^Bearer /);
-  const refusal = await payer.request.get(`${merchant}/api/billing/accounts/${other}/orders/${order}/payment/confirmations/${confirmationId}/document`,
+  const refusal = await payer.request.get(
+    `${merchant}/api/billing/accounts/${other}/orders/${order}/payment/confirmations/${confirmationId}/document`,
     { headers: { Authorization: merchantAuthorization } });
   const foreign = refusal.status();
   expect(foreign).toBe(404);

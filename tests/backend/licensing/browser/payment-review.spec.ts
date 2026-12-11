@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -44,6 +45,7 @@ async function signInMerchant(page: Page) {
   await expect(page).not.toHaveURL(/\/login/);
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
 test('Finance recovers one held payment and merchant sees acknowledged access', async ({ browser, page, context }) => {
   const merchantContext = await browser.newContext({ locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
   const payer = await merchantContext.newPage();
@@ -81,7 +83,7 @@ test('Finance recovers one held payment and merchant sees acknowledged access', 
   await page.getByRole('link', { name: 'Sign in with MFA' }).click();
   await enterAdminCredentials(page, Number(readFileSync(aged, 'utf8')));
   await expect(page).toHaveURL(decisionPath);
-  await expect(page.getByTestId('review-operation')).toHaveText(saved!);
+  await expect(page.getByTestId('review-operation')).toHaveText(requiredValue(saved));
 
   const decisions = '**/payment-reviews/*/decisions';
   let committed = 0;
@@ -94,14 +96,14 @@ test('Finance recovers one held payment and merchant sees acknowledged access', 
   expect(committed).toBe(201);
   const second = await context.newPage();
   await second.goto(page.url());
-  await expect(second.getByTestId('review-operation')).toHaveText(saved!);
+  await expect(second.getByTestId('review-operation')).toHaveText(requiredValue(saved));
 
   await page.reload();
-  await expect(page.getByTestId('review-operation')).toHaveText(saved!);
+  await expect(page.getByTestId('review-operation')).toHaveText(requiredValue(saved));
   await page.route('**/payment-reviews/*/operations/*', route => route.fulfill({ status: 404, body: '{}' }));
   await page.getByRole('button', { name: 'Check original decision' }).click();
   await expect(page.getByRole('alert')).toContainText('unresolved');
-  await expect(page.getByTestId('review-operation')).toHaveText(saved!);
+  await expect(page.getByTestId('review-operation')).toHaveText(requiredValue(saved));
   await page.unroute(decisions);
   const replay = page.waitForResponse(response => response.url().endsWith('/decisions') && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Retry original decision' }).click();

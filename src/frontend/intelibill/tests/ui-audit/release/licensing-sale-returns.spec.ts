@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page, type Route } from '@playwright/test';
@@ -11,7 +12,7 @@ const RETURN_PATH = SALE_PATH + '/returns';
 const RETURN_NUMBER = 'RET-891-1';
 const QUANTITY_CODE = 'SaleReturn.QuantityExceedsRemaining';
 
-test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+test.use({ serviceWorkers: 'block' });
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, json: body, headers: { 'Cache-Control': 'no-store' } });
@@ -109,8 +110,12 @@ async function selectCash(page: Page) {
 }
 
 let server: Awaited<ReturnType<typeof startPurchaseReceivingServer>>;
-test.beforeEach(async () => { server = await startPurchaseReceivingServer(BUILD); });
-test.afterEach(async () => { await server.close(); });
+test.beforeEach(async () => {
+  server = await startPurchaseReceivingServer(BUILD);
+});
+test.afterEach(async () => {
+  await server.close();
+});
 
 test('expired owner can return a prior invoice line and must refresh after competing consumption', async ({ page, browser }, info) => {
   const fixture = await installFixture(page, 'Owner');
@@ -127,7 +132,7 @@ test('expired owner can return a prior invoice line and must refresh after compe
   await first.getByRole('button', { name: 'Record return' }).click();
   await expect(first).toBeHidden();
   await expect(sale.getByText(RETURN_NUMBER, { exact: true })).toBeVisible();
-  await expect(invoiceTotal).toHaveText(totalBefore!);
+  await expect(invoiceTotal).toHaveText(requiredValue(totalBefore));
   expect(fixture.state.remaining).toBe(1);
 
   const stale = await openReturn(page);
@@ -144,7 +149,7 @@ test('expired owner can return a prior invoice line and must refresh after compe
   await expect(stale).toBeHidden();
   await expect(sale.getByText(RETURN_NUMBER, { exact: true })).toBeVisible();
   await expect(sale.getByRole('button', { name: 'Return items' })).toHaveCount(0);
-  await expect(invoiceTotal).toHaveText(totalBefore!);
+  await expect(invoiceTotal).toHaveText(requiredValue(totalBefore));
   expect(fixture.log.filter((event) => event.method === 'POST')).toMatchObject([
     { path: RETURN_PATH + '/preview', status: 200, quantity: 1 },
     { path: RETURN_PATH, status: 200, quantity: 1 },

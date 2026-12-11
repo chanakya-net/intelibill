@@ -168,25 +168,25 @@
 
               <div class="ib-field">
                 <label for="adjustment-from">{{ 'inventory.fromDate' | transloco }}</label>
-                <input
+                <input #fromDateInput
                   id="adjustment-from"
                   type="date"
                   class="ib-input"
                   [value]="formatDateInput(fromDateValue())"
                   [max]="formatDateInput(toDateValue()) || null"
-                  (input)="onFromDateInput($any($event.target).value)"
+                  (input)="onFromDateInput(fromDateInput.value)"
                 />
               </div>
 
               <div class="ib-field">
                 <label for="adjustment-to">{{ 'inventory.toDate' | transloco }}</label>
-                <input
+                <input #toDateInput
                   id="adjustment-to"
                   type="date"
                   class="ib-input"
                   [value]="formatDateInput(toDateValue())"
                   [min]="formatDateInput(fromDateValue()) || null"
-                  (input)="onToDateInput($any($event.target).value)"
+                  (input)="onToDateInput(toDateInput.value)"
                 />
               </div>
             </div>

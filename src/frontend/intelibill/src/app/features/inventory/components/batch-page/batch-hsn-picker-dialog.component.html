@@ -71,6 +71,7 @@
           </ib-autocomplete>
         </div>
 
+        <!-- eslint-disable @angular-eslint/template/no-non-null-assertion -- The button stays disabled until both selections are present. -->
         <button
           type="button"
           ibButton
@@ -81,6 +82,7 @@
         >
           {{ 'hsn.apply' | transloco }}
         </button>
+        <!-- eslint-enable @angular-eslint/template/no-non-null-assertion -->
         <button
           type="button"
           ibButton

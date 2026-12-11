@@ -1,7 +1,7 @@
-import { SimpleChange } from '@angular/core';
-import { FormBuilder, FormControl, FormGroup } from '@angular/forms';
+import type { SimpleChange } from '@angular/core';
+import type { FormBuilder, FormControl, FormGroup } from '@angular/forms';
 
-import {
+import type {
   ShopDetailsDto,
   UpdateBankDetailsRequest,
   UpdateShopRequest,

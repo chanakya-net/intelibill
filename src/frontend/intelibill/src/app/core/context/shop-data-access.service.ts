@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, computed, effect, inject, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription, fromEvent, interval, merge } from 'rxjs';
+import { type Subscription, fromEvent, interval, merge } from 'rxjs';
 
 import { SubscriptionStatusService } from '../../features/billing/status/subscription-status.service';
 import { ShopUpdatesSignalRService } from '../services/shop-updates-signalr.service';

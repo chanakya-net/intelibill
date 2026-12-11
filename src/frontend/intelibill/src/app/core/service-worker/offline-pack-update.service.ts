@@ -80,7 +80,8 @@ export const UPDATE_SCHEDULE_ENVIRONMENT = new InjectionToken<UpdateScheduleEnvi
  * Checks for a new version at start, every 30 minutes while the tab is visible and the API
  * reachable, when the browser comes back online and when the tab becomes visible (these two only
  * when no cycle ran on this device in the last `UPDATE_TRIGGER_MIN_GAP_MS`); one check at a time
- * per tab, and one tab at a time per device (`RefreshCoordinator.runExclusiveTask`). A new build is never applied during use: it is offered as "update ready" and applied through
+ * per tab, and one tab at a time per device (`RefreshCoordinator.runExclusiveTask`).
+ * A new build is never applied during use: it is offered as "update ready" and applied through
  * `ShopContextService.prepareToLeave()` (drafts saved under their owner) and a reload, and the next
  * app start picks it up anyway. A version change that only switches between the full and lite
  * manifests of the same build is activated at once (same files, no reload).
@@ -261,6 +262,7 @@ export class OfflinePackUpdateService {
     }
   }
 
+  // eslint-disable-next-line complexity -- Keep refresh checks around each asynchronous pack update.
   private async refreshSnapshotIfStale(): Promise<void> {
     const shopId = this.auth.session()?.activeShopId;
     if (!shopId || !this.network.canReachApi()) {

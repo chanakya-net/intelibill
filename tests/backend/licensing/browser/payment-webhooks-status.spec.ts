@@ -7,7 +7,9 @@ test('@webhook-reload an already verified payment survives reload without resend
   const started = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/payment/attempts'));
   await page.getByRole('button', { name: 'Continue to payment' }).click();
   expect((await started).status()).toBe(201);
-  await page.evaluate(() => { (window as unknown as FixtureWindow).__razorpayHold = true; });
+  await page.evaluate(() => {
+    (window as unknown as FixtureWindow).__razorpayHold = true;
+  });
   await page.getByTestId('payment-razorpay-pay').click();
   await expect.poll(() => page.evaluate(() => typeof (window as unknown as FixtureWindow).__razorpayComplete)).toBe('function');
   await handOff('webhook-opened', 'webhook-authorized');

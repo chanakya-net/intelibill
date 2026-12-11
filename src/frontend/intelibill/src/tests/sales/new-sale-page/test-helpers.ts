@@ -11,17 +11,14 @@ import type { LocalizedError } from '../../../app/core/i18n/api-error-message.se
 import { LocalizationService } from '../../../app/core/i18n/localization.service';
 import { NetworkStatusService } from '../../../app/core/services/network-status.service';
 import { ProductCatalogSyncService } from '../../../app/core/services/product-catalog-sync.service';
-import {
-  ShopUpdatePayload,
-  ShopUpdatesSignalRService,
-} from '../../../app/core/services/shop-updates-signalr.service';
+import { type ShopUpdatePayload, ShopUpdatesSignalRService } from '../../../app/core/services/shop-updates-signalr.service';
 import { OfflineSalesDeviceSettingsStorage } from '../../../app/core/storage/offline-sales-device-settings.storage';
 import { OfflineSalesSnapshotIndexedDbService } from '../../../app/core/storage/offline-sales-snapshot-indexeddb.service';
 import { SalesCartIndexedDbService } from '../../../app/core/storage/sales-cart-indexeddb.service';
 import {
-  CheckoutIntent,
+  type CheckoutIntent,
+  type CheckoutIntentUpdate,
   CheckoutIntentIndexedDbService,
-  CheckoutIntentUpdate,
 } from '../../../app/core/storage/checkout-intent-indexeddb.service';
 import { CustomersFacade } from '../../../app/features/customers/state/customers.facade';
 import { InventoryService } from '../../../app/features/inventory/services/inventory.service';
@@ -65,7 +62,7 @@ export interface NewSalePageTestDeps {
     getSellables: ReturnType<typeof vi.fn>;
   };
   readonly authService: {
-    session: ReturnType<typeof signal<any>>;
+    session: ReturnType<typeof signal<unknown>>;
     canUseOfflineSalesAuthGrace: ReturnType<typeof vi.fn>;
   };
   readonly cartStorage: {
@@ -78,7 +75,7 @@ export interface NewSalePageTestDeps {
     filterByBarcode: ReturnType<typeof vi.fn>;
   };
   readonly customersFacade: {
-    allCustomers: ReturnType<typeof signal<any[]>>;
+    allCustomers: ReturnType<typeof signal<unknown[]>>;
     loadCustomers: ReturnType<typeof vi.fn>;
   };
   readonly shopUpdatesUpdates$: Subject<ShopUpdatePayload>;
@@ -109,7 +106,7 @@ export interface NewSalePageTestDeps {
   readonly offlineQueueDb: { getStatusCounts: ReturnType<typeof vi.fn> };
 }
 
-export function setupNewSalePageTestBed(overrides: Partial<NewSalePageTestDeps> = {}) {
+function saleServices(overrides: Partial<NewSalePageTestDeps>) {
   const inventoryService = overrides.inventoryService ?? {
     getAvailableBatchesBySearchTerm: vi.fn(),
     getProductDetailsByNameOrBarcode: vi.fn(),
@@ -155,6 +152,12 @@ export function setupNewSalePageTestBed(overrides: Partial<NewSalePageTestDeps> 
     canUseOfflineSalesAuthGrace: vi.fn(async () => true),
   };
 
+  return {
+    inventoryService, router, salesFacade, saleService, authService,
+  };
+}
+
+function cartServices(overrides: Partial<NewSalePageTestDeps>) {
   const checkoutIntentRecords = new Map<string, CheckoutIntent>();
   const checkoutIntentStorage = {
     add: vi.fn(
@@ -212,6 +215,12 @@ export function setupNewSalePageTestBed(overrides: Partial<NewSalePageTestDeps> 
     loadCustomers: vi.fn(),
   };
 
+  return {
+    checkoutIntentStorage, cartStorage, productCatalogSync, customersFacade,
+  };
+}
+
+function syncServices(overrides: Partial<NewSalePageTestDeps>) {
   const shopUpdatesUpdates$ = new Subject<ShopUpdatePayload>();
   const shopUpdatesService = overrides.shopUpdatesService ?? {
     get updates$() {
@@ -255,6 +264,16 @@ export function setupNewSalePageTestBed(overrides: Partial<NewSalePageTestDeps> 
     })),
   };
 
+  return {
+    shopUpdatesUpdates$, shopUpdatesService, networkStatus, offlineFinalization,
+    deviceSettingsStorage, offlineSnapshotDb, offlineQueueDb,
+  };
+}
+
+function mockCatalog(
+  inventoryService: NewSalePageTestDeps['inventoryService'],
+  saleService: NewSalePageTestDeps['saleService'],
+): void {
   inventoryService.getAvailableBatchesBySearchTerm.mockReturnValue(
     of([
       {
@@ -320,6 +339,20 @@ export function setupNewSalePageTestBed(overrides: Partial<NewSalePageTestDeps> 
       warnings: [],
     } as SalePreviewDto),
   );
+}
+
+export function setupNewSalePageTestBed(overrides: Partial<NewSalePageTestDeps> = {}) {
+  const {
+    inventoryService, router, salesFacade, saleService, authService,
+  } = saleServices(overrides);
+  const {
+    checkoutIntentStorage, cartStorage, productCatalogSync, customersFacade,
+  } = cartServices(overrides);
+  const {
+    shopUpdatesUpdates$, shopUpdatesService, networkStatus, offlineFinalization,
+    deviceSettingsStorage, offlineSnapshotDb, offlineQueueDb,
+  } = syncServices(overrides);
+  mockCatalog(inventoryService, saleService);
 
   const salesGstMode = signal<ShopDetails['salesGstMode']>(undefined);
   TestBed.configureTestingModule({

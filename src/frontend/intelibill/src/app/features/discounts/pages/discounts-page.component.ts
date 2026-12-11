@@ -29,18 +29,18 @@ import { LucideBan, LucidePencil, LucidePlus, LucideRefreshCw, LucideTag } from 
 import { DiscountRuleEditorDialogComponent } from '../components/discount-rule-editor-dialog.component';
 import { DiscountsDisableDialogComponent } from '../components/discounts-disable-dialog.component';
 import {
-  DiscountSortOption,
-  DiscountStatusFilter,
+  type DiscountSortOption,
+  type DiscountStatusFilter,
   DiscountsFilterBarComponent,
 } from '../components/discounts-filter-bar.component';
 import { DiscountsTableComponent } from '../components/discounts-table.component';
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import {
-  DiscountRuleDto,
-  DiscountRuleListItemDto,
-  DiscountRuleType,
+  type DiscountRuleDto,
+  type DiscountRuleListItemDto,
+  type DiscountRuleType,
+  type GetDiscountRulesParams,
   DiscountService,
-  GetDiscountRulesParams,
 } from '../services/discount.service';
 
 type DiscountSummaryCard = {

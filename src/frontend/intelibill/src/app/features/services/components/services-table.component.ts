@@ -41,9 +41,9 @@ export class ServicesTableComponent {
   @Input() footerStart = 0;
   @Input() footerEnd = 0;
 
-  @Output() editService = new EventEmitter<Service>();
-  @Output() toggleService = new EventEmitter<Service>();
-  @Output() pageChange = new EventEmitter<{ page: number; rows: number }>();
+  @Output() readonly editService = new EventEmitter<Service>();
+  @Output() readonly toggleService = new EventEmitter<Service>();
+  @Output() readonly pageChange = new EventEmitter<{ page: number; rows: number }>();
 
   get tableServices(): Service[] {
     return [...this.services];

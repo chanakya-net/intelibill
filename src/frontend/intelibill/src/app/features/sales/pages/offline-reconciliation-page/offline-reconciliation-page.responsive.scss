@@ -1,0 +1,30 @@
+@media (max-width: 1024px) {
+  .split-inbox {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .case-detail,
+  .case-detail__body {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 640px) {
+  .console-tab,
+  .detail-tab {
+    flex-wrap: wrap;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+
+  .detail-grid,
+  .tech-ref-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quantity-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

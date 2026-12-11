@@ -269,6 +269,7 @@
         [attr.aria-label]="'sales.creditNotes.list.title' | transloco"
       >
         @for (note of notes(); track note.creditNoteId) {
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- Preserve the existing click target and tab order of the controls inside this row. -->
           <article
             brnCollapsible
             [expanded]="isNoteExpanded(note.code)"
@@ -348,6 +349,7 @@
             </button>
 
             @if (isMobileViewport() && isNoteExpanded(note.code)) {
+              <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- The detail panel only stops clicks from opening the credit note. -->
               <div
                 brnCollapsibleContent
                 class="credit-note-expand-content"

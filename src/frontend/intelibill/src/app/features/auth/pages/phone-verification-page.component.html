@@ -63,7 +63,8 @@
               </div>
             </div>
 
-            @if (!receipt()) {
+            @let sentReceipt = receipt();
+            @if (!sentReceipt) {
               <form [formGroup]="phoneForm" (ngSubmit)="requestCode()" class="phone-form">
                 <div class="ib-auth-field">
                   <label for="phoneNumber">{{ 'identity.phoneNumberLabel' | transloco }}</label>
@@ -93,7 +94,7 @@
             } @else {
               <form [formGroup]="codeForm" (ngSubmit)="confirmCode()" class="phone-form">
                 <p class="ib-auth-hint">
-                  {{ 'identity.phoneCodeSentTo' | transloco }} {{ receipt()!.maskedDestination }}
+                  {{ 'identity.phoneCodeSentTo' | transloco }} {{ sentReceipt.maskedDestination }}
                 </p>
 
                 <div class="ib-auth-field">

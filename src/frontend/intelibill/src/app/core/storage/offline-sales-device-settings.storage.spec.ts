@@ -1,5 +1,7 @@
-import { OfflineSalesDeviceSettings, OfflineSalesDeviceSettingsStorage } from './offline-sales-device-settings.storage';
+import type { OfflineSalesDeviceSettings } from './offline-sales-device-settings.storage';
+import { OfflineSalesDeviceSettingsStorage } from './offline-sales-device-settings.storage';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('OfflineSalesDeviceSettingsStorage', () => {
   let storage: OfflineSalesDeviceSettingsStorage;
 
@@ -10,7 +12,7 @@ describe('OfflineSalesDeviceSettingsStorage', () => {
   beforeEach(() => {
     storage = new OfflineSalesDeviceSettingsStorage();
 
-    originalLocalStorage = (globalThis as any).localStorage as Storage | undefined;
+    originalLocalStorage = (globalThis as { localStorage?: Storage }).localStorage as Storage | undefined;
     const store = new Map<string, string>();
     const mockLocalStorage: Storage = {
       get length() {
@@ -47,15 +49,15 @@ describe('OfflineSalesDeviceSettingsStorage', () => {
     if (originalLocalStorage) {
       Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: originalLocalStorage });
     } else {
-      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
-      delete (globalThis as any).localStorage;
+
+      delete (globalThis as { localStorage?: Storage }).localStorage;
     }
 
     if (originalCrypto) {
       Object.defineProperty(globalThis, 'crypto', { configurable: true, value: originalCrypto });
     } else {
-      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
-      delete (globalThis as any).crypto;
+
+      delete (globalThis as { crypto?: Crypto }).crypto;
     }
   });
 

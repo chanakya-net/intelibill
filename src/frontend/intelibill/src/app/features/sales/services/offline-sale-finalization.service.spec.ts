@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { OfflineLicencePermitService } from './offline-licence-permit.service';
 import { OfflineSalesSnapshotSyncService } from './offline-sales-snapshot-sync.service';
 import { TillContextService } from '../../tills/services/till-context.service';
@@ -30,8 +31,8 @@ import {
 import { AuthService } from '../../../core/auth/auth.service';
 import { InvoiceLeaseIndexedDbService } from '../../../core/storage/invoice-lease-indexeddb.service';
 import { OfflineSalesSnapshotIndexedDbService } from '../../../core/storage/offline-sales-snapshot-indexeddb.service';
+import type { OfflineFinalizeRequest } from './offline-sale-finalization.service';
 import {
-  OfflineFinalizeRequest,
   OfflineSaleFinalizationService,
 } from './offline-sale-finalization.service';
 import { buildSyncRequestFromQueuedSale } from '../utils/offline-sale-sync.mapper';
@@ -39,7 +40,9 @@ import { mapOfflineQueuedSaleToSaleDto } from './offline-sale-invoice.mapper';
 import type { InvoiceSellerProfile } from './sale.models';
 import { OfflineQueueWriteRefusedError, OfflineSalesQueueIndexedDbService } from './offline-sales-queue-indexeddb.service';
 import { OfflineSalesShadowStockIndexedDbService } from './offline-sales-shadow-stock-indexeddb.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('OfflineSaleFinalizationService', () => {
   const sellerA: InvoiceSellerProfile = {
     seller: {
@@ -98,15 +101,7 @@ describe('OfflineSaleFinalizationService', () => {
     sellerProfile: InvoiceSellerProfile | null = sellerA,
   ) {
     const lease = makeLease(sellerProfile);
-    const snapshotDb = {
-      getUsableSnapshotInfo: vi
-        .fn()
-        .mockResolvedValue({ snapshotId: PERMIT_SNAPSHOT_ID, completedAt: signedFields.snapshotCompletedAt, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 3 }),
-      getUsableBatches: vi.fn().mockResolvedValue([makeBatchSnapshot()]),
-      getUsableServices: vi.fn().mockResolvedValue([]),
-      getUsableDiscountRules: vi.fn().mockResolvedValue([]),
-      getUsableCustomers: vi.fn().mockResolvedValue([{ customerId: 'cust-1' }]),
-    };
+    const snapshotDb = createSnapshotDatabase();
     // Stateful like the real store: the second guard re-reads the lease the number was taken from.
     let storedLease: ReturnType<typeof makeLease> = lease;
     const sessionState = { sessionId: PERMIT_SESSION_ID };
@@ -160,7 +155,8 @@ describe('OfflineSaleFinalizationService', () => {
       ],
     });
 
-    if (userId) TestBed.inject(ShopContextService).initialize({ userId, shopId: PERMIT_SHOP_ID });
+    if (userId)
+      TestBed.inject(ShopContextService).initialize({ userId, shopId: PERMIT_SHOP_ID });
 
     return {
       service: TestBed.inject(OfflineSaleFinalizationService),
@@ -168,11 +164,31 @@ describe('OfflineSaleFinalizationService', () => {
       clock,
       lockState,
       sessionState,
-      setLease: (next: ReturnType<typeof makeLease>) => { storedLease = next; },
+      setLease: (next: ReturnType<typeof makeLease>) => {
+        storedLease = next;
+      },
       snapshotDb,
       leaseDb,
       queueDb,
       shadowDb,
+    };
+  }
+
+  function createSnapshotDatabase() {
+    return {
+      getUsableSnapshotInfo: vi
+        .fn()
+        .mockResolvedValue({
+          snapshotId: PERMIT_SNAPSHOT_ID,
+          completedAt: signedFields.snapshotCompletedAt,
+          schemaVersion: 4,
+          businessTimeZoneId: 'Asia/Kolkata',
+          catalogVersion: 3
+        }),
+      getUsableBatches: vi.fn().mockResolvedValue([makeBatchSnapshot()]),
+      getUsableServices: vi.fn().mockResolvedValue([]),
+      getUsableDiscountRules: vi.fn().mockResolvedValue([]),
+      getUsableCustomers: vi.fn().mockResolvedValue([{ customerId: 'cust-1' }]),
     };
   }
 
@@ -202,7 +218,8 @@ describe('OfflineSaleFinalizationService', () => {
     };
     const result = await service.finalizeAndQueue(request);
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok)
+      return;
 
     snapshotDb.getUsableSnapshotInfo.mockResolvedValue(null);
     const retry = await service.finalizeAndQueue({
@@ -300,7 +317,8 @@ describe('OfflineSaleFinalizationService', () => {
     it(`refuses new issuance with incomplete date authority ${field}=${value}`, async () => {
       const { service, snapshotDb, leaseDb, queueDb, shadowDb } = setup();
       const batch: Record<string, unknown> = { ...makeBatchSnapshot(), [field]: value };
-      if (value === undefined) delete batch[field];
+      if (value === undefined)
+        delete batch[field];
       snapshotDb.getUsableBatches.mockResolvedValue([batch] as never);
       expect(await service.finalizeAndQueue(makeRequest())).toEqual({ ok: false, reason: 'EXPIRY_REFRESH_REQUIRED' });
       expect(leaseDb.consumeNextInvoiceNumber).not.toHaveBeenCalled();
@@ -313,7 +331,8 @@ describe('OfflineSaleFinalizationService', () => {
     const { service } = setup();
     const result = await service.finalizeAndQueue(makeRequest());
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok)
+      return;
     const proof = result.payload.pricing.lines[0].expiryEvidence;
     expect(proof).toMatchObject({ evidenceId: 'proof-1', catalogVersion: 3, policyVersion: 2, expiryDate: null, decisionCode: 'Allowed' });
     expect(proof?.businessDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -322,7 +341,14 @@ describe('OfflineSaleFinalizationService', () => {
   it('refuses offline warning approval even for the issuing manager', async () => {
     const { service, snapshotDb, leaseDb, queueDb } = setup();
     snapshotDb.getUsableBatches.mockResolvedValue([{ ...makeBatchSnapshot(), expiryDate: '2020-01-01',
-      effectivePolicy: { version: 2, mode: 'Warn', expiryRequired: false, sellThroughExpiryDate: true, warningDays: 7, overrideAllowed: true } }]);
+      effectivePolicy: {
+        version: 2,
+        mode: 'Warn',
+        expiryRequired: false,
+        sellThroughExpiryDate: true,
+        warningDays: 7,
+        overrideAllowed: true
+      } }]);
     expect(await service.finalizeAndQueue(makeRequest())).toEqual({ ok: false, reason: 'EXPIRY_ONLINE_APPROVAL_REQUIRED' });
     expect(leaseDb.consumeNextInvoiceNumber).not.toHaveBeenCalled();
     expect(queueDb.savePendingSale).not.toHaveBeenCalled();
@@ -793,8 +819,13 @@ describe('OfflineSaleFinalizationService', () => {
     expect(shadowDb.reduceQuantity).not.toHaveBeenCalled();
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('offline permission', () => {
-    const zeroWrites = (dbs: { leaseDb: ReturnType<typeof setup>['leaseDb']; queueDb: ReturnType<typeof setup>['queueDb']; shadowDb: ReturnType<typeof setup>['shadowDb'] }) => ({
+    const zeroWrites = (dbs: {
+      leaseDb: ReturnType<typeof setup>['leaseDb'];
+      queueDb: ReturnType<typeof setup>['queueDb'];
+      shadowDb: ReturnType<typeof setup>['shadowDb']
+    }) => ({
       numbersConsumed: dbs.leaseDb.consumeNextInvoiceNumber.mock.calls.length,
       queueInserts: dbs.queueDb.savePendingSale.mock.calls.length,
       stockReductions: dbs.shadowDb.reduceQuantity.mock.calls.length,
@@ -890,8 +921,12 @@ describe('OfflineSaleFinalizationService', () => {
       } } });
       const lock = new OfflineIssuanceLock();
       vi.spyOn(TestBed.inject(OfflineIssuanceLock), 'runExclusive').mockImplementation(lock.runExclusive.bind(lock));
-      ctx.clock.evaluate.mockImplementation(async (_owner: unknown, permitId: string) => checkpoint === permitId ? 'consistent' : 'unverified');
-      Object.assign(ctx.clock, { rebase: async () => { checkpoint = next.permitId; } });
+      ctx.clock.evaluate.mockImplementation(
+        async (_owner: unknown, permitId: string) => checkpoint === permitId ? 'consistent' : 'unverified'
+      );
+      Object.assign(ctx.clock, { rebase: async () => {
+        checkpoint = next.permitId;
+      } });
       Object.assign(ctx.leaseDb, { attachPermitUnderLock: async () => {
         ctx.setLease({ ...ctx.lease, offlinePermit: permit });
         return permit;
@@ -906,18 +941,25 @@ describe('OfflineSaleFinalizationService', () => {
       const records = [
         { type: 'metadata', metadata: { ...info, shopId: next.shopId, startedAt: next.issuedAt } },
         { type: 'licencePermit', licencePermit: { ...permit, status: 'issued' } },
-        { type: 'complete', complete: { ...info, batchCount: 0, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 0 } },
+        {
+          type: 'complete',
+          complete: { ...info, batchCount: 0, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 0 }
+        },
       ];
       vi.stubGlobal('fetch', async () => new Response(records.map(record => JSON.stringify(record)).join('\n') + '\n'));
       const sync = new OfflineSalesSnapshotSyncService(
         Object.assign(TestBed.inject(AuthService), { getAccessToken: () => 'fixture' }),
-        TestBed.inject(OfflineSalesSnapshotIndexedDbService), TestBed.inject(ShopContextService), TestBed.inject(OfflineLicencePermitService),
+        TestBed.inject(
+          OfflineSalesSnapshotIndexedDbService
+        ), TestBed.inject(ShopContextService), TestBed.inject(OfflineLicencePermitService),
       );
       try {
         await sync.syncForShop(next.shopId, {
           ...next, fiscalYear: ctx.lease.fiscalYear, leaseExpiresAt: ctx.lease.expiresAt,
         });
-        expect(await checkout).toMatchObject({ ok: true, payload: { licenceEvidence: { permitId: next.permitId, signedPermit: permit.signedPermit } } });
+        expect(await checkout).toMatchObject(
+          { ok: true, payload: { licenceEvidence: { permitId: next.permitId, signedPermit: permit.signedPermit } } }
+        );
       } finally {
         vi.unstubAllGlobals();
       }
@@ -969,7 +1011,7 @@ describe('OfflineSaleFinalizationService', () => {
         till: { sessionId }, tenderLines: [], tillBusinessDate: '2026-11-22', tillCashierId: PERMIT_USER_ID,
       } };
       if (when === 'after allocation') {
-        const consume = ctx.leaseDb.consumeNextInvoiceNumber.getMockImplementation()!;
+        const consume = requiredValue(ctx.leaseDb.consumeNextInvoiceNumber.getMockImplementation());
         ctx.leaseDb.consumeNextInvoiceNumber.mockImplementationOnce(async () => {
           const result = await consume();
           till.selected.set(null);
@@ -978,7 +1020,8 @@ describe('OfflineSaleFinalizationService', () => {
       } else {
         ctx.queueDb.savePendingSale.mockImplementationOnce(async (_input: unknown, guard: { stillAllowed: () => boolean }) => {
           till.selected.set(null);
-          if (!guard.stillAllowed()) throw new OfflineQueueWriteRefusedError();
+          if (!guard.stillAllowed())
+            throw new OfflineQueueWriteRefusedError();
         });
       }
       expect(await ctx.service.finalizeAndQueue(request)).toEqual({ ok: false, reason: 'OFFLINE_PERMIT_INVALID' });
@@ -995,14 +1038,25 @@ describe('OfflineSaleFinalizationService', () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(NOW);
         const ctx = setup();
-        ctx.snapshotDb.getUsableSnapshotInfo.mockResolvedValue({ snapshotId: PERMIT_SNAPSHOT_ID, completedAt: notBefore, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 3 });
-        ctx.snapshotDb.getUsableBatches.mockResolvedValue([{ ...makeBatchSnapshot(), expiryCapturedAt: at(NOW - 1000), expiryEvidenceExpiresAt: at(NOW + 86_400_000) }]);
+        ctx.snapshotDb.getUsableSnapshotInfo.mockResolvedValue(
+          {
+            snapshotId: PERMIT_SNAPSHOT_ID,
+            completedAt: notBefore,
+            schemaVersion: 4,
+            businessTimeZoneId: 'Asia/Kolkata',
+            catalogVersion: 3
+          }
+        );
+        ctx.snapshotDb.getUsableBatches.mockResolvedValue(
+          [{ ...makeBatchSnapshot(), expiryCapturedAt: at(NOW - 1000), expiryEvidenceExpiresAt: at(NOW + 86_400_000) }]
+        );
         const lease = await leaseSigned({ snapshotCompletedAt: notBefore, issuedAt: notBefore, notBefore, validUntil });
         ctx.setLease({ ...lease, expiresAt: at(NOW + 86_400_000) });
         const request = makeRequest();
         try {
           const result = await ctx.service.finalizeAndQueue({ ...request, pricingInput: { ...request.pricingInput, soldAt } });
-          if (!result.ok) expect(ctx.shadowDb.ensureQuantity).not.toHaveBeenCalled();
+          if (!result.ok)
+            expect(ctx.shadowDb.ensureQuantity).not.toHaveBeenCalled();
           return { result, writes: zeroWrites(ctx) };
         } finally {
           vi.useRealTimers();
@@ -1064,7 +1118,7 @@ describe('OfflineSaleFinalizationService', () => {
 
     it('gives the number back when the session is replaced after the number was taken', async () => {
       const ctx = setup();
-      const consume = ctx.leaseDb.consumeNextInvoiceNumber.getMockImplementation()!;
+      const consume = requiredValue(ctx.leaseDb.consumeNextInvoiceNumber.getMockImplementation());
       ctx.leaseDb.consumeNextInvoiceNumber.mockImplementation(async () => {
         const consumed = await consume();
         ctx.sessionState.sessionId = 'abcdefab-cdef-4abc-8def-abcdefabcdee';
@@ -1078,8 +1132,16 @@ describe('OfflineSaleFinalizationService', () => {
 
     it('gives the number back when a newer snapshot was promoted after the number was taken', async () => {
       const ctx = setup();
-      const info = { snapshotId: PERMIT_SNAPSHOT_ID, completedAt: signedFields.snapshotCompletedAt, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 3 };
-      ctx.snapshotDb.getUsableSnapshotInfo.mockResolvedValueOnce(info).mockResolvedValue({ ...info, snapshotId: '5a5a5a5a-1111-4222-8333-444444444445' });
+      const info = {
+        snapshotId: PERMIT_SNAPSHOT_ID,
+        completedAt: signedFields.snapshotCompletedAt,
+        schemaVersion: 4,
+        businessTimeZoneId: 'Asia/Kolkata',
+        catalogVersion: 3
+      };
+      ctx.snapshotDb.getUsableSnapshotInfo.mockResolvedValueOnce(info).mockResolvedValue(
+        { ...info, snapshotId: '5a5a5a5a-1111-4222-8333-444444444445' }
+      );
 
       expect(await ctx.service.finalizeAndQueue(makeRequest())).toEqual({ ok: false, reason: 'OFFLINE_PERMIT_INVALID' });
       expect(ctx.leaseDb.rollbackConsumedInvoiceNumber).toHaveBeenCalledTimes(1);
@@ -1145,14 +1207,22 @@ describe('OfflineSaleFinalizationService', () => {
     it('freezes the exact verified evidence, settles the claim once durable, and keeps every existing contract', async () => {
       const ctx = setup();
       const order: string[] = [];
-      ctx.queueDb.savePendingSale.mockImplementation(async () => { order.push('queue'); });
-      ctx.leaseDb.settleClaim.mockImplementation(async () => { order.push('settle'); });
-      ctx.shadowDb.reduceQuantity.mockImplementation(async () => { order.push('stock'); return 9; });
+      ctx.queueDb.savePendingSale.mockImplementation(async () => {
+        order.push('queue');
+      });
+      ctx.leaseDb.settleClaim.mockImplementation(async () => {
+        order.push('settle');
+      });
+      ctx.shadowDb.reduceQuantity.mockImplementation(async () => {
+        order.push('stock');
+        return 9;
+      });
 
       const result = await ctx.service.finalizeAndQueue(makeRequest());
 
       expect(result.ok).toBe(true);
-      if (!result.ok) return;
+      if (!result.ok)
+        return;
       expect(result.payload.licenceEvidence).toEqual({
         version: 1,
         permitId: signedFields.permitId,
@@ -1247,7 +1317,14 @@ describe('OfflineSaleFinalizationService', () => {
     return {
       expiryDate: null, manufacturingDate: null,
       expiryEvidenceId: 'proof-1',
-      effectivePolicy: { version: 2, mode: 'Ignore' as const, expiryRequired: false, sellThroughExpiryDate: true, warningDays: 7, overrideAllowed: false },
+      effectivePolicy: {
+        version: 2,
+        mode: 'Ignore' as const,
+        expiryRequired: false,
+        sellThroughExpiryDate: true,
+        warningDays: 7,
+        overrideAllowed: false
+      },
       physicalQuantity: 10, quarantinedQuantity: 0, availableQuantity: 10, batchVersion: 8,
       expiryCapturedAt: new Date(Date.now() - 1000).toISOString(), expiryEvidenceExpiresAt: new Date(Date.now() + 86400000).toISOString(),
       batchId: 'batch-1',

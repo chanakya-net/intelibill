@@ -24,6 +24,7 @@
     </label>
   }
 
+  <!-- eslint-disable-next-line @angular-eslint/template/label-has-associated-control -- Both branches render a native form control inside this label. -->
   <label class="ib-field">
     <span class="ib-label">{{ 'suppliers.state' | transloco }}</span>
     @if (overseas()) {

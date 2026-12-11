@@ -7,6 +7,8 @@ only to the [merchant API](../../backend/intelibill/README.md). Shared UI and AP
 
 Architecture, storage, service-worker, and offline invariants: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 
+Run `bun run lint` from the repository root after `bun install --frozen-lockfile`. ESLint checks TypeScript and Angular templates. Stylelint checks CSS and SCSS. Warnings and unused exceptions fail the check. See [frontend checks](../../../scripts/quality/README.md).
+
 ## Commands
 
 Run from `src/frontend/intelibill`. Use Bun only (never `npm` or `yarn`); toolchain and library versions are pinned in

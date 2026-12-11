@@ -1,10 +1,11 @@
+import { requiredValue } from './required-value';
 import { existsSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page, type Response } from '@playwright/test';
 import { merchant, merchantSession } from './entitlement-browser-fixture';
 
-const evidence = process.env['ENFORCEMENT_ACCEPTANCE_BROWSER_EVIDENCE']!;
-const code = process.env['ENFORCEMENT_ACCEPTANCE_SERVICE_CODE']!;
+const evidence = requiredValue(process.env['ENFORCEMENT_ACCEPTANCE_BROWSER_EVIDENCE']);
+const code = requiredValue(process.env['ENFORCEMENT_ACCEPTANCE_SERVICE_CODE']);
 const service = 'P04 Acceptance Repair';
 const message = 'Trading is restricted for this shop.';
 const submit = (page: Page) => page.locator('app-cart-checkout-summary button').last();

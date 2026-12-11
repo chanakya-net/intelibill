@@ -12,7 +12,9 @@ import { stubMemoryStorage } from '../billing.test-utils';
 import { BillingOwnershipTransferDrafts } from './billing-ownership-transfer-drafts';
 import { BillingOwnershipTransferComponent } from './billing-ownership-transfer.component';
 import { OWNERSHIP_POLICY } from './billing-ownership-transfer.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BillingOwnershipTransferComponent', () => {
   const path = `${API_BASE_URL}/billing/ownership-transfers/proposal`;
   const rosterPath = `${API_BASE_URL}/billing/accounts/account/members`;
@@ -58,8 +60,8 @@ describe('BillingOwnershipTransferComponent', () => {
   }
 
   function confirm(root: HTMLElement, checked: boolean) {
-    root.querySelector<HTMLInputElement>('[data-testid="billing-transfer-consent"]')!.checked = checked;
-    root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    requiredValue(root.querySelector<HTMLInputElement>('[data-testid="billing-transfer-consent"]')).checked = checked;
+    requiredValue(root.querySelector('form')).dispatchEvent(new Event('submit', { cancelable: true }));
   }
 
   function renderOwner() {
@@ -72,12 +74,12 @@ describe('BillingOwnershipTransferComponent', () => {
   }
 
   function fillOwnerForm(root: HTMLElement) {
-    root.querySelector<HTMLInputElement>('[data-testid="billing-transfer-recipient"]')!.value = 'named@example.test';
-    root.querySelector<HTMLTextAreaElement>('[data-testid="billing-transfer-reason"]')!.value = 'Handover';
+    requiredValue(root.querySelector<HTMLInputElement>('[data-testid="billing-transfer-recipient"]')).value = 'named@example.test';
+    requiredValue(root.querySelector<HTMLTextAreaElement>('[data-testid="billing-transfer-reason"]')).value = 'Handover';
   }
 
   function review(root: HTMLElement) {
-    root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    requiredValue(root.querySelector('form')).dispatchEvent(new Event('submit', { cancelable: true }));
   }
 
   function acceptRequest() {
@@ -109,7 +111,7 @@ describe('BillingOwnershipTransferComponent', () => {
     const { fixture, root, request } = acceptRequest();
     request.error(new ProgressEvent('error'));
     fixture.detectChanges();
-    root.querySelector<HTMLButtonElement>('[data-testid="billing-transfer-retry"]')!.click();
+    requiredValue(root.querySelector<HTMLButtonElement>('[data-testid="billing-transfer-retry"]')).click();
     const retry = http.expectOne(path + '/accept');
     expect(retry.request.body).toEqual(request.request.body);
     retry.flush({ code: 'Billing.OwnershipTransferConflict' }, { status: 409, statusText: 'Conflict' });
@@ -158,7 +160,7 @@ describe('BillingOwnershipTransferComponent', () => {
     const first = http.expectOne(issuePath);
     first.error(new ProgressEvent('error'));
     fixture.detectChanges();
-    root.querySelector<HTMLButtonElement>('[data-testid="billing-transfer-retry"]')!.click();
+    requiredValue(root.querySelector<HTMLButtonElement>('[data-testid="billing-transfer-retry"]')).click();
     const retry = http.expectOne(issuePath);
     expect(retry.request.body).toEqual(first.request.body);
     retry.flush({ code: 'Billing.OwnershipTransferConflict' }, { status, statusText });
@@ -207,13 +209,13 @@ describe('BillingOwnershipTransferComponent', () => {
 
     const reloaded = render();
     const root = reloaded.nativeElement as HTMLElement;
-    root.querySelector<HTMLButtonElement>('[data-testid="billing-transfer-lookup"]')!.click();
+    requiredValue(root.querySelector<HTMLButtonElement>('[data-testid="billing-transfer-lookup"]')).click();
     http.expectOne(`${API_BASE_URL}/billing/ownership-transfer-operations/accept/${first.request.body.operationKey}`)
       .flush({ code: 'Billing.OwnershipTransferMissing' }, { status: 404, statusText: 'Not Found' });
     reloaded.detectChanges();
     expect(TestBed.inject(BillingOwnershipTransferDrafts).list('recipient')).toHaveLength(1);
     expect(root.querySelector('[data-testid="billing-transfer-consent"]')).toBeNull();
-    root.querySelector<HTMLButtonElement>('[data-testid="billing-transfer-retry"]')!.click();
+    requiredValue(root.querySelector<HTMLButtonElement>('[data-testid="billing-transfer-retry"]')).click();
     const retry = http.expectOne(path + '/accept');
     expect(retry.request.body).toEqual(first.request.body);
     retry.flush({ operationKey: retry.request.body.operationKey,

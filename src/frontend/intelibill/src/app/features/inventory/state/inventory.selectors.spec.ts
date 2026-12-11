@@ -1,5 +1,5 @@
 import type { Item } from '../services/inventory.models';
-import { InventoryState } from './inventory.reducer';
+import type { InventoryState } from './inventory.reducer';
 import {
   selectInventoryErrorMessage,
   selectInventoryGstGaps,
@@ -53,6 +53,7 @@ const itemTwo: Item = {
   quantityScale: 0,
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('inventory selectors', () => {
   const inventoryState: InventoryState = {
     ids: ['item-1', 'item-2'],

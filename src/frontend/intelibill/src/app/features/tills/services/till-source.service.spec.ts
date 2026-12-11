@@ -9,6 +9,7 @@ import { firstValueFrom } from 'rxjs';
 import { TillSourceService } from './till-source.service';
 const owner = { userId: 'u', shopId: 's' };
 const tick = () => new Promise((r) => setTimeout(r, 15));
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('TillSourceService', () => {
   let source: TillSourceService, http: HttpTestingController;
   beforeEach(() => {

@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-import { AuthSession } from './auth.models';
+import type { AuthSession } from './auth.models';
 
 const LOCAL_SESSION_KEY = 'inventory.auth.session.local';
 const SESSION_SESSION_KEY = 'inventory.auth.session.temporary';

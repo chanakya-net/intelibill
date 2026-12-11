@@ -167,9 +167,14 @@ export class CoverageTransferService {
       const row = await firstValueFrom(this.http.post<TransferShopView>(`${this.shop(s)}/${intent.action}`, intent.body, options));
       if (row.transferId !== s.transferId || row.shopId !== s.target) throw new Error('Unexpected shop consent response');
     } else {
-      const row = await firstValueFrom(this.http.post<TransferItem>(
-        `${this.account(s)}/coverage-transfers/${encodeURIComponent(intent.transferId)}/consents/${segments[intent.purpose]}/${intent.action}`,
-        intent.body, options));
+      const row = await firstValueFrom(
+        this.http.post<TransferItem>(
+          `${this.account(s)}/coverage-transfers/${encodeURIComponent(intent.transferId)}/consents/` +
+            `${segments[intent.purpose]}/${intent.action}`,
+          intent.body,
+          options,
+        ),
+      );
       if (row.transferId !== intent.transferId) throw new Error('Unexpected consent response');
     }
   }

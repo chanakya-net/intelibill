@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { restoreAdminBrowserCoordination, stubAdminBrowserCoordination } from '../../core/auth/admin-browser-coordination.testing';
 import en from '../../../assets/i18n/en-IN.json';
 import { appConfig } from '../../app.config';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const context = '/api/admin/auth/sign-in/context';
 const signIn = '/api/admin/auth/sign-in';
@@ -31,13 +32,13 @@ describe('provider sign-in', () => {
     http.expectOne(context).flush({ requestToken: 'fixture-csrf' });
     harness.detectChanges();
 
-    const page: HTMLElement = harness.routeNativeElement!;
-    const password = page.querySelector<HTMLInputElement>('#sign-in-password')!;
-    const otp = page.querySelector<HTMLInputElement>('#sign-in-otp')!;
-    page.querySelector<HTMLInputElement>('#sign-in-email')!.value = 'owner@example.test';
+    const page: HTMLElement = requiredValue(harness.routeNativeElement);
+    const password = requiredValue(page.querySelector<HTMLInputElement>('#sign-in-password'));
+    const otp = requiredValue(page.querySelector<HTMLInputElement>('#sign-in-otp'));
+    requiredValue(page.querySelector<HTMLInputElement>('#sign-in-email')).value = 'owner@example.test';
     password.value = 'Fixture-password-123';
     otp.value = '012345';
-    page.querySelector('form')!.dispatchEvent(new Event('submit'));
+    requiredValue(page.querySelector('form')).dispatchEvent(new Event('submit'));
     const request = http.expectOne(signIn);
     expect(request.request.headers.get('X-Admin-CSRF')).toBe('fixture-csrf');
     expect(password.value).toBe('');
@@ -52,7 +53,7 @@ describe('provider sign-in', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
 
-    const dashboard: HTMLElement = harness.routeNativeElement!;
+    const dashboard: HTMLElement = requiredValue(harness.routeNativeElement);
     expect(dashboard.querySelector('a[href="/admin-users/invite"]')?.textContent)
       .toContain(en.console.workspaces.administration);
     expect(dashboard.textContent).not.toMatch(/billing|security/i);

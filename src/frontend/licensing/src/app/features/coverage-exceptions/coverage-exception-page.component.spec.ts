@@ -12,7 +12,12 @@ import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import hi from '../../../assets/i18n/hi-IN.json';
 import { CoverageExceptionDrafts } from './coverage-exception-drafts';
 import { CoverageExceptionPageComponent } from './coverage-exception-page.component';
-import type { ApproveCoverageExceptionCommand, CoverageExceptionApproval, CoverageExceptionPreview } from './coverage-exception-api.service';
+import type {
+  ApproveCoverageExceptionCommand,
+  CoverageExceptionApproval,
+  CoverageExceptionPreview,
+} from './coverage-exception-api.service';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const accountId = '33333333-3333-4333-8333-333333333333';
 const exceptionId = '44444444-4444-4444-8444-444444444444';
@@ -33,8 +38,28 @@ const samplePreview: CoverageExceptionPreview = {
   observedPermitCount: 1, disconnectedQueuesUnknown: true,
   disconnectedQueuesNotice: 'Disconnected device queues are unknown.',
   billingOwnerUserId: adminId, billingOwnerRevision: 1, billingOwnerCurrent: true, billingOwnerAcknowledged: true,
-  outgoingConsent: { leg: 'Outgoing', shopId: northId, shopName: 'North', status: 'Accepted', eventId: northId, actorId: northId, authorityVersion: 1, activeMembers: 1, recordedAt: '2028-02-14T10:00:00Z' },
-  incomingConsent: { leg: 'Incoming', shopId: southId, shopName: 'South', status: 'Accepted', eventId: southId, actorId: southId, authorityVersion: 1, activeMembers: 1, recordedAt: '2028-02-14T10:00:00Z' },
+  outgoingConsent: {
+    leg: 'Outgoing',
+    shopId: northId,
+    shopName: 'North',
+    status: 'Accepted',
+    eventId: northId,
+    actorId: northId,
+    authorityVersion: 1,
+    activeMembers: 1,
+    recordedAt: '2028-02-14T10:00:00Z'
+  },
+  incomingConsent: {
+    leg: 'Incoming',
+    shopId: southId,
+    shopName: 'South',
+    status: 'Accepted',
+    eventId: southId,
+    actorId: southId,
+    authorityVersion: 1,
+    activeMembers: 1,
+    recordedAt: '2028-02-14T10:00:00Z'
+  },
   requestReason: 'Branch moving early', state: 'ReadyForReview', stateReason: null, canApprove: true, blockingReasons: [],
   courtesyGrantWillBeCreated: true, courtesyStartsAt: '2028-02-14T10:00:00Z', courtesyEndsAt: '2028-02-14T14:00:00Z',
   approval: null,
@@ -68,18 +93,24 @@ function makeApproval(opKey: string, state = 'Applied'): CoverageExceptionApprov
 
 class MemoryDrafts {
   readonly state = new Map<string, { revision: number; pending?: ApproveCoverageExceptionCommand }>();
-  private k(s: { admin: string; account: string; order: string }) { return `${s.admin}:${s.account}:${s.order}`; }
-  async read(s: { admin: string; account: string; order: string }) { return this.state.get(this.k(s)) ?? { revision: 0 }; }
+  private k(s: { admin: string; account: string; order: string }) {
+    return `${s.admin}:${s.account}:${s.order}`;
+  }
+  async read(s: { admin: string; account: string; order: string }) {
+    return this.state.get(this.k(s)) ?? { revision: 0 };
+  }
   async claim(s: { admin: string; account: string; order: string }, rev: number, pending: ApproveCoverageExceptionCommand) {
     const cur = this.state.get(this.k(s));
-    if (cur?.pending) return cur;
+    if (cur?.pending)
+      return cur;
     const next = { revision: rev, pending };
     this.state.set(this.k(s), next);
     return next;
   }
   async settle(s: { admin: string; account: string; order: string }, key: string) {
     const cur = this.state.get(this.k(s));
-    if (cur?.pending?.operationKey === key) this.state.set(this.k(s), { revision: cur.revision + 1 });
+    if (cur?.pending?.operationKey === key)
+      this.state.set(this.k(s), { revision: cur.revision + 1 });
   }
 }
 
@@ -96,7 +127,10 @@ function mount(capabilities: string[] = ['licensing-manager'], drafts = new Memo
     providers: [
       emptyAdminLookups, provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: CoverageExceptionDrafts, useValue: drafts },
-      { provide: AdminSessionService, useValue: { adminId: signal(adminId), sessionId: signal('sess-1'), capabilities: signal(capabilities) } },
+      {
+        provide: AdminSessionService,
+        useValue: { adminId: signal(adminId), sessionId: signal('sess-1'), capabilities: signal(capabilities) }
+      },
       { provide: ActivatedRoute, useValue: { paramMap: paramMap.asObservable(), queryParamMap: queryParamMap.asObservable(),
         snapshot: { paramMap: paramMap.value, queryParamMap: queryParamMap.value } } },
     ],
@@ -107,6 +141,7 @@ function mount(capabilities: string[] = ['licensing-manager'], drafts = new Memo
   return { fixture, http, drafts };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CoverageExceptionPageComponent', () => {
   beforeEach(() => vi.restoreAllMocks());
   afterEach(() => TestBed.resetTestingModule());
@@ -150,15 +185,15 @@ describe('CoverageExceptionPageComponent', () => {
     expect(el.querySelector('[data-testid="exception-outgoing-consent"]')?.textContent?.trim()).toBe('Accepted');
     expect(el.querySelector('[data-testid="exception-incoming-consent"]')?.textContent).toContain('Accepted');
 
-    const reason = el.querySelector<HTMLTextAreaElement>('[data-testid="exception-reason"]')!;
+    const reason = requiredValue(el.querySelector<HTMLTextAreaElement>('[data-testid="exception-reason"]'));
     reason.value = 'Verified branch move';
     reason.dispatchEvent(new Event('input'));
-    const check = el.querySelector<HTMLInputElement>('[data-testid="exception-confirm-check"]')!;
+    const check = requiredValue(el.querySelector<HTMLInputElement>('[data-testid="exception-confirm-check"]'));
     check.checked = true;
     check.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    el.querySelector<HTMLButtonElement>('[data-testid="exception-approve"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="exception-approve"]')).click();
     await flush(fixture);
     http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'csrf-2' });
     await flush(fixture);
@@ -173,7 +208,7 @@ describe('CoverageExceptionPageComponent', () => {
     const checkBtn = await vi.waitFor(() => {
       fixture.detectChanges();
       expect(el.querySelector('[data-testid="exception-pending"]')?.textContent).toContain(frozen.operationKey);
-      const btn = el.querySelector<HTMLButtonElement>('[data-testid="exception-check"]')!;
+      const btn = requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="exception-check"]'));
       expect(btn.disabled).toBe(false);
       return btn;
     });
@@ -187,7 +222,8 @@ describe('CoverageExceptionPageComponent', () => {
     await flush(fixture);
     http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'csrf-3' });
     await flush(fixture);
-    http.expectOne(r => r.method === 'POST' && r.url.endsWith('/preview')).flush({ ...samplePreview, canApprove: false, state: 'Applied', approval });
+    http.expectOne(r => r.method === 'POST' && r.url.endsWith('/preview'))
+      .flush({ ...samplePreview, canApprove: false, state: 'Applied', approval });
     await flush(fixture);
     http.expectOne(r => r.method === 'GET' && r.url.endsWith('/coverage-replacement-exceptions')).flush(sampleList);
     await flush(fixture);
@@ -211,15 +247,15 @@ describe('CoverageExceptionPageComponent', () => {
     await flush(fixture);
 
     const el: HTMLElement = fixture.nativeElement;
-    const reason = el.querySelector<HTMLTextAreaElement>('[data-testid="exception-reason"]')!;
+    const reason = requiredValue(el.querySelector<HTMLTextAreaElement>('[data-testid="exception-reason"]'));
     reason.value = 'Verified branch move';
     reason.dispatchEvent(new Event('input'));
-    const check = el.querySelector<HTMLInputElement>('[data-testid="exception-confirm-check"]')!;
+    const check = requiredValue(el.querySelector<HTMLInputElement>('[data-testid="exception-confirm-check"]'));
     check.checked = true;
     check.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    el.querySelector<HTMLButtonElement>('[data-testid="exception-approve"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="exception-approve"]')).click();
     await flush(fixture);
     http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'csrf-2' });
     await flush(fixture);
@@ -276,9 +312,9 @@ describe('CoverageExceptionPageComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('[data-testid="exception-receipt"]')).toBeNull();
     expect(el.querySelector('[data-testid="exception-approval-form"]')).toBeNull();
-    const rowState = el.querySelector('[data-testid="exception-row-state"]')?.textContent?.trim() ?? '';
-    const previewPill = el.querySelector('[data-testid="exception-preview-pill"]')?.textContent?.trim() ?? '';
-    const previewState = el.querySelector('[data-testid="exception-preview-state"]')?.textContent?.trim() ?? '';
+    const rowState = previewLabel(el, '[data-testid="exception-row-state"]');
+    const previewPill = previewLabel(el, '[data-testid="exception-preview-pill"]');
+    const previewState = previewLabel(el, '[data-testid="exception-preview-state"]');
     const blockingText = el.querySelector('[data-testid="exception-blocking"]')?.textContent ?? '';
     expect(states['Blocked']).toBeTruthy();
     expect(rowState).toBe(states['Blocked']);
@@ -299,7 +335,8 @@ describe('CoverageExceptionPageComponent', () => {
     http.verify();
   });
 
-  it('localizes stateReason when a pre-receipt blocked preview has no live blockingReasons, and falls back safely for unknown codes', async () => {
+  it('localizes stateReason when a pre-receipt blocked preview has no live blockingReasons, and falls back safely for unknown codes',
+    async () => {
     const { fixture, http } = mount(['licensing-manager']);
     const ce = hi.resolution.coverageExceptions as Record<string, unknown>;
     const reasons = (ce['reasons'] ?? {}) as Record<string, string>;
@@ -325,7 +362,7 @@ describe('CoverageExceptionPageComponent', () => {
     await flush(fixture);
 
     const el: HTMLElement = fixture.nativeElement;
-    const rowState = el.querySelector('[data-testid="exception-row-state"]')?.textContent?.trim() ?? '';
+    const rowState = previewLabel(el, '[data-testid="exception-row-state"]');
     const blockingText = el.querySelector('[data-testid="exception-blocking"]')?.textContent ?? '';
     const outConsent = el.querySelector('[data-testid="exception-outgoing-consent"]')?.textContent?.trim() ?? '';
     expect(ce['unknownState']).toBeTruthy();
@@ -429,3 +466,7 @@ describe('CoverageExceptionPageComponent', () => {
     http.verify();
   });
 });
+
+function previewLabel(element: HTMLElement, selector: string): string {
+  return element.querySelector(selector)?.textContent?.trim() ?? '';
+}

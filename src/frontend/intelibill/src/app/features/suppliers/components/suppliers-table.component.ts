@@ -14,7 +14,7 @@ import { IbButtonDirective, IbPaginationComponent, IbTagComponent } from '@intel
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucidePencil, LucideUsers, LucideWallet } from '@lucide/angular';
 
-import { Supplier } from '../services/supplier.service';
+import type { Supplier } from '../services/supplier.service';
 import { SuppliersFilterBarComponent } from './suppliers-filter-bar.component';
 
 @Component({
@@ -49,12 +49,12 @@ export class SuppliersTableComponent {
   @Input() search = '';
   @Input() status: 'all' | 'active' | 'inactive' = 'all';
 
-  @Output() pageChange = new EventEmitter<{ page: number; rows: number }>();
-  @Output() openSupplierDetail = new EventEmitter<Supplier>();
-  @Output() editSupplier = new EventEmitter<Supplier>();
-  @Output() makePayment = new EventEmitter<Supplier>();
-  @Output() searchChange = new EventEmitter<string>();
-  @Output() statusChange = new EventEmitter<'all' | 'active' | 'inactive'>();
+  @Output() readonly pageChange = new EventEmitter<{ page: number; rows: number }>();
+  @Output() readonly openSupplierDetail = new EventEmitter<Supplier>();
+  @Output() readonly editSupplier = new EventEmitter<Supplier>();
+  @Output() readonly makePayment = new EventEmitter<Supplier>();
+  @Output() readonly searchChange = new EventEmitter<string>();
+  @Output() readonly statusChange = new EventEmitter<'all' | 'active' | 'inactive'>();
 
   readonly searchValue = signal('');
   readonly statusFilter = signal<'all' | 'active' | 'inactive'>('all');

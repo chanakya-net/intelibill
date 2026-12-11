@@ -6,6 +6,7 @@ import {
   matchesReceiptCostOutcome,
   receiptCostTarget,
 } from './receipt-cost-correction-draft.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const owner = { userId: 'owner', shopId: 'shop' };
 const draft = {
@@ -40,7 +41,7 @@ describe('ReceiptCostCorrectionDraftService', () => {
   it('freezes the exact wire request and prevents a different version replacing uncertain work', async () => {
     const first = await store.prepare(owner, target, draft, 0);
     expect(first.pending?.payload).toEqual({ ...draft.request, operationKey: first.pending?.operationKey });
-    await store.settleFailure(owner, target, first.pending!.operationKey, new HttpErrorResponse({ status: 0 }), false);
+    await store.settleFailure(owner, target, requiredValue(first.pending).operationKey, new HttpErrorResponse({ status: 0 }), false);
     const otherTab = new ReceiptCostCorrectionDraftService();
     const newer = await otherTab.prepare(owner, receiptCostTarget('receipt', 8), {
       ...draft, request: { ...draft.request, expectedVersion: 8, revisedTotalCost: 1050 },
@@ -54,7 +55,7 @@ describe('ReceiptCostCorrectionDraftService', () => {
 
   it('preserves exact confirmation and permits a subsequent observed version', async () => {
     const first = await store.prepare(owner, target, draft, 0);
-    const pending = first.pending!;
+    const pending = requiredValue(first.pending);
     await store.settle(owner, target, pending.operationKey, 'confirmed', { response: result });
     await store.clearConfirmed(owner, target, pending.operationKey);
     await expect(store.claimRecovery(owner, target, pending.operationKey, pending.payload)).rejects.toThrow();

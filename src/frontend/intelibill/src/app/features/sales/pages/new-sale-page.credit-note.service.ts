@@ -1,7 +1,7 @@
 import { computed, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { CreditNoteVerifyResponseDto } from '../services/sale.models';
+import type { CreditNoteVerifyResponseDto } from '../services/sale.models';
 import { NewSalePageOfflineFlowService } from './new-sale-page.offline-flow.service';
 
 export abstract class NewSalePageCreditNoteService extends NewSalePageOfflineFlowService {

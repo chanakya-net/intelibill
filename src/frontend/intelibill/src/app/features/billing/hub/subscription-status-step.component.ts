@@ -153,53 +153,63 @@ export class SubscriptionStatusStepComponent {
     const shortGrace = this.shortGraceDate() ?? '';
 
     if (!term || status.state === 'PendingActivation') {
-      return [
-        { tone: 'warn', whenKey: 'billing.hub.timeline.today', textKey: 'billing.hub.timeline.pendingToday' },
-        {
-          tone: 'action',
-          whenKey: 'billing.hub.timeline.nextStep',
-          textKey: this.isShopOwner() ? 'billing.hub.timeline.pendingNextOwner' : 'billing.hub.timeline.pendingNextMember',
-        },
-        { tone: 'good', whenKey: 'billing.hub.timeline.whatWorksNow', textKey: 'billing.hub.timeline.pendingWhatWorks' },
-      ];
+      return this.pendingTimeline();
     }
     if (status.state === 'Expired') {
-      return [
-        { tone: 'warn', whenKey: 'billing.hub.timeline.today', textKey: 'billing.hub.timeline.expiredToday', params: { date: shortEnd } },
-        { tone: 'good', whenKey: 'billing.hub.timeline.whatStillWorks', textKey: 'billing.hub.timeline.expiredWhatWorks' },
-        {
-          tone: 'action',
-          whenKey: 'billing.hub.timeline.nextStep',
-          textKey: this.isShopOwner() ? 'billing.hub.timeline.expiredNextOwner' : 'billing.hub.timeline.expiredNextMember',
-        },
-      ];
+      return this.expiredTimeline(shortEnd);
     }
     if (status.state === 'Grace') {
-      return [
-        { tone: 'warn', whenKey: 'billing.hub.timeline.today', textKey: 'billing.hub.timeline.graceToday', params: { date: shortGrace || shortEnd } },
-        { tone: 'action', whenKey: 'billing.hub.timeline.byDate', textKey: 'billing.hub.timeline.graceByDate', params: { date: shortGrace || shortEnd } },
-        { tone: 'neutral', whenKey: 'billing.hub.timeline.afterDate', textKey: 'billing.hub.timeline.graceAfterDate', params: { date: shortGrace || shortEnd } },
-      ];
+      return this.graceTimeline(shortGrace, shortEnd);
     }
     if (term.basis === 'Trial') {
       return [
         { tone: 'good', whenKey: 'billing.hub.timeline.today', textKey: 'billing.hub.timeline.activeToday' },
-        { tone: 'action', whenKey: 'billing.hub.timeline.byDate', textKey: 'billing.hub.timeline.trialByDate', params: { date: shortEnd } },
-        { tone: 'neutral', whenKey: 'billing.hub.timeline.afterDate', textKey: 'billing.hub.timeline.trialAfterDate', params: { date: shortEnd } },
+        {
+          tone: 'action',
+          whenKey: 'billing.hub.timeline.byDate',
+          textKey: 'billing.hub.timeline.trialByDate',
+          params: { date: shortEnd },
+        },
+        {
+          tone: 'neutral',
+          whenKey: 'billing.hub.timeline.afterDate',
+          textKey: 'billing.hub.timeline.trialAfterDate',
+          params: { date: shortEnd },
+        },
       ];
     }
     if (term.basis === 'Complimentary') {
       return [
         { tone: 'good', whenKey: 'billing.hub.timeline.today', textKey: 'billing.hub.timeline.activeToday' },
-        { tone: 'action', whenKey: 'billing.hub.timeline.byDate', textKey: 'billing.hub.timeline.courtesyByDate', params: { date: shortEnd } },
-        { tone: 'neutral', whenKey: 'billing.hub.timeline.afterDate', textKey: 'billing.hub.timeline.courtesyAfterDate', params: { date: shortEnd } },
+        {
+          tone: 'action',
+          whenKey: 'billing.hub.timeline.byDate',
+          textKey: 'billing.hub.timeline.courtesyByDate',
+          params: { date: shortEnd },
+        },
+        {
+          tone: 'neutral',
+          whenKey: 'billing.hub.timeline.afterDate',
+          textKey: 'billing.hub.timeline.courtesyAfterDate',
+          params: { date: shortEnd },
+        },
       ];
     }
     if (term.cancellation) {
       return [
         { tone: 'good', whenKey: 'billing.hub.timeline.today', textKey: 'billing.hub.timeline.activeToday' },
-        { tone: 'action', whenKey: 'billing.hub.timeline.byDate', textKey: 'billing.hub.timeline.cancelledByDate', params: { date: shortEnd } },
-        { tone: 'neutral', whenKey: 'billing.hub.timeline.afterDate', textKey: 'billing.hub.timeline.cancelledAfterDate', params: { date: shortEnd } },
+        {
+          tone: 'action',
+          whenKey: 'billing.hub.timeline.byDate',
+          textKey: 'billing.hub.timeline.cancelledByDate',
+          params: { date: shortEnd },
+        },
+        {
+          tone: 'neutral',
+          whenKey: 'billing.hub.timeline.afterDate',
+          textKey: 'billing.hub.timeline.cancelledAfterDate',
+          params: { date: shortEnd },
+        },
       ];
     }
     return [
@@ -213,6 +223,30 @@ export class SubscriptionStatusStepComponent {
       },
     ];
   });
+
+  private pendingTimeline(): TimelineEntry[] {
+    return [
+      { tone: 'warn', whenKey: 'billing.hub.timeline.today', textKey: 'billing.hub.timeline.pendingToday' },
+      {
+        tone: 'action',
+        whenKey: 'billing.hub.timeline.nextStep',
+        textKey: this.isShopOwner() ? 'billing.hub.timeline.pendingNextOwner' : 'billing.hub.timeline.pendingNextMember',
+      },
+      { tone: 'good', whenKey: 'billing.hub.timeline.whatWorksNow', textKey: 'billing.hub.timeline.pendingWhatWorks' },
+    ];
+  }
+
+  private expiredTimeline(shortEnd: string): TimelineEntry[] {
+    return [
+      { tone: 'warn', whenKey: 'billing.hub.timeline.today', textKey: 'billing.hub.timeline.expiredToday', params: { date: shortEnd } },
+      { tone: 'good', whenKey: 'billing.hub.timeline.whatStillWorks', textKey: 'billing.hub.timeline.expiredWhatWorks' },
+      {
+        tone: 'action',
+        whenKey: 'billing.hub.timeline.nextStep',
+        textKey: this.isShopOwner() ? 'billing.hub.timeline.expiredNextOwner' : 'billing.hub.timeline.expiredNextMember',
+      },
+    ];
+  }
 
   protected readonly summaryHeadlineKey = computed(() => {
     const status = this.shopStatus();
@@ -237,6 +271,29 @@ export class SubscriptionStatusStepComponent {
     }
     return 'billing.hub.status.paidHeading';
   });
+
+  private graceTimeline(shortGrace: string, shortEnd: string): readonly TimelineEntry[] {
+    return [
+      {
+        tone: 'warn',
+        whenKey: 'billing.hub.timeline.today',
+        textKey: 'billing.hub.timeline.graceToday',
+        params: { date: shortGrace || shortEnd },
+      },
+      {
+        tone: 'action',
+        whenKey: 'billing.hub.timeline.byDate',
+        textKey: 'billing.hub.timeline.graceByDate',
+        params: { date: shortGrace || shortEnd },
+      },
+      {
+        tone: 'neutral',
+        whenKey: 'billing.hub.timeline.afterDate',
+        textKey: 'billing.hub.timeline.graceAfterDate',
+        params: { date: shortGrace || shortEnd },
+      },
+    ];
+  }
 
   protected instant(value: string | null | undefined, exact = false): string | null {
     return formatBillingInstant(value ?? null, this.language(), exact);

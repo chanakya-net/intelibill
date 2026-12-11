@@ -3,9 +3,10 @@ import { signal } from '@angular/core';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { TestBed } from '@angular/core/testing';
-import { Action } from '@ngrx/store';
+import type { Action } from '@ngrx/store';
 import { Actions } from '@ngrx/effects';
-import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { take } from 'rxjs/operators';
 import { vi } from 'vitest';
 
@@ -13,6 +14,7 @@ import { CustomerService } from '../services/customer.service';
 import { CustomersActions } from './customers.actions';
 import { CustomersEffects } from './customers.effects';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CustomersEffects', () => {
   let actions$: Subject<Action>;
   let effects: CustomersEffects;
@@ -65,10 +67,10 @@ describe('CustomersEffects', () => {
   };
 
   it('loads the requested server page and only emits the latest request identity', () => {
-    const first = new Subject<any>();
-    const second = new Subject<any>();
+    const first = new Subject<Parameters<typeof CustomersActions.directorySucceeded>[0]['page']>();
+    const second = new Subject<Parameters<typeof CustomersActions.directorySucceeded>[0]['page']>();
     customerService.getDirectory.mockReturnValueOnce(first).mockReturnValueOnce(second);
-    const values: any[] = [];
+    const values: Action[] = [];
     const subscription = effects.directory$.subscribe((value) => values.push(value));
     const query = { search: 'late', status: 'active' as const, pageNumber: 3, pageSize: 20 };
     actions$.next(CustomersActions.directoryRequested({ query, requestId: 'old' }));
@@ -80,12 +82,12 @@ describe('CustomersEffects', () => {
       totalCount: 41,
       pageNumber: 3,
       pageSize: 20,
-      summary: { totalCustomers: 500 },
+      summary: { totalCustomers: 500 } as Parameters<typeof CustomersActions.directorySucceeded>[0]['page']['summary'],
     };
     second.next(page);
     first.next({ ...page, totalCount: 999 });
     expect(values).toEqual([
-      CustomersActions.directorySucceeded({ page: page as any, requestId: 'new' }),
+      CustomersActions.directorySucceeded({ page: page, requestId: 'new' }),
     ]);
     expect(customerService.getDirectory).toHaveBeenCalledWith(query);
     subscription.unsubscribe();
@@ -105,7 +107,7 @@ describe('CustomersEffects', () => {
       .mockReturnValueOnce(
         of({ items: [customer], totalCount: 20, pageNumber: 1, pageSize: 20, summary }),
       );
-    const values: any[] = [];
+    const values: Action[] = [];
     const subscription = effects.directory$.subscribe((value) => values.push(value));
     actions$.next(
       CustomersActions.directoryRequested({
@@ -123,7 +125,7 @@ describe('CustomersEffects', () => {
       page: { summary, pageNumber: 1 },
     });
     expect(customerService.getDirectory).toHaveBeenCalledTimes(2);
-    const refresh: any[] = [];
+    const refresh: Action[] = [];
     const refreshSubscription = effects.refreshDirectory$.subscribe((value) => refresh.push(value));
     actions$.next(CustomersActions.editCustomerSucceeded({ customer }));
     expect(refresh[0].type).toBe(CustomersActions.directoryRequested.type);

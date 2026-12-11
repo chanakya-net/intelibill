@@ -20,7 +20,7 @@
 
         <header class="ib-auth-header">
           <div class="invite-badge" [class.invite-badge--success]="accepted()" aria-hidden="true">
-            @if (accepted()) {
+            @if (accepted(); as acceptedInvite) {
               <svg lucideCircleCheck [size]="20" />
             } @else {
               <svg lucideMail [size]="20" />
@@ -28,7 +28,7 @@
           </div>
           <p class="ib-auth-kicker">{{ 'users.teamAccess' | transloco }}</p>
           <h1 id="accept-invitation-title">
-            @if (accepted()) {
+            @if (accepted(); as acceptedInvite) {
               {{ 'users.invitationAccepted' | transloco }}
             } @else if (onboardingAction() === 'SetPassword' && !auth.session()) {
               {{ 'users.invitationSetPasswordTitle' | transloco }}
@@ -39,9 +39,9 @@
         </header>
 
         <div class="ib-auth-body">
-          @if (accepted()) {
+          @if (accepted(); as acceptedInvite) {
             <p class="ib-auth-alert ib-auth-alert--success" role="status">
-              {{ 'users.invitationAcceptedDetail' | transloco: { role: accepted()!.role } }}
+              {{ 'users.invitationAcceptedDetail' | transloco: { role: acceptedInvite.role } }}
             </p>
             <button
               ibButton

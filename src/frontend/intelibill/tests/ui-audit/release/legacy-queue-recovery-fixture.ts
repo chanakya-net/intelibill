@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type http from 'node:http';
@@ -49,9 +50,11 @@ export const { shopId: SHOP_ID, userId: OWNER_ID, deviceId: DEVICE_ID } = vector
 export const STAFF_ID = '30000000-0000-4000-8000-000000000099';
 export const INITIAL_NEXT_NUMBER = 25;
 export const OLD_SIGNED_TOKEN =
-  'eyJhbGciOiJSUzI1NiIsInR5cCI6ImludGVsaWJpbGwtb2ZmbGluZS1wZXJtaXQrdjEiLCJraWQiOiJwMDUwNi1vbGQta2V5In0.eyJ2IjoxLCJwZXJtaXRJZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMyJ9.old-frozen-compact-signature';
+  'eyJhbGciOiJSUzI1NiIsInR5cCI6ImludGVsaWJpbGwtb2ZmbGluZS1wZXJtaXQrdjEiLCJraWQiOiJwMDUwNi1vbGQta2V5In0.eyJ2IjoxLC' +
+  'JwZXJtaXRJZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMyJ9.old-frozen-compact-signature';
 export const CURRENT_PERMIT_TOKEN =
-  'eyJhbGciOiJSUzI1NiIsInR5cCI6ImludGVsaWJpbGwtb2ZmbGluZS1wZXJtaXQrdjEiLCJraWQiOiJwMDUwNi1jdXJyZW50LWtleSJ9.eyJ2IjoxLCJwZXJtaXRJZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDA5OSJ9.different-current-permit-signature';
+  'eyJhbGciOiJSUzI1NiIsInR5cCI6ImludGVsaWJpbGwtb2ZmbGluZS1wZXJtaXQrdjEiLCJraWQiOiJwMDUwNi1jdXJyZW50LWtleSJ9.eyJ2I' +
+  'joxLCJwZXJtaXRJZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDA5OSJ9.different-current-permit-signature';
 
 export const sha256Hex = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
 export const readBuiltFullManifest = (): BuiltManifest => JSON.parse(readFileSync(join(BUILD, 'ngsw.json'), 'utf8')) as BuiltManifest;
@@ -66,7 +69,9 @@ export interface LegacyRecoveryServerHandle {
 export function buildSession(role: 'Owner' | 'Staff', userId: string, expiredAccess = false) {
   const now = Date.now();
   const accessExpiry = expiredAccess ? now - 10 * 60 * 1000 : now + 60 * 60 * 1000;
-  const jwt = `e30.${Buffer.from(JSON.stringify({ sub: userId, active_shop_id: SHOP_ID, exp: Math.floor(accessExpiry / 1000) })).toString('base64url')}.fixture`;
+  const jwt = `e30.${Buffer.from(JSON.stringify({ sub: userId, active_shop_id: SHOP_ID, exp: Math.floor(accessExpiry / 1000) })).toString(
+    'base64url'
+  )}.fixture`;
   return {
     accessToken: jwt, refreshToken: 'fixture-refresh-token',
     accessTokenExpiresAt: new Date(accessExpiry).toISOString(),
@@ -121,14 +126,20 @@ async function handleSyncAndRecoveryApi(
   if (path === '/api/offline-reconciliation/recovery-submissions' && req.method === 'POST') {
     const raw = await readBody(req);
     recoveryBodies.push(raw);
-    const parsed = JSON.parse(raw) as { operationId: string; bundle: { invoices: { clientSaleId: string; invoiceNumber: string; issuedByUserId?: string }[] } };
+    const parsed = JSON.parse(raw) as {
+      operationId: string;
+      bundle: { invoices: { clientSaleId: string; invoiceNumber: string; issuedByUserId?: string }[] }
+    };
     return sendJson(res, 200, {
       operationId: parsed.operationId,
       results: parsed.bundle.invoices.map((inv, i) => ({
         clientSaleId: inv.clientSaleId, invoiceNumber: inv.invoiceNumber,
         status: inv.issuedByUserId ? 'ReviewOpened' : 'Escalated',
         caseId: `20000000-0000-4000-8000-00000000020${i + 1}`, saleId: null,
-        errors: [{ code: inv.issuedByUserId ? 'OfflineReconciliation.RecoveryReviewRequired' : 'OfflineReconciliation.ProvenanceUnknown', message: 'Reviewed.' }],
+        errors: [{
+          code: inv.issuedByUserId ? 'OfflineReconciliation.RecoveryReviewRequired' : 'OfflineReconciliation.ProvenanceUnknown',
+          message: 'Reviewed.'
+        }],
       })),
     });
   }
@@ -149,14 +160,42 @@ function handleShopAndSnapshotApi(req: http.IncomingMessage, res: http.ServerRes
   if (/^\/api\/licensing\/shops\/[^/]+\/trading-authority$/.test(path))
     return sendJson(res, 403, { code: 'Licence.Expired', enforced: true });
   if (path.startsWith('/api/expiry-policies')) {
-    const policy = { version: 1, mode: 'Ignore', expiryRequired: false, sellThroughExpiryDate: true, warningDays: 7, overrideAllowed: false };
+    const policy = {
+      version: 1,
+      mode: 'Ignore',
+      expiryRequired: false,
+      sellThroughExpiryDate: true,
+      warningDays: 7,
+      overrideAllowed: false
+    };
     return sendJson(res, 200, { defaultPolicy: policy, overridePolicy: null, effectivePolicy: policy, catalogVersion: 1 });
   }
   if (path === '/api/sales/offline-snapshot/stream') {
     const now = new Date().toISOString();
     const lines = [
-      { type: 'metadata', metadata: { snapshotId: 'snap-legacy-legacy-queue-recovery', shopId: SHOP_ID, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: now } },
-      { type: 'complete', complete: { snapshotId: 'snap-legacy-legacy-queue-recovery', completedAt: now, batchCount: 0, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 0 } },
+      {
+        type: 'metadata',
+        metadata: {
+          snapshotId: 'snap-legacy-legacy-queue-recovery',
+          shopId: SHOP_ID,
+          schemaVersion: 4,
+          businessTimeZoneId: 'Asia/Kolkata',
+          catalogVersion: 1,
+          startedAt: now
+        }
+      },
+      {
+        type: 'complete',
+        complete: {
+          snapshotId: 'snap-legacy-legacy-queue-recovery',
+          completedAt: now,
+          batchCount: 0,
+          customerCount: 0,
+          discountRuleCount: 0,
+          activeLeaseCount: 0,
+          serviceCount: 0
+        }
+      },
     ];
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' });
     res.end(`${lines.map((line) => JSON.stringify(line)).join('\n')}\n`);
@@ -171,7 +210,9 @@ export async function startLegacyRecoveryServer(): Promise<LegacyRecoveryServerH
   let leaseReservations = 0;
 
   const server = await startReleaseServer(BUILD, async (req, res, url) => {
-    if (await handleSyncAndRecoveryApi(req, res, url.pathname, syncBodies, recoveryBodies, () => { leaseReservations += 1; })) return true;
+    if (await handleSyncAndRecoveryApi(req, res, url.pathname, syncBodies, recoveryBodies, () => {
+      leaseReservations += 1;
+    })) return true;
     return handleShopAndSnapshotApi(req, res, url.pathname);
   });
   return { server, syncBodies, recoveryBodies, leaseReservationCount: () => leaseReservations };
@@ -181,7 +222,10 @@ export async function controlledByProtectedWorker(page: Page): Promise<boolean> 
   return page.evaluate(
     ({ query, protocol }) => new Promise<boolean>((resolveQuery) => {
       const controller = navigator.serviceWorker.controller;
-      if (!controller) { resolveQuery(false); return; }
+      if (!controller) {
+        resolveQuery(false);
+        return;
+      }
       const channel = new MessageChannel();
       const timer = setTimeout(() => resolveQuery(false), 1_000);
       channel.port1.onmessage = (event: MessageEvent<{ protectedApiIsolation?: number }>) => {
@@ -229,7 +273,11 @@ export async function readQueueRowsRaw(page: Page): Promise<Record<string, unkno
       const db = open.result;
       const req = db.transaction('queued-sales', 'readonly').objectStore('queued-sales').getAll();
       req.onerror = () => rejectRows(req.error);
-      req.onsuccess = () => { const rows = (req.result as Record<string, unknown>[]) ?? []; db.close(); resolveRows(rows); };
+      req.onsuccess = () => {
+        const rows = (req.result as Record<string, unknown>[]) ?? [];
+        db.close();
+        resolveRows(rows);
+      };
     };
   }));
 }
@@ -242,7 +290,11 @@ export async function readLeaseNextNumber(page: Page): Promise<number | null> {
       const db = open.result;
       const req = db.transaction('invoice-leases', 'readonly').objectStore('invoice-leases').get(`${shopId}::${deviceId}::2026-27`);
       req.onerror = () => rejectLease(req.error);
-      req.onsuccess = () => { const row = req.result as { lease?: { nextNumber?: number } } | undefined; db.close(); resolveLease(row?.lease?.nextNumber ?? null); };
+      req.onsuccess = () => {
+        const row = req.result as { lease?: { nextNumber?: number } } | undefined;
+        db.close();
+        resolveLease(row?.lease?.nextNumber ?? null);
+      };
     };
   }), { shopId: SHOP_ID, deviceId: DEVICE_ID });
 }
@@ -271,18 +323,22 @@ export function buildSignedPreUpgradeRow(): Record<string, unknown> {
 export function assertPreservedPayloadBytes(rows: Record<string, unknown>[], signedExpectedJson: string): void {
   const byId = new Map(rows.map((r) => [r['clientSaleId'] as string, r]));
   expect(rows).toHaveLength(3);
-  const raw7ff1 = JSON.stringify(byId.get('legacy-7ff1-0001')!['payload']);
-  const raw671d = JSON.stringify(byId.get('legacy-671d-0002')!['payload']);
-  const rawSigned = JSON.stringify(byId.get('legacy-signed-0003')!['payload']);
+  const raw7ff1 = JSON.stringify(requiredValue(byId.get('legacy-7ff1-0001'))['payload']);
+  const raw671d = JSON.stringify(requiredValue(byId.get('legacy-671d-0002'))['payload']);
+  const rawSigned = JSON.stringify(requiredValue(byId.get('legacy-signed-0003'))['payload']);
   expect(raw7ff1).toBe(vectors.unversionedPreDocument.payloadJson);
   expect(sha256Hex(raw7ff1)).toBe(vectors.unversionedPreDocument.payloadSha256);
-  expect(byId.get('legacy-7ff1-0001')!['idempotencyKey']).toBe(vectors.unversionedPreDocument.deviceIdempotencyKey);
-  expect(byId.get('legacy-7ff1-0001')!['invoiceNumber']).toBe(vectors.unversionedPreDocument.invoiceNumber);
+  expect(requiredValue(byId.get('legacy-7ff1-0001'))['idempotencyKey']).toBe(vectors.unversionedPreDocument.deviceIdempotencyKey);
+  expect(requiredValue(byId.get('legacy-7ff1-0001'))['invoiceNumber']).toBe(vectors.unversionedPreDocument.invoiceNumber);
   expect(raw671d).toBe(vectors.v1FrozenDocument.payloadJson);
   expect(sha256Hex(raw671d)).toBe(vectors.v1FrozenDocument.payloadSha256);
-  expect(byId.get('legacy-671d-0002')!['idempotencyKey']).toBe(vectors.v1FrozenDocument.deviceIdempotencyKey);
+  expect(requiredValue(byId.get('legacy-671d-0002'))['idempotencyKey']).toBe(vectors.v1FrozenDocument.deviceIdempotencyKey);
   expect(rawSigned).toBe(signedExpectedJson);
-  expect((byId.get('legacy-signed-0003')!['payload'] as { licenceEvidence: { signedPermit: string } }).licenceEvidence.signedPermit).toBe(OLD_SIGNED_TOKEN);
+  expect(
+    (requiredValue(byId.get('legacy-signed-0003'))['payload'] as { licenceEvidence: { signedPermit: string } }).licenceEvidence.signedPermit
+  ).toBe(
+    OLD_SIGNED_TOKEN
+  );
 }
 
 export async function seedLegacyBrowserState(page: Page, signedRow: Record<string, unknown>): Promise<void> {
@@ -324,9 +380,33 @@ async function seedLegacySnapshotIdb(page: Page): Promise<void> {
     open.onsuccess = () => {
       const db = open.result;
       const tx = db.transaction(['snapshot-attempts', 'shop-pointers'], 'readwrite');
-      tx.objectStore('snapshot-attempts').put({ snapshotId: 'snap-legacy-v3', shopId, schemaVersion: 3, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: nowIso, completedAt: nowIso, status: 'complete' });
-      tx.objectStore('shop-pointers').put({ shopId, usableSnapshotId: 'snap-legacy-v3', usableCompletedAt: nowIso, stale: false, lastAttemptSnapshotId: 'snap-legacy-v3', lastAttemptStartedAt: nowIso, lastAttemptStatus: 'complete' });
-      tx.oncomplete = () => { db.close(); res(); };
+      tx.objectStore('snapshot-attempts').put(
+        {
+          snapshotId: 'snap-legacy-v3',
+          shopId,
+          schemaVersion: 3,
+          businessTimeZoneId: 'Asia/Kolkata',
+          catalogVersion: 1,
+          startedAt: nowIso,
+          completedAt: nowIso,
+          status: 'complete'
+        }
+      );
+      tx.objectStore('shop-pointers').put(
+        {
+          shopId,
+          usableSnapshotId: 'snap-legacy-v3',
+          usableCompletedAt: nowIso,
+          stale: false,
+          lastAttemptSnapshotId: 'snap-legacy-v3',
+          lastAttemptStartedAt: nowIso,
+          lastAttemptStatus: 'complete'
+        }
+      );
+      tx.oncomplete = () => {
+        db.close();
+        res();
+      };
       tx.onerror = () => rej(tx.error);
     };
   }), SHOP_ID);
@@ -343,7 +423,10 @@ async function seedLegacyQueueIdb(page: Page, rows: Record<string, unknown>[]): 
       const db = open.result;
       const tx = db.transaction('queued-sales', 'readwrite');
       for (const row of items) tx.objectStore('queued-sales').put(row);
-      tx.oncomplete = () => { db.close(); res(); };
+      tx.oncomplete = () => {
+        db.close();
+        res();
+      };
       tx.onerror = () => rej(tx.error);
     };
   }), rows);
@@ -367,14 +450,18 @@ async function seedLegacyLeaseIdb(page: Page): Promise<void> {
           remainingCount: 101 - nextNumber, reservedAt: '2027-01-20T11:00:00.000Z', expiresAt: '2027-01-27T00:00:00.000Z',
           offlinePermit: {
             version: 1, permitId: '00000000-0000-4000-8000-000000000099', grantId: '00000000-0000-4000-8000-000000000098',
-            grantSha256: 'b'.repeat(64), leaseId: '11111111-1111-4111-8111-111111111111', snapshotId: '99999999-9999-4999-8999-999999999999',
+            grantSha256: 'b'.repeat(64), leaseId: '11111111-1111-4111-8111-111111111111',
+            snapshotId: '99999999-9999-4999-8999-999999999999',
             keyId: 'legacy-queue-recovery-current-key', signedPermit: currentPermitToken, notBefore: '2027-01-20T11:58:00.000Z',
             validUntil: '2027-01-22T11:58:00.000Z', limitingReason: 'AuthorityFreshness',
           },
         },
         updatedAt: '2027-01-20T11:58:00.000Z',
       });
-      tx.oncomplete = () => { db.close(); res(); };
+      tx.oncomplete = () => {
+        db.close();
+        res();
+      };
       tx.onerror = () => rej(tx.error);
     };
   }), { shopId: SHOP_ID, deviceId: DEVICE_ID, nextNumber: INITIAL_NEXT_NUMBER, currentPermitToken: CURRENT_PERMIT_TOKEN });

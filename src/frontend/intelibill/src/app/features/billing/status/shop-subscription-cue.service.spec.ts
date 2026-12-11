@@ -28,6 +28,7 @@ function makeStatus(shopId: string, overrides: Partial<ShopSubscriptionStatus> =
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ShopSubscriptionCueService', () => {
   afterEach(() => TestBed.resetTestingModule());
 

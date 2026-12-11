@@ -9,6 +9,7 @@ import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { CatalogueApi, type TrialDraft } from './catalogue-api.service';
 import { CataloguePublicationComponent } from './catalogue-publication.component';
 import type { PreparedPublication } from './catalogue-publication.models';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const draft: TrialDraft = {
   versionId: 'fixture-trial',
@@ -53,6 +54,7 @@ function render(key: string | null = null) {
       expect(replaceState).toHaveBeenLastCalledWith('/catalogue?publication=' + operationKey);
       return of({ ...snapshot, operationKey });
     }),
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     confirmPublication: vi.fn((_prepared: PreparedPublication, _otp: string): Observable<PreparedPublication> =>
       throwError(() => new HttpErrorResponse({ status: 0 }))),
     recoverPublication: vi.fn((operationKey: string) =>
@@ -76,61 +78,62 @@ function render(key: string | null = null) {
   const click = (text: string) => {
     const target = button(text);
     expect(target, `button "${text}" not found`).toBeDefined();
-    target!.click();
+    requiredValue(target).click();
     view.detectChanges();
   };
   const otpInput = () => page.querySelector<HTMLInputElement>('#publication-otp');
   const enterOtp = (value: string) => {
-    const input = otpInput()!;
+    const input = requiredValue(otpInput());
     input.value = value;
     input.dispatchEvent(new Event('input'));
     view.detectChanges();
   };
   const prepare = () => {
     click('Review trial policy draft');
-    page.querySelector<HTMLTextAreaElement>('textarea')!.value = 'Local approval';
-    page.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    requiredValue(page.querySelector<HTMLTextAreaElement>('textarea')).value = 'Local approval';
+    requiredValue(page.querySelector('form')).dispatchEvent(new Event('submit', { cancelable: true }));
     view.detectChanges();
   };
   const approve = () => {
-    page.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    requiredValue(page.querySelector<HTMLInputElement>('input[type="checkbox"]')).click();
     view.detectChanges();
   };
   return { api, page, view, snapshot, button, click, otpInput, enterOtp, prepare, approve };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CataloguePublicationComponent', () => {
   it('keeps Confirm publication disabled until both checkbox and a 6-digit numeric OTP are provided', () => {
     const { page, button, otpInput, enterOtp, prepare, approve } = render();
     prepare();
-    const input = otpInput()!;
+    const input = requiredValue(otpInput());
     expect(input.type).toBe('text');
     expect(input.inputMode).toBe('numeric');
     expect(input.autocomplete).toBe('one-time-code');
     expect(input.maxLength).toBe(6);
     expect(page.textContent).toContain('same authenticator app you use to sign in');
-    expect(button('Confirm publication')!.disabled).toBe(true);
+    expect(requiredValue(button('Confirm publication')).disabled).toBe(true);
 
     approve();
-    expect(button('Confirm publication')!.disabled).toBe(true);
+    expect(requiredValue(button('Confirm publication')).disabled).toBe(true);
 
     enterOtp('12a34');
     expect(input.value).toBe('1234');
-    expect(button('Confirm publication')!.disabled).toBe(true);
+    expect(requiredValue(button('Confirm publication')).disabled).toBe(true);
 
     enterOtp('123 4567');
     expect(input.value).toBe('123456');
-    expect(button('Confirm publication')!.disabled).toBe(false);
+    expect(requiredValue(button('Confirm publication')).disabled).toBe(false);
 
     approve();
-    expect(button('Confirm publication')!.disabled).toBe(true);
+    expect(requiredValue(button('Confirm publication')).disabled).toBe(true);
   });
 
   it('submits the 6-digit OTP, clears it, and recovers after a lost response', () => {
     const { api, page, button, click, otpInput, enterOtp, prepare, approve } = render();
     prepare();
     expect(page.textContent).toContain('Development fixture');
-    expect(button('Confirm publication')!.disabled).toBe(true);
+    expect(requiredValue(button('Confirm publication')).disabled).toBe(true);
 
     approve();
     enterOtp('654321');
@@ -139,7 +142,7 @@ describe('CataloguePublicationComponent', () => {
     const [prepared, otp] = api.confirmPublication.mock.calls[0];
     expect(prepared).toMatchObject({ snapshotHash: 'fixture-hash', expectedVersion: 4, versionId: draft.versionId });
     expect(otp).toBe('654321');
-    expect(otpInput()!.value).toBe('');
+    expect(requiredValue(otpInput()).value).toBe('');
     expect(page.textContent).toContain('outcome is unconfirmed');
     expect(button('Close preview')).toBeUndefined();
 
@@ -179,12 +182,12 @@ describe('CataloguePublicationComponent', () => {
 
     expect(page.textContent).toContain(expected);
     expect(page.querySelector('[data-testid="publication-snapshot"]')).not.toBeNull();
-    expect(otpInput()!.value).toBe('');
-    expect(button('Confirm publication')!.disabled).toBe(true);
+    expect(requiredValue(otpInput()).value).toBe('');
+    expect(requiredValue(button('Confirm publication')).disabled).toBe(true);
     expect(button('Close preview')).toBeDefined();
 
     enterOtp('222222');
-    expect(button('Confirm publication')!.disabled).toBe(false);
+    expect(requiredValue(button('Confirm publication')).disabled).toBe(false);
     click('Confirm publication');
 
     expect(api.confirmPublication).toHaveBeenNthCalledWith(2, expect.anything(), '222222');
@@ -207,7 +210,7 @@ describe('CataloguePublicationComponent', () => {
     expect(signInLink).not.toBeNull();
     expect(signInLink?.getAttribute('target')).toBeNull();
     expect(signInLink?.getAttribute('href')).toContain('returnTo=%2Fcatalogue%3Fpublication%3D');
-    expect(button('Confirm publication')!.disabled).toBe(true);
+    expect(requiredValue(button('Confirm publication')).disabled).toBe(true);
   });
 
   it('recovers the URL operation on reload', () => {
@@ -224,7 +227,7 @@ describe('CataloguePublicationComponent', () => {
     approve();
     enterOtp('123456');
     click('Confirm publication');
-    expect(button('Confirm publication')!.disabled).toBe(true);
+    expect(requiredValue(button('Confirm publication')).disabled).toBe(true);
     expect(page.textContent).toContain('prepared terms changed');
   });
 

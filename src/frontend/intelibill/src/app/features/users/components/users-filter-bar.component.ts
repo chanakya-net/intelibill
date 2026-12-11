@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, Output, viewChild } from '@angular/core';
+import { type ElementRef, ChangeDetectionStrategy, Component, EventEmitter, Input, Output, viewChild } from '@angular/core';
 import { IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideSearch, LucideX } from '@lucide/angular';
@@ -24,8 +24,8 @@ export class UsersFilterBarComponent {
   @Input({ required: true }) searchValue = '';
   @Input({ required: true }) roleFilter: UserRoleFilter = 'all';
 
-  @Output() searchValueChange = new EventEmitter<string>();
-  @Output() roleFilterChange = new EventEmitter<UserRoleFilter>();
+  @Output() readonly searchValueChange = new EventEmitter<string>();
+  @Output() readonly roleFilterChange = new EventEmitter<UserRoleFilter>();
 
   readonly roleOptions: RoleOption[] = [
     { label: 'common.all', value: 'all' },

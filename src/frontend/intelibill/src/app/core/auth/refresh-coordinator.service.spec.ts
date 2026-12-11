@@ -6,14 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Subject, throwError } from 'rxjs';
 
 import { FakeLockManager } from './auth.service.test-utils';
+import type { RefreshLockManager } from './refresh-coordinator.service';
 import {
   REFRESH_LEASE_POLL_MS,
   REFRESH_LEASE_STORAGE,
   REFRESH_LEASE_TTL_MS,
   REFRESH_LEASE_WAIT_LIMIT_MS,
   REFRESH_LOCK_MANAGER,
-  RefreshCoordinator,
-  RefreshLockManager,
+  RefreshCoordinator
 } from './refresh-coordinator.service';
 
 class MemoryStorage implements Storage {
@@ -67,6 +67,7 @@ async function settle(): Promise<void> {
   }
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('RefreshCoordinator', () => {
   afterEach(() => {
     vi.useRealTimers();

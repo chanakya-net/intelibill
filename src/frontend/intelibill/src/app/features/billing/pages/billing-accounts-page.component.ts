@@ -29,7 +29,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
 import { BillingAccountDraftStore } from '../services/billing-account-draft.store';
-import { BillingAccount, BillingAccountDraft } from '../services/billing-account.models';
+import type { BillingAccount, BillingAccountDraft } from '../services/billing-account.models';
 import { watchBillingChanges } from '../services/billing-realtime.service';
 import { BillingAccountService } from '../services/billing-account.service';
 

@@ -1,15 +1,11 @@
-import { Signal, signal } from '@angular/core';
+import type { Signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { RegisterActions } from '../state/register.actions';
-import {
-  selectRegisterErrorMessage,
-  selectRegisterSubmitting,
-  selectRegisterAccepted,
-  selectRegisterEmail,
-} from '../state/register.selectors';
+import { selectRegisterSubmitting, selectRegisterAccepted, selectRegisterEmail } from '../state/register.selectors';
 import { RegisterPageComponent } from './register-page.component';
 
 describe('RegisterPageComponent', () => {

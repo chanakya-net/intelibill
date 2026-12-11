@@ -3,8 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { vi } from 'vitest';
 
-import { ExpenseListItemDto } from '../services/expense.service';
-import { ExpenseCategoryDto } from '../services/expense-category.service';
+import type { ExpenseListItemDto } from '../services/expense.service';
+import type { ExpenseCategoryDto } from '../services/expense-category.service';
 import { ExpensesActions } from './expenses.actions';
 import { ExpensesFacade } from './expenses.facade';
 import {
@@ -21,6 +21,7 @@ import {
   selectSubmitting,
 } from './expenses.selectors';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ExpensesFacade', () => {
   const dispatch = vi.fn();
   const query$ = new BehaviorSubject({

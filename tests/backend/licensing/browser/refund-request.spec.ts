@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { chooseRecord } from './record-picker';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -50,6 +51,7 @@ async function signInAdmin(page: Page) {
   await expect(page.getByRole('link', { name: 'Refund requests', exact: true })).toBeVisible();
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
 test('member requests refund without changing access and billing operator sees intake', async ({ browser }) => {
   const merchantContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
   const payer = await merchantContext.newPage();
@@ -60,7 +62,7 @@ test('member requests refund without changing access and billing operator sees i
     response.url().endsWith(`/api/billing/accounts/${account}/orders/${order}/payment/confirmations`));
   await payer.getByTestId('confirmation-list').click();
   const receipts = await (await listing).json() as { confirmationId: string; reference: string }[];
-  const paidReceipt = receipts.find(receipt => receipt.confirmationId === confirmation)!;
+  const paidReceipt = requiredValue(receipts.find(receipt => receipt.confirmationId === confirmation));
   expect(paidReceipt.reference).toMatch(/^RCT-/);
   await expect(payer.getByTestId('confirmation-request-refund')).toBeVisible();
   await payer.getByTestId('confirmation-request-refund').click();
@@ -132,7 +134,7 @@ test('member requests refund without changing access and billing operator sees i
   await checkViewports(operator, 'admin-refund-intake');
   await adminContext.close();
 
-  writeFileSync(join(evidence, 'refund-request-id.txt'), firstId!);
+  writeFileSync(join(evidence, 'refund-request-id.txt'), requiredValue(firstId));
   writeFileSync(join(evidence, 'browser-observations.json'), JSON.stringify({
     refundRequestId: firstId,
     accountId: account,

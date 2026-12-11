@@ -1,8 +1,8 @@
 import {
+  type ElementRef,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   ViewChild,
   computed,
   effect,
@@ -36,7 +36,7 @@ import {
 import { AuthService } from '../../../core/auth/auth.service';
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { ManageBankAccountOverlayComponent } from '../components/manage-bank-account-overlay.component';
-import { BankAccount } from '../services/bank-account.service';
+import type { BankAccount } from '../services/bank-account.service';
 import { BankAccountsFacade } from '../state/bank-accounts.facade';
 
 type BankAccountSortField = 'bankName' | 'accountNumber' | 'accountType' | 'ifscCode' | 'accountHolderName';

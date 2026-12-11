@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import '@angular/compiler';
 import { Injectable, signal } from '@angular/core';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
@@ -20,7 +21,7 @@ import { SaleService } from '../services/sale.service';
 import { SalesFacade } from '../state/sales.facade';
 import { CheckoutIntentService } from '../services/checkout-intent.service';
 import { NewSalePageCreditNoteService } from './new-sale-page.credit-note.service';
-import { CreditNoteVerifyResponseDto } from '../services/sale.models';
+import type { CreditNoteVerifyResponseDto } from '../services/sale.models';
 
 @Injectable()
 class TestCreditNoteService extends NewSalePageCreditNoteService {
@@ -32,45 +33,97 @@ class TestCreditNoteService extends NewSalePageCreditNoteService {
   override onServiceItemPriceChange(): void {}
   override onServiceItemQuantityChange(): void {}
   override onQuickProductTileSelected(): void {}
-  override canIncreaseCartItem(): boolean { return false; }
-  override hasTax(): boolean { return false; }
-  override getLineSubtotal(): number { return 0; }
-  override getLineTaxAmount(): number { return 0; }
-  override getLineTotal(): number { return 0; }
-  override getUnitSubtotal(): number { return 0; }
-  override getUnitTaxAmount(): number { return 0; }
-  override getUnitFinalPrice(): number { return 0; }
+  override canIncreaseCartItem(): boolean {
+    return false;
+  }
+  override hasTax(): boolean {
+    return false;
+  }
+  override getLineSubtotal(): number {
+    return 0;
+  }
+  override getLineTaxAmount(): number {
+    return 0;
+  }
+  override getLineTotal(): number {
+    return 0;
+  }
+  override getUnitSubtotal(): number {
+    return 0;
+  }
+  override getUnitTaxAmount(): number {
+    return 0;
+  }
+  override getUnitFinalPrice(): number {
+    return 0;
+  }
   override async onSubmit(): Promise<void> {}
-  override createSaleIdempotencyKey(): string { return 'test-key'; }
+  override createSaleIdempotencyKey(): string {
+    return 'test-key';
+  }
   override onCancel(): void {}
   override toggleSaleDiscountEditor(): void {}
   override onSaleDiscountTypeChange(): void {}
   override onSaleDiscountValueChange(): void {}
-  override isSaleDiscountEligible(): boolean { return false; }
-  override getPreviewLine(): null { return null; }
+  override isSaleDiscountEligible(): boolean {
+    return false;
+  }
+  override getPreviewLine(): null {
+    return null;
+  }
   override toggleLineDiscountEditor(): void {}
-  override isLineDiscountEditorOpen(): boolean { return false; }
-  override getCartItemDiscountError(): string { return ''; }
-  override getCartItemHsnError(): string { return ''; }
-  override getCartItemTaxError(): string { return ''; }
-  override getPaymentMethodLabel(): any { return 'Cash'; }
+  override isLineDiscountEditorOpen(): boolean {
+    return false;
+  }
+  override getCartItemDiscountError(): string {
+    return '';
+  }
+  override getCartItemHsnError(): string {
+    return '';
+  }
+  override getCartItemTaxError(): string {
+    return '';
+  }
+  override getPaymentMethodLabel() {
+    return 'Cash' as const;
+  }
   override onCartItemDiscountTypeChange(): void {}
   override onCartItemDiscountValueChange(): void {}
   override onCartItemTaxRateChange(): void {}
-  override getLineDiscountLimits(): { maxFlat: number; maxPercent: number } { return { maxFlat: 0, maxPercent: 0 }; }
-  override getSaleDiscountLimits(): { isEligible: boolean; maxFlat: number; maxPercent: number } { return { isEligible: false, maxFlat: 0, maxPercent: 0 }; }
+  override getLineDiscountLimits(): { maxFlat: number; maxPercent: number } {
+    return { maxFlat: 0, maxPercent: 0 };
+  }
+  override getSaleDiscountLimits(): { isEligible: boolean; maxFlat: number; maxPercent: number } {
+    return { isEligible: false, maxFlat: 0, maxPercent: 0 };
+  }
   override revalidateDiscountsAgainstPreview(): void {}
-  override revalidateLineOverrides(): boolean { return false; }
-  override getBlockingCartValidationErrorKey(): string | null { return null; }
-  override normalizeHsnCode(): string | null { return null; }
-  override normalizeAmount(): number { return 0; }
-  override toFiniteAmount(): number { return 0; }
-  override roundAmount(value: number): number { return value; }
-  override areAmountsEqual(left: number, right: number): boolean { return left === right; }
+  override revalidateLineOverrides(): boolean {
+    return false;
+  }
+  override getBlockingCartValidationErrorKey(): string | null {
+    return null;
+  }
+  override normalizeHsnCode(): string | null {
+    return null;
+  }
+  override normalizeAmount(): number {
+    return 0;
+  }
+  override toFiniteAmount(): number {
+    return 0;
+  }
+  override roundAmount(value: number): number {
+    return value;
+  }
+  override areAmountsEqual(left: number, right: number): boolean {
+    return left === right;
+  }
   override enforceNoCustomerCreditRestrictions(): void {}
   override resetSearchAndPickerState(): void {}
   override applyProductDefaultsForLine(): void {}
-  override getEventNotificationKey(): string { return 'test'; }
+  override getEventNotificationKey(): string {
+    return 'test';
+  }
   override detectAndHighlightChangedRows(): void {}
   override async searchOfflineCatalog(): Promise<void> {}
   override async refreshOfflinePreview(): Promise<void> {}
@@ -147,38 +200,8 @@ function buildService(saleServiceOverrides: Partial<{ verifyCreditNote: ReturnTy
         },
       },
       { provide: SaleCartStateService, useValue: cartState },
-      {
-        provide: SalePreviewService,
-        useValue: {
-          checkoutPreview: signal(null),
-          isPreviewLoading: signal(false),
-          previewError: signal(''),
-          beginPreviewRequest: vi.fn(() => 1),
-          finishPreviewRequest: vi.fn(),
-          refreshOnlinePreview: vi.fn(),
-          refreshOnServerUpdate: vi.fn(),
-          clearPreviewState: vi.fn(),
-          triggerServerUpdateRefresh: vi.fn(),
-          clearPreviewError: vi.fn(),
-          markPreviewInvalid: vi.fn(),
-        },
-      },
-      {
-        provide: OfflineSaleStateService,
-        useValue: {
-          offlineDeviceSettings: signal(null),
-          snapshotCompletedAt: signal(null),
-          offlinePendingCount: signal(0),
-          offlineNeedsReviewCount: signal(0),
-          offlineInvoiceRemaining: signal(0),
-          offlineCatalog: signal([]),
-          offlineCustomers: signal([]),
-          searchOfflineCatalog: vi.fn(),
-          buildOfflinePreview: vi.fn(),
-          submitOfflineSale: vi.fn(),
-          refreshSnapshot: vi.fn(),
-        },
-      },
+      salePreviewProvider(),
+      offlineSalesProvider(),
       { provide: SaleService, useValue: saleService },
     ],
   });
@@ -186,6 +209,45 @@ function buildService(saleServiceOverrides: Partial<{ verifyCreditNote: ReturnTy
   return { service: TestBed.inject(TestCreditNoteService), saleService, cartState };
 }
 
+function offlineSalesProvider() {
+  return {
+    provide: OfflineSaleStateService,
+    useValue: {
+      offlineDeviceSettings: signal(null),
+      snapshotCompletedAt: signal(null),
+      offlinePendingCount: signal(0),
+      offlineNeedsReviewCount: signal(0),
+      offlineInvoiceRemaining: signal(0),
+      offlineCatalog: signal([]),
+      offlineCustomers: signal([]),
+      searchOfflineCatalog: vi.fn(),
+      buildOfflinePreview: vi.fn(),
+      submitOfflineSale: vi.fn(),
+      refreshSnapshot: vi.fn(),
+    },
+  };
+}
+
+function salePreviewProvider() {
+  return {
+    provide: SalePreviewService,
+    useValue: {
+      checkoutPreview: signal(null),
+      isPreviewLoading: signal(false),
+      previewError: signal(''),
+      beginPreviewRequest: vi.fn(() => 1),
+      finishPreviewRequest: vi.fn(),
+      refreshOnlinePreview: vi.fn(),
+      refreshOnServerUpdate: vi.fn(),
+      clearPreviewState: vi.fn(),
+      triggerServerUpdateRefresh: vi.fn(),
+      clearPreviewError: vi.fn(),
+      markPreviewInvalid: vi.fn(),
+    },
+  };
+}
+
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('NewSalePageCreditNoteService', () => {
   describe('offline confirmation printing', () => {
     afterEach(() => vi.restoreAllMocks());

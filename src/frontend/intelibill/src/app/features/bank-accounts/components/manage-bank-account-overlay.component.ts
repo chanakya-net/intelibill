@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { type OnInit, ChangeDetectionStrategy, Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { BankAccountFormComponent } from '../../../shared/components/bank-account-form/bank-account-form.component';
 import { InputValidators } from '../../../shared/forms/input-validation';
-import { BankAccount } from '../services/bank-account.service';
+import type { BankAccount } from '../services/bank-account.service';
 import { BankAccountsFacade } from '../state/bank-accounts.facade';
 
 @Component({

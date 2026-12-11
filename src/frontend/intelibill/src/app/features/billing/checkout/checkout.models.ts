@@ -50,7 +50,12 @@ export interface Quote {
   readonly previewStartsAt: string;
   readonly previewEndsAt: string;
   readonly expiresAt: string;
-  readonly startRule: 'Fulfilment' | 'PriorPaidThrough' | 'RestoredAccess' | 'CapacityIncrease' | 'PlanSwitch';
+  readonly startRule:
+    | 'Fulfilment'
+    | 'PriorPaidThrough'
+    | 'RestoredAccess'
+    | 'CapacityIncrease'
+    | 'PlanSwitch';
   readonly planSwitch?: {
     readonly priorPricePaise: number;
     readonly creditPaise: number;
@@ -59,11 +64,28 @@ export interface Quote {
     readonly priorEndsAt: string;
   };
   readonly graceDaysIncluded: number;
-  readonly freshStart?: { readonly policy: 'paid-fresh-start/1'; readonly trialShopCount: number; readonly trialSourceHash: string };
-  readonly replacement?: { readonly replacementId: string; readonly outgoingShopId: string; readonly incomingShopId: string };
-  readonly reduction?: { readonly scheduleId: string; readonly scheduleHash: string; readonly sourceShopCount: number; readonly sourceShopHash: string };
+  readonly freshStart?: {
+    readonly policy: 'paid-fresh-start/1';
+    readonly trialShopCount: number;
+    readonly trialSourceHash: string;
+  };
+  readonly replacement?: {
+    readonly replacementId: string;
+    readonly outgoingShopId: string;
+    readonly incomingShopId: string;
+  };
+  readonly reduction?: {
+    readonly scheduleId: string;
+    readonly scheduleHash: string;
+    readonly sourceShopCount: number;
+    readonly sourceShopHash: string;
+  };
   readonly developmentFixture: boolean;
-  readonly acceptance: { readonly operationKey: string; readonly snapshotHash: string; readonly acceptedAt: string } | null;
+  readonly acceptance: {
+    readonly operationKey: string;
+    readonly snapshotHash: string;
+    readonly acceptedAt: string;
+  } | null;
 }
 
 export interface CheckoutShop {

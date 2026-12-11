@@ -1,3 +1,4 @@
+import { requiredValue } from '../../../../tests/helpers/required-value';
 import { ADMIN_LIVE_TRANSPORT } from '../../core/live/admin-live-transport';
 import { emptyAdminLookups } from '../lookups/admin-record-picker.testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -74,7 +75,10 @@ function installControllableStorage() {
               get(key: string) {
                 const read = { result: structuredClone(records.get(key)), onsuccess: () => {} };
                 queueMicrotask(() => {
-                  if (fault) { tx.onabort(); return; }
+                  if (fault) {
+                    tx.onabort();
+                    return;
+                  }
                   read.onsuccess();
                   for (const [k, v] of staged) records.set(k, v);
                   tx.oncomplete();
@@ -88,7 +92,10 @@ function installControllableStorage() {
         },
       };
       const opening = { result: database, onupgradeneeded: () => {}, onsuccess: () => {}, onerror: () => {} };
-      queueMicrotask(() => { opening.onupgradeneeded(); opening.onsuccess(); });
+      queueMicrotask(() => {
+        opening.onupgradeneeded();
+        opening.onsuccess();
+      });
       return opening;
     },
   });
@@ -129,7 +136,11 @@ export async function open(
   const sessionId = signal<string | null>(session);
   const grants = signal<readonly string[]>(capabilities);
   const settleSpy = vi.fn((notice: string) => {
-    if (notice === 'ended') { adminId.set(null); sessionId.set(null); grants.set([]); }
+    if (notice === 'ended') {
+      adminId.set(null);
+      sessionId.set(null);
+      grants.set([]);
+    }
     return notice;
   });
   const sessionStub = options.withSettle
@@ -165,16 +176,26 @@ export async function open(
     expect(request, `${method} ${url} (alert: ${page().querySelector('[role=alert]')?.textContent?.trim() ?? 'none'})`).toBeDefined();
     return request;
   });
-  const waitForText = (text: string) => vi.waitFor(() => { sync(); expect(page().textContent).toContain(text); });
+  const waitForText = (text: string) => vi.waitFor(() => {
+    sync();
+    expect(page().textContent).toContain(text);
+  });
   const load = async (docs = initialDocs) => {
     (await take('GET', path)).flush(view(docs));
-    await vi.waitFor(() => { sync(); expect(page().querySelector('#order-heading')).not.toBeNull(); });
+    await vi.waitFor(() => {
+      sync();
+      expect(page().querySelector('#order-heading')).not.toBeNull();
+    });
   };
   sync();
   if ((options.autoLoad ?? true) && capabilities.includes('billing')) await load();
   return {
     liveHint: () => liveHint(), records, failNext, http, page, take, sync, waitForText, params, adminId, sessionId, grants, settleSpy, load,
-    reload: () => { fixture.destroy(); fixture = makeFixture(); sync(); },
+    reload: () => {
+      fixture.destroy();
+      fixture = makeFixture();
+      sync();
+    },
   };
 }
 
@@ -182,32 +203,32 @@ export type Harness = Awaited<ReturnType<typeof open>>;
 
 export function review(h: Harness, fileBytes = bytes, name = metadata.fileName, size = fileBytes.length) {
   const page = h.page();
-  const input = page.querySelector<HTMLInputElement>('input[type=file]')!;
+  const input = requiredValue(page.querySelector<HTMLInputElement>('input[type=file]'));
   const read = vi.fn(async () => Uint8Array.from(fileBytes).buffer);
   Object.defineProperty(input, 'files', {
     configurable: true,
     value: { item: () => ({ name, type: 'application/pdf', size, arrayBuffer: read }) },
   });
   for (const key of ['issuerName', 'issuerReference', 'issuedOn'] as const) {
-    page.querySelector<HTMLInputElement>(`[name=${key}]`)!.value = metadata[key];
+    requiredValue(page.querySelector<HTMLInputElement>(`[name=${key}]`)).value = metadata[key];
   }
-  input.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  requiredValue(input.form).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   return read;
 }
 
 export function submitCorrection(h: Harness, meta: typeof v2Metadata, fileBytes: Uint8Array, reason: string) {
   const page = h.page();
-  const input = page.querySelector<HTMLInputElement>('input[type=file]')!;
+  const input = requiredValue(page.querySelector<HTMLInputElement>('input[type=file]'));
   const read = vi.fn(async () => Uint8Array.from(fileBytes).buffer);
   Object.defineProperty(input, 'files', {
     configurable: true,
     value: { item: () => ({ name: meta.fileName, type: 'application/pdf', size: fileBytes.length, arrayBuffer: read }) },
   });
-  page.querySelector<HTMLInputElement>('[name=issuerName]')!.value = meta.issuerName;
-  page.querySelector<HTMLInputElement>('[name=issuerReference]')!.value = meta.issuerReference;
-  page.querySelector<HTMLInputElement>('[name=issuedOn]')!.value = meta.issuedOn;
-  page.querySelector<HTMLTextAreaElement>('[name=reason]')!.value = reason;
-  input.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  requiredValue(page.querySelector<HTMLInputElement>('[name=issuerName]')).value = meta.issuerName;
+  requiredValue(page.querySelector<HTMLInputElement>('[name=issuerReference]')).value = meta.issuerReference;
+  requiredValue(page.querySelector<HTMLInputElement>('[name=issuedOn]')).value = meta.issuedOn;
+  requiredValue(page.querySelector<HTMLTextAreaElement>('[name=reason]')).value = reason;
+  requiredValue(input.form).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 }
 
 export async function post(h: Harness, suffix: string) {
@@ -226,14 +247,15 @@ export async function confirm(h: Harness) {
   await h.waitForText('Invoice metadata preview');
   expect(h.page().querySelectorAll('iframe, embed, object')).toHaveLength(0);
   click(h, 'Attach accounting invoice', false);
-  h.page().querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+  requiredValue(h.page().querySelector<HTMLInputElement>('input[type=checkbox]')).click();
   h.sync();
   click(h, 'Attach accounting invoice');
   return post(h, '');
 }
 
 export async function openCorrectionPreview(
-  h: Harness, predecessorId: string, predecessorVersion: number, docs: unknown[],
+  h: Harness,
+  { predecessorId, predecessorVersion, docs }: { predecessorId: string; predecessorVersion: number; docs: unknown[] },
   meta: typeof v2Metadata, fileBytes: Uint8Array, reason: string, previewDigest: string,
 ) {
   click(h, 'Supersede current invoice');
@@ -251,7 +273,7 @@ export async function openCorrectionPreview(
 
 export async function confirmCorrectionUpload(h: Harness, predecessorId: string) {
   click(h, 'Attach corrective invoice', false);
-  h.page().querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+  requiredValue(h.page().querySelector<HTMLInputElement>('input[type=checkbox]')).click();
   h.sync();
   click(h, 'Attach corrective invoice');
   return post(h, `/${predecessorId}/supersede`);
@@ -264,6 +286,6 @@ export function badges(h: Harness) {
 export function click(h: Harness, label: string, enabled = true) {
   const button = [...h.page().querySelectorAll('button')].find(candidate => candidate.textContent?.trim() === label);
   expect(button, `button "${label}"`).toBeDefined();
-  expect(button!.disabled).toBe(!enabled);
-  if (enabled) button!.click();
+  expect(requiredValue(button).disabled).toBe(!enabled);
+  if (enabled) requiredValue(button).click();
 }

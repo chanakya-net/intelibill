@@ -9,7 +9,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { FinancialOperationIntentService } from '../../../core/services/financial-operation-intent.service';
 import { MakePaymentOverlayComponent } from './make-payment-overlay.component';
 import { SuppliersFacade } from '../state/suppliers.facade';
-import { Supplier } from '../services/supplier.service';
+import type { Supplier } from '../services/supplier.service';
 
 const mockSupplier: Supplier = {
   supplierId: 's1',
@@ -32,6 +32,7 @@ const paymentIntents = {
   check: vi.fn(),
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('MakePaymentOverlayComponent', () => {
   const isSubmittingSignal = signal(false);
   const errorSignal = signal('');
@@ -44,7 +45,10 @@ describe('MakePaymentOverlayComponent', () => {
     makePayment: vi.fn(),
   };
 
-  function setup(): { component: MakePaymentOverlayComponent; fixture: ReturnType<typeof TestBed.createComponent<MakePaymentOverlayComponent>> } {
+  function setup(): {
+    component: MakePaymentOverlayComponent;
+    fixture: ReturnType<typeof TestBed.createComponent<MakePaymentOverlayComponent>>
+  } {
     TestBed.configureTestingModule({
       imports: [
         MakePaymentOverlayComponent,
@@ -100,7 +104,9 @@ describe('MakePaymentOverlayComponent', () => {
     isSubmittingSignal.set(true);
 
     let emitted = false;
-    component.closeRequested.subscribe(() => { emitted = true; });
+    component.closeRequested.subscribe(() => {
+      emitted = true;
+    });
     component.onClose();
 
     expect(emitted).toBe(false);
@@ -110,7 +116,9 @@ describe('MakePaymentOverlayComponent', () => {
     const { component } = setup();
 
     let emitted = false;
-    component.closeRequested.subscribe(() => { emitted = true; });
+    component.closeRequested.subscribe(() => {
+      emitted = true;
+    });
     component.onClose();
 
     expect(emitted).toBe(true);

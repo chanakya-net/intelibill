@@ -42,6 +42,7 @@ const makeItem = (overrides: Partial<SaleItemDto> = {}): SaleItemDto => ({
   ...overrides,
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SaleLineItemsTableComponent', () => {
   it('renders line item subtotals tax total, and discount', async () => {
     await TestBed.configureTestingModule({

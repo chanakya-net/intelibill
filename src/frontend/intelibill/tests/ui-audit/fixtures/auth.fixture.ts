@@ -6,7 +6,7 @@ import type {
   AuthResult,
   AuthUser,
 } from '../../../src/app/core/auth/auth.models';
-import { SupportedLanguage } from '../../../src/app/core/i18n/language.constants';
+import type { SupportedLanguage } from '../../../src/app/core/i18n/language.constants';
 
 const LANGUAGE_STORAGE_KEY = 'inventory.preferences.language';
 

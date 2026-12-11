@@ -131,6 +131,7 @@ export class AccountClosureComponent {
     }
   }
 
+  // eslint-disable-next-line complexity -- Failure classification controls whether the proposal can be retried.
   private async handleProposalFailure(error: unknown, scope: string, generation: number, submittedKey?: string) {
     if (error instanceof HttpErrorResponse && error.status === 409 && error.error?.code === 'Closure.ReviewChanged' && submittedKey) {
       try {
@@ -160,7 +161,14 @@ export class AccountClosureComponent {
     this.busy.set(true);
     try {
       const draft = await this.drafts.prepare(scope, operationKey, {
-        scope, proposalId: proposal.id, shopIds: proposal.shops.map(shop => shop.shopId), command: { operationKey, scopeDigest: proposal.scopeDigest, confirmed: true } satisfies AccountClosureCommand,
+        scope,
+        proposalId: proposal.id,
+        shopIds: proposal.shops.map((shop) => shop.shopId),
+        command: {
+          operationKey,
+          scopeDigest: proposal.scopeDigest,
+          confirmed: true,
+        } satisfies AccountClosureCommand,
       });
       if (!this.current(scope, generation)) return;
       this.draft.set(draft);
@@ -174,6 +182,7 @@ export class AccountClosureComponent {
     }
   }
 
+  // eslint-disable-next-line complexity -- Retry must recheck the saved intent against the current scope.
   protected async retry() {
     const scope = this.scope();
     const draft = this.draft();

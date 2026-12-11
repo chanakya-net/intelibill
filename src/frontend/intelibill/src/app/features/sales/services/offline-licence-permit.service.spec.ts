@@ -15,6 +15,7 @@ import { TillContextService } from '../../tills/services/till-context.service';
 import { OfflinePermitClockIndexedDbService } from '../../../core/storage/offline-permit-clock-indexeddb.service';
 import { OFFLINE_PERMIT_PUBLIC_KEYS } from '../utils/offline-permit-signature';
 import { OfflineLicencePermitService } from './offline-licence-permit.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const PERMIT_FIXTURE_PATH = resolve(process.cwd(), '../../../tests/contracts/licensing/offline-permit-v1.json');
 const DELIVERY_FIXTURE_PATH = resolve(process.cwd(), '../../../tests/contracts/licensing/offline-permit-delivery-v1.json');
@@ -29,6 +30,7 @@ const deliveryFixture = JSON.parse(readFileSync(DELIVERY_FIXTURE_PATH, 'utf8')) 
   refusedRecord: { licencePermit: Record<string, unknown> };
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('OfflineLicencePermitService', () => {
   const fields = permitFixture.permit.fields;
   const shopId = fields['shopId'];
@@ -44,9 +46,11 @@ describe('OfflineLicencePermitService', () => {
   let storedLease: InvoiceLeaseSnapshot | null;
 
   const settingsStorage = {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     loadSettings: vi.fn((_shopId: string) => storedSettings),
     updateSettings: vi.fn((_shopId: string, updater: (current: OfflineSalesDeviceSettings) => OfflineSalesDeviceSettings) => {
-      if (!storedSettings) return null;
+      if (!storedSettings)
+        return null;
       storedSettings = updater(storedSettings);
       return storedSettings;
     }),
@@ -54,8 +58,14 @@ describe('OfflineLicencePermitService', () => {
 
   const leaseDb = {
     loadLease: vi.fn(async () => storedLease),
-    attachPermitUnderLock: vi.fn(async (_shop: string, _device: string, _fy: string, permit: any) => {
-      if (!storedLease || storedLease.leaseId !== permit.leaseId) return null;
+    attachPermitUnderLock: vi.fn(async (
+      _shop: string,
+      _device: string,
+      _fy: string,
+      permit: NonNullable<NonNullable<typeof storedLease>['offlinePermit']>
+    ) => {
+      if (!storedLease || storedLease.leaseId !== permit.leaseId)
+        return null;
       storedLease = { ...storedLease, offlinePermit: permit };
       return permit;
     }),
@@ -169,20 +179,20 @@ describe('OfflineLicencePermitService', () => {
 
   it('returns null when the lease is legacy, expired, or enabled by another user', async () => {
     const service = setup();
-    storedLease = { ...storedLease!, licenceEvidence: null };
+    storedLease = { ...requiredValue(storedLease), licenceEvidence: null };
     expect(await service.resolveBinding(shopId)).toBeNull();
 
-    storedLease = { ...storedLease!, licenceEvidence: deliveryFixture.leaseEvidence, expiresAt: '2020-01-01T00:00:00Z' };
+    storedLease = { ...storedLease, licenceEvidence: deliveryFixture.leaseEvidence, expiresAt: '2020-01-01T00:00:00Z' };
     expect(await service.resolveBinding(shopId)).toBeNull();
 
-    storedLease = { ...storedLease!, expiresAt: '2099-01-01T00:00:00Z' };
-    storedSettings = { ...storedSettings!, enabledByUserId: 'another-user' };
+    storedLease = { ...storedLease, expiresAt: '2099-01-01T00:00:00Z' };
+    storedSettings = { ...requiredValue(storedSettings), enabledByUserId: 'another-user' };
     expect(await service.resolveBinding(shopId)).toBeNull();
   });
 
   it('attaches a verified permit to the lease record and projects its display summary to settings', async () => {
     const service = setup();
-    const binding = (await service.resolveBinding(shopId))!;
+    const binding = requiredValue((await service.resolveBinding(shopId)));
 
     const accepted = await service.acceptDeliveredPermitUnderLock(
       binding,
@@ -207,7 +217,7 @@ describe('OfflineLicencePermitService', () => {
 
   it('leaves stored permit untouched when record is refused or lease was replaced', async () => {
     const service = setup();
-    const binding = (await service.resolveBinding(shopId))!;
+    const binding = requiredValue((await service.resolveBinding(shopId)));
 
     const refused = await service.acceptDeliveredPermitUnderLock(
       binding,
@@ -219,7 +229,7 @@ describe('OfflineLicencePermitService', () => {
     expect(leaseDb.attachPermitUnderLock).not.toHaveBeenCalled();
 
     // Another tab replaced the lease with a different leaseId.
-    storedLease = { ...storedLease!, leaseId: 'newer-lease' };
+    storedLease = { ...requiredValue(storedLease), leaseId: 'newer-lease' };
     const stale = await service.acceptDeliveredPermitUnderLock(
       binding,
       deliveryFixture.issuedRecord.licencePermit,
@@ -232,7 +242,7 @@ describe('OfflineLicencePermitService', () => {
 
   it('adopts the signed server time as clock evidence only when the delivered signature verifies against a pin', async () => {
     const service = setup({ [permitFixture.key.keyId]: permitFixture.key.publicKeySpki });
-    const binding = (await service.resolveBinding(shopId))!;
+    const binding = requiredValue((await service.resolveBinding(shopId)));
 
     const stored = await service.acceptDeliveredPermitUnderLock(
       binding,
@@ -255,7 +265,7 @@ describe('OfflineLicencePermitService', () => {
 
   it('still stores a delivered permit this build cannot verify, but establishes no clock evidence from it', async () => {
     const service = setup({});
-    const binding = (await service.resolveBinding(shopId))!;
+    const binding = requiredValue((await service.resolveBinding(shopId)));
 
     const stored = await service.acceptDeliveredPermitUnderLock(
       binding,
@@ -271,7 +281,7 @@ describe('OfflineLicencePermitService', () => {
   it('keeps the stored permit when clock evidence cannot be written', async () => {
     clock.rebase.mockRejectedValueOnce(new Error('storage unavailable'));
     const service = setup({ [permitFixture.key.keyId]: permitFixture.key.publicKeySpki });
-    const binding = (await service.resolveBinding(shopId))!;
+    const binding = requiredValue((await service.resolveBinding(shopId)));
 
     const stored = await service.acceptDeliveredPermitUnderLock(
       binding,
@@ -300,7 +310,7 @@ describe('OfflineLicencePermitService', () => {
 
   it('reports permitUnverified when the stored permit was signed by an unpinned key or tampered with', async () => {
     const deliverService = setup({ [permitFixture.key.keyId]: permitFixture.key.publicKeySpki });
-    const binding = (await deliverService.resolveBinding(shopId))!;
+    const binding = requiredValue((await deliverService.resolveBinding(shopId)));
     await deliverService.acceptDeliveredPermitUnderLock(
       binding,
       deliveryFixture.issuedRecord.licencePermit,
@@ -315,9 +325,9 @@ describe('OfflineLicencePermitService', () => {
     TestBed.resetTestingModule();
     const pinnedService = setup({ [permitFixture.key.keyId]: permitFixture.key.publicKeySpki });
     storedLease = {
-      ...storedLease!,
+      ...requiredValue(storedLease),
       offlinePermit: {
-        ...storedLease!.offlinePermit!,
+        ...requiredValue(requiredValue(storedLease).offlinePermit),
         validUntil: '2099-12-31T23:59:59.000000Z',
       },
     };
@@ -326,7 +336,7 @@ describe('OfflineLicencePermitService', () => {
 
   async function storeDeliveredPermit(): Promise<OfflineLicencePermitService> {
     const service = setup({ [permitFixture.key.keyId]: permitFixture.key.publicKeySpki });
-    const binding = (await service.resolveBinding(shopId))!;
+    const binding = requiredValue((await service.resolveBinding(shopId)));
     await service.acceptDeliveredPermitUnderLock(
       binding,
       deliveryFixture.issuedRecord.licencePermit,
@@ -354,7 +364,7 @@ describe('OfflineLicencePermitService', () => {
   it('reports permitNotCurrent when the permit was issued for another sign-in', async () => {
     const service = await storeDeliveredPermit();
     vi.useFakeTimers({ toFake: ['Date'], now: insidePermitWindow });
-    sessionSignal.update((session) => ({ ...session!, sessionId: 'a-later-sign-in' }));
+    sessionSignal.update((session) => ({ ...requiredValue(session), sessionId: 'a-later-sign-in' }));
 
     expect(await service.issuanceReadiness(shopId)).toBe('permitNotCurrent');
   });
@@ -362,7 +372,7 @@ describe('OfflineLicencePermitService', () => {
   it('stays ready for a shop being managed while another shop is the active one', async () => {
     const service = await storeDeliveredPermit();
     vi.useFakeTimers({ toFake: ['Date'], now: insidePermitWindow });
-    sessionSignal.update((session) => ({ ...session!, activeShopId: 'another-shop' }));
+    sessionSignal.update((session) => ({ ...requiredValue(session), activeShopId: 'another-shop' }));
 
     expect(await service.issuanceReadiness(shopId)).toBe('ready');
   });
@@ -370,7 +380,7 @@ describe('OfflineLicencePermitService', () => {
   it('reports permitNotCurrent when the lease lost its licence grant or ends before the permit does', async () => {
     const service = await storeDeliveredPermit();
     vi.useFakeTimers({ toFake: ['Date'], now: insidePermitWindow });
-    const leaseWithPermit = storedLease!;
+    const leaseWithPermit = requiredValue(storedLease);
 
     storedLease = { ...leaseWithPermit, licenceEvidence: null };
     expect(await service.issuanceReadiness(shopId)).toBe('permitNotCurrent');

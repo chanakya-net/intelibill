@@ -1,13 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  type OnChanges,
+  type OnDestroy,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   EventEmitter,
   Input,
-  OnChanges,
-  OnDestroy,
   Output,
   computed,
   inject,
@@ -18,7 +18,7 @@ import { FormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IbButtonDirective } from '@intelibill/ui';
 import { LucideRefreshCw } from '@lucide/angular';
-import { Subscription, forkJoin } from 'rxjs';
+import { type Subscription, forkJoin } from 'rxjs';
 
 import { ExpiryPolicyService, type ExpiryReadiness } from '../services/expiry-policy.service';
 import type { ExpiryPolicySettings, ExpiryPolicyState } from '../services/expiry.models';
@@ -267,6 +267,7 @@ export class ExpiryPolicyFormComponent implements OnChanges, OnDestroy {
 
   private apply(state: ExpiryPolicyState): void {
     this.state.set(state);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Rest destructuring strips these fields from the outgoing object.
     const { version: _serverVersion, ...settings } = state.effectivePolicy;
     this.policy = settings;
     this.inherit = !state.overridePolicy;

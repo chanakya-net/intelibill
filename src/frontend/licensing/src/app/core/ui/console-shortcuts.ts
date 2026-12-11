@@ -1,9 +1,10 @@
-import { Router } from '@angular/router';
-import { IbShortcutRegistryService, IbThemeService, type IbCommandItem, type IbShortcutEntry } from '@intelibill/ui';
-import { TranslocoService } from '@jsverse/transloco';
-import { LucideKeyboard, LucideMoon } from '@lucide/angular';
+import { consoleIcon } from '../../console-icon';
+import type { Router } from '@angular/router';
+import type { IbShortcutRegistryService, IbThemeService, IbCommandItem, IbShortcutEntry } from '@intelibill/ui';
+import type { TranslocoService } from '@jsverse/transloco';
+import { LucideKeyboard, LucideMoon } from '@lucide/icons';
 
-import { type ConsoleNavGroup } from '../../console-navigation';
+import type { ConsoleNavGroup } from '../../console-navigation';
 
 const sidebarCollapseKey = 'intelibill.licensing.sidebar-collapsed.v1';
 
@@ -100,7 +101,7 @@ export function buildConsoleCommands(deps: ConsoleShortcutDeps): IbCommandItem[]
       id: 'adm-cmd-theme',
       label: transloco.translate('console.shell.themeCycle'),
       group: globalGroup,
-      icon: LucideMoon.icon,
+      icon: consoleIcon(LucideMoon),
       shortcut: shortcuts.formatCombo('Alt+Shift+M'),
       keywords: ['theme', 'dark', 'light'],
       run: () => theme.cyclePreference(),
@@ -109,7 +110,7 @@ export function buildConsoleCommands(deps: ConsoleShortcutDeps): IbCommandItem[]
       id: 'adm-cmd-shortcuts',
       label: transloco.translate('console.shell.shortcuts'),
       group: globalGroup,
-      icon: LucideKeyboard.icon,
+      icon: consoleIcon(LucideKeyboard),
       shortcut: ['?'],
       keywords: ['keyboard', 'help'],
       run: () => shortcuts.openCheatsheet(),

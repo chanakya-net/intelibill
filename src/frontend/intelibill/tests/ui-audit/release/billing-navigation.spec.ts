@@ -42,7 +42,8 @@ const authority = {
   schemaVersion: 1, shopId: SHOP_A, authorityVerifiedAt: '2028-02-20T04:30:00Z', validUntil: '2028-02-22T04:30:00Z', enforced: false,
 };
 const acceptedQuote = {
-  schemaVersion: 1, accountId: ACCOUNT, orderId: ORDER, reference: 'ORD-8M7P-K9V2', revision: 1, planVersionId: '54000000-0000-4000-8000-000000000004',
+  schemaVersion: 1, accountId: ACCOUNT, orderId: ORDER, reference: 'ORD-8M7P-K9V2', revision: 1,
+  planVersionId: '54000000-0000-4000-8000-000000000004',
   planName: 'Starter Monthly', planVersion: 1, period: 'Month', termId: null, amountPaise: 12000, currency: 'INR',
   priceBasis: 'TaxInclusiveFinal', capacity: 1, membersPerShop: 5, shopCount: 1, shopHash: SHOP_HASH,
   snapshotHash: 'a'.repeat(64), customerTermsVersion: 'terms-v1', refundPolicyVersion: 'refund-v1',
@@ -145,7 +146,14 @@ async function installStaff(page: Page, origin: string, lang: string, width: num
     }
     if (path.endsWith(`/shops/${SHOP_A}/trading-authority`)) return route.fulfill({ json: authority });
     if (path.endsWith(`/shops/${SHOP_A}/notices`)) {
-      return route.fulfill({ json: { schemaVersion: 1, shopId: SHOP_A, evaluatedAt: shopStatus.evaluatedAt, notices: [], nextDueAt: null, nextCursor: null } });
+      return route.fulfill({ json: {
+        schemaVersion: 1,
+        shopId: SHOP_A,
+        evaluatedAt: shopStatus.evaluatedAt,
+        notices: [],
+        nextDueAt: null,
+        nextCursor: null
+      } });
     }
     return route.fulfill({ status: 404, json: { code: 'Fixture.NotFound', status: 404 } });
   });
@@ -172,7 +180,12 @@ async function installBillingReceipt(page: Page, origin: string, lang: string, w
     }
     if (path.endsWith(`/accounts/${ACCOUNT}/orders/${ORDER}`)) return route.fulfill({ json: acceptedQuote });
     if (path.endsWith(`/accounts/${ACCOUNT}/orders/${ORDER}/shops`)) {
-      return route.fulfill({ json: { accountId: ACCOUNT, orderId: ORDER, items: [{ shopId: SHOP_A, name: 'Shop A', termId: null }], nextCursor: null } });
+      return route.fulfill({ json: {
+        accountId: ACCOUNT,
+        orderId: ORDER,
+        items: [{ shopId: SHOP_A, name: 'Shop A', termId: null }],
+        nextCursor: null
+      } });
     }
     if (path.endsWith(`/accounts/${ACCOUNT}/orders/${ORDER}/payment`)) return route.fulfill({ json: verifiedPendingAccess });
     if (path.endsWith(`/accounts/${ACCOUNT}/orders/${ORDER}/payment/confirmations`)) {
@@ -227,6 +240,7 @@ async function noOverflow(page: Page, width: number) {
 
 test.use({ serviceWorkers: 'block', timezoneId: 'America/New_York', locale: 'en-US' });
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('BillingNavigation merchant billing navigation matrix', () => {
   let server: Awaited<ReturnType<typeof startPurchaseReceivingServer>>;
 
@@ -289,7 +303,8 @@ test.describe('BillingNavigation merchant billing navigation matrix', () => {
         }
       });
 
-      test(`billing member traverses verified receipt retry and confirmation by keyboard in ${lang} at ${width}px`, async ({ page }, info) => {
+      test(`billing member traverses verified receipt retry and confirmation by keyboard in ${lang} at ${width}px`,
+        async ({ page }, info) => {
         const dict = dictionary(lang);
         const ledger = await installBillingReceipt(page, server.origin, lang, width);
         await page.goto(`${server.origin}/billing/accounts/${ACCOUNT}/checkout?order=${ORDER}`);

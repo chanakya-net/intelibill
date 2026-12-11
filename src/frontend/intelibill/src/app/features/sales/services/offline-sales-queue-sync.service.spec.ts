@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
@@ -12,11 +13,11 @@ import type { OfflineQueuedSaleRecord } from './offline-sale-core.types';
 import { OfflineSalesQueueIndexedDbService } from './offline-sales-queue-indexeddb.service';
 import { OfflineSalesQueueSyncService } from './offline-sales-queue-sync.service';
 import { SaleService } from './sale.service';
-import { isOfflineSaleSyncRetryable } from '../utils/offline-sale-sync.mapper';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { StaleScopeError } from '../../../core/context/scoped-request';
 import { AppReloadService } from '../../../core/services/app-reload.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('OfflineSalesQueueSyncService', () => {
   const activeSession = signal<AuthSession | null>(makeSession('shop-1'));
   const canReachApi = signal(true);
@@ -167,12 +168,26 @@ describe('OfflineSalesQueueSyncService', () => {
   it('locks concurrent sync runs per shop and device', async () => {
     const service = setup();
     queueDb.getPendingSales.mockResolvedValue([makeRecord('sale-1')]);
-    const response$ = new Subject<{ results: { clientSaleId: string; status: string; saleId: string; invoiceNumber: string; errors: never[]; warnings: never[] }[] }>();
+    const response$ = new Subject<{ results: {
+      clientSaleId: string;
+      status: string;
+      saleId: string;
+      invoiceNumber: string;
+      errors: never[];
+      warnings: never[]
+    }[] }>();
     saleService.syncOfflineSales.mockReturnValue(response$);
 
     const first = service.syncForShop('shop-1', 'device-1');
     const second = service.syncForShop('shop-1', 'device-1');
-    response$.next({ results: [{ clientSaleId: 'sale-1', status: 'Synced', saleId: 'server-1', invoiceNumber: 'INV-sale-1', errors: [], warnings: [] }] });
+    response$.next({ results: [{
+      clientSaleId: 'sale-1',
+      status: 'Synced',
+      saleId: 'server-1',
+      invoiceNumber: 'INV-sale-1',
+      errors: [],
+      warnings: []
+    }] });
     response$.complete();
     await Promise.all([first, second]);
 
@@ -182,12 +197,26 @@ describe('OfflineSalesQueueSyncService', () => {
   it('locks a single-record manual retry behind an in-flight shop sync', async () => {
     const service = setup();
     queueDb.getPendingSales.mockResolvedValue([makeRecord('sale-1')]);
-    const response$ = new Subject<{ results: { clientSaleId: string; status: string; saleId: string; invoiceNumber: string; errors: never[]; warnings: never[] }[] }>();
+    const response$ = new Subject<{ results: {
+      clientSaleId: string;
+      status: string;
+      saleId: string;
+      invoiceNumber: string;
+      errors: never[];
+      warnings: never[]
+    }[] }>();
     saleService.syncOfflineSales.mockReturnValue(response$);
 
     const syncRun = service.syncForShop('shop-1', 'device-1');
     const retryRun = service.retryQueuedSale('shop-1', 'device-1', 'sale-1');
-    response$.next({ results: [{ clientSaleId: 'sale-1', status: 'created', saleId: 'server-1', invoiceNumber: 'INV-sale-1', errors: [], warnings: [] }] });
+    response$.next({ results: [{
+      clientSaleId: 'sale-1',
+      status: 'created',
+      saleId: 'server-1',
+      invoiceNumber: 'INV-sale-1',
+      errors: [],
+      warnings: []
+    }] });
     response$.complete();
     await Promise.all([syncRun, retryRun]);
 
@@ -197,24 +226,79 @@ describe('OfflineSalesQueueSyncService', () => {
 
   it('applies each backend per-sale result independently', async () => {
     const service = setup();
-    queueDb.getPendingSales.mockResolvedValue([makeRecord('created'), makeRecord('duplicate'), makeRecord('warning'), makeRecord('review'), makeRecord('failed')]);
+    queueDb.getPendingSales.mockResolvedValue(
+      [makeRecord('created'), makeRecord('duplicate'), makeRecord('warning'), makeRecord('review'), makeRecord('failed')]
+    );
     saleService.syncOfflineSales.mockReturnValue(of({
       results: [
         { clientSaleId: 'created', status: 'created', saleId: 'server-1', invoiceNumber: 'INV-created', errors: [], warnings: [] },
-        { clientSaleId: 'duplicate', status: 'duplicate', saleId: 'server-duplicate', invoiceNumber: 'INV-duplicate', errors: [], warnings: [] },
-        { clientSaleId: 'warning', status: 'SyncedWithWarnings', saleId: 'server-2', invoiceNumber: 'INV-warning', errors: [], warnings: ['price changed'] },
-        { clientSaleId: 'review', status: 'NeedsReview', saleId: null, invoiceNumber: 'INV-review', errors: [{ code: 'CONFLICT', message: 'Invoice conflict' }], warnings: [] },
-        { clientSaleId: 'failed', status: 'failed', saleId: null, invoiceNumber: 'INV-failed', errors: [{ code: 'RETRY', message: 'Retry later' }], warnings: [] },
+        {
+          clientSaleId: 'duplicate',
+          status: 'duplicate',
+          saleId: 'server-duplicate',
+          invoiceNumber: 'INV-duplicate',
+          errors: [],
+          warnings: []
+        },
+        {
+          clientSaleId: 'warning',
+          status: 'SyncedWithWarnings',
+          saleId: 'server-2',
+          invoiceNumber: 'INV-warning',
+          errors: [],
+          warnings: ['price changed']
+        },
+        {
+          clientSaleId: 'review',
+          status: 'NeedsReview',
+          saleId: null,
+          invoiceNumber: 'INV-review',
+          errors: [{ code: 'CONFLICT', message: 'Invoice conflict' }],
+          warnings: []
+        },
+        {
+          clientSaleId: 'failed',
+          status: 'failed',
+          saleId: null,
+          invoiceNumber: 'INV-failed',
+          errors: [{ code: 'RETRY', message: 'Retry later' }],
+          warnings: []
+        },
       ],
     }));
 
     await service.syncForShop('shop-1', 'device-1');
 
-    expect(queueDb.applySyncResult).toHaveBeenCalledWith('shop-1', 'device-1', 'created', expect.objectContaining({ status: 'Synced', serverSaleId: 'server-1' }));
-    expect(queueDb.applySyncResult).toHaveBeenCalledWith('shop-1', 'device-1', 'duplicate', expect.objectContaining({ status: 'Synced', serverSaleId: 'server-duplicate' }));
-    expect(queueDb.applySyncResult).toHaveBeenCalledWith('shop-1', 'device-1', 'warning', expect.objectContaining({ status: 'SyncedWithWarnings', warnings: ['price changed'] }));
-    expect(queueDb.applySyncResult).toHaveBeenCalledWith('shop-1', 'device-1', 'review', expect.objectContaining({ status: 'NeedsReview', errorCode: 'CONFLICT' }));
-    expect(queueDb.applySyncResult).toHaveBeenCalledWith('shop-1', 'device-1', 'failed', expect.objectContaining({ status: 'Failed', errorCode: 'RETRY' }));
+    expect(queueDb.applySyncResult).toHaveBeenCalledWith(
+      'shop-1',
+      'device-1',
+      'created',
+      expect.objectContaining({ status: 'Synced', serverSaleId: 'server-1' })
+    );
+    expect(queueDb.applySyncResult).toHaveBeenCalledWith(
+      'shop-1',
+      'device-1',
+      'duplicate',
+      expect.objectContaining({ status: 'Synced', serverSaleId: 'server-duplicate' })
+    );
+    expect(queueDb.applySyncResult).toHaveBeenCalledWith(
+      'shop-1',
+      'device-1',
+      'warning',
+      expect.objectContaining({ status: 'SyncedWithWarnings', warnings: ['price changed'] })
+    );
+    expect(queueDb.applySyncResult).toHaveBeenCalledWith(
+      'shop-1',
+      'device-1',
+      'review',
+      expect.objectContaining({ status: 'NeedsReview', errorCode: 'CONFLICT' })
+    );
+    expect(queueDb.applySyncResult).toHaveBeenCalledWith(
+      'shop-1',
+      'device-1',
+      'failed',
+      expect.objectContaining({ status: 'Failed', errorCode: 'RETRY' })
+    );
   });
 
   it('passes frozen discount override and rule metadata to the backend sync request', async () => {
@@ -247,7 +331,14 @@ describe('OfflineSalesQueueSyncService', () => {
       status: 'Syncing',
     });
     saleService.syncOfflineSales.mockReturnValue(of({
-      results: [{ clientSaleId: 'discounted', status: 'created', saleId: 'server-1', invoiceNumber: 'INV-discounted', errors: [], warnings: [] }],
+      results: [{
+        clientSaleId: 'discounted',
+        status: 'created',
+        saleId: 'server-1',
+        invoiceNumber: 'INV-discounted',
+        errors: [],
+        warnings: []
+      }],
     }));
 
     await service.syncForShop('shop-1', 'device-1');
@@ -284,7 +375,18 @@ describe('OfflineSalesQueueSyncService', () => {
       makeRecord('failed', { status: 'Failed' }),
     ]);
     saleService.syncOfflineSales.mockImplementation((request) =>
-      of({ results: request.sales.map((sale) => ({ clientSaleId: sale.clientSaleId, status: 'Synced', saleId: sale.clientSaleId, invoiceNumber: sale.invoiceNumber, errors: [], warnings: [] })) }),
+      of(
+        {
+          results: request.sales.map((sale) => ({
+            clientSaleId: sale.clientSaleId,
+            status: 'Synced',
+            saleId: sale.clientSaleId,
+            invoiceNumber: sale.invoiceNumber,
+            errors: [],
+            warnings: []
+          }))
+        }
+      ),
     );
 
     await service.retryActiveShop();
@@ -396,7 +498,18 @@ describe('OfflineSalesQueueSyncService', () => {
     queueDb.getAllByShopDevice.mockResolvedValue([other, own]);
     queueDb.getStatusCounts.mockResolvedValue({ Pending: 2, Syncing: 0, Synced: 0, SyncedWithWarnings: 0, NeedsReview: 0, Failed: 0 });
     saleService.syncOfflineSales.mockImplementation((request) =>
-      of({ results: request.sales.map((sale) => ({ clientSaleId: sale.clientSaleId, status: 'Synced', saleId: sale.clientSaleId, invoiceNumber: sale.invoiceNumber, errors: [], warnings: [] })) }),
+      of(
+        {
+          results: request.sales.map((sale) => ({
+            clientSaleId: sale.clientSaleId,
+            status: 'Synced',
+            saleId: sale.clientSaleId,
+            invoiceNumber: sale.invoiceNumber,
+            errors: [],
+            warnings: []
+          }))
+        }
+      ),
     );
 
     await service.syncActiveShop();
@@ -413,7 +526,13 @@ describe('OfflineSalesQueueSyncService', () => {
     expect(saleService.syncOfflineSales).not.toHaveBeenCalled();
 
     expect(service.awaitingIssuerSales()).toEqual([
-      { clientSaleId: 'other', invoiceNumber: 'INV-other', soldAt: '2026-05-22T10:00:00.000Z', issuedByUserId: 'user-2', status: 'Pending' },
+      {
+        clientSaleId: 'other',
+        invoiceNumber: 'INV-other',
+        soldAt: '2026-05-22T10:00:00.000Z',
+        issuedByUserId: 'user-2',
+        status: 'Pending'
+      },
     ]);
     expect(queueDb.getAllByShopDevice).toHaveBeenCalledWith('shop-1', 'device-1');
 
@@ -439,8 +558,20 @@ describe('OfflineSalesQueueSyncService', () => {
 
     expect(queueDb.getAllByShopDevice).toHaveBeenCalledWith('shop-1', 'device-1');
     expect(service.awaitingIssuerSales()).toEqual([
-      { clientSaleId: 'other-pending', invoiceNumber: 'INV-other-pending', soldAt: '2026-05-21T10:00:00.000Z', issuedByUserId: 'user-3', status: 'Pending' },
-      { clientSaleId: 'other-failed', invoiceNumber: 'INV-other-failed', soldAt: '2026-05-23T10:00:00.000Z', issuedByUserId: 'user-2', status: 'Failed' },
+      {
+        clientSaleId: 'other-pending',
+        invoiceNumber: 'INV-other-pending',
+        soldAt: '2026-05-21T10:00:00.000Z',
+        issuedByUserId: 'user-3',
+        status: 'Pending'
+      },
+      {
+        clientSaleId: 'other-failed',
+        invoiceNumber: 'INV-other-failed',
+        soldAt: '2026-05-23T10:00:00.000Z',
+        issuedByUserId: 'user-2',
+        status: 'Failed'
+      },
     ]);
   });
 
@@ -472,7 +603,12 @@ describe('OfflineSalesQueueSyncService', () => {
     const service = setup();
     queueDb.getStatusCounts.mockResolvedValue({ Pending: 1, Syncing: 0, Synced: 0, SyncedWithWarnings: 0, NeedsReview: 2, Failed: 0 });
     queueDb.getAllByShopDevice.mockResolvedValue([
-      makeRecord('later', { status: 'NeedsReview', soldAt: '2026-05-23T10:00:00.000Z', errorCode: 'Sale.InvoiceLeaseNotFound', reviewCaseId: 'case-2' }),
+      makeRecord('later', {
+        status: 'NeedsReview',
+        soldAt: '2026-05-23T10:00:00.000Z',
+        errorCode: 'Sale.InvoiceLeaseNotFound',
+        reviewCaseId: 'case-2'
+      }),
       makeRecord('pending', { status: 'Pending' }),
       makeRecord('earlier', {
         status: 'NeedsReview',

@@ -8,7 +8,9 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 
 import { ExpensesFacade } from '../state/expenses.facade';
 import { CorrectExpenseOverlayComponent } from './correct-expense-overlay.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CorrectExpenseOverlayComponent', () => {
   const mockCategories = [
     { id: 'cat-1', name: 'Rent' },
@@ -86,28 +88,47 @@ describe('CorrectExpenseOverlayComponent', () => {
 
   it.each(['local', 'server', 'both'] as const)('retains native local and server descriptions: %s', (mode) => {
     const fixture = TestBed.createComponent(CorrectExpenseOverlayComponent);
-    fixture.componentInstance.originalExpense = originalExpense; fixture.componentInstance.expenseId = 'exp-1';
+    fixture.componentInstance.originalExpense = originalExpense;
+    fixture.componentInstance.expenseId = 'exp-1';
     fixture.detectChanges();
     const form = fixture.componentInstance.form;
     form.patchValue({ paidTo: mode === 'server' ? 'Payee' : '', amount: mode === 'server' ? 1 : 0 });
-    if (mode !== 'server') { form.controls.paidTo.markAsTouched(); form.controls.amount.markAsTouched(); }
-    if (mode !== 'local') localizedError.set({ messageKey: 'apiErrors.validationFailed', params: {}, fieldErrors: ['paidTo','amount'].map(field => ({field, messageKey:'apiErrors.invalidField', params: {}})) });
+    if (mode !== 'server') {
+      form.controls.paidTo.markAsTouched();
+      form.controls.amount.markAsTouched();
+    }
+    if (mode !== 'local')
+      localizedError.set({
+        messageKey: 'apiErrors.validationFailed',
+        params: {},
+        fieldErrors: ['paidTo','amount'].map(field => ({field, messageKey:'apiErrors.invalidField', params: {}}))
+      });
     fixture.detectChanges();
-    for (const [field, selector, localId] of [['paidTo','input[formcontrolname="paidTo"]','correct-paid-to-error'],['amount','input[formcontrolname="amount"]','correct-amount-error']]) {
+    for (const [field, selector, localId] of [
+      ['paidTo','input[formcontrolname="paidTo"]','correct-paid-to-error'],
+      ['amount','input[formcontrolname="amount"]','correct-amount-error']
+    ]) {
       const input = document.querySelector(`[role="dialog"] ${selector}`) as HTMLInputElement;
       expect(input.getAttribute('aria-invalid')).toBe('true');
       const ids = input.getAttribute('aria-describedby')?.split(' ') ?? [];
       expect(ids).toHaveLength(mode === 'both' ? 2 : 1);
-      if (mode !== 'server') expect(ids).toContain(localId);
-      if (mode !== 'local') expect(ids).toContain('correct-expense-overlay-' + field + '-error');
+      if (mode !== 'server')
+        expect(ids).toContain(localId);
+      if (mode !== 'local')
+        expect(ids).toContain('correct-expense-overlay-' + field + '-error');
       expect(ids.every(id => document.querySelector('#' + id))).toBe(true);
     }
   });
 
   it('associates the mapped expenseDate error with the datepicker native input', () => {
     const fixture = TestBed.createComponent(CorrectExpenseOverlayComponent);
-    fixture.componentInstance.originalExpense = originalExpense; fixture.componentInstance.expenseId = 'exp-1';
-    localizedError.set({messageKey:'apiErrors.validationFailed', params:{}, fieldErrors:[{field:'expenseDate',messageKey:'apiErrors.invalidField',params:{}}]});
+    fixture.componentInstance.originalExpense = originalExpense;
+    fixture.componentInstance.expenseId = 'exp-1';
+    localizedError.set({
+      messageKey:'apiErrors.validationFailed',
+      params:{},
+      fieldErrors:[{field:'expenseDate',messageKey:'apiErrors.invalidField',params:{}}]
+    });
     fixture.detectChanges();
     const input = document.querySelector('[role="dialog"] input[data-testid="expense-date"]') as HTMLInputElement;
     expect(input.getAttribute('aria-invalid')).toBe('true');
@@ -283,14 +304,14 @@ describe('CorrectExpenseOverlayComponent', () => {
     expect(categoryInput).not.toBeNull();
     expect(categoryInput?.readOnly).toBe(false);
 
-    categoryInput!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    requiredValue(categoryInput).dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     fixture.detectChanges();
     await fixture.whenStable();
 
     const listbox = document.querySelector('#correct-expense-category-options') as HTMLElement | null;
     expect(listbox).not.toBeNull();
     expect(
-      Array.from(listbox!.querySelectorAll('[role="option"]')).map((o) => o.textContent?.trim()),
+      Array.from(requiredValue(listbox).querySelectorAll('[role="option"]')).map((o) => o.textContent?.trim()),
     ).toEqual(['Rent']);
     fixture.destroy();
   });

@@ -56,7 +56,7 @@
         <div class="adm-grid-2">
           <div class="adm-field">
             <label for="extension-shop">{{ 'resolution.trialExtension.shopLabel' | transloco }}</label>
-            <select id="extension-shop" [value]="shop()" (change)="edit('shop', $any($event.target).value)">
+            <select #shopField id="extension-shop" [value]="shop()" (change)="edit('shop', shopField.value)">
               <option value="">{{ 'resolution.trialExtension.selectShop' | transloco }}</option>
               @for (trial of trials(); track trial.shopId) {
                 <option [value]="trial.shopId">{{ trial.shopName }}</option>
@@ -65,33 +65,33 @@
           </div>
           <div class="adm-field">
             <label for="extension-end">{{ 'resolution.trialExtension.newEndLabel' | transloco }}</label>
-            <input
+            <input #endsAtField
               id="extension-end"
               type="datetime-local"
               step="1"
               aria-describedby="extension-end-format"
               [value]="endsAt()"
-              (input)="edit('endsAt', $any($event.target).value)"
+              (input)="edit('endsAt', endsAtField.value)"
             />
             <small id="extension-end-format">{{ 'resolution.trialExtension.newEndHint' | transloco }}</small>
           </div>
           <div class="adm-field">
             <label for="extension-reference">{{ 'resolution.trialExtension.reviewRefLabel' | transloco }}</label>
-            <input
+            <input #reviewReferenceField
               id="extension-reference"
               type="text"
               maxlength="80"
               [value]="reviewReference()"
-              (input)="edit('reviewReference', $any($event.target).value)"
+              (input)="edit('reviewReference', reviewReferenceField.value)"
             />
           </div>
           <div class="adm-field adm-span-2">
             <label for="extension-reason">{{ 'resolution.trialExtension.reasonLabel' | transloco }}</label>
-            <textarea
+            <textarea #reasonField
               id="extension-reason"
               maxlength="500"
               [value]="reason()"
-              (input)="edit('reason', $any($event.target).value)"
+              (input)="edit('reason', reasonField.value)"
             ></textarea>
           </div>
         </div>
@@ -131,7 +131,7 @@
             </p>
           }
           <label class="adm-choice-card acknowledgement">
-            <input type="checkbox" [checked]="confirmed()" (change)="confirmed.set($any($event.target).checked)" />
+            <input #confirmedField type="checkbox" [checked]="confirmed()" (change)="confirmed.set(confirmedField.checked)" />
             <span>{{ 'resolution.trialExtension.confirmAttestation' | transloco }}</span>
           </label>
           <div class="adm-actions">

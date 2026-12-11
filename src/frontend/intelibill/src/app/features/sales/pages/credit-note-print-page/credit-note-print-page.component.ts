@@ -9,7 +9,7 @@ import { LucidePrinter, LucideX } from '@lucide/angular';
 import { forkJoin } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { ShopDetails, ShopService } from '../../../shops/services/shop.service';
+import { type ShopDetails, ShopService } from '../../../shops/services/shop.service';
 import type { CreditNotePrintDto } from '../../services/sale.models';
 import { SaleService } from '../../services/sale.service';
 import { UiKitStylesComponent } from '../../../../shared/styles/ui-kit/ui-kit-styles.component';

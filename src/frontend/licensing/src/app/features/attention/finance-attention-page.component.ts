@@ -218,7 +218,7 @@ export class FinanceAttentionPageComponent {
     const done = this.tasks.add();
     try {
       const page = await firstValueFrom(this.api.read(filter, after));
-      if (generation !== this.generation || (this.response()?.nextCursor ?? null) !== after) return;
+      if (this.stalePage(generation, after)) return;
       const shown = after ? this.items().length : 0;
       this.response.set(page);
       this.items.set(after ? [...this.items(), ...page.items] : page.items);
@@ -234,6 +234,10 @@ export class FinanceAttentionPageComponent {
       if (after && generation === this.generation) this.loadingMore.set(false);
       done();
     }
+  }
+
+  private stalePage(generation: number, after: string | null): boolean {
+    return generation !== this.generation || (this.response()?.nextCursor ?? null) !== after;
   }
 
   private manageFocus(

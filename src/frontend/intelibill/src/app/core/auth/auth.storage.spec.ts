@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthStorage } from './auth.storage';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AuthStorage remembered identifier', () => {
   const LAST_IDENTIFIER_KEY = 'inventory.auth.last-identifier';
   const LAST_EMAIL_KEY = 'inventory.auth.last-email';

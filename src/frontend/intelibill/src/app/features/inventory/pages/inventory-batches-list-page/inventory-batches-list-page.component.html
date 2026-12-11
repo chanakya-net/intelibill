@@ -212,23 +212,23 @@
       <div class="ib-form-grid">
         <div class="ib-field">
           <label for="editExpiryDate">{{ 'inventory.expiryDate' | transloco }}</label>
-          <input
+          <input #expiryDateInput
             id="editExpiryDate"
             type="date"
             class="ib-input"
             [value]="formatDateInput(editForm.controls.expiryDate.value)"
-            (input)="onEditDateInput('expiryDate', $any($event.target).value)"
+            (input)="onEditDateInput('expiryDate', expiryDateInput.value)"
           />
         </div>
 
         <div class="ib-field">
           <label for="editManufacturingDate">{{ 'inventory.manufacturingDate' | transloco }}</label>
-          <input
+          <input #manufacturingDateInput
             id="editManufacturingDate"
             type="date"
             class="ib-input"
             [value]="formatDateInput(editForm.controls.manufacturingDate.value)"
-            (input)="onEditDateInput('manufacturingDate', $any($event.target).value)"
+            (input)="onEditDateInput('manufacturingDate', manufacturingDateInput.value)"
           />
         </div>
       </div>
@@ -315,12 +315,12 @@
 
       <div class="ib-field adjustment-fields__detail">
         <label for="batch-adj-performed-at">{{ 'inventory.performedAt' | transloco }}</label>
-        <input
+        <input #adjustmentPerformedAtInput
           id="batch-adj-performed-at"
           type="datetime-local"
           class="ib-input"
           [value]="formatDateTimeInput(adjustmentForm.controls.performedAt.value)"
-          (input)="onAdjustmentPerformedAtInput($any($event.target).value)"
+          (input)="onAdjustmentPerformedAtInput(adjustmentPerformedAtInput.value)"
         />
       </div>
     </div>

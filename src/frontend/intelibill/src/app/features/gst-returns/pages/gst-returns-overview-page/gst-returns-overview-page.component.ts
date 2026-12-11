@@ -1,7 +1,7 @@
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   Component,
-  OnInit,
   computed,
   inject,
   signal,

@@ -321,7 +321,7 @@ test('ProviderPreviewUsesLiveCapabilityAndShowsScheduledState', async ({ browser
     const page = await billingCtx.newPage();
     await page.setViewportSize({ width: 1440, height: 960 });
     await signInAdmin(page, cfg.billingAdminEmail, cfg.billingAdminSeed, cfg.adminTime);
-    adminEvidence.billingOperator = await verifyBillingOperatorWithStaleCommercialRace(page);
+    adminEvidence['billingOperator'] = await verifyBillingOperatorWithStaleCommercialRace(page);
   } finally {
     await closeSession(billingCtx);
   }
@@ -344,7 +344,7 @@ test('ProviderPreviewUsesLiveCapabilityAndShowsScheduledState', async ({ browser
     await expect(panel.getByTestId('provider-notifications-redacted')).toBeVisible();
     await expect(panel.getByTestId('provider-notification-commercial')).toHaveCount(0);
     await page.screenshot({ path: join(evidence, 'admin-support-redacted-preview.png'), fullPage: true });
-    adminEvidence.supportOperator = { commercialIncluded: false, redactedBannerVisible: true };
+    adminEvidence['supportOperator'] = { commercialIncluded: false, redactedBannerVisible: true };
   } finally {
     await closeSession(supportCtx);
   }
@@ -358,7 +358,7 @@ test('ProviderPreviewUsesLiveCapabilityAndShowsScheduledState', async ({ browser
       return res.status;
     }, cfg.accountA);
     expect(directDenied).toBe(403);
-    adminEvidence.securityOnlyOperator = { directReadStatus: directDenied };
+    adminEvidence['securityOnlyOperator'] = { directReadStatus: directDenied };
   } finally {
     await closeSession(secCtx);
   }

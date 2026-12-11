@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { chooseRecord } from './record-picker';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,9 +19,9 @@ interface Fixture {
   operators: Record<string, { Email: string; Seed: string }>;
 }
 
-const scratch = process.env['ACCESS_TIMELINE_TEMPORARY']!;
-const origin = process.env['ACCESS_TIMELINE_ADMIN_WEB']!;
-const evidence = process.env['ACCESS_TIMELINE_EVIDENCE_DIR']!;
+const scratch = requiredValue(process.env['ACCESS_TIMELINE_TEMPORARY']);
+const origin = requiredValue(process.env['ACCESS_TIMELINE_ADMIN_WEB']);
+const evidence = requiredValue(process.env['ACCESS_TIMELINE_EVIDENCE_DIR']);
 const fixture: Fixture = JSON.parse(readFileSync(join(scratch, 'fixture.json'), 'utf8'));
 const timelinePath = '/accounts/' + fixture.account + '/timeline';
 const observations: Record<string, unknown> = {};
@@ -51,7 +52,13 @@ interface ShopView {
   shopId: string;
   access?: { commercial?: { pricePaise: number } };
   devices?: { knownPermitEnd: string };
-  propagation: { state: string; delivery: string; desiredShopRevision: number; acknowledgedShopRevision: number; merchantAppliedAt: string | null };
+  propagation: {
+    state: string;
+    delivery: string;
+    desiredShopRevision: number;
+    acknowledgedShopRevision: number;
+    merchantAppliedAt: string | null
+  };
 }
 
 /** The console's INR display form, e.g. ₹1,499.00, computed independently of the app's formatter. */
@@ -62,7 +69,7 @@ function inr(paise: number): string {
 /** Commercial readers see the purchased price rendered on the shop and on its paid-term row. */
 async function expectRenderedPrice(page: Page, shop: ShopView) {
   const card = page.locator('[data-shop-id="' + fixture.shop + '"]');
-  await expect(card.getByTestId('access-price')).toHaveText(inr(shop.access!.commercial!.pricePaise));
+  await expect(card.getByTestId('access-price')).toHaveText(inr(requiredValue(requiredValue(shop.access).commercial).pricePaise));
   await expect(page.locator('[data-kind="PaidTermRecorded"]').first().getByTestId('timeline-price')).toBeVisible();
 }
 
@@ -74,7 +81,7 @@ async function expectNoRenderedPrice(page: Page) {
 }
 
 function shopOf(overview: { items: ShopView[] }): ShopView {
-  return overview.items.find(item => item.shopId === fixture.shop)!;
+  return requiredValue(overview.items.find(item => item.shopId === fixture.shop));
 }
 
 /** Support reaches the timeline from the account lookup with the keyboard and sees pending propagation. */
@@ -95,7 +102,7 @@ async function checkSupport(page: Page) {
   expect(shop.propagation.state).toBe('Pending');
   expect(shop.propagation.delivery).toBe('AwaitingAcknowledgement');
   expect(shop.propagation.desiredShopRevision).toBeGreaterThan(shop.propagation.acknowledgedShopRevision);
-  expect(Date.parse(shop.devices!.knownPermitEnd)).toBe(Date.parse(fixture.permitEnd));
+  expect(Date.parse(requiredValue(shop.devices).knownPermitEnd)).toBe(Date.parse(fixture.permitEnd));
   const card = page.locator('[data-shop-id="' + fixture.shop + '"]');
   await expect(card.getByTestId('shop-trading')).toContainText('Blocked');
   await expect(card.getByTestId('shop-trading')).toContainText('Restriction');

@@ -1,7 +1,8 @@
 import { Location } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import type { HttpErrorResponse } from '@angular/common/http';
+import type { ElementRef } from '@angular/core';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector,
+  ChangeDetectionStrategy, Component, DestroyRef, Injector,
   afterNextRender, computed, effect, inject, signal, untracked, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';

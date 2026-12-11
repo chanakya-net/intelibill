@@ -144,7 +144,7 @@
                           >
                             −
                           </button>
-                          <input
+                          <input #updateReturnQuantityField
                             class="ib-num"
                             type="number"
                             min="0"
@@ -154,7 +154,7 @@
                             [max]="item.returnableQuantity"
                             [disabled]="!(getDraft(item.saleItemId)?.selected ?? false)"
                             [value]="getDraft(item.saleItemId)?.quantity ?? 0"
-                            (input)="updateReturnQuantity(item, $any($event.target).value)"
+                            (input)="updateReturnQuantity(item, updateReturnQuantityField.value)"
                           />
                           <button
                             type="button"
@@ -273,14 +273,14 @@
               </div>
             }
 
-            @if (returnPreview()) {
+            @if (returnPreview(); as preview) {
               <section class="rp-card rp-side-card" role="status" aria-live="polite">
                 <header class="rp-between rp-res-head">
                   <h3>{{ 'sales.returns.preview.calculatedEffects' | transloco }}</h3>
                   <span>{{ 'sales.returns.preview.previewReady' | transloco }}</span>
                 </header>
                 <div>
-                  @for (line of returnPreview()!.lines; track line.saleItemId) {
+                  @for (line of preview.lines; track line.saleItemId) {
                     <div class="rp-col rp-res-line">
                       <strong>{{ getPreviewItemName(line.saleItemId) }}</strong>
                       <span>
@@ -372,8 +372,7 @@
 
             @if (
               hasFinancialAccess() &&
-              returnPreview()?.financial?.payoutAmount &&
-              returnPreview()!.financial!.payoutAmount > 0
+              (returnPreview()?.financial?.payoutAmount ?? 0) > 0
             ) {
               <label class="rp-card rp-side-card rp-col return-preview-payout">
                 <span class="rp-lbl">
@@ -440,10 +439,11 @@
               </div>
             }
 
-            @if (returnPreview()?.warnings?.length) {
+            @let warnings = returnPreview()?.warnings;
+            @if (warnings?.length) {
               <div class="return-preview-alert is-warning" role="alert">
                 <strong>{{ 'sales.returns.preview.warnings' | transloco }}</strong>
-                @for (warning of returnPreview()!.warnings; track warning.code + warning.message) {
+                @for (warning of warnings; track warning.code + warning.message) {
                   <p>{{ warning.message }}</p>
                 }
               </div>

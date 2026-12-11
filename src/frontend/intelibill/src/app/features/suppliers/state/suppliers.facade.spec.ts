@@ -1,4 +1,5 @@
-import { signal, Signal } from '@angular/core';
+import type { Signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { vi } from 'vitest';
@@ -18,6 +19,7 @@ import {
   selectSuppliersSubmitting,
 } from './suppliers.selectors';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SuppliersFacade', () => {
   const dispatch = vi.fn();
   const suppliersSignal = signal([

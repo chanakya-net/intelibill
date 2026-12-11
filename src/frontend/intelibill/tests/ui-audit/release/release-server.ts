@@ -65,6 +65,7 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep request order and the lifecycle of this isolated fixture server together.
 export async function startReleaseServer(
   root: string,
   handleApi?: (request: http.IncomingMessage, response: http.ServerResponse, url: URL) => Promise<boolean>,
@@ -77,6 +78,7 @@ export async function startReleaseServer(
   let manifestTransform: Parameters<ReleaseServer['setManifestTransform']>[0] = null;
   let failingPaths = new Set<string>();
 
+  // eslint-disable-next-line complexity -- Keep request order and the lifecycle of this isolated fixture server together.
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://release.test');
     requests.push({
@@ -140,7 +142,13 @@ export async function startReleaseServer(
     if (file) {
       const name = file.slice(root.length + 1);
       const revalidate = !name.includes('/') && !/-[A-Z0-9]{8}\.(js|css)$/.test(name);
-      return send(res, 200, await readFile(file), CONTENT_TYPES[extname(file)] ?? 'application/octet-stream', revalidate ? 'no-cache' : 'max-age=31536000');
+      return send(
+        res,
+        200,
+        await readFile(file),
+        CONTENT_TYPES[extname(file)] ?? 'application/octet-stream',
+        revalidate ? 'no-cache' : 'max-age=31536000'
+      );
     }
 
     // A client-side route, answered with the shell as the production server does.

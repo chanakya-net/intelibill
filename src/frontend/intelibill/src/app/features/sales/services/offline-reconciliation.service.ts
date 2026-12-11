@@ -1,7 +1,7 @@
 import { TillSourceService } from '../../tills/services/till-source.service';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import type { Observable } from 'rxjs';
 
 import { OFFLINE_RECONCILIATION_ENDPOINTS } from '../../../core/auth/auth.constants';
 import type {

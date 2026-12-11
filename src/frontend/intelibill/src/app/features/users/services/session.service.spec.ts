@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { DeviceSession } from '../../../core/auth/auth.models';
+import type { DeviceSession } from '../../../core/auth/auth.models';
 import { SESSION_ENDPOINTS } from '../../../core/auth/auth.constants';
 import { SessionService } from './session.service';
 

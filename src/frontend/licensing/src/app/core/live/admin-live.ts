@@ -17,7 +17,12 @@ export async function probeAdminLiveAccess(path: Channel, sessionId: string, sig
 }
 
 /** Only the authorized HTTP read returns records. Every fresh WebSocket subscription receives a catch-up hint. */
-export function connectAdminLive(path: Channel, sessionId: string, changed: () => void, accessEnded: (loss: AuthorityLoss) => void): () => void {
+export function connectAdminLive(
+  path: Channel,
+  sessionId: string,
+  changed: () => void,
+  accessEnded: (loss: AuthorityLoss) => void,
+): () => void {
   const socket = new HubConnectionBuilder()
     .withUrl(path, { transport: HttpTransportType.WebSockets, skipNegotiation: true })
     .configureLogging(LogLevel.None)
@@ -85,7 +90,9 @@ export function connectAdminLive(path: Channel, sessionId: string, changed: () =
     changed();
   });
   socket.on('AccessEnded', ended);
-  socket.onclose(() => { void reconnect(); });
+  socket.onclose(() => {
+    void reconnect();
+  });
   void start();
   return stop;
 }

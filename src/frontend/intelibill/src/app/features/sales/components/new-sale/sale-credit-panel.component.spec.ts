@@ -6,8 +6,8 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { CustomerCreditStatus } from '../../../customers/services/customer.service';
 import {
-  CustomerCreditStatus,
   CustomerService,
 } from '../../../customers/services/customer.service';
 import { customerCreditErrorKey } from '../../utils/customer-credit-error-keys';

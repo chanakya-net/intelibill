@@ -1,3 +1,5 @@
+import type { OfflineExpiryLineEvidence } from '../../expiry/services/expiry.models';
+import type { TillPostingContext, TenderLine } from '../../tills/services/till.models';
 import type { GstSupplyClass } from '../../../shared/gst/gst-supply-class';
 import type { InstantDiscountRequest, InvoiceDocument } from './sale.models';
 
@@ -51,7 +53,7 @@ export interface OfflineSalePricingInput {
 }
 
 export interface OfflineFrozenSaleLine {
-  readonly expiryEvidence?: import("../../expiry/services/expiry.models").OfflineExpiryLineEvidence | null;
+  readonly expiryEvidence?: OfflineExpiryLineEvidence | null;
   readonly clientLineId: string;
   readonly inventoryBatchId: string;
   readonly itemId: string;
@@ -123,8 +125,8 @@ export interface OfflineSaleLicenceEvidence {
 }
 
 export interface OfflineQueuedSalePayload {
-  readonly till?: import('../../tills/services/till.models').TillPostingContext;
-  readonly tenderLines?: import('../../tills/services/till.models').TenderLine[];
+  readonly till?: TillPostingContext;
+  readonly tenderLines?: TenderLine[];
   readonly tillBusinessDate?: string;
   readonly tillCashierId?: string;
   readonly clientSaleId: string;

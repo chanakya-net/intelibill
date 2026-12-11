@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { NewSalePageComponent } from '../../../app/features/sales/pages/new-sale-page.component';
 import { setupNewSalePageTestBed } from './test-helpers';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('new-sale-page: batch search bar', () => {
   let deps: ReturnType<typeof setupNewSalePageTestBed>['deps'];
 
@@ -27,7 +28,7 @@ describe('new-sale-page: batch search bar', () => {
 
   it('shows batch picker when multiple batches returned', () => {
     deps.saleService.getSellables.mockReturnValueOnce({
-      subscribe: ({ next }: any) =>
+      subscribe: ({ next }: { next: (rows: unknown[]) => void }) =>
         next([
           {
             kind: 'Goods',
@@ -58,7 +59,7 @@ describe('new-sale-page: batch search bar', () => {
             hsnCode: null,
           },
         ]),
-    } as any);
+    });
 
     const fixture = TestBed.createComponent(NewSalePageComponent);
     const component = fixture.componentInstance;

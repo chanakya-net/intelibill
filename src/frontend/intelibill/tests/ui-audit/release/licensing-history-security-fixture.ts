@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { CUSTOMER, SALE } from './accessibility-localization-fixtures';
 import { startReleaseServer } from './release-server';
@@ -7,8 +8,15 @@ export const INVOICE_A = SALE.invoiceNumber;
 export const INVOICE_B = 'B/2627/000222';
 export const PAYMENT_INTENTS_KEY = 'intelibill.financial-operation-intents.v1';
 
+// eslint-disable-next-line max-lines-per-function -- Keep route registration order and per-test closure state intact.
 export async function startLicensingHistoryFixture(root: string) {
-  const state = { restricted: false, verificationUnavailable: false, holdExport: false, holdPrintAuthority: false, printVerificationUnavailable: false };
+  const state = {
+    restricted: false,
+    verificationUnavailable: false,
+    holdExport: false,
+    holdPrintAuthority: false,
+    printVerificationUnavailable: false
+  };
   const heldAuthority: (() => void)[] = [];
   const heldExports: (() => void)[] = [];
   const posts: Record<string, unknown>[] = [];
@@ -21,6 +29,7 @@ export async function startLicensingHistoryFixture(root: string) {
     ? { ...SALE, invoiceNumber: INVOICE_B, document: { ...SALE.document, number: INVOICE_B } }
     : SALE;
 
+  // eslint-disable-next-line complexity, max-lines-per-function -- Keep route precedence and fixture state intact.
   async function handle(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
     const shopId = readShop(req);
     const path = url.pathname;
@@ -107,10 +116,15 @@ export async function startLicensingHistoryFixture(root: string) {
       return json({ code: 'Licence.DeliveryUnconfirmed', status: 503 }, 503);
     }
     if (path.startsWith('/api/financial-operations/customer-payment/')) {
-      const operationKey = path.split('/').at(-1)!;
+      const operationKey = requiredValue(path.split('/').at(-1));
       lookups.push(operationKey);
       return shopId === SHOP_A && posts[0]?.['operationKey'] === operationKey
-        ? json({ operationType: 'customer-payment', targetId: CUSTOMER.customerId, operationKey, response: { ...receipt, entryDate: posts[0]['paymentDate'] } })
+        ? json({
+          operationType: 'customer-payment',
+          targetId: CUSTOMER.customerId,
+          operationKey,
+          response: { ...receipt, entryDate: posts[0]['paymentDate'] }
+        })
         : json({ code: 'Operation.NotFound' }, 404);
     }
     return json({ code: 'Fixture.NotFound' }, 404);

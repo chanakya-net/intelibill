@@ -72,6 +72,7 @@
         </dd>
       </dl>
       <div class="billing-actions">
+        @let versionLabel = ('billing.documents.version' | transloco) + ' ' + doc.version;
         <button
           ibButton
           variant="primary"
@@ -79,7 +80,7 @@
           type="button"
           data-testid="billing-document-download"
           [attr.aria-label]="('billing.documents.download' | transloco) + ' · ' + doc.issuerReference + ' · ' +
-            ('billing.documents.version' | transloco) + ' ' + doc.version"
+            versionLabel"
           [disabled]="busy()"
           (click)="download(doc)"
         >

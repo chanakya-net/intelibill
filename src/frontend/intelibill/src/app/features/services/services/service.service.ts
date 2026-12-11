@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 
-import { map, Observable } from 'rxjs';
+import { type Observable, map } from 'rxjs';
 
 import { SERVICE_ENDPOINTS } from '../../../core/auth/auth.constants';
 import {

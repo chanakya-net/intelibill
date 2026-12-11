@@ -11,6 +11,7 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { stubMemoryStorage } from '../billing.test-utils';
 import { CoverageExceptionPageComponent } from './coverage-exception-page.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const accountId = '33333333-3333-4333-8333-333333333333';
 const termId = '44444444-4444-4444-8444-444444444444';
@@ -44,6 +45,7 @@ async function flush(fixture: { detectChanges(): void }) {
   fixture.detectChanges();
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CoverageExceptionPageComponent', () => {
   beforeEach(() => {
     stubMemoryStorage();
@@ -71,22 +73,26 @@ describe('CoverageExceptionPageComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('[data-testid="early-unknown-queues"]')?.textContent).toContain('unknown');
 
-    const outSel = el.querySelector<HTMLSelectElement>('[data-testid="early-outgoing"]')!;
-    outSel.value = northId; outSel.dispatchEvent(new Event('change'));
-    const inSel = el.querySelector<HTMLSelectElement>('[data-testid="early-incoming"]')!;
-    inSel.value = southId; inSel.dispatchEvent(new Event('change'));
-    const reason = el.querySelector<HTMLTextAreaElement>('[data-testid="early-reason"]')!;
-    reason.value = 'Relocating shop mid-term'; reason.dispatchEvent(new Event('input'));
+    const outSel = requiredValue(el.querySelector<HTMLSelectElement>('[data-testid="early-outgoing"]'));
+    outSel.value = northId;
+    outSel.dispatchEvent(new Event('change'));
+    const inSel = requiredValue(el.querySelector<HTMLSelectElement>('[data-testid="early-incoming"]'));
+    inSel.value = southId;
+    inSel.dispatchEvent(new Event('change'));
+    const reason = requiredValue(el.querySelector<HTMLTextAreaElement>('[data-testid="early-reason"]'));
+    reason.value = 'Relocating shop mid-term';
+    reason.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    expect(el.querySelector<HTMLButtonElement>('[data-testid="early-submit"]')!.disabled).toBe(true);
+    expect(requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="early-submit"]')).disabled).toBe(true);
     for (const box of el.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
-      box.checked = true; box.dispatchEvent(new Event('change'));
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
     }
     fixture.detectChanges();
-    expect(el.querySelector<HTMLButtonElement>('[data-testid="early-submit"]')!.disabled).toBe(false);
+    expect(requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="early-submit"]')).disabled).toBe(false);
 
-    el.querySelector<HTMLButtonElement>('[data-testid="early-submit"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="early-submit"]')).click();
     await flush(fixture);
     const req = http.expectOne(r => r.method === 'POST');
     const originalBody = req.request.body;

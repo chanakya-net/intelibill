@@ -6,10 +6,7 @@ import type { TradingAuthorityFailure } from './subscription-status.models';
 
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
-import {
-  SubscriptionStatusService,
-  TradingAuthorityReadError,
-} from './subscription-status.service';
+import { SubscriptionStatusService, TradingAuthorityReadError } from './subscription-status.service';
 
 const messagePrefix = 'billing.status.tradingAuthority.';
 
@@ -51,9 +48,10 @@ export abstract class OperatingAccessHint {
     try {
       const status = this.injector.get(SubscriptionStatusService);
       const result = await firstValueFrom(status.tradingAuthority(scope.shopId));
-      if (this.isCurrent(scope, version) && result?.schemaVersion === 1 &&
+      const isCurrentResponse = () => this.isCurrent(scope, version) && result?.schemaVersion === 1 &&
           result.shopId === scope.shopId && typeof result.enforced === 'boolean' &&
-          Number.isFinite(Date.parse(result.authorityVerifiedAt)) && Number.isFinite(Date.parse(result.validUntil))) {
+          Number.isFinite(Date.parse(result.authorityVerifiedAt)) && Number.isFinite(Date.parse(result.validUntil));
+      if (isCurrentResponse()) {
         this.denial.set(null);
         return true;
       }

@@ -12,7 +12,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft } from '@lucide/angular';
 
-import { ExpenseDto, ExpenseService } from '../../expenses/services/expense.service';
+import { type ExpenseDto, ExpenseService } from '../../expenses/services/expense.service';
 
 @Component({
   selector: 'app-till-expense-reference',

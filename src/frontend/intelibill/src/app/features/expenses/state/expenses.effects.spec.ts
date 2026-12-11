@@ -1,17 +1,20 @@
 import { TestBed } from '@angular/core/testing';
 import { Actions } from '@ngrx/effects';
-import { Action } from '@ngrx/store';
+import type { Action } from '@ngrx/store';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { take } from 'rxjs/operators';
 import { vi } from 'vitest';
 
 import { ShopContextActions } from '../../../core/context/shop-context.actions';
-import { ExpenseService, PaginatedExpenses } from '../services/expense.service';
+import type { PaginatedExpenses } from '../services/expense.service';
+import { ExpenseService } from '../services/expense.service';
 import { ExpenseCategoryService } from '../services/expense-category.service';
 import { ExpensesActions } from './expenses.actions';
 import { ExpensesEffects } from './expenses.effects';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ExpensesEffects', () => {
   let actions$: Subject<Action>;
   let effects: ExpensesEffects;

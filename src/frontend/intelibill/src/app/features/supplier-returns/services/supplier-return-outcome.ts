@@ -1,7 +1,4 @@
-import {
-  requirePaymentOutcome,
-  type FinancialOperationLookup,
-} from '../../../core/services/financial-operation-intent.service';
+import { requirePaymentOutcome, type FinancialOperationLookup } from '../../../core/services/financial-operation-intent.service';
 import type {
   ReceiptReversalResult,
   SupplierReturnAction,
@@ -85,6 +82,7 @@ function matchesReversal(
   );
 }
 
+// eslint-disable-next-line complexity -- Check the original receipt and line identities before accepting a return.
 function matchesReturn(
   response: CompletionResult,
   target: string,

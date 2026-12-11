@@ -158,10 +158,18 @@ export class InventoryDraftIndexedDbService {
       else done(undefined);
     };
 
-    collect<DraftRecord>(drafts, key, record => { found.draft = record; });
-    collect<SubmissionRecord>(submissions, key, record => { found.record = record; });
-    collect<DraftRecord>(drafts, shopId, record => { found.legacyDraft = record; });
-    collect<InventoryInboundSubmission>(submissions, shopId, record => { found.legacy = record; });
+    collect<DraftRecord>(drafts, key, (record) => {
+      found.draft = record;
+    });
+    collect<SubmissionRecord>(submissions, key, (record) => {
+      found.record = record;
+    });
+    collect<DraftRecord>(drafts, shopId, (record) => {
+      found.legacyDraft = record;
+    });
+    collect<InventoryInboundSubmission>(submissions, shopId, (record) => {
+      found.legacy = record;
+    });
   }
 
   private currentDraft({ draft, legacyDraft, record, legacy }: StoredDraft, owner?: ScopeOwner): InventoryInboundDraft {

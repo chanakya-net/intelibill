@@ -89,14 +89,20 @@ test('observe-only shop displays receipt without an enforcement claim', async ({
 });
 
 for (const unresolved of [false, true]) {
-  test(`reopening ${unresolved ? 'preserves unresolved closure intent' : 'allows a new closure in the same profile'}`, async ({ page }, info) => {
+  test(`reopening ${unresolved ? 'preserves unresolved closure intent' : 'allows a new closure in the same profile'}`,
+    async ({ page }, info) => {
     const server = await merchantServer();
     let stage: 'open' | 'closed' | 'reopened' = 'open';
     const requests: { operationKey: string; expectedVersion: number }[] = [];
     try {
       await installMerchant(page);
       await page.route(`**/api/licensing/shops/${SHOP_A}/status`, route => route.fulfill({ json: {
-        ...status(), ...(stage === 'reopened' ? { reopenedAt: at, reopeningEnforced: true, reopeningReceived: true, reopenedVersion: 17 } : {}),
+        ...status(), ...(stage === 'reopened' ? {
+          reopenedAt: at,
+          reopeningEnforced: true,
+          reopeningReceived: true,
+          reopenedVersion: 17
+        } : {}),
         ...(stage === 'closed' ? { closedAt: at, closureEnforced: true } : {}),
       } }));
       await page.route(`**/api/licensing/shops/${SHOP_A}/closure-preview`, route => route.fulfill({ json: {

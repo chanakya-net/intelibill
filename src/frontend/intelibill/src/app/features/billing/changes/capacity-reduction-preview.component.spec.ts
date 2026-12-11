@@ -48,8 +48,24 @@ const previewShops: readonly CapacityReductionShop[] = [
 ];
 
 const frozenShops: readonly CapacityReductionShop[] = [
-  { shopId: shopA, name: 'Leap Central', affiliationRequestId: affA, activeMembers: 1, exceedsAllowance: false, excessMembers: 0, retained: true },
-  { shopId: shopB, name: 'Leap East', affiliationRequestId: affB, activeMembers: 4, exceedsAllowance: true, excessMembers: 2, retained: false },
+  {
+    shopId: shopA,
+    name: 'Leap Central',
+    affiliationRequestId: affA,
+    activeMembers: 1,
+    exceedsAllowance: false,
+    excessMembers: 0,
+    retained: true
+  },
+  {
+    shopId: shopB,
+    name: 'Leap East',
+    affiliationRequestId: affB,
+    activeMembers: 4,
+    exceedsAllowance: true,
+    excessMembers: 2,
+    retained: false
+  },
 ];
 
 function previewSample(overrides: Partial<CapacityReductionPreview> = {}): CapacityReductionPreview {
@@ -92,11 +108,15 @@ function scheduleSample(overrides: Partial<ScheduledCapacityReduction> = {}): Sc
 function render(role: 'Owner' | 'Manager', overrides: Partial<Record<keyof CapacityReductionService, unknown>> = {}) {
   const scope = signal({ userId: 'u1', shopId: 's1', epoch: 1 });
   const api = {
-    readSchedule: vi.fn(async () => { throw new HttpErrorResponse({ status: 404 }); }),
+    readSchedule: vi.fn(async () => {
+      throw new HttpErrorResponse({ status: 404 });
+    }),
     createPreview: vi.fn(async () => previewSample()),
     previewShops: vi.fn(async () => previewShops),
     schedule: vi.fn(async () => scheduleSample()),
-    recoverSchedule: vi.fn(async () => { throw new HttpErrorResponse({ status: 404 }); }),
+    recoverSchedule: vi.fn(async () => {
+      throw new HttpErrorResponse({ status: 404 });
+    }),
     scheduleShops: vi.fn(async () => frozenShops),
     createOrder: vi.fn(async () => ({ orderId: '12121212-1212-4121-8121-121212121212' })),
     resolve: vi.fn(async () => scheduleSample({ state: 'Applying', resolutionGeneration: 2 })),
@@ -144,10 +164,12 @@ beforeEach(() => {
 afterEach(() => {
   TestBed.resetTestingModule();
   vi.unstubAllGlobals();
-  if (originalLocks) Object.defineProperty(navigator, 'locks', originalLocks);
+  if (originalLocks)
+    Object.defineProperty(navigator, 'locks', originalLocks);
   else Reflect.deleteProperty(navigator, 'locks');
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('capacity reduction preview', () => {
   it('filters to smaller plans, never preselects shops, blocks conflicted shops, and schedules on explicit choice', async () => {
     let previewSavedBeforeSend = false;
@@ -232,7 +254,9 @@ describe('capacity reduction preview', () => {
     });
     let resolvePreview!: (p: CapacityReductionPreview) => void;
     const { fixture, page, scope } = render('Owner', {
-      createPreview: vi.fn(() => new Promise<CapacityReductionPreview>(r => { resolvePreview = r; })),
+      createPreview: vi.fn(() => new Promise<CapacityReductionPreview>(r => {
+        resolvePreview = r;
+      })),
     });
     await settle(fixture);
     scope.set({ userId: 'u2', shopId: 's1', epoch: 2 });
@@ -279,7 +303,9 @@ describe('capacity reduction preview', () => {
       confirmed: true,
     });
     const { fixture, page, api } = render('Owner', {
-      recoverSchedule: vi.fn(async () => { throw new HttpErrorResponse({ status: 404 }); }),
+      recoverSchedule: vi.fn(async () => {
+        throw new HttpErrorResponse({ status: 404 });
+      }),
       schedule: vi.fn(async () => {
         throw new HttpErrorResponse({ status: 409, error: { code: 'Billing.CapacityReductionExpired' } });
       }),
@@ -306,7 +332,9 @@ describe('capacity reduction preview', () => {
       confirmed: true,
     });
     const { fixture, page } = render('Owner', {
-      recoverSchedule: vi.fn(async () => { throw new HttpErrorResponse({ status: 404 }); }),
+      recoverSchedule: vi.fn(async () => {
+        throw new HttpErrorResponse({ status: 404 });
+      }),
       schedule: vi.fn(async () => scheduleSample({ termId: '00000000-0000-4000-8000-000000000001' })),
     });
     await settle(fixture);

@@ -25,8 +25,8 @@ export class ShopTrialDrafts {
         throw new Error('Invalid recorded trial acceptance');
       entries.push(data);
     }
-    return entries.sort((a, b) => a.savedAt - b.savedAt || a.acceptance.operationKey.localeCompare(b.acceptance.operationKey))
-      [0]?.acceptance ?? null;
+    return entries.sort((a, b) => a.savedAt - b.savedAt ||
+      a.acceptance.operationKey.localeCompare(b.acceptance.operationKey))[0]?.acceptance ?? null;
   }
 
   freeze(owner: ScopeOwner, policy: TrialPolicy): { acceptance: TrialAcceptance; created: boolean } {

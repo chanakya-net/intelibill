@@ -1,5 +1,6 @@
+import { consoleIcon } from './console-icon';
 import type { UrlTree } from '@angular/router';
-import { LucideArrowLeftRight, LucideClock } from '@lucide/angular';
+import { LucideArrowLeftRight, LucideClock } from '@lucide/icons';
 
 import type { ConsoleNavGroup, ConsoleNavItem } from './console-navigation';
 
@@ -47,11 +48,12 @@ function accountPages(entries: readonly ConsoleNavItem[], account?: string): rea
     if (!account || entry.route === '/registered-shops') return [page];
     const scoped = { ...page, queryParams: { account } };
     if (entry.route === '/accounts') {
-      return [scoped, { labelKey: 'reporting.title', icon: LucideClock.icon, route: `/accounts/${account}/timeline` }];
+      return [scoped, { labelKey: 'reporting.title', icon: consoleIcon(LucideClock), route: `/accounts/${account}/timeline` }];
     }
     if (entry.route === '/coverage-exceptions') {
       return [scoped, {
-        labelKey: 'resolution.coverageTabs.transfers', icon: LucideArrowLeftRight.icon, route: `/accounts/${account}/coverage-transfers`,
+        labelKey: 'resolution.coverageTabs.transfers', icon: consoleIcon(LucideArrowLeftRight),
+        route: `/accounts/${account}/coverage-transfers`,
       }];
     }
     return [scoped];

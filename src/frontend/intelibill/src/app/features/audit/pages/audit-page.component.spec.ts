@@ -139,6 +139,7 @@ function createSut(options: {
   return { fixture, facade, exportJobs, items, nextCursor, windowExceeded, jobs };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AuditPageComponent', () => {
   beforeEach(() => {
     vi.stubGlobal('ResizeObserver', class {

@@ -1,7 +1,7 @@
 import {
+  type ElementRef,
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   EventEmitter,
   Input,
   Output,
@@ -11,7 +11,7 @@ import { IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideSearch, LucideX } from '@lucide/angular';
 
-import { ExpenseStatusFilter } from '../services/expense.service';
+import type { ExpenseStatusFilter } from '../services/expense.service';
 
 interface StatusOption {
   readonly label: string;
@@ -32,8 +32,8 @@ export class ExpensesFilterBarComponent {
   @Input({ required: true }) searchValue = '';
   @Input({ required: true }) statusFilter: ExpenseStatusFilter = 'all';
 
-  @Output() searchValueChange = new EventEmitter<string>();
-  @Output() statusFilterChange = new EventEmitter<ExpenseStatusFilter>();
+  @Output() readonly searchValueChange = new EventEmitter<string>();
+  @Output() readonly statusFilterChange = new EventEmitter<ExpenseStatusFilter>();
 
   readonly statusOptions: StatusOption[] = [
     { label: 'common.all', value: 'all' },

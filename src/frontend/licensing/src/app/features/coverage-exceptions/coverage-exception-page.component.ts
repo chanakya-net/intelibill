@@ -273,7 +273,9 @@ export class CoverageExceptionPageComponent {
     this.busy.set(true);
     this.error.set('');
     this.reauthenticate.set(false);
-    try { await work(scope); }
+    try {
+      await work(scope);
+    }
     catch (err) { if (scope.current()) await this.handleError(scope, err, false); }
     finally { if (scope.current()) this.busy.set(false); }
   }

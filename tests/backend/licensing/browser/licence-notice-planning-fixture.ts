@@ -161,9 +161,16 @@ export async function createDelayedRouteGate(page: Page, pattern: string, inspec
   let reject!: (error: unknown) => void;
   let release!: () => void;
   let markSettled!: (outcome: string) => void;
-  const intercepted = new Promise<HeldPayload>((resolve, fail) => { accept = resolve; reject = fail; });
-  const hold = new Promise<void>((resolve) => { release = resolve; });
-  const settled = new Promise<string>((resolve) => { markSettled = resolve; });
+  const intercepted = new Promise<HeldPayload>((resolve, fail) => {
+    accept = resolve;
+    reject = fail;
+  });
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const settled = new Promise<string>((resolve) => {
+    markSettled = resolve;
+  });
   let count = 0;
 
   await page.route(pattern, async (route) => {

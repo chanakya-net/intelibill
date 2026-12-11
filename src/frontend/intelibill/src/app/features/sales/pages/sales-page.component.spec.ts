@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
@@ -5,7 +6,6 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HttpResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
@@ -23,7 +23,7 @@ import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 @Component({ selector: 'app-sale-detail-overlay', standalone: true, template: '' })
 class SaleDetailOverlayStubComponent {
   @Input() visible = false;
-  @Output() visibleChange = new EventEmitter<boolean>();
+  @Output() readonly visibleChange = new EventEmitter<boolean>();
 }
 
 if (typeof globalThis.ResizeObserver === 'undefined') {
@@ -43,6 +43,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SalesPageComponent', () => {
   const salesSignal = signal<readonly SaleListItemDto[]>([]);
   const loadingSignal = signal(false);
@@ -121,38 +122,7 @@ describe('SalesPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [
         SalesPageComponent,
-        TranslocoTestingModule.forRoot({
-          preloadLangs: true,
-          translocoConfig: {
-            availableLangs: ['en-IN'],
-            defaultLang: 'en-IN',
-            reRenderOnLangChange: true,
-          },
-          langs: {
-            'en-IN': {
-              sales: {
-                history: {
-                  actions: {
-                    viewReceipt: 'View Receipt',
-                  },
-                  amount: {
-                    creditNoteApplied: 'Credit note applied',
-                  },
-                  offlineQueue: {
-                    openConsole: 'Open reconciliation console',
-                    review: {
-                      title: 'Invoices held for review',
-                      mismatch: 'supplied {{supplied}}, expected {{expected}}',
-                      moreMismatches: '+{{count}} more differences',
-                      caseId: 'Review case {{id}}',
-                      reasons: { arithmeticMismatch: 'Amounts do not add up' },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        }),
+        salesTranslations(),
       ],
       providers: [
         { provide: LocalizationService, useValue: { currentLanguage: () => 'en-IN' } },
@@ -172,6 +142,41 @@ describe('SalesPageComponent', () => {
       },
     });
   });
+
+  function salesTranslations() {
+    return TranslocoTestingModule.forRoot({
+      preloadLangs: true,
+      translocoConfig: {
+        availableLangs: ['en-IN'],
+        defaultLang: 'en-IN',
+        reRenderOnLangChange: true,
+      },
+      langs: {
+        'en-IN': {
+          sales: {
+            history: {
+              actions: {
+                viewReceipt: 'View Receipt',
+              },
+              amount: {
+                creditNoteApplied: 'Credit note applied',
+              },
+              offlineQueue: {
+                openConsole: 'Open reconciliation console',
+                review: {
+                  title: 'Invoices held for review',
+                  mismatch: 'supplied {{supplied}}, expected {{expected}}',
+                  moreMismatches: '+{{count}} more differences',
+                  caseId: 'Review case {{id}}',
+                  reasons: { arithmeticMismatch: 'Amounts do not add up' },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  }
 
   afterEach(() => {
     TestBed.resetTestingModule();

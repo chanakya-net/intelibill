@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { OfflinePackStatus, OfflinePackStatusStorage } from './offline-pack-status.storage';
+import type { OfflinePackStatus } from './offline-pack-status.storage';
+import { OfflinePackStatusStorage } from './offline-pack-status.storage';
 
 const KEY = 'intelibill.offlineSales.offlinePack.v1';
 

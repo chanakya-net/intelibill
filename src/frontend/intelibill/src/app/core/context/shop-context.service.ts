@@ -1,10 +1,18 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Store } from '@ngrx/store';
-import { Observable, Subject } from 'rxjs';
+import { type Observable, Subject } from 'rxjs';
 
 import { AppReloadService } from '../services/app-reload.service';
 import { ShopContextActions } from './shop-context.actions';
-import { ScopeChange, ScopeChangeReason, ScopeOwner, ShopScope, sameOwner, shopRestrictionConfirmationKey, shopRestrictionKey } from './shop-scope';
+import {
+  type ScopeChange,
+  type ScopeChangeReason,
+  type ScopeOwner,
+  type ShopScope,
+  sameOwner,
+  shopRestrictionConfirmationKey,
+  shopRestrictionKey,
+} from './shop-scope';
 
 export type LeaveReadiness =
   | { readonly ok: true }

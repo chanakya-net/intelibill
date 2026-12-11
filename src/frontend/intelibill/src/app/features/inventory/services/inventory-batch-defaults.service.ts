@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
-import { HsnLookupResult } from './inventory.models';
+import type { HsnLookupResult } from './inventory.models';
 import { InventoryService } from './inventory.service';
 
 @Injectable({ providedIn: 'root' })

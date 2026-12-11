@@ -135,6 +135,7 @@ function createDashboard(state: Exclude<DashboardState, 'loading' | 'error'>): D
   const empty = state === 'empty';
   const large = state === 'large';
   const longLabels = state === 'long-label' || large;
+  const amount = (total: number) => empty ? 0 : total;
   const value = large ? 9_876_543_210_123 : 128_450;
 
   return {
@@ -142,23 +143,23 @@ function createDashboard(state: Exclude<DashboardState, 'loading' | 'error'>): D
     startDate: '2026-07-01',
     endDate: '2026-07-29',
     salesCount: empty ? 0 : large ? 1_234_567_890_123 : 48,
-    salesRevenue: empty ? 0 : value,
+    salesRevenue: amount(value),
     hasNoSalesActivity: empty,
-    customerCreditDue: empty ? 0 : value - 12_345,
-    netSalesBooked: empty ? 0 : value - 10_000,
-    netProfit: empty ? 0 : value / 4,
-    cancellationAmount: empty ? 0 : 200,
-    cancellationCount: empty ? 0 : 1,
+    customerCreditDue: amount(value - 12_345),
+    netSalesBooked: amount(value - 10_000),
+    netProfit: amount(value / 4),
+    cancellationAmount: amount(200),
+    cancellationCount: amount(1),
     economics: {
       version: 2,
       costBasis: 'recorded-sale-cost/1',
-      netSalesExcludingTax: empty ? 0 : value,
-      cogs: empty ? 0 : value / 2,
+      netSalesExcludingTax: amount(value),
+      cogs: amount(value / 2),
       stockLoss: 0,
       returnedGoodsWastageIncludedInCogs: 0,
-      grossTradingProfit: empty ? 0 : value / 2,
-      operatingExpenses: empty ? 0 : value / 8,
-      operatingProfit: empty ? 0 : value * 3 / 8,
+      grossTradingProfit: amount(value / 2),
+      operatingExpenses: amount(value / 8),
+      operatingProfit: amount(value * 3 / 8),
       grossMarginPercent: empty ? null : 50,
       markupPercent: empty ? null : 100,
       unclassifiedExpenseCount: 0,
@@ -171,14 +172,14 @@ function createDashboard(state: Exclude<DashboardState, 'loading' | 'error'>): D
       ],
     },
     netProfitChangePercent: empty ? null : large ? 987_654_321.9 : 12.5,
-    netExpense: empty ? 0 : value / 8,
-    supplierPayables: empty ? 0 : value - 33_333,
+    netExpense: amount(value / 8),
+    supplierPayables: amount(value - 33_333),
     lowStockItemCount: empty ? 0 : large ? 1_234_567_890_123 : 7,
     alerts: empty ? [] : createAlerts(longLabels),
     salesTrendSeries: empty ? [] : createTrend(value),
     revenueVsExpenses: empty ? [] : createRevenueVsExpenses(value),
     latestSales: empty ? [] : createLatestSales(value, longLabels),
-    stockValue: empty ? 0 : value + 987_654,
+    stockValue: amount(value + 987_654),
   };
 }
 

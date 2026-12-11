@@ -108,10 +108,7 @@
           }
           @if (
             permissions.canManagePurchaseOrders() &&
-            (order.status === 'Placed' ||
-              order.status === 'PartiallyReceived' ||
-              order.status === 'Received' ||
-              order.status === 'Closed')
+            ['Placed', 'PartiallyReceived', 'Received', 'Closed'].includes(order.status)
           ) {
             <button
               ibButton
@@ -282,10 +279,7 @@
 
       @if (
         permissions.canManagePurchaseOrders() &&
-        (order.status === 'Placed' ||
-          order.status === 'PartiallyReceived' ||
-          order.status === 'Received' ||
-          order.status === 'Closed')
+        ['Placed', 'PartiallyReceived', 'Received', 'Closed'].includes(order.status)
       ) {
         <app-receive-purchase-order-dialog
           [order]="order"

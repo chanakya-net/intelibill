@@ -4,6 +4,7 @@ import { CANONICAL_PALETTES, installAdminAuthRoutes, readAppearanceStorage } fro
 import { startStaticServer } from './static-server';
 
 const test = base.extend<{ origin: string }>({
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring before the testInfo argument.
   origin: async ({}, use) => {
     const server = await startStaticServer(resolve('dist/ADMIN/browser'));
     try {

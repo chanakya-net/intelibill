@@ -1,3 +1,4 @@
+import { localizedErrorSignal } from '../../../core/i18n/localized-error-signal';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -32,19 +33,19 @@ import {
   LucideSearch,
 } from '@lucide/angular';
 
-import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 import { SaleDetailOverlayComponent } from '../components/sale-detail-overlay.component';
 import { SalesExportToolbarComponent } from '../components/sales-export-toolbar.component';
 import { OfflineSalesQueueSyncService } from '../services/offline-sales-queue-sync.service';
-import type {
-  SaleHistoryStatus,
-  SaleListItemDto,
-  SalesHistoryQueryParams,
+import {
+  type SaleHistoryStatus,
+  type SaleListItemDto,
+  type SalesHistoryQueryParams,
+  getPaymentMethodLabel,
+  getPaymentMethodSeverity,
 } from '../services/sale.models';
-import { getPaymentMethodLabel, getPaymentMethodSeverity } from '../services/sale.models';
 import { SalesFacade } from '../state/sales.facade';
 import { offlineReviewReasonKey } from '../utils/offline-sale-sync.mapper';
 
@@ -98,7 +99,7 @@ export class SalesPageComponent {
   readonly tableSales = computed(() => [...this.sales()]);
   readonly isLoading = this.salesFacade.loadingSales;
   readonly localizedError =
-    this.salesFacade.localizedError ?? signal<LocalizedError | undefined>(undefined);
+    localizedErrorSignal(this.salesFacade.localizedError);
   readonly serverError = this.salesFacade.errorMessage;
   readonly showDetailOverlay = signal(false);
   readonly viewingSaleId = signal<string | null>(null);

@@ -27,63 +27,25 @@ import {
   LucideUsers,
   LucideWallet,
   LucideWrench,
-  type LucideIconData,
 } from '@lucide/angular';
-export interface ShellMenuItem {
-  label?: string;
-  icon?: string;
-  routerLink?: string[];
-  disabled?: boolean;
-  items?: ShellMenuItem[];
-  command?: (event?: unknown) => void;
-}
-
 import {
   NATIVE_LANGUAGE_NAMES,
   SUPPORTED_LANGUAGES,
-  type SupportedLanguage,
 } from '../i18n/language.constants';
 import { LocalizationService } from '../i18n/localization.service';
 import { ShopSubscriptionCueService } from '../../features/billing/status/shop-subscription-cue.service';
 import { ShopPermissionsService } from './shop-permissions.service';
 import { ShopGstCatalogueContextService } from '../../shared/gst/shop-gst-catalogue-context.service';
 
-export interface ShellNavItem {
-  readonly id: string;
-  readonly label: string;
-  readonly route: string;
-  readonly icon: LucideIconData;
-  readonly exact?: boolean;
-  readonly shortcut?: readonly string[];
-  readonly badgeDot?: boolean;
-}
+import type {
+  ShellMenuItem,
+  ShellNavItem,
+  ShellNavGroup,
+  ShellProfileAction,
+  ShellProfileCallbacks,
+} from './shell-menu.models';
 
-export interface ShellNavGroup {
-  readonly id: string;
-  readonly label: string;
-  readonly items: readonly ShellNavItem[];
-}
-
-export interface ShellProfileAction {
-  readonly id: string;
-  readonly label: string;
-  readonly icon: LucideIconData;
-  readonly disabled?: boolean;
-  readonly danger?: boolean;
-  readonly run: () => void;
-}
-
-export interface ShellProfileCallbacks {
-  onLanguageSelected: (language: SupportedLanguage) => void;
-  closeMenus: () => void;
-  isSigningOut: boolean;
-  navigate: (path: string) => void;
-  onSignOut: () => void;
-  hasShops: boolean;
-  onOpenAddShop: () => void;
-  onOpenManageShop: () => void;
-  onOpenChangePassword: () => void;
-}
+export type * from './shell-menu.models';
 
 @Injectable({ providedIn: 'root' })
 export class ShellMenuService {

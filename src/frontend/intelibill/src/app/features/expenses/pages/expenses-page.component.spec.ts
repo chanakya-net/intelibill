@@ -6,7 +6,7 @@ import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { ExpenseListItemDto } from '../services/expense.service';
+import type { ExpenseListItemDto } from '../services/expense.service';
 import { ExpensesFacade } from '../state/expenses.facade';
 import { ExpensesPageComponent } from './expenses-page.component';
 
@@ -16,6 +16,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ExpensesPageComponent', () => {
   const query$ = new BehaviorSubject({ search: 'rent', status: 'active', page: 3, pageSize: 10 });
   const rows$ = new BehaviorSubject<ExpenseListItemDto[]>([]);

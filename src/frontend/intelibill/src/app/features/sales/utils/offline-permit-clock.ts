@@ -76,7 +76,7 @@ export function isOfflineClockCheckpoint(value: unknown): value is OfflineClockC
   return (
     c['version'] === OFFLINE_CLOCK_VERSION &&
     ['shopId', 'deviceId', 'userId', 'sessionId', 'permitId', 'serverObservedAt'].every(
-      (key) => typeof c[key] === 'string' && (c[key] as string).length > 0,
+      (key) => typeof c[key] === 'string' && (c[key]).length > 0,
     ) &&
     Number.isFinite(c['serverObservedMs']) &&
     Number.isFinite(c['wallHighWaterMs']) &&

@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import type { ReceivingDraftRecord } from '../../../src/app/features/purchase-orders/services/receiving.models';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -146,7 +147,7 @@ for (const entry of ['detail', 'list'] as const)
     await expect(dialog(page).locator('[formcontrolname="notes"]')).toHaveValue(
       'Do not lose these notes',
     );
-    expect((await record(page))!.draft.lines[0]).toMatchObject({
+    expect(requiredValue((await record(page))).draft.lines[0]).toMatchObject({
       batchNumber: 'MANUAL-A',
       totalPurchaseCost: 40,
       expiryDate: '2027-12-31',
@@ -190,11 +191,11 @@ for (const status of ['Received', 'Closed'] as const)
     await submit(page);
     await unknown(page);
     const original = server.posts[0];
-    expect((await record(page))!.pending!.payload).toEqual(original.payload);
+    expect(requiredValue(requiredValue((await record(page))).pending).payload).toEqual(original.payload);
     server.setStatus(PO, status);
     await open(page);
     await unknown(page);
-    expect((await record(page))!.pending!.operationId).toBe(original.payload.operationId);
+    expect(requiredValue(requiredValue((await record(page))).pending).operationId).toBe(original.payload.operationId);
     await dialog(page).getByRole('button', { name: 'Check receipt', exact: true }).click();
     await expect(dialog(page)).toBeHidden();
     expect(server.lookups).toEqual([original.payload.operationId]);
@@ -216,7 +217,7 @@ test('lookup miss and retry 404 stay frozen; subsequent retry sends identical op
   const original = server.posts[0];
   await dialog(page).getByRole('button', { name: 'Check receipt', exact: true }).click();
   await expect(dialog(page).getByRole('alert')).toContainText('No committed receipt');
-  expect((await record(page))!.pending!.payload).toEqual(original.payload);
+  expect(requiredValue(requiredValue((await record(page))).pending).payload).toEqual(original.payload);
   server.setMode('retry-404');
   await dialog(page).getByRole('button', { name: 'Retry same receipt' }).click();
   await expect.poll(() => server.posts.length).toBe(2);
@@ -362,7 +363,7 @@ test('late unrelated success cannot close or overwrite another active PO draft',
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page).locator('[formcontrolname="batchNumber"]')).toHaveValue('ACTIVE-B');
   await expect(dialog(page).locator('[formcontrolname="batchNumber"]')).toBeEditable();
-  expect((await record(page, SHOP_A, OTHER_PO))!.draft.lines[0].batchNumber).toBe('ACTIVE-B');
+  expect(requiredValue((await record(page, SHOP_A, OTHER_PO))).draft.lines[0].batchNumber).toBe('ACTIVE-B');
 });
 
 async function switchShop(page: Page, label: string) {
@@ -392,8 +393,8 @@ test('scope transition detaches pending work; original owner recovers exact oper
   await expect(dialog(page).getByRole('button', { name: 'Retry same receipt' })).toHaveCount(0);
   await fillLot(page, 0, 'OWNER-B', 2, 20);
   await closeDialog(page);
-  expect((await record(page, SHOP_B))!.draft.lines[0].batchNumber).toBe('OWNER-B');
-  expect((await record(page, SHOP_A))!.pending!.payload).toEqual(original);
+  expect(requiredValue((await record(page, SHOP_B))).draft.lines[0].batchNumber).toBe('OWNER-B');
+  expect(requiredValue(requiredValue((await record(page, SHOP_A))).pending).payload).toEqual(original);
   await switchShop(page, 'Shop A');
   await open(page);
   await unknown(page);
@@ -402,5 +403,5 @@ test('scope transition detaches pending work; original owner recovers exact oper
   await expect(dialog(page)).toBeHidden();
   expect(server.posts).toHaveLength(1);
   expect(server.lookups).toEqual([original.operationId]);
-  expect((await record(page, SHOP_B))!.draft.lines[0].batchNumber).toBe('OWNER-B');
+  expect(requiredValue((await record(page, SHOP_B))).draft.lines[0].batchNumber).toBe('OWNER-B');
 });

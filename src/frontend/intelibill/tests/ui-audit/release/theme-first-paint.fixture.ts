@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { expect, type Browser, type Page } from '@playwright/test';
 
 type Mode = 'light' | 'dark';
@@ -185,7 +186,7 @@ function seedPreferences(entry: ThemeEntry, scenario: ThemeCase): { name: string
 
 function expectedFrame(mode: Mode, palette: Palette): AppearanceFrame {
   const hex = CANVASES[palette][mode];
-  const channels = hex.slice(1).match(/../g)!.map((channel) => Number.parseInt(channel, 16));
+  const channels = requiredValue(hex.slice(1).match(/../g)).map((channel) => Number.parseInt(channel, 16));
   const canvas = `rgb(${channels.join(', ')})`;
   return {
     mode,
@@ -241,7 +242,7 @@ async function assertSignInAppearance(page: Page, entry: ThemeEntry, mode: Mode,
   await expect(page.locator('html')).toHaveAttribute('data-palette', palette);
   await expect(page.locator('html')).toHaveCSS('background-color', frame.htmlCanvas);
   expect(await page.locator('html').evaluate((root) => root.classList.contains('dark'))).toBe(frame.dark);
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', frame.themeColors[0]!.content);
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', requiredValue(frame.themeColors[0]).content);
 }
 
 export async function exerciseFirstPaint(

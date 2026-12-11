@@ -12,18 +12,22 @@ const API_BASE = 'http://localhost:5277/api';
 
 export type CreditNoteApiState = 'ready' | 'loading' | 'error';
 
+type CreditNoteFixture = Omit<CreditNotePrintDto, 'customerDisplayName'> & {
+  readonly customerDisplayName: string | null;
+};
+
 export interface CreditNoteScenario {
   readonly shell: ShellScenario;
-  readonly creditNotes: readonly CreditNotePrintDto[];
+  readonly creditNotes: readonly CreditNoteFixture[];
   readonly apiState: CreditNoteApiState;
 }
 
 export interface CreditNoteScenarioOptions extends ShellScenarioOptions {
-  readonly creditNotes?: readonly CreditNotePrintDto[];
+  readonly creditNotes?: readonly CreditNoteFixture[];
   readonly apiState?: CreditNoteApiState;
 }
 
-export const CREDIT_NOTE_STATUSES: readonly CreditNotePrintDto[] = [
+export const CREDIT_NOTE_STATUSES: readonly CreditNoteFixture[] = [
   {
     creditNoteId: 'cn-active',
     code: 'CN-2026-001',
@@ -122,7 +126,7 @@ export async function installCreditNoteFixture(
 
 interface CreditNoteFixtureState {
   readonly apiState: CreditNoteApiState;
-  readonly creditNotes: Map<string, CreditNotePrintDto>;
+  readonly creditNotes: Map<string, CreditNoteFixture>;
 }
 
 function handleCreditNoteRoute(route: Route, state: CreditNoteFixtureState): Promise<void> {

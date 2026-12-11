@@ -1,7 +1,10 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { knownExpiryPolicyProviders } from '../../../../tests/expiry/expiry-policy.providers';
-import { signal, Signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { Signal } from '@angular/core';
+import { signal } from '@angular/core';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, Subject, throwError } from 'rxjs';
@@ -18,7 +21,9 @@ import { AddProductOverlayComponent } from './add-product-overlay.component';
 import { ProductCatalogSyncService } from '../../../core/services/product-catalog-sync.service';
 import { InventoryService } from '../services/inventory.service';
 import type { HsnLookupResult } from '../services/inventory.models';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AddProductOverlayComponent', () => {
   const noGst = signal(false);
   const lookupProfile = signal<object | null>({});
@@ -84,7 +89,7 @@ describe('AddProductOverlayComponent', () => {
     fixture.detectChanges();
   }
 
-  const hsnField = () => document.querySelector<HTMLInputElement>('#add-product-hsn')!;
+  const hsnField = () => requiredValue(document.querySelector<HTMLInputElement>('#add-product-hsn'));
 
   async function focusHsn(): Promise<void> {
     hsnField().focus();
@@ -151,7 +156,7 @@ describe('AddProductOverlayComponent', () => {
 
   it('explains expiry inheritance inside the product form without exposing shop administration', () => {
     setup();
-    const dialog = document.querySelector('.cdk-overlay-pane.add-product-dialog')!;
+    const dialog = requiredValue(document.querySelector('.cdk-overlay-pane.add-product-dialog'));
     expect(dialog).toBeTruthy();
     expect(dialog.querySelector('.product-form')?.textContent).toContain('expiry.newItemInherits');
     expect(dialog.querySelector('app-expiry-policy-form')).toBeNull();
@@ -240,7 +245,7 @@ describe('AddProductOverlayComponent', () => {
       )
       .filter((a) => a.type === InventoryActions.addItemRequested.type)
       .pop();
-    return call!.payload!;
+    return requiredValue(requiredValue(call).payload);
   }
 
   it('sends quantityScale null for a catalog unit and disables the precision select', () => {
@@ -343,7 +348,7 @@ describe('AddProductOverlayComponent', () => {
     await focusHsn();
 
     expect(document.activeElement).toBe(hsnField());
-    const rows = Array.from(suggestionListbox()!.querySelectorAll('[role="option"]'));
+    const rows = Array.from(requiredValue(suggestionListbox()).querySelectorAll('[role="option"]'));
     expect(rows.map((row) => row.getAttribute('data-hsn-code'))).toEqual([
       '10063020',
       '10063020',
@@ -383,7 +388,7 @@ describe('AddProductOverlayComponent', () => {
     component.onNameBlur();
     await settleLookup();
     await focusHsn();
-    suggestionListbox()!.querySelectorAll<HTMLElement>('[role="option"]')[1].click();
+    requiredValue(suggestionListbox()).querySelectorAll<HTMLElement>('[role="option"]')[1].click();
     await settleLookup();
 
     expect(component.form.controls.hsnCode.value).toBe('10063020');
@@ -443,7 +448,7 @@ describe('AddProductOverlayComponent', () => {
 
     response.next({ suggestions: [{ hsnCode: '0902', gstRate: 0 }, { hsnCode: '0902', gstRate: 5 }] });
     await settleLookup();
-    const rows = suggestionListbox()!.querySelectorAll('[role="option"]');
+    const rows = requiredValue(suggestionListbox()).querySelectorAll('[role="option"]');
     expect(Array.from(rows, (row) => row.getAttribute('data-hsn-code'))).toEqual(['0902', '0902']);
     expect(document.activeElement).toBe(hsnField());
   });
@@ -455,7 +460,7 @@ describe('AddProductOverlayComponent', () => {
     component.form.controls.name.setValue('Basmati rice');
     component.onNameBlur();
     hsnField().focus();
-    const tax = document.querySelector<HTMLInputElement>('#add-product-tax')!;
+    const tax = requiredValue(document.querySelector<HTMLInputElement>('#add-product-tax'));
     tax.focus();
 
     response.next(riceLookupResult);

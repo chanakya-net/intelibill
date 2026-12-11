@@ -36,12 +36,12 @@ import {
 import { Store } from '@ngrx/store';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { RootState } from '../../../core/state/app.state';
+import type { RootState } from '../../../core/state/app.state';
 import { AddShopUserOverlayComponent } from '../components/add-shop-user-overlay.component';
 import { EditShopUserOverlayComponent } from '../components/edit-shop-user-overlay.component';
 import { SetDefaultStoreOverlayComponent } from '../components/set-default-store-overlay.component';
-import { UserRoleFilter, UsersFilterBarComponent } from '../components/users-filter-bar.component';
-import { ShopInvitation, ShopUser } from '../services/user-account.service';
+import { type UserRoleFilter, UsersFilterBarComponent } from '../components/users-filter-bar.component';
+import type { ShopInvitation, ShopUser } from '../services/user-account.service';
 import { UsersActions } from '../state/users.actions';
 import {
   selectShopInvitations,

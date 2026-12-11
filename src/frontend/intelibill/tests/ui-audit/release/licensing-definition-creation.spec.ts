@@ -34,7 +34,7 @@ type Denial = keyof typeof REFUSALS;
 type Phase = 'verified' | 'observe-only' | Denial;
 type Event = { method: string; path: string; status: number; code?: string; barcode?: string; enforced?: boolean };
 
-test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+test.use({ serviceWorkers: 'block' });
 
 function json(route: Route, body: unknown, status = 200) {
   return route.fulfill({ status, json: body, headers: { 'Cache-Control': 'no-store' } });

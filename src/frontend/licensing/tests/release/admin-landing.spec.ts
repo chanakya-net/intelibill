@@ -171,7 +171,7 @@ test('admin release requests only its own auth API and sends unauthenticated rou
     await expect(page.getByRole('heading', { name: 'Sign in to the Provider Console' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Granted capabilities' })).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveText('Provider sign-in is unavailable. Try again.');
-    expect(server.paths.filter((path) => /^\/(api|hubs|ngsw)([\/.-]|$)/.test(path))).toEqual([
+    expect(server.paths.filter((path) => /^\/(api|hubs|ngsw)([/.-]|$)/.test(path))).toEqual([
       '/api/admin/auth/session',
       '/api/admin/auth/sign-in/context',
     ]);

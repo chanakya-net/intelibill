@@ -11,7 +11,7 @@ import { LucidePencil, LucideReceipt } from '@lucide/angular';
 import { LocaleBusinessDatePipe } from '../../../shared/pipes/locale-business-date.pipe';
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
-import { ExpenseListItemDto } from '../services/expense.service';
+import type { ExpenseListItemDto } from '../services/expense.service';
 
 @Component({
   selector: 'app-expenses-table',
@@ -39,8 +39,8 @@ export class ExpensesTableComponent {
   @Input() canManageExpenses = false;
   @Input() currentPage = 1;
 
-  @Output() correctExpense = new EventEmitter<string>();
-  @Output() pageChange = new EventEmitter<number>();
+  @Output() readonly correctExpense = new EventEmitter<string>();
+  @Output() readonly pageChange = new EventEmitter<number>();
   readonly pageSizeChange = output<number>();
 
   readonly emptyIcon = LucideReceipt.icon;

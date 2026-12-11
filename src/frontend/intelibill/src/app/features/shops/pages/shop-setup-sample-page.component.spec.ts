@@ -17,6 +17,7 @@ const sample = { isSample: true, lineType: 'Service', generatedAt: '2026-11-19T0
 const preferences: ShopSetupPreferences = { version: 1, showOnStartup: true, sampleReceiptAcknowledgedAt: null };
 const refusal = (code: string) => ({ status: 403, error: { code } });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe(ShopSetupSamplePageComponent.name, () => {
   const service = { getSample: vi.fn(), getPreferences: vi.fn(), save: vi.fn() };
 

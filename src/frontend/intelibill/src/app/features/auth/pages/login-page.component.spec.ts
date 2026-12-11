@@ -7,11 +7,12 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { AuthSession } from '../../../core/auth/auth.models';
+import type { AuthSession } from '../../../core/auth/auth.models';
 import { IdentityFlowService } from '../../../core/auth/identity-flow.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LoginPageComponent } from './login-page.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('LoginPageComponent', () => {
   const authService = {
     isAuthenticated: vi.fn<AuthService['isAuthenticated']>(),

@@ -1,13 +1,13 @@
+import { localizedErrorSignal } from '../../../core/i18n/localized-error-signal';
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
-  OnInit,
   Output,
   computed,
   inject,
   input,
-  signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -16,10 +16,9 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCheck } from '@lucide/angular';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { GST_STATE_OPTIONS } from '../../../shared/gst/gst-state-codes';
-import { CreditPolicyMode, Customer, CustomerRegistrationType } from '../services/customer.service';
+import type { CustomerRegistrationType, CreditPolicyMode, Customer } from '../services/customer.service';
 import { CUSTOMER_GST_REGISTRATION_TYPES, customerGstIdentifier } from '../utils/customer-gst-registration';
 import { CustomersFacade } from '../state/customers.facade';
 import {
@@ -52,7 +51,7 @@ export class EditCustomerOverlayComponent implements OnInit {
   readonly customer = input.required<Customer>();
   readonly isSubmitting = this.customersFacade.submitting;
   readonly localizedError =
-    this.customersFacade.localizedError ?? signal<LocalizedError | undefined>(undefined);
+    localizedErrorSignal(this.customersFacade.localizedError);
   readonly serverError = this.customersFacade.errorMessage;
 
   @Output() readonly closeRequested = new EventEmitter<void>();
@@ -72,7 +71,7 @@ export class EditCustomerOverlayComponent implements OnInit {
       phoneNumber: ['', InputValidators.phoneNumber()],
       address: ['', InputValidators.optionalText(320)],
       gstin: [''],
-      registrationType: ['' as CustomerRegistrationType | ''],
+      registrationType: this.formBuilder.nonNullable.control<CustomerRegistrationType | ''>(''),
       stateCode: [''],
       isActive: [true],
       creditLimit: [

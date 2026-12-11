@@ -92,6 +92,7 @@ const CREDIT_NOTE_DTO: GstCreditNoteDocumentDto = {
   },
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CreditNoteDocumentPrintPageComponent', () => {
   const saleService = {
     getSaleReturnCreditNote: vi.fn(),

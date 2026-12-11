@@ -14,7 +14,7 @@ import { ShopService } from '../../shops/services/shop.service';
 import { isUuid } from '../checkout/checkout.models';
 import { watchBillingChanges } from '../services/billing-realtime.service';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
-import { AffiliationApi, AffiliationList, affiliationError } from './affiliation-api';
+import { type AffiliationList, AffiliationApi, affiliationError } from './affiliation-api';
 import { AffiliationOperation } from './affiliation-operation';
 
 type NamedShop = UserShop & { readonly city?: string | null; readonly shopReference?: string | null };

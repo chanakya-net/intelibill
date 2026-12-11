@@ -10,7 +10,11 @@ import { confirmations, MAX_CONFIRMATION_BYTES } from './payment-confirmation.mo
 export class PaymentConfirmationService {
   private readonly http = inject(HttpClient);
   async list(scope: CheckoutScope, order: string, after?: string) {
-    const value = await firstValueFrom(this.http.get<unknown>(this.path(scope, order) + (after ? '/after/' + encodeURIComponent(after) : ''), { context: scopedRequestContext(scope) }));
+    const value = await firstValueFrom(
+      this.http.get<unknown>(this.path(scope, order) + (after ? '/after/' + encodeURIComponent(after) : ''), {
+        context: scopedRequestContext(scope),
+      }),
+    );
     return confirmations(value, scope.account, order);
   }
   async document(scope: CheckoutScope, order: string, id: string) {
@@ -21,6 +25,13 @@ export class PaymentConfirmationService {
     return response.body;
   }
   private path(scope: CheckoutScope, order: string) {
-    return API_BASE_URL + '/billing/accounts/' + encodeURIComponent(scope.account) + '/orders/' + encodeURIComponent(order) + '/payment/confirmations';
+    return (
+      API_BASE_URL +
+      '/billing/accounts/' +
+      encodeURIComponent(scope.account) +
+      '/orders/' +
+      encodeURIComponent(order) +
+      '/payment/confirmations'
+    );
   }
 }

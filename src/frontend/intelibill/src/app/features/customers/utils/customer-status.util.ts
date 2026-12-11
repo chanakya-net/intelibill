@@ -1,4 +1,4 @@
-import { Customer } from '../services/customer.service';
+import type { Customer } from '../services/customer.service';
 
 /**
  * A customer's list status. `outstanding` means something is owed; it is not "overdue", which is a

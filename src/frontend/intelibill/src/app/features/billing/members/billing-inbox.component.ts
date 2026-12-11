@@ -10,8 +10,8 @@ import { LucideArrowLeft, LucideArrowRightLeft, LucideCheck, LucideRefreshCw } f
 import { AuthService } from '../../../core/auth/auth.service';
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { watchBillingChanges } from '../services/billing-realtime.service';
-import { BillingAccount } from '../services/billing-account.models';
-import { BillingInvitation, BillingMembersService } from './billing-members.service';
+import type { BillingAccount } from '../services/billing-account.models';
+import { type BillingInvitation, BillingMembersService } from './billing-members.service';
 
 @Component({
   selector: 'app-billing-inbox',

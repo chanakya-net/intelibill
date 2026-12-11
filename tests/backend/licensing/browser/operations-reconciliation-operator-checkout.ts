@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { request as httpsRequest } from 'node:https';
@@ -173,7 +174,7 @@ async function createAndAffiliateShops(
     expect(created.status).toBe(200);
     expect(Boolean(created.body.activeShopId)).toBe(true);
     currentToken = created.body.accessToken;
-    const shopId = created.body.activeShopId!;
+    const shopId = requiredValue(created.body.activeShopId);
     await affiliateShop(currentToken, accountId, shopId);
     shopIds.push(shopId);
   }
@@ -279,7 +280,7 @@ async function verifyMoneyReport(billing: Page, purchase: PurchaseResult, contro
   const controlReport = (await controlRes.json()) as MoneyReportResponse;
   expect(controlReport.summary.verifiedGross).toEqual({ amountPaise: '0', count: 0 });
   expect(controlReport.items).toHaveLength(0);
-  return { moneyUrl, report, controlReport, coveredShopCount: receipt!.shopCount };
+  return { moneyUrl, report, controlReport, coveredShopCount: requiredValue(receipt).shopCount };
 }
 
 async function verifyMissingInvoiceNavigation(billing: Page, purchase: PurchaseResult) {
@@ -301,7 +302,11 @@ async function verifyMissingInvoiceNavigation(billing: Page, purchase: PurchaseR
   await billing.keyboard.press('Enter');
   await expect(billing).toHaveURL(`${origin}/payments/documents?account=${purchase.accountId}&order=${purchase.orderId}`);
   await expect(billing.locator('body')).toContainText('Local growth');
-  return { policyStatus: attention.invoiceIssuancePolicy.status, missingStatus: missing!.status, missingOrderId: missing!.orderId };
+  return {
+    policyStatus: attention.invoiceIssuancePolicy.status,
+    missingStatus: requiredValue(missing).status,
+    missingOrderId: requiredValue(missing).orderId
+  };
 }
 
 async function verifySupportDenied(support: Page, moneySearch: string, purchase: PurchaseResult) {
@@ -360,5 +365,8 @@ export async function runP0709OperatorCheckout(ctx: OperationsReconciliationComp
     providerMode: 'LocalSimulator',
     environment: 'Development',
   };
-  writeFileSync(join(required('NOTICE_EMAIL_DELIVERY_EVIDENCE_DIR'), 'operations-reconciliation-operator.json'), JSON.stringify(observation, null, 2) + '\n');
+  writeFileSync(
+    join(required('NOTICE_EMAIL_DELIVERY_EVIDENCE_DIR'), 'operations-reconciliation-operator.json'),
+    JSON.stringify(observation, null, 2) + '\n'
+  );
 }

@@ -1,10 +1,10 @@
 import { DecimalPipe } from '@angular/common';
 import {
+  type OnChanges,
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
-  OnChanges,
   Output,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -47,11 +47,11 @@ export class InventoryTableComponent implements OnChanges {
   @Input() footerEnd = 0;
   @Input() selectedItems: readonly Item[] = [];
 
-  @Output() selectedItemsChange = new EventEmitter<readonly Item[]>();
-  @Output() printLabelRequested = new EventEmitter<Item>();
-  @Output() selectItem = new EventEmitter<Item>();
-  @Output() editItem = new EventEmitter<Item>();
-  @Output() pageChange = new EventEmitter<{ page: number; rows: number }>();
+  @Output() readonly selectedItemsChange = new EventEmitter<readonly Item[]>();
+  @Output() readonly printLabelRequested = new EventEmitter<Item>();
+  @Output() readonly selectItem = new EventEmitter<Item>();
+  @Output() readonly editItem = new EventEmitter<Item>();
+  @Output() readonly pageChange = new EventEmitter<{ page: number; rows: number }>();
 
   selected = new Set<string>();
 

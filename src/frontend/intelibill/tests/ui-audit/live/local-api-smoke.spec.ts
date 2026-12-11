@@ -1,3 +1,6 @@
+import { requiredValue } from '../../helpers/required-value';
+import type { Locator, Page } from '@playwright/test';
+import type { LiveCleanupReport } from '../support/live-api.fixture';
 import { expect, test } from '@playwright/test';
 
 import {
@@ -19,6 +22,7 @@ const runPrefix = createRunPrefix();
 const tracker = createRecordTracker(runPrefix);
 let mutationAccessToken = '';
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('live local API smoke', () => {
   test.describe.configure({ mode: 'serial' });
 
@@ -160,7 +164,7 @@ test.describe('live local API smoke', () => {
       list.items.length === 0,
       'No user-managed sales available for detail and print checks.',
     );
-    const saleId = list.items[0]!.saleId;
+    const saleId = requiredValue(list.items[0]).saleId;
 
     const detailResponse = page.waitForResponse(
       (response) =>
@@ -182,13 +186,13 @@ test.describe('live local API smoke', () => {
   });
 });
 
-async function hasInputValue(locator: import('@playwright/test').Locator): Promise<boolean> {
+async function hasInputValue(locator: Locator): Promise<boolean> {
   return locator.evaluate((input) => (input as HTMLInputElement).value.length > 0);
 }
 
 async function openAddDialog(
-  page: import('@playwright/test').Page,
-): Promise<import('@playwright/test').Locator> {
+  page: Page,
+): Promise<Locator> {
   await page.getByRole('button', { name: /Add New Product/i }).click();
   const dialog = page.locator('.cdk-overlay-pane.add-product-dialog .ib-modal:visible');
   await expect(dialog).toBeVisible();
@@ -196,7 +200,7 @@ async function openAddDialog(
 }
 
 function cleanupReportHtml(
-  report: import('../support/live-api.fixture').LiveCleanupReport,
+  report: LiveCleanupReport,
 ): string {
   const retained = report.retained
     .map(({ record, reason }) => `<li>${record.type}: ${record.name} — ${reason}</li>`)

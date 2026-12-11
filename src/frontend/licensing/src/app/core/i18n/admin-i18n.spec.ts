@@ -59,8 +59,10 @@ const REMOVED_LEGACY_KEYS = [
 ] as const;
 
 function flatten(node: unknown, prefix = ''): Record<string, string> {
-  if (typeof node === 'string') return { [prefix]: node };
-  if (!node || typeof node !== 'object' || Array.isArray(node)) return {};
+  if (typeof node === 'string')
+    return { [prefix]: node };
+  if (!node || typeof node !== 'object' || Array.isArray(node))
+    return {};
   const entries: Record<string, string> = {};
   for (const [key, value] of Object.entries(node as Node)) {
     Object.assign(entries, flatten(value, prefix ? `${prefix}.${key}` : key));
@@ -112,6 +114,7 @@ describe('admin i18n dictionary parity', () => {
       expect(current['resolution.account.zoneNote'], `${code} zoneNote must name Asia/Kolkata (IST, UTC+05:30)`)
         .toContain('Asia/Kolkata (IST, UTC+05:30)');
       expect(current['resolution.account.zoneNote'], `${code} zoneNote must not claim every deadline ends access`)
+        // eslint-disable-next-line max-len -- Keep all locale alternatives in the same literal regex.
         .not.toMatch(/end of access|पहुँच की सटीक समाप्ति|ಪ್ರವೇಶದ ನಿಖರ ಅಂತ್ಯ|ആക്‌സസിന്റെ കൃത്യമായ അവസാന|प्रवेशाचा अचूक शेवट|యాక్సెస్ యొక్క ఖచ్చితమైన ముగింపు|অ্যাক্সেসের সঠিক সমাপ্তি|அணுகலின் துல்லியமான முடிவாகும்|ઍક્સેસનો ચોક્કસ અંત/i);
     }
   });

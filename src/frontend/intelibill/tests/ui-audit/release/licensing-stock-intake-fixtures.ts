@@ -26,7 +26,10 @@ export async function seedRows(page: Page, ids = ['A', 'B']) {
           taxIncluded: false, purchaseTaxIncluded: false, purchaseTaxModeConfirmed: true,
         })),
       });
-      tx.oncomplete = () => { opened.result.close(); done(); };
+      tx.oncomplete = () => {
+        opened.result.close();
+        done();
+      };
       tx.onerror = () => reject(tx.error);
     };
   }), { db: DB, store: DRAFT, shop: SHOP_A, ids });
@@ -42,7 +45,10 @@ export function records(page: Page, store: string, db = DB) {
     opened.onerror = () => reject(opened.error);
     opened.onsuccess = () => {
       const read = opened.result.transaction(store).objectStore(store).getAll();
-      read.onsuccess = () => { opened.result.close(); done(read.result); };
+      read.onsuccess = () => {
+        opened.result.close();
+        done(read.result);
+      };
       read.onerror = () => reject(read.error);
     };
   }), { db, store });
@@ -70,8 +76,8 @@ export async function withIntake(page: Page, run: (origin: string) => Promise<vo
 }
 
 export function intakeResult(route: Route, successfulRows = Infinity) {
-  const { items } = route.request().postDataJSON();
-  const succeeded = items.slice(0, successfulRows).map((row: { clientRowId: string }) => ({
+  const { items }: { items: { clientRowId: string }[] } = route.request().postDataJSON();
+  const succeeded = items.slice(0, successfulRows).map(row => ({
     clientRowId: row.clientRowId,
     result: { ...row, itemId: 'item-' + row.clientRowId, inventoryBatchId: 'lot-' + row.clientRowId,
       stockTransactionId: 'movement-' + row.clientRowId, batchQuantity: 2, totalQuantity: 2 },

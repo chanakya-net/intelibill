@@ -35,6 +35,7 @@ const makeSale = (overrides: Partial<SaleDto> = {}): SaleDto => ({
   ...overrides,
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SaleSummaryPanelComponent', () => {
   it('shows subtotal, tax, total, payment and customer info', async () => {
     await setup();

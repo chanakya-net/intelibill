@@ -1,0 +1,25 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../../..",
+    "noEmit": true,
+    "target": "ES2024",
+    "types": ["node", "bun"]
+  },
+  "include": [
+    "playwright.config.ts",
+    "tests/**/*.ts",
+    "../licensing/tests/**/*.ts",
+    "../../../tests/backend/licensing/browser/**/*.ts"
+  ],
+  "exclude": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.angular/**",
+    "**/generated/**",
+    "**/__generated__/**",
+    "**/*.generated.ts",
+    "**/*.gen.ts",
+    "**/*.g.ts"
+  ]
+}

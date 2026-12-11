@@ -1,7 +1,8 @@
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
-  account, checkoutPath, evidence, navigateInApp, noOverflow, observe, open, options, order, required, route, savedState, verifyAnswer, type FixtureWindow,
+  account, checkoutPath, evidence, navigateInApp, noOverflow, observe, open, options, order, required, route,
+  savedState, verifyAnswer, type FixtureWindow,
 } from './razorpay-checkout-fixture';
 
 test('@forged a forged browser callback stays pending and grants nothing', async ({ browser }) => {
@@ -115,7 +116,9 @@ test('@tabs an older read cannot reopen a newer claim, and a callback outlives n
   const tabB = await tabA.context().newPage();
   let fetched = false;
   let release: () => void = () => undefined;
-  const gate = new Promise<void>(resolve => { release = resolve; });
+  const gate = new Promise<void>(resolve => {
+    release = resolve;
+  });
   await tabB.route('**/billing/accounts/' + account + '/orders/' + order + '/payment', async held => {
     const response = await held.fetch();
     fetched = true;
@@ -143,7 +146,9 @@ test('@tabs an older read cannot reopen a newer claim, and a callback outlives n
   expect(freshAnswer.payment).toBe('AwaitingPayment');
   await expect(tabB.getByTestId('payment-razorpay-pay')).toBeVisible();
   expect(await savedState(tabB)).toBe('awaiting');
-  await tabB.evaluate(() => { (window as unknown as FixtureWindow).__razorpayHold = true; });
+  await tabB.evaluate(() => {
+    (window as unknown as FixtureWindow).__razorpayHold = true;
+  });
   await tabB.getByTestId('payment-razorpay-pay').click();
   await expect.poll(() => tabB.evaluate(() => typeof (window as unknown as FixtureWindow).__razorpayComplete)).toBe('function');
   const relaunched = await options(tabB);
@@ -183,7 +188,9 @@ test('@recheck the original order fulfils through Check again after the account 
 
 /** R016: a dismissed window is an unknown outcome; the original order is checked before Pay is offered again. */
 async function dismiss(page: Page) {
-  await page.evaluate(() => { (window as unknown as FixtureWindow).__razorpayDismiss = true; });
+  await page.evaluate(() => {
+    (window as unknown as FixtureWindow).__razorpayDismiss = true;
+  });
   const check = verifyAnswer(page);
   await page.getByTestId('payment-razorpay-pay').click();
   const answer = await check;

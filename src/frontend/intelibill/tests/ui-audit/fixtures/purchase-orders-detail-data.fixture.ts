@@ -9,7 +9,8 @@ export function longPurchaseOrderLines(): readonly PurchaseOrderLine[] {
       lineId: 'line-1',
       itemId: 'item-1',
       description:
-        'Very Long Description: This is a comprehensive line item description that spans multiple words and could potentially wrap in certain layouts.',
+        'Very Long Description: This is a comprehensive line item description that spans multiple words and ' +
+          'could potentially wrap in certain layouts.',
       expectedQuantity: 100,
       receivedQuantity: 75,
       remainingQuantity: 25,
@@ -51,8 +52,7 @@ export function purchaseOrderReceiptHistory(): readonly PurchaseOrderReceipt[] {
       'REF-001',
       'First partial receipt',
       'John Doe',
-      50,
-      6275,
+      { quantity: 50, totalPurchaseCost: 6275 },
     ),
     receiptHistoryItem(
       2,
@@ -60,8 +60,7 @@ export function purchaseOrderReceiptHistory(): readonly PurchaseOrderReceipt[] {
       'REF-002',
       'Second partial receipt',
       'Jane Smith',
-      25,
-      3137.5,
+      { quantity: 25, totalPurchaseCost: 3137.5 },
     ),
   ];
 }
@@ -72,8 +71,7 @@ function receiptHistoryItem(
   referenceNumber: string,
   notes: string,
   receivedByDisplayName: string,
-  quantity: number,
-  totalPurchaseCost: number,
+  { quantity, totalPurchaseCost }: { quantity: number; totalPurchaseCost: number },
 ): PurchaseOrderReceipt {
   const suffix = String(sequence).padStart(3, '0');
   return {

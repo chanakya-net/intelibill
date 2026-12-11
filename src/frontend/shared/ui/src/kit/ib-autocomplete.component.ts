@@ -1,8 +1,8 @@
 import { DOCUMENT } from '@angular/common';
+import type { ElementRef } from '@angular/core';
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
   inject,
   input,
@@ -108,43 +108,13 @@ export class IbAutocompleteComponent {
 
   onKeydown(event: KeyboardEvent): void {
     const items = this.filteredOptions();
-    if (event.key === 'ArrowDown') {
-      if (items.length === 0) {
-        return;
-      }
-      event.preventDefault();
-      if (!this.isOpen()) {
-        this.measureAnchor();
-        this.isOpen.set(true);
-        this.setActive(0);
-        return;
-      }
-      this.setActive((this.activeIndex() + 1) % items.length);
+    if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
+      this.moveActiveOption(event, items.length);
       return;
     }
-    if (event.key === 'ArrowUp') {
-      if (items.length === 0) {
-        return;
-      }
+    if ((event.key === 'Home' || event.key === 'End') && this.isOpen() && items.length > 0) {
       event.preventDefault();
-      if (!this.isOpen()) {
-        this.measureAnchor();
-        this.isOpen.set(true);
-        this.setActive(items.length - 1);
-        return;
-      }
-      const next = this.activeIndex() <= 0 ? items.length - 1 : this.activeIndex() - 1;
-      this.setActive(next);
-      return;
-    }
-    if (event.key === 'Home' && this.isOpen() && items.length > 0) {
-      event.preventDefault();
-      this.setActive(0);
-      return;
-    }
-    if (event.key === 'End' && this.isOpen() && items.length > 0) {
-      event.preventDefault();
-      this.setActive(items.length - 1);
+      this.setActive(event.key === 'Home' ? 0 : items.length - 1);
       return;
     }
     if (event.key === 'Enter' && this.isOpen() && this.activeIndex() >= 0) {
@@ -165,6 +135,23 @@ export class IbAutocompleteComponent {
     if (event.key === 'Tab' && this.isOpen()) {
       this.closeMenu();
     }
+  }
+
+  private moveActiveOption(event: KeyboardEvent, count: number): void {
+    if (count === 0) return;
+    event.preventDefault();
+    const down = event.key === 'ArrowDown';
+    if (!this.isOpen()) {
+      this.measureAnchor();
+      this.isOpen.set(true);
+      this.setActive(down ? 0 : count - 1);
+      return;
+    }
+    if (down) {
+      this.setActive((this.activeIndex() + 1) % count);
+      return;
+    }
+    this.setActive(this.activeIndex() <= 0 ? count - 1 : this.activeIndex() - 1);
   }
 
   choose(option: string): void {

@@ -6,7 +6,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { firstValueFrom } from 'rxjs';
 import { SaleService } from '../../sales/services/sale.service';
-import { RecordSaleReturnRequest } from '../../sales/services/sale.models';
+import type { RecordSaleReturnRequest } from '../../sales/services/sale.models';
 import { TillDraftService } from './till-draft.service';
 const owner = { userId: 'u', shopId: 's' };
 describe('Exact return/void source recovery', () => {

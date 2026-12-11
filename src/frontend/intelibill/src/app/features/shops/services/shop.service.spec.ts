@@ -3,11 +3,13 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { SHOP_ENDPOINTS } from '../../../core/auth/auth.constants';
-import { AccessScopeResult } from '../../../core/auth/auth.models';
+import type { AccessScopeResult } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
-import { ShopDetails, ShopService } from './shop.service';
+import type { ShopDetails } from './shop.service';
+import { ShopService } from './shop.service';
 import { ScopeMismatchError } from '../../../core/context/scoped-request';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ShopService', () => {
   const identity = { userId: 'user-1', sessionId: 'session-1' };
   const authService = {

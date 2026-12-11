@@ -52,8 +52,8 @@
         <section class="ib-form-section pending-section">
           <p>{{ 'expiry.pending' | transloco }}</p>
           <p>
-            {{ 'expiry.action.' + record.pending!.payload['action'] | transloco }} ·
-            {{ record.pending!.payload['quantity'] }} · {{ record.pending!.payload['reason'] }}
+            {{ 'expiry.action.' + record.pending.payload['action'] | transloco }} ·
+            {{ record.pending.payload['quantity'] }} · {{ record.pending.payload['reason'] }}
           </p>
           @if (policies.role() === 'owner') {
             <div>
@@ -63,7 +63,7 @@
                 variant="primary"
                 size="sm"
                 [disabled]="busy()"
-                (click)="submit(recoverPayload(record.pending!.payload))"
+                (click)="submit(recoverPayload(record.pending.payload))"
               >
                 <svg lucideRefreshCw [size]="15" aria-hidden="true" />
                 <span>{{ 'expiry.retryOriginal' | transloco }}</span>

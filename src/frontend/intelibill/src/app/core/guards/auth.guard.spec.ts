@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
+import type { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
+import { Router } from '@angular/router';
+import type { Observable } from 'rxjs';
 import { firstValueFrom, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +9,7 @@ import { IdentityFlowService } from '../auth/identity-flow.service';
 import { AuthService } from '../auth/auth.service';
 import { authGuard } from './auth.guard';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('authGuard', () => {
   const authService = {
     isAuthenticated: vi.fn(),
@@ -25,15 +28,15 @@ describe('authGuard', () => {
     const state = { url } as RouterStateSnapshot;
 
     return TestBed.runInInjectionContext(async () => {
-      const result = authGuard(route, state) as any;
+      const result = authGuard(route, state);
       if (typeof result === 'boolean') {
         return result;
       }
-      if (result && typeof result.then === 'function') {
+      if (result && typeof (result as { then?: unknown }).then === 'function') {
         return result;
       }
 
-      return firstValueFrom(result);
+      return firstValueFrom(result as Observable<unknown>);
     });
   }
 

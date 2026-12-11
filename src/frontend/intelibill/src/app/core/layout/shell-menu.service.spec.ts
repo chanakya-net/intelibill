@@ -10,6 +10,7 @@ import { ShopSubscriptionCueService } from '../../features/billing/status/shop-s
 import { ShopPermissionsService } from './shop-permissions.service';
 import { ShellMenuService, type ShellMenuItem as MenuItem } from './shell-menu.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ShellMenuService', () => {
   const roleSignal = signal('Owner');
   const activeShopId = signal<string | null>('shop-a');
@@ -112,7 +113,7 @@ describe('ShellMenuService', () => {
     expect(poItem).toBeDefined();
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate');
-    poItem?.command?.({} as any);
+    poItem?.command?.({});
     expect(navigateSpy).toHaveBeenCalledWith(['/inventory/purchase-orders']);
   });
 
@@ -201,7 +202,7 @@ describe('ShellMenuService', () => {
     expect(consoleItem?.routerLink).toEqual(['/sales/offline-reconciliation']);
 
     const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate');
-    consoleItem?.command?.({} as any);
+    consoleItem?.command?.({});
     expect(navigateSpy).toHaveBeenCalledWith(['/sales/offline-reconciliation']);
   });
 
@@ -263,7 +264,7 @@ describe('ShellMenuService', () => {
     const legacySub = service.mainMenuItems().find((item) => item.label === 'i18n:shell.subscription');
     expect(legacySub?.routerLink).toEqual(['/billing']);
     const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate');
-    legacySub?.command?.({} as any);
+    legacySub?.command?.({});
     expect(navigateSpy).toHaveBeenCalledWith(['/billing']);
     expect(profileLabels(service)).not.toContain('i18n:shell.billingAccounts');
   });

@@ -1,8 +1,5 @@
 import { Injectable } from '@angular/core';
-import {
-  FinancialActionDraftStore,
-  type FinancialDraftRecord,
-} from '../../../core/services/financial-action-draft-store';
+import { FinancialActionDraftStore, type FinancialDraftRecord } from '../../../core/services/financial-action-draft-store';
 import type { CorrectReceiptCostRequest, CorrectReceiptCostResponse } from './inventory.models';
 
 export interface ReceiptCostCorrectionDraft {
@@ -33,6 +30,10 @@ function usableId(value: unknown): boolean {
     value !== '00000000-0000-0000-0000-000000000000';
 }
 
+function validReceiptVersion(received: number, expected: number): boolean {
+  return Number.isInteger(received) && received > 0 && received <= 0xffffffff && received !== expected;
+}
+
 export function matchesReceiptCostOutcome(
   draft: ReceiptCostCorrectionDraft,
   result: CorrectReceiptCostResponse | null | undefined,
@@ -42,8 +43,7 @@ export function matchesReceiptCostOutcome(
   return !!result && prior !== null && revised !== null && prior !== revised &&
     result.receiptValueId === draft.receiptValueId && result.batchId === draft.batchId &&
     usableId(result.adjustmentId) && usableId(result.supplierLedgerEntryId) &&
-    Number.isInteger(result.receiptVersion) && result.receiptVersion > 0 &&
-    result.receiptVersion <= 0xffffffff && result.receiptVersion !== draft.request.expectedVersion &&
+    validReceiptVersion(result.receiptVersion, draft.request.expectedVersion) &&
     typeof result.performedAt === 'string' && Number.isFinite(Date.parse(result.performedAt)) &&
     receiptCostPaise(result.priorTotalCost) === prior && receiptCostPaise(result.revisedTotalCost) === revised &&
     receiptCostPaise(result.delta) === revised - prior;

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { PurchaseOrderDraftIndexedDbService, type PurchaseOrderDraftRecord } from './purchase-order-draft-indexeddb.service';
 import { vi } from 'vitest';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('PurchaseOrderDraftIndexedDbService', () => {
   let service: PurchaseOrderDraftIndexedDbService;
 

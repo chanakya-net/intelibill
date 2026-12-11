@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { SERVICE_ENDPOINTS } from '../../../core/auth/auth.constants';
 import { ServiceService } from './service.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ServiceService', () => {
   function setup(): { service: ServiceService; http: HttpTestingController } {
     TestBed.configureTestingModule({

@@ -4,7 +4,7 @@ import { filter, map, take } from 'rxjs';
 import { ShopGstCatalogueContextService } from '../../shared/gst/shop-gst-catalogue-context.service';
 import { provideEffects } from '@ngrx/effects';
 import { provideState } from '@ngrx/store';
-import { CanActivateFn, Router, Routes } from '@angular/router';
+import { type CanActivateFn, type Routes, Router } from '@angular/router';
 
 import { Gstr3bFacade } from './gstr3b/gstr3b.facade';
 import { gstr3bFeature } from './gstr3b/gstr3b.state';

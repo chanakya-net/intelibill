@@ -17,6 +17,7 @@ import {
   type BillingMoneyReport, BillingMoneyReportApi, type MoneyReportFilter, formatPaiseText, formatUtcIn,
 } from './billing-money-report-api.service';
 import { BillingMoneyReportPageComponent, istWindow } from './billing-money-report-page.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const contract = JSON.parse(readFileSync(join(process.cwd(), '../../../tests/contracts/licensing/billing-money-report-v1.json'),
   'utf-8')) as { sample: BillingMoneyReport };
@@ -52,6 +53,7 @@ async function settle(fixture: ReturnType<typeof setup>['fixture']) {
 
 const text = (el: HTMLElement, id: string) => el.querySelector(`[data-testid="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BillingMoneyReportPageComponent', () => {
   it('shows unavailable settlement and conditional forecast', async () => {
     const { fixture, el } = setup(vi.fn(() => of(sample)));
@@ -84,7 +86,7 @@ describe('BillingMoneyReportPageComponent', () => {
     const read = vi.fn((filter: MoneyReportFilter) => filter.accountId === null && read.mock.calls.length === 1 ? late : of(sample));
     const { fixture, el, capabilities } = setup(read);
     chooseAdminRecord(el, 'money-account', sample.items[0].accountId);
-    el.querySelector<HTMLButtonElement>('[data-testid="money-apply"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="money-apply"]')).click();
     fixture.detectChanges();
     late.next({ ...sample, summary: { ...sample.summary, verifiedGross: { amountPaise: '999900', count: 9 } } });
     await settle(fixture);
@@ -103,7 +105,7 @@ describe('BillingMoneyReportPageComponent', () => {
         : throwError(() => new HttpErrorResponse({ status: 409 })));
     const { fixture, el } = setup(read);
     await settle(fixture);
-    const more = () => el.querySelector<HTMLButtonElement>('[data-testid="money-more"]')!;
+    const more = () => requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="money-more"]'));
     expect(more().tagName).toBe('BUTTON');
     more().click();
     await settle(fixture);
@@ -118,13 +120,13 @@ describe('BillingMoneyReportPageComponent', () => {
     const read = vi.fn(() => of(sample));
     const { fixture, el } = setup(read);
     await settle(fixture);
-    el.querySelector<HTMLButtonElement>('[data-testid="money-view-Refund"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="money-view-Refund"]')).click();
     await settle(fixture);
     const rows = el.querySelectorAll('[data-testid="money-row"]');
     expect(rows).toHaveLength(1);
     expect(rows[0].getAttribute('data-status')).toBe('Unknown');
     chooseAdminRecord(el, 'money-account', 'not-an-account');
-    el.querySelector<HTMLButtonElement>('[data-testid="money-apply"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="money-apply"]')).click();
     await settle(fixture);
     expect(read).toHaveBeenCalledTimes(1);
     expect(el.querySelector('[data-testid="money-invalid"]')).not.toBeNull();
@@ -136,7 +138,7 @@ describe('BillingMoneyReportPageComponent', () => {
     const read = vi.fn((_: MoneyReportFilter, after: string | null) => after === null ? of({ ...sample, nextCursor: 'c1' }) : late);
     const { fixture, el } = setup(read);
     await settle(fixture);
-    const more = () => el.querySelector<HTMLButtonElement>('[data-testid="money-more"]')!;
+    const more = () => requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="money-more"]'));
     more().click();
     more().click();
     fixture.detectChanges();
@@ -160,14 +162,14 @@ describe('BillingMoneyReportPageComponent', () => {
       : of({ ...sample, items: sample.items.filter(item => item.factKind === 'Refund'), nextCursor: null }));
     const { fixture, el } = setup(read);
     await settle(fixture);
-    el.querySelector<HTMLButtonElement>('[data-testid="money-view-Refund"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="money-view-Refund"]')).click();
     await settle(fixture);
     expect(text(el, 'money-partial')).toContain('No matching facts on the pages loaded so far');
     expect(el.querySelector('[data-testid="money-empty"]')).toBeNull();
-    el.querySelector<HTMLButtonElement>('[data-testid="money-more"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="money-more"]')).click();
     await settle(fixture);
     expect(el.querySelectorAll('[data-testid="money-row"]')).toHaveLength(1);
-    el.querySelector<HTMLButtonElement>('[data-testid="money-view-Order"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="money-view-Order"]')).click();
     await settle(fixture);
     expect(el.querySelectorAll('[data-testid="money-row"]')).toHaveLength(2);
   });
@@ -179,8 +181,8 @@ describe('BillingMoneyReportPageComponent', () => {
     const manual = { ...sample.items[3], factId: 'manual-receipt', source: 'Manual' as const, provenanceBasis: 'ManualReceived' };
     const { fixture, el } = setup(vi.fn(() => of({ ...sample, items: [...sample.items, requested, fallback, manual] })));
     await settle(fixture);
-    const row = (id: string) => [...el.querySelectorAll<HTMLElement>('[data-testid="money-row"]')]
-      .find(node => node.querySelector('[data-testid="money-row-fact"]')?.textContent === id)!.textContent!.replace(/\s+/g, ' ');
+    const row = (id: string) => requiredValue([...el.querySelectorAll<HTMLElement>('[data-testid="money-row"]')]
+      .find(node => node.querySelector('[data-testid="money-row-fact"]')?.textContent === id)).textContent.replace(/\s+/g, ' ');
     expect(row(sample.items[3].factId)).toContain('Verified 31 Jan 2028, 04:30:00 UTC · provider capture 31 Jan 2028, 04:30:00 UTC');
     expect(row('second-receipt')).toContain('capture time not reported; observed at verification 31 Jan 2028, 04:31:00.5 UTC');
     expect(row('manual-receipt')).toContain('received 31 Jan 2028, 04:30:00 UTC · Manual receipt');
@@ -247,8 +249,8 @@ describe('BillingMoneyReportPageComponent', () => {
   it('renders clickable account, payment, invoice and refund links on money report rows', async () => {
     const { fixture, el } = setup(vi.fn(() => of(sample)));
     await settle(fixture);
-    const refundRow = el.querySelector<HTMLElement>('[data-testid="money-row"][data-kind="Refund"]')!;
-    const receiptRow = el.querySelector<HTMLElement>('[data-testid="money-row"][data-kind="Receipt"]')!;
+    const refundRow = requiredValue(el.querySelector<HTMLElement>('[data-testid="money-row"][data-kind="Refund"]'));
+    const receiptRow = requiredValue(el.querySelector<HTMLElement>('[data-testid="money-row"][data-kind="Receipt"]'));
     expect(refundRow.querySelector<HTMLAnchorElement>('[data-testid="money-row-account-action"]')?.getAttribute('href'))
       .toContain(`/accounts?account=${sample.items[2].accountId}`);
     expect(refundRow.querySelector<HTMLAnchorElement>('[data-testid="money-row-payment-action"]')?.getAttribute('href'))

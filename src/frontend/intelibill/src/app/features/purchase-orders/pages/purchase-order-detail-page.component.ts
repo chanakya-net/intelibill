@@ -1,10 +1,11 @@
+import { localizedErrorSignal } from '../../../core/i18n/localized-error-signal';
 import { CommonModule } from '@angular/common';
 import {
+  type OnDestroy,
+  type OnInit,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  OnDestroy,
-  OnInit,
   effect,
   inject,
   signal,
@@ -33,7 +34,6 @@ import {
   LucideX,
 } from '@lucide/angular';
 
-import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
 import { LocaleBusinessDatePipe } from '../../../shared/pipes/locale-business-date.pipe';
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
@@ -43,7 +43,7 @@ import { DefinitionAccessNoticeComponent } from '../../billing/status/definition
 import { PurchaseOrderDetailLinesComponent } from '../components/purchase-order-detail-lines.component';
 import { PurchaseOrderReceiptHistoryComponent } from '../components/purchase-order-receipt-history.component';
 import { ReceivePurchaseOrderDialogComponent } from '../components/receive-purchase-order-dialog.component';
-import { PurchaseOrderDetail, PurchaseOrderStatus } from '../services/purchase-order.service';
+import type { PurchaseOrderDetail, PurchaseOrderStatus } from '../services/purchase-order.service';
 import { PurchaseReceivingAccess } from '../services/purchase-receiving-access';
 import type { ReceivingCommand } from '../services/receiving.models';
 import { PurchaseOrdersFacade } from '../state/purchase-orders.facade';
@@ -86,7 +86,7 @@ import { PurchaseOrderBuilderPageComponent } from './purchase-order-builder-page
 export class PurchaseOrderDetailPageComponent implements OnInit, OnDestroy {
   protected readonly facade = inject(PurchaseOrdersFacade);
   readonly localizedError =
-    this.facade.localizedError ?? signal<LocalizedError | undefined>(undefined);
+    localizedErrorSignal(this.facade.localizedError);
   protected readonly permissions = inject(ShopPermissionsService);
   protected readonly receivingAccess = new PurchaseReceivingAccess();
   private readonly route = inject(ActivatedRoute);

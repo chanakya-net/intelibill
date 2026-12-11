@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal, viewChild } from '@angular/core';
+import { type OnInit, ChangeDetectionStrategy, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IbButtonDirective, IbThemeToggleComponent } from '@intelibill/ui';
@@ -7,10 +7,10 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowRight, LucideCircleCheck, LucideMail, LucideShieldCheck } from '@lucide/angular';
 import { Subject, catchError, finalize, map, of, switchMap } from 'rxjs';
 
-import { ApiErrorPayload } from '../../../core/auth/auth.models';
+import type { ApiErrorPayload } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
-  PendingInvitation,
+  type PendingInvitation,
   clearPendingInvitation,
   parseInvitationFragment,
   readPendingInvitation,
@@ -18,7 +18,7 @@ import {
 } from '../../../core/auth/pending-invitation';
 import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-styles.component';
 import { InvitationSetPasswordFormComponent } from '../components/invitation-set-password-form.component';
-import { InvitationOnboardingAction, Membership, UserAccountService } from '../services/user-account.service';
+import { type InvitationOnboardingAction, type Membership, UserAccountService } from '../services/user-account.service';
 
 type LinkCheckRequest = { readonly link: PendingInvitation; readonly generation: number };
 

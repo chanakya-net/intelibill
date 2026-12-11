@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 
-import { ShopDetailsDto } from '../../services/shop.service';
+import type { ShopDetailsDto } from '../../services/shop.service';
 import { ShopBasicInfoFormComponent } from './shop-basic-info-form.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ShopBasicInfoFormComponent', () => {
   const initialValues: ShopDetailsDto = {
     shopId: 'shop-1',
@@ -67,11 +68,16 @@ describe('ShopBasicInfoFormComponent', () => {
     fixture.componentRef.setInput('disabled', true);
     fixture.detectChanges();
 
+    const form: HTMLElement = fixture.nativeElement;
+    const inputs = Array.from(form.querySelectorAll('input'));
+    expect(inputs.length).toBeGreaterThan(0);
+    expect(inputs.every(input => input.disabled)).toBe(true);
     expect(fixture.componentInstance.form.disabled).toBe(true);
 
     fixture.componentRef.setInput('disabled', false);
     fixture.detectChanges();
 
+    expect(inputs.every(input => !input.disabled)).toBe(true);
     expect(fixture.componentInstance.form.enabled).toBe(true);
   });
 

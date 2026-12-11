@@ -3,8 +3,10 @@ import { TestBed } from '@angular/core/testing';
 import { IbToastService } from '@intelibill/ui';
 import { TranslocoService } from '@jsverse/transloco';
 import { provideMockActions } from '@ngrx/effects/testing';
-import { Action, provideState, provideStore } from '@ngrx/store';
-import { Observable, firstValueFrom, of, throwError } from 'rxjs';
+import type { Action } from '@ngrx/store';
+import { provideState, provideStore } from '@ngrx/store';
+import type { Observable } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorMessageService } from '../../../core/i18n/api-error-message.service';
@@ -106,6 +108,7 @@ function sampleSummary(): Gstr1SummaryDto {
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('GST returns store (reducer, selectors, effects, facade)', () => {
   it('merges prepare and file transitions into both overview periods and gstr1 summary', () => {
     let state = gstReturnsReducer(
@@ -167,6 +170,7 @@ describe('GST returns store (reducer, selectors, effects, facade)', () => {
     expect(otherType.gstr1.summary).toBeNull();
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('effects', () => {
     let actions$: Observable<Action>;
     let effects: GstReturnsEffects;

@@ -1,8 +1,8 @@
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  OnInit,
   computed,
   effect,
   inject,
@@ -20,7 +20,7 @@ import { BrnTabs, BrnTabsList, BrnTabsTrigger } from '@spartan-ng/brain/tabs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { NetworkStatusService } from '../../../core/services/network-status.service';
-import { RootState } from '../../../core/state/app.state';
+import type { RootState } from '../../../core/state/app.state';
 import { BankAccountFormComponent } from '../../../shared/components/bank-account-form/bank-account-form.component';
 import { ExpiryPolicyFormComponent } from '../../expiry/components/expiry-policy-form.component';
 import {
@@ -46,7 +46,7 @@ import { ShopTallySettingsComponent } from '../components/manage-shop/shop-tally
 import { ShopTillSettingsComponent } from '../components/manage-shop/shop-till-settings.component';
 import { ShopOverlayTriggersService } from '../services/shop-overlay-triggers.service';
 import { type ShopLicenceRefusal, shopSetupAccessFor, shopSetupStatusKey } from '../services/shop-setup-access';
-import { UpdateShopRequest, UpdateShopTaxProfileRequest } from '../services/shop.service';
+import type { UpdateShopRequest, UpdateShopTaxProfileRequest } from '../services/shop.service';
 import { ShopsActions } from '../state/shops.actions';
 import {
   selectSelectedShopDetails,

@@ -1,6 +1,6 @@
 import { quantityScaleOf } from '../../../shared/quantity/quantity-input';
 import type { SaleDto } from './sale.models';
-import { OfflineQueuedSalePayload } from './offline-sale-core.types';
+import type { OfflineQueuedSalePayload } from './offline-sale-core.types';
 
 export function mapOfflineQueuedSaleToSaleDto(payload: OfflineQueuedSalePayload): SaleDto {
   return {

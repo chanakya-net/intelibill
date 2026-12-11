@@ -14,21 +14,21 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCheck, LucideEye } from '@lucide/angular';
-import { Subscription, finalize } from 'rxjs';
+import { type Subscription, finalize } from 'rxjs';
 
 import { formatUtcIsoInstant } from '../../../shared/utils/date-time.util';
 import {
-  CreateDiscountRuleRequest,
-  DiscountRuleDto,
-  DiscountRulePreviewDto,
+  type CreateDiscountRuleRequest,
+  type DiscountRuleDto,
+  type DiscountRulePreviewDto,
+  type PreviewDiscountRuleRequest,
+  type ReplaceDiscountRuleRequest,
   DiscountService,
-  PreviewDiscountRuleRequest,
-  ReplaceDiscountRuleRequest,
 } from '../services/discount.service';
 import {
-  DiscountConditions,
+  type DiscountConditions,
+  type DiscountEditorMode,
   DiscountConditionsFormComponent,
-  DiscountEditorMode,
 } from './discount-rule-editor/discount-conditions-form.component';
 import { DiscountTargetItemsComponent } from './discount-rule-editor/discount-target-items.component';
 
@@ -302,17 +302,18 @@ export class DiscountRuleEditorDialogComponent {
   }
 
   private toConditions(rule: DiscountRuleDto | null): DiscountConditions {
+    const values: Partial<DiscountRuleDto> = rule ?? {};
     return {
-      ruleType: rule?.ruleType ?? 'BatchPercentage',
-      name: rule?.name ?? '',
-      description: rule?.description ?? null,
-      percentage: rule?.percentage ?? 10,
-      thresholdAmount: rule?.thresholdAmount ?? null,
-      startsAt: this.toInputValue(rule?.startsAt ?? null),
-      endsAt: this.toInputValue(rule?.endsAt ?? null),
-      belowCostConfirmed: rule?.belowCostConfirmed ?? false,
-      belowCostConfirmationReason: rule?.belowCostConfirmationReason ?? '',
-      disabledReason: rule?.disabledReason ?? '',
+      ruleType: values.ruleType ?? 'BatchPercentage',
+      name: values.name ?? '',
+      description: values.description ?? null,
+      percentage: values.percentage ?? 10,
+      thresholdAmount: values.thresholdAmount ?? null,
+      startsAt: this.toInputValue(values.startsAt ?? null),
+      endsAt: this.toInputValue(values.endsAt ?? null),
+      belowCostConfirmed: values.belowCostConfirmed ?? false,
+      belowCostConfirmationReason: values.belowCostConfirmationReason ?? '',
+      disabledReason: values.disabledReason ?? '',
     };
   }
 

@@ -16,7 +16,7 @@ const DATE = '2026-11-10';
 type Phase = 'verified' | 'expired' | 'security';
 type Event = { method: string; path: string; status: number; code?: string };
 
-test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+test.use({ serviceWorkers: 'block' });
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, json: body, headers: { 'Cache-Control': 'no-store' } });
@@ -65,7 +65,12 @@ async function installFixture(page: Page) {
       return respond(route, { status: 403, code: 'Licence.SecuritySuspended' }, 403, 'Licence.SecuritySuspended');
     // Mirrors the server rule: same date, never above the original amount, while restricted.
     if (state.phase === 'expired' && (body.amount > original.amount || body.expenseDate !== original.expenseDate))
-      return respond(route, { status: 409, code: 'Expense.CorrectionSourceIneligible', title: 'Expense.CorrectionSourceIneligible' }, 409, 'Expense.CorrectionSourceIneligible');
+      return respond(
+        route,
+        { status: 409, code: 'Expense.CorrectionSourceIneligible', title: 'Expense.CorrectionSourceIneligible' },
+        409,
+        'Expense.CorrectionSourceIneligible'
+      );
     const corrected = { ...original, ...body, id: `expense-${expenses.length + 1}`, originalExpenseId: original.id };
     expenses.push(corrected);
     return respond(route, corrected, 200);

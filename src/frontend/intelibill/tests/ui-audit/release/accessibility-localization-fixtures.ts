@@ -224,15 +224,17 @@ export const TAXED_SALE = {
     },
   },
 };
+// eslint-disable-next-line max-lines-per-function -- Keep route registration order and per-test closure state intact.
 export async function accessibilityFixtures(page: Page) {
   const controls = {
     taxedPrint: false,
     saleMode: 'accept' as 'accept' | 'drop' | 'hold',
     paymentMode: 'accept' as 'accept' | 'drop' | 'hold' | 'reject',
-    salePosts: [] as Record<string, any>[],
-    paymentPosts: [] as Record<string, any>[],
+    salePosts: [] as Record<string, unknown>[],
+    paymentPosts: [] as Record<string, unknown>[],
     held: [] as (() => Promise<void>)[],
   };
+  // eslint-disable-next-line complexity, max-lines-per-function -- Preserve request matching order and shared mock state.
   await page.context().route('**/api/**', async (r) => {
     const path = new URL(r.request().url()).pathname;
     const currentDecision = { ...decision, businessDate: currentBusinessDate() };
@@ -342,8 +344,9 @@ export async function accessibilityFixtures(page: Page) {
     if (path.startsWith('/api/financial-operations/customer-payment/'))
       return json(r, { code: 'Operation.NotFound' }, 404);
     if (path === '/api/sales/preview') {
-      const req = r.request().postDataJSON();
-      const total = req.items.reduce((n: number, x: any) => n + x.quantity * 50, 0);
+      const req: { items: { quantity: number; lineType?: string; inventoryBatchId: string }[] } =
+        r.request().postDataJSON();
+      const total = req.items.reduce((n: number, x) => n + x.quantity * 50, 0);
       return json(r, {
         totalAmount: total,
         totalTaxableAmount: total,
@@ -353,7 +356,7 @@ export async function accessibilityFixtures(page: Page) {
         configuredSaleRule: null,
         infos: [],
         warnings: [],
-        lines: req.items.map((x: any) => ({
+        lines: req.items.map((x) => ({
           ...x,
           itemId: 'item-1',
           lineType: x.lineType ?? 'Goods',
@@ -378,7 +381,7 @@ export async function accessibilityFixtures(page: Page) {
           configuredBatchRulePercentage: null,
           hasClientPriceMismatch: false,
         })),
-        expiryDecisions: req.items.filter((x: any) => x.lineType !== 'Service').map((x: any) => ({
+        expiryDecisions: req.items.filter((x) => x.lineType !== 'Service').map((x) => ({
           itemId: 'item-1',
           inventoryBatchId: x.inventoryBatchId,
           quantity: x.quantity,

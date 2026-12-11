@@ -8,9 +8,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import hi from '../../../assets/i18n/hi-IN.json';
 import { AdminSessionService } from '../auth/admin-session.service';
-import { SuspensionApi, type ReleaseImpact, type SuspensionCommand, type SuspensionImpact, type SuspensionStatus } from './suspension-api.service';
+import {
+  SuspensionApi,
+  type ReleaseImpact,
+  type SuspensionCommand,
+  type SuspensionImpact,
+  type SuspensionStatus
+} from './suspension-api.service';
 import { SuspensionDrafts, type PendingSuspension } from './suspension-drafts';
 import { SuspensionPageComponent } from './suspension-page.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const account = 'a0000000-0000-4000-8000-000000000000';
 const shopId = 'b0000000-0000-4000-8000-000000000000';
@@ -47,7 +54,8 @@ function render(capabilities = ['security-administrator'], pending: PendingSuspe
     { provide: SuspensionApi, useValue: { preview, suspend, list, previewRelease, release } },
     { provide: SuspensionDrafts, useValue: { read: async () => pending, claim, clear: async () => {} } },
   ] });
-  if (url) void TestBed.inject(Router).navigateByUrl(url);
+  if (url)
+    void TestBed.inject(Router).navigateByUrl(url);
   const fixture = TestBed.createComponent(SuspensionPageComponent);
   fixture.detectChanges();
   const page: HTMLElement = fixture.nativeElement;
@@ -57,7 +65,7 @@ function render(capabilities = ['security-administrator'], pending: PendingSuspe
       fixture.detectChanges();
       return;
     }
-    const control = page.querySelector<HTMLInputElement>(`#restriction-${id}`)!;
+    const control = requiredValue(page.querySelector<HTMLInputElement>(`#restriction-${id}`));
     control.value = value;
     control.dispatchEvent(new Event(event));
     fixture.detectChanges();
@@ -74,13 +82,14 @@ function render(capabilities = ['security-administrator'], pending: PendingSuspe
 
 afterEach(() => TestBed.resetTestingModule());
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('restriction editor', () => {
   it('fills a linked account and shop from the timeline, auto-loads saved restrictions, and links to device permits', async () => {
     const view = render(undefined, null, `/?account=${account.toUpperCase()}&shop=${shopId}`);
     await view.settle();
-    expect(view.page.querySelector<HTMLInputElement>('#restriction-account')!.value).toBe(account);
-    expect(view.page.querySelector<HTMLSelectElement>('#restriction-scope')!.value).toBe('Shop');
-    expect(view.page.querySelector<HTMLInputElement>('#restriction-shop')!.value).toBe(shopId);
+    expect(requiredValue(view.page.querySelector<HTMLInputElement>('#restriction-account')).value).toBe(account);
+    expect(requiredValue(view.page.querySelector<HTMLSelectElement>('#restriction-scope')).value).toBe('Shop');
+    expect(requiredValue(view.page.querySelector<HTMLInputElement>('#restriction-shop')).value).toBe(shopId);
     expect(view.preview).not.toHaveBeenCalled();
     expect(view.suspend).not.toHaveBeenCalled();
     expect(view.list).toHaveBeenCalledWith(account, session);
@@ -93,15 +102,15 @@ describe('restriction editor', () => {
   it('leaves a malformed shop link unselected', async () => {
     const view = render(undefined, null, `/?account=${account}&shop=invalid`);
     await view.settle();
-    expect(view.page.querySelector<HTMLInputElement>('#restriction-account')!.value).toBe('');
-    expect(view.page.querySelector<HTMLSelectElement>('#restriction-scope')!.value).toBe('');
+    expect(requiredValue(view.page.querySelector<HTMLInputElement>('#restriction-account')).value).toBe('');
+    expect(requiredValue(view.page.querySelector<HTMLSelectElement>('#restriction-scope')).value).toBe('');
     expect(view.preview).not.toHaveBeenCalled();
   });
 
   it('ignores an invalid linked account', async () => {
     const view = render(undefined, null, '/?account=not-an-account');
     await view.settle();
-    expect(view.page.querySelector<HTMLInputElement>('#restriction-account')!.value).toBe('');
+    expect(requiredValue(view.page.querySelector<HTMLInputElement>('#restriction-account')).value).toBe('');
   });
 
   it('requires deliberate shop selection and clears the preview when switching to account scope', async () => {
@@ -146,7 +155,8 @@ describe('restriction editor', () => {
     const view = render(undefined, { adminId: 'admin', accountId: account, command });
     view.set('account', account);
     view.set('scope', scope === 'Shop' ? 'Account' : 'Shop', 'change');
-    if (scope === 'Account') view.set('shop', shopId);
+    if (scope === 'Account')
+      view.set('shop', shopId);
     view.click('Preview impact');
     await view.settle();
     const draft = view.page.querySelector('[data-testid="pending-suspension"]')?.textContent;
@@ -242,9 +252,9 @@ describe('restriction editor', () => {
     TestBed.inject(TranslocoService).setActiveLang('hi-IN');
     view.fixture.detectChanges();
     view.set('account', account);
-    const previewBtn = [...view.page.querySelectorAll('button')].find(
+    const previewBtn = requiredValue([...view.page.querySelectorAll('button')].find(
       button => button.textContent?.trim() === hi.resolution.restrictions.previewImpact,
-    )!;
+    ));
     previewBtn.click();
     await view.settle();
     const alert = view.page.querySelector('[role="alert"]')?.textContent?.trim() ?? '';

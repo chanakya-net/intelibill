@@ -1,15 +1,15 @@
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
-import { createEntityAdapter, EntityState } from '@ngrx/entity';
+import { type EntityState, createEntityAdapter } from '@ngrx/entity';
 import { createFeature, createReducer, on } from '@ngrx/store';
 
 import {
+  type ExpenseDto,
+  type ExpenseListItemDto,
+  type ExpenseListQuery,
   DEFAULT_EXPENSE_QUERY,
-  ExpenseDto,
-  ExpenseListItemDto,
-  ExpenseListQuery,
 } from '../services/expense.service';
-import { ExpenseCategoryDto } from '../services/expense-category.service';
-import { ExpenseMutationType, ExpensesActions } from './expenses.actions';
+import type { ExpenseCategoryDto } from '../services/expense-category.service';
+import { type ExpenseMutationType, ExpensesActions } from './expenses.actions';
 
 export const expensesFeatureKey = 'expenses';
 
@@ -142,7 +142,7 @@ export const expensesReducer = createReducer(
     submitting: true,
     localizedError: undefined,
     errorMessage: '',
-    lastMutationType: 'record-expense' as ExpenseMutationType,
+    lastMutationType: 'record-expense',
     lastMutationSucceeded: false,
   })),
   on(ExpensesActions.recordExpenseSucceeded, (state, { expense }) => ({
@@ -150,7 +150,7 @@ export const expensesReducer = createReducer(
     submitting: false,
     localizedError: undefined,
     errorMessage: '',
-    lastMutationType: 'record-expense' as ExpenseMutationType,
+    lastMutationType: 'record-expense',
     lastMutationSucceeded: true,
     selectedExpense: expense,
   })),
@@ -159,7 +159,7 @@ export const expensesReducer = createReducer(
     submitting: false,
     localizedError,
     errorMessage,
-    lastMutationType: 'record-expense' as ExpenseMutationType,
+    lastMutationType: 'record-expense',
     lastMutationSucceeded: false,
   })),
 
@@ -168,7 +168,7 @@ export const expensesReducer = createReducer(
     submitting: true,
     localizedError: undefined,
     errorMessage: '',
-    lastMutationType: 'correct-expense' as ExpenseMutationType,
+    lastMutationType: 'correct-expense',
     lastMutationSucceeded: false,
   })),
   on(ExpensesActions.correctExpenseSucceeded, (state, { expense }) => ({
@@ -176,7 +176,7 @@ export const expensesReducer = createReducer(
     submitting: false,
     localizedError: undefined,
     errorMessage: '',
-    lastMutationType: 'correct-expense' as ExpenseMutationType,
+    lastMutationType: 'correct-expense',
     lastMutationSucceeded: true,
     selectedExpense: expense,
   })),
@@ -185,7 +185,7 @@ export const expensesReducer = createReducer(
     submitting: false,
     localizedError,
     errorMessage,
-    lastMutationType: 'correct-expense' as ExpenseMutationType,
+    lastMutationType: 'correct-expense',
     lastMutationSucceeded: false,
   })),
 

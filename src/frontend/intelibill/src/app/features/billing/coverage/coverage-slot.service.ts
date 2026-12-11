@@ -37,6 +37,7 @@ export class CoverageSlotService {
   async submit(scope: SlotScope, intent: SlotIntent) {
     const options = { context: scopedRequestContext(scope) };
     if (intent.action === 'assign') {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Rest destructuring strips these fields from the outgoing object.
       const { action: _action, shopName: _shopName, ...request } = intent;
       const row = await firstValueFrom(this.http.post<Assignment>(this.path(scope),
         { ...request, acknowledgedSharedEnd: true, acknowledgedNoNewFee: true }, options));
@@ -67,9 +68,18 @@ export class CoverageSlotDrafts {
     const raw = localStorage.getItem(this.key(s));
     if (raw === null) return null;
     const draft = JSON.parse(raw) as SlotIntent;
-    if (!isUuid(draft?.operationKey) || !isUuid(draft.shopId) || typeof draft.shopName !== 'string' || !draft.shopName.trim() ||
-        !Number.isFinite(Date.parse(draft.observedPaidThrough)) || !Number.isSafeInteger(draft.observedCapacity) || draft.observedCapacity < 1 ||
-        (s.assignment ? !['grant', 'accept', 'revoke'].includes(draft.action) || draft.shopId !== s.target : draft.action !== 'assign'))
+    if (
+      !isUuid(draft?.operationKey) ||
+      !isUuid(draft.shopId) ||
+      typeof draft.shopName !== 'string' ||
+      !draft.shopName.trim() ||
+      !Number.isFinite(Date.parse(draft.observedPaidThrough)) ||
+      !Number.isSafeInteger(draft.observedCapacity) ||
+      draft.observedCapacity < 1 ||
+      (s.assignment
+        ? !['grant', 'accept', 'revoke'].includes(draft.action) || draft.shopId !== s.target
+        : draft.action !== 'assign')
+    )
       throw new Error('Invalid coverage slot draft');
     return draft;
   }

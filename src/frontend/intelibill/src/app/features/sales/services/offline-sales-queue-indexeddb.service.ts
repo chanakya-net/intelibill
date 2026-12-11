@@ -1,6 +1,11 @@
 import { Injectable } from '@angular/core';
 
-import { OfflineQueueSyncResult, type OfflineQueuedSalePayload, type OfflineQueuedSaleRecord, type OfflineSaleQueueStatus } from './offline-sale-core.types';
+import type {
+  OfflineQueueSyncResult,
+  OfflineQueuedSalePayload,
+  OfflineQueuedSaleRecord,
+  OfflineSaleQueueStatus,
+} from './offline-sale-core.types';
 
 interface SavePendingInput {
   readonly shopId: string;
@@ -297,6 +302,10 @@ export class OfflineSalesQueueIndexedDbService {
       return raw;
     }
 
+    return this.normalizeQueueRecord(raw);
+  }
+
+  private normalizeQueueRecord(raw: OfflineQueuedSaleRecord): OfflineQueuedSaleRecord {
     return {
       ...raw,
       warnings: Array.isArray(raw.warnings) ? raw.warnings : [],

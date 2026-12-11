@@ -4,9 +4,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TillSettingsEvents } from './till-settings-events.service';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
-import { ownerOfSession, sameOwner, ScopeOwner } from '../../../core/context/shop-scope';
+import { type ScopeOwner, ownerOfSession, sameOwner } from '../../../core/context/shop-scope';
 import { TillService } from './till.service';
-import { TillCapabilities, TillSession, TenderLine, TillPostingContext } from './till.models';
+import type { TillCapabilities, TillSession, TenderLine, TillPostingContext } from './till.models';
 @Injectable({ providedIn: 'root' })
 export class TillContextService {
   private readonly auth = inject(AuthService);
@@ -27,12 +27,13 @@ export class TillContextService {
     inject(TillSettingsEvents)
       .changed$.pipe(takeUntilDestroyed())
       .subscribe((shopId) => {
-        if (this.owner()?.shopId !== shopId) return;
+        const owner = this.owner();
+        if (owner?.shopId !== shopId) return;
         this.capability.set(null);
         this.selected.set(null);
         this.sessions.set([]);
         this.restored = true;
-        void this.verification.invalidate(this.owner()!).catch(() => {});
+        void this.verification.invalidate(owner).catch(() => {});
         void this.refresh();
       });
     effect(() => {
@@ -49,6 +50,7 @@ export class TillContextService {
       }
     });
   }
+  // eslint-disable-next-line complexity -- Keep cached session restoration and fresh capability checks ordered.
   async refresh() {
     const owner = this.owner();
     if (!owner?.shopId) return;
@@ -65,7 +67,9 @@ export class TillContextService {
             this.selected.set(stored.session);
             this.sessions.set(stored.session ? [stored.session] : []);
           }
-        } catch {}
+        } catch {
+          // Restore is best effort. Fetch current capabilities below.
+        }
         this.restored = true;
       }
       const cap = await firstValueFrom(this.api.capabilities());
@@ -127,10 +131,12 @@ export class TillContextService {
       throw new Error('tills.capabilityUnknown');
     return frozen;
   }
+  // eslint-disable-next-line complexity -- Preserve the priority of session and cashier refusals.
   posting(
     offline = false,
   ): { till: TillPostingContext; tillBusinessDate: string; tillCashierId: string } | null {
-    if (!this.capability() || (!offline && this.error()))
+    const capability = this.capability();
+    if (!capability || (!offline && this.error()))
       throw new Error('tills.capabilityUnknown');
     if (!this.enabled()) return null;
     const session = this.selected();
@@ -144,7 +150,7 @@ export class TillContextService {
     if (
       !session ||
       session.state !== 'Open' ||
-      session.businessDate !== this.capability()!.businessDate ||
+      session.businessDate !== capability.businessDate ||
       session.businessDate !== today
     )
       throw new Error('tills.sessionRequired');
@@ -185,7 +191,7 @@ export class TillContextService {
       ...(offline
         ? { tillBusinessDate: posting.tillBusinessDate, tillCashierId: posting.tillCashierId }
         : {}),
-      tenderLines: paid > 0 ? [{ method: mapped!, appliedAmount: paid } as TenderLine] : [],
+      tenderLines: paid > 0 && mapped ? [{ method: mapped, appliedAmount: paid }] : [],
     };
   }
 }

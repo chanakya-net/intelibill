@@ -66,7 +66,8 @@ export interface SingleReviewPreFill {
 
         <div class="ib-field">
           <label for="gst-review-rate">{{ 'shops.gstPreparation.review.taxRateLabel' | transloco }}</label>
-          <input id="gst-review-rate" type="number" step="0.01" min="0" max="100" class="ib-input ib-num" formControlName="taxRatePercent" />
+          <input id="gst-review-rate" type="number" step="0.01" min="0" max="100"
+            class="ib-input ib-num" formControlName="taxRatePercent" />
         </div>
 
         <div class="ib-field">
@@ -160,7 +161,7 @@ export class GstSingleSellableReviewComponent {
       const goods = this.item();
       const svc = this.serviceTarget();
       const hint = this.prefill();
-      const hsnCode = hint?.hsnCode ?? goods?.hsnCode ?? svc?.hsnCode ?? '';
+      const hsnCode = this.suggestedHsnCode(hint, goods, svc);
       const supplyClass = hint?.supplyClass ?? goods?.supplyClass ?? svc?.supplyClass ?? 'Taxable';
       const rate = hint?.taxRatePercent ?? goods?.defaultTaxRatePercent ?? svc?.taxRatePercent ?? 0;
       this.errorKey.set('');
@@ -171,6 +172,10 @@ export class GstSingleSellableReviewComponent {
         { emitEvent: false },
       );
     });
+  }
+
+  private suggestedHsnCode(hint: SingleReviewPreFill | null, goods: PendingGstItemDto | null, svc: PendingGstServiceDto | null) {
+    return hint?.hsnCode ?? goods?.hsnCode ?? svc?.hsnCode ?? '';
   }
 
   onSubmit(): void {
@@ -198,7 +203,10 @@ export class GstSingleSellableReviewComponent {
             pricePolicy: value.pricePolicy,
           })),
         })
-        .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.submitting.set(false)))
+        .pipe(
+          takeUntilDestroyed(this.destroyRef),
+          finalize(() => this.submitting.set(false)),
+        )
         .subscribe({
           next: (res) => this.approved.emit(res),
           error: (err) => this.errorKey.set(mapApprovalError(err?.error?.code)),
@@ -221,7 +229,10 @@ export class GstSingleSellableReviewComponent {
         taxRatePercent: rate,
         pricePolicy: value.pricePolicy,
       })
-      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.submitting.set(false)))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.submitting.set(false)),
+      )
       .subscribe({
         next: (res) => this.approved.emit(res),
         error: (err) => this.errorKey.set(mapApprovalError(err?.error?.code)),

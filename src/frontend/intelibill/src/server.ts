@@ -91,6 +91,7 @@ const server = app.listen({ port, host: process.env['WEB_BIND_HOST'] }, (error?:
   }
 
   const address = server.address();
+  // eslint-disable-next-line no-console -- Preserve server startup diagnostics.
   console.log(`Web server listening on http://localhost:${typeof address === 'object' && address ? address.port : port}`);
 });
 

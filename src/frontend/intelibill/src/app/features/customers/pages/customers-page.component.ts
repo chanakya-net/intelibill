@@ -1,3 +1,5 @@
+/* eslint-disable max-lines -- Customer selection, ledger and overlays share the lifetime of this page. */
+import { localizedErrorSignal } from '../../../core/i18n/localized-error-signal';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,13 +29,10 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideCheck, LucidePlus, LucideRefreshCw, LucideRotateCcw } from '@lucide/angular';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import {
-  ApiErrorMessageService,
-  type LocalizedError,
-} from '../../../core/i18n/api-error-message.service';
+import { ApiErrorMessageService, type LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { LocaleFormattingService } from '../../../core/i18n/locale-formatting.service';
 import {
-  FinancialOperationIntent,
+  type FinancialOperationIntent,
   FinancialOperationIntentService,
   classifyFinancialOperationFailure,
 } from '../../../core/services/financial-operation-intent.service';
@@ -47,10 +46,7 @@ import {
   PendingFinancialOperationComponent,
 } from '../../../shared/components/pending-financial-operation/pending-financial-operation.component';
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
-import {
-  DEFAULT_DIRECTORY_QUERY,
-  EMPTY_CUSTOMER_SUMMARY,
-} from '../../../shared/models/party-directory.models';
+import { DEFAULT_DIRECTORY_QUERY, EMPTY_CUSTOMER_SUMMARY } from '../../../shared/models/party-directory.models';
 import { LocaleBusinessDatePipe } from '../../../shared/pipes/locale-business-date.pipe';
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
@@ -63,15 +59,15 @@ import { CustomersFilterBarComponent } from '../components/customers-filter-bar.
 import { CustomersTableComponent } from '../components/customers-table.component';
 import { EditCustomerOverlayComponent } from '../components/edit-customer-overlay.component';
 import {
-  Customer,
-  CustomerAccount,
-  CustomerAccountSale,
-  CustomerLedgerEntry,
+  type Customer,
+  type CustomerAccount,
+  type CustomerAccountSale,
+  type CustomerLedgerEntry,
+  type PaymentReceiptSummary,
+  type ReceiptTenderMethod,
+  type RecordCustomerPaymentRequest,
   CustomerService,
-  PaymentReceiptSummary,
   RECORDABLE_TENDER_METHODS,
-  ReceiptTenderMethod,
-  RecordCustomerPaymentRequest,
   customerLedgerEntryKind,
   isCustomerDebit,
   suggestOldestFirstAllocations,
@@ -253,7 +249,7 @@ export class CustomersPageComponent {
   readonly showAccountOverlay = signal(false);
   readonly accountLoading = signal(false);
   readonly localizedError =
-    this.customersFacade.localizedError ?? signal<LocalizedError | undefined>(undefined);
+    localizedErrorSignal(this.customersFacade.localizedError);
   readonly accountLocalizedError = signal<LocalizedError | undefined>(undefined);
   readonly reversalLocalizedError = signal<LocalizedError | undefined>(undefined);
   readonly accountError = signal('');

@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { createHmac, randomBytes } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
@@ -32,7 +33,7 @@ export async function enroll(page: Page, email: string, password: string) {
   expect((await page.request.get(origin + access)).status()).toBe(403);
   const pending = (await page.context().cookies()).find(cookie => cookie.name === 'Intelibill.Admin.BootstrapEnrollment');
   expect(Boolean(pending?.httpOnly && pending.sameSite === 'Strict')).toBe(true);
-  remember(pending!.value);
+  remember(requiredValue(pending).value);
   const started = page.waitForResponse(result => new URL(result.url()).pathname === mfa + '/start');
   await page.getByRole('link', { name: 'Set up authenticator' }).click();
   const response = await started;
@@ -43,7 +44,7 @@ export async function enroll(page: Page, email: string, password: string) {
   }
   const key = page.getByTestId('setup-key');
   await expect(key).toBeVisible();
-  const seed = remember((await key.textContent())!.trim());
+  const seed = remember(requiredValue((await key.textContent())).trim());
   const step = currentStep();
   await fillSecret(page, 'Authenticator code', remember(otp(seed, step)));
   await page.getByRole('button', { name: 'Verify authenticator' }).click();
@@ -70,16 +71,18 @@ export async function signIn(page: Page, account: Account) {
   account.step = step;
 }
 
-function currentStep() { return Math.floor(Date.now() / 30_000); }
+function currentStep() {
+  return Math.floor(Date.now() / 30_000);
+}
 
 function otp(seed: string, step: number) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   const bits = [...seed].map(character => alphabet.indexOf(character).toString(2).padStart(5, '0')).join('');
-  const key = Buffer.from(bits.match(/.{8}/g)!.map(byte => parseInt(byte, 2)));
+  const key = Buffer.from(requiredValue(bits.match(/.{8}/g)).map(byte => parseInt(byte, 2)));
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(step));
   const mac = createHmac('sha1', key).update(counter).digest();
-  return String((mac.readUInt32BE(mac.at(-1)! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+  return String((mac.readUInt32BE(requiredValue(mac.at(-1)) & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
 
 export function required(name: string) {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { type OnDestroy, type OnInit, ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -8,11 +8,11 @@ import { LucideArrowLeft, LucideGlobe, LucidePhone } from '@lucide/angular';
 import { BrnTabs, BrnTabsList, BrnTabsTrigger } from '@spartan-ng/brain/tabs';
 import { finalize } from 'rxjs';
 
-import { PhoneChallengeReceipt } from '../../../core/auth/auth.models';
+import type { PhoneChallengeReceipt } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { identityError } from '../../../core/auth/identity-errors';
 import { IdentityFlowService } from '../../../core/auth/identity-flow.service';
-import { NATIVE_LANGUAGE_NAMES, SupportedLanguage } from '../../../core/i18n/language.constants';
+import { NATIVE_LANGUAGE_NAMES } from '../../../core/i18n/language.constants';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-styles.component';
@@ -184,7 +184,7 @@ export class PhoneVerificationPageComponent implements OnInit, OnDestroy {
   async onLanguageChanged(event: Event): Promise<void> {
     const select = event.target as HTMLSelectElement | null;
     if (select) {
-      await this.localizationService.setLanguage(select.value as SupportedLanguage);
+      await this.localizationService.setLanguage(select.value);
     }
   }
 

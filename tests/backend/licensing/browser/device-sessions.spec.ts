@@ -1,3 +1,4 @@
+import { writeEvidence } from './evidence';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import {
   adminPost, createOperator, createOwner, currentSession, devicesPath, holdResponse, mail,
@@ -36,7 +37,7 @@ test('own-device management and sign-out across tabs on source API and PostgreSQ
     expect((await adminPost(sibling, refreshPath)).status()).toBe(200);
     expect((await currentSession(sibling)).sessionId).toBe(siblingId);
     expect((await currentSession(actor)).sessionId).toBe(active.sessionId);
-    console.log('Ordinary administrator revoked only the selected device. Its access and refresh returned 401; sibling session renewed.');
+    writeEvidence('Ordinary administrator revoked only the selected device. Its access and refresh returned 401; sibling session renewed.');
 
     await endWithHeldResponses(browser, actor);
     await signInOperator(actor);
@@ -147,7 +148,10 @@ async function endWithHeldResponses(browser: Browser, actor: Page) {
     await expect(existingTab.getByText('Signed out.', { exact: true })).toBeVisible();
     await expect(actor.getByText('Signed out.', { exact: true })).toBeVisible();
     await assertCoordinationOnly(actor, false);
-    console.log('Protected content cleared locally and across tabs before the held refresh and sign-out responses. Lost response survived reload; retry confirmed the end.');
+    writeEvidence(
+      'Protected content cleared locally and across tabs before the held refresh and sign-out responses. ' +
+        'Lost response survived reload; retry confirmed the end.'
+    );
   } finally {
     delayedList.release('deliver');
     delayedRefresh.release('deliver');
@@ -191,7 +195,7 @@ async function endWithoutAccessCookie(page: Page) {
   await expect(page.getByText('Signed out.', { exact: true })).toBeVisible();
   await page.context().addCookies(pair);
   await assertEnded(page);
-  console.log('Sign-out with only the refresh cookie ended its family. Saved access and refresh were refused.');
+  writeEvidence('Sign-out with only the refresh cookie ended its family. Saved access and refresh were refused.');
 }
 
 async function assertAudit(owner: Page, target: string) {
@@ -213,7 +217,7 @@ async function assertEnded(page: Page) {
 async function assertCoordinationOnly(page: Page, pending: boolean) {
   const stored = await page.evaluate(async (key) => ({
     local: Object.fromEntries(Object.entries(localStorage)),
-    coordination: JSON.parse(localStorage.getItem(key)!),
+    coordination: JSON.parse(localStorage.getItem(key) ?? 'null'),
     session: sessionStorage.length, databases: (await indexedDB.databases()).length,
     caches: (await caches.keys()).length, cookies: document.cookie.length,
   }), coordinationKey);
@@ -227,4 +231,6 @@ async function assertCoordinationOnly(page: Page, pending: boolean) {
   });
 }
 
-function revokePath(id: string) { return devicesPath + '/' + id + '/revoke'; }
+function revokePath(id: string) {
+  return devicesPath + '/' + id + '/revoke';
+}

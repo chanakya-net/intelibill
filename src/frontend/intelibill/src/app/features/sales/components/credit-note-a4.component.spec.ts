@@ -87,6 +87,7 @@ function makeCreditNoteDocument(
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CreditNoteA4Component', () => {
   async function setup(options: {
     document?: GstCreditNoteDocument;

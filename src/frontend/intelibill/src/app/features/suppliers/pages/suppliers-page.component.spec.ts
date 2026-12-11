@@ -5,10 +5,11 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { Supplier } from '../services/supplier.service';
+import type { Supplier } from '../services/supplier.service';
 import { SuppliersFacade } from '../state/suppliers.facade';
 import { SuppliersPageComponent } from './suppliers-page.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SuppliersPageComponent', () => {
   const blockingMessage = signal<string | null>(null);
   const access = { blockingMessage, scope: signal(null), checking: signal(false) };

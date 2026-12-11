@@ -1,9 +1,10 @@
-import { signal, Signal } from '@angular/core';
+import type { Signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { vi } from 'vitest';
 
-import { Customer } from '../services/customer.service';
+import type { Customer } from '../services/customer.service';
 import { CustomersActions } from './customers.actions';
 import { CustomersFacade } from './customers.facade';
 import {
@@ -15,6 +16,7 @@ import {
   selectSubmitting,
 } from './customers.selectors';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CustomersFacade', () => {
   const dispatch = vi.fn();
   const customersSignal = signal<Customer[]>([

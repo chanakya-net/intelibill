@@ -148,7 +148,8 @@ export class ManualPaymentApi {
   }
 
   async confirmations(scope: PaymentScope, session: string, after?: string) {
-    const rows = await firstValueFrom(this.http.get<readonly ConfirmationReference[]>(this.confirmationsPath(scope) + (after ? '/after/' + encodeURIComponent(after) : ''),
+    const rows = await firstValueFrom(this.http.get<readonly ConfirmationReference[]>(
+      this.confirmationsPath(scope) + (after ? '/after/' + encodeURIComponent(after) : ''),
       { headers: { 'X-Admin-Session': session } }));
     if (!Array.isArray(rows) || rows.length > 25 || !rows.every(row => row.accountId === scope.account && row.orderId === scope.order &&
         /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(row.confirmationId) && ['Online', 'Manual'].includes(row.source) &&
@@ -160,7 +161,9 @@ export class ManualPaymentApi {
   async confirmationDocument(scope: PaymentScope, session: string, id: string) {
     const blob = await firstValueFrom(this.http.get(this.confirmationsPath(scope) + '/' + encodeURIComponent(id) + '/document',
       { headers: { 'X-Admin-Session': session }, responseType: 'blob' }));
-    if (blob.type.split(';')[0] !== 'text/plain' || blob.size > 8192 + 100_000 * (250 * 4 + 128)) throw new Error('Invalid confirmation document');
+    if (blob.type.split(';')[0] !== 'text/plain' || blob.size > 8192 + 100_000 * (250 * 4 + 128)) {
+      throw new Error('Invalid confirmation document');
+    }
     return blob;
   }
 

@@ -1,6 +1,6 @@
 import type { InvoiceLeaseSnapshot } from '../../../core/storage/invoice-lease-indexeddb.service';
 import { isShopTradingAuthority } from '../../billing/status/subscription-status.models';
-import { parseInstantNanos, type OfflineLicensePermitPayload } from './offline-licence-permit';
+import { parseInstantNanos, verifiedInstantNanos, type OfflineLicensePermitPayload } from './offline-licence-permit';
 
 const DAY = 86_400_000n * 1_000_000n;
 const FRESHNESS = 2n * DAY;
@@ -21,14 +21,15 @@ function fiscalEnd(now: number): bigint {
 }
 
 /** The preview schedules work. Only the completed, signed candidate changes issuing authority. */
+// eslint-disable-next-line complexity -- Preserve the order of lease, freshness and fiscal-window decisions.
 export function decidePermitRefresh(held: HeldWindow, preview: unknown, shopId: string, now: number,
   bounds: RefreshBounds): 'reserve' | 'healthy' | 'unverified' {
   if (!isShopTradingAuthority(preview, shopId)) return 'unverified';
   const verified = parseInstantNanos(preview.authorityVerifiedAt);
   const end = parseInstantNanos(preview.validUntil);
   if (verified === null || end === null) return 'unverified';
-  const heldEnd = parseInstantNanos(held.validUntil)!;
-  const heldVerified = parseInstantNanos(held.authorityVerifiedAt)!;
+  const heldEnd = verifiedInstantNanos(held.validUntil);
+  const heldVerified = verifiedInstantNanos(held.authorityVerifiedAt);
   const instant = BigInt(now) * 1_000_000n;
   const caps = [end, instant + FRESHNESS, fiscalEnd(now)];
   if (bounds.authDeadline !== undefined) caps.push(parseInstantNanos(bounds.authDeadline) ?? instant);
@@ -46,26 +47,34 @@ export function decidePermitRefresh(held: HeldWindow, preview: unknown, shopId: 
 export function isNewReservation(previous: InvoiceLeaseSnapshot, next: InvoiceLeaseSnapshot): boolean {
   const reserved = parseInstantNanos(next.reservedAt);
   const earlier = parseInstantNanos(previous.reservedAt);
-  return next.shopId === previous.shopId && next.deviceId === previous.deviceId && !!next.leaseId &&
-    !!next.fiscalYear && !!next.prefix && !!next.sellerProfile?.seller && Number.isSafeInteger(next.numberPadding) &&
-    next.numberPadding > 0 && next.leaseId !== previous.leaseId && reserved !== null && earlier !== null &&
-    reserved > earlier && Number.isSafeInteger(next.rangeStart) && next.rangeStart > 0 &&
+  return matchesReservation(next, previous, reserved, earlier) && next.rangeStart > 0 &&
     Number.isSafeInteger(next.rangeEnd) && next.nextNumber === next.rangeStart &&
     next.remainingCount === next.rangeEnd - next.rangeStart + 1 && next.remainingCount > 0 && next.remainingCount <= 1000 &&
     (next.prefix !== previous.prefix || next.rangeStart > previous.rangeEnd);
 }
 
+function matchesReservation(next: InvoiceLeaseSnapshot, previous: InvoiceLeaseSnapshot, reserved: bigint | null, earlier: bigint | null) {
+  return next.shopId === previous.shopId && next.deviceId === previous.deviceId && !!next.leaseId &&
+    !!next.fiscalYear && !!next.prefix && !!next.sellerProfile?.seller && Number.isSafeInteger(next.numberPadding) &&
+    next.numberPadding > 0 && next.leaseId !== previous.leaseId && reserved !== null && earlier !== null &&
+    reserved > earlier && Number.isSafeInteger(next.rangeStart);
+}
+
 export function isFreshCandidate(held: OfflineLicensePermitPayload, next: OfflineLicensePermitPayload, previewAt: string): boolean {
-  const end = parseInstantNanos(next.validUntil)!;
+  const end = verifiedInstantNanos(next.validUntil);
+  return matchesVerifiedWindow(next, end, held, previewAt) &&
+    next.grantId !== held.grantId && next.snapshotId !== held.snapshotId;
+}
+
+function matchesVerifiedWindow(next: OfflineLicensePermitPayload, end: bigint, held: OfflineLicensePermitPayload, previewAt: string) {
   return [next.authorityVerifiedAt, next.deviceVerifiedAt, next.snapshotCompletedAt].every(
-    observation => end <= parseInstantNanos(observation)! + FRESHNESS) &&
+    observation => end <= verifiedInstantNanos(observation) + FRESHNESS) &&
     next.currentShopRevision >= next.shopRevision && next.currentAccountRevision >= next.accountRevision &&
     next.authorityVerifiedAt > held.authorityVerifiedAt &&
-    parseInstantNanos(next.authorityVerifiedAt)! >= parseInstantNanos(previewAt)! &&
+    verifiedInstantNanos(next.authorityVerifiedAt) >= verifiedInstantNanos(previewAt) &&
     next.issuedAt > held.issuedAt && next.deviceVerifiedAt >= held.deviceVerifiedAt &&
     next.authorityVerifiedAt <= next.issuedAt && next.deviceVerifiedAt <= next.issuedAt &&
     next.snapshotCompletedAt >= held.snapshotCompletedAt &&
     (next.accountId !== held.accountId || next.accountRevision >= held.currentAccountRevision) &&
-    next.shopRevision >= held.currentShopRevision && next.permitId !== held.permitId &&
-    next.grantId !== held.grantId && next.snapshotId !== held.snapshotId;
+    next.shopRevision >= held.currentShopRevision && next.permitId !== held.permitId;
 }

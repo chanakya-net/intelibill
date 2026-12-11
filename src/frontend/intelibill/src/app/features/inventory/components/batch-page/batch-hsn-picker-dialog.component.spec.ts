@@ -12,6 +12,7 @@ import { InventoryService } from '../../services/inventory.service';
 import { SuppliersFacade } from '../../../suppliers/state/suppliers.facade';
 import { BatchHsnPickerDialogComponent } from './batch-hsn-picker-dialog.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BatchHsnPickerDialogComponent', () => {
   const inventoryService = {
     getProductDetailsByNameOrBarcode: vi.fn(() =>
@@ -44,7 +45,7 @@ describe('BatchHsnPickerDialogComponent', () => {
   };
 
   const suppliersFacade = {
-    suppliers: signal<any[]>([]),
+    suppliers: signal<unknown[]>([]),
     load: vi.fn(),
   };
 

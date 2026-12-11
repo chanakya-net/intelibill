@@ -1,3 +1,4 @@
+import type { Request } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -99,7 +100,7 @@ test('@uncertain reload, second tab and billing account navigation keep one unce
   await screenshot(page, 'pending-desktop');
 
   const leaked: string[] = [];
-  const onOther = (request: import('@playwright/test').Request) => {
+  const onOther = (request: Request) => {
     const path = new URL(request.url()).pathname;
     if (path.includes(payment)) leaked.push(request.method() + ' ' + path);
   };

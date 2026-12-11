@@ -3,16 +3,19 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { environment } from '../../../../environments/environment';
-import {
+import type {
   AddCustomerRequest,
   CustomerAccountSale,
-  CustomerService,
   EditCustomerRequest,
+} from './customer.service';
+import {
+  CustomerService,
   customerLedgerEntryKind,
   isCustomerDebit,
   suggestOldestFirstAllocations,
 } from './customer.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CustomerService', () => {
   let service: CustomerService;
   let httpMock: HttpTestingController;

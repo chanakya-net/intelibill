@@ -1,13 +1,13 @@
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { createActionGroup, emptyProps, props } from '@ngrx/store';
 
-import {
+import type {
   ExpenseDto,
   ExpenseListItemDto,
   ExpenseListQuery,
   RecordExpenseRequest,
 } from '../services/expense.service';
-import { ExpenseCategoryDto } from '../services/expense-category.service';
+import type { ExpenseCategoryDto } from '../services/expense-category.service';
 
 export type ExpenseMutationType = 'record-expense' | 'correct-expense';
 

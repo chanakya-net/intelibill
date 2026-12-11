@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { CreateExportJobRequest, ExportJobDto, ExportJobState } from '@intelibill/api';
 import { IbToastService } from '@intelibill/ui';
 import { TranslocoService } from '@jsverse/transloco';
-import { Observable, Subscription, firstValueFrom, tap, throwError } from 'rxjs';
+import { type Observable, type Subscription, firstValueFrom, tap, throwError } from 'rxjs';
 
 import { BlobDownloadService } from '../../shared/utils/blob-download.service';
 import { readBlobProblem } from '../../shared/utils/blob-problem.util';
@@ -15,10 +15,7 @@ import type { ScopeOwner } from '../context/shop-scope';
 import { ApiErrorMessageService } from '../i18n/api-error-message.service';
 import { ShopPermissionsService } from '../layout/shop-permissions.service';
 import { ShopUpdatesSignalRService } from '../services/shop-updates-signalr.service';
-import {
-  EXPORT_JOB_KIND_TITLE_KEYS,
-  mapExportJobToNotification,
-} from './export-job-notification.mapper';
+import { EXPORT_JOB_KIND_TITLE_KEYS, mapExportJobToNotification } from './export-job-notification.mapper';
 import { buildRetryRequest } from './export-job-retry.util';
 import { ExportJobsService } from './export-jobs.service';
 import type {

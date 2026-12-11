@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideState, provideStore } from '@ngrx/store';
+import { provideState, provideStore, Store } from '@ngrx/store';
 import { EMPTY, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,7 +10,6 @@ import { ExportJobsNotificationSource } from '../../../core/notifications/export
 import { Gstr2bApi } from './gstr2b-api.service';
 import { Gstr2bFacade } from './gstr2b.facade';
 import { gstr2bActions, gstr2bFeature } from './gstr2b.state';
-import { Store } from '@ngrx/store';
 
 function createSut() {
   const scope = signal({ userId: 'user-1', shopId: 'shop-1', epoch: 1 });

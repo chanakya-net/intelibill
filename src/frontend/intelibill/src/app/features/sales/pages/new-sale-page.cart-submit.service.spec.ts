@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { NewSalePageOfflineFlowService } from './new-sale-page.offline-flow.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { disabledTillProviders } from '../../../../tests/tills/disabled-till.providers';
@@ -25,6 +26,7 @@ import { SalesFacade } from '../state/sales.facade';
 import { SaleLicenceGateService } from '../services/sale-licence-gate.service';
 import { CheckoutIntentService } from '../services/checkout-intent.service';
 import { NewSalePageCartSubmitService } from './new-sale-page.cart-submit.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 @Injectable()
 class TestCartSubmitService extends NewSalePageCartSubmitService {
@@ -89,8 +91,8 @@ class TestCartSubmitService extends NewSalePageCartSubmitService {
   override getCartItemTaxError(): string {
     return '';
   }
-  override getPaymentMethodLabel(): any {
-    return 'Cash';
+  override getPaymentMethodLabel() {
+    return 'Cash' as const;
   }
   override onCartItemDiscountTypeChange(): void {}
   override onCartItemDiscountValueChange(): void {}
@@ -150,57 +152,12 @@ function buildService() {
 
   const route = { snapshot: { queryParamMap: convertToParamMap({}) } };
   const router = { navigate: vi.fn().mockResolvedValue(true) };
-  const cart = signal([
-    {
-      barcode: 'SKU-1',
-      batchNumber: 'B1',
-      itemName: 'Test Item',
-      quantity: 1,
-      costPrice: 10,
-      salesPrice: 100,
-      mrp: 100,
-      taxRatePercent: 5,
-      taxIncluded: false,
-      expiryDate: null,
-      inventoryBatchId: 'batch-1',
-      clientLineKey: 'line-1',
-      itemDiscountType: 0,
-      itemDiscountValue: 0,
-      itemId: 'item-1',
-      hsnCode: null,
-    },
-  ]);
+  const cart = createTestCart();
   const recordSale = vi.fn();
   const licenceDenial = signal<string | null>(null);
   const checkoutRecovered = vi.fn();
-  const storedIntents = new Map<string, any>();
-  const checkoutIntents = {
-    prepare: vi.fn(async (scope: { userId: string; shopId: string }, request: any) => {
-      const intent = {
-        intentId: `intent-${storedIntents.size + 1}`,
-        userId: scope.userId,
-        shopId: scope.shopId,
-        idempotencyKey: request.idempotencyKey,
-        request,
-        status: 'prepared',
-        createdAt: new Date(storedIntents.size).toISOString(),
-      };
-      storedIntents.set(intent.intentId, intent);
-      return intent;
-    }),
-    loadUnresolved: vi.fn(async (scope: { userId: string; shopId: string }) =>
-      [...storedIntents.values()].filter(
-        (intent) =>
-          intent.userId === scope.userId &&
-          intent.shopId === scope.shopId &&
-          ['prepared', 'sending', 'uncertain'].includes(intent.status),
-      ),
-    ),
-    get: vi.fn(async (intentId: string) => storedIntents.get(intentId) ?? null),
-    recover: vi.fn(),
-    changes$: EMPTY,
-  };
-  const session = signal<any>({ activeShopId: 'shop-1', user: { id: 'user-1' } });
+  const { storedIntents, checkoutIntents } = createCheckoutIntents();
+  const session = signal({ activeShopId: 'shop-1', user: { id: 'user-1' } });
 
   TestBed.configureTestingModule({
     imports: [ReactiveFormsModule],
@@ -212,25 +169,7 @@ function buildService() {
       { provide: AuthService, useValue: { session } },
       { provide: CheckoutIntentService, useValue: checkoutIntents },
       { provide: SaleLicenceGateService, useValue: { blockingMessage: licenceDenial } },
-      { provide: NetworkStatusService, useValue: { canReachApi: vi.fn(() => true) } },
-      {
-        provide: ProductCatalogSyncService,
-        useValue: { filterByName: vi.fn(() => []), filterByBarcode: vi.fn(() => []) },
-      },
-      {
-        provide: ShopUpdatesSignalRService,
-        useValue: { updates$: EMPTY, reconnected$: EMPTY, startConnection: vi.fn(), stopConnection: vi.fn() },
-      },
-      {
-        provide: CustomersFacade,
-        useValue: {
-          allCustomers: signal([]),
-          loadingCustomers: signal(false),
-          loadCustomers: vi.fn(),
-        },
-      },
-      { provide: InventoryService, useValue: {} },
-      { provide: TranslocoService, useValue: { getActiveLang: () => 'en' } },
+      ...catalogueProviders(),
       {
         provide: SalesFacade,
         useValue: {
@@ -264,50 +203,8 @@ function buildService() {
           getServiceLineTotal: vi.fn(() => 0),
         },
       },
-      {
-        provide: SalePreviewService,
-        useValue: {
-          checkoutPreview: signal({
-            totalAmount: 300,
-            totalTaxableAmount: 300,
-            totalTaxAmount: 0,
-            totalDiscountAmount: 0,
-            saleLevelEligibleSubtotal: 300,
-            configuredSaleRule: null,
-            lines: [],
-            infos: [],
-            warnings: [],
-          }),
-          isPreviewLoading: signal(false),
-          previewError: signal(''),
-          expiryApprovalReason: signal(''),
-          beginPreviewRequest: vi.fn(() => 1),
-          finishPreviewRequest: vi.fn(),
-          refreshOnlinePreview: vi.fn(),
-          refreshOnServerUpdate: vi.fn(),
-          clearPreviewState: vi.fn(),
-          triggerServerUpdateRefresh: vi.fn(),
-          clearPreviewError: vi.fn(),
-          markPreviewInvalid: vi.fn(),
-        },
-      },
-      {
-        provide: OfflineSaleStateService,
-        useValue: {
-          offlineDeviceSettings: signal(null),
-          snapshotCompletedAt: signal(null),
-          offlinePendingCount: signal(0),
-          offlineNeedsReviewCount: signal(0),
-          offlineInvoiceRemaining: signal(0),
-          offlineCatalog: signal([]),
-          offlineCustomers: signal([]),
-          searchOfflineCatalog: vi.fn(),
-          buildOfflinePreview: vi.fn(),
-          submitOfflineSale: vi.fn(),
-          findIssuedCheckout: vi.fn().mockResolvedValue(null),
-          refreshSnapshot: vi.fn(),
-        },
-      },
+      salePreviewProvider(),
+      offlineSalesProvider(),
       {
         provide: SaleService,
         useValue: {},
@@ -319,6 +216,146 @@ function buildService() {
   return { service, recordSale, checkoutIntents, storedIntents, session, cart, checkoutRecovered, licenceDenial };
 }
 
+function catalogueProviders() {
+  return [
+    { provide: NetworkStatusService, useValue: { canReachApi: vi.fn(() => true) } },
+    {
+      provide: ProductCatalogSyncService,
+      useValue: { filterByName: vi.fn(() => []), filterByBarcode: vi.fn(() => []) },
+    },
+    {
+      provide: ShopUpdatesSignalRService,
+      useValue: { updates$: EMPTY, reconnected$: EMPTY, startConnection: vi.fn(), stopConnection: vi.fn() },
+    },
+    {
+      provide: CustomersFacade,
+      useValue: {
+        allCustomers: signal([]),
+        loadingCustomers: signal(false),
+        loadCustomers: vi.fn(),
+      },
+    },
+    { provide: InventoryService, useValue: {} },
+    { provide: TranslocoService, useValue: { getActiveLang: () => 'en' } },
+  ];
+}
+
+function createCheckoutIntents() {
+  const storedIntents = new Map<string, {
+    intentId: string;
+    shopId: string;
+    userId: string;
+    status: string;
+    createdAt: string;
+    request: unknown;
+  }>();
+  const checkoutIntents = {
+    prepare: vi.fn(async (scope: { userId: string; shopId: string }, request: {
+      idempotencyKey: string;
+      expectedTaxProfileRevision?: number;
+      expiryApprovals: { reason: string }[];
+    }) => {
+      const intent = {
+        intentId: `intent-${storedIntents.size + 1}`,
+        userId: scope.userId,
+        shopId: scope.shopId,
+        idempotencyKey: request.idempotencyKey,
+        request,
+        status: 'prepared',
+        createdAt: new Date(storedIntents.size).toISOString(),
+      };
+      storedIntents.set(intent.intentId, intent);
+      return intent;
+    }),
+    loadUnresolved: vi.fn(async (scope: { userId: string; shopId: string }) =>
+      [...storedIntents.values()].filter(
+        (intent) =>
+          intent.userId === scope.userId &&
+          intent.shopId === scope.shopId &&
+          ['prepared', 'sending', 'uncertain'].includes(intent.status),
+      ),
+    ),
+    get: vi.fn(async (intentId: string) => storedIntents.get(intentId) ?? null),
+    recover: vi.fn(),
+    changes$: EMPTY,
+  };
+  return { storedIntents, checkoutIntents };
+}
+
+function createTestCart() {
+  return signal([
+    {
+      barcode: 'SKU-1',
+      batchNumber: 'B1',
+      itemName: 'Test Item',
+      quantity: 1,
+      costPrice: 10,
+      salesPrice: 100,
+      mrp: 100,
+      taxRatePercent: 5,
+      taxIncluded: false,
+      expiryDate: null,
+      inventoryBatchId: 'batch-1',
+      clientLineKey: 'line-1',
+      itemDiscountType: 0,
+      itemDiscountValue: 0,
+      itemId: 'item-1',
+      hsnCode: null,
+    },
+  ]);
+}
+
+function offlineSalesProvider() {
+  return {
+    provide: OfflineSaleStateService,
+    useValue: {
+      offlineDeviceSettings: signal(null),
+      snapshotCompletedAt: signal(null),
+      offlinePendingCount: signal(0),
+      offlineNeedsReviewCount: signal(0),
+      offlineInvoiceRemaining: signal(0),
+      offlineCatalog: signal([]),
+      offlineCustomers: signal([]),
+      searchOfflineCatalog: vi.fn(),
+      buildOfflinePreview: vi.fn(),
+      submitOfflineSale: vi.fn(),
+      findIssuedCheckout: vi.fn().mockResolvedValue(null),
+      refreshSnapshot: vi.fn(),
+    },
+  };
+}
+
+function salePreviewProvider() {
+  return {
+    provide: SalePreviewService,
+    useValue: {
+      checkoutPreview: signal({
+        totalAmount: 300,
+        totalTaxableAmount: 300,
+        totalTaxAmount: 0,
+        totalDiscountAmount: 0,
+        saleLevelEligibleSubtotal: 300,
+        configuredSaleRule: null,
+        lines: [],
+        infos: [],
+        warnings: [],
+      }),
+      isPreviewLoading: signal(false),
+      previewError: signal(''),
+      expiryApprovalReason: signal(''),
+      beginPreviewRequest: vi.fn(() => 1),
+      finishPreviewRequest: vi.fn(),
+      refreshOnlinePreview: vi.fn(),
+      refreshOnServerUpdate: vi.fn(),
+      clearPreviewState: vi.fn(),
+      triggerServerUpdateRefresh: vi.fn(),
+      clearPreviewError: vi.fn(),
+      markPreviewInvalid: vi.fn(),
+    },
+  };
+}
+
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('NewSalePageCartSubmitService', () => {
   it.each([true, false])('ignores the old offline checkout result after scope changes (success=%s)', async (ok) => {
     const { service } = buildService();
@@ -404,6 +441,7 @@ describe('NewSalePageCartSubmitService', () => {
     expect(recordSale).not.toHaveBeenCalled();
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('durable checkout intent', () => {
     function readyToSubmit(service: TestCartSubmitService): void {
       service.paymentForm.controls.paidAmount.setValue(300);
@@ -415,22 +453,35 @@ describe('NewSalePageCartSubmitService', () => {
       readyToSubmit(service);
       session.update(s => ({ ...s, shops: [{ shopId: 'shop-1', role: 'Manager' }] }));
       service.expiryBusinessTimeZone.set('Asia/Kolkata');
-      const businessDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-      service.checkoutPreview.update(p => ({ ...p!, expiryDecisions: [{ itemId: 'item-1', inventoryBatchId: 'batch-1', quantity: 1, batchVersion: 8,
-        decision: { allowed: true, reasonCode: 'Expiry.Expired', warning: true, requiresApproval: true, policyVersion: 2, catalogVersion: 3, businessDate,
+      const businessDate = new Intl.DateTimeFormat(
+        'en-CA',
+        { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }
+      ).format(
+        new Date()
+      );
+      service.checkoutPreview.update(p => ({ ...requiredValue(
+        p
+      ), expiryDecisions: [{ itemId: 'item-1', inventoryBatchId: 'batch-1', quantity: 1, batchVersion: 8,
+        decision: { allowed: true, reasonCode: 'Expiry.Expired', warning: true, requiresApproval: true,
+          policyVersion: 2, catalogVersion: 3, businessDate,
           physicalQuantity: 10, quarantinedQuantity: 0, availableQuantity: 10 } }] }));
-      await service.onSubmit(); expect(checkoutIntents.prepare).not.toHaveBeenCalled();
+      await service.onSubmit();
+      expect(checkoutIntents.prepare).not.toHaveBeenCalled();
       service.onExpiryApprovalReason('Inspected');
       cart.update(rows => rows.map(x => ({ ...x, quantity: 2 })));
-      await service.onSubmit(); expect(checkoutIntents.prepare).not.toHaveBeenCalled();
+      await service.onSubmit();
+      expect(checkoutIntents.prepare).not.toHaveBeenCalled();
       cart.update(rows => rows.map(x => ({ ...x, quantity: 1 })));
       service.onExpiryApprovalReason('Inspected');
       await service.onSubmit();
       expect(recordSale).toHaveBeenCalled();
       const frozen = checkoutIntents.prepare.mock.calls[0][1];
-      expect(frozen.expiryApprovals).toEqual([{ inventoryBatchId: 'batch-1', quantity: 1, batchVersion: 8, policyVersion: 2, catalogVersion: 3, reason: 'Inspected' }]);
+      expect(frozen.expiryApprovals).toEqual(
+        [{ inventoryBatchId: 'batch-1', quantity: 1, batchVersion: 8, policyVersion: 2, catalogVersion: 3, reason: 'Inspected' }]
+      );
       service.onExpiryApprovalReason('Changed after send');
-      await service.onSubmit(); expect(checkoutIntents.prepare).toHaveBeenCalledTimes(1);
+      await service.onSubmit();
+      expect(checkoutIntents.prepare).toHaveBeenCalledTimes(1);
       expect(frozen.expiryApprovals[0].reason).toBe('Inspected');
     });
 
@@ -438,9 +489,9 @@ describe('NewSalePageCartSubmitService', () => {
       const { service, checkoutIntents, recordSale } = buildService();
       readyToSubmit(service);
       service.checkoutPreview.update((p) => ({
-        ...p!,
+        ...requiredValue(p),
         taxProfileRevision: 4,
-        lines: [{ ...(p!.lines[0]), requiresSalesGstReview: true }],
+        lines: [{ ...(requiredValue(p).lines[0]), requiresSalesGstReview: true }],
       }));
 
       await service.onSubmit();
@@ -448,9 +499,9 @@ describe('NewSalePageCartSubmitService', () => {
       expect(service.paymentSplitError()).toBe('errors.sales.gstReviewRequired');
 
       service.checkoutPreview.update((p) => ({
-        ...p!,
+        ...requiredValue(p),
         taxProfileRevision: 4,
-        lines: [{ ...(p!.lines[0]), requiresSalesGstReview: false }],
+        lines: [{ ...(requiredValue(p).lines[0]), requiresSalesGstReview: false }],
       }));
 
       await service.onSubmit();
@@ -579,8 +630,8 @@ describe('NewSalePageCartSubmitService', () => {
       const { service, storedIntents } = buildService();
       readyToSubmit(service);
       await service.onSubmit();
-      const intentId = service.activeCheckoutIntentId()!;
-      storedIntents.get(intentId).status = 'rejected';
+      const intentId = requiredValue(service.activeCheckoutIntentId());
+      requiredValue(storedIntents.get(intentId)).status = 'rejected';
 
       await service.refreshPendingCheckouts();
 
@@ -591,8 +642,8 @@ describe('NewSalePageCartSubmitService', () => {
       const { service, storedIntents, checkoutIntents, checkoutRecovered } = buildService();
       readyToSubmit(service);
       await service.onSubmit();
-      const intentId = service.activeCheckoutIntentId()!;
-      storedIntents.get(intentId).status = 'confirmed';
+      const intentId = requiredValue(service.activeCheckoutIntentId());
+      requiredValue(storedIntents.get(intentId)).status = 'confirmed';
       const sale = { saleId: 'sale-1', invoiceNumber: 'INV-1' };
       checkoutIntents.recover.mockReturnValue(
         of({ kind: 'replayed', intent: storedIntents.get(intentId), sale }),

@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -19,7 +20,9 @@ const northId = env('OUTGOING');
 const southId = env('INCOMING');
 const secrets = JSON.parse(readFileSync(join(scratch, 'sessions.json'), 'utf8')) as Record<string, string>;
 
-function signal(name: string) { writeFileSync(join(scratch, name + '.txt'), name); }
+function signal(name: string) {
+  writeFileSync(join(scratch, name + '.txt'), name);
+}
 async function waitFor(name: string) {
   await expect.poll(() => existsSync(join(scratch, name + '.txt')), { timeout: 60_000 }).toBe(true);
 }
@@ -47,6 +50,7 @@ async function loginAdmin(browser: Browser): Promise<Page> {
   return page;
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
 test('Review early coverage replacement end-to-end across merchant and admin shipping builds', async ({ browser }) => {
   // 1. Billing Owner requests early replacement with CourtesyBridge on shipping Merchant Web.
   const payer = await loginMerchant(browser, secrets['payer']);
@@ -72,14 +76,14 @@ test('Review early coverage replacement end-to-end across merchant and admin shi
 
   // 2. Outgoing Owner (North) and Incoming Owner (South) give distinct explicit consents.
   const north = await loginMerchant(browser, secrets['north']);
-  await north.goto(new URL(outLink!, merchantWeb).href);
+  await north.goto(new URL(requiredValue(outLink), merchantWeb).href);
   await expect(north.getByTestId('early-owner-heading')).toContainText('Outgoing: North');
   await north.getByTestId('early-grant').click();
   await north.getByTestId('early-accept').click();
   await expect(north.getByTestId('early-owner-status')).toContainText('Accepted');
 
   const south = await loginMerchant(browser, secrets['south']);
-  await south.goto(new URL(inLink!, merchantWeb).href);
+  await south.goto(new URL(requiredValue(inLink), merchantWeb).href);
   await expect(south.getByTestId('early-owner-heading')).toContainText('Incoming: South');
   await south.getByTestId('early-grant').click();
   await south.getByTestId('early-accept').click();

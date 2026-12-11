@@ -1,4 +1,4 @@
-import { RegisterState } from '../../features/auth/state/register.reducer';
+import type { RegisterState } from '../../features/auth/state/register.reducer';
 export type { RegisterState } from '../../features/auth/state/register.reducer';
 export interface AppShellState {
   readonly sidebarCollapsed: boolean;

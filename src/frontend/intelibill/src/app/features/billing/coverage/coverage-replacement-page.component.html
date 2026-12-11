@@ -212,7 +212,8 @@
               {{ 'billing.slot.confirm' | transloco }}
             </button>
           }
-          @if (!draft() && (o.status === 'Granted' || o.status === 'Accepted') && o.activation !== 'Acknowledged') {
+          @let hasConsent = o.status === 'Granted' || o.status === 'Accepted';
+          @if (!draft() && hasConsent && o.activation !== 'Acknowledged') {
             <button
               ibButton
               variant="danger-soft"

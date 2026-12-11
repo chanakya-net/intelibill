@@ -1,9 +1,10 @@
+import { localizedErrorSignal } from '../../../core/i18n/localized-error-signal';
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
-  OnInit,
   Output,
   ViewChild,
   computed,
@@ -17,20 +18,25 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCheck } from '@lucide/angular';
 import { filter, take } from 'rxjs/operators';
 
-import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { formatLocalIsoDate, parseDateOnlyAsLocalDate } from '../../../shared/utils/date-time.util';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { TillPendingActionsComponent } from '../../tills/components/till-pending-actions.component';
 import { TillPostingFieldsComponent } from '../../tills/components/till-posting-fields.component';
-import { ExpenseCategoryDto } from '../services/expense-category.service';
+import type { ExpenseCategoryDto } from '../services/expense-category.service';
 import {
+  type ExpenseDto,
   EXPENSE_TREATMENT_CHOICES,
-  ExpenseDto,
   type ExpenseTreatment,
 } from '../services/expense.service';
 import { ExpenseGstFieldsComponent } from './expense-gst-fields.component';
-import { expenseGstFromDto, expenseGstAmounts, expenseGstPayload, supportsExpenseGst, type ExpenseGstDraft } from '../services/expense-gst.models';
+import {
+  expenseGstFromDto,
+  expenseGstAmounts,
+  expenseGstPayload,
+  supportsExpenseGst,
+  type ExpenseGstDraft,
+} from '../services/expense-gst.models';
 import { ExpensesFacade } from '../state/expenses.facade';
 
 @Component({
@@ -90,7 +96,7 @@ export class CorrectExpenseOverlayComponent implements OnInit {
     initialValue: false,
   });
   readonly localizedError =
-    this.expensesFacade.localizedError ?? signal<LocalizedError | undefined>(undefined);
+    localizedErrorSignal(this.expensesFacade.localizedError);
   readonly serverError = toSignal(this.expensesFacade.error$, {
     initialValue: '',
   });
@@ -212,16 +218,8 @@ export class CorrectExpenseOverlayComponent implements OnInit {
     this.expensesFacade.clearMutationStatus();
 
     const raw = this.form.getRawValue();
-    const draft = this.gstDraft();
-    const gst = draft ? expenseGstPayload(draft) : null;
-    if (draft && (!this.gstAllowed() || !gst || gst.billDate > this.toIsoDate(raw.expenseDate))) {
-      this.gstError.set(this.gstAllowed() ? 'expenseGst.detailsInvalid' : 'expenseGst.treatmentHint');
-      return;
-    }
-    if (gst && expenseGstAmounts({ ...gst, cessRatePercent: gst.cessRatePercent ?? 0 })?.total !== raw.amount) {
-      this.gstError.set('expenseGst.amountMismatch');
-      return;
-    }
+    const gst = this.validatedGst(raw);
+    if (gst === undefined) return;
 
     let tillFields: Record<string, unknown>;
     try {
@@ -243,6 +241,21 @@ export class CorrectExpenseOverlayComponent implements OnInit {
       description: this.nullableTrimmed(raw.description),
       expenseDate: this.toIsoDate(raw.expenseDate),
     });
+  }
+
+  private validatedGst(raw: { amount: number; expenseDate: Date | string }) {
+    const draft = this.gstDraft();
+    const gst = draft ? expenseGstPayload(draft) : null;
+    if (draft && (!this.gstAllowed() || !gst || gst.billDate > this.toIsoDate(raw.expenseDate))) {
+      this.gstError.set(this.gstAllowed() ? 'expenseGst.detailsInvalid' : 'expenseGst.treatmentHint');
+      return undefined;
+    }
+    if (gst && expenseGstAmounts({ ...gst, cessRatePercent: gst.cessRatePercent ?? 0 })?.total !== raw.amount) {
+      this.gstError.set('expenseGst.amountMismatch');
+      return undefined;
+    }
+
+    return gst;
   }
 
   private nullableTrimmed(value: string): string | null {

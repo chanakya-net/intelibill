@@ -65,41 +65,8 @@ function setup(options: { swEnabled?: boolean; withSwUpdate?: boolean } = {}) {
   const snapshotSync = { syncForShop: vi.fn(async () => undefined) };
   const snapshotDb = { getUsableSnapshotInfo: vi.fn(async () => ({ snapshotId: 's-2', completedAt: '2026-11-10T12:00:00.000Z' })) };
 
-  const listeners = { window: new Map<string, () => void>(), document: new Map<string, () => void>() };
-  const timers: { callback: () => void; ms: number }[] = [];
-  const doc = {
-    visibilityState: 'visible' as DocumentVisibilityState,
-    addEventListener: (type: string, listener: () => void) => listeners.document.set(type, listener),
-    removeEventListener: vi.fn(),
-  };
-  const clock = { now: Date.now() };
-  /** localStorage shared by this browser's tabs. */
-  const shared = new Map<string, string>();
-  const schedule = {
-    window: {
-      addEventListener: (type: string, listener: () => void) => listeners.window.set(type, listener),
-      removeEventListener: vi.fn(),
-    },
-    document: doc,
-    setInterval: (callback: () => void, ms: number) => timers.push({ callback, ms }),
-    clearInterval: vi.fn(),
-    now: () => clock.now,
-    storage: {
-      getItem: (key: string) => shared.get(key) ?? null,
-      setItem: (key: string, value: string) => void shared.set(key, value),
-    },
-  };
-  /** Web Locks across tabs: one holder per name, the rest wait in order. */
-  const tails = new Map<string, Promise<unknown>>();
-  const locks: RefreshLockManager & { names: string[] } = {
-    names: [],
-    request(name, _options, callback) {
-      locks.names.push(name);
-      const run = (tails.get(name) ?? Promise.resolve()).then(() => callback());
-      tails.set(name, run.catch(() => undefined));
-      return run;
-    },
-  };
+  const { listeners, timers, doc, clock, shared, schedule } = createUpdateScheduler();
+  const locks = createRefreshLocks();
 
   const providers: unknown[] = [
     { provide: OfflinePermitRefreshService, useValue: { refresh } },
@@ -138,9 +105,53 @@ function setup(options: { swEnabled?: boolean; withSwUpdate?: boolean } = {}) {
   };
 }
 
+function createRefreshLocks() {
+  /** Web Locks across tabs: one holder per name, the rest wait in order. */
+  const tails = new Map<string, Promise<unknown>>();
+  const locks: RefreshLockManager & { names: string[] } = {
+    names: [],
+    request(name, _options, callback) {
+      locks.names.push(name);
+      const run = (tails.get(name) ?? Promise.resolve()).then(() => callback());
+      tails.set(name, run.catch(() => undefined));
+      return run;
+    },
+  };
+  return locks;
+}
+
+function createUpdateScheduler() {
+  const listeners = { window: new Map<string, () => void>(), document: new Map<string, () => void>() };
+  const timers: { callback: () => void; ms: number }[] = [];
+  const doc = {
+    visibilityState: 'visible' as DocumentVisibilityState,
+    addEventListener: (type: string, listener: () => void) => listeners.document.set(type, listener),
+    removeEventListener: vi.fn(),
+  };
+  const clock = { now: Date.now() };
+  /** localStorage shared by this browser's tabs. */
+  const shared = new Map<string, string>();
+  const schedule = {
+    window: {
+      addEventListener: (type: string, listener: () => void) => listeners.window.set(type, listener),
+      removeEventListener: vi.fn(),
+    },
+    document: doc,
+    setInterval: (callback: () => void, ms: number) => timers.push({ callback, ms }),
+    clearInterval: vi.fn(),
+    now: () => clock.now,
+    storage: {
+      getItem: (key: string) => shared.get(key) ?? null,
+      setItem: (key: string, value: string) => void shared.set(key, value),
+    },
+  };
+  return { listeners, timers, doc, clock, shared, schedule };
+}
+
 /** Lets a finished cycle release its one-at-a-time slot. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('OfflinePackUpdateService', () => {
   afterEach(() => TestBed.resetTestingModule());
 

@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { chooseRecord } from './record-picker';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,7 +36,7 @@ async function merchantStatus(page: Page, phase: string) {
 
 async function providerStatus(browser: Browser) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 },
-    storageState: process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']! });
+    storageState: requiredValue(process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']) });
   try {
     await page.goto(admin + '/accounts');
     await chooseRecord(page.locator('#status-account'), account);

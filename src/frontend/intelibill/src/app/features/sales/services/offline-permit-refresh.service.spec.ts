@@ -18,6 +18,7 @@ import { OfflineLicencePermitService } from './offline-licence-permit.service';
 import { OfflinePermitRefreshService } from './offline-permit-refresh.service';
 import { OfflineSalesSnapshotSyncService } from './offline-sales-snapshot-sync.service';
 import { SaleService } from './sale.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const fixture = (name: string) => JSON.parse(readFileSync(resolve(process.cwd(), '../../../tests/contracts/licensing', name), 'utf8'));
 const { key, permit } = fixture('offline-permit-v1.json');
@@ -30,10 +31,16 @@ const invocation = { shopId, userId, sessionId, epoch: 1, scope: { shopId, userI
 const binding = { ...fields, fiscalYear: '2026-27', leaseExpiresAt: '2026-11-25T00:00:00Z' };
 
 function setup() {
-  const stored = verifyDeliveredOfflineLicencePermit(delivery.issuedRecord.licencePermit, { binding, ...fields })!;
+  const stored = requiredValue(verifyDeliveredOfflineLicencePermit(delivery.issuedRecord.licencePermit, { binding, ...fields }));
   const lease = { shopId, deviceId, leaseId, fiscalYear: binding.fiscalYear, expiresAt: binding.leaseExpiresAt, remainingCount: 37,
     licenceEvidence: delivery.leaseEvidence, offlinePermit: stored };
-  const settings = { enabled: true, enabledByUserId: userId, deviceId, lastReservedLease: lease, permitRefreshNotice: undefined as string | undefined };
+  const settings = {
+    enabled: true,
+    enabledByUserId: userId,
+    deviceId,
+    lastReservedLease: lease,
+    permitRefreshNotice: undefined as string | undefined
+  };
   const capture = vi.fn(() => invocation);
   const isCurrent = vi.fn(() => true);
   const read = vi.fn(() => of(preview));
@@ -47,7 +54,10 @@ function setup() {
   const member = { role: 'Owner', shopId };
   TestBed.configureTestingModule({ providers: [
     { provide: AuthService, useValue: { session: () => ({ shops: [member] }) } },
-    { provide: TillContextService, useValue: { capability: () => ({ enabled: false }), enabled: () => !!tillId(), selected: () => ({ id: tillId() }) } },
+    {
+      provide: TillContextService,
+      useValue: { capability: () => ({ enabled: false }), enabled: () => !!tillId(), selected: () => ({ id: tillId() }) }
+    },
     { provide: OfflineSalesDeviceSettingsStorage, useValue: { loadSettings: () => settings, updateSettings: update } },
     { provide: OfflineIssuanceAuthorityService, useValue: { capture, isCurrent } },
     { provide: InvoiceLeaseIndexedDbService, useValue: { loadLease: load, loadPendingClaim: claim } },
@@ -63,21 +73,31 @@ function setup() {
     read, reserve, stream, update, tillId, checkpoint };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('verified reconnect scope and reservation budget', () => {
   beforeEach(() => {
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse(at) + 10);
     vi.stubGlobal('navigator', { locks: { request: (_name: string, _opts: unknown, work: () => unknown) => work() } });
   });
-  afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it.each(['disabled', 'different user', 'staff', 'no locks', 'edited permit'] as const)(
     'sends no request for %s', async condition => {
       const h = setup();
-      if (condition === 'disabled') h.settings.enabled = false;
-      if (condition === 'different user') h.settings.enabledByUserId = 'other';
-      if (condition === 'staff') h.member.role = 'Staff';
-      if (condition === 'no locks') vi.stubGlobal('navigator', {});
-      if (condition === 'edited permit') h.lease.offlinePermit = { ...h.lease.offlinePermit, validUntil: at };
+      if (condition === 'disabled')
+        h.settings.enabled = false;
+      if (condition === 'different user')
+        h.settings.enabledByUserId = 'other';
+      if (condition === 'staff')
+        h.member.role = 'Staff';
+      if (condition === 'no locks')
+        vi.stubGlobal('navigator', {});
+      if (condition === 'edited permit')
+        h.lease.offlinePermit = { ...h.lease.offlinePermit, validUntil: at };
       await h.service.refresh(shopId);
       expect(h.read).not.toHaveBeenCalled();
       expect(h.reserve).not.toHaveBeenCalled();
@@ -116,9 +136,11 @@ describe('verified reconnect scope and reservation budget', () => {
   it.each(['new till', 'missing checkpoint', 'interrupted settings'])('repairs %s on the held range', async condition => {
     const h = setup();
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse(fields.issuedAt) + 1);
-    if (condition === 'new till') h.tillId.mockReturnValue('new-till');
+    if (condition === 'new till')
+      h.tillId.mockReturnValue('new-till');
     else h.checkpoint.mockResolvedValue(false);
-    if (condition === 'interrupted settings') h.settings.lastReservedLease = { ...h.lease, leaseId: 'previous' };
+    if (condition === 'interrupted settings')
+      h.settings.lastReservedLease = { ...h.lease, leaseId: 'previous' };
     h.read.mockReturnValue(of({ ...preview, authorityVerifiedAt: fields.authorityVerifiedAt, validUntil: fields.validUntil }));
     await h.service.refresh(shopId);
     expect(h.settings.lastReservedLease.leaseId).toBe(leaseId);

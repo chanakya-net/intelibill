@@ -7,10 +7,12 @@
   border: 1px solid #fed7aa;
   background: #fff7ed;
   box-shadow: 0 16px 28px rgba(124, 45, 18, 0.18);
+  /* stylelint-disable declaration-no-important -- Keep the anchored menu aligned over the inline coordinates set by the overlay. */
   position: absolute !important;
   top: calc(100% + 0.4rem) !important;
   left: 0 !important;
   right: auto !important;
+  /* stylelint-enable declaration-no-important */
   z-index: 80;
 }
 

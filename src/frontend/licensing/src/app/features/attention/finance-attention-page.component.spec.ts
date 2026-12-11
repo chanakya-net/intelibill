@@ -19,6 +19,7 @@ import {
   resolutionLink,
 } from './finance-attention-api.service';
 import { FinanceAttentionPageComponent } from './finance-attention-page.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const contract = JSON.parse(
   readFileSync(join(process.cwd(), '../../../tests/contracts/licensing/finance-attention-v1.json'), 'utf-8'),
@@ -69,6 +70,7 @@ function flattenKeys(node: unknown, prefix = ''): string[] {
     .sort();
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('FinanceAttentionPageComponent', () => {
   it('opens original resolution workflows with exact routes, policy gaps and pagination', async () => {
     const read = vi.fn((_: FinanceAttentionFilter, after: string | null) =>
@@ -84,14 +86,16 @@ describe('FinanceAttentionPageComponent', () => {
     expect(text(el, 'attention-policy-configured')).not.toContain('1.00:00:00');
     expect(el.querySelectorAll('[data-testid="attention-row"]')).toHaveLength(2);
 
-    const more = el.querySelector<HTMLButtonElement>('[data-testid="attention-more"]')!;
+    const more = requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="attention-more"]'));
     more.click();
     await settle(fixture);
     expect(read).toHaveBeenLastCalledWith({ accountId: null, kind: null }, 'cursor-1');
 
     const rows = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="attention-row"]'));
     expect(rows).toHaveLength(4);
-    const hrefs = rows.map(row => row.querySelector<HTMLAnchorElement>('[data-testid="attention-action"]')!.getAttribute('href'));
+    const hrefs = rows.map(
+      row => requiredValue(row.querySelector<HTMLAnchorElement>('[data-testid="attention-action"]')).getAttribute('href')
+    );
     expect(hrefs).toEqual([
       `/payments?account=${sample.items[0].accountId}&order=${sample.items[0].orderId}`,
       `/payments/review?account=${sample.items[1].accountId}&case=${sample.items[1].caseId}`,
@@ -152,7 +156,7 @@ describe('FinanceAttentionPageComponent', () => {
     expect(el.querySelector('[data-testid="attention-result-count"]')?.getAttribute('role')).toBe('status');
     expect(text(el, 'attention-result-count')).toBe('Showing 2 of 4 items.');
 
-    el.querySelector<HTMLButtonElement>('[data-testid="attention-more"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="attention-more"]')).click();
     await settle(fixture);
     await settle(fixture);
     const rows = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="attention-row"]'));
@@ -160,8 +164,8 @@ describe('FinanceAttentionPageComponent', () => {
     expect(document.activeElement).toBe(rows[2]);
     expect(text(el, 'attention-result-count')).toBe('Showing 4 of 4 items.');
 
-    const action = rows[3].querySelector('[data-testid="attention-action"]')!;
-    const described = action.getAttribute('aria-describedby')!.split(' ')
+    const action = requiredValue(rows[3].querySelector('[data-testid="attention-action"]'));
+    const described = requiredValue(action.getAttribute('aria-describedby')).split(' ')
       .map(id => document.getElementById(id)?.textContent?.replace(/\s+/g, ' ').trim()).join(' ');
     expect(described).toContain('Missing accounting invoice');
     expect(described).toContain(sample.items[3].orderId);
@@ -179,8 +183,8 @@ describe('FinanceAttentionPageComponent', () => {
     document.body.appendChild(el);
     try {
       await settle(fixture);
-      const more = el.querySelector<HTMLButtonElement>('[data-testid="attention-more"]')!;
-      const account = el.querySelector<HTMLInputElement>('[data-testid="attention-account"]')!;
+      const more = requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="attention-more"]'));
+      const account = requiredValue(el.querySelector<HTMLInputElement>('[data-testid="attention-account"]'));
       more.focus();
       more.click();
       fixture.detectChanges();
@@ -199,28 +203,30 @@ describe('FinanceAttentionPageComponent', () => {
       let calls = 0;
       const failThenRecover = vi.fn((_: FinanceAttentionFilter, after: string | null) => {
         calls++;
-        if (after === null && calls === 1) return of({ ...sample, items: sample.items.slice(0, 2), nextCursor: 'cursor-1' });
-        if (after === 'cursor-1') return throwError(() => new HttpErrorResponse({ status }));
+        if (after === null && calls === 1)
+          return of({ ...sample, items: sample.items.slice(0, 2), nextCursor: 'cursor-1' });
+        if (after === 'cursor-1')
+          return throwError(() => new HttpErrorResponse({ status }));
         return of({ ...sample, items: sample.items, nextCursor: null });
       });
       const retryCase = setup(failThenRecover);
       document.body.appendChild(retryCase.el);
       try {
         await settle(retryCase.fixture);
-        const more = retryCase.el.querySelector<HTMLButtonElement>('[data-testid="attention-more"]')!;
+        const more = requiredValue(retryCase.el.querySelector<HTMLButtonElement>('[data-testid="attention-more"]'));
         more.focus();
         more.click();
         await settle(retryCase.fixture);
         await settle(retryCase.fixture);
         expect(retryCase.el.querySelector('[data-testid="attention-more"]')).toBeNull();
-        const retryBtn = retryCase.el.querySelector<HTMLButtonElement>('[data-testid="attention-retry"]')!;
+        const retryBtn = requiredValue(retryCase.el.querySelector<HTMLButtonElement>('[data-testid="attention-retry"]'));
         expect(retryBtn).not.toBeNull();
         expect(document.activeElement).toBe(retryBtn);
 
         retryBtn.click();
         await settle(retryCase.fixture);
         await settle(retryCase.fixture);
-        const firstRow = retryCase.el.querySelector<HTMLElement>('[data-testid="attention-row"]')!;
+        const firstRow = requiredValue(retryCase.el.querySelector<HTMLElement>('[data-testid="attention-row"]'));
         expect(document.activeElement).toBe(firstRow);
       } finally {
         retryCase.el.remove();
@@ -269,13 +275,13 @@ describe('FinanceAttentionPageComponent', () => {
     );
     const { fixture, el, capabilities, sessionId } = setup(read);
 
-    el.querySelector<HTMLButtonElement>('[data-testid="attention-kind-MissingInvoice"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="attention-kind-MissingInvoice"]')).click();
     fixture.detectChanges();
     // Late response from the previous unfiltered read must be discarded.
     late.next(sample);
     await settle(fixture);
     expect(el.querySelectorAll('[data-testid="attention-row"]')).toHaveLength(1);
-    expect(el.querySelector('[data-testid="attention-row"]')!.getAttribute('data-kind')).toBe('MissingInvoice');
+    expect(requiredValue(el.querySelector('[data-testid="attention-row"]')).getAttribute('data-kind')).toBe('MissingInvoice');
 
     // Losing Billing immediately clears rows and actions without issuing another request.
     const callsBeforeDrop = read.mock.calls.length;

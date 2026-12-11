@@ -11,7 +11,7 @@ export default defineConfig({
   outputDir: '../../test-results/release',
   fullyParallel: false,
   workers: 1,
-  forbidOnly: Boolean(process.env.CI),
+  forbidOnly: Boolean(process.env['CI']),
   retries: 0,
   timeout: 60_000,
   reporter: [['list']],

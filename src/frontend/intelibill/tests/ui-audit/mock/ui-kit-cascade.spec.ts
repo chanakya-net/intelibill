@@ -7,7 +7,8 @@ import { createShellScenario, installShellFixture } from '../fixtures/shell.fixt
  * The shared UI kit (`UiKitStylesComponent`) is delivered with the shell, never with the login
  * page, and sits in `@layer ib-kit` after PrimeNG's `primeng` layer, Tailwind's layers and the
  * global element resets (`ib-base`, from styles.css):
- * PrimeNG < Tailwind utilities < element resets < kit < unlayered component styles. See src/frontend/intelibill/architecture_doc/architecture.md § Shared Styles.
+ * PrimeNG < Tailwind utilities < element resets < kit < unlayered component styles.
+ * See src/frontend/intelibill/architecture_doc/architecture.md § Shared Styles.
  */
 
 /** Cascade layer names in the order the document establishes them (first appearance wins). */
@@ -71,6 +72,7 @@ async function documentCss(page: Page): Promise<string> {
   });
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('ui kit cascade', () => {
   test('is absent from the login page, which gets only the auth part of the kit', async ({ page }) => {
     await mockExternalRequests(page);
@@ -119,7 +121,8 @@ test.describe('ui kit cascade', () => {
         // Appended the way Angular adds component styles. The lower layer rule is the most specific,
         // the component rule the least: only the layer order can decide these.
         for (const css of [
-          '@layer primeng { html body #ib-cascade-root .ib-cascade-probe.ib-btn, html body #ib-cascade-root .ib-cascade-probe { color: rgb(10, 10, 10); background-color: rgb(11, 11, 11); } }',
+          '@layer primeng { html body #ib-cascade-root .ib-cascade-probe.ib-btn, html body #ib-cascade-root ' +
+            '.ib-cascade-probe { color: rgb(10, 10, 10); background-color: rgb(11, 11, 11); } }',
           '@layer ib-kit { #ib-cascade-root .ib-cascade-probe { color: rgb(1, 2, 3); background-color: rgb(4, 5, 6); margin-top: 7px; } }',
           '.ib-cascade-own { color: rgb(7, 8, 9); }',
         ]) {
@@ -128,15 +131,20 @@ test.describe('ui kit cascade', () => {
           style.textContent = css;
           document.head.append(style);
         }
+        const styles = (selector: string) => {
+          const target = root.querySelector(selector);
+          if (!target) throw new Error('Missing cascade probe ' + selector);
+          return getComputedStyle(target);
+        };
         const read = (selector: string) => {
-          const computed = getComputedStyle(root.querySelector(selector)!);
+          const computed = styles(selector);
           return { color: computed.color, background: computed.backgroundColor };
         };
         const result = {
           kit: read('.ib-btn'),
           own: read('.ib-cascade-own'),
           // styles.css sets `margin: 0` on h2 in `ib-base`; the kit's margin must win.
-          headingMarginTop: getComputedStyle(root.querySelector('.ib-cascade-heading')!).marginTop,
+          headingMarginTop: styles('.ib-cascade-heading').marginTop,
         };
         root.remove();
         document.querySelectorAll('style[data-cascade-probe]').forEach((style) => style.remove());

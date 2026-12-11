@@ -6,7 +6,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
-import { PurchaseOrderReceipt } from '../services/purchase-order.service';
+import type { PurchaseOrderReceipt } from '../services/purchase-order.service';
 
 @Component({
   selector: 'app-purchase-order-receipt-history',

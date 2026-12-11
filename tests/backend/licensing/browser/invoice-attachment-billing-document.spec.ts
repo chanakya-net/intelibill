@@ -1,15 +1,16 @@
+import { requiredValue } from './required-value';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { fillSecret, otp } from './admin-recovery-fixture';
 
-const origin = process.env['INVOICE_ATTACHMENT_ADMIN_WEB']!;
-const scratch = process.env['INVOICE_ATTACHMENT_TEMPORARY']!;
-const evidence = process.env['INVOICE_ATTACHMENT_EVIDENCE_DIR']!;
-const account = process.env['INVOICE_ATTACHMENT_ACCOUNT']!;
-const order = process.env['INVOICE_ATTACHMENT_ORDER']!;
-const foreignAccount = process.env['INVOICE_ATTACHMENT_FOREIGN_ACCOUNT']!;
+const origin = requiredValue(process.env['INVOICE_ATTACHMENT_ADMIN_WEB']);
+const scratch = requiredValue(process.env['INVOICE_ATTACHMENT_TEMPORARY']);
+const evidence = requiredValue(process.env['INVOICE_ATTACHMENT_EVIDENCE_DIR']);
+const account = requiredValue(process.env['INVOICE_ATTACHMENT_ACCOUNT']);
+const order = requiredValue(process.env['INVOICE_ATTACHMENT_ORDER']);
+const foreignAccount = requiredValue(process.env['INVOICE_ATTACHMENT_FOREIGN_ACCOUNT']);
 const pdf = readFileSync(join(scratch, 'fixture-invoice.pdf'));
 const sha256 = createHash('sha256').update(pdf).digest('hex');
 const api = `/api/admin/accounts/${account}/orders/${order}/billing-documents`;
@@ -66,7 +67,7 @@ test('Billing reviews metadata, rejects bad content and recovers the saved invoi
   const attach = await preview(page, pdf);
   await expect(page.getByRole('region', { name: 'Invoice metadata preview' })).toContainText(sha256);
   await page.screenshot({ path: join(evidence, 'desktop-preview.png'), fullPage: true });
-  await recoverLostReply(page, () => attach!.click());
+  await recoverLostReply(page, () => requiredValue(attach).click());
   const saved = page.getByRole('region', { name: 'Attached accounting invoice' });
   await expect(saved).toContainText(sha256);
   await expect(saved).toContainText('FIXTURE-INV-114');
@@ -88,7 +89,7 @@ async function rejectFiles(page: Page) {
   await expect(page.getByRole('alert')).toHaveText('PDFs must be no larger than 10 MiB.');
   const attach = await preview(page, Buffer.from('%PDF-1.7\nFixture text\n%%EOF\n'));
   const rejected = page.waitForResponse(response => response.url().endsWith(api) && response.request().method() === 'POST');
-  await attach!.click();
+  await requiredValue(attach).click();
   const response = await rejected;
   expect(response.status()).toBe(400);
   expect((await response.json()).code).toBe('BillingDocument.ContentInvalid');
@@ -113,7 +114,7 @@ async function recoverLostReply(page: Page, submit: () => Promise<void>) {
   const pending = page.getByRole('region', { name: 'Saved upload operation' });
   const key = await pending.locator('code').textContent();
   await page.reload();
-  await expect(pending.locator('code')).toHaveText(key!);
+  await expect(pending.locator('code')).toHaveText(requiredValue(key));
   const recovered = page.waitForResponse(response => response.url().endsWith(api + '/operations/' + key));
   await page.getByRole('button', { name: 'Check original upload' }).click();
   const response = await recovered;

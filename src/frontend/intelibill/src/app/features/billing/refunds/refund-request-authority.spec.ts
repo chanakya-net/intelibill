@@ -10,6 +10,7 @@ import {
   restoreRefundSpecGlobals,
   refundPage, refundRow, saveDraft, savedKey, storageKey, verifiedPayment as refundTarget,
 } from './refund-request.test-utils';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 beforeEach(() => {
   stubMemoryStorage();
@@ -66,13 +67,14 @@ describe('merchant refund request list snapshots', () => {
     expect(ids).toEqual([recovered.refundRequestId, older.refundRequestId]);
     expect(reloaded.find('refund-request-empty')).toBeNull();
 
-    reloaded.find<HTMLButtonElement>('refund-request-more')!.click();
+    requiredValue(reloaded.find<HTMLButtonElement>('refund-request-more')).click();
     await reloaded.settle();
     expect(list.mock.calls.at(-1)?.[1]).toBe(cursor);
     expect(reloaded.rows()).toHaveLength(2);
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('merchant refund request key shared by two deliveries', () => {
   it.each([
     { label: 'a 403 denial', refusal: new HttpErrorResponse({ status: 403, error: { code: 'Billing.DelegationDenied' } }) },
@@ -84,17 +86,20 @@ describe('merchant refund request key shared by two deliveries', () => {
     configureRefundPage({
       create: async (_scope: CheckoutScope, command: CreateRefundRequest) => {
         sentKeys.push(command.operationKey);
-        if (sentKeys.length === 1) return firstAnswer.promise;
-        if (!persisted.has(command.operationKey)) persisted.set(command.operationKey, refundRow(command));
-        if (sentKeys.length === 2) throw new HttpErrorResponse({ status: 0 });
-        return persisted.get(command.operationKey)!;
+        if (sentKeys.length === 1)
+          return firstAnswer.promise;
+        if (!persisted.has(command.operationKey))
+          persisted.set(command.operationKey, refundRow(command));
+        if (sentKeys.length === 2)
+          throw new HttpErrorResponse({ status: 0 });
+        return requiredValue(persisted.get(command.operationKey));
       },
     });
 
     const original = mountRefundPage();
     await original.settle();
     await original.submit('45.00', 'Sent from two tabs');
-    const key = JSON.parse(localStorage.getItem(storageKey)!).command.operationKey as string;
+    const key = JSON.parse(requiredValue(localStorage.getItem(storageKey))).command.operationKey as string;
 
     // The second tab finds the saved command and resends it; licensing commits but the answer is lost.
     const second = mountRefundPage();
@@ -119,7 +124,9 @@ describe('merchant refund request key shared by two deliveries', () => {
 
   it('releases the key and keeps the form editable when the only delivery is refused before replay', async () => {
     const { create } = configureRefundPage({
-      create: async () => { throw new HttpErrorResponse({ status: 403, error: { code: 'Billing.DelegationDenied' } }); },
+      create: async () => {
+        throw new HttpErrorResponse({ status: 403, error: { code: 'Billing.DelegationDenied' } });
+      },
     });
     const tab = mountRefundPage();
     await tab.settle();
@@ -128,8 +135,8 @@ describe('merchant refund request key shared by two deliveries', () => {
     expect(create).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(storageKey)).toBeNull();
     expect(tab.find('refund-request-pending')).toBeNull();
-    expect(tab.find<HTMLTextAreaElement>('refund-request-reason')!.value).toBe('Only delivery');
-    expect(tab.find<HTMLButtonElement>('refund-request-submit')!.disabled).toBe(false);
+    expect(requiredValue(tab.find<HTMLTextAreaElement>('refund-request-reason')).value).toBe('Only delivery');
+    expect(requiredValue(tab.find<HTMLButtonElement>('refund-request-submit')).disabled).toBe(false);
   });
 
   it('does not resend a command another tab settled while this tab still showed it', async () => {
@@ -137,7 +144,9 @@ describe('merchant refund request key shared by two deliveries', () => {
     const settled = refundRow({ amountPaise: 4500, reason: 'Settled elsewhere' });
     let committed = false;
     const { create } = configureRefundPage({
-      create: async () => { throw new HttpErrorResponse({ status: 503 }); },
+      create: async () => {
+        throw new HttpErrorResponse({ status: 503 });
+      },
       list: async () => refundPage(committed ? [settled] : []),
     });
     const tab = mountRefundPage();
@@ -146,7 +155,7 @@ describe('merchant refund request key shared by two deliveries', () => {
 
     committed = true;
     localStorage.removeItem(storageKey);
-    tab.find<HTMLButtonElement>('refund-request-retry')!.click();
+    requiredValue(tab.find<HTMLButtonElement>('refund-request-retry')).click();
     await tab.settle();
 
     expect(create).toHaveBeenCalledTimes(1);
@@ -213,7 +222,13 @@ describe('merchant refund request saved command authority', () => {
   it('treats a saved command naming another order as unreadable and never sends it', async () => {
     const payload = JSON.stringify({
       schemaVersion: 1,
-      command: { operationKey: savedKey, orderId: otherOrder, confirmationId: confirmation, amountPaise: 4567, reason: 'Other order reason' },
+      command: {
+        operationKey: savedKey,
+        orderId: otherOrder,
+        confirmationId: confirmation,
+        amountPaise: 4567,
+        reason: 'Other order reason'
+      },
       deliveries: 1,
     });
     localStorage.setItem(storageKey, payload);
@@ -226,6 +241,6 @@ describe('merchant refund request saved command authority', () => {
     expect(tab.find('refund-request-unreadable')).not.toBeNull();
     expect(tab.find('refund-request-pending')).toBeNull();
     expect(tab.page.textContent).not.toContain('Other order reason');
-    expect(tab.find<HTMLTextAreaElement>('refund-request-reason')!.value).toBe('');
+    expect(requiredValue(tab.find<HTMLTextAreaElement>('refund-request-reason')).value).toBe('');
   });
 });

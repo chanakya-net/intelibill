@@ -3,12 +3,13 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { InventoryInboundDraftRow } from '../../../core/storage/inventory-draft-indexeddb.service';
 import {
-  InventoryDraftIndexedDbService,
-  InventoryInboundDraftRow,
+  InventoryDraftIndexedDbService
 } from '../../../core/storage/inventory-draft-indexeddb.service';
 import { BatchDraftStateService } from './batch-draft-state.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BatchDraftStateService', () => {
   const noGst = signal(false);
   const lookupProfile = signal<object | null>({});
@@ -215,6 +216,7 @@ describe('BatchDraftStateService', () => {
     );
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('when another tab changed the stored draft', () => {
     const row = (id: string) => ({ clientRowId: id, itemName: 'Goods ' + id, barcode: id, quantity: 1 }) as InventoryInboundDraftRow;
     const [a, b, c] = ['A', 'B', 'C'].map(row);
@@ -294,7 +296,9 @@ describe('BatchDraftStateService', () => {
     it('freezes the draft only after a pending row change reached the device', async () => {
       const service = await loaded();
       let reachDevice!: () => void;
-      draftStorage.saveRows.mockReturnValueOnce(new Promise<undefined>(resolve => { reachDevice = () => resolve(undefined); }));
+      draftStorage.saveRows.mockReturnValueOnce(new Promise<undefined>(resolve => {
+        reachDevice = () => resolve(undefined);
+      }));
 
       void service.removeRow(owner.shopId, 'A', owner);
       const frozen = service.prepareSubmission(owner, () => undefined);

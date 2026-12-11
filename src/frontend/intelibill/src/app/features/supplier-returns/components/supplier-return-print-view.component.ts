@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { SupplierReturnDetail } from '../services/supplier-return.models';
+import type { SupplierReturnDetail } from '../services/supplier-return.models';
 
 @Component({
   selector: 'app-supplier-return-print-view',

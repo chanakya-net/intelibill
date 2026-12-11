@@ -5,8 +5,10 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 
 import { EXPORT_ENDPOINTS } from '../../../core/auth/auth.constants';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
-import { ProfitLossExportParams, SalesExportParams, SalesExportService } from './sales-export.service';
+import type { ProfitLossExportParams, SalesExportParams } from './sales-export.service';
+import { SalesExportService } from './sales-export.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SalesExportService', () => {
   function setup(): { service: SalesExportService; http: HttpTestingController } {
     TestBed.configureTestingModule({
@@ -23,6 +25,7 @@ describe('SalesExportService', () => {
     TestBed.resetTestingModule();
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('exportSales', () => {
     it('sends GET request with all query parameters', () => {
       const { service, http } = setup();

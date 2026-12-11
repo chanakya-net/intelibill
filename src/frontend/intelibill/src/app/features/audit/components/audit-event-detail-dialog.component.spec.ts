@@ -34,6 +34,7 @@ function readDialogText(): string {
   return document.querySelector('.audit-detail')?.textContent ?? '';
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AuditEventDetailDialogComponent', () => {
   afterEach(() => {
     TestBed.resetTestingModule();

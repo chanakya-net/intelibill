@@ -108,11 +108,13 @@
     <app-record-expense-overlay (closeRequested)="closeRecordOverlay()" />
   }
 
-  @if (showCorrectOverlay() && selectedExpense()) {
+  @if (showCorrectOverlay() && selectedExpense(); as expenseToCorrect) {
+    <!-- eslint-disable @angular-eslint/template/no-non-null-assertion -- The overlay is opened with the selected expense ID and cleared when it closes. -->
     <app-correct-expense-overlay
       [expenseId]="selectedExpenseId()!"
-      [originalExpense]="selectedExpense()!"
+      [originalExpense]="expenseToCorrect"
       (closeRequested)="closeCorrectOverlay()"
     />
+    <!-- eslint-enable @angular-eslint/template/no-non-null-assertion -->
   }
 </section>

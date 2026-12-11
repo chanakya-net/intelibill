@@ -22,7 +22,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideRotateCcw } from '@lucide/angular';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { CustomerService, PaymentReceiptDetail } from '../../customers/services/customer.service';
+import { type PaymentReceiptDetail, CustomerService } from '../../customers/services/customer.service';
 import { TillPendingActionsComponent } from '../components/till-pending-actions.component';
 import { TillPostingFieldsComponent } from '../components/till-posting-fields.component';
 

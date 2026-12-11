@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { SESSION_PORT } from '@intelibill/api';
 import type { Subscription } from 'rxjs';
 import { formatIstExact } from './account-status-api.service';
-import { type AccountDevicePermits, type DevicePermit, DevicePermitApi, devicePermitReaders, remaining } from './device-permit-api.service';
+import { type AccountDevicePermits, DevicePermitApi, devicePermitReaders, remaining } from './device-permit-api.service';
 
 type Outcome = 'idle' | 'loading' | 'denied' | 'missing' | 'unavailable' | 'session';
 
@@ -61,8 +61,8 @@ export class DevicePermitPanelComponent {
     this.read(this.account(), this.mayRead());
   }
 
-  protected left(device: DevicePermit, evaluatedAt: string) {
-    return remaining(evaluatedAt, device.knownPermitEnd!);
+  protected left(end: string, evaluatedAt: string) {
+    return remaining(evaluatedAt, end);
   }
 
   /** A late answer for an earlier account, shop or grant is dropped. */

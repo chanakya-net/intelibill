@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { FinancialOperationIntentService } from '../../../core/services/financial-operation-intent.service';
-import { SupplierLedgerEntry } from '../services/supplier-ledger.service';
+import type { SupplierLedgerEntry } from '../services/supplier-ledger.service';
 import { SuppliersFacade } from '../state/suppliers.facade';
 import { SupplierDetailComponent } from './supplier-detail.component';
 
@@ -16,6 +16,7 @@ const paymentIntents = {
   check: vi.fn(),
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SupplierDetailComponent', () => {
   const ledgerEntries: SupplierLedgerEntry[] = [
     {
@@ -143,13 +144,13 @@ describe('SupplierDetailComponent', () => {
     component.supplierId = 'supplier-1';
     fixture.detectChanges();
 
-    expect((component as any).tableEntries()[0].entryTypeLabel).toBe('Goods Received');
+    expect(component['tableEntries']()[0].entryTypeLabel).toBe('Goods Received');
     expect(mockFacade.loadLedger).toHaveBeenCalledTimes(1);
 
     transloco.setActiveLang('hi-IN');
     fixture.detectChanges();
 
-    expect((component as any).tableEntries()[0].entryTypeLabel).toBe('माल प्राप्त');
+    expect(component['tableEntries']()[0].entryTypeLabel).toBe('माल प्राप्त');
     expect(mockFacade.loadLedger).toHaveBeenCalledTimes(1);
   });
 
@@ -187,7 +188,7 @@ describe('SupplierDetailComponent', () => {
     fixture.detectChanges();
     ledgerEntriesSignal.set(entries);
 
-    const rows = (component as any).tableEntries() as {
+    const rows = component['tableEntries']() as {
       id: string;
       entryTypeLabel: string;
       isPayment: boolean;

@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -12,9 +13,15 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { billingRoutes } from '../billing.routes';
 import { SubscriptionStatusPageComponent } from './subscription-status-page.component';
-import { formatBillingInstant, type ShopSubscriptionStatus, type ShopTradingAuthority, type SubscriptionTermStatus } from './subscription-status.models';
+import {
+  formatBillingInstant,
+  type ShopSubscriptionStatus,
+  type ShopTradingAuthority,
+  type SubscriptionTermStatus
+} from './subscription-status.models';
 import { StatusReadError, SubscriptionStatusService, TradingAuthorityReadError } from './subscription-status.service';
 import { LicenseNoticeService } from './license-notice.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const shopA = '11111111-1111-4111-8111-111111111111';
 const shopB = '22222222-2222-4222-8222-222222222222';
@@ -36,7 +43,14 @@ function status(shopId: string, overrides: Partial<ShopSubscriptionStatus> = {})
 }
 
 function authority(shopId: string, overrides: Partial<ShopTradingAuthority> = {}): ShopTradingAuthority {
-  return { schemaVersion: 1, shopId, authorityVerifiedAt: '2027-02-08T00:00:00Z', validUntil: '2027-02-10T00:00:00Z', enforced: false, ...overrides };
+  return {
+    schemaVersion: 1,
+    shopId,
+    authorityVerifiedAt: '2027-02-08T00:00:00Z',
+    validUntil: '2027-02-10T00:00:00Z',
+    enforced: false,
+    ...overrides
+  };
 }
 
 const authorityDeadline = '[data-testid="trading-authority-deadline"]';
@@ -66,18 +80,21 @@ function render(api: Partial<SubscriptionStatusService>, params: Record<string, 
 
 afterEach(() => TestBed.resetTestingModule());
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('subscription status', () => {
   it.each([false, true])('shows reopening confirmation for the current shop when applied is %s', (applied) => {
     const { fixture, page, session } = render({
       shop: id => of(status(id, id === shopA ? { reopenedAt: '2027-02-10T00:00:00.123456Z',
-        reopeningEnforced: applied, reopeningReceived: applied, enforcedSuspensionMode: 'Security' } : { closedAt: '2027-02-10T00:00:00Z' })),
+        reopeningEnforced: applied, reopeningReceived: applied, enforcedSuspensionMode: 'Security' } : {
+          closedAt: '2027-02-10T00:00:00Z'
+        })),
     });
     const result = '[data-testid="shop-reopening-status"]';
     expect(page.querySelector(result)?.textContent).toContain('05:30:00.123456 IST');
     expect(page.querySelector(result)?.textContent).toContain(applied
       ? 'Reopening applied at this shop.' : 'Awaiting confirmation from the merchant service.');
     expect(page.querySelector('[data-testid="enforced-suspension"]')).not.toBeNull();
-    session.update(current => ({ ...current!, activeShopId: shopB }));
+    session.update(current => ({ ...requiredValue(current), activeShopId: shopB }));
     fixture.detectChanges();
     expect(page.querySelector(result)).toBeNull();
     expect(page.querySelector('[data-testid="shop-closure-status"]')).not.toBeNull();
@@ -191,7 +208,11 @@ describe('subscription status', () => {
     ['a zero interval', () => authority(shopA, { validUntil: '2027-02-08T00:00:00Z' })],
     ['48 hours plus one microsecond', () => authority(shopA, { validUntil: '2027-02-10T00:00:00.000001Z' })],
     ['an empty success', () => null],
-    ['no verification time', () => { const { authorityVerifiedAt: _omitted, ...rest } = authority(shopA); return rest; }],
+    ['no verification time', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
+      const { authorityVerifiedAt: _omitted, ...rest } = authority(shopA);
+      return rest;
+    }],
     ['an unparseable deadline', () => authority(shopA, { validUntil: 'soon' })],
     ['an inverted verification interval', () => authority(shopA, { authorityVerifiedAt: '2027-02-11T00:00:00Z' })],
   ])('treats %s as unavailable, clears the deadline and recovers on retry', (_name, body) => {
@@ -230,7 +251,7 @@ describe('subscription status', () => {
     };
     const { page } = render({ shop: vi.fn(() => of(status(shopA, { term: trial }))) });
     for (const selector of ['paid-through', 'next-deadline']) {
-      expect(page.querySelector(`[data-testid="${selector}"]`)!.textContent).toBe('10 Mar 2027, 18:45:30.123456 IST');
+      expect(requiredValue(page.querySelector(`[data-testid="${selector}"]`)).textContent).toBe('10 Mar 2027, 18:45:30.123456 IST');
     }
     expect(page.querySelector('[data-testid="grace-ends"]')?.textContent).toContain('No grace period');
   });
@@ -243,18 +264,18 @@ describe('subscription status', () => {
       memberAllowance: 4, sourceReference: 'complimentary-access/1', developmentFixture: false, commercial: null,
     };
     const { page } = render({ shop: vi.fn(() => of(status(shopA, { term: courtesy }))) });
-    const facts = page.querySelector('[data-testid="status-term"]')!.textContent!;
+    const facts = requiredValue(page.querySelector('[data-testid="status-term"]')).textContent;
     expect(facts).toContain('Courtesy access');
     expect(facts).toContain('Courtesy access ends');
     expect(facts).toContain('Included capacity');
     expect(facts).not.toContain('Paid through');
     expect(facts).not.toContain('Purchased capacity');
-    expect(page.querySelector('[data-testid="paid-through"]')!.textContent).toBe('1 Apr 2027, 00:00:00.000001 IST');
-    expect(page.querySelector('[data-testid="starts-at"]')!.textContent).toBe('1 Mar 2027, 00:00:00 IST');
-    expect(page.querySelector('[data-testid="grace-ends"]')!.textContent).toContain('No grace period');
-    expect(page.querySelector('[data-testid="member-allowance"]')!.textContent).toBe('4');
+    expect(requiredValue(page.querySelector('[data-testid="paid-through"]')).textContent).toBe('1 Apr 2027, 00:00:00.000001 IST');
+    expect(requiredValue(page.querySelector('[data-testid="starts-at"]')).textContent).toBe('1 Mar 2027, 00:00:00 IST');
+    expect(requiredValue(page.querySelector('[data-testid="grace-ends"]')).textContent).toContain('No grace period');
+    expect(requiredValue(page.querySelector('[data-testid="member-allowance"]')).textContent).toBe('4');
     expect(page.querySelector('[data-testid="commercial-price"]')).toBeNull();
-    expect(page.querySelector('[data-testid="courtesy-note"]')!.textContent).toContain('no payment is recorded');
+    expect(requiredValue(page.querySelector('[data-testid="courtesy-note"]')).textContent).toContain('no payment is recorded');
   });
 
   it.each([
@@ -271,20 +292,20 @@ describe('subscription status', () => {
     };
     const { page } = render({ shop: vi.fn(() => of(status(shopA, { term: leap }))) }, {}, language);
     for (const selector of ['paid-through', 'next-deadline']) {
-      const cell = page.querySelector(`[data-testid="${selector}"]`)!;
+      const cell = requiredValue(page.querySelector(`[data-testid="${selector}"]`));
       expect(cell.textContent).toBe(paid);
       expect(cell.querySelector('time')?.getAttribute('datetime')).toBe('2028-02-29T18:30:00.123456Z');
     }
-    expect(page.querySelector('[data-testid="grace-ends"]')!.textContent).toBe(grace);
-    expect(page.querySelector('[data-testid="status-zone"]')!.textContent).toContain('UTC+05:30');
+    expect(requiredValue(page.querySelector('[data-testid="grace-ends"]')).textContent).toBe(grace);
+    expect(requiredValue(page.querySelector('[data-testid="status-zone"]')).textContent).toContain('UTC+05:30');
   });
 
   it('says a deadline was not recorded rather than inventing one from an unparseable value', () => {
     const broken: SubscriptionTermStatus = { ...term, paidThrough: 'soon', nextDeadline: null };
     const { page } = render({ shop: vi.fn(() => of(status(shopA, { term: broken }))) });
-    expect(page.querySelector('[data-testid="paid-through"]')!.textContent).toBe('Not recorded');
+    expect(requiredValue(page.querySelector('[data-testid="paid-through"]')).textContent).toBe('Not recorded');
     expect(page.querySelector('[data-testid="paid-through"] time')).toBeNull();
-    expect(page.querySelector('[data-testid="next-deadline"]')!.textContent).toBe('None');
+    expect(requiredValue(page.querySelector('[data-testid="next-deadline"]')).textContent).toBe('None');
   });
 
   it('formats absolute IST deadlines whatever the browser zone is', () => {
@@ -312,7 +333,10 @@ describe('subscription status', () => {
     fixture.detectChanges();
     expect(page.querySelector(authorityOutage)).toBeTruthy();
 
-    late.next(status(shopA, { term: { ...term, commercial: { pricePaise: 149900, currency: 'INR', planVersionId: null } }, accountId: account }));
+    late.next(status(
+      shopA,
+      { term: { ...term, commercial: { pricePaise: 149900, currency: 'INR', planVersionId: null } }, accountId: account }
+    ));
     lateAuthority.next(authority(shopA));
     fixture.detectChanges();
     expect(page.textContent).not.toContain('₹1,499.00');
@@ -320,17 +344,22 @@ describe('subscription status', () => {
     expect(page.querySelector(authorityDeadline)).toBeNull();
     expect(page.querySelector('[data-testid="status-state"]')?.textContent).toContain('Expired');
 
-    const facts = page.querySelector('[data-testid="status-term"]')!.textContent!;
+    const facts = requiredValue(page.querySelector('[data-testid="status-term"]')).textContent;
     expect(facts).toContain('28 Feb 2027, 10:00:00 IST');
     expect(facts).toContain('7 Mar 2027, 10:00:00 IST');
     expect(facts).toContain('3');
     expect(facts).toContain('5');
-    expect(page.querySelector('[data-testid="observe-only"]')?.textContent).toContain('Observe-only subscription dates and commercial terms');
+    expect(page.querySelector('[data-testid="observe-only"]')?.textContent).toContain(
+      'Observe-only subscription dates and commercial terms'
+    );
     expect(page.querySelector('[data-testid="commercial-price"]')).toBeNull();
   });
 
   it('shows the commercial subview only when the server includes it', () => {
-    const shop = () => of(status(shopA, { accountId: account, term: { ...term, commercial: { pricePaise: 149900, currency: 'INR', planVersionId: null } } }));
+    const shop = () => of(status(
+      shopA,
+      { accountId: account, term: { ...term, commercial: { pricePaise: 149900, currency: 'INR', planVersionId: null } } }
+    ));
     const { page } = render({ shop });
     expect(page.querySelector('[data-testid="commercial-price"]')?.textContent).toContain('₹1,499.00');
   });
@@ -450,7 +479,11 @@ describe('subscription status', () => {
     const accountRead = vi.fn(() => of({ evaluatedAt: '2027-02-10T00:00:00Z', observeOnly: true, items: [
       { status: term, coveredShops: [], coveredShopCount: 0 },
       { status: { ...term, termId: '66666666-6666-4666-8666-666666666666', basis: 'Trial' }, coveredShops: [], coveredShopCount: 0 },
-      { status: { ...term, termId: '77777777-7777-4777-8777-777777777777', basis: 'Complimentary' }, coveredShops: [], coveredShopCount: 0 },
+      {
+        status: { ...term, termId: '77777777-7777-4777-8777-777777777777', basis: 'Complimentary' },
+        coveredShops: [],
+        coveredShopCount: 0
+      },
     ] }));
     const { page } = render({ account: accountRead, shop: vi.fn() }, { accountId: account });
     const terms = page.querySelectorAll('[data-testid="account-term"]');

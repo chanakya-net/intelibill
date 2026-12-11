@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, Signal, computed, inject } from '@angular/core';
+import { type Signal, Injectable, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { catchError, map, of } from 'rxjs';
 
@@ -105,5 +105,9 @@ function supplierTargets(response: SupplierPaymentBalances) {
     open: r.outstandingAmount,
     type: 'SupplierReceipt',
   }));
-  return { targets: [...bills, ...receipts].filter(t => t.open > 0), unbilled: response.unbilledReceiptValue ?? 0, credit: response.unallocatedCredit ?? 0 };
+  return {
+    targets: [...bills, ...receipts].filter((t) => t.open > 0),
+    unbilled: response.unbilledReceiptValue ?? 0,
+    credit: response.unallocatedCredit ?? 0,
+  };
 }

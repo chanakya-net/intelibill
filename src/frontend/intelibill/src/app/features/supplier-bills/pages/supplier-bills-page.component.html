@@ -200,6 +200,7 @@
         [attr.aria-label]="'supplierBills.title' | transloco"
       >
         @for (bill of items(); track bill.id) {
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- Preserve the existing click target and tab order of the controls inside this row. -->
           <li class="bill-card" (click)="openBill(bill.id)">
             <div class="bill-card__head">
               <a

@@ -20,14 +20,8 @@ import {
 import { OPERATING_ACCESS_ERROR_KEYS } from '../../../billing/status/operating-access-hint.service';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { BatchDraftStateService } from '../../services/batch-draft-state.service';
-import type {
-  AddInventoryBatchResponse,
-  AddInventoryBatchSucceededRow,
-} from '../../services/inventory.models';
-import {
-  InventoryInboundDraftRow,
-  isPurchaseTaxModeConfirmed,
-} from '../../../../core/storage/inventory-draft-indexeddb.service';
+import type { AddInventoryBatchResponse, AddInventoryBatchSucceededRow } from '../../services/inventory.models';
+import { type InventoryInboundDraftRow, isPurchaseTaxModeConfirmed } from '../../../../core/storage/inventory-draft-indexeddb.service';
 
 @Component({
   selector: 'app-batch-save-results',

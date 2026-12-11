@@ -149,6 +149,7 @@ function loadWorker(cacheNames: readonly string[] = CACHE_FIXTURES): LoadedWorke
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep test registration order and the shared suite scope intact.
 describe('protected-api-worker.js', () => {
   it('listens before Angular does, then loads Angular from beside itself', () => {
     const worker = loadWorker();

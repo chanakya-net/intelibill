@@ -4,7 +4,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideChevronLeft, LucideChevronRight, LucideTag } from '@lucide/angular';
 
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
-import { DiscountRuleListItemDto } from '../services/discount.service';
+import type { DiscountRuleListItemDto } from '../services/discount.service';
 
 @Component({
   selector: 'app-discounts-table',
@@ -35,8 +35,8 @@ export class DiscountsTableComponent {
   ) => 'success' | 'secondary' | 'danger';
   @Input({ required: true }) formatDate!: (value: string | null) => string;
 
-  @Output() selectRule = new EventEmitter<string>();
-  @Output() pageChange = new EventEmitter<number>();
+  @Output() readonly selectRule = new EventEmitter<string>();
+  @Output() readonly pageChange = new EventEmitter<number>();
 
   readonly emptyIcon = LucideTag.icon;
 

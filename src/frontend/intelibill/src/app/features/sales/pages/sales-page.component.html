@@ -357,8 +357,9 @@
                             {{ sale.dueAmount | localeMoney }}
                           </div>
                         }
+                        @let returnedSale = sale.status === 'refunded' || sale.status === 'returned';
                         @if (
-                          (sale.status === 'refunded' || sale.status === 'returned') &&
+                          returnedSale &&
                           sale.refundAmount > 0
                         ) {
                           <div class="amount-sub negative ib-num">

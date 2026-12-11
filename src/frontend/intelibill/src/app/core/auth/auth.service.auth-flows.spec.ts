@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { AUTH_ENDPOINTS } from './auth.constants';
-import { AuthSession } from './auth.models';
+import type { AuthSession } from './auth.models';
 import { createAuthServiceTestHarness, buildAuthResult } from './auth.service.test-utils';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AuthService (auth flows)', () => {
   const t = createAuthServiceTestHarness();
 

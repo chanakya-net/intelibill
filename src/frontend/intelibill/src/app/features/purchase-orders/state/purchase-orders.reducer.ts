@@ -1,16 +1,16 @@
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
-import { createEntityAdapter, EntityState } from '@ngrx/entity';
+import { type EntityState, createEntityAdapter } from '@ngrx/entity';
 import { createFeature, createReducer, on } from '@ngrx/store';
 
 import {
+  type PurchaseOrderDetail,
+  type PurchaseOrderListFilters,
+  type PurchaseOrderListItem,
   DEFAULT_PURCHASE_ORDER_LIST_FILTERS,
-  PurchaseOrderDetail,
-  PurchaseOrderListFilters,
-  PurchaseOrderListItem,
 } from '../services/purchase-order.service';
 import { PurchaseOrdersActions } from './purchase-orders.actions';
 
-import { ReceivingOperationState, receivingKey } from '../services/receiving.models';
+import { type ReceivingOperationState, receivingKey } from '../services/receiving.models';
 
 export const purchaseOrdersFeatureKey = 'purchaseOrders';
 

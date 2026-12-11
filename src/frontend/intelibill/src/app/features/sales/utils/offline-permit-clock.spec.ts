@@ -8,20 +8,24 @@ import {
   type OfflineClockCheckpoint,
   type OfflineClockSample,
 } from './offline-permit-clock';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 /**
  * Fixed-clock boundaries of the clock evidence. These prove the browser refuses once its own readings disagree; they
  * do not, and cannot, prove physical time on a device whose clock is changed while it is off.
  */
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('offline permit clock evidence', () => {
   const SERVER = Date.parse('2026-11-22T11:59:30.123Z');
   const owner = { shopId: 'shop', deviceId: 'device', userId: 'user', sessionId: 'session' };
   const observation = { ...owner, permitId: 'permit-1', serverObservedAt: '2026-11-22T11:59:30.123456Z', serverObservedMs: SERVER };
   const sample = (wallMs: number, monotonicMs = 0, documentId = 'doc-1'): OfflineClockSample => ({ documentId, wallMs, monotonicMs });
-  const established = (wallMs = SERVER): OfflineClockCheckpoint => rebaseOfflineClock(null, observation, sample(wallMs))!;
+  const established = (wallMs = SERVER): OfflineClockCheckpoint => requiredValue(rebaseOfflineClock(null, observation, sample(wallMs)));
 
   it('establishes a checkpoint only from a signed observation the device clock agrees with', () => {
-    expect(established()).toMatchObject({ version: 1, permitId: 'permit-1', serverObservedMs: SERVER, wallHighWaterMs: SERVER, blocked: null });
+    expect(established()).toMatchObject(
+      { version: 1, permitId: 'permit-1', serverObservedMs: SERVER, wallHighWaterMs: SERVER, blocked: null }
+    );
     expect(rebaseOfflineClock(null, observation, sample(SERVER + OFFLINE_CLOCK_MAX_SERVER_SKEW_MS))).not.toBeNull();
     expect(rebaseOfflineClock(null, observation, sample(SERVER + OFFLINE_CLOCK_MAX_SERVER_SKEW_MS + 1))).toBeNull();
     expect(rebaseOfflineClock(null, observation, sample(SERVER - OFFLINE_CLOCK_MAX_SERVER_SKEW_MS - 1))).toBeNull();
@@ -69,8 +73,12 @@ describe('offline permit clock evidence', () => {
   });
 
   it('latches invalid samples and a clock earlier than the signed server time allows', () => {
-    expect(evaluateOfflineClock(established(), owner, 'permit-1', sample(Number.NaN), null).checkpoint?.blocked?.reason).toBe('InvalidSample');
-    expect(evaluateOfflineClock(established(), owner, 'permit-1', sample(SERVER, -1), null).checkpoint?.blocked?.reason).toBe('InvalidSample');
+    expect(evaluateOfflineClock(established(), owner, 'permit-1', sample(Number.NaN), null).checkpoint?.blocked?.reason).toBe(
+      'InvalidSample'
+    );
+    expect(evaluateOfflineClock(established(), owner, 'permit-1', sample(SERVER, -1), null).checkpoint?.blocked?.reason).toBe(
+      'InvalidSample'
+    );
     const low = { ...established(), wallHighWaterMs: 0 };
     const early = sample(SERVER - OFFLINE_CLOCK_MAX_SERVER_SKEW_MS - OFFLINE_CLOCK_TOLERANCE_MS - 1);
     expect(evaluateOfflineClock(low, owner, 'permit-1', early, null).checkpoint?.blocked?.reason).toBe('WallClockBehindServer');
@@ -78,16 +86,29 @@ describe('offline permit clock evidence', () => {
 
   it('stays latched after the wall clock is restored, and for a replayed or older observation', () => {
     const back = evaluateOfflineClock({ ...established(), wallHighWaterMs: SERVER + 600_000 }, owner, 'permit-1', sample(SERVER), null);
-    const latched = back.checkpoint!;
+    const latched = requiredValue(back.checkpoint);
 
-    expect(evaluateOfflineClock(latched, owner, 'permit-1', sample(SERVER + 700_000), null)).toEqual({ verdict: 'blocked', checkpoint: null });
+    expect(evaluateOfflineClock(latched, owner, 'permit-1', sample(SERVER + 700_000), null)).toEqual(
+      { verdict: 'blocked', checkpoint: null }
+    );
     expect(rebaseOfflineClock(latched, observation, sample(SERVER))).toBeNull();
     expect(rebaseOfflineClock(latched, { ...observation, serverObservedMs: SERVER - 1 }, sample(SERVER))).toBeNull();
   });
 
   it('releases the latch only on a genuinely later signed observation the corrected clock agrees with', () => {
-    const latched = evaluateOfflineClock({ ...established(), wallHighWaterMs: SERVER + 600_000 }, owner, 'permit-1', sample(SERVER), null).checkpoint!;
-    const later = { ...observation, permitId: 'permit-2', serverObservedMs: SERVER + 900_000, serverObservedAt: '2026-11-22T12:14:30.123456Z' };
+    const latched = requiredValue(evaluateOfflineClock(
+      { ...established(), wallHighWaterMs: SERVER + 600_000 },
+      owner,
+      'permit-1',
+      sample(SERVER),
+      null
+    ).checkpoint);
+    const later = {
+      ...observation,
+      permitId: 'permit-2',
+      serverObservedMs: SERVER + 900_000,
+      serverObservedAt: '2026-11-22T12:14:30.123456Z'
+    };
 
     expect(rebaseOfflineClock(latched, later, sample(SERVER))).toBeNull();
     const fresh = rebaseOfflineClock(latched, later, sample(SERVER + 900_500));

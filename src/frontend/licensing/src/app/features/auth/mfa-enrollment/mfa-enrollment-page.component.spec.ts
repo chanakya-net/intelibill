@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MfaEnrollmentPageComponent } from './mfa-enrollment-page.component';
 import { encodeQrCodeSvg } from './qr-code-matrix';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const basePath = '/api/admin/auth/bootstrap/enrollment/mfa';
 const sampleSecret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
@@ -12,6 +13,7 @@ const sampleUri =
   `otpauth://totp/InteliBill%20Provider%20Console:owner%40intelibill.in`
   + `?secret=${sampleSecret}&issuer=InteliBill%20Provider%20Console&algorithm=SHA1&digits=6&period=30`;
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('MfaEnrollmentPageComponent', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
@@ -89,12 +91,12 @@ describe('MfaEnrollmentPageComponent', () => {
 
     const copyBtn = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Copy key'));
     expect(copyBtn).toBeTruthy();
-    copyBtn!.click();
+    requiredValue(copyBtn).click();
     await Promise.resolve();
     fixture.detectChanges();
 
     expect(writeText).toHaveBeenCalledWith(sampleSecret);
-    expect(copyBtn!.textContent).toContain('Copied');
+    expect(requiredValue(copyBtn).textContent).toContain('Copied');
     http.verify();
   });
 });

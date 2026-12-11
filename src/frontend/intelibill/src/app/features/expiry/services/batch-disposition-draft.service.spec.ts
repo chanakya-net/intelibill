@@ -8,9 +8,11 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import { FinancialOperationIntentService } from '../../../core/services/financial-operation-intent.service';
 import { ExpiryPolicyService } from './expiry-policy.service';
 import { BatchDispositionDraftService } from './batch-disposition-draft.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('durable batch disposition boundary', () => {
-  it('keeps original root, version, reason and key after transport loss, reload and lookup404', async () => {
+  function createDraftScope() {
     const owner = { userId: crypto.randomUUID(), shopId: 'shop', epoch: 1 };
     let active = owner;
     TestBed.configureTestingModule({
@@ -32,6 +34,14 @@ describe('durable batch disposition boundary', () => {
     });
     const service = TestBed.inject(BatchDispositionDraftService);
     const http = TestBed.inject(HttpTestingController);
+    function switchScope(next: typeof owner): void {
+      active = next;
+    }
+    return { owner, switchScope, service, http };
+  }
+
+  it('keeps original root, version, reason and key after transport loss, reload and lookup404', async () => {
+    const { owner, switchScope, service, http } = createDraftScope();
     const original = {
       expectedVersion: 8,
       quarantineChangeId: 'root-a',
@@ -46,10 +56,10 @@ describe('durable batch disposition boundary', () => {
       expect(found).toHaveLength(1);
       request = found[0];
     });
-    const frozen = structuredClone(request!.request.body);
+    const frozen = structuredClone(requiredValue(request).request.body);
     expect(frozen).toMatchObject(original);
     expect(frozen.operationKey).toBeTruthy();
-    request!.error(new ProgressEvent('error'));
+    requiredValue(request).error(new ProgressEvent('error'));
     await first;
     expect((await service.pending('batch-a'))[0].pending?.payload).toMatchObject(frozen);
     // Recovery must surface an authoritative refusal without submitting another request.
@@ -59,7 +69,7 @@ describe('durable batch disposition boundary', () => {
       expect(found).toHaveLength(1);
       request = found[0];
     });
-    request!.flush({ code: 'Licence.SecuritySuspended' }, { status: 403, statusText: 'Forbidden' });
+    requiredValue(request).flush({ code: 'Licence.SecuritySuspended' }, { status: 403, statusText: 'Forbidden' });
     expect(await restricted).toMatchObject({
       status: 403,
       error: { code: 'Licence.SecuritySuspended' },
@@ -84,21 +94,21 @@ describe('durable batch disposition boundary', () => {
       expect(found).toHaveLength(1);
       request = found[0];
     });
-    expect(request!.request.url).toContain(
+    expect(requiredValue(request).request.url).toContain(
       `/financial-operations/batch-disposition/${frozen.operationKey}`,
     );
-    request!.flush({}, { status: 404, statusText: 'Not found' });
+    requiredValue(request).flush({}, { status: 404, statusText: 'Not found' });
     await vi.waitFor(() => {
       const found = http.match((x) => x.method === 'POST');
       expect(found).toHaveLength(1);
       request = found[0];
     });
-    expect(request!.request.body).toEqual(frozen);
-    request!.error(new ProgressEvent('error'));
+    expect(requiredValue(request).request.body).toEqual(frozen);
+    requiredValue(request).error(new ProgressEvent('error'));
     await second;
-    active = { userId: owner.userId, shopId: 'other-shop', epoch: 2 };
+    switchScope({ userId: owner.userId, shopId: 'other-shop', epoch: 2 });
     expect(await service.pending('batch-a')).toHaveLength(0);
-    active = { ...owner, epoch: 3 };
+    switchScope({ ...owner, epoch: 3 });
     expect((await service.pending('batch-a'))[0].pending?.operationKey).toBe(frozen.operationKey);
     http.verify();
   });

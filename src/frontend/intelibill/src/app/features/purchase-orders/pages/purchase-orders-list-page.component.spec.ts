@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -12,10 +13,12 @@ import { ProductCatalogSyncService } from '../../../core/services/product-catalo
 import { PurchaseOrderDraftIndexedDbService } from '../../../core/storage/purchase-order-draft-indexeddb.service';
 import { InventoryService } from '../../inventory/services/inventory.service';
 import { SuppliersFacade } from '../../suppliers/state/suppliers.facade';
-import {
-  DEFAULT_PURCHASE_ORDER_LIST_FILTERS,
+import type {
   PurchaseOrderDetail,
   PurchaseOrderListItem,
+} from '../services/purchase-order.service';
+import {
+  DEFAULT_PURCHASE_ORDER_LIST_FILTERS,
   PurchaseOrderService,
 } from '../services/purchase-order.service';
 import { PurchaseOrdersFacade } from '../state/purchase-orders.facade';
@@ -84,6 +87,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('PurchaseOrdersListPageComponent', () => {
   beforeEach(() => {
     loadingSignal.set(false);

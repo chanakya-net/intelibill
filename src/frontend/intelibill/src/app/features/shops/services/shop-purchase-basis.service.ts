@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, defer } from 'rxjs';
+import { type Observable, defer } from 'rxjs';
 import { API_BASE_URL } from '../../../core/auth/auth.constants';
 import { scopedRequestContext } from '../../../core/context/scoped-request';
 import type { ShopScope } from '../../../core/context/shop-scope';

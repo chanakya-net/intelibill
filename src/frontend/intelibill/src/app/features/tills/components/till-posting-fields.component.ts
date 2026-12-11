@@ -4,7 +4,7 @@ import { IbErrorBannerComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { TillContextService } from '../services/till-context.service';
-import { TenderMethod, TillSettlementEvidence } from '../services/till.models';
+import type { TenderMethod, TillSettlementEvidence } from '../services/till.models';
 
 @Component({
   selector: 'app-till-posting-fields',
@@ -33,8 +33,8 @@ export class TillPostingFieldsComponent {
   sessionOnly(): Record<string, unknown> {
     const posting = this.context.posting();
     return posting
-      ? { tillOwner: this.context.owner()!, till: posting.till }
-      : { tillOwner: this.context.owner()! };
+      ? { tillOwner: this.context.owner(), till: posting.till }
+      : { tillOwner: this.context.owner() };
   }
 
   refundFields(amount: number, external: boolean): Record<string, unknown> {
@@ -47,12 +47,12 @@ export class TillPostingFieldsComponent {
     }
     return this.context.enabled()
       ? {
-          tillOwner: this.context.owner()!,
+          tillOwner: this.context.owner(),
           till: fields['till'],
           refundTender: fields['tenderLine'],
           refundConfirmed: this.refundConfirmed,
         }
-      : { tillOwner: this.context.owner()! };
+      : { tillOwner: this.context.owner() };
   }
 
   fields(amount: number): Record<string, unknown> {
@@ -60,20 +60,22 @@ export class TillPostingFieldsComponent {
       throw new Error('tills.capabilityUnknown');
     }
     if (!this.context.enabled()) {
-      return { tillOwner: this.context.owner()! };
+      return { tillOwner: this.context.owner() };
     }
     if (this.evidence && (!this.disposition || !this.reason.trim())) {
       throw new Error('tills.evidenceRequired');
     }
     if (this.evidence && this.disposition === 'NoPhysicalMovement') {
       return {
-        tillOwner: this.context.owner()!,
+        tillOwner: this.context.owner(),
         settlementEvidence: { disposition: this.disposition, reason: this.reason.trim() },
       };
     }
     if (amount <= 0) {
       throw new Error('tills.noMovementRequired');
     }
+    // An enabled till must supply a posting or throw the session error.
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     const posting = this.context.posting()!;
     if (!this.method) {
       throw new Error('tills.tenderRequired');
@@ -85,12 +87,12 @@ export class TillPostingFieldsComponent {
     };
     return this.evidence
       ? {
-          tillOwner: this.context.owner()!,
+          tillOwner: this.context.owner(),
           till: posting.till,
           settlementEvidence: { disposition: this.disposition, reason: this.reason.trim(), tender },
         }
       : {
-          tillOwner: this.context.owner()!,
+          tillOwner: this.context.owner(),
           till: posting.till,
           tenderLine: tender,
           method: this.method,

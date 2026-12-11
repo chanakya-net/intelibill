@@ -1,10 +1,12 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it } from 'vitest';
 
 import { DiscountsTableComponent } from './discounts-table.component';
-import { DiscountRuleListItemDto } from '../services/discount.service';
+import type { DiscountRuleListItemDto } from '../services/discount.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('DiscountsTableComponent', () => {
   let fixture: ComponentFixture<DiscountsTableComponent>;
   let component: DiscountsTableComponent;

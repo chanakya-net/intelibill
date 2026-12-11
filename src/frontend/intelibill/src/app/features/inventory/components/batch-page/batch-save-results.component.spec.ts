@@ -7,9 +7,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { BatchDraftStateService } from '../../services/batch-draft-state.service';
 import { BatchSaveResultsComponent } from './batch-save-results.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BatchSaveResultsComponent', () => {
   const draftState = {
-    pendingRows: signal<any[]>([]),
+    pendingRows: signal<unknown[]>([]),
     loadingDraft: signal(false),
     hasInterruptedSubmission: signal(false),
   };
@@ -168,7 +169,7 @@ describe('BatchSaveResultsComponent', () => {
   it('shows print labels action when rows succeeded and emits successful rows', () => {
     const fixture = setupWithSuccessRows();
     const component = fixture.componentInstance;
-    const printed: any[] = [];
+    const printed: { result: { batchQuantity: number } }[] = [];
     component.printSuccessfulRows.subscribe((value) => printed.push(...value));
 
     const printButton = fixture.debugElement.query(By.css('.table-actions button[data-testid="print-successful-rows"]'));

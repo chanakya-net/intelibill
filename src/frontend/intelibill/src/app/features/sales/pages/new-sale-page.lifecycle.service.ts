@@ -1,10 +1,10 @@
+import type { SellableGoodsDto, SalePreviewDto } from '../services/sale.models';
 import { effect, runInInjectionContext, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { NewSalePageStateService } from './new-sale-page.state.service';
 import { sameOwner } from '../../../core/context/shop-scope';
 import type { CheckoutScope } from '../services/checkout-intent.service';
-import { SalePreviewDto } from '../services/sale.models';
 import { goodsSellableToBatch } from '../utils/sellable-goods.mapper';
 
 export abstract class NewSalePageLifecycleService extends NewSalePageStateService {
@@ -32,6 +32,17 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
     this.salesFacade.clearError();
     this.salesFacade.clearMutationStatus();
 
+    this.bindCheckoutForms();
+    this.watchServerUpdates();
+    runInInjectionContext(this.injector, () => {
+      this.watchLicenceAndSubmission();
+      this.watchExpiryAndPayment();
+      this.watchCartAndScope();
+      this.watchPreviewInputs();
+    });
+  }
+
+  private bindCheckoutForms(): void {
     this.customerForm.controls.customerName.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => this.onCustomerNameEdited(value));
@@ -69,7 +80,9 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
         this.lastEditedPaymentField.set('due');
         this.syncPaymentSplitFromDue(value);
       });
+  }
 
+  private watchServerUpdates(): void {
     const handlePreviewApplied = (
       preview: SalePreviewDto,
       oldPreview: SalePreviewDto | null,
@@ -121,184 +134,191 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
       .subscribe(() => void this.refreshPendingCheckouts());
 
     void this.shopUpdatesService.startConnection();
+  }
 
-    runInInjectionContext(this.injector, () => {
-      effect(() => {
-        if (this.activeShopId() && !this.isOfflineMode()) {
-          void untracked(() => this.refreshSaleLicence());
-        }
-      });
+  private watchLicenceAndSubmission(): void {
+    effect(() => {
+      if (this.activeShopId() && !this.isOfflineMode()) {
+        void untracked(() => this.refreshSaleLicence());
+      }
+    });
 
-      effect(() => {
-        const total = this.totalAmount();
-        if (untracked(() => this.appliedCreditNotes().length) > 0) {
-          if (total <= 0) {
-            this.clearAppliedCreditNotes();
-          } else {
-            this.reconcileAppliedCreditNotesAgainstCartTotal();
-          }
-        }
-      });
-
-      effect(() => {
-        if (this.serverError() === 'errors.sales.taxProfileChanged') {
-          untracked(() => {
-            this.activeCheckoutIntentId.set(null);
-            this.lastEditedPaymentField.set('paid');
-            this.gstContext.refresh();
-            this.salePreview.triggerServerUpdateRefresh();
-          });
-        }
-      });
-
-      effect(() => {
-        if (this.lastMutationSucceeded()) {
-          const type = this.lastMutationType();
-          if (type === 'record-sale') {
-            const recordedIntentId = this.lastRecordedIntentId();
-            const activeIntentId = untracked(() => this.activeCheckoutIntentId());
-            void untracked(() => this.refreshPendingCheckouts());
-            if (recordedIntentId && recordedIntentId !== activeIntentId) {
-              // A late answer for a checkout this cart no longer owns (detached, or from another
-              // user/shop scope): it is stored against its own intent, and must not clear this cart.
-              this.salesFacade.clearMutationStatus();
-              return;
-            }
-            this.activeCheckoutIntentId.set(null);
-            this.showConfirmation.set(true);
-            queueMicrotask(() => this.resetTransientState());
-            return;
-          } else {
-            this.salesFacade.clearMutationStatus();
-            this.router.navigate(['/sales']);
-          }
-        }
-      });
-
-      effect(() => {
-        this.nowTick();
-        const preview = this.checkoutPreview();
-        this.expiryBusinessTimeZone();
-        if (
-          preview?.expiryDecisions?.length &&
-          this.expiryBusinessTimeZone() &&
-          !this.expiryPreviewIsCurrent()
-        )
-          untracked(() => {
-            this.availableBatches.set([]);
-            this.availableSellables.set([]);
-            this.selectedSellable.set(null);
-            this.salePreview.triggerServerUpdateRefresh();
-          });
-      });
-      effect(() => {
-        const total = this.totalAmount();
-        if (this.lastEditedPaymentField() === 'paid') {
-          this.syncPaymentSplitFromPaid(this.paymentForm.controls.paidAmount.value, total);
+    effect(() => {
+      const total = this.totalAmount();
+      if (untracked(() => this.appliedCreditNotes().length) > 0) {
+        if (total <= 0) {
+          this.clearAppliedCreditNotes();
         } else {
-          this.syncPaymentSplitFromDue(this.paymentForm.controls.dueAmount.value, total);
+          this.reconcileAppliedCreditNotesAgainstCartTotal();
         }
-      });
+      }
+    });
 
-      effect(() => {
-        const dueControl = this.paymentForm.controls.dueAmount;
-
-        if (this.isOfflineMode() || this.canUseCredit()) {
-          if (dueControl.disabled) {
-            dueControl.enable({ emitEvent: false });
-          }
-          return;
-        }
-
-        this.enforceNoCustomerCreditRestrictions();
-      });
-
-      // The cart, the customer, discounts, credit notes and the checkout on this page belong to
-      // the user and shop they were started under. When that owner changes, the cart is saved
-      // under its owner and cleared (a no-op when the shop context already detached it), the rest
-      // of the page is reset, and the next owner's draft is loaded. A checkout keeps its stored
-      // intent; it is only detached from this page.
-      let loadedOwner: CheckoutScope | null = null;
-      effect(() => {
-        const owner = this.checkoutScope();
+    effect(() => {
+      if (this.serverError() === 'errors.sales.taxProfileChanged') {
         untracked(() => {
-          if (loadedOwner && !sameOwner(loadedOwner, owner)) {
-            void this.cartState.detach();
-            this.resetTransientState();
-          }
-          loadedOwner = owner;
-
-          const active = this.activeCheckoutIntent();
-          if (active && (active.userId !== owner.userId || active.shopId !== owner.shopId)) {
-            this.activeCheckoutIntentId.set(null);
-          }
-
-          void this.cartState
-            .loadPersistedCart(owner, this.cartRetentionMs, (row) => {
-              this.applyProductDefaultsForLine(row.clientLineKey, row.itemName, row.barcode);
-            })
-            .then(() => this.refreshPendingCheckouts());
+          this.activeCheckoutIntentId.set(null);
+          this.lastEditedPaymentField.set('paid');
+          this.gstContext.refresh();
+          this.salePreview.triggerServerUpdateRefresh();
         });
-      });
+      }
+    });
 
-      // Saved under the owner the rows were loaded for, never under whichever shop is active now.
-      effect(() => {
-        this.cart();
-        this.serviceCart();
-        if (!this.cartBootstrapped()) {
-          return;
-        }
-
-        void this.cartState.persistCart();
-      });
-
-      // Load device settings and snapshot info reactively
-      effect(() => {
-        this.activeShopId();
-        this.isOfflineMode();
-        void this.offlineSaleState.refreshSnapshot();
-      });
-
-      // Schedule preview whenever cart changes (after bootstrap). Item-level discount
-      // edits always go through cart mutations, so they reach this effect automatically.
-      effect(() => {
-        const cart = this.cart();
-        const serviceCart = this.serviceCart();
-        const offline = this.isOfflineMode();
-        this.isOfflineEligible();
-        this.snapshotCompletedAt();
-        if (offline) {
-          this.tillContext.capability();
-          this.tillContext.selected();
-          this.selectedCustomerId();
-        } else {
-          this.gstContext.salesGstMode();
-        }
-        this.saleDiscountType();
-        this.saleDiscountValue();
-        if (!this.cartBootstrapped()) {
-          return;
-        }
-        const hasOverrideErrors = !offline && untracked(() => this.revalidateLineOverrides(cart));
-        if (cart.length === 0 && serviceCart.length === 0) {
-          this.salePreview.clearPreviewState();
-          return;
-        }
-        if (hasOverrideErrors) {
-          this.salePreview.markPreviewInvalid('sales.newSale.overrides.invalid');
-          return;
-        }
-        this.salePreview.clearPreviewError();
-        if (offline) {
-          if (this.isOfflineEligible()) {
-            void untracked(() => this.refreshOfflinePreview(cart));
-          } else {
-            this.salePreview.clearPreviewState();
+    effect(() => {
+      if (this.lastMutationSucceeded()) {
+        const type = this.lastMutationType();
+        if (type === 'record-sale') {
+          const recordedIntentId = this.lastRecordedIntentId();
+          const activeIntentId = untracked(() => this.activeCheckoutIntentId());
+          void untracked(() => this.refreshPendingCheckouts());
+          if (recordedIntentId && recordedIntentId !== activeIntentId) {
+            // A late answer for a checkout this cart no longer owns (detached, or from another
+            // user/shop scope): it is stored against its own intent, and must not clear this cart.
+            this.salesFacade.clearMutationStatus();
+            return;
           }
+          this.activeCheckoutIntentId.set(null);
+          this.showConfirmation.set(true);
+          queueMicrotask(() => this.resetTransientState());
           return;
+        } else {
+          this.salesFacade.clearMutationStatus();
+          void this.router.navigate(['/sales']);
         }
-        this.salePreview.triggerPreview();
+      }
+    });
+  }
+
+  private watchExpiryAndPayment(): void {
+    effect(() => {
+      this.nowTick();
+      const preview = this.checkoutPreview();
+      this.expiryBusinessTimeZone();
+      if (
+        preview?.expiryDecisions?.length &&
+        this.expiryBusinessTimeZone() &&
+        !this.expiryPreviewIsCurrent()
+      )
+        untracked(() => {
+          this.availableBatches.set([]);
+          this.availableSellables.set([]);
+          this.selectedSellable.set(null);
+          this.salePreview.triggerServerUpdateRefresh();
+        });
+    });
+    effect(() => {
+      const total = this.totalAmount();
+      if (this.lastEditedPaymentField() === 'paid') {
+        this.syncPaymentSplitFromPaid(this.paymentForm.controls.paidAmount.value, total);
+      } else {
+        this.syncPaymentSplitFromDue(this.paymentForm.controls.dueAmount.value, total);
+      }
+    });
+
+    effect(() => {
+      const dueControl = this.paymentForm.controls.dueAmount;
+
+      if (this.isOfflineMode() || this.canUseCredit()) {
+        if (dueControl.disabled) {
+          dueControl.enable({ emitEvent: false });
+        }
+        return;
+      }
+
+      this.enforceNoCustomerCreditRestrictions();
+    });
+  }
+
+  private watchCartAndScope(): void {
+    // The cart, the customer, discounts, credit notes and the checkout on this page belong to
+    // the user and shop they were started under. When that owner changes, the cart is saved
+    // under its owner and cleared (a no-op when the shop context already detached it), the rest
+    // of the page is reset, and the next owner's draft is loaded. A checkout keeps its stored
+    // intent; it is only detached from this page.
+    let loadedOwner: CheckoutScope | null = null;
+    effect(() => {
+      const owner = this.checkoutScope();
+      untracked(() => {
+        if (loadedOwner && !sameOwner(loadedOwner, owner)) {
+          void this.cartState.detach();
+          this.resetTransientState();
+        }
+        loadedOwner = owner;
+
+        const active = this.activeCheckoutIntent();
+        if (active && (active.userId !== owner.userId || active.shopId !== owner.shopId)) {
+          this.activeCheckoutIntentId.set(null);
+        }
+
+        void this.cartState
+          .loadPersistedCart(owner, this.cartRetentionMs, (row) => {
+            this.applyProductDefaultsForLine(row.clientLineKey, row.itemName, row.barcode);
+          })
+          .then(() => this.refreshPendingCheckouts());
       });
+    });
+
+    // Saved under the owner the rows were loaded for, never under whichever shop is active now.
+    effect(() => {
+      this.cart();
+      this.serviceCart();
+      if (!this.cartBootstrapped()) {
+        return;
+      }
+
+      void this.cartState.persistCart();
+    });
+
+    // Load device settings and snapshot info reactively
+    effect(() => {
+      this.activeShopId();
+      this.isOfflineMode();
+      void this.offlineSaleState.refreshSnapshot();
+    });
+
+  }
+
+  private watchPreviewInputs(): void {
+    // Schedule preview whenever cart changes (after bootstrap). Item-level discount
+    // edits always go through cart mutations, so they reach this effect automatically.
+    effect(() => {
+      const cart = this.cart();
+      const serviceCart = this.serviceCart();
+      const offline = this.isOfflineMode();
+      this.isOfflineEligible();
+      this.snapshotCompletedAt();
+      if (offline) {
+        this.tillContext.capability();
+        this.tillContext.selected();
+        this.selectedCustomerId();
+      } else {
+        this.gstContext.salesGstMode();
+      }
+      this.saleDiscountType();
+      this.saleDiscountValue();
+      if (!this.cartBootstrapped()) {
+        return;
+      }
+      const hasOverrideErrors = !offline && untracked(() => this.revalidateLineOverrides(cart));
+      if (cart.length === 0 && serviceCart.length === 0) {
+        this.salePreview.clearPreviewState();
+        return;
+      }
+      if (hasOverrideErrors) {
+        this.salePreview.markPreviewInvalid('sales.newSale.overrides.invalid');
+        return;
+      }
+      this.salePreview.clearPreviewError();
+      if (offline) {
+        if (this.isOfflineEligible()) {
+          void untracked(() => this.refreshOfflinePreview(cart));
+        } else {
+          this.salePreview.clearPreviewState();
+        }
+        return;
+      }
+      this.salePreview.triggerPreview();
     });
   }
 
@@ -375,7 +395,7 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
             this.availableBatches.set(
               sellables
                 .filter(
-                  (s): s is import('../services/sale.models').SellableGoodsDto =>
+                  (s): s is SellableGoodsDto =>
                     s.kind === 'Goods',
                 )
                 .map(goodsSellableToBatch),
@@ -386,7 +406,7 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
           this.showBatchPicker.set(true);
         }
       },
-      error: (err) => {
+      error: () => {
         this.isSearchingBatches.set(false);
         this.batchSearchError.set('sales.newSale.searchError');
       },

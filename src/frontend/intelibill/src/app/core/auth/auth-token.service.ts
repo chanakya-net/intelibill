@@ -2,10 +2,10 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 
 import {
+  type Observable,
   catchError,
   finalize,
   map,
-  Observable,
   of,
   shareReplay,
   switchMap,
@@ -15,7 +15,7 @@ import {
 } from 'rxjs';
 
 import { AUTH_ENDPOINTS } from './auth.constants';
-import { AuthResult, AuthSession, BootstrapSessionStatus, RefreshTokenRequest } from './auth.models';
+import type { AuthResult, AuthSession, BootstrapSessionStatus, RefreshTokenRequest } from './auth.models';
 import { AuthStorage } from './auth.storage';
 import { RefreshCoordinator } from './refresh-coordinator.service';
 import { NetworkStatusService } from '../services/network-status.service';

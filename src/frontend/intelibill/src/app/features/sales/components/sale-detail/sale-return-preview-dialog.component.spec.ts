@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import type { LocalizedError } from '../../../../core/i18n/api-error-message.service';
 import { SaleVoidReturnDialogComponent } from './sale-void-return-dialog.component';
 import { disabledTillProviders } from '../../../../../tests/tills/disabled-till.providers';
@@ -165,13 +166,18 @@ async function createComponent() {
   return { fixture, component, facade };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SaleReturnPreviewDialogComponent', () => {
   it('renders safe references with preview, record and void return failure keys', async () => {
     const { fixture, component, facade } = await createComponent();
-    component.sale = makeSale(); component.visible = true; fixture.detectChanges();
+    component.sale = makeSale();
+    component.visible = true;
+    fixture.detectChanges();
     for (const reference of ['preview-ref','record-ref']) {
       facade.returnPreviewErrorMessage.set('errors.sales.returnPreviewFailed');
-      facade.returnPreviewLocalizedError.set({messageKey:'errors.sales.returnPreviewFailed',params:{},fieldErrors:[],correlationId:reference});
+      facade.returnPreviewLocalizedError.set(
+        {messageKey:'errors.sales.returnPreviewFailed',params:{},fieldErrors:[],correlationId:reference}
+      );
       fixture.detectChanges();
       expect(document.body.textContent).toContain('Support reference: ' + reference);
     }
@@ -182,8 +188,10 @@ describe('SaleReturnPreviewDialogComponent', () => {
     facade.returnPreviewLocalizedError.set({messageKey:'errors.sales.returnVoidFailed',params:{},fieldErrors:[],correlationId:'void-ref'});
     voidFixture.detectChanges();
     expect(document.body.textContent).toContain('Support reference: void-ref');
-    facade.returnPreviewLocalizedError.set(undefined); facade.returnPreviewErrorMessage.set(null);
-    fixture.detectChanges(); voidFixture.detectChanges();
+    facade.returnPreviewLocalizedError.set(undefined);
+    facade.returnPreviewErrorMessage.set(null);
+    fixture.detectChanges();
+    voidFixture.detectChanges();
     expect(document.body.textContent).not.toContain('Support reference:');
   });
 
@@ -207,7 +215,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     component.visible = true;
     fixture.detectChanges();
 
-    const serviceItem = component.sale!.items[0];
+    const serviceItem = component.sale.items[0];
     component.toggleReturnLine(serviceItem, true);
     component.previewReturn();
 
@@ -226,7 +234,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     component.visible = true;
     fixture.detectChanges();
 
-    const [serviceItem, goodsItem] = component.sale!.items;
+    const [serviceItem, goodsItem] = component.sale.items;
     component.toggleReturnLine(serviceItem, true);
     component.toggleReturnLine(goodsItem, true);
     component.updateReturnCondition(
@@ -249,7 +257,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     component.visible = true;
     fixture.detectChanges();
 
-    const serviceItem = component.sale!.items[0];
+    const serviceItem = component.sale.items[0];
     component.toggleReturnLine(serviceItem, true);
 
     const errors = (
@@ -267,7 +275,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     component.visible = true;
     fixture.detectChanges();
 
-    const goodsItem = component.sale!.items[0];
+    const goodsItem = component.sale.items[0];
     component.toggleReturnLine(goodsItem, true);
 
     const errors = (
@@ -288,7 +296,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     component.visible = true;
     fixture.detectChanges();
 
-    const item = component.sale!.items[0];
+    const item = component.sale.items[0];
     expect(component.isFullyReturned(item)).toBe(false);
     expect(item.returnedQuantity).toBe(1);
     expect(item.returnableQuantity).toBe(1);
@@ -458,7 +466,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     });
     fixture.detectChanges();
 
-    const item = component.sale!.items[0];
+    const item = component.sale.items[0];
     component.toggleReturnLine(item, true);
     component.updatePayoutDestination(4);
     component.submitReturn();
@@ -477,7 +485,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     component.visible = true;
     fixture.detectChanges();
 
-    const item = component.sale!.items[0];
+    const item = component.sale.items[0];
     expect(component.isFullyReturned(item)).toBe(true);
   });
 
@@ -611,7 +619,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     });
     fixture.detectChanges();
 
-    const item = component.sale!.items[0];
+    const item = component.sale.items[0];
     component.toggleReturnLine(item, true);
     component.updatePayoutDestination(4); // Credit note
     (
@@ -650,7 +658,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     });
     fixture.detectChanges();
 
-    const item = component.sale!.items[0];
+    const item = component.sale.items[0];
     component.toggleReturnLine(item, true);
     component.updatePayoutDestination(4); // Credit note
     (
@@ -677,7 +685,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     component.visible = true;
     fixture.detectChanges();
 
-    const item = component.sale!.items[0];
+    const item = component.sale.items[0];
     component.toggleReturnLine(item, true);
     component.updatePayoutDestination(4);
     facade.returnPreview.set({ saleId: 'sale-1', hasFinancialAccess: true, lines: [], financial: null, warnings: [] });
@@ -730,24 +738,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
   it('closes after a non-credit return even when the sale already has an older credit note', async () => {
     const { fixture, component, facade } = await createComponent();
     const closeSpy = vi.spyOn(component, 'close');
-    const initialReturn = {
-      saleReturnId: 'ret-old',
-      returnNumber: 'RET-OLD',
-      returnedAt: '2026-06-13T08:00:00Z',
-      processedBy: 'user-1',
-      notes: null,
-      totalRefundAmount: 242,
-      dueReductionAmount: 0,
-      payoutAmount: 242,
-      payoutDestination: ReturnPayoutDestination.CreditNote,
-      totalTaxableAmount: 200,
-      totalTaxAmount: 42,
-      creditNote: makeCreditNoteSummary({ creditNoteId: 'cn-old', code: 'CN-2026-0006' }),
-      isVoided: false,
-      voidedAt: null,
-      voidReason: null,
-      items: [],
-    };
+    const initialReturn = initialSaleReturn();
 
     component.sale = {
       ...makeSale(),
@@ -810,6 +801,28 @@ describe('SaleReturnPreviewDialogComponent', () => {
     expect(component.recordedCreditNoteSummary()).toBeNull();
   });
 
+  function initialSaleReturn() {
+    return {
+      saleReturnId: 'ret-old',
+      returnNumber: 'RET-OLD',
+      returnedAt: '2026-06-13T08:00:00Z',
+      processedBy: 'user-1',
+      notes: null,
+      totalRefundAmount: 242,
+      dueReductionAmount: 0,
+      payoutAmount: 242,
+      payoutDestination: ReturnPayoutDestination.CreditNote,
+      totalTaxableAmount: 200,
+      totalTaxAmount: 42,
+      creditNote: makeCreditNoteSummary({ creditNoteId: 'cn-old', code: 'CN-2026-0006' }),
+      isVoided: false,
+      voidedAt: null,
+      voidReason: null,
+      items: [],
+    };
+  }
+
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('quantity precision', () => {
     type Probe = { validateReturnDrafts(): string[] };
 
@@ -821,7 +834,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
       };
       component.visible = true;
       fixture.detectChanges();
-      const item = component.sale!.items[0];
+      const item = component.sale.items[0];
       component.toggleReturnLine(item, true);
 
       component.updateReturnQuantity(item, '0.5');
@@ -842,7 +855,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
       };
       component.visible = true;
       fixture.detectChanges();
-      const item = component.sale!.items[0];
+      const item = component.sale.items[0];
       component.toggleReturnLine(item, true);
 
       component.updateReturnQuantity(item, 5);
@@ -860,7 +873,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
       };
       component.visible = true;
       fixture.detectChanges();
-      const item = component.sale!.items[0];
+      const item = component.sale.items[0];
       component.toggleReturnLine(item, true);
 
       component.updateReturnQuantity(item, '0.1');
@@ -879,7 +892,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
       };
       component.visible = true;
       fixture.detectChanges();
-      const item = component.sale!.items[0];
+      const item = component.sale.items[0];
       component.toggleReturnLine(item, true);
 
       component.updateReturnQuantity(item, '0.0001');
@@ -896,7 +909,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
       };
       component.visible = true;
       fixture.detectChanges();
-      const item = component.sale!.items[0];
+      const item = component.sale.items[0];
       component.toggleReturnLine(item, true);
       component.updateReturnQuantity(item, '0.1');
 

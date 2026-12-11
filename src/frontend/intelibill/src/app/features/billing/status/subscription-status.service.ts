@@ -1,9 +1,16 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { problemCode } from '@intelibill/api';
 import { Injectable, inject } from '@angular/core';
-import { EMPTY, Observable, catchError, expand, reduce, throwError } from 'rxjs';
+import { type Observable, EMPTY, catchError, expand, reduce, throwError } from 'rxjs';
 import { API_BASE_URL } from '../../../core/auth/auth.constants';
-import type { AccountSubscriptionStatus, AccountTermStatus, ShopSubscriptionStatus, ShopTradingAuthority, StatusFailure, TradingAuthorityFailure } from './subscription-status.models';
+import type {
+  AccountSubscriptionStatus,
+  AccountTermStatus,
+  ShopSubscriptionStatus,
+  ShopTradingAuthority,
+  StatusFailure,
+  TradingAuthorityFailure,
+} from './subscription-status.models';
 
 export class StatusReadError extends Error {
   constructor(readonly failure: StatusFailure) {

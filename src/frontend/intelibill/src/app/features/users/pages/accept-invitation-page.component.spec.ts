@@ -8,9 +8,11 @@ import { vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { clearPendingInvitation, readPendingInvitation } from '../../../core/auth/pending-invitation';
-import { InvitationOnboardingContext, UserAccountService } from '../services/user-account.service';
+import type { InvitationOnboardingContext } from '../services/user-account.service';
+import { UserAccountService } from '../services/user-account.service';
 import { AcceptInvitationPageComponent } from './accept-invitation-page.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AcceptInvitationPageComponent', () => {
   const acceptInvitation = vi.fn();
   const getInvitationOnboardingContext = vi.fn();

@@ -59,7 +59,10 @@ export function saveDraft(reason: string, amountPaise = 4500, deliveries: number
 export function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
   return { promise, resolve, reject };
 }
 
@@ -108,11 +111,15 @@ export function mountRefundPage() {
   const find = <T extends HTMLElement>(testId: string) => page.querySelector<T>(`[data-testid="${testId}"]`);
   const submit = async (amount: string, reason: string) => {
     for (const [testId, value] of [['refund-request-amount', amount], ['refund-request-reason', reason]]) {
+      // Missing form controls must fail the fixture instead of skipping input.
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       const input = find<HTMLInputElement>(testId)!;
       input.value = value;
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }
     fixture.detectChanges();
+    // Missing form controls must fail the fixture instead of skipping input.
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     find<HTMLButtonElement>('refund-request-submit')!.click();
     await settle();
   };

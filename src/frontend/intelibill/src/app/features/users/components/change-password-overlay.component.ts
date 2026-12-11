@@ -1,9 +1,9 @@
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   EventEmitter,
-  OnInit,
   Output,
   effect,
   inject,
@@ -16,7 +16,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCheck, LucideEye, LucideEyeOff } from '@lucide/angular';
 import { Store } from '@ngrx/store';
 
-import { RootState } from '../../../core/state/app.state';
+import type { RootState } from '../../../core/state/app.state';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { UsersActions } from '../state/users.actions';
 import {

@@ -1,3 +1,4 @@
+import { localizedErrorSignal } from '../../../../core/i18n/localized-error-signal';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -17,7 +18,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideBan } from '@lucide/angular';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import type { LocalizedError } from '../../../../core/i18n/api-error-message.service';
 import { TillPendingActionsComponent } from '../../../tills/components/till-pending-actions.component';
 import { TillPostingFieldsComponent } from '../../../tills/components/till-posting-fields.component';
 import type { SaleDto, SaleReturnDto } from '../../services/sale.models';
@@ -80,7 +80,7 @@ export class SaleVoidReturnDialogComponent {
   readonly isSubmitting = this.salesFacade.submitting;
   readonly previewError = this.salesFacade.returnPreviewErrorMessage;
   readonly previewLocalizedError =
-    this.salesFacade.returnPreviewLocalizedError ?? signal<LocalizedError | undefined>(undefined);
+    localizedErrorSignal(this.salesFacade.returnPreviewLocalizedError);
   readonly validationMessages = signal<readonly string[]>([]);
   readonly voidReason = signal('');
 

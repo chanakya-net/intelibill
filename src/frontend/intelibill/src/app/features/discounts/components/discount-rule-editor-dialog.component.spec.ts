@@ -3,14 +3,17 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
+import type {
   DiscountRuleDto,
   DiscountRulePreviewDto,
+} from '../services/discount.service';
+import {
   DiscountService,
 } from '../services/discount.service';
-import { DiscountConditions } from './discount-rule-editor/discount-conditions-form.component';
+import type { DiscountConditions } from './discount-rule-editor/discount-conditions-form.component';
 import { DiscountRuleEditorDialogComponent } from './discount-rule-editor-dialog.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('DiscountRuleEditorDialogComponent', () => {
   const makeRule = (overrides: Partial<DiscountRuleDto> = {}): DiscountRuleDto => ({
     id: 'rule-1',

@@ -35,7 +35,9 @@ function watchBoundary(contexts: BrowserContext[]) {
       leaked ||= url.origin === loopback('LICENSING') || url.pathname.startsWith('/internal/licensing/') ||
         'x-billing-request-id' in request.headers();
     });
-    context.on('response', response => { leaked ||= 'x-billing-request-id' in response.headers(); });
+    context.on('response', response => {
+      leaked ||= 'x-billing-request-id' in response.headers();
+    });
   }
   return () => leaked;
 }
@@ -44,7 +46,9 @@ async function removeThroughRoster(owner: Page, members: string, removal: string
   await owner.goto(loopback('WEB') + members);
   await expect(owner.getByTestId('billing-member-row')).toHaveCount(2);
   let requests = 0;
-  owner.on('request', request => { if (new URL(request.url()).pathname === removal) requests++; });
+  owner.on('request', request => {
+    if (new URL(request.url()).pathname === removal) requests++;
+  });
 
   await owner.getByTestId('billing-remove-manager').click();
   await expect(owner.getByRole('dialog')).toBeVisible();
@@ -96,11 +100,17 @@ async function preparePendingCoverage(page: Page, path: string) {
 
 async function denyCoverage(page: Page, path: string, remove: () => Promise<unknown>) {
   let release = () => {};
-  const held = new Promise<void>(resolve => { release = resolve; });
+  const held = new Promise<void>(resolve => {
+    release = resolve;
+  });
   let delivered = () => {};
-  const finished = new Promise<void>(resolve => { delivered = resolve; });
+  const finished = new Promise<void>(resolve => {
+    delivered = resolve;
+  });
   let fetched = () => {};
-  const ready = new Promise<void>(resolve => { fetched = resolve; });
+  const ready = new Promise<void>(resolve => {
+    fetched = resolve;
+  });
   await page.route('**' + path, async route => {
     const before = await route.fetch();
     expect(before.status()).toBe(200);

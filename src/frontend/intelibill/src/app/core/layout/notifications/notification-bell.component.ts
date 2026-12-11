@@ -1,7 +1,7 @@
 import {
+  type ElementRef,
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
   inject,
   signal,

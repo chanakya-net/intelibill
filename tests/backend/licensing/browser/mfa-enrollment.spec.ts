@@ -1,16 +1,18 @@
+import { writeEvidence } from './evidence';
+import { requiredValue } from './required-value';
 import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
-const origin = process.env['MFA_ENROLLMENT_ADMIN_WEB']!;
-const mailpit = process.env['MFA_ENROLLMENT_MAILPIT']!;
-const proofFile = process.env['MFA_ENROLLMENT_PROOF_FILE']!;
-const sessionFile = process.env['MFA_ENROLLMENT_SESSION_FILE']!;
-const restartFile = process.env['MFA_ENROLLMENT_OWNER_ENROLLED']!;
-const readyFile = process.env['MFA_ENROLLMENT_INVITER_READY']!;
+const origin = (process.env['MFA_ENROLLMENT_ADMIN_WEB'] ?? '');
+const mailpit = (process.env['MFA_ENROLLMENT_MAILPIT'] ?? '');
+const proofFile = (process.env['MFA_ENROLLMENT_PROOF_FILE'] ?? '');
+const sessionFile = (process.env['MFA_ENROLLMENT_SESSION_FILE'] ?? '');
+const restartFile = (process.env['MFA_ENROLLMENT_OWNER_ENROLLED'] ?? '');
+const readyFile = (process.env['MFA_ENROLLMENT_INVITER_READY'] ?? '');
 const mfa = '/api/admin/auth/bootstrap/enrollment/mfa';
 const business = '/api/admin/access';
-const apiLog = process.env['MFA_ENROLLMENT_API_LOG']!;
+const apiLog = (process.env['MFA_ENROLLMENT_API_LOG'] ?? '');
 const secrets: string[] = [];
 const enrollment = '/auth/mfa-enrollment';
 const inviteeEmail = 'mfa-enrollment-invitee@example.test';
@@ -38,7 +40,7 @@ test('Bootstrap and invitation converge on one-time authenticator enrollment', a
       ? diagnostic.includes('"' + value + '"')
       : diagnostic.includes(value));
     if (leaked) throw new Error('Credential-bearing diagnostic');
-    console.log('Bootstrap and invitation completed MFA. Zero fixture credential matches in API logs.');
+    writeEvidence('Bootstrap and invitation completed MFA. Zero fixture credential matches in API logs.');
   } catch {
     // Playwright matcher and request errors can include browser state or argument values.
     throw new Error(`MfaEnrollment fixture failed at ${stage}.`);
@@ -72,7 +74,7 @@ async function invite(browser: Browser) {
     const message = await (await fetch(mailpit + '/api/v1/message/' + result.messages[0].ID)).json() as { Text: string };
     const token = /#token=(i1_[A-Za-z0-9_-]{86})/.exec(message.Text)?.[1];
     expect(!!token, 'Mailpit received an invitation').toBe(true);
-    return remember(token!);
+    return remember(requiredValue(token));
   } finally {
     await owner.close();
   }
@@ -104,11 +106,11 @@ async function proveEnrollment(page: Page) {
   await expect(page).toHaveURL(origin + enrollment);
   const key = page.getByTestId('setup-key');
   await expect(key).toBeVisible();
-  const seed = remember((await key.textContent())!);
+  const seed = remember(requiredValue((await key.textContent())));
   expect(/^[A-Z2-7]{32}$/.test(seed), 'Manual setup key displayed').toBe(true);
   await page.reload();
   await expect(key).toBeVisible();
-  expect(fingerprint((await key.textContent())!) === fingerprint(seed), 'Pending reload shows the same setup key').toBe(true);
+  expect(fingerprint(requiredValue((await key.textContent()))) === fingerprint(seed), 'Pending reload shows the same setup key').toBe(true);
 
   const attempt = await page.evaluate(async (routes) => {
     const context = await fetch(routes.mfa);
@@ -120,7 +122,7 @@ async function proveEnrollment(page: Page) {
   expect(attempt.noStore).toBe('no-store');
   const credential = (await page.context().cookies()).find(cookie => cookie.name === 'Intelibill.Admin.BootstrapEnrollment');
   expect(!!credential?.httpOnly).toBe(true);
-  remember(credential!.value);
+  remember(requiredValue(credential).value);
   await assertNoStorage(page);
 
   await enterOtp(page, remember(invalidOtp(seed)));
@@ -173,7 +175,9 @@ async function assertCleared(page: Page) {
 
 async function enterOtp(page: Page, code: string) {
   // Pass the value inside the browser context; assertion diagnostics never format it.
-  await page.getByLabel('Authenticator code').evaluate((input: HTMLInputElement, value) => { input.value = value; }, code);
+  await page.getByLabel('Authenticator code').evaluate((input: HTMLInputElement, value) => {
+    input.value = value;
+  }, code);
   await page.getByRole('button', { name: 'Verify authenticator' }).click();
 }
 
@@ -182,23 +186,29 @@ function remember(value: string) {
   return value;
 }
 
-function password() { return 'Fixture-' + randomBytes(20).toString('hex'); }
-function fingerprint(value: string) { return createHash('sha256').update(value).digest('hex'); }
+function password() {
+  return 'Fixture-' + randomBytes(20).toString('hex');
+}
+function fingerprint(value: string) {
+  return createHash('sha256').update(value).digest('hex');
+}
 
 function invalidOtp(seed: string) {
   const now = Date.now();
   const accepted = [-60_000, -30_000, 0, 30_000, 60_000].map(offset => otp(seed, now + offset));
   let value: string;
-  do { value = String(randomInt(1_000_000)).padStart(6, '0'); } while (accepted.includes(value));
+  do {
+    value = String(randomInt(1_000_000)).padStart(6, '0');
+  } while (accepted.includes(value));
   return value;
 }
 
 function otp(seed: string, timestamp: number) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   const bits = [...seed].map(character => alphabet.indexOf(character).toString(2).padStart(5, '0')).join('');
-  const bytes = Buffer.from(bits.match(/.{8}/g)!.map(byte => parseInt(byte, 2)));
+  const bytes = Buffer.from(requiredValue(bits.match(/.{8}/g)).map(byte => parseInt(byte, 2)));
   const step = Buffer.alloc(8);
   step.writeBigUInt64BE(BigInt(Math.floor(timestamp / 30_000)));
   const mac = createHmac('sha1', bytes).update(step).digest();
-  return String((mac.readUInt32BE(mac.at(-1)! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+  return String((mac.readUInt32BE(requiredValue(mac.at(-1)) & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }

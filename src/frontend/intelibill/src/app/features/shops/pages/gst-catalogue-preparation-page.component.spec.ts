@@ -16,6 +16,7 @@ import type {
   PendingGstApprovalSummaryDto,
 } from '../services/gst-catalogue-preparation.models';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('GstCataloguePreparationPageComponent', () => {
   const shopId = 'shop-1';
   const scanSummary: GstCatalogueScanSummaryDto = {

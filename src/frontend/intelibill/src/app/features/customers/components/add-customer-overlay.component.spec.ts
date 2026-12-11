@@ -1,7 +1,7 @@
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { readFileSync } from 'node:fs';
 import { signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +12,7 @@ import { CustomersFacade } from '../state/customers.facade';
 
 let overlayRole = 'Owner';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AddCustomerOverlayComponent', () => {
   function setup(blockingMessage: string | null = null) {
     const facade = {

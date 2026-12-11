@@ -14,6 +14,7 @@ import { AppReloadService } from '../../../core/services/app-reload.service';
 import { ShopSetupSecurityEvents } from '../services/shop-setup-security-events';
 import type { ShopSetupStatus } from '../services/shop-setup.models';
 import { ShopSetupPageComponent } from './shop-setup-page.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const scope = { shopId: 'shop', userId: 'owner' };
 const en = JSON.parse(readFileSync('public/assets/i18n/en-IN.json', 'utf8'));
@@ -35,6 +36,7 @@ const status: ShopSetupStatus = {
   preferences: { version: 0, showOnStartup: true, sampleReceiptAcknowledgedAt: null },
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe(ShopSetupPageComponent.name, () => {
   let http: HttpTestingController;
   const url = SHOP_ENDPOINTS.setup(scope.shopId);
@@ -97,7 +99,7 @@ describe(ShopSetupPageComponent.name, () => {
       canTrade: false,
       steps: [{ id: 'tax', state: 'incomplete', reasons: ['Unknown.FutureReason'] }],
       permissions: { canEditShop: false, canEditCatalog: false, canSavePreferences: false },
-      setupAccess: { ...status.setupAccess!, writableProfileFields: [], canPrepareTax: false,
+      setupAccess: { ...requiredValue(status.setupAccess), writableProfileFields: [], canPrepareTax: false,
         canEditOperatingSettings: false, canSavePreferences: false },
     });
     view.detectChanges();

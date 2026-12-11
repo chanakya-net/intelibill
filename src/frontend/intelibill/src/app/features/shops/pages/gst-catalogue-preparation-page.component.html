@@ -91,11 +91,11 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-3">
-        <select
+        <select #filterChangeField
           class="ib-select max-w-xs"
           [value]="statusFilter()"
           [attr.aria-label]="'shops.gstPreparation.filters.statusLabel' | transloco"
-          (change)="onFilterChange($any($event.target).value)"
+          (change)="onFilterChange(filterChangeField.value)"
         >
           <option value="">{{ 'shops.gstPreparation.filters.allStatuses' | transloco }}</option>
           <option value="ReadyToApply">{{ 'shops.gstPreparation.statuses.readyToApply' | transloco }}</option>
@@ -104,12 +104,12 @@
           <option value="FailedLookup">{{ 'shops.gstPreparation.statuses.failedLookup' | transloco }}</option>
         </select>
 
-        <input
+        <input #searchChangeField
           type="search"
           class="ib-input max-w-sm"
           [value]="searchTerm()"
           [placeholder]="'shops.gstPreparation.filters.searchPlaceholder' | transloco"
-          (input)="onSearchChange($any($event.target).value)"
+          (input)="onSearchChange(searchChangeField.value)"
         />
       </div>
 

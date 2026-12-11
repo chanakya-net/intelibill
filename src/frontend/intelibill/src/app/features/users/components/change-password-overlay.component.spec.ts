@@ -1,4 +1,5 @@
-import { signal, Signal } from '@angular/core';
+import type { Signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslocoTestingModule } from '@jsverse/transloco';
@@ -13,6 +14,7 @@ import {
   selectUsersSubmitting,
 } from '../state/users.selectors';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ChangePasswordOverlayComponent', () => {
   const dispatch = vi.fn();
   const isSubmittingSignal = signal(false);

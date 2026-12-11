@@ -172,6 +172,25 @@ export function assertMatchingRefundPreview(
   }
 }
 
+function matchesReviewedPayment(
+  result: RefundApprovalReceipt,
+  payment: ApproveRefundCommand['reviewedPayment'],
+  item: RefundIntakeItem | null,
+): boolean {
+  return result.orderId === (payment?.orderId ?? item?.orderId)
+    && result.confirmationId === (payment?.confirmationId ?? item?.confirmationId);
+}
+
+function matchesReviewedAmounts(
+  result: RefundApprovalReceipt,
+  payment: ApproveRefundCommand['reviewedPayment'],
+  item: RefundIntakeItem | null,
+): boolean {
+  return result.verifiedAmountPaise === (payment?.verifiedAmountPaise ?? item?.paymentAmountPaise)
+    && result.requestedAmountPaise === (payment?.requestedAmountPaise ?? item?.amountPaise)
+    && (!payment || result.remainingBeforePaise === payment.remainingAmountPaise);
+}
+
 export function assertMatchingRefundReceipt(
   result: RefundApprovalReceipt,
   command: ApproveRefundCommand,
@@ -179,11 +198,8 @@ export function assertMatchingRefundReceipt(
   adminId: string,
 ): void {
   const payment = command.reviewedPayment;
-  if (result.orderId !== (payment?.orderId ?? item?.orderId) ||
-    result.confirmationId !== (payment?.confirmationId ?? item?.confirmationId) ||
-    result.verifiedAmountPaise !== (payment?.verifiedAmountPaise ?? item?.paymentAmountPaise) ||
-    result.requestedAmountPaise !== (payment?.requestedAmountPaise ?? item?.amountPaise) ||
-    (payment && result.remainingBeforePaise !== payment.remainingAmountPaise) ||
+  if (!matchesReviewedPayment(result, payment, item) ||
+    !matchesReviewedAmounts(result, payment, item) ||
     (command.reviewedAccess && !sameAccess(result.access, command.reviewedAccess)) ||
     !sameInstant(result.access.effectiveAt, command.effectiveAt) ||
     result.reason !== command.reason || result.receiptVersion !== command.expectedVersion + 1) {

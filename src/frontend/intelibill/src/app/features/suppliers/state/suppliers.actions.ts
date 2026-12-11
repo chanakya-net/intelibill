@@ -1,11 +1,8 @@
-import {
-  PartyDirectoryQuery,
-  SupplierDirectoryPage,
-} from '../../../shared/models/party-directory.models';
+import type { PartyDirectoryQuery, SupplierDirectoryPage } from '../../../shared/models/party-directory.models';
 import { createActionGroup, emptyProps, props } from '@ngrx/store';
 
-import { MakePaymentRequest, SupplierLedgerEntry } from '../services/supplier-ledger.service';
-import { AddSupplierRequest, EditSupplierRequest, Supplier } from '../services/supplier.service';
+import type { MakePaymentRequest, SupplierLedgerEntry } from '../services/supplier-ledger.service';
+import type { AddSupplierRequest, EditSupplierRequest, Supplier } from '../services/supplier.service';
 
 export type SupplierMutationType = 'add-supplier' | 'edit-supplier' | 'make-payment';
 

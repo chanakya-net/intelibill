@@ -35,11 +35,11 @@ function parseCombo(combo: string): ParsedCombo {
 
   for (const part of parts) {
     const lower = part.toLowerCase();
-    if (lower === 'mod' || lower === 'cmd' || lower === 'meta') {
+    if (['mod', 'cmd', 'meta'].includes(lower)) {
       mod = true;
-    } else if (lower === 'ctrl' || lower === 'control') {
+    } else if (['ctrl', 'control'].includes(lower)) {
       ctrl = true;
-    } else if (lower === 'alt' || lower === 'option') {
+    } else if (['alt', 'option'].includes(lower)) {
       alt = true;
     } else if (lower === 'shift') {
       shift = true;
@@ -60,10 +60,10 @@ function defaultDisplayKeys(combo: string, isMac: boolean): string[] {
 
 export function formatShortcutToken(token: string, isMac: boolean): string {
   const lower = token.toLowerCase();
-  if (lower === 'mod' || lower === 'cmd' || lower === 'meta') {
+  if (['mod', 'cmd', 'meta'].includes(lower)) {
     return isMac ? '⌘' : 'Ctrl';
   }
-  if (lower === 'ctrl' || lower === 'control') {
+  if (['ctrl', 'control'].includes(lower)) {
     return isMac ? '⌃' : 'Ctrl';
   }
   if (lower === 'escape' || lower === 'esc') {
@@ -72,7 +72,7 @@ export function formatShortcutToken(token: string, isMac: boolean): string {
   if (lower === 'enter') {
     return '↵';
   }
-  if (lower === 'alt' || lower === 'option') {
+  if (['alt', 'option'].includes(lower)) {
     return isMac ? '⌥' : 'Alt';
   }
   if (lower === 'shift') {
@@ -108,6 +108,10 @@ function matchesEvent(event: KeyboardEvent, parsed: ParsedCombo, isMac: boolean)
   if (!keyMatches) {
     return false;
   }
+  return matchesModifiers(event, parsed, isMac);
+}
+
+function matchesModifiers(event: KeyboardEvent, parsed: ParsedCombo, isMac: boolean): boolean {
   const modPressed = isMac ? event.metaKey : event.ctrlKey;
   if (parsed.mod !== modPressed) {
     return false;
@@ -288,6 +292,10 @@ export class IbShortcutRegistryService {
       return;
     }
 
+    this.runMatchingShortcut(event, inInput);
+  }
+
+  private runMatchingShortcut(event: KeyboardEvent, inInput: boolean): void {
     const entries = this.entriesSignal();
     for (let index = entries.length - 1; index >= 0; index -= 1) {
       const entry = entries[index];

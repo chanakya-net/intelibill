@@ -3,7 +3,7 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ShopDetailsDto, ShopTaxProfileDto, UpdateShopTaxProfileRequest } from '../../services/shop.service';
+import type { ShopDetailsDto, ShopTaxProfileDto, UpdateShopTaxProfileRequest } from '../../services/shop.service';
 import { ShopTaxProfileFormComponent } from './shop-tax-profile-form.component';
 
 const enIN = JSON.parse(readFileSync(join(process.cwd(), 'public/assets/i18n/en-IN.json'), 'utf-8')) as Record<
@@ -11,6 +11,7 @@ const enIN = JSON.parse(readFileSync(join(process.cwd(), 'public/assets/i18n/en-
   unknown
 >;
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ShopTaxProfileFormComponent', () => {
   const details = (taxProfile?: Partial<ShopTaxProfileDto>, gstNumber: string | null = null): ShopDetailsDto => ({
     shopId: 'shop-1',

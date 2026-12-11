@@ -9,8 +9,8 @@ import {
   selectUsersMembershipRefusal,
   selectUsersSubmitting,
 } from './users.selectors';
-import { UsersState } from './users.reducer';
-import { ShopInvitation, ShopUser } from '../services/user-account.service';
+import type { UsersState } from './users.reducer';
+import type { ShopInvitation, ShopUser } from '../services/user-account.service';
 
 const ownerUser: ShopUser = {
   userId: 'u1',

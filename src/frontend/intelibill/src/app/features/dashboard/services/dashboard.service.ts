@@ -1,9 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import type { Observable } from 'rxjs';
 
 import { DASHBOARD_ENDPOINTS } from '../../../core/auth/auth.constants';
-import { DashboardDto, DashboardQueryParams } from './dashboard.models';
+import type { DashboardDto, DashboardQueryParams } from './dashboard.models';
 
 @Injectable({
   providedIn: 'root',

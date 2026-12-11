@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -90,7 +91,7 @@ test('owner previews, selects retained shop, funds early, and verifies renewal r
   // Proceed to explicit P03 checkout and pay early via local development simulator.
   await termCard(page).getByTestId('reduction-order-start').click();
   await expect(page.getByTestId('checkout-total')).toHaveText(amount);
-  const orderId = new URL(page.url()).searchParams.get('order')!;
+  const orderId = requiredValue(new URL(page.url()).searchParams.get('order'));
   expect(orderId).toBeTruthy();
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: /accept/i }).click();

@@ -264,7 +264,8 @@
           {{ 'billing.earlyReplacement.ackUnknown' | transloco }}
         </p>
         <div class="billing-actions">
-          @if (!draft() && (o.state === 'AwaitingConsents' || o.state === 'ReadyForReview') && o.consentStatus === 'AwaitingConsent') {
+          @let canConsent = o.state === 'AwaitingConsents' || o.state === 'ReadyForReview';
+          @if (!draft() && canConsent && o.consentStatus === 'AwaitingConsent') {
             <button
               ibButton
               variant="primary"
@@ -288,7 +289,9 @@
               {{ 'billing.slot.confirm' | transloco }}
             </button>
           }
-          @if (!draft() && (o.consentStatus === 'Granted' || o.consentStatus === 'Accepted') && o.state !== 'Applied' && o.state !== 'Consuming') {
+          @let hasConsent = o.consentStatus === 'Granted' || o.consentStatus === 'Accepted';
+          @let canRevoke = o.state !== 'Applied' && o.state !== 'Consuming';
+          @if (!draft() && hasConsent && canRevoke) {
             <button
               ibButton
               variant="danger-soft"

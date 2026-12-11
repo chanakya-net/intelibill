@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -35,6 +36,8 @@ const expired = {
   json: { status: 403, code: 'Licence.Expired', traceId: 'fixture-expiry' },
 };
 
+type AuthorityResponse = typeof verified | typeof unavailable | typeof expired;
+
 test.use({ serviceWorkers: 'block' });
 
 test('recovers from verification outage and distinguishes known expiry', async ({ page }, info) => {
@@ -45,8 +48,8 @@ test('recovers from verification outage and distinguishes known expiry', async (
     await page.addInitScript(value => {
       localStorage.setItem('inventory.auth.session.local', JSON.stringify(value));
     }, staff);
-    let response: typeof verified | typeof unavailable | typeof expired = verified;
-    const reads: (typeof response)[] = [];
+    let response: AuthorityResponse = verified;
+    const reads: AuthorityResponse[] = [];
     await page.route(`**/api/licensing/shops/${SHOP_A}/status`, route =>
       route.fulfill({ json: commercial }));
     await page.route(`**/api/licensing/shops/${SHOP_A}/trading-authority`, async route => {
@@ -133,8 +136,8 @@ for (const width of [1440, 390]) {
       await expect(page.getByTestId('trading-authority-restricted')).toHaveCount(0);
       await expect(page.getByTestId('enforced-suspension')).toHaveCount(0);
       await expect(page.getByTestId('status-state')).toHaveText('Expired');
-      await expect(paid).toHaveText(days[0]!);
-      await expect(grace).toHaveText(days[1]!);
+      await expect(paid).toHaveText(requiredValue(days[0]));
+      await expect(grace).toHaveText(requiredValue(days[1]));
       // Root ShopDataAccessService and SubscriptionStatusPageComponent both read initial authority once.
       expect(reads).toEqual([403, 403, 403]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NewSalePageComponent } from '../../../app/features/sales/pages/new-sale-page.component';
 import { setupNewSalePageTestBed } from './test-helpers';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('new-sale-page: integration', () => {
   let deps: ReturnType<typeof setupNewSalePageTestBed>['deps'];
 
@@ -45,7 +47,7 @@ describe('new-sale-page: integration', () => {
     expect(root.querySelector('.new-sale-checkout-section')).not.toBeNull();
     const headerActions = root.querySelector('.new-sale-header-actions');
     expect(headerActions).not.toBeNull();
-    expect(headerActions!.querySelectorAll('button')).toHaveLength(1);
+    expect(requiredValue(headerActions).querySelectorAll('button')).toHaveLength(1);
     forbiddenKeys.forEach((key) => {
       expect(root.textContent).not.toContain(key);
     });
@@ -62,7 +64,7 @@ describe('new-sale-page: integration', () => {
 
   it('shows the offline status chip only in offline mode', () => {
     TestBed.resetTestingModule();
-    setupNewSalePageTestBed({
+    void setupNewSalePageTestBed({
       networkStatus: {
         isOnline: signal(false),
         canReachApi: signal(false),

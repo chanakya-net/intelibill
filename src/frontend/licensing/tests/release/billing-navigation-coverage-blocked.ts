@@ -137,7 +137,9 @@ function dictText(dict: Dictionary, path: string): string {
 export async function serveBlockedCoverageFixtures(page: Page) {
   const mutations: string[] = [];
   const problems: string[] = [];
-  page.on('console', msg => { if (msg.type() === 'error') problems.push(msg.text()); });
+  page.on('console', msg => {
+    if (msg.type() === 'error') problems.push(msg.text());
+  });
   page.on('pageerror', err => problems.push(err.message));
 
   await page.route('**/api/admin/**', route => {
@@ -192,6 +194,7 @@ export async function serveBlockedCoverageFixtures(page: Page) {
   return { accountId: ACCOUNT_ID, mutations, problems, paidCutover: PAID_CUTOVER, permitDeadline: PERMIT_DEADLINE };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep the blocked coverage journey on the same authenticated page.
 export async function verifyBlockedCoveragePagesAt320px(
   page: Page,
   dict: Dictionary,

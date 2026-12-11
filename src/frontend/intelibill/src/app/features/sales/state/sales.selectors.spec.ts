@@ -67,6 +67,7 @@ function buildState(sales: SaleListItemDto[] = [], overrides = {}) {
   return salesAdapter.setAll(sales, { ...base, ...overrides });
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('sales selectors', () => {
   it('selectAllSales returns all sales sorted by soldAt desc', () => {
     const older = makeSale('s1');
@@ -119,7 +120,7 @@ describe('sales selectors', () => {
   });
 
   it('selectLastRecordedSale reflects state', () => {
-    const sale = { saleId: 's1' } as any;
+    const sale = { saleId: 's1' };
     const state = buildState([], { lastRecordedSale: sale });
     expect(selectLastRecordedSale.projector(state)).toEqual(sale);
   });

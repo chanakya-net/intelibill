@@ -5,23 +5,22 @@ import { Store } from '@ngrx/store';
 import { ShopContextActions } from '../../../core/context/shop-context.actions';
 import { selectDirectoryQuery } from './suppliers.selectors';
 import { DEFAULT_DIRECTORY_QUERY } from '../../../shared/models/party-directory.models';
-import { takeUntil, mergeMap as directoryMergeMap } from 'rxjs';
+import { takeUntil, mergeMap as directoryMergeMap, type Observable, EMPTY, catchError, filter, map, mergeMap, of, switchMap } from 'rxjs';
 import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { EMPTY, Observable, catchError, filter, map, mergeMap, of, switchMap } from 'rxjs';
 
 import { isScopeChangeError } from '../../../core/context/scoped-request';
 import { AuthService } from '../../../core/auth/auth.service';
 import { PARTY_CREATION_ERROR_KEYS, SUPPLIER_GST_ERROR_KEYS } from '../../../core/i18n/api-error-message.service';
-import { ApiErrorPayload } from '../../../core/auth/auth.models';
+import type { ApiErrorPayload } from '../../../core/auth/auth.models';
 import {
-  FinancialOperationIntent,
+  type FinancialOperationIntent,
+  type FinancialOperationScope,
   FinancialOperationIntentService,
-  FinancialOperationScope,
   classifyFinancialOperationFailure,
 } from '../../../core/services/financial-operation-intent.service';
 import { ShopsActions } from '../../shops/state/shops.actions';
-import { MakePaymentRequest, SupplierLedgerService } from '../services/supplier-ledger.service';
+import { type MakePaymentRequest, SupplierLedgerService } from '../services/supplier-ledger.service';
 import { SupplierService } from '../services/supplier.service';
 import { SuppliersActions } from './suppliers.actions';
 
@@ -90,10 +89,10 @@ export class SuppliersEffects {
           .pipe(map((page) => page.items))
           .pipe(
             map((suppliers) => SuppliersActions.loadSuppliersSucceeded({ suppliers })),
-            catchError((error: { error?: ApiErrorPayload }) =>
+            catchError(() =>
               of(
                 SuppliersActions.loadSuppliersFailed({
-                  errorMessage: getLoadSuppliersErrorMessage(error.error),
+                  errorMessage: getLoadSuppliersErrorMessage(),
                 }),
               ),
             ),
@@ -256,7 +255,7 @@ export class SuppliersEffects {
   }
 }
 
-function getLoadSuppliersErrorMessage(_: ApiErrorPayload | undefined): string {
+function getLoadSuppliersErrorMessage(): string {
   return 'errors.suppliers.unableToLoadSuppliers';
 }
 

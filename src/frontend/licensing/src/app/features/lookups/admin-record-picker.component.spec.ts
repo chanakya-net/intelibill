@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { AdminRecordPickerComponent } from './admin-record-picker.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 describe('provider record choices', () => {
   afterEach(() => TestBed.resetTestingModule());
@@ -38,19 +39,19 @@ describe('provider record choices', () => {
     const { fixture, page, http, request } = render();
     const pick = vi.fn();
     fixture.componentInstance.picked.subscribe(pick);
-    page.querySelector('button')!.click();
+    requiredValue(page.querySelector('button')).click();
     const old = request('account-one');
     expect(old.request.body).toEqual({ query: '', after: null, purpose: 'manual-payment' });
     fixture.componentRef.setInput('parent', 'account-two');
     fixture.detectChanges();
     expect(old.cancelled).toBe(true);
-    page.querySelector('button')!.click();
+    requiredValue(page.querySelector('button')).click();
     request('account-two').flush({ accountId: 'account-two', items: [
       { id: 'order-two', name: 'Monthly plan', reference: 'ORD-SAMPLE', currency: 'INR', amountPaise: 12345 },
     ], nextCursor: null });
     await Promise.resolve();
     fixture.detectChanges();
-    const option = document.querySelector<HTMLButtonElement>('[data-record-id="order-two"]')!;
+    const option = requiredValue(document.querySelector<HTMLButtonElement>('[data-record-id="order-two"]'));
     expect(option.textContent).toContain('Monthly plan · ₹123.45 · ORD-SAMPLE');
     option.click();
     expect(pick).toHaveBeenCalledWith({ id: 'order-two', label: 'Monthly plan · ₹123.45 · ORD-SAMPLE' });

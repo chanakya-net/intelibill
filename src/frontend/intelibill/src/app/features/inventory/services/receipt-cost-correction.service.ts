@@ -49,8 +49,9 @@ export class ReceiptCostCorrectionService {
     try {
       const outcome = await firstValueFrom(this.inventory.lookupReceiptCostCorrection(pending.operationKey, scope));
       if (!isCurrent()) return { kind: 'skipped' };
-      if (outcome?.operationType !== RECEIPT_COST_CORRECTION || outcome.operationKey !== pending.operationKey ||
-          outcome.targetId !== record.draft.receiptValueId)
+      const mismatchedOutcome = () => outcome?.operationType !== RECEIPT_COST_CORRECTION || outcome.operationKey !== pending.operationKey ||
+          outcome.targetId !== record.draft.receiptValueId;
+      if (mismatchedOutcome())
         return { kind: 'pending' };
       return this.confirm(scope, record, outcome.response);
     } catch (error) {
@@ -66,6 +67,7 @@ export class ReceiptCostCorrectionService {
   private async send(
     scope: ShopScope, record: ReceiptCostDraftRecord, isCurrent: () => boolean, recovery: boolean,
   ): Promise<ReceiptCostOutcome> {
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- Sending and recovery operate on a prepared pending record.
     const pending = record.pending!;
     if (await this.drafts.isConfirmed(scope, record.targetId, pending.operationKey))
       return { kind: 'skipped' };
@@ -103,6 +105,7 @@ export class ReceiptCostCorrectionService {
     scope: ShopScope, record: ReceiptCostDraftRecord, response: CorrectReceiptCostResponse,
   ): Promise<ReceiptCostOutcome> {
     if (!matchesReceiptCostOutcome(record.draft, response)) return { kind: 'pending' };
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- Sending and recovery operate on a prepared pending record.
     const key = record.pending!.operationKey;
     const settled = await this.drafts.settle(scope, record.targetId, key, 'confirmed', { response });
     if (settled?.confirmedOperationKey !== key) return { kind: 'skipped' };

@@ -82,7 +82,12 @@ function isValidDocument(row: unknown, account: string, order: string): row is B
     r['orderId'] === order &&
     isNonZeroUuid(r['documentId']) &&
     isNonZeroUuid(r['versionId']) &&
-    lineageValid &&
+    lineageValid && hasValidDocumentFile(r)
+  );
+}
+
+function hasValidDocumentFile(r: Record<string, unknown>): boolean {
+  return (
     r['kind'] === BILLING_DOCUMENT_KIND &&
     r['mediaType'] === BILLING_DOCUMENT_MEDIA_TYPE &&
     typeof r['byteLength'] === 'number' &&
@@ -90,7 +95,12 @@ function isValidDocument(row: unknown, account: string, order: string): row is B
     r['byteLength'] > 0 &&
     r['byteLength'] <= MAX_BILLING_DOCUMENT_BYTES &&
     typeof r['sha256'] === 'string' &&
-    SHA256_PATTERN.test(r['sha256']) &&
+    SHA256_PATTERN.test(r['sha256']) && hasValidIssuerMetadata(r)
+  );
+}
+
+function hasValidIssuerMetadata(r: Record<string, unknown>): boolean {
+  return (
     isIssuerText(r['issuerName'], MAX_ISSUER_NAME_LENGTH) &&
     isIssuerText(r['issuerReference'], MAX_ISSUER_REFERENCE_LENGTH) &&
     isValidIssueDate(r['issuedOn']) &&
@@ -106,13 +116,17 @@ export function billingDocumentFileName(versionId: string): string {
   return `${BILLING_DOCUMENT_FILENAME_PREFIX}${versionId.toLowerCase()}${BILLING_DOCUMENT_FILENAME_SUFFIX}`;
 }
 
+function invalidCursor(version: number | undefined): boolean {
+  return version !== undefined && (!Number.isSafeInteger(version) || version <= 1);
+}
+
 export function parseBillingDocumentList(
   value: unknown,
   account: string,
   order: string,
   beforeVersion?: number,
 ): readonly BillingDocument[] {
-  if (beforeVersion !== undefined && (!Number.isSafeInteger(beforeVersion) || beforeVersion <= 1)) {
+  if (invalidCursor(beforeVersion)) {
     throw new Error('Invalid billing document cursor');
   }
   if (!value || typeof value !== 'object') {

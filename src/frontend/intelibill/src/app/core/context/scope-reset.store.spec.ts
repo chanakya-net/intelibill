@@ -17,6 +17,7 @@ import { ShopsActions } from '../../features/shops/state/shops.actions';
 import { shopsFeature } from '../../features/shops/state/shops.reducer';
 import { selectShops } from '../../features/shops/state/shops.selectors';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('scope transitions against the real store', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({

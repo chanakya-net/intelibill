@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
@@ -21,7 +22,7 @@ const INVITATION = { invitationId: 'invitation-member-seat-capacity', token: 'ME
 type Member = { userId: string; firstName: string; lastName: string; role: string; status: string; version: number };
 type Event = { method: string; path: string; status: number; code?: string; memberCapacity?: unknown };
 
-test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+test.use({ serviceWorkers: 'block' });
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, json: body, headers: { 'Cache-Control': 'no-store' } });
@@ -71,8 +72,8 @@ async function installFixture(page: Page) {
     }, 200);
   });
   await page.route(`**/api/shops/${SHOP_A}/members/*`, (route) => {
-    const userId = new URL(route.request().url()).pathname.split('/').pop()!;
-    const target = state.members.find((member) => member.userId === userId)!;
+    const userId = requiredValue(new URL(route.request().url()).pathname.split('/').pop());
+    const target = requiredValue(state.members.find((member) => member.userId === userId));
     const body = route.request().postDataJSON() as { role: string; status: string; expectedVersion: number };
     if (target.status !== 'Active' && body.status === 'Active' && active() >= state.allowance) {
       const memberCapacity = { memberAllowance: state.allowance, activeMembers: active() };
@@ -148,7 +149,8 @@ for (const [layout, viewport] of [['desktop', DESKTOP], ['mobile', MOBILE]] as c
     expect(accepts[0].memberCapacity).toBeUndefined();
   });
 
-  test(`MemberSeatCapacity invitee keeps the renewed session when a refreshed acceptance finds the shop full on ${layout}`, async ({ page }, info) => {
+  test(`MemberSeatCapacity invitee keeps the renewed session when a refreshed acceptance finds the shop full on ${layout}`,
+    async ({ page }, info) => {
     await page.setViewportSize(viewport);
     const acceptPath = `/invitations/accept`;
     await page.goto(`${server.origin}${acceptPath}#invitationId=${INVITATION.invitationId}&token=${INVITATION.token}`);

@@ -1,5 +1,5 @@
 import { expensesAdapter, expensesReducer } from './expenses.reducer';
-import { ExpenseListItemDto } from '../services/expense.service';
+import type { ExpenseListItemDto } from '../services/expense.service';
 import {
   selectAllExpenses,
   selectCategories,

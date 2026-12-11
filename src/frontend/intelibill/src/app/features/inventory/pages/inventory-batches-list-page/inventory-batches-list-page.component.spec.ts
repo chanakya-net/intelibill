@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { ShopGstCatalogueContextService } from '../../../../shared/gst/shop-gst-catalogue-context.service';
 import { knownExpiryPolicyProviders } from '../../../../../tests/expiry/expiry-policy.providers';
 import { provideRouter } from '@angular/router';
@@ -6,7 +7,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { HttpErrorResponse, type HttpRequest } from '@angular/common/http';
 import { ShopContextService } from '../../../../core/context/shop-context.service';
 import { OperatingAccessHintService } from '../../../billing/status/operating-access-hint.service';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
@@ -19,6 +21,7 @@ import { SuppliersFacade } from '../../../suppliers/state/suppliers.facade';
 import { API_BASE_URL } from '../../../../core/auth/auth.constants';
 import { ShopPermissionsService } from '../../../../core/layout/shop-permissions.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('InventoryBatchesListPageComponent', () => {
   const noGst = signal(false);
   const lookupProfile = signal<object | null>({});
@@ -550,6 +553,7 @@ describe('InventoryBatchesListPageComponent', () => {
     );
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('quantity precision', () => {
     const pieces: InventoryBatchDto = { ...mockBatches[0], uom: 'PCS', quantityScale: 0 };
     const weighed: InventoryBatchDto = { ...mockBatches[0], id: 'b2', uom: 'kg', quantityScale: 3, quantity: 5 };
@@ -638,6 +642,7 @@ describe('InventoryBatchesListPageComponent', () => {
     });
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('receipt cost correction', () => {
     const correctionUrl = `${API_BASE_URL}/inventory/receipts/r1/cost-corrections`;
     const waitOptions = { timeout: 5000, interval: 10 };

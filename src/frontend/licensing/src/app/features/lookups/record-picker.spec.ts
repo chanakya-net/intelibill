@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { IbRecordPickerComponent, type IbRecordChoicePage } from '@intelibill/ui';
 import { of, Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const labels = {
   choose: 'Pick an account',
@@ -12,6 +13,7 @@ const labels = {
   clear: 'Clear',
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('record selection', () => {
   afterEach(() => TestBed.resetTestingModule());
 
@@ -25,12 +27,12 @@ describe('record selection', () => {
     fixture.componentRef.setInput('scope', 'session-one');
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
-    const trigger = root.querySelector<HTMLButtonElement>('button[role="combobox"]')!;
+    const trigger = requiredValue(root.querySelector<HTMLButtonElement>('button[role="combobox"]'));
     const click = (label: string) => {
       const container = document.querySelector<HTMLElement>('.ib-record-picker__panel') ?? root;
       const button = [...container.querySelectorAll('button')].find(item => item.textContent.trim() === label);
       expect(button).toBeDefined();
-      button!.click();
+      requiredValue(button).click();
       fixture.detectChanges();
     };
     const picked = vi.fn();
@@ -96,19 +98,19 @@ describe('record selection', () => {
       clear: 'Clear',
     });
     fixture.detectChanges();
-    root.querySelector('button')!.click();
+    requiredValue(root.querySelector('button')).click();
     await fixture.whenStable();
     fixture.detectChanges();
-    const panel = () => document.querySelector<HTMLElement>('.ib-record-picker__panel')!;
-    const search = panel().querySelector<HTMLInputElement>('input')!;
+    const panel = () => requiredValue(document.querySelector<HTMLElement>('.ib-record-picker__panel'));
+    const search = requiredValue(panel().querySelector<HTMLInputElement>('input'));
     search.value = 'City';
     search.dispatchEvent(new Event('input'));
     await fixture.whenStable();
     fixture.detectChanges();
-    [...panel().querySelectorAll('button')].find(node => node.textContent.trim() === 'More')!.click();
+    requiredValue([...panel().querySelectorAll('button')].find(node => node.textContent.trim() === 'More')).click();
     await fixture.whenStable();
     fixture.detectChanges();
-    panel().querySelector<HTMLButtonElement>('[data-record-id="east"]')!.focus();
+    requiredValue(panel().querySelector<HTMLButtonElement>('[data-record-id="east"]')).focus();
     updated = true;
     fixture.componentRef.setInput('refreshVersion', 1);
     fixture.detectChanges();
@@ -142,13 +144,13 @@ describe('record selection', () => {
     fixture.componentInstance.picked.subscribe(picked);
 
     const root: HTMLElement = fixture.nativeElement;
-    const trigger = root.querySelector<HTMLButtonElement>('button[role="combobox"]')!;
+    const trigger = requiredValue(root.querySelector<HTMLButtonElement>('button[role="combobox"]'));
     trigger.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const panel = document.querySelector<HTMLElement>('.ib-record-picker__panel')!;
-    const search = panel.querySelector<HTMLInputElement>('input')!;
+    const panel = requiredValue(document.querySelector<HTMLElement>('.ib-record-picker__panel'));
+    const search = requiredValue(panel.querySelector<HTMLInputElement>('input'));
     search.focus();
     search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
     fixture.detectChanges();
@@ -162,7 +164,7 @@ describe('record selection', () => {
 
     fixture.componentRef.setInput('value', 'two');
     fixture.detectChanges();
-    const clearBtn = root.querySelector<HTMLButtonElement>('.ib-record-picker__clear')!;
+    const clearBtn = requiredValue(root.querySelector<HTMLButtonElement>('.ib-record-picker__clear'));
     expect(clearBtn).toBeTruthy();
     clearBtn.click();
     fixture.detectChanges();

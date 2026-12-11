@@ -2,10 +2,10 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 
-import { catchError, map, Observable, of, switchMap, tap } from 'rxjs';
+import { type Observable, catchError, map, of, switchMap, tap } from 'rxjs';
 
 import { AUTH_ENDPOINTS, MEMBERSHIP_ENDPOINTS } from './auth.constants';
-import {
+import type {
   AccessScopeResult,
   AuthResult,
   AuthSession,
@@ -23,13 +23,13 @@ import {
   SignInMethods,
 } from './auth.models';
 import { AuthStorage } from './auth.storage';
-import { AuthSessionState, AuthTokenService } from './auth-token.service';
+import { type AuthSessionState, AuthTokenService } from './auth-token.service';
 import { LocalizationService } from '../i18n/localization.service';
 import { DEFAULT_LANGUAGE } from '../i18n/language.constants';
 import { OfflineSalesDeviceSettingsStorage } from '../storage/offline-sales-device-settings.storage';
 import { OfflineSalesSnapshotIndexedDbService } from '../storage/offline-sales-snapshot-indexeddb.service';
 import { ShopContextService } from '../context/shop-context.service';
-import { ScopeChangeReason, ownerOfSession } from '../context/shop-scope';
+import { type ScopeChangeReason, ownerOfSession } from '../context/shop-scope';
 
 const CLOCK_SKEW_BUFFER_MS = 30_000;
 const OFFLINE_AUTH_GRACE_WINDOW_MS = 48 * 60 * 60 * 1000;

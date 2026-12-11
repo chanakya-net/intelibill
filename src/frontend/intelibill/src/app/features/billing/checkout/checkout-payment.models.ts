@@ -50,15 +50,26 @@ const ACCESS: readonly string[] = ['NotApplicable', 'Applying', 'Applied', 'Need
 export function isCheckoutPayment(value: unknown, account: string, order: string): value is CheckoutPayment {
   const p = value as CheckoutPayment | null;
   return !!p && typeof p === 'object' && p.schemaVersion === 1 && p.accountId === account && p.orderId === order &&
-    hasValidSource(p) && hasValidRestoration(p) && PAYMENTS.includes(p.payment) &&
+    hasValidSource(p) && hasValidRestoration(p) && hasValidPaymentDetails(p) &&
+    hasValidFulfilment(p) && hasValidLaunch(p);
+}
+
+function hasValidPaymentDetails(p: CheckoutPayment): boolean {
+  return PAYMENTS.includes(p.payment) &&
     FULFILMENTS.includes(p.fulfilment) && ACCESS.includes(p.access) && Number.isSafeInteger(p.amountPaise) &&
     p.amountPaise > 0 && p.currency === 'INR' && Number.isInteger(p.shopsTotal) && Number.isInteger(p.shopsApplied) &&
-    p.shopsApplied >= 0 && p.shopsApplied <= p.shopsTotal && typeof p.canStart === 'boolean' &&
-    (p.fulfilment !== 'Pending' || ((p.payment === 'Verified' || !!p.manualPayment) && !p.canStart && p.launch === null)) &&
+    p.shopsApplied >= 0 && p.shopsApplied <= p.shopsTotal && typeof p.canStart === 'boolean';
+}
+
+function hasValidFulfilment(p: CheckoutPayment): boolean {
+  return (p.fulfilment !== 'Pending' || ((p.payment === 'Verified' || !!p.manualPayment) && !p.canStart && p.launch === null)) &&
     (!p.canStart || p.payment === 'NotStarted') &&
     (p.manualPayment != null || p.payment !== 'Failed' || (p.fulfilment === 'NotFulfilled' && p.access === 'NotApplicable' &&
-      p.verifiedAt === null && p.termId === null)) &&
-    (p.launch === null || (p.payment === 'AwaitingPayment' && typeof p.launch?.flow === 'string' &&
+      p.verifiedAt === null && p.termId === null));
+}
+
+function hasValidLaunch(p: CheckoutPayment): boolean {
+  return (p.launch === null || (p.payment === 'AwaitingPayment' && typeof p.launch?.flow === 'string' &&
       !!p.launch.parameters && typeof p.launch.parameters === 'object'));
 }
 
@@ -77,9 +88,8 @@ function hasValidSource(payment: CheckoutPayment): boolean {
   if (manual == null)
     return payment.payment === 'NotStarted' ? payment.attemptId === null : isUuid(payment.attemptId);
 
-  if (manual.payment !== 'Verified' || typeof manual.verifiedAt !== 'string' ||
-    !/(Z|\+00:00)$/.test(manual.verifiedAt) || !(Date.parse(manual.verifiedAt) > 0) ||
-    payment.canStart || payment.launch !== null || payment.fulfilment === 'NotFulfilled' ||
+  if (!hasVerifiedManualPayment(manual) || payment.canStart || payment.launch !== null ||
+    payment.fulfilment === 'NotFulfilled' ||
     ((payment.fulfilment === 'Fulfilled') !== (payment.access !== 'NotApplicable'))) return false;
 
   return payment.attemptId === null
@@ -99,4 +109,9 @@ export function paymentFailure(error: unknown): PaymentProblem {
     case 'Billing.CheckoutSourceChanged': return 'changed';
     default: return 'unavailable';
   }
+}
+
+function hasVerifiedManualPayment(manual: NonNullable<CheckoutPayment['manualPayment']>): boolean {
+  return manual.payment === 'Verified' && typeof manual.verifiedAt === 'string' &&
+    /(Z|\+00:00)$/.test(manual.verifiedAt) && Date.parse(manual.verifiedAt) > 0;
 }

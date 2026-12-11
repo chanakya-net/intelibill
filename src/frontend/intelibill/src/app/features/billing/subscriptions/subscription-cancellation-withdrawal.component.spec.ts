@@ -12,6 +12,7 @@ import { SubscriptionCancellationWithdrawalComponent } from './subscription-canc
 import { SubscriptionCancellationWithdrawalDrafts } from './subscription-cancellation-withdrawal-drafts';
 import type { WithdrawalCommand, WithdrawalOutcome } from './subscription-cancellation.service';
 import { SubscriptionCancellationService } from './subscription-cancellation.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const scope = { actor: 'owner', account: 'account', term: 'term' };
 const effectiveAt = '2027-02-28T04:30:00+00:00';
@@ -32,8 +33,10 @@ function render() {
   stubMemoryStorage();
   vi.stubGlobal('navigator', { locks: { request: async (_: string, run: () => unknown) => run() } });
   const api = {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     withdraw: vi.fn((_account: string, _term: string, _command: WithdrawalCommand): Promise<WithdrawalOutcome> =>
       Promise.reject(new HttpErrorResponse({ status: 0 }))),
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     recoverWithdrawal: vi.fn((_account: string, _term: string, _key: string): Promise<WithdrawalOutcome> =>
       Promise.reject(new HttpErrorResponse({ status: 404 }))),
   };
@@ -60,13 +63,13 @@ function render() {
     fixture.detectChanges();
   };
   const confirm = async () => {
-    element<HTMLButtonElement>('review')!.click();
+    requiredValue(element<HTMLButtonElement>('review')).click();
     await update();
     expect(element('detail')?.textContent).toContain('2027');
-    expect(element<HTMLButtonElement>('confirm')!.disabled).toBe(true);
-    element<HTMLInputElement>('accept')!.click();
+    expect(requiredValue(element<HTMLButtonElement>('confirm')).disabled).toBe(true);
+    requiredValue(element<HTMLInputElement>('accept')).click();
     await update();
-    element<HTMLButtonElement>('confirm')!.click();
+    requiredValue(element<HTMLButtonElement>('confirm')).click();
     await update();
   };
   return { api, element, update, fixture, saved, confirm };
@@ -87,13 +90,13 @@ describe('cancellation withdrawal', () => {
     expect(command).toMatchObject({ currentVersion: 1, changeId: 'change', acceptedEffectiveAt: effectiveAt, confirmed: true });
     expect(new SubscriptionCancellationWithdrawalDrafts().read(scope)).toEqual({ command, settled: false });
     expect(element('pending')).toBeTruthy();
-    element<HTMLButtonElement>('check')!.click();
+    requiredValue(element<HTMLButtonElement>('check')).click();
     await update();
     expect(api.recoverWithdrawal).toHaveBeenCalledWith(scope.account, scope.term, command.operationKey);
     expect(element('pending')).toBeTruthy();
 
     api.withdraw.mockImplementation((_a, _t, sent) => Promise.resolve(outcome(sent)));
-    element<HTMLButtonElement>('retry')!.click();
+    requiredValue(element<HTMLButtonElement>('retry')).click();
     await update();
     expect(api.withdraw.mock.calls[1]).toEqual(api.withdraw.mock.calls[0]);
     expect(saved).toHaveBeenCalledTimes(1);

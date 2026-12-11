@@ -11,11 +11,12 @@ export default defineConfig({
   outputDir: '../../../.ui-audit/release-test-results',
   fullyParallel: false,
   workers: 1,
-  forbidOnly: Boolean(process.env.CI),
+  forbidOnly: Boolean(process.env['CI']),
   retries: 0,
   timeout: 90_000,
   reporter: [['list']],
   use: {
+    // Keep browser-default motion. A contextOptions.reducedMotion override would change the visual baseline.
     browserName: 'chromium',
     locale: 'en-IN',
     timezoneId: 'Asia/Kolkata',

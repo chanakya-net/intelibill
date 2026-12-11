@@ -42,7 +42,7 @@ const saveTill = async (settings: Locator) => {
   await card.getByRole('button', { name: 'Enable till tracking', exact: true }).click();
 };
 
-test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+test.use({ serviceWorkers: 'block' });
 
 for (const [layout, viewport] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 390, height: 844 }]] as const) {
   test(`pending setup saves profile and tax, then keeps contact recovery available on ${layout}`, async ({ page }, info) => {
@@ -132,6 +132,7 @@ test('manage and create use the selected target and authenticated source respect
   }
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('licence refusals reach what is already on screen', () => {
   for (const source of ['acknowledge', 'preferences'] as const) {
     test(`a security refusal from ${source} withdraws the open sample`, async ({ page }) => {
@@ -269,7 +270,9 @@ test.describe('licence refusals reach what is already on screen', () => {
       expect((await firstRelease).status()).toBe(200);
       await expect(page.locator('.setup-steps')).toBeVisible();
 
-      fixture.setup.hold = new Promise<void>((resolve) => { release = resolve; });
+      fixture.setup.hold = new Promise<void>((resolve) => {
+        release = resolve;
+      });
       await page.getByRole('button', { name: 'Refresh setup', exact: true }).click();
       await expect.poll(() => fixture.setup.waiting).toBe(1);
       fixture.authority[SHOP_A] = 'SecuritySuspended';

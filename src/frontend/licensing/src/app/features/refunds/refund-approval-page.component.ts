@@ -268,8 +268,7 @@ export class RefundApprovalPageComponent {
     if (!invocation.current()) return;
     this.unreview();
     this.reauthenticate.set(code === 'ManualPayment.RecentMfaRequired');
-    const remaining = error instanceof HttpErrorResponse ? error.error?.remainingAmountPaise : null;
-    const remainingPaise = code === 'Refund.AmountExceedsRemaining' && Number.isSafeInteger(remaining) && remaining >= 0 ? remaining : null;
+    const remainingPaise = refusalAmount(error, code);
     this.error.set({ ...refusalDescriptor(code, !!this.pending(), !!pending), remainingPaise });
     const currentItem = this.item();
     if (code === 'Refund.AlreadyDecided' && currentItem?.status === 'Requested') this.item.set({ ...currentItem, status: 'Pending' });
@@ -280,4 +279,9 @@ export class RefundApprovalPageComponent {
     const value = this.transloco.translate(key);
     return !value || value === key ? fallback : value;
   }
+}
+
+function refusalAmount(error: unknown, code: string | null): number | null {
+  const remaining = error instanceof HttpErrorResponse ? error.error?.remainingAmountPaise : null;
+  return code === 'Refund.AmountExceedsRemaining' && Number.isSafeInteger(remaining) && remaining >= 0 ? remaining : null;
 }

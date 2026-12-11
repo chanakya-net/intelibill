@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { startReleaseServer } from './release-server';
@@ -25,7 +26,9 @@ export const shops = [SHOP_A, SHOP_B].map((shopId, i) => ({
 export function session(shopId = SHOP_A, now = Date.now()) {
   // Stay within Chromium's setTimeout range for the proactive refresh timer.
   const expiry = now + 60 * 60 * 1000;
-  const jwt = `e30.${Buffer.from(JSON.stringify({ sub: USER, active_shop_id: shopId, exp: Math.floor(expiry / 1000) })).toString('base64url')}.fixture`;
+  const jwt = `e30.${Buffer.from(JSON.stringify({ sub: USER, active_shop_id: shopId, exp: Math.floor(expiry / 1000) })).toString(
+    'base64url'
+  )}.fixture`;
   return {
     accessToken: jwt,
     refreshToken: 'fixture-refresh',
@@ -45,6 +48,7 @@ export function session(shopId = SHOP_A, now = Date.now()) {
   };
 }
 export type Mode = 'accept' | 'reject' | 'accept-drop' | 'drop' | 'retry-404' | 'hold';
+// eslint-disable-next-line max-lines-per-function -- Keep request order and the lifecycle of this isolated fixture server together.
 export async function startPurchaseReceivingServer(root: string) {
   const assets = await startReleaseServer(root);
   const orders = new Map<string, PurchaseOrderDetail>();
@@ -114,8 +118,9 @@ export async function startPurchaseReceivingServer(root: string) {
     res.write('{');
     setImmediate(() => res.destroy());
   }
+  // eslint-disable-next-line complexity, max-lines-per-function -- Keep route precedence and fixture state intact.
   const server = http.createServer(async (req, res) => {
-    const path = new URL(req.url!, 'http://fixture.test').pathname;
+    const path = new URL(requiredValue(req.url), 'http://fixture.test').pathname;
     if (path.startsWith('/api/purchase-orders') && (req.method === 'POST' || req.method === 'PUT'))
       purchaseWrites.push(`${req.method} ${path}`);
     if (!path.startsWith('/api/') && !path.startsWith('/hubs/')) {
@@ -132,7 +137,14 @@ export async function startPurchaseReceivingServer(root: string) {
       return;
     }
     if (path.startsWith('/api/expiry-policies')) {
-      const policy = { version: 1, mode: 'Ignore', expiryRequired: false, sellThroughExpiryDate: true, warningDays: 7, overrideAllowed: false };
+      const policy = {
+        version: 1,
+        mode: 'Ignore',
+        expiryRequired: false,
+        sellThroughExpiryDate: true,
+        warningDays: 7,
+        overrideAllowed: false
+      };
       return send(res, 200, { defaultPolicy: policy, overridePolicy: null, effectivePolicy: policy, catalogVersion: 1 });
     }
     if (path === '/api/ping') return send(res, 200, { serverTime: new Date().toISOString() });
@@ -217,7 +229,7 @@ export async function startPurchaseReceivingServer(root: string) {
       if (mode === 'retry-404') return send(res, 404, { code: 'PurchaseOrder.NotFound' });
       const complete = () => {
         if (access === 'security') return send(res, 403, { code: 'Licence.SecuritySuspended' });
-        const existing = operations.get(payload.operationId!);
+        const existing = operations.get(requiredValue(payload.operationId));
         if (existing)
           return existing.payload === raw
             ? send(res, 200, existing.response)
@@ -253,7 +265,7 @@ export async function startPurchaseReceivingServer(root: string) {
           ],
         };
         orders.set(poId, result);
-        operations.set(payload.operationId!, {
+        operations.set(requiredValue(payload.operationId), {
           payload: raw,
           targetId: poId,
           response: structuredClone(result),

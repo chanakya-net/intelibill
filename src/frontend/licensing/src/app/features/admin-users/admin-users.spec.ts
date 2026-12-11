@@ -10,6 +10,7 @@ import { restoreAdminBrowserCoordination, stubAdminBrowserCoordination } from '.
 import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { appConfig } from '../../app.config';
 import { AdminSessionService } from '../auth/admin-session.service';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const token = 'i1_' + 'A'.repeat(43) + 'b'.repeat(43);
 const sessionUrl = '/api/admin/auth/session';
@@ -34,10 +35,11 @@ async function openGuarded(http: HttpTestingController, url: string) {
 }
 
 function fill(page: HTMLElement, label: string, value: string) {
-  const input = page.querySelector<HTMLInputElement>(`#${label}`)!;
+  const input = requiredValue(page.querySelector<HTMLInputElement>(`#${label}`));
   input.value = value;
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('administrator invitations', () => {
   let http: HttpTestingController;
 
@@ -65,10 +67,10 @@ describe('administrator invitations', () => {
     http.expectOne('/api/admin/auth/invitation/context').flush({ available: true, requestToken: 'request-token' });
     harness.detectChanges();
 
-    const page: HTMLElement = harness.routeNativeElement!;
+    const page: HTMLElement = requiredValue(harness.routeNativeElement);
     fill(page, 'invitation-email', ' invitee@example.test ');
     fill(page, 'invitation-password', 'Fixture-password-123');
-    page.querySelector('form')!.dispatchEvent(new Event('submit'));
+    requiredValue(page.querySelector('form')).dispatchEvent(new Event('submit'));
     const accept = http.expectOne('/api/admin/auth/invitation/accept');
     expect(accept.request.headers.get('X-Bootstrap-CSRF')).toBe('request-token');
     expect(accept.request.body).toEqual({
@@ -76,7 +78,7 @@ describe('administrator invitations', () => {
       email: 'invitee@example.test',
       password: 'Fixture-password-123',
     });
-    expect(page.querySelector<HTMLInputElement>('#invitation-password')!.value).toBe('');
+    expect(requiredValue(page.querySelector<HTMLInputElement>('#invitation-password')).value).toBe('');
     accept.flush({ state: 'enrollmentRequired', expiresAt: '2026-11-14T12:15:00Z' });
     harness.detectChanges();
 
@@ -90,7 +92,7 @@ describe('administrator invitations', () => {
     http.expectOne('/api/admin/auth/bootstrap/enrollment').flush(null, { status: 401, statusText: 'Unauthorized' });
     harness.detectChanges();
 
-    const page: HTMLElement = harness.routeNativeElement!;
+    const page: HTMLElement = requiredValue(harness.routeNativeElement);
     expect(page.querySelector('form')).toBeNull();
     expect(page.textContent).toContain('Invitations are the only way to join.');
   });
@@ -99,10 +101,10 @@ describe('administrator invitations', () => {
     const harness = await open('/auth/invitation#token=' + token);
     http.expectOne('/api/admin/auth/invitation/context').flush({ available: true, requestToken: 'request-token' });
     harness.detectChanges();
-    const page: HTMLElement = harness.routeNativeElement!;
+    const page: HTMLElement = requiredValue(harness.routeNativeElement);
     fill(page, 'invitation-email', 'invitee@example.test');
     fill(page, 'invitation-password', 'Fixture-password-123');
-    page.querySelector('form')!.dispatchEvent(new Event('submit'));
+    requiredValue(page.querySelector('form')).dispatchEvent(new Event('submit'));
     http.expectOne('/api/admin/auth/invitation/accept').flush(
       { code: 'Invitation.Unavailable', status: 409 },
       { status: 409, statusText: 'Conflict' },
@@ -140,9 +142,9 @@ describe('administrator invitations', () => {
     http.expectOne(context).flush({ requestToken: 'old-proof' });
     harness.detectChanges();
 
-    const page: HTMLElement = harness.routeNativeElement!;
+    const page: HTMLElement = requiredValue(harness.routeNativeElement);
     fill(page, 'invite-email', 'invitee@example.test');
-    const discardedForm = page.querySelector('form')!;
+    const discardedForm = requiredValue(page.querySelector('form'));
     discardedForm.dispatchEvent(new Event('submit'));
     http.expectOne('/api/admin/invitations').flush(null, unauthorized);
     await vi.waitFor(() => http.expectOne(signInContext).flush({ requestToken: 'csrf' }));
@@ -156,7 +158,9 @@ describe('administrator invitations', () => {
     http.expectNone('/api/admin/invitations');
     http.expectNone(refresh);
 
-    const recovery = Array.from(page.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Try again')!;
+    const recovery = requiredValue(
+      Array.from(page.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Try again')
+    );
     recovery.click();
     http.expectOne(sessionUrl).flush(null, unauthorized);
     await vi.waitFor(() => http.expectOne(sessionUrl).flush(null, unauthorized));
@@ -168,7 +172,7 @@ describe('administrator invitations', () => {
 
     expect(page.querySelector<HTMLInputElement>('#invite-email')?.value).toBe('');
     fill(page, 'invite-email', 'invitee@example.test');
-    page.querySelector('form')!.dispatchEvent(new Event('submit'));
+    requiredValue(page.querySelector('form')).dispatchEvent(new Event('submit'));
     const invite = http.expectOne('/api/admin/invitations');
     expect(invite.request.headers.get('X-Bootstrap-CSRF')).toBe('fresh-proof');
     invite.flush({ invitationId: 'id', expiresAt: '2026-11-17T12:00:00Z' });
@@ -179,9 +183,9 @@ describe('administrator invitations', () => {
     http.expectOne('/api/admin/invitations/context').flush({ requestToken: 'owner-token' });
     harness.detectChanges();
 
-    const page: HTMLElement = harness.routeNativeElement!;
+    const page: HTMLElement = requiredValue(harness.routeNativeElement);
     fill(page, 'invite-email', 'invitee@example.test');
-    page.querySelector('form')!.dispatchEvent(new Event('submit'));
+    requiredValue(page.querySelector('form')).dispatchEvent(new Event('submit'));
     const invite = http.expectOne('/api/admin/invitations');
     expect(invite.request.headers.get('X-Bootstrap-CSRF')).toBe('owner-token');
     expect(invite.request.body).toEqual({ email: 'invitee@example.test' });

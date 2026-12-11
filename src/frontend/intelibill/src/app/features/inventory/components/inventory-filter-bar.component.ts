@@ -1,7 +1,7 @@
 import {
+  type ElementRef,
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   EventEmitter,
   Input,
   Output,
@@ -32,8 +32,8 @@ export class InventoryFilterBarComponent {
   @Input({ required: true }) searchValue = '';
   @Input({ required: true }) statusFilter: ItemCatalogStatusFilter = 'all';
 
-  @Output() searchValueChange = new EventEmitter<string>();
-  @Output() statusFilterChange = new EventEmitter<ItemCatalogStatusFilter>();
+  @Output() readonly searchValueChange = new EventEmitter<string>();
+  @Output() readonly statusFilterChange = new EventEmitter<ItemCatalogStatusFilter>();
 
   readonly statusOptions: readonly StatusOption[] = [
     { label: 'common.all', value: 'all' },

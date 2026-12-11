@@ -5,7 +5,8 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CartCheckoutSummaryComponent } from './cart-checkout-summary.component';
-import { SalePreviewDto } from '../../../../features/sales/services/sale.models';
+import type { SalePreviewDto } from '../../../../features/sales/services/sale.models';
+import { requiredValue } from '../../../../../../tests/helpers/required-value';
 
 beforeEach(() => {
   TestBed.configureTestingModule({
@@ -13,6 +14,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CartCheckoutSummaryComponent', () => {
   it('associates sale discount labels and errors with native controls', async () => {
     TestBed.configureTestingModule({
@@ -51,11 +53,11 @@ describe('CartCheckoutSummaryComponent', () => {
       expect(control?.id).toBeTruthy();
       expect(root.querySelector(`label[for="${control?.id}"]`)).toBeTruthy();
     }
-    const combobox = controls[0]!;
-    const label = root.querySelector<HTMLLabelElement>(`label[for="${combobox.id}"]`)!;
+    const combobox = requiredValue(controls[0]);
+    const label = requiredValue(root.querySelector<HTMLLabelElement>(`label[for="${combobox.id}"]`));
     expect(combobox.getAttribute('aria-labelledby')).toBe(label.id);
     expect(label.textContent?.trim()).toBe('Edit sale discount');
-    const input = controls[1]!;
+    const input = requiredValue(controls[1]);
     expect(root.querySelector(`#${input.getAttribute('aria-describedby')}`)?.textContent).toContain(
       'fixErrors',
     );

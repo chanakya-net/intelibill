@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -104,6 +105,7 @@ function buildBoundPermitLine(state: BoundStreamState, sessionId: string): unkno
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep route registration order and per-test closure state intact.
 async function setupRoutes(
   page: Page, anchoredLease: boolean, getBoundState: () => BoundStreamState,
 ): Promise<StreamRequestLog[]> {
@@ -172,7 +174,12 @@ async function setupRoutes(
         rangeStart: 1, rangeEnd: 100, nextNumber: 1, remainingCount: 100,
         reservedAt: '2026-11-22T11:59:00.000000Z', expiresAt: '2099-01-01T00:00:00.000000Z',
         ...(anchoredLease
-          ? { licenceEvidence: { version: deliveryFixture.leaseEvidence.version, grantId: GRANT_ID, grantSha256: GRANT_SHA256, keyId: KEY_ID } }
+          ? { licenceEvidence: {
+            version: deliveryFixture.leaseEvidence.version,
+            grantId: GRANT_ID,
+            grantSha256: GRANT_SHA256,
+            keyId: KEY_ID
+          } }
           : {}),
       }),
     });
@@ -241,14 +248,15 @@ async function triggerStaleSnapshotRefresh(page: Page): Promise<void> {
   );
 }
 
-test('enabling stores bound permit in IndexedDB, shows exact IST deadline, retains it across stale snapshots, and survives offline reload', async ({
+test('enabling stores bound permit in IndexedDB, shows exact IST deadline, retains it across stale snapshots, and survives offline reload',
+  async ({
   page,
   context,
 }) => {
   let boundState: BoundStreamState = { mode: 'issued', completedAt: '2026-11-22T11:59:30.123456Z', snapshotId: 'snap-bound-1' };
   const streamRequests = await setupRoutes(page, true, () => boundState);
 
-  await page.goto(`${server!.origin}/sales/new`);
+  await page.goto(`${requiredValue(server).origin}/sales/new`);
   await page.locator('.shell-main').waitFor({ timeout: 30_000 });
 
   const toggle = page.locator('.offline-sales-toggle');
@@ -302,10 +310,10 @@ test('enabling stores bound permit in IndexedDB, shows exact IST deadline, retai
 
   await context.unrouteAll({ behavior: 'ignoreErrors' });
   await context.setOffline(true);
-  const staticBefore = server!.assets.requests.length;
+  const staticBefore = requiredValue(server).assets.requests.length;
   await page.reload();
   await page.locator('.shell-main').waitFor({ timeout: 30_000 });
-  expect(server!.assets.requests.length).toBe(staticBefore);
+  expect(requiredValue(server).assets.requests.length).toBe(staticBefore);
 
   await openManageShopOfflineStep(page);
   await expect(page.locator('app-shop-offline-device-settings .offline-permit-row')).toContainText(
@@ -319,7 +327,7 @@ test('legacy lease without licenceEvidence performs one snapshot request and ren
     mode: 'absent', completedAt: '2026-11-22T11:59:00.000000Z', snapshotId: 'snap-legacy',
   }));
 
-  await page.goto(`${server!.origin}/sales/new`);
+  await page.goto(`${requiredValue(server).origin}/sales/new`);
   await page.locator('.shell-main').waitFor({ timeout: 30_000 });
 
   const toggle = page.locator('.offline-sales-toggle');

@@ -15,6 +15,7 @@ import {
   isOfflineSalesSnapshotShopPointerRecord,
 } from './offline-sales-snapshot.schema';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('offline-sales-snapshot.schema', () => {
   it('identifies valid and invalid metadata objects', () => {
     expect(isOfflineSalesSnapshotMetadata({

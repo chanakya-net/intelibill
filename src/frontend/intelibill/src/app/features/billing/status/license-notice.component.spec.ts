@@ -58,6 +58,7 @@ afterEach(() => {
   TestBed.resetTestingModule();
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('LicenseNoticeComponent', () => {
   it.each([
     ['shop', 'TrialEnding'], ['account', 'TrialEnding'],

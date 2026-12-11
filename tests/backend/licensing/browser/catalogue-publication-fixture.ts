@@ -1,7 +1,8 @@
+import { requiredValue } from './required-value';
 import { expect, type Page } from '@playwright/test';
 import { origin, otp, signIn, type Enrolled } from './admin-recovery-fixture';
 
-const merchant = process.env['CATALOGUE_PUBLICATION_MERCHANT_WEB']!;
+const merchant = requiredValue(process.env['CATALOGUE_PUBLICATION_MERCHANT_WEB']);
 export const name = 'Fixture Growth';
 
 export async function enableCatalogue(page: Page, owner: Enrolled) {
@@ -26,9 +27,10 @@ export async function enableCatalogue(page: Page, owner: Enrolled) {
 
 export async function signInMerchant(page: Page) {
   await page.goto(merchant + '/login');
-  await page.locator('#identifier').fill(process.env['CATALOGUE_PUBLICATION_MERCHANT_EMAIL']!);
+  await page.locator('#identifier').fill(requiredValue(process.env['CATALOGUE_PUBLICATION_MERCHANT_EMAIL']));
   await page.locator('#password').evaluate((input: HTMLInputElement, password) => {
-    input.value = password!;
+    if (password == null) throw new Error('Missing sign-in credential.');
+    input.value = password;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }, process.env['CATALOGUE_PUBLICATION_MERCHANT_PASSWORD']);
   const signedIn = page.waitForResponse(response => new URL(response.url()).pathname === '/api/auth/login'
@@ -104,5 +106,11 @@ export async function draftPlan(page: Page) {
 export async function history(page: Page) {
   const response = await page.request.get(origin + '/api/admin/catalogue/history');
   expect(response.status()).toBe(200);
-  return (await response.json()).items as { status: string; versionId: string; snapshotHash: string; snapshot: { plan?: { versionNumber: number } }; retirement?: { reason: string; retiredAt: string } }[];
+  return (await response.json()).items as {
+    status: string;
+    versionId: string;
+    snapshotHash: string;
+    snapshot: { plan?: { versionNumber: number } };
+    retirement?: { reason: string; retiredAt: string }
+  }[];
 }

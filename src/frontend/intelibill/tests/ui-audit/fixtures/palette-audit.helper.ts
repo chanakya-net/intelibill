@@ -306,11 +306,16 @@ async function readRenderedPaletteSnapshot(page: Page) {
       probe.remove();
       return value;
     };
-    const shell = getComputedStyle(document.querySelector('.app-shell')!);
-    const sidebar = getComputedStyle(document.querySelector('.shell-sidebar')!);
-    const popover = getComputedStyle(document.querySelector('.ib-theme-popover')!);
-    const primaryBtn = getComputedStyle(document.querySelector('.shell-new-sale-btn')!);
-    const activeLink = document.querySelector('.shell-sidebar a.ib-nav-link.is-active')!;
+    const element = (selector: string) => {
+      const match = document.querySelector(selector);
+      if (!match) throw new Error('Missing palette element ' + selector);
+      return match;
+    };
+    const shell = getComputedStyle(element('.app-shell'));
+    const sidebar = getComputedStyle(element('.shell-sidebar'));
+    const popover = getComputedStyle(element('.ib-theme-popover'));
+    const primaryBtn = getComputedStyle(element('.shell-new-sale-btn'));
+    const activeLink = element('.shell-sidebar a.ib-nav-link.is-active');
     return {
       canvas: shell.backgroundColor,
       ink: shell.color,

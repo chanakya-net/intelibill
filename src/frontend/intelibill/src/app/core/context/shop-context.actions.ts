@@ -1,4 +1,4 @@
-import { Action, ActionReducer, createAction, props } from '@ngrx/store';
+import { type Action, type ActionReducer, createAction, props } from '@ngrx/store';
 
 import { appShellFeatureKey } from '../state/app-shell.reducer';
 import { httpUiFeatureKey } from '../state/http-ui.reducer';

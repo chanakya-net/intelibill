@@ -16,7 +16,11 @@ import { BillingAccountService } from '../services/billing-account.service';
 import { formatBillingInstant, type SubscriptionTermStatus } from '../status/subscription-status.models';
 import { CapacityChangeQuoteDrafts, InvalidCapacityChangeDraft } from './capacity-change-quote-drafts';
 import {
-  CapacityChangeQuoteService, matchesRequest, type CapacityChangeQuote, type CapacityChangeShop, type CreateCapacityChangeQuote,
+  CapacityChangeQuoteService,
+  matchesRequest,
+  type CapacityChangeQuote,
+  type CapacityChangeShop,
+  type CreateCapacityChangeQuote,
 } from './capacity-change-quote.service';
 
 type PreviewView =
@@ -30,7 +34,12 @@ type PreviewView =
       readonly unavailable?: boolean;
       readonly awaitingPayment?: boolean;
     }
-  | { readonly kind: 'quote'; readonly previewKey: string; readonly quote: CapacityChangeQuote; readonly shops: readonly CapacityChangeShop[] }
+  | {
+      readonly kind: 'quote';
+      readonly previewKey: string;
+      readonly quote: CapacityChangeQuote;
+      readonly shops: readonly CapacityChangeShop[];
+    }
   | { readonly kind: 'failed'; readonly code: string };
 
 const knownCodes: Readonly<Record<string, string>> = {
@@ -84,6 +93,7 @@ export class CapacityChangePreviewComponent {
     });
   }
 
+  // eslint-disable-next-line complexity -- Preserve the order of eligibility checks and payment recovery.
   private async start(scope: CheckoutScope | null, term: SubscriptionTermStatus) {
     const generation = ++this.generation;
     this.view.set({ kind: 'hidden' });
@@ -163,6 +173,7 @@ export class CapacityChangePreviewComponent {
     }
   }
 
+  // eslint-disable-next-line complexity -- Keep account and term checks around purchase submission.
   protected async purchase() {
     const scope = this.scope();
     const term = this.term().termId;
@@ -201,7 +212,11 @@ export class CapacityChangePreviewComponent {
     try {
       await this.drafts.discard(scope, term.termId, view.kind === 'quote' ? view.previewKey : this.savedKey(scope, term.termId),
         view.kind === 'purchase' && view.canReplace ? view.quoteId : undefined);
-      if (generation === this.generation && (view.kind === 'quote' || view.kind === 'failed' || view.kind === 'purchase' && view.canReplace)) await this.open();
+      if (
+        generation === this.generation &&
+        (view.kind === 'quote' || view.kind === 'failed' || (view.kind === 'purchase' && view.canReplace))
+      )
+        await this.open();
     } catch (error) {
       if (generation === this.generation) this.fail(error);
     }

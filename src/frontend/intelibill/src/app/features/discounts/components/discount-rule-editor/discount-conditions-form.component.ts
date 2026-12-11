@@ -15,7 +15,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideTag } from '@lucide/angular';
 
 import { InputValidators } from '../../../../shared/forms/input-validation';
-import { DiscountRuleType } from '../../services/discount.service';
+import type { DiscountRuleType } from '../../services/discount.service';
 
 export type DiscountEditorMode = 'create' | 'edit';
 

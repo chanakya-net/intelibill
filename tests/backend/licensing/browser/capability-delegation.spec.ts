@@ -1,3 +1,5 @@
+import { writeEvidence } from './evidence';
+import { requiredValue } from './required-value';
 import { execFileSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 import {
@@ -59,7 +61,10 @@ test('owner delegates capabilities through the admin console', async ({ browser 
     operatorAccount = await signIn(operator, operatorAccount);
     await expect(operator.getByRole('link', { name: editLink })).toBeVisible();
     await expect(operator.getByRole('list', { name: 'Granted capabilities' }).getByText('Support')).toBeVisible();
-    console.log('Fresh password/TOTP was required after stale MFA; explicit resubmit saved Support and Platform Owner, both persisted after reload. The old access and refresh returned 401.');
+    writeEvidence(
+      'Fresh password/TOTP was required after stale MFA; explicit resubmit saved Support and Platform ' +
+        'Owner, both persisted after reload. The old access and refresh returned 401.'
+    );
 
     await assertVersionConflict(owner, operatorAccount.email);
     await assertEnded(operator);
@@ -75,7 +80,10 @@ test('owner delegates capabilities through the admin console', async ({ browser 
     expect(session.capabilities).toEqual(['billing']);
     await expect(operator.getByRole('link', { name: editLink })).toHaveCount(0);
     await assertAudit(owner);
-    console.log('Version conflict cleared the editor and reloaded current grants. Demotion ended the delegated session, and re-sign-in returned Billing alone. Three successful changes exposed closed grant evidence in audit.');
+    writeEvidence(
+      'Version conflict cleared the editor and reloaded current grants. Demotion ended the delegated ' +
+        'session, and re-sign-in returned Billing alone. Three successful changes exposed closed grant evidence in audit.'
+    );
   } finally {
     await Promise.all([ownerContext.close(), operatorContext.close(), foreignContext.close()]);
   }
@@ -95,7 +103,10 @@ async function assertRefused(operator: Page, foreign: Page) {
   expect(refused.headers()['cache-control']).toBe('no-store');
   await foreign.goto(origin + '/admin-users');
   await expect(foreign).toHaveURL(origin + '/auth/sign-in');
-  console.log('No-grant provider session saw the refused editor and HTTP 403. A local fixture credential asserting manage access got HTTP 401 and the sign-in screen.');
+  writeEvidence(
+    'No-grant provider session saw the refused editor and HTTP 403. A local fixture credential asserting ' +
+      'manage access got HTTP 401 and the sign-in screen.'
+  );
 }
 
 async function assertVersionConflict(owner: Page, email: string) {
@@ -130,7 +141,7 @@ async function assertAudit(owner: Page) {
 
 function ageMfa(sessionId: string) {
   execFileSync('docker', [
-    'exec', '-i', dbContainer!, 'psql', '-Xq', '-U', 'postgres', '-d', 'licensing',
+    'exec', '-i', requiredValue(dbContainer), 'psql', '-Xq', '-U', 'postgres', '-d', 'licensing',
     '-v', 'ON_ERROR_STOP=1', '-v', 'session_id=' + sessionId,
   ], { input: "UPDATE admin_sessions SET created_at=now()-interval '6 minutes', "
     + "mfa_verified_at=now()-interval '6 minutes' WHERE id=:'session_id';" });

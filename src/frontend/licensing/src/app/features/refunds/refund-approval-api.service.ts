@@ -120,9 +120,7 @@ export function sameAccess(actual: RefundAccessImpact, reviewed: RefundAccessImp
   });
 }
 
-function isAccess(value: unknown): value is RefundAccessImpact {
-  if (!value || typeof value !== 'object') return false;
-  const r = value as Record<string, unknown>;
+function hasTreatmentDates(r: Record<string, unknown>): boolean {
   const dates = ['previousPaidThrough', 'previousAccessEndsAt', 'newPaidThrough', 'newAccessEndsAt'] as const;
   if (r['treatment'] === 'Preserve') {
     if (!sameInstant(r['previousPaidThrough'] as string | null, r['newPaidThrough'] as string | null)
@@ -130,6 +128,13 @@ function isAccess(value: unknown): value is RefundAccessImpact {
   } else if (!r['termId'] || !Array.isArray(r['shops']) || r['shops'].length === 0 ||
     !dates.every(key => typeof r[key] === 'string' && instant(r[key])) ||
     !sameInstant(r['effectiveAt'] as string, r[r['treatment'] === 'EndAt' ? 'newAccessEndsAt' : 'newPaidThrough'] as string)) return false;
+  return true;
+}
+
+function isAccess(value: unknown): value is RefundAccessImpact {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as Record<string, unknown>;
+  if (!hasTreatmentDates(r)) return false;
   return (REFUND_TREATMENTS as readonly unknown[]).includes(r['treatment']) &&
     (r['termId'] === null || (typeof r['termId'] === 'string' && uuid.test(r['termId']))) &&
     Array.isArray(r['shops']) && r['shops'].every(shop => shop && typeof shop.shopId === 'string' && uuid.test(shop.shopId)
@@ -140,22 +145,38 @@ function isAccess(value: unknown): value is RefundAccessImpact {
     (r['treatment'] === 'Preserve') === (r['effectiveAt'] === null);
 }
 
+function hasPreviewAmounts(r: Record<string, unknown>, input: RefundPreviewInput): boolean {
+  return ['verifiedAmountPaise', 'requestedAmountPaise', 'occupiedAmountPaise', 'remainingAmountPaise', 'proposedAmountPaise',
+      'proposedRemainingAmountPaise', 'receiptVersion'].every(key => paise(r[key])) &&
+    r['proposedAmountPaise'] === input.amountPaise &&
+    r['remainingAmountPaise'] === (r['verifiedAmountPaise'] as number) - (r['occupiedAmountPaise'] as number) &&
+    r['proposedRemainingAmountPaise'] === (r['remainingAmountPaise']) - input.amountPaise;
+}
+
+function hasPreviewEvidence(r: Record<string, unknown>): boolean {
+  return typeof r['impactDigest'] === 'string' && digest.test(r['impactDigest']) && r['currency'] === 'INR' &&
+    ['providerId', 'providerAccountId', 'environment', 'configurationVersion', 'refundPolicyVersion', 'paymentSource']
+      .every(key => typeof r[key] === 'string' && (r[key]).length > 0);
+}
+
 function isPreview(value: unknown, scope: RefundApprovalScope, input: RefundPreviewInput): value is RefundApprovalPreview {
   if (!value || typeof value !== 'object') return false;
   const r = value as Record<string, unknown>;
   return r['schemaVersion'] === 1 && r['accountId'] === scope.account && r['refundRequestId'] === scope.request &&
-    ['verifiedAmountPaise', 'requestedAmountPaise', 'occupiedAmountPaise', 'remainingAmountPaise', 'proposedAmountPaise',
-      'proposedRemainingAmountPaise', 'receiptVersion'].every(key => paise(r[key])) &&
-    r['proposedAmountPaise'] === input.amountPaise &&
-    r['remainingAmountPaise'] === (r['verifiedAmountPaise'] as number) - (r['occupiedAmountPaise'] as number) &&
-    r['proposedRemainingAmountPaise'] === (r['remainingAmountPaise'] as number) - input.amountPaise &&
-    typeof r['impactDigest'] === 'string' && digest.test(r['impactDigest']) && r['currency'] === 'INR' &&
-    ['providerId', 'providerAccountId', 'environment', 'configurationVersion', 'refundPolicyVersion', 'paymentSource']
-      .every(key => typeof r[key] === 'string' && (r[key] as string).length > 0) &&
+    hasPreviewAmounts(r, input) && hasPreviewEvidence(r) &&
     isAccess(r['access']) && r['access'].treatment === input.treatment &&
     sameInstant(r['access'].effectiveAt, input.effectiveAt) && r['status'] === 'Requested' &&
     input.amountPaise <= (r['requestedAmountPaise'] as number) &&
-    ['orderId', 'confirmationId'].every(key => typeof r[key] === 'string' && uuid.test(r[key] as string));
+    ['orderId', 'confirmationId'].every(key => typeof r[key] === 'string' && uuid.test(r[key]));
+}
+
+function hasReceiptAmounts(r: Record<string, unknown>): boolean {
+  return ['approvedAmountPaise', 'requestedAmountPaise', 'verifiedAmountPaise',
+    'remainingAfterPaise', 'remainingBeforePaise', 'receiptVersion']
+    .every(key => paise(r[key])) &&
+    (r['approvedAmountPaise'] as number) > 0 && (r['approvedAmountPaise'] as number) <= (r['requestedAmountPaise'] as number) &&
+    (r['remainingBeforePaise'] as number) <= (r['verifiedAmountPaise'] as number) &&
+    r['remainingAfterPaise'] === (r['remainingBeforePaise'] as number) - (r['approvedAmountPaise'] as number);
 }
 
 function isReceipt(value: unknown, scope: RefundApprovalScope): value is RefundApprovalReceipt {
@@ -164,12 +185,8 @@ function isReceipt(value: unknown, scope: RefundApprovalScope): value is RefundA
   return r['schemaVersion'] === 1 && r['accountId'] === scope.account && r['refundRequestId'] === scope.request &&
     r['status'] === 'Pending' && r['currency'] === 'INR' &&
     ['approvalId', 'reservationId', 'accessDecisionId', 'operationKey', 'adminId', 'orderId', 'confirmationId']
-      .every(key => typeof r[key] === 'string' && uuid.test(r[key] as string)) &&
-    ['approvedAmountPaise', 'requestedAmountPaise', 'verifiedAmountPaise', 'remainingAfterPaise', 'remainingBeforePaise', 'receiptVersion']
-      .every(key => paise(r[key])) &&
-    (r['approvedAmountPaise'] as number) > 0 && (r['approvedAmountPaise'] as number) <= (r['requestedAmountPaise'] as number) &&
-    (r['remainingBeforePaise'] as number) <= (r['verifiedAmountPaise'] as number) &&
-    r['remainingAfterPaise'] === (r['remainingBeforePaise'] as number) - (r['approvedAmountPaise'] as number) &&
+      .every(key => typeof r[key] === 'string' && uuid.test(r[key])) &&
+    hasReceiptAmounts(r) &&
     typeof r['decidedAt'] === 'string' && instant(r['decidedAt']) && typeof r['reason'] === 'string' && isAccess(r['access']);
 }
 
@@ -188,7 +205,10 @@ export class RefundApprovalApi {
   }
 
   async approve(scope: RefundApprovalScope, command: ApproveRefundCommand): Promise<RefundApprovalReceipt> {
-    const { reviewedPayment, reviewedAccess, ...body } = command;
+    // Keep review evidence in the local draft and omit it from the wire payload.
+    const body = { ...command };
+    delete body.reviewedPayment;
+    delete body.reviewedAccess;
     return this.receipt(scope, await this.post(scope, '/approvals', body));
   }
 

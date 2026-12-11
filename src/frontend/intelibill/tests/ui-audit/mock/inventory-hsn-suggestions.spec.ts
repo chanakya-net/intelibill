@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { waitForStablePage } from '../support/audit-page';
@@ -10,6 +11,7 @@ const RICE_SUGGESTIONS = [
   { hsnCode: '10063090', gstRate: 0.25 },
 ];
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('inventory-hsn-suggestions', () => {
   test('picks an HSN and GST rate pair from the popup with the keyboard', async ({ page }) => {
     const dialog = await openAddDialogWithSuggestions(page, RICE_SUGGESTIONS);
@@ -22,7 +24,7 @@ test.describe('inventory-hsn-suggestions', () => {
       '10063090 · GST 0.25%',
     ]);
     const firstOptionId = await popup.getByRole('option').first().getAttribute('id');
-    await expect(page.locator('#add-product-hsn')).toHaveAttribute('aria-activedescendant', firstOptionId!);
+    await expect(page.locator('#add-product-hsn')).toHaveAttribute('aria-activedescendant', requiredValue(firstOptionId));
     await expect(popup.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#add-product-hsn')).toHaveValue('');
     await expectPopupUnderField(page, popup);
@@ -102,9 +104,9 @@ test.describe('inventory-hsn-suggestions', () => {
 
 /** The popup hangs directly below the HSN field and stays inside the viewport, also in a scrolled dialog. */
 async function expectPopupUnderField(page: Page, popup: Locator): Promise<void> {
-  const field = (await page.locator('#add-product-hsn').boundingBox())!;
-  const box = (await popup.boundingBox())!;
-  const viewport = page.viewportSize()!;
+  const field = requiredValue((await page.locator('#add-product-hsn').boundingBox()));
+  const box = requiredValue((await popup.boundingBox()));
+  const viewport = requiredValue(page.viewportSize());
 
   expect(Math.abs(box.x - field.x)).toBeLessThanOrEqual(1);
   expect(box.y).toBeGreaterThanOrEqual(field.y + field.height);

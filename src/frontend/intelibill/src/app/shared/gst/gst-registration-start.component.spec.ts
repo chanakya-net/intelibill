@@ -4,7 +4,9 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { GstRegistrationStartComponent } from './gst-registration-start.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('GstRegistrationStartComponent', () => {
   const lookupGstRegistration = vi.fn();
 
@@ -28,7 +30,7 @@ describe('GstRegistrationStartComponent', () => {
     return {
       fixture,
       component: fixture.componentInstance,
-      find: host.querySelector<HTMLButtonElement>('[data-testid="create-gst-find"]')!,
+      find: requiredValue(host.querySelector<HTMLButtonElement>('[data-testid="create-gst-find"]')),
       countdown: () => host.querySelector('[role="timer"]')?.textContent?.trim(),
       announcement: () => host.querySelector('[role="status"]')?.textContent?.trim(),
     };

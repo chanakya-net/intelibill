@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OfflineQueueWriteRefusedError, OfflineSalesQueueIndexedDbService } from './offline-sales-queue-indexeddb.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('OfflineSalesQueueIndexedDbService', () => {
   let service: OfflineSalesQueueIndexedDbService;
 
@@ -206,7 +207,10 @@ describe('OfflineSalesQueueIndexedDbService', () => {
 
       const saving = guarded.savePendingSale(input(), {
         // Detach lands in the same task as the insert, while the transaction can still abort.
-        stillAllowed: () => { queueMicrotask(() => detached.abort()); return true; },
+        stillAllowed: () => {
+          queueMicrotask(() => detached.abort());
+          return true;
+        },
         signal: detached.signal,
       });
 
@@ -289,7 +293,8 @@ describe('OfflineSalesQueueIndexedDbService', () => {
         let pendingRequests = 0;
         let completed = false;
         const scheduleComplete = () => {
-          if (!options.autoCompleteTransactions || completed) return;
+          if (!options.autoCompleteTransactions || completed)
+            return;
           queueMicrotask(() => {
             if (pendingRequests === 0 && !completed) {
               completed = true;
@@ -301,7 +306,8 @@ describe('OfflineSalesQueueIndexedDbService', () => {
           pendingRequests += 1;
           return createRequest(resolveValue, () => {
             pendingRequests -= 1;
-            if (pendingRequests === 0) scheduleComplete();
+            if (pendingRequests === 0)
+              scheduleComplete();
           });
         };
         const tx = {
@@ -334,6 +340,12 @@ describe('OfflineSalesQueueIndexedDbService', () => {
       }),
     };
 
+    installDatabase(database);
+
+    return transactions;
+  }
+
+  function installDatabase(database: unknown) {
     vi.stubGlobal('indexedDB', {
       open: vi.fn(() => {
         const openRequest = {
@@ -348,8 +360,6 @@ describe('OfflineSalesQueueIndexedDbService', () => {
         return openRequest;
       }),
     });
-
-    return transactions;
   }
 
   function createRequest<T>(resolveValue: () => T, onSettled?: () => void) {

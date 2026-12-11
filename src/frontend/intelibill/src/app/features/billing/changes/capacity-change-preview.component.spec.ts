@@ -18,6 +18,7 @@ import type { SubscriptionTermStatus } from '../status/subscription-status.model
 import { CapacityChangeQuoteDrafts } from './capacity-change-quote-drafts';
 import { CapacityChangeQuoteService, matchesRequest, type CapacityChangeQuote } from './capacity-change-quote.service';
 import { CapacityChangePreviewComponent } from './capacity-change-preview.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const account = '33333333-3333-4333-8333-333333333333';
 const termId = '44444444-4444-4444-8444-444444444444';
@@ -29,7 +30,7 @@ const term = { termId, basis: 'Paid', purchasedCapacity: 3, memberAllowance: 5, 
   startsAt: '2028-01-31T04:30:00+00:00' } as SubscriptionTermStatus;
 
 // The rendered contract is the frozen leap-month vector of the shared corpus; the browser never recomputes it.
-const leap = corpus.vectors.find(vector => vector.name === 'leap-month-demo')!;
+const leap = requiredValue(corpus.vectors.find(vector => vector.name === 'leap-month-demo'));
 
 function quote(overrides: Partial<CapacityChangeQuote> = {}): CapacityChangeQuote {
   return {
@@ -37,9 +38,9 @@ function quote(overrides: Partial<CapacityChangeQuote> = {}): CapacityChangeQuot
     reason: null, actions: ['AcceptIncrease'], targetPlanVersionId: plan.versionId, targetPlanName: 'Local growth',
     period: 'Month', priorCapacity: 3, targetCapacity: 4, priorMemberAllowance: 5, targetMemberAllowance: 5, shopCount: 2,
     shopHash: 'a'.repeat(64), purchasedGrossPaise: leap.purchasedGrossPaise, targetGrossPaise: leap.targetGrossPaise,
-    differencePaise: leap.expected!.differencePaise, amountPaise: leap.expected!.chargePaise, currency: 'INR',
+    differencePaise: requiredValue(leap.expected).differencePaise, amountPaise: requiredValue(leap.expected).chargePaise, currency: 'INR',
     intervalStartsAt: leap.startsAt, paidThrough: leap.endsAt, evaluatedAt: leap.evaluatedAt,
-    totalSeconds: leap.expected!.totalSeconds, remainingSeconds: leap.expected!.remainingSeconds,
+    totalSeconds: requiredValue(leap.expected).totalSeconds, remainingSeconds: requiredValue(leap.expected).remainingSeconds,
     anchorLocal: '2028-01-31T10:00:00', suspensionDisclosed: false, createdAt: leap.evaluatedAt,
     expiresAt: '2999-01-01T00:00:00Z', validUntil: '2999-01-01T00:00:00Z', developmentFixture: true,
     snapshotHash: 'b'.repeat(64), ...overrides,
@@ -49,9 +50,12 @@ function quote(overrides: Partial<CapacityChangeQuote> = {}): CapacityChangeQuot
 function render(role: 'Owner' | 'Manager', create: CapacityChangeQuoteService['create'], plans = [plan]) {
   const scope = signal({ userId: 'u1', shopId: 's1', epoch: 1 });
   const api = { create: vi.fn(create), shops: vi.fn(async () => shops),
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     convert: vi.fn(async (_scope: unknown, _term: string, _order: string, _key: string, _hash: string) => {
       throw new HttpErrorResponse({ status: 503 });
-    }), status: vi.fn(async (): Promise<unknown> => { throw new HttpErrorResponse({ status: 404 }); }) };
+    }), status: vi.fn(async (): Promise<unknown> => {
+      throw new HttpErrorResponse({ status: 404 });
+    }) };
   TestBed.configureTestingModule({
     imports: [TranslocoTestingModule.forRoot({
       langs: { 'en-IN': en }, translocoConfig: { availableLangs: ['en-IN'], defaultLang: 'en-IN' }, preloadLangs: true,
@@ -91,10 +95,12 @@ beforeEach(() => {
 afterEach(() => {
   TestBed.resetTestingModule();
   vi.unstubAllGlobals();
-  if (originalLocks) Object.defineProperty(navigator, 'locks', originalLocks);
+  if (originalLocks)
+    Object.defineProperty(navigator, 'locks', originalLocks);
   else Reflect.deleteProperty(navigator, 'locks');
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('capacity change preview', () => {
   it('saves the exact request before sending and renders the frozen leap-month quote', async () => {
     let savedBeforeSend = false;
@@ -159,7 +165,9 @@ describe('capacity change preview', () => {
     await drafts.prepare({ userId: 'u1', shopId: 's1', account }, termId, { operationKey: crypto.randomUUID(),
       targetPlanVersionId: plan.versionId, targetCapacity: 4, observedCapacity: 3, observedPaidThrough: term.paidThrough });
     let answer!: (value: CapacityChangeQuote) => void;
-    const { fixture, page, scope } = render('Owner', () => new Promise(resolve => { answer = resolve; }));
+    const { fixture, page, scope } = render('Owner', () => new Promise(resolve => {
+      answer = resolve;
+    }));
     await settle(fixture);
     scope.set({ userId: 'u2', shopId: 's1', epoch: 2 });
     await settle(fixture);
@@ -214,6 +222,7 @@ describe('capacity change response validation', () => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('capacity change outcomes and draft recovery', () => {
   it.each([
     ['Payable', ['AcceptIncrease'], true, false, false],
@@ -223,9 +232,9 @@ describe('capacity change outcomes and draft recovery', () => {
   ] as const)('renders the renewal date and actions for %s', async (outcome, actions, anchor, checkout, suspended) => {
     await new CapacityChangeQuoteDrafts().prepare(ownerScope, termId, command);
     const { fixture, page } = render('Owner', async () => quote({ outcome, actions, suspensionDisclosed: suspended,
-      amountPaise: outcome === 'Payable' ? leap.expected!.chargePaise : null }));
+      amountPaise: outcome === 'Payable' ? requiredValue(leap.expected).chargePaise : null }));
     await settle(fixture);
-    const panel = page.querySelector('[data-testid="capacity-change-quote"]')!;
+    const panel = requiredValue(page.querySelector('[data-testid="capacity-change-quote"]'));
     expect(panel).not.toBeNull();
     expect(!!panel.querySelector('[data-testid="capacity-anchor"]')).toBe(anchor);
     expect(!!panel.querySelector('[data-testid="capacity-checkout-link"]')).toBe(checkout);
@@ -237,7 +246,9 @@ describe('capacity change outcomes and draft recovery', () => {
   it('retains the exact draft on a 503 and recovers it on reload', async () => {
     const drafts = new CapacityChangeQuoteDrafts();
     await drafts.prepare(ownerScope, termId, command);
-    const failed = render('Owner', async () => { throw new HttpErrorResponse({ status: 503 }); });
+    const failed = render('Owner', async () => {
+      throw new HttpErrorResponse({ status: 503 });
+    });
     await settle(failed.fixture);
     expect(failed.page.querySelector('[data-testid="capacity-change-failed"]')).not.toBeNull();
     expect(drafts.read(ownerScope, termId)?.command).toEqual(command);
@@ -255,7 +266,7 @@ describe('capacity change outcomes and draft recovery', () => {
     await settle(first.fixture);
     (first.page.querySelector('[data-testid="capacity-purchase"]') as HTMLButtonElement).click();
     await settle(first.fixture);
-    const original = drafts.read(ownerScope, termId)!.purchase!;
+    const original = requiredValue(requiredValue(drafts.read(ownerScope, termId)).purchase);
     expect(first.api.convert).toHaveBeenCalledWith(ownerScope, termId, original.quoteId, original.operationKey, original.snapshotHash);
     await drafts.discard(ownerScope, termId, command.operationKey);
     expect(drafts.read(ownerScope, termId)?.purchase).toEqual(original);
@@ -275,7 +286,8 @@ describe('capacity change outcomes and draft recovery', () => {
     await drafts.prepare(ownerScope, termId, command);
     const original = await drafts.purchase(ownerScope, termId, command.operationKey, quote().quoteId, quote().snapshotHash);
     const result = render('Owner', async () => quote({ quoteId: crypto.randomUUID() }));
-    if (typeof payment === 'number') result.api.status.mockRejectedValue(new HttpErrorResponse({ status: payment }));
+    if (typeof payment === 'number')
+      result.api.status.mockRejectedValue(new HttpErrorResponse({ status: payment }));
     else result.api.status.mockResolvedValue({ payment, fulfilment, attemptId: crypto.randomUUID(), manualPayment: false });
     await settle(result.fixture);
     expect(result.api.status).toHaveBeenCalledWith(ownerScope, original.quoteId);
@@ -287,7 +299,7 @@ describe('capacity change outcomes and draft recovery', () => {
   it('starts over after definitive failure with fresh preview and purchase keys', async () => {
     const { fixture, page, api, drafts, restart, original } = await reloadPurchase('Failed');
     expect(restart).toBeDefined();
-    restart!.click();
+    requiredValue(restart).click();
     await settle(fixture);
     expect(drafts.read(ownerScope, termId)).toBeNull();
     (page.querySelector('[data-testid="capacity-change-submit"]') as HTMLButtonElement).click();
@@ -326,7 +338,7 @@ describe('capacity change outcomes and draft recovery', () => {
     await settle(fixture);
     (page.querySelector('[data-testid="capacity-change-open"]') as HTMLButtonElement).click();
     await settle(fixture);
-    const select = page.querySelector('select')!;
+    const select = requiredValue(page.querySelector('select'));
     expect([...select.options].map(option => option.value)).toEqual([flexible.versionId, fixed.versionId]);
     expect(page.querySelector('input')?.value).toBe('2');
     select.value = fixed.versionId;

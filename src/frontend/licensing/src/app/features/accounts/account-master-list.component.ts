@@ -79,7 +79,7 @@ export class AccountMasterListComponent {
       const purpose = this.purpose();
       this.session?.capabilities();
       const query = this.searchQuery();
-      this.finance().version;
+      void this.finance().version;
       untracked(() => {
         if (!sessionId || !adminId || !this.hasBackend()) {
           this.clearList();

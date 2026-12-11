@@ -1,5 +1,7 @@
-import { signal, Signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { Signal } from '@angular/core';
+import { signal } from '@angular/core';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { vi } from 'vitest';
@@ -12,8 +14,9 @@ import {
   selectUsersMembershipRefusal,
   selectUsersSubmitting,
 } from '../state/users.selectors';
-import { MembershipRefusal } from '../state/users.reducer';
+import type { MembershipRefusal } from '../state/users.reducer';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('EditShopUserOverlayComponent', () => {
   const dispatch = vi.fn();
   const isSubmittingSignal = signal(false);
@@ -166,31 +169,31 @@ describe('EditShopUserOverlayComponent', () => {
     'errors.users.memberCapacityReached': '{{activeMembers}} of {{memberAllowance}} seats are taken.',
     'errors.users.memberCapacityReachedNoDetail': 'No free seat.',
   };
-  const errorText = (_fixture: ComponentFixture<EditShopUserOverlayComponent>) =>
+  const errorText = () =>
     document.querySelector('[role="dialog"] .ib-overlay__error')?.textContent?.trim() ?? null;
 
   it('shows the seat usage beside its own refused reinstatement', () => {
     refusalSignal.set({ shopId: 's1', userId: 'u-staff', memberCapacity: { memberAllowance: 3, activeMembers: 3 } });
-    const fixture = render('Staff', 'Suspended', 1, seatText);
+    render('Staff', 'Suspended', 1, seatText);
 
-    expect(errorText(fixture)).toBe('3 of 3 seats are taken.');
+    expect(errorText()).toBe('3 of 3 seats are taken.');
   });
 
   it('shows the plain seat message when the refusal carries no usage', () => {
     refusalSignal.set({ shopId: 's1', userId: 'u-staff', memberCapacity: null });
-    const fixture = render('Staff', 'Suspended', 1, seatText);
+    render('Staff', 'Suspended', 1, seatText);
 
-    expect(errorText(fixture)).toBe('No free seat.');
+    expect(errorText()).toBe('No free seat.');
   });
 
   it('ignores a refusal that belongs to another member or another shop', () => {
     refusalSignal.set({ shopId: 's1', userId: 'u-other', memberCapacity: { memberAllowance: 3, activeMembers: 3 } });
     const fixture = render('Staff', 'Suspended', 1, seatText);
-    expect(errorText(fixture)).toBeNull();
+    expect(errorText()).toBeNull();
 
     refusalSignal.set({ shopId: 's2', userId: 'u-staff', memberCapacity: null });
     fixture.detectChanges();
-    expect(errorText(fixture)).toBeNull();
+    expect(errorText()).toBeNull();
   });
 
   it('drops the refusal when the editor moves to another member', () => {

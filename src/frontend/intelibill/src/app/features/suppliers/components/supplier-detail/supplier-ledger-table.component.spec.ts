@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { SupplierLedgerTableComponent } from './supplier-ledger-table.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SupplierLedgerTableComponent', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
@@ -22,7 +23,7 @@ describe('SupplierLedgerTableComponent', () => {
     const component = fixture.componentInstance;
 
     expect(component.formatSignedAmount(100)).toMatch(/^\+/);
-    expect(component.formatSignedAmount(-100)).toMatch(/^\-/);
+    expect(component.formatSignedAmount(-100)).toMatch(/^-/);
   });
 
   it('refreshes mobile ledger cards and totals when the parent changes the entries', () => {

@@ -5,10 +5,7 @@ import { ITEM_ENDPOINTS } from '../auth/auth.constants';
 import { ShopContextService } from '../context/shop-context.service';
 import { observeShopDataRefusal } from '../context/shop-data-response';
 import { withServiceWorkerBypassQuery } from '../service-worker/service-worker-bypass';
-import {
-  ProductCatalogEntry,
-  ProductCatalogIndexedDbService,
-} from '../storage/product-catalog-indexeddb.service';
+import { type ProductCatalogEntry, ProductCatalogIndexedDbService } from '../storage/product-catalog-indexeddb.service';
 
 const CHUNK_SIZE = 50;
 
@@ -137,33 +134,11 @@ export class ProductCatalogSyncService {
         const lines = buffer.split('\n');
         buffer = lines.pop() ?? '';
 
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed) continue;
-          try {
-            const entry = JSON.parse(trimmed) as ProductCatalogEntry;
-            accumulated.push(entry);
-
-            // Progressive update every CHUNK_SIZE items
-            if (accumulated.length % CHUNK_SIZE === 0) {
-              this.catalogEntries.set([...accumulated]);
-              void this.catalogDb.saveCatalog(shopId, [...accumulated]);
-            }
-          } catch {
-            // skip malformed lines
-          }
-        }
+        this.applyCatalogLines(lines, accumulated, shopId);
       }
 
       // Process any remaining buffered content after stream ends
-      const remaining = buffer.trim();
-      if (remaining) {
-        try {
-          accumulated.push(JSON.parse(remaining) as ProductCatalogEntry);
-        } catch {
-          // skip
-        }
-      }
+      this.appendLastEntry(buffer, accumulated);
 
       // Final flush: update signal and persist the complete catalog
       if (accumulated.length > 0) {
@@ -172,6 +147,36 @@ export class ProductCatalogSyncService {
       }
     } catch {
       // Non-blocking — errors are silently swallowed
+    }
+  }
+
+  private applyCatalogLines(lines: string[], accumulated: ProductCatalogEntry[], shopId: string): void {
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        const entry = JSON.parse(trimmed) as ProductCatalogEntry;
+        accumulated.push(entry);
+
+        // Progressive update every CHUNK_SIZE items
+        if (accumulated.length % CHUNK_SIZE === 0) {
+          this.catalogEntries.set([...accumulated]);
+          void this.catalogDb.saveCatalog(shopId, [...accumulated]);
+        }
+      } catch {
+        // skip malformed lines
+      }
+    }
+  }
+
+  private appendLastEntry(buffer: string, accumulated: ProductCatalogEntry[]): void {
+    const remaining = buffer.trim();
+    if (remaining) {
+      try {
+        accumulated.push(JSON.parse(remaining) as ProductCatalogEntry);
+      } catch {
+        // skip
+      }
     }
   }
 }

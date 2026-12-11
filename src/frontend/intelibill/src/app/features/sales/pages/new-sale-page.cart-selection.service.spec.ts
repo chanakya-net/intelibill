@@ -9,6 +9,7 @@ import { NewSalePageCartSelectionService } from './new-sale-page.cart-selection.
 /** The page's cart selection methods over a stand-in cart; nothing else of the page is built. */
 function harness(result: QuantityChangeResult = 'ok') {
   const cartState = {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     setQuantity: vi.fn((_lineKey: string, _value: number): QuantityChangeResult => result),
     onIncreaseCartItem: vi.fn(),
     onDecreaseCartItem: vi.fn(),
@@ -34,6 +35,7 @@ function harness(result: QuantityChangeResult = 'ok') {
   return { page, cartState };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('NewSalePageCartSelectionService', () => {
   it('large_change_is_one_operation: 1 to 40 is one exact quantity change', () => {
     const { page, cartState } = harness();

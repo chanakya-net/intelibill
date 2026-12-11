@@ -1,6 +1,6 @@
-import { Injectable, Signal, inject } from '@angular/core';
+import { type Signal, Injectable, inject } from '@angular/core';
 import { Store } from '@ngrx/store';
-import { AddBankAccountRequest, BankAccount, UpdateBankAccountRequest } from '../services/bank-account.service';
+import type { AddBankAccountRequest, BankAccount, UpdateBankAccountRequest } from '../services/bank-account.service';
 import { BankAccountsActions } from './bank-accounts.actions';
 import {
   selectBankAccounts,

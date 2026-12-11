@@ -1,9 +1,11 @@
+import { writeEvidence } from './evidence';
+import { requiredValue } from './required-value';
 import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
-const origin = process.env['SESSION_REFRESH_ADMIN_WEB']!;
-const proofFile = process.env['SESSION_REFRESH_PROOF_FILE']!;
+const origin = (process.env['SESSION_REFRESH_ADMIN_WEB'] ?? '');
+const proofFile = (process.env['SESSION_REFRESH_PROOF_FILE'] ?? '');
 const ownerEmail = 'session-refresh-owner@example.test';
 const refreshPath = '/api/admin/auth/refresh';
 const accessCookie = 'InteliBill.Admin.Access';
@@ -30,7 +32,7 @@ test('coordinated refresh across tabs, unknown outcomes and reuse-driven sign-ou
     expect(refreshes.statuses.length).toBeGreaterThanOrEqual(1);
     expect(refreshes.statuses.every((status) => status === 200)).toBe(true);
     expect(refreshes.maxConcurrent).toBe(1);
-    console.log(`Concurrent tabs renewed with ${refreshes.statuses.length} serialized refreshes, all 200, max in flight 1.`);
+    writeEvidence(`Concurrent tabs renewed with ${refreshes.statuses.length} serialized refreshes, all 200, max in flight 1.`);
 
     // Use separate pages with limited coordination support while preserving the same browser cookie jar.
     await assertCoordinationUnavailable(context, refreshes);
@@ -78,7 +80,7 @@ async function assertLateSessionCheckAfterLostRefresh(
   await expect(late.getByRole('heading', { name: 'Granted capabilities' })).toHaveCount(0);
   expect(refreshes.attempts).toBe(2);
   expect(refreshes.statuses).toEqual([401]);
-  console.log('A third tab received a held session 200 after the refusal and showed sign-in with no grants.');
+  writeEvidence('A third tab received a held session 200 after the refusal and showed sign-in with no grants.');
 }
 
 async function assertCoordinationUnavailable(context: BrowserContext, refreshes: ReturnType<typeof watchRefreshes>) {
@@ -100,7 +102,7 @@ async function assertCoordinationUnavailable(context: BrowserContext, refreshes:
     await expectUncertain(tabs[0]);
     expect(refreshes.attempts).toBe(0);
     for (const tab of tabs) await tab.close();
-    console.log(`Two tabs with Web Locks ${mode} hid grants and offered recovery with zero refresh POSTs.`);
+    writeEvidence(`Two tabs with Web Locks ${mode} hid grants and offered recovery with zero refresh POSTs.`);
     const normal = await context.newPage();
     try {
       await normal.goto(origin + '/');
@@ -134,7 +136,7 @@ async function assertLostResponse(first: Page, other: Page, refreshes: ReturnTyp
     await expect(tab.getByRole('heading', { name: 'Granted capabilities' })).toHaveCount(0);
   }
   expect(refreshes.statuses).toEqual([401]);
-  console.log('Two tabs waited on a committed refresh with a lost response. Both hid grants after one POST. Explicit retry got 401.');
+  writeEvidence('Two tabs waited on a committed refresh with a lost response. Both hid grants after one POST. Explicit retry got 401.');
 }
 
 async function assertSignInWaitsForRefresh(
@@ -180,7 +182,10 @@ async function assertSignInWaitsForRefresh(
   // A reload of the other tab can verify the fresh cookies without retrying an old protected operation.
   await old.goto(origin + '/');
   await expectDashboard([old]);
-  console.log(`Fresh sign-in waited behind the held old refresh ${refreshStatus} and kept its cookie pair. A stale protected 401 sent no refresh or retry.`);
+  writeEvidence(
+    `Fresh sign-in waited behind the held old refresh ${refreshStatus} and kept its cookie pair. A stale ` +
+      `protected 401 sent no refresh or retry.`
+  );
 }
 
 async function assertAbandonedSignInRecovers(survivor: Page, refreshes: ReturnType<typeof watchRefreshes>) {
@@ -205,7 +210,10 @@ async function assertAbandonedSignInRecovers(survivor: Page, refreshes: ReturnTy
   await expectDashboard([survivor]);
   expect(await coordinationState(survivor)).toBe('uncertain');
   expect(refreshes.attempts).toBe(0);
-  console.log('A sign-in tab closed with its POST in flight. Another tab stayed unconfirmed until Try again restored the session with zero refresh POSTs.');
+  writeEvidence(
+    'A sign-in tab closed with its POST in flight. Another tab stayed unconfirmed until Try again restored ' +
+      'the session with zero refresh POSTs.'
+  );
 }
 
 function coordinationState(page: Page) {
@@ -214,7 +222,9 @@ function coordinationState(page: Page) {
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
   return { promise, resolve };
 }
 
@@ -304,7 +314,7 @@ async function signInOwner(page: Page) {
   await page.getByRole('link', { name: 'Set up authenticator' }).click();
   const key = page.getByTestId('setup-key');
   await expect(key).toBeVisible();
-  const seed = (await key.textContent())!;
+  const seed = requiredValue((await key.textContent()));
   const time = Date.now();
   await fillSecret(page, 'Authenticator code', otp(seed, time));
   await page.getByRole('button', { name: 'Verify authenticator' }).click();
@@ -359,9 +369,9 @@ async function fillSecret(page: Page, label: string, value: string) {
 function otp(seed: string, timestamp: number) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   const bits = [...seed].map((character) => alphabet.indexOf(character).toString(2).padStart(5, '0')).join('');
-  const bytes = Buffer.from(bits.match(/.{8}/g)!.map((byte) => parseInt(byte, 2)));
+  const bytes = Buffer.from(requiredValue(bits.match(/.{8}/g)).map((byte) => parseInt(byte, 2)));
   const step = Buffer.alloc(8);
   step.writeBigUInt64BE(BigInt(Math.floor(timestamp / 30_000)));
   const mac = createHmac('sha1', bytes).update(step).digest();
-  return String((mac.readUInt32BE(mac.at(-1)! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+  return String((mac.readUInt32BE(requiredValue(mac.at(-1)) & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }

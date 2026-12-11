@@ -100,7 +100,9 @@ async function verifyConfirmationDownload(page: Page) {
   const pending = page.waitForEvent('download');
   await page.getByTestId('confirmation-download').click();
   const attachment = await pending;
-  expect(attachment.suggestedFilename()).toMatch(/^payment-confirmation-(?:RCT-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}|[\da-f-]{36})\.txt$/);
+  expect(attachment.suggestedFilename()).toMatch(
+    /^payment-confirmation-(?:RCT-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}|[\da-f-]{36})\.txt$/
+  );
   await attachment.saveAs(join(evidence, 'merchant-confirmation.txt'));
   const text = readFileSync(join(evidence, 'merchant-confirmation.txt'), 'utf8');
   expect(text).toContain('PAYMENT CONFIRMATION\n');
@@ -132,7 +134,12 @@ async function verifyCrossAccountRefusals(page: Page, popups: number) {
   expect((await otherOrderResponse).status()).toBe(404);
   await expect(page.getByTestId('billing-document-download')).toHaveCount(0);
   await expect(page.getByTestId('billing-documents-list')).toHaveCount(0);
-  observations.push({ foreignAccountStatus: foreignResp.status(), guessedVersionStatus: guessedResp.status(), popups, inlinePdfElements: 0 });
+  observations.push({
+    foreignAccountStatus: foreignResp.status(),
+    guessedVersionStatus: guessedResp.status(),
+    popups,
+    inlinePdfElements: 0
+  });
 }
 
 test('authorized member downloads private accounting invoice without inline PDF rendering', async ({ browser }) => {
@@ -140,7 +147,9 @@ test('authorized member downloads private accounting invoice without inline PDF 
   const customer = await browser.newContext({ storageState: state, recordVideo: { dir: join(evidence, 'demo-merchant') } });
   const payer = await customer.newPage();
   let popups = 0;
-  payer.on('popup', () => { popups++; });
+  payer.on('popup', () => {
+    popups++;
+  });
 
   await payer.goto(checkout);
   await verifyMetadataAndConfirmation(payer);
@@ -171,7 +180,8 @@ test('authorized member downloads private accounting invoice without inline PDF 
       {
         localFixtureOnly: true,
         boundary:
-          'Current merchant web build, real merchant and licensing APIs, real PostgreSQL, development simulator payment and local PDF fixture only. No live provider verification.',
+          'Current merchant web build, real merchant and licensing APIs, real PostgreSQL, development ' +
+            'simulator payment and local PDF fixture only. No live provider verification.',
         observations,
       },
       null,

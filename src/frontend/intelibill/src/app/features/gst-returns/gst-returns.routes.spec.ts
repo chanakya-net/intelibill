@@ -29,7 +29,8 @@ describe('GST Returns guard', () => {
   it('waits for the current capability and permits an eligible manager', async () => {
     const { capability, run } = setup(true, { status: 'loading' });
     const result = run();
-    if (!isObservable(result)) throw new Error('Expected an asynchronous guard');
+    if (!isObservable(result))
+      throw new Error('Expected an asynchronous guard');
     const decision = firstValueFrom(result);
     TestBed.tick();
     capability.set({ status: 'ready', allowed: true });
@@ -37,11 +38,13 @@ describe('GST Returns guard', () => {
     await expect(decision).resolves.toBe(true);
   });
 
-  it.each<GstReturnsCapability>([{ status: 'ready', allowed: false }, { status: 'error' }])
-    ('redirects an unavailable or ineligible shop', async (initial) => {
+  it.each<GstReturnsCapability>(
+    [{ status: 'ready', allowed: false }, { status: 'error' }]
+  )('redirects an unavailable or ineligible shop', async (initial) => {
       const { run, fallback } = setup(true, initial);
       const result = run();
-      if (!isObservable(result)) throw new Error('Expected an asynchronous guard');
+      if (!isObservable(result))
+        throw new Error('Expected an asynchronous guard');
       const decision = firstValueFrom(result);
       TestBed.tick();
       await expect(decision).resolves.toBe(fallback);
@@ -50,7 +53,8 @@ describe('GST Returns guard', () => {
   it('rechecks role after a pending shop read', async () => {
     const { capability, role, fallback, run } = setup(true, { status: 'loading' });
     const result = run();
-    if (!isObservable(result)) throw new Error('Expected an asynchronous guard');
+    if (!isObservable(result))
+      throw new Error('Expected an asynchronous guard');
     const decision = firstValueFrom(result);
     TestBed.tick();
     role.set(false);

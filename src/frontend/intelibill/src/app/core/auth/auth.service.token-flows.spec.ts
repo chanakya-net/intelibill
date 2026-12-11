@@ -1,15 +1,16 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, HttpErrorResponse } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
-import { HttpErrorResponse } from '@angular/common/http';
 
 import { AUTH_ENDPOINTS } from './auth.constants';
-import { AuthResult, AuthSession, RefreshTokenRequest } from './auth.models';
+import type { AuthResult, AuthSession, RefreshTokenRequest } from './auth.models';
 import { AuthStorage } from './auth.storage';
-import { AuthSessionState, AuthTokenService, REFRESH_REQUEST_TIMEOUT_MS } from './auth-token.service';
+import type { AuthSessionState } from './auth-token.service';
+import { AuthTokenService, REFRESH_REQUEST_TIMEOUT_MS } from './auth-token.service';
 import {
   createAuthServiceTestHarness,
   buildAuthResult,
@@ -20,6 +21,7 @@ import {
 import { REFRESH_LEASE_STORAGE, REFRESH_LOCK_MANAGER } from './refresh-coordinator.service';
 import { NetworkStatusService } from '../services/network-status.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AuthService (token flows)', () => {
   const t = createAuthServiceTestHarness();
 
@@ -119,7 +121,8 @@ describe('AuthService (token flows)', () => {
     http.verify();
   });
 
-  it('lostRefreshResponseRequiresReauthentication: a renewal whose answer never arrived ends in sign-in, not a retry that works', async () => {
+  it('lostRefreshResponseRequiresReauthentication: a renewal whose answer never arrived ends in sign-in, not a retry that works',
+    async () => {
     const now = Date.now();
     t.storage.loadSession.mockReturnValue(
       buildSession({
@@ -353,6 +356,7 @@ describe('AuthService (token flows)', () => {
  * Two tabs of one browser, each with its own AuthTokenService, sharing storage and the browser's
  * lock manager the way real tabs do.
  */
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AuthTokenService across tabs', () => {
   let stored: AuthSession | null = null;
   const storage = {
@@ -456,7 +460,8 @@ describe('AuthTokenService across tabs', () => {
     http.verify();
   });
 
-  it('waiterUsesStoredSuccessor: a tab that missed the broadcast adopts the stored successor and never presents the spent credential', async () => {
+  it('waiterUsesStoredSuccessor: a tab that missed the broadcast adopts the stored successor and never presents the spent credential',
+    async () => {
     const session = expiringSession();
     stored = session;
     const { tabA, tabB, http } = setupTabs();

@@ -1,7 +1,7 @@
 import {
+  type ElementRef,
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   EventEmitter,
   Input,
   Output,
@@ -14,10 +14,7 @@ import { IbButtonDirective, IbKbdComponent } from '@intelibill/ui';
 import { LucideFunnelX, LucideSearch } from '@lucide/angular';
 
 import type { BatchFilters } from '../../services/inventory.models';
-import {
-  formatLocalIsoDate,
-  parseDateOnlyAsLocalDate,
-} from '../../../../shared/utils/date-time.util';
+import { formatLocalIsoDate, parseDateOnlyAsLocalDate } from '../../../../shared/utils/date-time.util';
 
 @Component({
   selector: 'app-batches-filter-bar',
@@ -43,7 +40,7 @@ export class BatchesFilterBarComponent {
     return this._filters;
   }
 
-  @Output() filtersChange = new EventEmitter<BatchFilters>();
+  @Output() readonly filtersChange = new EventEmitter<BatchFilters>();
 
   protected fromDateValue: Date | null = null;
   protected toDateValue: Date | null = null;

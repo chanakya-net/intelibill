@@ -13,7 +13,7 @@ import {
 } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
-import { map, Subscription } from 'rxjs';
+import { type Subscription, map } from 'rxjs';
 import { CapacityChangePreviewComponent } from '../changes/capacity-change-preview.component';
 import { CapacityReductionPreviewComponent } from '../changes/capacity-reduction-preview.component';
 import { OwnerReopeningComponent } from '../closure/owner-reopening.component';
@@ -264,7 +264,12 @@ export class SubscriptionStatusPageComponent {
     if (normalized.includes('grace') || normalized.includes('pending')) {
       return 'warn';
     }
-    if (normalized.includes('suspend') || normalized.includes('expired') || normalized.includes('closed') || normalized.includes('blocked')) {
+    if (
+      normalized.includes('suspend') ||
+      normalized.includes('expired') ||
+      normalized.includes('closed') ||
+      normalized.includes('blocked')
+    ) {
       return 'danger';
     }
     return 'neutral';

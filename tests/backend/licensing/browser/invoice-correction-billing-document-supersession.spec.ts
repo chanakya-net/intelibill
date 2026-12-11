@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -100,7 +101,7 @@ async function submitAndRecoverCorrection(page: Page) {
   await page.unroute('**' + supersedePath);
 
   const pending = page.getByRole('region', { name: 'Saved correction operation' });
-  const key = (await pending.locator('code').textContent())!.trim();
+  const key = requiredValue((await pending.locator('code').textContent())).trim();
   await page.reload();
   await expect(pending.locator('code')).toHaveText(key);
   const recovery = page.waitForResponse(r => r.url().endsWith(`${adminApi}/operations/${key}`));
@@ -160,7 +161,9 @@ async function verifySourceMerchantDownloads(browser: Browser, v2VersionId: stri
   const page = await ctx.newPage();
   await page.setViewportSize({ width: 1440, height: 1000 });
   let popups = 0;
-  page.on('popup', () => { popups++; });
+  page.on('popup', () => {
+    popups++;
+  });
 
   await page.goto(sourceCheckout);
   await expect(page.getByTestId('payment-confirmed')).toBeVisible();
@@ -253,7 +256,8 @@ test('finance supersedes invoice with recovery and source payer downloads both v
     JSON.stringify(
       {
         localFixtureOnly: true,
-        boundary: 'Shipping admin and merchant web builds, real merchant and licensing APIs, real PostgreSQL, development simulator payment and local PDF fixtures only. No live provider verification.',
+        boundary: 'Shipping admin and merchant web builds, real merchant and licensing APIs, real ' +
+          'PostgreSQL, development simulator payment and local PDF fixtures only. No live provider verification.',
         sourceAccount: cfg.sourceAccount,
         destinationAccount: cfg.destAccount,
         orderId: cfg.order,

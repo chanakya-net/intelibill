@@ -12,6 +12,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BatchPickerDialogComponent', () => {
   it('restores the search opener even when suggestions blurred it before the picker opened', async () => {
     TestBed.configureTestingModule({

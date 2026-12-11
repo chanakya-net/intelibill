@@ -31,9 +31,7 @@ export class CheckoutDrafts {
     const command = value?.command;
     if (value && (!command || !isUuid(command.operationKey) || !isUuid(command.planVersionId) ||
       (command.period !== 'Month' && command.period !== 'Year') || command.expectedRevision !== 1 ||
-      (value.order !== null && !isUuid(value.order)) || !Array.isArray(command.shopIds) ||
-      command.shopIds.length > 100_000 || !command.shopIds.every(isUuid) ||
-      !Number.isInteger(command.extraShops) || command.extraShops < 0 || command.extraShops > 100_000 ||
+      (value.order !== null && !isUuid(value.order)) || !hasValidShopSelection(command) ||
       (command.termId !== null && !isUuid(command.termId)))) throw new Error('Invalid quote draft');
     return value;
   }
@@ -93,9 +91,7 @@ export class CheckoutDrafts {
     const value = this.read<PaymentDraft>(key);
     const command = value?.command;
     if (value === null && localStorage.getItem(key) === null) return null;
-    if (!value || value.schemaVersion !== 1 || value.userId !== scope.userId || value.account !== scope.account ||
-      value.order !== order || !paymentStates.includes(value.state) ||
-      (value.revision !== undefined && (!Number.isSafeInteger(value.revision) || value.revision < 0)) ||
+    if (!value || !matchesPaymentScope(value, scope, order) ||
       (value.state === 'intent' ? value.attempt !== null || !command : !isUuid(value.attempt)) ||
       (command !== null && (!command || !isUuid(command.operationKey) || !isHash(command.snapshotHash) ||
       !Number.isSafeInteger(command.expectedRevision) || command.expectedRevision < 1))) throw new Error('Invalid payment draft');
@@ -148,6 +144,7 @@ export class CheckoutDrafts {
   recordPayment(scope: CheckoutScope, order: string, attempt: string, state: Exclude<PaymentDraftState, 'intent'>,
     freshSince?: number, claim = false) {
     const key = this.paymentKey(scope, order);
+    // eslint-disable-next-line complexity -- Payment transitions and revision checks share the storage lock.
     return navigator.locks.request(key, async () => {
       const saved = this.readPayment(scope, order);
       if (saved?.attempt && saved.attempt !== attempt) throw new Error('Checkout attempt changed');
@@ -171,4 +168,15 @@ export class CheckoutDrafts {
     localStorage.setItem(key, JSON.stringify(value));
     return value;
   }
+}
+
+function matchesPaymentScope(value: PaymentDraft, scope: CheckoutScope, order: string): boolean {
+  return value.schemaVersion === 1 && value.userId === scope.userId && value.account === scope.account &&
+    value.order === order && paymentStates.includes(value.state) &&
+    (value.revision === undefined || (Number.isSafeInteger(value.revision) && value.revision >= 0));
+}
+
+function hasValidShopSelection(command: CreateQuote): boolean {
+  return Array.isArray(command.shopIds) && command.shopIds.length <= 100_000 && command.shopIds.every(isUuid) &&
+    Number.isInteger(command.extraShops) && command.extraShops >= 0 && command.extraShops <= 100_000;
 }
