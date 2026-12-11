@@ -75,3 +75,15 @@ OpenTofu under [.tofu](.tofu/README.md) defines the Azure Container Apps environ
 ## License
 
 GNU Affero General Public License v3.0. See [LICENSE](LICENSE).
+
+## CI validation
+
+`Build` selects affected projects through `.github/scripts/detect-changed-projects.sh`. Licensing integration
+classes run in two independently built shards, with four execution slots per runner. Class assignments come
+from xUnit JSON discovery, weighted by runnable discovery entries; skipped/explicit classes are still assigned
+exactly once. Unit and shared consumer suites run unfiltered and are not duplicated across shards.
+
+The clean-source licensing startup check runs in its own selected job. The aggregate validation gate requires
+both backend shards and that startup check to succeed before publishing. Backend jobs cache NuGet package
+contents, not build assets, and still restore normally with vulnerability auditing. Startup and full-backend
+restores use separate exact cache keys so a smaller package set cannot monopolize the backend cache.

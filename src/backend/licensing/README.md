@@ -163,3 +163,12 @@ literal characters. The LIKE expression specifies its backslash escape explicitl
 Boolean function results projected into required consent/approval fields retain their non-nullable contract: an
 unexpected SQL NULL fails materialization rather than silently becoming false. WHERE and CASE predicates still
 use PostgreSQL's three-valued logic; a NULL predicate does not select a row or choose the true CASE branch.
+
+### CI test scheduling
+
+CI runs this service's integration classes in two dynamic shards with four slots each. The first shard also runs
+all licensing unit projects; shared consumer suites ride on only one selected backend. Class filters apply only
+to `Intelibill.Licensing.Integration.Tests`, never to unit or shared projects. Assignment uses native xUnit JSON
+discovery and balances estimated runnable case counts without maintaining class lists. Discovery failures,
+invalid shard indices and empty shards fail the job rather than falling back to an unfiltered or empty run.
+The source-only missing-handler startup check runs separately and remains part of the publication gate.

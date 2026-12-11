@@ -405,3 +405,15 @@ lookup and tuple cursor ordering remain separate branches of the same query.
 Boolean function results projected into required consent/approval fields retain their non-nullable contract: an
 unexpected SQL NULL fails materialization rather than silently becoming false. WHERE and CASE predicates still
 use PostgreSQL's three-valued logic; a NULL predicate does not select a row or choose the true CASE branch.
+
+
+### CI execution isolation
+
+Each licensing integration shard has its own runner, PostgreSQL fixtures, templates and four-slot pool. Test
+classes remain intact, including collection isolation and in-process fixture reuse. A deterministic greedy
+assignment weights classes by runnable xUnit discovery entries (a proxy, not measured duration), retains
+skipped/explicit classes, and emits exact NUL-delimited class-filter arguments. The workflow checks the
+helper's exit status before reading those arguments. Unit and shared projects are never class-filtered.
+
+The missing-generated-handlers process probe runs from a clean source copy in an independent job. Both
+shards and that probe feed the same aggregate publication gate; no test is removed to shorten the critical path.

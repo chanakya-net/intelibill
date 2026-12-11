@@ -97,6 +97,7 @@ jobs:
       release_images: ${{ steps.detect.outputs.release_images }}
       merchant_web: ${{ steps.detect.outputs.merchant_web }}
       admin_web: ${{ steps.detect.outputs.admin_web }}
+      licensing_backend: ${{ steps.detect.outputs.licensing_backend }}
 
     steps:
       - name: Checkout
@@ -176,6 +177,18 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Cache NuGet packages
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.nuget/packages
+          key: >-
+            nuget-${{ runner.os }}-${{ runner.arch }}-backend-${{
+              hashFiles('global.json', '**/Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj', '**/NuGet.Config')
+            }}
+          restore-keys: |
+            nuget-${{ runner.os }}-${{ runner.arch }}-backend-
+            nuget-${{ runner.os }}-${{ runner.arch }}-
+
       # Build the root solution so the merchant, licensing, HSN Finder and
       # shared regression suites all compile against the same code.
       - name: Restore backends
@@ -200,8 +213,9 @@ jobs:
       - name: Test backend
         env:
           INTEGRATION_TEST_PREGENERATED_HANDLERS: "1"
-          INTEGRATION_TEST_PARALLELISM: ${{ matrix.suite.name == 'licensing' && '4' || '' }}
+          INTEGRATION_TEST_PARALLELISM: ${{ startsWith(matrix.suite.name, 'licensing-') && '4' || '' }}
           SUITE_ROOTS: ${{ matrix.suite.roots }}
+          TEST_SHARD: ${{ matrix.suite.shard }}
         run: |
           set -euo pipefail
 
@@ -212,16 +226,59 @@ jobs:
             exit 1
           fi
 
+          shard_args_file="$(mktemp)"
+          trap 'rm -f "${shard_args_file}"' EXIT
           for project in "${test_projects[@]}"; do
+            filter_args=()
+            if [[ -n "${TEST_SHARD}" && "${project}" == */Intelibill.Licensing.Integration.Tests.csproj ]]; then
+              assembly="$(dotnet msbuild "${project}" -getProperty:TargetPath -property:Configuration=Release)"
+              # A normal command preserves discovery failures; process substitution would hide a failing helper.
+              python3 .github/scripts/shard-test-classes.py \
+                --assembly "${assembly}" --shard "${TEST_SHARD}" >"${shard_args_file}"
+              mapfile -d '' -t shard_args <"${shard_args_file}"
+              if [ "${#shard_args[@]}" -eq 0 ]; then
+                echo "No class filters emitted for ${TEST_SHARD}."
+                exit 1
+              fi
+              filter_args=(-- "${shard_args[@]}")
+            fi
             dotnet test \
               --project "${project}" \
               --configuration Release \
               --no-build \
-              --no-restore
+              --no-restore \
+              "${filter_args[@]}"
           done
 
+  licensing_startup:
+    name: Test licensing startup without generated handlers
+    needs: changes
+    if: ${{ needs.changes.outputs.licensing_backend == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.nuget/packages
+          key: >-
+            nuget-${{ runner.os }}-${{ runner.arch }}-licensing-startup-${{
+              hashFiles('global.json', '**/Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj', '**/NuGet.Config')
+            }}
+          restore-keys: |
+            nuget-${{ runner.os }}-${{ runner.arch }}-licensing-startup-
+            nuget-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Test licensing startup without generated handlers
-        if: ${{ matrix.suite.name == 'licensing' }}
         run: bash .github/scripts/test-licensing-startup-without-handlers.sh
 
   merchant_web:
@@ -333,6 +390,7 @@ jobs:
       - changes
       - contracts
       - backend
+      - licensing_startup
       - merchant_web
       - admin_web
       - images
@@ -346,6 +404,7 @@ jobs:
           CONTRACTS_RESULT: ${{ needs.contracts.result }}
           PROJECT_RESULTS: >-
             ${{ needs.backend.result }}
+            ${{ needs.licensing_startup.result }}
             ${{ needs.merchant_web.result }}
             ${{ needs.admin_web.result }}
             ${{ needs.images.result }}

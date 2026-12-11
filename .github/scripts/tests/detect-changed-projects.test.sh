@@ -19,8 +19,11 @@ expect() {
 }
 
 merchant_suite='{"name":"merchant","roots":"tests/backend/intelibill tests/backend/shared"}'
-licensing_suite='{"name":"licensing","roots":"tests/backend/licensing tests/backend/shared"}'
-licensing_only_suite='{"name":"licensing","roots":"tests/backend/licensing"}'
+licensing_first='{"name":"licensing-1","roots":"tests/backend/licensing tests/backend/shared","shard":"1/2"}'
+licensing_second='{"name":"licensing-2","roots":"tests/backend/licensing/integration","shard":"2/2"}'
+licensing_suite="${licensing_first},${licensing_second}"
+licensing_only_first='{"name":"licensing-1","roots":"tests/backend/licensing","shard":"1/2"}'
+licensing_only_suite="${licensing_only_first},${licensing_second}"
 shared_suite='{"name":"shared","roots":"tests/backend/shared"}'
 hsn_suite='{"name":"hsn-finder","roots":"tests/backend/hsn-finder-ai"}'
 api_image='{"name":"api","dockerfile":"src/backend/intelibill/Dockerfile","tag":"intelibill-api-pr"}'
@@ -52,6 +55,11 @@ licensing_change=src/backend/licensing/Intelibill.Licensing.Api/Program.cs
 expect 'licensing API' backend_suites "[${licensing_suite}]" "${licensing_change}"
 expect 'licensing API' images "[${licensing_api_image},${licensing_migrate_image}]" "${licensing_change}"
 expect 'licensing API' merchant_web false "${licensing_change}"
+expect 'licensing API startup probe' licensing_backend true "${licensing_change}"
+expect 'merchant API startup probe' licensing_backend false "${merchant_change}"
+expect 'shared backend startup probe' licensing_backend true src/backend/shared/Intelibill.Shared.Web/SafeErrorFactory.cs
+expect 'shared regression-only startup probe' licensing_backend false tests/backend/shared/SafeDiagnosticsConsumerRegressionTests/SomeTests.cs
+expect 'admin web startup probe' licensing_backend false src/frontend/licensing/src/app/app.ts
 for project in Domain Application Api; do
   expect "licensing ${project} unit tests" backend_suites "[${licensing_suite}]" \
     "tests/backend/licensing/unit/Intelibill.Licensing.${project}.Unit.Tests/SomeTests.cs"
@@ -154,6 +162,7 @@ for path in README.md docs/licensing-rollout.md src/backend/intelibill/README.md
   expect "${path}" images '[]' "${path}"
   expect "${path}" merchant_web false "${path}"
   expect "${path}" admin_web false "${path}"
+  expect "${path}" licensing_backend false "${path}"
 done
 
 # The deployment workflow builds nothing; the contracts job still checks it.
@@ -176,7 +185,7 @@ expect 'merchant and HSN finder backends' backend_suites "[${merchant_suite},${h
 
 # --all ignores the changed paths.
 all_outputs="$("${script}" --all </dev/null)"
-for line in "backend_suites=${all_suites}" "images=${all_images}" merchant_web=true admin_web=true; do
+for line in "backend_suites=${all_suites}" "images=${all_images}" merchant_web=true admin_web=true licensing_backend=true; do
   if ! grep -Fqx -- "${line}" <<<"${all_outputs}"; then
     printf 'FAIL: --all\n  missing: %s\n' "${line}" >&2
     failures=$((failures + 1))
@@ -185,7 +194,7 @@ done
 
 # No changed paths at all is valid and selects nothing.
 empty_outputs="$("${script}" </dev/null)"
-for line in 'backend_suites=[]' 'images=[]' 'release_images=[]' merchant_web=false admin_web=false; do
+for line in 'backend_suites=[]' 'images=[]' 'release_images=[]' merchant_web=false admin_web=false licensing_backend=false; do
   if ! grep -Fqx -- "${line}" <<<"${empty_outputs}"; then
     printf 'FAIL: no changes\n  missing: %s\n' "${line}" >&2
     failures=$((failures + 1))
