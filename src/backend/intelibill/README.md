@@ -2,8 +2,7 @@
 
 Multi-shop inventory, GST billing, purchasing, credit, tills, accounting exports, and offline-sale reconciliation API serving the merchant web app ([`src/frontend/intelibill`](../../frontend/intelibill/README.md)).
 
-- Design, lock orders, and invariants: [architecture_doc/architecture.md](architecture_doc/architecture.md)
-- Implementation and integration-test patterns: [architecture_doc/patterns.md](architecture_doc/patterns.md)
+Design, lock orders, and invariants: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 
 ## Build, run, test
 

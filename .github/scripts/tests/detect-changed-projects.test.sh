@@ -157,7 +157,7 @@ done
 # Documentation selects nothing, wherever it lives.
 for path in README.md docs/licensing-rollout.md src/backend/intelibill/README.md \
   src/frontend/intelibill/architecture_doc/architecture.md \
-  tests/contracts/licensing/offline-permit-issuance.md; do
+  .tofu/architecture_doc/architecture.md; do
   expect "${path}" backend_suites '[]' "${path}"
   expect "${path}" images '[]' "${path}"
   expect "${path}" merchant_web false "${path}"

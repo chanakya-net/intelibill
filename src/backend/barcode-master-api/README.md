@@ -2,9 +2,8 @@
 
 Standalone ASP.NET Core MVC service that stores and looks up product records by barcode in PostgreSQL, falling back to Open Food Facts on single-barcode misses. It lives inside the [intelibill monorepo](../../../README.md) with its own solution (`BarcodeAPI.sln`, also listed in root `Intelibill.slnx`) and shares no code with the other backends.
 
-- SDK is pinned in the root `global.json`; target frameworks and package versions are pinned directly in each `.csproj` (`Dapper` is not used — persistence uses EF Core + Npgsql with one parameterized `UNNEST` batch insert).
 - Local `Directory.Build.props` and `Directory.Packages.props` (here and in `tests/backend/barcode-master-api/`) isolate this service from root build settings and Central Package Management; keep those copies identical and never add this service's packages to the root `Directory.Packages.props`.
-- Working notes and quirks: [AGENTS.md](AGENTS.md) and [architecture_doc/architecture.md](architecture_doc/architecture.md).
+- Runtime quirks and constraints: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 
 ## Configuration
 

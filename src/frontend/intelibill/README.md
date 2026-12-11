@@ -5,8 +5,7 @@ offline selling for shop owners and staff. It is a client-rendered Angular PWA (
 only to the [merchant API](../../backend/intelibill/README.md). Shared UI and API types come from
 [`@intelibill/ui` and `@intelibill/api`](../shared/README.md).
 
-- Architecture, state, storage and offline invariants: [architecture_doc/architecture.md](architecture_doc/architecture.md)
-- Coding conventions and layout patterns: [architecture_doc/patterns.md](architecture_doc/patterns.md)
+Architecture, storage, service-worker, and offline invariants: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 
 ## Commands
 
@@ -85,10 +84,3 @@ Playwright suites under `tests/ui-audit/`. Install the browser once with `bun ru
 | `bun run audit:ui:release` | The production build with service workers on. Build first. Only when explicitly requested. |
 | `bun run audit:ui:live` | A smoke run against a real API. Copy `tests/ui-audit/live/live.env.example` first. |
 | `bun run audit:ui:onboarding` | Guided onboarding and disconnected receipt parity against a fixture merchant API on its own PostgreSQL. Builds a web bundle with a throwaway permit key. Needs Docker and the .NET SDK. |
-
-Manual local Docker QA guides:
-
-- [Supplier bills and purchase GST](tests/supplier-gst-manual.md)
-- [GSTR-2B reconciliation](tests/gstr2b-manual.md)
-- [GSTR-3B worksheet](tests/gstr3b-manual.md)
-- [TallyPrime export](tests/tally-export-manual.md)
