@@ -12,6 +12,7 @@ public sealed class GetShopInvitationsQueryHandler(
     IShopRepository shopRepository,
     TimeProvider clock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<IReadOnlyList<ShopInvitationDto>>> HandleAsync(
         GetShopInvitationsQuery query,
@@ -42,4 +43,5 @@ public sealed class GetShopInvitationsQueryHandler(
                 x.CreatedAt))
             .ToList();
     }
+#pragma warning restore CA1062
 }

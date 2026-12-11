@@ -48,6 +48,7 @@ public sealed class PurchaseReceiptValue : BaseEntity
 
     private PurchaseReceiptValue() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<PurchaseReceiptValue> Create(
         Guid shopId,
         Guid inventoryBatchId,
@@ -59,6 +60,7 @@ public sealed class PurchaseReceiptValue : BaseEntity
         DateTimeOffset receivedAt,
         Guid createdBy,
         SupplierPayableBasis payableBasis = SupplierPayableBasis.ReceiptLots)
+#pragma warning restore IB1004
     {
         if (receivedQuantity <= 0)
         {

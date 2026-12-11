@@ -31,8 +31,10 @@ internal sealed partial class MerchantBillingClient : IMerchantCoverageReplaceme
                 CoverageReplacementExceptionsV1.RecoverPath(account, term, key), account, []),
             row => row.AccountId == account && row.TermId == term, ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<CoverageReplacementExceptionOwnerV1>> CoverageExceptionConsentAsync(MerchantBillingCaller caller,
         Guid account, Guid shop, Guid exceptionId, ShopAffiliationConsentAction action, Guid key, CancellationToken ct)
+#pragma warning restore IB1004
     {
         if (action != ShopAffiliationConsentAction.Read && key == Guid.Empty)
         {

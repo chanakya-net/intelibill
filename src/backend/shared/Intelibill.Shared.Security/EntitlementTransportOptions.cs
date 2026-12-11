@@ -11,8 +11,8 @@ public sealed class EntitlementTransportOptions
     public string? LocalPrivateKeyPem { get; init; }
     public string? KeyVaultKeyId { get; init; }
     public string? ManagedIdentityClientId { get; init; }
-    public Dictionary<string, string> PublicKeys { get; init; } = new(StringComparer.Ordinal);
-    public Dictionary<string, string> RetiredPublicKeys { get; init; } = new(StringComparer.Ordinal);
+    public Dictionary<string, string> PublicKeys { get; init; } = [with(StringComparer.Ordinal)];
+    public Dictionary<string, string> RetiredPublicKeys { get; init; } = [with(StringComparer.Ordinal)];
 
     /// <summary>Seconds between a merchant's routine reconciliation requests for one shop, from 50 to one day.</summary>
     public int ReconciliationSeconds { get; init; } = 900;
@@ -36,8 +36,10 @@ public sealed class EntitlementTransportOptions
         Enabled && !RetiredPublicKeys.ContainsKey(key) && PublicKeys.TryGetValue(key, out var pem) &&
         IsDistinct(pem, otherPurposeKeys.Append(LocalPrivateKeyPem)) ? pem : null;
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<string?> TrySignLocalAsync(ServiceAssertionPurpose purpose, string path, byte[] body,
         TimeProvider clock, bool local, IEnumerable<string?> otherPurposeKeys, CancellationToken ct)
+#pragma warning restore IB1004
     {
         if (!CanSignLocally(local, otherPurposeKeys))
         {
@@ -54,6 +56,7 @@ public sealed class EntitlementTransportOptions
         MerchantBillingDelegationV1.IsKeyId(LocalKeyId) &&
         IsDistinct(pem, otherPurposeKeys.Concat(PublicKeys.Values).Concat(RetiredPublicKeys.Values));
 
+#pragma warning disable CA1062 // An explicit null guard on otherKeys would change exception behavior.
     public static bool IsDistinct(string pem, IEnumerable<string?> otherKeys)
     {
         using var candidate = ReadRsa(pem);
@@ -73,6 +76,7 @@ public sealed class EntitlementTransportOptions
         }
         return true;
     }
+#pragma warning restore CA1062
 
     private static RSA? ReadRsa(string pem)
     {

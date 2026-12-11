@@ -83,7 +83,7 @@ internal sealed partial class MerchantClosureConsentStore
         }
 
         var consentId = Guid.NewGuid();
-        await InsertConsentAsync(consentId, review, owner, proposalId, isAccountClosure, input.OperationKey, scopeDigest, ct);
+        await InsertConsentAsync(consentId, review, owner, (proposalId, isAccountClosure), (input.OperationKey, scopeDigest), ct);
         return new RecordedClosureConsent(consentId, request);
     }
 
@@ -113,20 +113,31 @@ internal sealed partial class MerchantClosureConsentStore
                 row.OwnerVersion != access.Owner.Version || row.MembershipId != access.Owner.MembershipId, row.Id);
         }, ct);
 
-    // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
-    private Task<int> InsertConsentAsync(Guid consentId, ShopClosureReviewV1 review, ShopAffiliationConsentStore.LiveOwner owner,
-        Guid proposal, bool isAccountClosure, Guid operation, string digest, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
-        INSERT INTO public.shop_closure_consents
-            (id, shop_id, account_id, affiliation_id, proposal_id, is_account_closure, operation_key, actor_id, membership_id,
-             owner_version, closure_version, scope_digest, work_digest, evidence, recorded_at)
-        VALUES ({consentId}, {review.ShopId}, {review.AccountId}, {review.AffiliationRequestId}, {proposal},
-            {isAccountClosure}, {operation}, {owner.ActorId}, {owner.MembershipId}, {owner.Version}, {review.ClosureVersion},
-            {digest}, {review.WorkDigest}, {JsonSerializer.Serialize(review, Json)}::jsonb, clock_timestamp())
-        """, ct);
+    private Task<int> InsertConsentAsync(
+        Guid consentId,
+        ShopClosureReviewV1 review,
+        ShopAffiliationConsentStore.LiveOwner owner,
+        (Guid Proposal, bool IsAccountClosure) target,
+        (Guid Operation, string Digest) evidence,
+        CancellationToken ct)
+    {
+        var (proposal, isAccountClosure) = target;
+        var (operation, digest) = evidence;
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
+        return db.Database.ExecuteSqlAsync($"""
+            INSERT INTO public.shop_closure_consents
+                (id, shop_id, account_id, affiliation_id, proposal_id, is_account_closure, operation_key, actor_id, membership_id,
+                 owner_version, closure_version, scope_digest, work_digest, evidence, recorded_at)
+            VALUES ({consentId}, {review.ShopId}, {review.AccountId}, {review.AffiliationRequestId}, {proposal},
+                {isAccountClosure}, {operation}, {owner.ActorId}, {owner.MembershipId}, {owner.Version}, {review.ClosureVersion},
+                {digest}, {review.WorkDigest}, {JsonSerializer.Serialize(review, Json)}::jsonb, clock_timestamp())
+            """, ct);
+    }
 
     // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
     private IQueryable<ConsentRow> ConsentRows(Guid shop) => db.Database.SqlQuery<ConsentRow>($"""
-        SELECT id, account_id, proposal_id, affiliation_id, operation_key, actor_id, membership_id, owner_version, closure_version, is_account_closure,
+        SELECT id, account_id, proposal_id, affiliation_id, operation_key, actor_id, membership_id, owner_version, closure_version,
+            is_account_closure,
             scope_digest, work_digest, evidence->>'shopName' AS shop_name, recorded_at FROM public.shop_closure_consents
         WHERE shop_id = {shop}
         """);

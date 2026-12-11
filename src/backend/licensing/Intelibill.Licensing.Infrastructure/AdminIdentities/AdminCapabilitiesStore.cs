@@ -67,8 +67,13 @@ internal sealed class AdminCapabilitiesStore(LicensingDbContext context, IAdminR
     {
         foreach (var session in sessions)
         {
-            await AdminSessionRevocation.StageAsync(context, audit, session, now, BootstrapAuditAction.DeviceSessionRevoked,
-                AuditReason.AdminAuthorityChanged, token, AuditActor.System);
+            await AdminSessionRevocation.StageAsync(
+                context,
+                audit,
+                (session, now),
+                (BootstrapAuditAction.DeviceSessionRevoked, AuditReason.AdminAuthorityChanged),
+                token,
+                AuditActor.System);
         }
     }
 

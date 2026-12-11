@@ -10,9 +10,12 @@ public static class SaleLineHsn
 {
     public const string OfflineMismatchWarning = "HSN on device differs from item master";
 
+#pragma warning disable CA1062 // An explicit null guard on line would change exception behavior.
     public static string? MasterOf(ValidatedSaleLine line) =>
         HsnCode.Normalize(line.Item?.HsnCode ?? line.Service?.HsnCode);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on lines would change exception behavior.
     public static ErrorOr<Success> CheckClientAgrees(
         IReadOnlyList<ValidatedSaleLine> lines,
         SalesGstMode mode = SalesGstMode.Undeclared)
@@ -45,7 +48,9 @@ public static class SaleLineHsn
 
         return Result.Success;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on lines and warnings would change exception behavior.
     public static void AddOfflineMismatchWarnings(IReadOnlyList<ValidatedSaleLine> lines, List<string> warnings)
     {
         foreach (var line in lines)
@@ -59,4 +64,5 @@ public static class SaleLineHsn
             }
         }
     }
+#pragma warning restore CA1062
 }

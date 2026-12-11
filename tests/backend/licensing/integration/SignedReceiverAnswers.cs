@@ -15,8 +15,9 @@ namespace Intelibill.Licensing.Integration.Tests;
 internal sealed partial class SignedReceiverAnswers : IDisposable
 {
     // Literal paths: these are the bytes on the wire, so a renamed constant must not move them.
-    internal static readonly HashSet<string> Receivers = new(StringComparer.Ordinal)
-    {
+    internal static readonly HashSet<string> Receivers =
+    [
+        with(StringComparer.Ordinal),
         "/internal/licensing/v1/customer/affiliation-decisions",
         "/internal/licensing/v1/merchant-events/acknowledgement",
         "/internal/licensing/v1/merchant-events/capacity-reduction",
@@ -30,7 +31,7 @@ internal sealed partial class SignedReceiverAnswers : IDisposable
         "/internal/licensing/v1/merchant-events/device-observation",
         "/internal/licensing/v1/merchant-events/reconciliation",
         "/internal/licensing/v1/shop-registrations",
-    };
+    ];
 
     private readonly SignedResponseRecorder _calls;
 

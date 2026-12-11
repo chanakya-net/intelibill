@@ -12,8 +12,10 @@ using Npgsql;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
+#pragma warning restore CA1506
 {
     private static readonly string[] NewTables = [
         "shop_expiry_states",
@@ -62,8 +64,10 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
         return (shop.Id, actor.Id, item.Id, batch.Id, sale.Id);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Audit_IsReadOnlyExplicitShopAndMatchesReadinessIncludingOverrideBoundaryAndReset()
+#pragma warning restore CA1506
     {
         var own = await SeedAsync();
         var foreign = await SeedAsync();
@@ -206,9 +210,15 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
     [InlineData("UPDATE inventory_batches SET quarantined_quantity=quantity+1 WHERE id=@batch")]
     [InlineData("UPDATE shop_expiry_states SET catalog_version=0 WHERE shop_id=@shop")]
     [InlineData("UPDATE shop_expiry_states SET default_policy_version=catalog_version+1 WHERE shop_id=@shop")]
-    [InlineData("INSERT INTO expiry_policy_revisions SELECT gen_random_uuid(),shop_id,item_id,2,3,false,true,7,false,actor_user_id,'invalid mode',effective_at,false FROM expiry_policy_revisions WHERE shop_id=@shop")]
-    [InlineData("INSERT INTO expiry_policy_revisions SELECT gen_random_uuid(),shop_id,item_id,2,0,false,true,366,false,actor_user_id,'invalid warning days',effective_at,false FROM expiry_policy_revisions WHERE shop_id=@shop")]
-    [InlineData("INSERT INTO expiry_policy_revisions SELECT gen_random_uuid(),shop_id,item_id,2,0,false,true,-1,false,actor_user_id,'invalid warning days',effective_at,false FROM expiry_policy_revisions WHERE shop_id=@shop")]
+    [InlineData(
+        "INSERT INTO expiry_policy_revisions SELECT gen_random_uuid(),shop_id,item_id,2,3,false,true,7,false," +
+        "actor_user_id,'invalid mode',effective_at,false FROM expiry_policy_revisions WHERE shop_id=@shop")]
+    [InlineData(
+        "INSERT INTO expiry_policy_revisions SELECT gen_random_uuid(),shop_id,item_id,2,0,false,true,366,false," +
+        "actor_user_id,'invalid warning days',effective_at,false FROM expiry_policy_revisions WHERE shop_id=@shop")]
+    [InlineData(
+        "INSERT INTO expiry_policy_revisions SELECT gen_random_uuid(),shop_id,item_id,2,0,false,true,-1,false," +
+        "actor_user_id,'invalid warning days',effective_at,false FROM expiry_policy_revisions WHERE shop_id=@shop")]
     public async Task DatabaseConstraints_RejectInvalidPolicyAndPhysicalSubsetRanges(string sql)
     {
         var seed = await SeedAsync();
@@ -236,7 +246,8 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
         await using var connection = new NpgsqlConnection(_database!.MigratorConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            $"insert into {table} select (jsonb_populate_record(null::{table}, to_jsonb(t) || @patch::jsonb || jsonb_build_object('id', gen_random_uuid()))).* from {table} t where shop_id=@shop",
+            $"insert into {table} select (jsonb_populate_record(null::{table}, to_jsonb(t) || @patch::jsonb || " +
+            $"jsonb_build_object('id', gen_random_uuid()))).* from {table} t where shop_id=@shop",
             connection);
         command.Parameters.AddWithValue("shop", shop);
         command.Parameters.AddWithValue("patch", patch);

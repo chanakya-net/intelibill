@@ -186,7 +186,8 @@ public sealed partial class CheckoutRecoveryTests
         Assert.Equal(reference, await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.Hosts.LicensingOwner,
             $"SELECT provider_order_reference FROM public.payment_attempt_sessions WHERE {where}"));
         Assert.Equal(1L, await fixture.CountAsync("verified_payments",
-            $"{where} AND provider_account_id = 'local-simulator' AND environment = 'Development' AND configuration_version = 'development-simulator/1'"));
+            $"{where} AND provider_account_id = 'local-simulator' AND environment = 'Development' AND " +
+            $"configuration_version = 'development-simulator/1'"));
         Assert.Equal(1L, await fixture.CountAsync("payment_fulfilment_deliveries", $"order_id = '{quote.OrderId:D}'"));
 
         var dir = Environment.GetEnvironmentVariable("CHECKOUT_RECOVERY_EVIDENCE_DIR");

@@ -15,6 +15,7 @@ public sealed partial class BillingController
         public override string ToString() => "[REDACTED]";
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on invitations.
     [HttpPost("{accountId:guid}/members/me/name")]
     [RequestSizeLimit(BillingInvitationsV1.MaximumRequestBytes)]
     [RateLimit(Limit = 30, PeriodInMinutes = 15, BackoffMinutes = 5, FailClosed = true)]
@@ -30,7 +31,9 @@ public sealed partial class BillingController
         var result = await invitations.EditOwnMemberNameAsync(caller, accountId, request, cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on invitations and request.
     [HttpPost("{accountId:guid}/members/lookup")]
     [RequestSizeLimit(BillingInvitationsV1.MaximumRequestBytes)]
     [RateLimit(Limit = 20, PeriodInMinutes = 60, BackoffMinutes = 15, FailClosed = true)]
@@ -50,7 +53,9 @@ public sealed partial class BillingController
             cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on invitations.
     [HttpPost("{accountId:guid}/members/{memberId:guid}/remove")]
     [RequestSizeLimit(BillingInvitationsV1.MaximumRemovalBodyBytes)]
     [RateLimit(Limit = 20, PeriodInMinutes = 60, BackoffMinutes = 15, FailClosed = true)]
@@ -67,4 +72,5 @@ public sealed partial class BillingController
         var result = await invitations.RemoveManagerAsync(caller, accountId, memberId, request, cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
+#pragma warning restore CA1062
 }

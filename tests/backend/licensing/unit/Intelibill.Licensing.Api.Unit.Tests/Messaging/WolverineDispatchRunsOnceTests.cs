@@ -42,7 +42,7 @@ public sealed partial class WolverineDispatchRunsOnceTests
     [Fact]
     public async Task An_abandoned_read_ends_as_the_same_read_abandoned_in_an_endpoint()
     {
-        var logs = new CapturedEvents();
+        using var logs = new CapturedEvents();
         await using var host = await ProbeHosts.StartAsync(
             services: services =>
             {

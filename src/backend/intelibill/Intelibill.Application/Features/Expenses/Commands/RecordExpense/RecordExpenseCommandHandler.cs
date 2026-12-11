@@ -27,6 +27,7 @@ public sealed class RecordExpenseCommandHandler(
     ExpenseGstStager gst,
     ISupplierGstDocumentGuard gstDocuments)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.NewTrading)]
     public async Task<ErrorOr<ExpenseDto>> HandleAsync(
         RecordExpenseCommand command,
@@ -72,6 +73,7 @@ public sealed class RecordExpenseCommandHandler(
             ct => PostAsync(command, ct),
             cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ExpenseDto>> PostAsync(RecordExpenseCommand command, CancellationToken cancellationToken)
     {
@@ -95,20 +97,13 @@ public sealed class RecordExpenseCommandHandler(
             return fence.Errors;
         }
 
-        if (command.TenderLine is not null && command.SettlementEvidence is not null)
+        var payment = await CheckSettlementEvidenceAsync(command, cancellationToken);
+        if (payment.IsError)
         {
-            return Errors.Till.SettlementEvidenceInvalid;
+            return payment.Errors;
         }
 
-        var evidence = command.SettlementEvidence ?? (command.TenderLine is null
-            ? null
-            : new TillSettlementEvidence(TillSettlementDisposition.MoneyPaid, command.TenderLine, "Expense payment"));
-        var tillEnabled = await settlement.IsEnabledAsync(command.ShopId, cancellationToken);
-        if ((tillEnabled || evidence is not null) && (command.Amount <= 0 || !TillMoney.IsValid(command.Amount)))
-        {
-            return Errors.Till.AmountInvalid;
-        }
-
+        var evidence = payment.Value;
         var acquired = await settlement.AcquireAsync(
             command.ShopId, command.UserId, command.Till, command.OperationKey, evidence,
             -command.Amount, command.ExpenseDate, cancellationToken);
@@ -122,6 +117,39 @@ public sealed class RecordExpenseCommandHandler(
             return currentDenial;
         }
 
+        var created = await BuildExpenseAsync(command, fence.Value, evidence, cancellationToken);
+        if (created.IsError)
+        {
+            return created.Errors;
+        }
+
+        var (category, expense, gstDetail) = created.Value;
+
+        if (gstDetail is { } detail && await gstDocuments.LockAndCheckExpenseAsync(
+                detail.ShopId, detail.SupplierGstin, detail.FiscalYearStart, detail.BillNumberKey, null, cancellationToken))
+        {
+            return Errors.Expense.GstBillDuplicate;
+        }
+
+        await gst.StageAsync(gstDetail, cancellationToken);
+        var appended = await settlement.AppendAsync(
+            acquired.Value, TillMovementSource.Expense, expense.Id, command.UserId, command.OperationKey, evidence, cancellationToken);
+        if (appended.IsError)
+        {
+            return appended.Errors;
+        }
+
+        await expenseRepository.AddAsync(expense, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return ExpenseDtoMapper.Map(expense, category.Name, gstDetail);
+    }
+
+    private async Task<ErrorOr<(ExpenseCategory Category, Expense Expense, ExpenseGstDetail? GstDetail)>> BuildExpenseAsync(
+        RecordExpenseCommand command,
+        PostingPeriodLease fence,
+        TillSettlementEvidence? evidence,
+        CancellationToken cancellationToken)
+    {
         var category = await UpsertCategoryAsync(command.ShopId, command.CategoryName.Trim(), cancellationToken);
 
         var expense = Expense.Create(
@@ -136,29 +164,13 @@ public sealed class RecordExpenseCommandHandler(
             evidence);
         ErrorOr<ExpenseGstDetail?> gstDetail = command.Gst is null
             ? (ExpenseGstDetail?)null
-            : await gst.BuildAsync(expense, command.Gst, fence.Value.Inward, cancellationToken);
+            : await gst.BuildAsync(expense, command.Gst, fence.Inward, cancellationToken);
         if (gstDetail.IsError)
         {
             return gstDetail.Errors;
         }
 
-        if (gstDetail.Value is { } detail && await gstDocuments.LockAndCheckExpenseAsync(
-                detail.ShopId, detail.SupplierGstin, detail.FiscalYearStart, detail.BillNumberKey, null, cancellationToken))
-        {
-            return Errors.Expense.GstBillDuplicate;
-        }
-
-        await gst.StageAsync(gstDetail.Value, cancellationToken);
-        var appended = await settlement.AppendAsync(
-            acquired.Value, TillMovementSource.Expense, expense.Id, command.UserId, command.OperationKey, evidence, cancellationToken);
-        if (appended.IsError)
-        {
-            return appended.Errors;
-        }
-
-        await expenseRepository.AddAsync(expense, cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return ExpenseDtoMapper.Map(expense, category.Name, gstDetail.Value);
+        return (category, expense, gstDetail.Value);
     }
 
     private async Task<ExpenseCategory> UpsertCategoryAsync(Guid shopId, string categoryName, CancellationToken ct)
@@ -188,4 +200,25 @@ public sealed class RecordExpenseCommandHandler(
             command.TenderLine,
             command.SettlementEvidence,
         }, command.Gst);
+
+    private async Task<ErrorOr<TillSettlementEvidence?>> CheckSettlementEvidenceAsync(
+        RecordExpenseCommand command,
+        CancellationToken cancellationToken)
+    {
+        if (command.TenderLine is not null && command.SettlementEvidence is not null)
+        {
+            return Errors.Till.SettlementEvidenceInvalid;
+        }
+
+        var evidence = command.SettlementEvidence ?? (command.TenderLine is null
+            ? null
+            : new TillSettlementEvidence(TillSettlementDisposition.MoneyPaid, command.TenderLine, "Expense payment"));
+        var tillEnabled = await settlement.IsEnabledAsync(command.ShopId, cancellationToken);
+        if ((tillEnabled || evidence is not null) && (command.Amount <= 0 || !TillMoney.IsValid(command.Amount)))
+        {
+            return Errors.Till.AmountInvalid;
+        }
+
+        return evidence;
+    }
 }

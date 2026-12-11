@@ -27,7 +27,9 @@ public class InvoiceErrorLineMetadataTests
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Invoice.HsnRequired.Code, result.FirstError.Code);
+#pragma warning disable xUnit2032 // Keep the original assertion and its failure diagnostics.
         var affected = Assert.IsAssignableFrom<IReadOnlyList<AffectedSaleLine>>(
+#pragma warning restore xUnit2032
             result.FirstError.Metadata?[ErrorLineMetadata.Key]);
         Assert.Equal(
             [new AffectedSaleLine(2, "Sample No HSN", "BC-2"), new AffectedSaleLine(3, "Short HSN Cable", "BC-3")],
@@ -49,7 +51,9 @@ public class InvoiceErrorLineMetadataTests
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Invoice.SupplyClassRequired.Code, result.FirstError.Code);
+#pragma warning disable xUnit2032 // Keep the original assertion and its failure diagnostics.
         var affected = Assert.IsAssignableFrom<IReadOnlyList<AffectedSaleLine>>(
+#pragma warning restore xUnit2032
             result.FirstError.Metadata?[ErrorLineMetadata.Key]);
         Assert.Equal(
             [new AffectedSaleLine(1, "Rice Bag", "BC-R1"), new AffectedSaleLine(3, "Salt Pack", "BC-S1")],
@@ -70,7 +74,9 @@ public class InvoiceErrorLineMetadataTests
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Invoice.CompositionCannotCollectTax.Code, result.FirstError.Code);
+#pragma warning disable xUnit2032 // Keep the original assertion and its failure diagnostics.
         var affected = Assert.IsAssignableFrom<IReadOnlyList<AffectedSaleLine>>(
+#pragma warning restore xUnit2032
             result.FirstError.Metadata?[ErrorLineMetadata.Key]);
         Assert.Equal([new AffectedSaleLine(2, "Taxed Item", "BC-1")], affected);
     }

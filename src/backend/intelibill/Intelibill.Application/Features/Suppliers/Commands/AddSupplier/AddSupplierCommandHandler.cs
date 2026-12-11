@@ -21,6 +21,7 @@ public sealed class AddSupplierCommandHandler(
     PartyCreation creation,
     PartyCounterpartCreation counterpart)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<SupplierDto>> HandleAsync(AddSupplierCommand command, CancellationToken cancellationToken)
     {
@@ -61,6 +62,7 @@ public sealed class AddSupplierCommandHandler(
             return Errors.Shop.GstLookupExpired;
         }
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<SupplierDto>> CreateAsync(AddSupplierCommand command, ShopLicenceLease lease, CancellationToken ct)
     {

@@ -149,9 +149,7 @@ public sealed partial class NotificationPlanner(
                 context,
                 evaluated,
                 memberPageSize,
-                commercialRecipients,
-                commercialUserIds,
-                shopMembersCache,
+                (commercialRecipients, commercialUserIds, shopMembersCache),
                 writes,
                 ct);
             if (!collected)
@@ -304,8 +302,11 @@ public sealed partial class NotificationPlanner(
     public static byte[] HashEmail(string normalizedEmail) =>
         SHA256.HashData(Encoding.UTF8.GetBytes(NormalizeEmail(normalizedEmail)));
 
+#pragma warning disable CA1062 // An explicit null guard on email would change exception behavior.
     public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on normalizedEmail would change exception behavior.
     /// <summary>
     /// Produces a bounded masked destination hint that never equals the full email address for any
     /// valid local-part length, including single-character local parts.
@@ -335,6 +336,7 @@ public sealed partial class NotificationPlanner(
         var hint = $"{prefix}@{domain}";
         return string.Equals(hint, normalizedEmail, StringComparison.OrdinalIgnoreCase) ? "***" : hint;
     }
+#pragma warning restore CA1062
 
     private sealed class PassTotals
     {

@@ -52,8 +52,8 @@ internal sealed class SalesExportStreamingProducer(
         }
 
         var writeResult = string.Equals(parameters.Format, SalesExportFormat.Xlsx, StringComparison.OrdinalIgnoreCase)
-            ? await StreamExcelAsync(shop, user, startDate, endDate, parameters.DatasetLevel, destination, cancellationToken)
-            : await StreamPdfAsync(shop, user, startDate, endDate, parameters.DatasetLevel, destination, cancellationToken);
+            ? await StreamExcelAsync(shop, user, (startDate, endDate), parameters.DatasetLevel, destination, cancellationToken)
+            : await StreamPdfAsync(shop, user, (startDate, endDate), parameters.DatasetLevel, destination, cancellationToken);
         if (writeResult.IsError)
         {
             return writeResult.Errors;
@@ -91,12 +91,12 @@ internal sealed class SalesExportStreamingProducer(
     private async Task<ErrorOr<Success>> StreamExcelAsync(
         Shop shop,
         User user,
-        DateOnly startDate,
-        DateOnly endDate,
+        (DateOnly StartDate, DateOnly EndDate) period,
         string datasetLevel,
         Stream destination,
         CancellationToken cancellationToken)
     {
+        var (startDate, endDate) = period;
         var window = new ExportWindow(startDate, endDate);
         var metadata = new SalesExportMetadataDto(
             shop.Name,
@@ -141,12 +141,12 @@ internal sealed class SalesExportStreamingProducer(
     private async Task<ErrorOr<Success>> StreamPdfAsync(
         Shop shop,
         User user,
-        DateOnly startDate,
-        DateOnly endDate,
+        (DateOnly StartDate, DateOnly EndDate) period,
         string datasetLevel,
         Stream destination,
         CancellationToken cancellationToken)
     {
+        var (startDate, endDate) = period;
         var window = new ExportWindow(startDate, endDate);
         await using var snapshot = await readStore.OpenSnapshotAsync(cancellationToken);
         var counts = await snapshot.CountAsync(

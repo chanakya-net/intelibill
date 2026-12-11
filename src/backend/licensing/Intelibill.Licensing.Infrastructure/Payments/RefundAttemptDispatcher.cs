@@ -194,8 +194,8 @@ internal sealed class RefundAttemptDispatcher(LicensingDbContext db, IPaymentGat
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var applied = await db.Database.SqlQuery<bool>(
                 $"""
-                            SELECT nullif(current_setting('app.billing_account_id', true),'')::uuid IS NOT DISTINCT FROM {lease.AccountId} AS "Value"
-                            """)
+                SELECT nullif(current_setting('app.billing_account_id', true),'')::uuid IS NOT DISTINCT FROM {lease.AccountId} AS "Value"
+                """)
             .SingleAsync(ct);
         if (applied)
         {

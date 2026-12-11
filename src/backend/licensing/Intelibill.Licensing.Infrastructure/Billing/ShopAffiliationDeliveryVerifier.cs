@@ -19,18 +19,29 @@ internal sealed partial class MerchantBillingDelegationVerifier
     public VerifiedAffiliationDelivery? VerifyDelivery(string token)
     {
         var proof = VerifyConsent(token, ShopAffiliationDeliveryV1.Section, ShopAffiliationDeliveryV1.TokenType,
-            ShopAffiliationDeliveryV1.Issuer, ShopAffiliationDeliveryV1.Audience, ShopAffiliationsV1.DeliveryPath,
+            (ShopAffiliationDeliveryV1.Issuer, ShopAffiliationDeliveryV1.Audience), ShopAffiliationsV1.DeliveryPath,
             ShopTrialsV1.DeliverySection);
         return proof is null ? null : new(proof.ReplayId, proof.ExpiresAt, proof.Digest);
     }
 
     public TrialDeliveryProof? VerifyTrialDelivery(string token) =>
-        VerifyConsent(token, ShopTrialsV1.DeliverySection, ShopTrialsV1.DeliveryType, ShopTrialsV1.DeliveryIssuer,
-            ShopTrialsV1.DeliveryAudience, ShopTrialsV1.DeliveryPath, ShopAffiliationDeliveryV1.Section);
+        VerifyConsent(
+            token,
+            ShopTrialsV1.DeliverySection,
+            ShopTrialsV1.DeliveryType,
+            (ShopTrialsV1.DeliveryIssuer, ShopTrialsV1.DeliveryAudience),
+            ShopTrialsV1.DeliveryPath,
+            ShopAffiliationDeliveryV1.Section);
 
-    private TrialDeliveryProof? VerifyConsent(string token, string section, string type, string issuer,
-        string audience, string path, string otherDeliverySection)
+    private TrialDeliveryProof? VerifyConsent(
+        string token,
+        string section,
+        string type,
+        (string Issuer, string Audience) parties,
+        string path,
+        string otherDeliverySection)
     {
+        var (issuer, audience) = parties;
         if (token.Length > MerchantBillingDelegationV1.MaximumTokenLength ||
             token.Split('.') is not [var headerPart, var payloadPart, var signaturePart] ||
             !IsBase64Url(headerPart) || !IsBase64Url(payloadPart) || !IsBase64Url(signaturePart))

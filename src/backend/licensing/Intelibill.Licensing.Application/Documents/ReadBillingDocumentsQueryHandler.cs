@@ -12,7 +12,7 @@ public sealed class ReadBillingDocumentsQueryHandler(IManualPaymentStore authori
     public Task<ErrorOr<BillingDocumentList>> Handle(ReadBillingDocumentsQuery message, CancellationToken ct)
     {
         var (caller, account, order, beforeVersion) = message;
-        return authority.InManualScopeAsync<BillingDocumentList>(caller, account, order, false, false, async (_, token) =>
+        return authority.InManualScopeAsync<BillingDocumentList>(caller, (account, order), false, false, async (_, token) =>
         {
             if (beforeVersion is <= 1)
             {

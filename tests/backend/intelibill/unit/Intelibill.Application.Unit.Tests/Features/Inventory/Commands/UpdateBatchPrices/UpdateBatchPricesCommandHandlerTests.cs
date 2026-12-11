@@ -100,7 +100,7 @@ public sealed class UpdateBatchPricesCommandHandlerTests
     {
         UseRole(ShopRole.Owner);
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .ThrowsAsync(new DbUpdateConcurrencyException("conflict", new List<IUpdateEntry>()));
+            .ThrowsAsync(new DbUpdateConcurrencyException("conflict", (List<IUpdateEntry>)[]));
 
         var result = await CreateHandler().HandleAsync(Command(salesPrice: 130m), CancellationToken.None);
 

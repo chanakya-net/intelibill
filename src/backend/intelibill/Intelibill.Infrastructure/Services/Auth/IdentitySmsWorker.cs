@@ -28,7 +28,9 @@ internal sealed partial class IdentitySmsWorker(IServiceScopeFactory scopes, ILo
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             // Never log the exception itself: a provider client puts the request body, and so the
             // code and the full destination, into its message.
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception) { LogDeliveryFailure(logger); }
+#pragma warning restore CA1031
         }
     }
 

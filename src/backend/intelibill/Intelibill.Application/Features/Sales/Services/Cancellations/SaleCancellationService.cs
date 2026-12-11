@@ -134,6 +134,7 @@ public sealed class SaleCancellationService(
             true, cash > 0, SaleCancellationCompletionPolicy.RequiresProof(decision));
     }
 
+#pragma warning disable CA1062 // An explicit null guard on request would change exception behavior.
     public async Task<ErrorOr<SaleCancellationDto>> CancelAsync(
         Guid actorUserId,
         Guid shopId,
@@ -202,6 +203,7 @@ public sealed class SaleCancellationService(
 
         return result;
     }
+#pragma warning restore CA1062
     private async Task<ErrorOr<SaleCancellationDto>> PostAsync(Shop shop, Guid actorUserId, Guid saleId,
         CancelSaleRequest request, CancellationToken token)
     {
@@ -263,8 +265,28 @@ public sealed class SaleCancellationService(
         {
             return afterLock;
         }
+
+        var cancellation = await CheckCancellationAsync(shop, saleId, request, lease, day, token);
+        if (cancellation.IsError)
+        {
+            return cancellation.Errors;
+        }
+
+        var (sale, e) = cancellation.Value;
+
+        return await RecordAsync(new CancellationRequest(shop, actorUserId, request), sale, (day, now), e, (acquired.Value, lease), token);
+    }
+
+    private async Task<ErrorOr<(Sale Sale, SaleCancellationEvaluation E)>> CheckCancellationAsync(
+        Shop shop,
+        Guid saleId,
+        CancelSaleRequest request,
+        ShopLicenceLease lease,
+        BusinessDay day,
+        CancellationToken token)
+    {
         // AuthorizeAsync deliberately did not track a sale or its dependencies.
-        var sale = await sales.GetByIdAsync(saleId, shopId, token);
+        var sale = await sales.GetByIdAsync(saleId, shop.Id, token);
         if (sale is null)
         {
             return Errors.Sale.NotFound(saleId);
@@ -280,7 +302,7 @@ public sealed class SaleCancellationService(
             return Errors.SaleCancellation.VersionConflict;
         }
 
-        var e = await policy.EvaluateReceiptAsync(shopId, sale, day, token);
+        var e = await policy.EvaluateReceiptAsync(shop.Id, sale, day, token);
         if (SaleCancellationCompletionPolicy.Denial(lease.CurrentDecision()) is { } afterEvaluation)
         {
             return afterEvaluation;
@@ -305,13 +327,25 @@ public sealed class SaleCancellationService(
                     : "A sale with no paid amount must not confirm a cash refund.");
         }
 
-        return await RecordAsync(shop, actorUserId, request, sale, day, now, e, acquired.Value, lease, token);
+        return (sale, e);
     }
 
-    private async Task<ErrorOr<SaleCancellationDto>> RecordAsync(Shop shop, Guid actorUserId, CancelSaleRequest request,
-        Sale sale, BusinessDay day, DateTimeOffset now, SaleCancellationEvaluation e, TillSession? session,
-        ShopLicenceLease lease, CancellationToken token)
+    private readonly record struct CancellationRequest(
+        Shop Shop,
+        Guid ActorUserId,
+        CancelSaleRequest Request);
+
+    private async Task<ErrorOr<SaleCancellationDto>> RecordAsync(CancellationRequest cancellationRequest,
+        Sale sale,
+        (BusinessDay Day, DateTimeOffset Now) posting,
+        SaleCancellationEvaluation e,
+        (TillSession? Session, ShopLicenceLease Lease) authority,
+        CancellationToken token)
     {
+        var (shop, actorUserId, request) = cancellationRequest;
+        var (day, now) = posting;
+        var (session, lease) = authority;
+
         var shopId = shop.Id;
         var restoration = await stock.LockHeldBatchesAndStageStockAsync(sale, actorUserId, request.Reason.Trim(), day, now, e, token);
         if (restoration.IsError)

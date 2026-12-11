@@ -67,6 +67,7 @@ public sealed class SaleReturnItem : BaseEntity, IQuarantineSource
         AdjustmentNonTaxAmount = line.NonTaxAmount;
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static ErrorOr<SaleReturnItem> Create(
         Guid shopId,
         Guid saleId,
@@ -82,6 +83,7 @@ public sealed class SaleReturnItem : BaseEntity, IQuarantineSource
         decimal taxableAmount,
         decimal taxAmount,
         string? notes)
+#pragma warning restore IB1004
     {
         if (quantity <= 0)
         {

@@ -36,6 +36,7 @@ internal sealed class GstCataloguePreparationRepository(ApplicationDbContext db)
     public async Task AddScanAsync(GstCatalogueScan scan, CancellationToken ct = default) =>
         await db.GstCatalogueScans.AddAsync(scan, ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<(IReadOnlyList<GstCatalogueScanRow> Rows, int TotalCount)> GetRowsPageAsync(
         Guid shopId,
         Guid scanId,
@@ -44,6 +45,7 @@ internal sealed class GstCataloguePreparationRepository(ApplicationDbContext db)
         int page,
         int pageSize,
         CancellationToken ct = default)
+#pragma warning restore IB1004
     {
         var query = db.GstCatalogueScanRows
             .AsNoTracking()

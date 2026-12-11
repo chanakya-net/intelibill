@@ -68,8 +68,10 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         Assert.Equal(sourceProof, await ReadProofAsync(binding));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static EntitlementSnapshotV1 Snapshot(Binding binding, Guid account, Guid eventId, Guid request, long shopRevision,
         DateTimeOffset accountVerified, DateTimeOffset shopVerified) =>
+#pragma warning restore IB1004
         new(1, EntitlementSnapshotsV1.PolicyVersion, eventId, account, binding.ShopId, request,
             new(shopRevision, accountVerified, "Unrestricted", null),
             new(shopRevision, shopVerified, "Active", binding.TermId, "Trial", VerifiedAt.AddDays(-1), VerifiedAt.AddDays(10),

@@ -32,7 +32,9 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         finally { scratch.Delete(recursive: true); }
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task RunAsync(string evidence, string scratch)
+#pragma warning restore CA1506
     {
         var clock = new BillingDelegationClock { Now = WholeSecondStart };
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(
@@ -78,6 +80,8 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         await RecordAsync(fixture, purchase, adminRoot, merchantRoot, evidence, ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private static async Task CoordinateAsync(
         Process process,
         SimulatorPurchaseFixture fixture,
@@ -87,6 +91,8 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         ProviderSwitchApiRelay adminApi,
         string scratch,
         CancellationToken ct)
+#pragma warning restore CA1506
+#pragma warning restore IB1004
     {
         if (!await WaitAsync(process, scratch, "started", ct))
         {
@@ -136,26 +142,9 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
             return;
         }
 
-        Assert.Equal(0L, await fixture.CountAsync("verified_payments"));
-        Assert.Equal(2L, await fixture.CountAsync("development_gateway_sessions"));
-        adminApi.Upstream = fixture.Delivery.LicensingApi.BaseAddress!;
-        merchantApi.Upstream = purchase.Payer.Client.BaseAddress!;
-        var attempt = (Guid)(await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.Hosts.LicensingOwner,
-            "SELECT attempt_id FROM public.payment_attempts WHERE provider_account_id = 'simulator-a'"))!;
-        await CaptureAsync(purchase.Payer.Client, purchase.Quote, attempt);
-        var reference = (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.Hosts.LicensingOwner,
-            $"SELECT provider_order_reference FROM public.payment_attempt_sessions WHERE attempt_id = '{attempt:D}'"))!;
+        var reference = await CaptureSimulatorAttemptAsync(fixture, purchase, merchantApi, adminApi);
         using var client = fixture.Hosts.Licensing.CreateClient();
-        for (var i = 0; i < 2; i++)
-        {
-            using var receipt = await ProviderSwitchTests.SimulatorEventAsync(
-                client,
-                reference,
-                "browser-original-capture",
-                "provider-switch-simulator-a-webhook-fixture");
-            Assert.Equal(HttpStatusCode.NoContent, receipt.StatusCode);
-        }
-        await PaymentWebhooksTests.DrainAsync(fixture.Hosts.Licensing.Services, fixture.CheckoutClock);
+        await VerifySimulatorReplayAsync(fixture, reference, client);
         await ReceiptCheckpointAsync(fixture, purchase, scratch, "applying", ct);
         await MarkAsync(scratch, "captured", "", ct);
         if (!await WaitAsync(process, scratch, "applying", ct))
@@ -169,6 +158,41 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         await FullPaymentAcceptanceTests.AssertDeliveryAsync(fixture, purchase, 1);
         await ReceiptCheckpointAsync(fixture, purchase, scratch, "applied", ct);
         await MarkAsync(scratch, "delivered", "", ct);
+    }
+
+    private static async Task<string> CaptureSimulatorAttemptAsync(
+        SimulatorPurchaseFixture fixture,
+        Purchase purchase,
+        ProviderSwitchApiRelay merchantApi,
+        ProviderSwitchApiRelay adminApi)
+    {
+        Assert.Equal(0L, await fixture.CountAsync("verified_payments"));
+        Assert.Equal(2L, await fixture.CountAsync("development_gateway_sessions"));
+        adminApi.Upstream = fixture.Delivery.LicensingApi.BaseAddress!;
+        merchantApi.Upstream = purchase.Payer.Client.BaseAddress!;
+        var attempt = (Guid)(await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.Hosts.LicensingOwner,
+            "SELECT attempt_id FROM public.payment_attempts WHERE provider_account_id = 'simulator-a'"))!;
+        await CaptureAsync(purchase.Payer.Client, purchase.Quote, attempt);
+        var reference = (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.Hosts.LicensingOwner,
+            $"SELECT provider_order_reference FROM public.payment_attempt_sessions WHERE attempt_id = '{attempt:D}'"))!;
+        return reference;
+    }
+
+    private static async Task VerifySimulatorReplayAsync(
+        SimulatorPurchaseFixture fixture,
+        string reference,
+        HttpClient client)
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            using var receipt = await ProviderSwitchTests.SimulatorEventAsync(
+                client,
+                reference,
+                "browser-original-capture",
+                "provider-switch-simulator-a-webhook-fixture");
+            Assert.Equal(HttpStatusCode.NoContent, receipt.StatusCode);
+        }
+        await PaymentWebhooksTests.DrainAsync(fixture.Hosts.Licensing.Services, fixture.CheckoutClock);
     }
 
     private static Uri ApiOrigin(IServiceProvider services) => new(services.GetRequiredService<IServer>()
@@ -219,6 +243,7 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         }, cancellationToken: ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static ProcessStartInfo BrowserStart(
         string root,
         string admin,
@@ -227,6 +252,7 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         string evidence,
         Purchase purchase,
         Guid otherAccount)
+#pragma warning restore IB1004
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in new[] { "x", "playwright", "test", "--config", Config })
@@ -292,7 +318,8 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
             merchantManifestSha = Convert.ToHexStringLower(
                 SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(merchant, "dist/INVENTORY/browser/ngsw.json"), ct))),
             boundary =
-                "Current real merchant/admin builds, real APIs and PostgreSQL; development simulator only, no live-provider verification or refund processing."
+                "Current real merchant/admin builds, real APIs and PostgreSQL; development simulator only, no " +
+                "live-provider verification or refund processing."
         }), ct);
     }
 }

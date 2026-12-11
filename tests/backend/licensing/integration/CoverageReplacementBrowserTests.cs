@@ -41,6 +41,7 @@ public sealed class CoverageReplacementBrowserTests(LicensingPostgreSqlFixture d
         output.WriteLine($"Chromium and PostgreSQL evidence: {evidence}");
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task WriteEvidenceAsync(
         SubscriptionRenewalFixture f,
         SubscriptionRenewalFixture.Package p,
@@ -48,6 +49,7 @@ public sealed class CoverageReplacementBrowserTests(LicensingPostgreSqlFixture d
         string originalHistoryDigest,
         string evidence,
         string frontend, CancellationToken ct)
+#pragma warning restore IB1004
     {
         Assert.Equal(2L, await f.CountAsync("verified_payments"));
         Assert.Equal(4L, await f.CountAsync("shop_affiliations"));
@@ -76,7 +78,8 @@ public sealed class CoverageReplacementBrowserTests(LicensingPostgreSqlFixture d
             await File.ReadAllTextAsync(Path.Combine(frontend, "dist/INVENTORY/browser/ngsw.json"), ct));
         var links = (string)(await f.ScalarAsync($"""
             SELECT jsonb_agg(jsonb_build_object('shop',l.shop_id,'term',l.term_id,'coverageFrom',l.coverage_from,
-                'replacement',l.replacement_id) ORDER BY l.term_id,l.shop_id)::text FROM payment_fulfilment_shops l WHERE account_id='{p.Account}'
+                'replacement',l.replacement_id) ORDER BY l.term_id,l.shop_id)::text FROM payment_fulfilment_shops l
+                    WHERE account_id='{p.Account}'
             """))!;
         var payload = new
         {

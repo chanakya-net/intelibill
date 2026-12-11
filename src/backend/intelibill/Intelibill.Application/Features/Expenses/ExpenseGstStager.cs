@@ -19,6 +19,7 @@ public sealed class ExpenseGstStager(
     IExpenseGstRepository details,
     IGstInwardLineRepository inwardLines)
 {
+#pragma warning disable CA1062 // An explicit null guard on expense and reporting would change exception behavior.
     public async Task<ErrorOr<ExpenseGstDetail?>> BuildAsync(
         Expense expense,
         ExpenseGstRequest? request,
@@ -57,6 +58,7 @@ public sealed class ExpenseGstStager(
         var detail = ExpenseGstDetail.Record(expense, input.Value, month.Value, expense.CreatedAt);
         return detail.IsError ? detail.Errors : detail.Value;
     }
+#pragma warning restore CA1062
 
     public async Task StageAsync(ExpenseGstDetail? detail, CancellationToken ct)
     {

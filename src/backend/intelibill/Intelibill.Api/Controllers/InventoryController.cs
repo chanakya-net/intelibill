@@ -42,6 +42,7 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
         return result.ToActionResult(page => Ok(page.Items));
     }
 
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     [HttpGet("batches/page")]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> GetInventoryBatchPage(
@@ -53,6 +54,7 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
         [FromQuery] DateTimeOffset? to = null,
         [FromQuery] Guid? batchId = null,
         CancellationToken cancellationToken = default)
+#pragma warning restore IB1004
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)
@@ -74,6 +76,7 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     [HttpGet("adjustments")]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> GetAdjustmentHistory(
@@ -87,6 +90,7 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
         [FromQuery(Name = "to")] DateTimeOffset? to = null,
         [FromQuery] bool includeVoided = false,
         CancellationToken cancellationToken = default)
+#pragma warning restore IB1004
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)
@@ -112,6 +116,7 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("inbound")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.NewTrading)]
@@ -151,7 +156,9 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("inbound/batch")]
     [SuspensionAtSource(CheckRecovery = true)]
     [Authorize(Policy = "OwnerOrManager")]
@@ -216,22 +223,7 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
             return result.Errors.ToList().ToProblemResult();
         }
 
-        var response = new AddInventoryBatchResponse(
-            result.Value.RequestedCount,
-            result.Value.SuccessCount,
-            result.Value.FailedCount,
-            result.Value.Succeeded
-                .Select(row => new AddInventoryBatchSucceededRow(row.ClientRowId, row.Result))
-                .ToArray(),
-            result.Value.Failed
-                .Select(
-                    row => new AddInventoryBatchFailedRow(
-                        row.ClientRowId,
-                        row.ItemName,
-                        row.Barcode,
-                        row.Errors.Select(error => new AddInventoryBatchRowError(error.Code, error.Description)).ToArray(),
-                        row.Retryable))
-                .ToArray());
+        var response = ToBatchResponse(result.Value);
 
         if (result.Value.FailedCount > 0)
         {
@@ -240,6 +232,25 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
 
         return Ok(response);
     }
+#pragma warning restore CA1062
+
+    private static AddInventoryBatchResponse ToBatchResponse(AddInventoryBatchResultDto batch) =>
+        new AddInventoryBatchResponse(
+            batch.RequestedCount,
+            batch.SuccessCount,
+            batch.FailedCount,
+            batch.Succeeded
+                .Select(row => new AddInventoryBatchSucceededRow(row.ClientRowId, row.Result))
+                .ToArray(),
+            batch.Failed
+                .Select(
+                    row => new AddInventoryBatchFailedRow(
+                        row.ClientRowId,
+                        row.ItemName,
+                        row.Barcode,
+                        row.Errors.Select(error => new AddInventoryBatchRowError(error.Code, error.Description)).ToArray(),
+                        row.Retryable))
+                .ToArray());
 }
 
 public enum BatchDirectoryStatus

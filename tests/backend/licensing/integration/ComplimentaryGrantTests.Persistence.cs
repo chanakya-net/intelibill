@@ -164,6 +164,15 @@ public sealed partial class ComplimentaryGrantTests
         await Refused(Draft([Guid.NewGuid()]), HttpStatusCode.BadRequest, "Grant.ShopNotAffiliated");
         await Refused(Draft(shops, Now.AddDays(-30), Now), HttpStatusCode.BadRequest, "Grant.AlreadyEnded");
 
+        await VerifyPastStartRefusedAsync(fixture, manager, account, shops);
+    }
+
+    private static async Task VerifyPastStartRefusedAsync(
+        ComplimentaryGrantFixture fixture,
+        SessionRefreshCookieBrowser manager,
+        Guid account,
+        Guid[] shops)
+    {
         // An explicit already-started interval keeps its recorded start; offsets normalize to the same instant.
         var started = await PreviewAsync(manager, account, new
         {

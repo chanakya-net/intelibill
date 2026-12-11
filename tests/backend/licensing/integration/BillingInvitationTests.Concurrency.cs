@@ -107,8 +107,10 @@ public sealed partial class BillingInvitationTests
     private static byte[] AcceptanceBody(string proof) =>
         JsonSerializer.SerializeToUtf8Bytes(new { token = proof, expectedInvitationRevision = 1 });
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static Task<HttpResponseMessage> SendInvitationAsync(HttpClient client, BillingDelegationFixture fixture,
         Guid actor, Guid id, string suffix, string action, byte[] bytes)
+#pragma warning restore IB1004
     {
         var path = $"{InternalInvitations}/{id:D}/{suffix}";
         var signed = BillingAccountsFixture.Sign(fixture, actor, BillingAccountsFixture.Create, bytes, data =>

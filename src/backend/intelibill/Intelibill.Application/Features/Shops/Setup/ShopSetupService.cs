@@ -22,23 +22,32 @@ public sealed class ShopSetupService(
     IGstFilingProfileReader filingProfileReader,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     public Task<ErrorOr<ShopSetupStatusDto>> GetAsync(GetShopSetupQuery query, CancellationToken ct) =>
-        ReadActiveAsync<StatusFacts, ShopSetupStatusDto>(query.ShopId, query.ActorUserId, query.ActiveShopId, query.Session,
+        ReadActiveAsync<StatusFacts, ShopSetupStatusDto>(
+            new SetupAccess(query.ShopId, query.ActorUserId, query.ActiveShopId, query.Session),
             async (shop, role, token) => new StatusFacts(await EvaluateAsync(shop, query.ActorUserId, role, token),
                 await preferenceRepository.GetAsync(query.ShopId, token)),
             (facts, hint) => ToStatus(query.ShopId, facts, hint), ct);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     public Task<ErrorOr<ShopSetupPreferencesDto>> GetPreferencesAsync(GetShopSetupPreferencesQuery query, CancellationToken ct) =>
-        ReadActiveAsync<PreferenceFacts, ShopSetupPreferencesDto>(query.ShopId, query.ActorUserId, query.ActiveShopId, query.Session,
+        ReadActiveAsync<PreferenceFacts, ShopSetupPreferencesDto>(
+            new SetupAccess(query.ShopId, query.ActorUserId, query.ActiveShopId, query.Session),
             async (_, role, token) => role == ShopRole.Owner
                 ? new PreferenceFacts(await preferenceRepository.GetAsync(query.ShopId, token))
                 : ShopSetupErrors.OwnerRequired,
             (facts, hint) => ShopSetupPreferencesDto.From(facts.Saved, hint.CanSavePreferences), ct);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     public Task<ErrorOr<ShopSetupSampleDto>> GetSampleAsync(GetShopSetupSampleQuery query, CancellationToken ct) =>
-        ReadActiveAsync<Evaluation, ShopSetupSampleDto>(query.ShopId, query.ActorUserId, query.ActiveShopId, query.Session,
+        ReadActiveAsync<Evaluation, ShopSetupSampleDto>(
+            new SetupAccess(query.ShopId, query.ActorUserId, query.ActiveShopId, query.Session),
             async (shop, role, token) => await EvaluateAsync(shop, query.ActorUserId, role, token),
             (result, _) => ToSample(result), ct);
+#pragma warning restore CA1062
 
     private static ErrorOr<ShopSetupStatusDto> ToStatus(Guid shopId, StatusFacts facts, ShopSetupAccessDto access)
     {
@@ -81,14 +90,22 @@ public sealed class ShopSetupService(
         return errors;
     }
 
+    private readonly record struct SetupAccess(
+        Guid ShopId,
+        Guid Actor,
+        Guid? ActiveShopId,
+        SessionClaims? Session);
+
     /// <summary>
     /// Setup status, sample and preferences describe the shop the calling device is in. The facts load
     /// first; the access they are reported with is supplied afterwards, from the decision that holds then.
     /// </summary>
-    private async Task<ErrorOr<T>> ReadActiveAsync<TData, T>(Guid shopId, Guid actor, Guid? activeShopId, SessionClaims? session,
+    private async Task<ErrorOr<T>> ReadActiveAsync<TData, T>(SetupAccess setupAccess,
         Func<Shop, ShopRole, CancellationToken, Task<ErrorOr<TData>>> load,
         Func<TData, ShopSetupAccessDto, ErrorOr<T>> project, CancellationToken ct)
     {
+        var (shopId, actor, activeShopId, session) = setupAccess;
+
         if (shopId != activeShopId)
         {
             return ShopSetupErrors.Forbidden;

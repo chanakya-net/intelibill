@@ -28,6 +28,7 @@ public sealed class ExpiryPolicyRevision
             WarningDays.Value,
             OverrideAllowed.Value) : null;
     private ExpiryPolicyRevision() { }
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ExpiryPolicyRevision Create(
         Guid shopId,
         Guid? itemId,
@@ -36,6 +37,7 @@ public sealed class ExpiryPolicyRevision
         Guid actor,
         string reason,
         DateTimeOffset now)
+#pragma warning restore IB1004
     {
         if (version <= 0 || (policy is null && itemId is null) || (policy is not null && !policy.IsValid()))
         {

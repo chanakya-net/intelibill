@@ -34,10 +34,10 @@ public class ConnectivityControllerTests
         var result = _controller.Ping();
 
         var ok = Assert.IsType<OkObjectResult>(result);
-        var payload = Assert.IsType<PingResponse>(ok.Value);
+        Assert.IsType<PingResponse>(ok.Value);
         // Only ServerTime — no shop, user, or token fields
         var props = typeof(PingResponse).GetProperties();
-        Assert.Single(props);
-        Assert.Equal(nameof(PingResponse.ServerTime), props[0].Name);
+        var property = Assert.Single(props);
+        Assert.Equal(nameof(PingResponse.ServerTime), property.Name);
     }
 }

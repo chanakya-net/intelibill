@@ -56,7 +56,8 @@ public sealed partial class AdminRecoveryTests
 
     private static async Task RedeemResetAsync(Fixture fixture, string token, string oldSeed)
     {
-        using var wrongPassword = await PostAsync(fixture.Browser(), RecoveryReset,
+        using var wrongPasswordBrowser = fixture.Browser();
+        using var wrongPassword = await PostAsync(wrongPasswordBrowser, RecoveryReset,
             new { email = AuditHistoryTests.Invitee, password = "Wrong-password-0000", resetToken = token });
         Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
 
@@ -65,7 +66,8 @@ public sealed partial class AdminRecoveryTests
             new { email = AuditHistoryTests.Invitee, password = AuditHistoryTests.InviteePassword, resetToken = token });
         Assert.Equal(HttpStatusCode.OK, redeemed.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(recovering, HttpMethod.Get, Business));
-        using var replay = await PostAsync(fixture.Browser(), RecoveryReset,
+        using var replayBrowser = fixture.Browser();
+        using var replay = await PostAsync(replayBrowser, RecoveryReset,
             new { email = AuditHistoryTests.Invitee, password = AuditHistoryTests.InviteePassword, resetToken = token });
         Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
 

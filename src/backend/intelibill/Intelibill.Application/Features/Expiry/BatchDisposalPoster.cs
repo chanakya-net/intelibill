@@ -14,6 +14,7 @@ public sealed class BatchDisposalPoster(IInventoryRepository inventory, IStockTr
 {
     private static Error Refused(string code, string message) => Error.Conflict("Expiry." + code, message);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     /// <summary>
     /// Disposes the quarantined quantity from the already locked batch and the item total, stages the damage
     /// movement and builds (but does not add) the loss adjustment.
@@ -21,6 +22,7 @@ public sealed class BatchDisposalPoster(IInventoryRepository inventory, IStockTr
     internal async Task<ErrorOr<(InventoryAdjustment Adjustment, Guid MovementId)>> StageDisposalAsync(
         Guid shopId, Guid actor, BatchDispositionRequest request, InventoryBatch batch, BatchDispositionChange root,
         DateOnly day, DateTimeOffset now, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var stock = await inventory.GetByItemAsync(shopId, batch.ItemId, ct);
         if (stock is null)

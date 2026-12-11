@@ -206,9 +206,11 @@ public sealed class EnforcementPropagationTests(LicensingPostgreSqlFixture datab
         return await fixture.LicensingApi.SendAsync(request);
     }
 
+#pragma warning disable IDE0060 // Retain the parameter for caller and signature compatibility.
     private static async Task AssertProviderEnforcementAsync(
         EntitlementDeliveryFixture fixture, SessionRefreshCookieBrowser manager, Guid account, Guid shop,
         DateTimeOffset? expectedActivatedAt)
+#pragma warning restore IDE0060
     {
         var expectedObserveOnly = expectedActivatedAt is null;
         var shopStatus = await ComplimentaryGrantFixture.ShopStatusAsync(manager, account, shop);

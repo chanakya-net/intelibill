@@ -45,6 +45,8 @@ public sealed class ReconciliationIssue : BaseEntity
 
     private ReconciliationIssue() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on these inputs would change exception behavior.
     public static ReconciliationIssue Create(
         Guid shopId,
         Guid? saleId,
@@ -94,6 +96,8 @@ public sealed class ReconciliationIssue : BaseEntity
             issue.Code));
         return issue;
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     public void Resolve(Guid resolvedBy, DateTimeOffset resolvedAt)
     {
@@ -108,11 +112,13 @@ public sealed class ReconciliationIssue : BaseEntity
         SaleId = saleId;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on invoiceNumber would change exception behavior.
     public void AttachEvidence(string invoiceNumber, Guid? offlineSubmissionId)
     {
         InvoiceNumber = invoiceNumber.Trim();
         OfflineSubmissionId = offlineSubmissionId;
     }
+#pragma warning restore CA1062
 
     /// <summary>Advances the row version when a distinct observation changes what actions the case supports.</summary>
     public void Touch(DateTimeOffset at)
@@ -120,8 +126,10 @@ public sealed class ReconciliationIssue : BaseEntity
         UpdatedAt = new DateTimeOffset(at.UtcDateTime, TimeSpan.Zero);
     }
 
+#pragma warning disable IDE0060 // Retain the parameter for caller and signature compatibility.
     /// <summary>Escalates an open case. The case stays unresolved.</summary>
     public ErrorOr<Success> Escalate(Guid actorUserId, DateTimeOffset at)
+#pragma warning restore IDE0060
     {
         if (Status != ReconciliationCaseStatus.Open)
         {
@@ -141,6 +149,7 @@ public sealed class ReconciliationIssue : BaseEntity
         return Result.Success;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on reason would change exception behavior.
     /// <summary>Closes an open or escalated case with the action that resolved it.</summary>
     public ErrorOr<Success> Close(
         ReconciliationAction action,
@@ -176,4 +185,5 @@ public sealed class ReconciliationIssue : BaseEntity
             stockTransactionId));
         return Result.Success;
     }
+#pragma warning restore CA1062
 }

@@ -38,6 +38,7 @@ public sealed class InventoryBatch : BaseEntity
 
     private InventoryBatch() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<InventoryBatch> Create(
         Guid shopId,
         Guid itemId,
@@ -53,6 +54,7 @@ public sealed class InventoryBatch : BaseEntity
         Guid? supplierId,
         Guid createdBy,
         bool purchaseTaxIncluded = false)
+#pragma warning restore IB1004
     {
         var validation = ValidateBatch(batchNumber, quantity, salesPrice, mrp, taxRatePercent);
         if (validation.IsError)
@@ -100,6 +102,7 @@ public sealed class InventoryBatch : BaseEntity
             voidedQuantity));
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public ErrorOr<Success> Update(
         string batchNumber,
         decimal quantity,
@@ -113,6 +116,7 @@ public sealed class InventoryBatch : BaseEntity
         Guid? supplierId,
         Guid updatedBy,
         bool purchaseTaxIncluded = false)
+#pragma warning restore IB1004
     {
         var validation = ValidateBatch(batchNumber, quantity, salesPrice, mrp, taxRatePercent);
         if (validation.IsError)
@@ -141,6 +145,7 @@ public sealed class InventoryBatch : BaseEntity
         return Result.Success;
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     /// <summary>
     /// Changes the retail terms and lot details of this batch in place. Quantity, cost, supplier
     /// and identity are untouched: the lot, its stock and its receipt payable stay what they were.
@@ -154,6 +159,7 @@ public sealed class InventoryBatch : BaseEntity
         DateOnly? expiryDate,
         DateOnly? manufacturingDate,
         Guid updatedBy)
+#pragma warning restore IB1004
     {
         if (IsVoided)
         {

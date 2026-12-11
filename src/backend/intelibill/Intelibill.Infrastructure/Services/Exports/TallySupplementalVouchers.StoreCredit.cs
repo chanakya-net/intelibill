@@ -58,11 +58,12 @@ public sealed partial class TallySupplementalVouchers
         var counter = posting.IsExpiry ? StoreCreditForfeiture(ledgers) : StoreCreditVoidClearing(ledgers);
         var suffix = posting.IsExpiry ? "-expiry" : "-void";
         var numberSuffix = posting.IsExpiry ? "-EXPIRY" : "-VOID";
-        vouchers.Rows.Add(Voucher($"{note.Id:D}{suffix}", note.Code + numberSuffix, "Journal", date,
+        vouchers.Rows.Add(Voucher(($"{note.Id:D}{suffix}", note.Code + numberSuffix, "Journal", date),
             [new(liability, note.AvailableBalance, true), new(counter, note.AvailableBalance, false)],
             posting.IsExpiry ? null : note.VoidReason, note.Code));
     }
 
+#pragma warning disable CA1062 // An explicit null guard on ledgers would change exception behavior.
     public static string StoreCreditReturnReversalLedger(TallyLedgerResolver ledgers, CreditNote? note, DateTimeOffset returnVoidAt)
     {
         if (note is null)
@@ -78,6 +79,7 @@ public sealed partial class TallySupplementalVouchers
 
         return posting.IsExpiry ? StoreCreditForfeiture(ledgers) : StoreCreditVoidClearing(ledgers);
     }
+#pragma warning restore CA1062
 
     private static string StoreCreditLiability(TallyLedgerResolver ledgers) =>
         ledgers.Ledger("StoreCreditLiability", "", "Credit Note Liability", "Current Liabilities");

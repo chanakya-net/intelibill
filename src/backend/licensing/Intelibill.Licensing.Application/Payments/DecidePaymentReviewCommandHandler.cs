@@ -52,7 +52,7 @@ public sealed partial class DecidePaymentReviewCommandHandler(IPaymentReviewDeci
             return await RecoverLockedAsync(account, review, command, decision, caller, ct);
         }
 
-        await reviews.SaveDecisionAsync(account, review.OrderId, caller, decision, command, null, null, ct);
+        await reviews.SaveDecisionAsync((account, review.OrderId), caller, decision, command, (null, null), ct);
         return new PaymentReviewOutcome(decision, true);
     }
 

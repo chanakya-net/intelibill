@@ -96,6 +96,7 @@ public interface IMembershipAuthorityRepository
 
     Task<IReadOnlyList<ShopInvitation>> GetInvitationsForShopAsync(Guid shopId, CancellationToken ct);
 
+#pragma warning disable IB1004 // Preserve interface and implementation signatures.
     /// <summary>
     /// Voids every still-pending invitation to one shop, optionally narrowed to one address. Used
     /// when a new invitation supersedes an old one and when an authority change invalidates grants
@@ -109,6 +110,7 @@ public interface IMembershipAuthorityRepository
         Guid? actorUserId = null,
         ShopRole? actorRole = null,
         string reason = "Revoked");
+#pragma warning restore IB1004
 
     Task<int> CountRecentInvitationsAsync(Guid shopId, DateTimeOffset since, CancellationToken ct);
 

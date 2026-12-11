@@ -27,7 +27,9 @@ using NSubstitute;
 
 namespace Intelibill.Api.Unit.Tests.Infrastructure;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed class AuditSlice5Tests : IDisposable
+#pragma warning restore CA1506
 {
     private static readonly Guid ShopId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid UserId = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -215,8 +217,8 @@ public sealed class AuditSlice5Tests : IDisposable
             day,
             Arg.Is<IReadOnlyList<IdentityAuditOutboxItem>>(list => list.Count == 2),
             Arg.Any<CancellationToken>());
-        Assert.Single(store.DeletedBatches);
-        Assert.Equal(new long[] { 1, 2 }, store.DeletedBatches[0]);
+        var deletedBatch = Assert.Single(store.DeletedBatches);
+        Assert.Equal(new long[] { 1, 2 }, deletedBatch);
 
         // When Blob append fails, rows MUST NOT be deleted.
         store.DeletedBatches.Clear();
@@ -229,8 +231,10 @@ public sealed class AuditSlice5Tests : IDisposable
         Assert.Empty(store.DeletedBatches);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task IdentityAuditCapture_MapsDomainEventsWithoutPiiOrResetLinksAndWritesStagedEvents()
+#pragma warning restore CA1506
     {
         var services = new ServiceCollection();
         services.AddAuditCapture();
@@ -291,8 +295,10 @@ public sealed class AuditSlice5Tests : IDisposable
         });
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task LicensingCallbacks_RecordEntitlementAppliedAndEnforcementActivatedWithServiceActor()
+#pragma warning restore CA1506
     {
         var actorScope = new AuditActorScope();
         var buffer = new AuditStagingBuffer();
@@ -426,7 +432,7 @@ public sealed class AuditSlice5Tests : IDisposable
             DisplayName = "Slice5TestController.Action",
             EndpointMetadata = endpointMetadata,
         };
-        var routeData = new RouteData(routeValues ?? new RouteValueDictionary());
+        var routeData = new RouteData(routeValues ?? []);
         var actionContext = new ActionContext(httpContext, routeData, actionDescriptor);
         return new ResultExecutingContext(actionContext, [], result, controller: new object());
     }

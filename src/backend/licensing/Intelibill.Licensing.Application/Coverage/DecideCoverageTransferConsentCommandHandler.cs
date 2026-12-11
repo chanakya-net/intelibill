@@ -18,7 +18,7 @@ public sealed class DecideCoverageTransferConsentCommandHandler(IBillingDelegati
         return access.ExecutePairAsync<CoverageTransferV1>(proof,
             token => store.CounterpartyAsync(account, transfer, token),
             (scope, token) => decision.IsValid()
-                ? store.DecideAsync(account, scope.ActorId, transfer, purpose, kind, decision, token)
+                ? store.DecideAsync(account, scope.ActorId, transfer, (purpose, kind), decision, token)
                 : Task.FromResult<ErrorOr<CoverageTransferV1>>(Errors.Coverage.TransferInvalid), ct);
     }
 }

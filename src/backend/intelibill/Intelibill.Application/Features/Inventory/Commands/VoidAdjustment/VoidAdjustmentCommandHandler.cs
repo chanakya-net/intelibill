@@ -27,6 +27,7 @@ public sealed class VoidAdjustmentCommandHandler(
 {
     private static readonly VoidAdjustmentCommandValidator Validator = new();
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<VoidAdjustmentResultDto>> HandleAsync(
         VoidAdjustmentCommand command,
@@ -68,6 +69,7 @@ public sealed class VoidAdjustmentCommandHandler(
             ct => VoidAsync(command, shop, ct),
             cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<VoidAdjustmentResultDto>> VoidAsync(
         VoidAdjustmentCommand command,
@@ -86,6 +88,69 @@ public sealed class VoidAdjustmentCommandHandler(
             return denial;
         }
 
+        var loaded = await LoadAdjustmentAsync(command, cancellationToken);
+        if (loaded.IsError)
+        {
+            return loaded.Errors;
+        }
+
+        var adjustment = loaded.Value;
+
+        // The reversal posts today, but it undoes a movement of the adjustment's own business
+        // month: both months must be open, lowest first.
+        var fence = await postingPeriodPolicy.AuthorizeForWriteAsync(
+            command.ActiveShopId,
+            [
+                businessClock.Today(shop.BusinessTimeZoneId),
+                businessClock.GetBusinessDate(adjustment.PerformedAt, shop.BusinessTimeZoneId),
+            ],
+            cancellationToken);
+        if (fence.IsError)
+        {
+            return fence.Errors;
+        }
+
+        var stock = await LoadInventoryAsync(command, adjustment, cancellationToken);
+        if (stock.IsError)
+        {
+            return stock.Errors;
+        }
+
+        var (batch, inventory, batchQuantityBefore, inventoryQuantityBefore) = stock.Value;
+
+        if (licence.Value.CurrentDecision().ExistingSourceDenial(adjustment.PerformedAt) is { } sourceDenial)
+        {
+            return sourceDenial;
+        }
+
+        var reversal = ApplyReversal(command, adjustment, batch, inventory);
+        if (reversal.IsError)
+        {
+            return reversal.Errors;
+        }
+
+        var (voidedAt, stockTransaction) = reversal.Value;
+
+        inventoryAdjustmentRepository.Update(adjustment);
+        inventoryBatchRepository.Update(batch);
+        inventoryRepository.Update(inventory);
+        await stockTransactionRepository.AddAsync(stockTransaction, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return new VoidAdjustmentResultDto(
+            adjustment.Id,
+            stockTransaction.Id,
+            batchQuantityBefore,
+            batch.Quantity,
+            inventoryQuantityBefore,
+            inventory.Quantity,
+            voidedAt);
+    }
+
+    private async Task<ErrorOr<InventoryAdjustment?>> LoadAdjustmentAsync(
+        VoidAdjustmentCommand command,
+        CancellationToken cancellationToken)
+    {
         var adjustment = await inventoryAdjustmentRepository.GetByIdAsync(command.AdjustmentId, cancellationToken);
         if (adjustment is null || adjustment.ShopId != command.ActiveShopId)
         {
@@ -102,20 +167,20 @@ public sealed class VoidAdjustmentCommandHandler(
             return Errors.Inventory.AdjustmentAlreadyVoided;
         }
 
-        // The reversal posts today, but it undoes a movement of the adjustment's own business
-        // month: both months must be open, lowest first.
-        var fence = await postingPeriodPolicy.AuthorizeForWriteAsync(
-            command.ActiveShopId,
-            [
-                businessClock.Today(shop.BusinessTimeZoneId),
-                businessClock.GetBusinessDate(adjustment.PerformedAt, shop.BusinessTimeZoneId),
-            ],
-            cancellationToken);
-        if (fence.IsError)
-        {
-            return fence.Errors;
-        }
+        return adjustment;
+    }
 
+    private sealed record AdjustmentStock(
+        InventoryBatch Batch,
+        Domain.Entities.Inventory Inventory,
+        decimal BatchQuantityBefore,
+        decimal InventoryQuantityBefore);
+
+    private async Task<ErrorOr<AdjustmentStock>> LoadInventoryAsync(
+        VoidAdjustmentCommand command,
+        InventoryAdjustment adjustment,
+        CancellationToken cancellationToken)
+    {
         var batch = await inventoryBatchRepository.GetByIdAsync(adjustment.InventoryBatchId, cancellationToken);
         if (batch is null || batch.ShopId != command.ActiveShopId)
         {
@@ -141,11 +206,15 @@ public sealed class VoidAdjustmentCommandHandler(
             return stockPrecheck.Errors;
         }
 
-        if (licence.Value.CurrentDecision().ExistingSourceDenial(adjustment.PerformedAt) is { } sourceDenial)
-        {
-            return sourceDenial;
-        }
+        return new AdjustmentStock(batch, inventory, batchQuantityBefore, inventoryQuantityBefore);
+    }
 
+    private ErrorOr<(DateTimeOffset VoidedAt, StockTransaction StockTransaction)> ApplyReversal(
+        VoidAdjustmentCommand command,
+        InventoryAdjustment adjustment,
+        InventoryBatch batch,
+        Domain.Entities.Inventory inventory)
+    {
         var stockUpdate = ApplyStockReversal(adjustment, batch, inventory, command.ActorUserId);
         if (stockUpdate.IsError)
         {
@@ -179,20 +248,7 @@ public sealed class VoidAdjustmentCommandHandler(
             return voidResult.Errors;
         }
 
-        inventoryAdjustmentRepository.Update(adjustment);
-        inventoryBatchRepository.Update(batch);
-        inventoryRepository.Update(inventory);
-        await stockTransactionRepository.AddAsync(stockTransaction.Value, cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return new VoidAdjustmentResultDto(
-            adjustment.Id,
-            stockTransaction.Value.Id,
-            batchQuantityBefore,
-            batch.Quantity,
-            inventoryQuantityBefore,
-            inventory.Quantity,
-            voidedAt);
+        return (voidedAt, stockTransaction.Value);
     }
 
     private static ErrorOr<Success> ApplyStockReversal(

@@ -126,7 +126,7 @@ public sealed partial class ScheduledCancellationTests
     [Fact]
     public async Task StatusRelayRejectsCancellationThatConflictsWithPaidBoundary()
     {
-        var transport = new ConflictingCancellation();
+        using var transport = new ConflictingCancellation();
         await using var host = await StartAsync(database, ShopTrialFixture.Start, inner =>
         {
             transport.InnerHandler = inner;

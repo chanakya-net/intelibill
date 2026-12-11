@@ -25,6 +25,7 @@ public sealed class GetDashboardQueryHandler(
     private const int MaxRangeDays = 90;
     private const int DefaultRangeDays = 29;
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<DashboardDto>> HandleAsync(GetDashboardQuery query, CancellationToken cancellationToken)
     {
@@ -54,9 +55,7 @@ public sealed class GetDashboardQueryHandler(
             query,
             shop,
             today,
-            appliedFrom,
-            appliedTo,
-            previousPeriod,
+            new ComparisonPeriods(appliedFrom, appliedTo, previousPeriod),
             cancellationToken);
 
         var netProfitChangePercent = CalculatePercentChange(
@@ -65,6 +64,12 @@ public sealed class GetDashboardQueryHandler(
 
         return BuildDashboardDto(data, today, appliedFrom, appliedTo, netProfitChangePercent);
     }
+#pragma warning restore CA1062
+
+    private readonly record struct ComparisonPeriods(
+        DateOnly AppliedFrom,
+        DateOnly AppliedTo,
+        (DateOnly From, DateOnly To) PreviousPeriod);
 
     /// <summary>
     /// Reads every dashboard source in a fixed order; the profit and loss reports are built between the
@@ -74,11 +79,11 @@ public sealed class GetDashboardQueryHandler(
         GetDashboardQuery query,
         Intelibill.Domain.Entities.Shop shop,
         DateOnly today,
-        DateOnly appliedFrom,
-        DateOnly appliedTo,
-        (DateOnly From, DateOnly To) previousPeriod,
+        ComparisonPeriods comparisonPeriods,
         CancellationToken cancellationToken)
     {
+        var (appliedFrom, appliedTo, previousPeriod) = comparisonPeriods;
+
         var timeZoneId = shop.BusinessTimeZoneId;
         var summary = await saleRepository.GetHistorySummaryAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
         var salesTrendBuckets = await saleRepository.GetDailySalesTrendAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);

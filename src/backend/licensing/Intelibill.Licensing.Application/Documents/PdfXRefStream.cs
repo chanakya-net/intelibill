@@ -65,7 +65,7 @@ internal static class PdfXRefStream
             return false;
         }
 
-        return ParseEntries(decoded, ranges, w0, w1, w2, content.Length, entries);
+        return ParseEntries(decoded, ranges, (w0, w1, w2), content.Length, entries);
     }
 
     private static bool HasTypeXRef(ReadOnlySpan<byte> content, Dictionary<string, PdfRange> dict) =>
@@ -153,9 +153,14 @@ internal static class PdfXRefStream
         return true;
     }
 
-    private static bool ParseEntries(ReadOnlySpan<byte> decoded, List<(int First, int Count)> ranges,
-        int w0, int w1, int w2, int fileLength, Dictionary<int, XRefEntry> entries)
+    private static bool ParseEntries(
+        ReadOnlySpan<byte> decoded,
+        List<(int First, int Count)> ranges,
+        (int W0, int W1, int W2) widths,
+        int fileLength,
+        Dictionary<int, XRefEntry> entries)
     {
+        var (w0, w1, w2) = widths;
         var width = w0 + w1 + w2;
         var cursor = 0;
         foreach (var (first, count) in ranges)

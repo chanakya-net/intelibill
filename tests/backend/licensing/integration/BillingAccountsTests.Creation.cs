@@ -5,7 +5,9 @@ using Npgsql;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class BillingAccountsTests
+#pragma warning restore CA1506
 {
     private const string AccountCount = "SELECT count(*) FROM billing_accounts";
     private const string MemberCount = "SELECT count(*) FROM billing_account_members";
@@ -55,7 +57,8 @@ public sealed partial class BillingAccountsTests
             [new BillingAccountsFixture.OwnerRow(id, actor, 1, 1)],
             await BillingAccountsFixture.ReadAccountRowsAsync(database, fixture));
         Assert.Equal(1L, await BillingAccountsFixture.CountAsync(database, fixture,
-            $"SELECT count(*) FROM merchant_billing_delegation_uses WHERE account_id IS NULL AND actor_id = '{actor:D}' AND action = 'billing.account.create'"));
+            $"SELECT count(*) FROM merchant_billing_delegation_uses WHERE account_id IS NULL AND actor_id = " +
+            $"'{actor:D}' AND action = 'billing.account.create'"));
 
         using (var replayed = await BillingAccountsFixture.SendAsync(client, proof))
         {

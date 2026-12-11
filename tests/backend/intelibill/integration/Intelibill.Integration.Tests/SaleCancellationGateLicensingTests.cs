@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class SaleCancellationGateLicensingTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task Restriction_winning_the_account_fence_prevents_cancellation()
@@ -52,7 +54,8 @@ public sealed partial class SaleCancellationGateLicensingTests
 
         using var result = await cancellation!;
         Assert.True(sourcePid is not null,
-            $"The cancellation must wait behind the account fence; it completed with {(int)result.StatusCode} while security was uncommitted.");
+            $"The cancellation must wait behind the account fence; it completed with {(int)result.StatusCode} " +
+            $"while security was uncommitted.");
         await AssertProblemAsync(result, HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
         await AssertUnchangedAsync(receipt);
         using var other = await unrelatedClient.PostAsJsonAsync(unrelated.Path + "/cancellations", unrelated.Command(), Ct);

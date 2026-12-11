@@ -6,7 +6,9 @@ using Npgsql;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class SaleReturnGateLicensingTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task Existing_credit_note_void_does_not_commit_behind_a_waiting_response()

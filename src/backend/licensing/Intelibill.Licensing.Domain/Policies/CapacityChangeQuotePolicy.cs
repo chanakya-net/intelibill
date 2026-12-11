@@ -64,6 +64,7 @@ public static class CapacityChangeQuotePolicy
         _ => null,
     };
 
+#pragma warning disable CA1062 // An explicit null guard on proration would change exception behavior.
     public static CapacityChangeDecision ForCharge(ProrationResult proration, ProviderAmountDecision provider)
     {
         if (proration.DifferencePaise <= 0)
@@ -84,6 +85,7 @@ public static class CapacityChangeQuotePolicy
             _ => new(PaymentUnavailable, "ProviderUnavailable", []),
         };
     }
+#pragma warning restore CA1062
 
     private static CapacityChangeDecision Deferred(string reason) =>
         new(AtRenewalOrCourtesy, reason, ["ScheduleAtRenewal", "RequestCourtesy"]);

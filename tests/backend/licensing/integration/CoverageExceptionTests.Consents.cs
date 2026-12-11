@@ -79,6 +79,17 @@ public sealed partial class CoverageExceptionTests
             "Approved despite revocation");
         Assert.Equal(HttpStatusCode.Conflict, staleApprove.StatusCode);
 
+        await VerifyExcessSeatRefusalAsync(f, p, term, permit, reqKey, manager);
+    }
+
+    private static async Task VerifyExcessSeatRefusalAsync(
+        SubscriptionRenewalFixture f,
+        Package p,
+        Guid term,
+        DevicePermitObservationTests.Permit permit,
+        Guid reqKey,
+        SessionRefreshCookieBrowser manager)
+    {
         // Excess seats on South refuses incoming accept (409 Coverage.MemberCapacityExceeded).
         var (idSeats, _) = await CreateExceptionAsync(p, term, Guid.NewGuid(), EarlyStart, permit.ValidUntil, "Wait", permit.ValidUntil);
         var inSeatsPath = OwnerConsentPath(p, p.Shops[3].ShopId, idSeats);
@@ -126,9 +137,11 @@ public sealed partial class CoverageExceptionTests
         await AssertZeroExceptionEffectsAsync(f, p.Account);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task<(Guid ExceptionId, JsonElement Created)> CreateExceptionAsync(Package p, Guid term, Guid key,
         DateTimeOffset earlyStart, DateTimeOffset paidCutover, string disposition, DateTimeOffset? observedPermitDeadline,
         Guid? outgoing = null, Guid? incoming = null, int memberAllowance = 5)
+#pragma warning restore IB1004
     {
         using var response = await p.Payer.Client.PostAsJsonAsync(PathFor(p, term),
             BuildRequest(p, key, earlyStart, paidCutover, disposition, observedPermitDeadline, outgoing, incoming,
@@ -148,9 +161,11 @@ public sealed partial class CoverageExceptionTests
         }
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task<Guid> CreateConsentedExceptionAsync(SubscriptionRenewalFixture f, Package p, Guid term,
         DateTimeOffset earlyStart, DateTimeOffset paidCutover, string disposition, DateTimeOffset? observedPermitDeadline,
         AccessStatusFixture.Merchant? outgoingShop = null, AccessStatusFixture.Merchant? incomingShop = null, int memberAllowance = 5)
+#pragma warning restore IB1004
     {
         var outShop = outgoingShop ?? p.Shops[2];
         var inShop = incomingShop ?? p.Shops[3];
@@ -172,10 +187,12 @@ public sealed partial class CoverageExceptionTests
         return JsonSerializer.Deserialize<JsonElement>(raw);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task<HttpResponseMessage> AdminApproveAsync(SessionRefreshCookieBrowser manager, Guid account,
         Guid exceptionId, Guid opKey, JsonElement preview, string reason,
         long? proposalRevision = null, string? sourceHash = null, string? termsDigest = null,
         long? grantVersion = null, string? disposition = null, bool confirmed = true) =>
+#pragma warning restore IB1004
         await manager.SendAsync(HttpMethod.Post, AdminApprovePath(account, exceptionId), new
         {
             operationKey = opKey,
@@ -196,7 +213,8 @@ public sealed partial class CoverageExceptionTests
             var userId = Guid.NewGuid();
             var email = $"extra-{i}-{userId:N}@example.test";
             await LicensingPostgreSqlFixture.ExecuteAsync(merchant, $"""
-                INSERT INTO public.users (id, email, first_name, last_name, password_hash, language, is_email_verified, is_login_enabled, created_at)
+                INSERT INTO public.users (id, email, first_name, last_name, password_hash, language, is_email_verified,
+                    is_login_enabled, created_at)
                 VALUES ('{userId}', '{email}', 'Staff', 'Member {i}', 'hash', 'en-IN', true, true, now());
                 INSERT INTO public.shop_memberships (id, shop_id, user_id, role, status, authority_version, is_default, created_at)
                 VALUES (gen_random_uuid(), '{shopId}', '{userId}', 'Staff', 'Active', 1, false, now());

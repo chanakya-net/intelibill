@@ -82,7 +82,7 @@ public sealed class ApproveCoverageTransferCommandHandler(ICoverageTransferAppro
                 return denied;
             }
 
-            var decision = await store.DecideAsync(caller, p, observation, request, hash, auth.MfaVerifiedAt!.Value, token);
+            var decision = await store.DecideAsync(caller, p, observation, (request, hash), auth.MfaVerifiedAt!.Value, token);
             if (clock.Time.GetUtcNow() >= deadline)
             {
                 return Errors.Coverage.TransferChanged;

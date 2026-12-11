@@ -29,6 +29,7 @@ public sealed class ReconciliationCaseMapper(
     OfflineTillReconciliationEligibility tillEligibility,
     LicenseHistoryReviewAssessment? historyAssessment = null)
 {
+#pragma warning disable CA1062 // An explicit null guard on issues would change exception behavior.
     public async Task<IReadOnlyList<ReconciliationCaseSummaryDto>> ToSummariesAsync(
         IReadOnlyList<ReconciliationIssue> issues,
         CancellationToken cancellationToken)
@@ -61,7 +62,9 @@ public sealed class ReconciliationCaseMapper(
                 issue.ResolvedAt))
             .ToList();
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on issue would change exception behavior.
     public async Task<ErrorOr<ReconciliationCaseDto>> ToDetailOrErrorAsync(
         ReconciliationIssue issue,
         OfflineSubmission? submission,
@@ -78,7 +81,9 @@ public sealed class ReconciliationCaseMapper(
 
         return dto;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on issue would change exception behavior.
     /// <param name="issue">The case, as read (or as just saved).</param>
     /// <param name="submission">The case's envelope, when it has one.</param>
     /// <param name="role">The caller's live role, for the available actions.</param>
@@ -92,6 +97,7 @@ public sealed class ReconciliationCaseMapper(
         CancellationToken cancellationToken,
         ShopLicenceLease? existingLicence = null) =>
         (await BuildDetailAsync(issue, submission, role, actorUserId, existingLicence, cancellationToken)).Dto;
+#pragma warning restore CA1062
 
     private async Task<(ReconciliationCaseDto Dto, Error? Denial)> BuildDetailAsync(
         ReconciliationIssue issue,
@@ -129,7 +135,7 @@ public sealed class ReconciliationCaseMapper(
             ? await tillRepository.FindLatePostingAsync(issue.ShopId, submission.Id, posted, cancellationToken)
             : null;
 
-        var dto = ToCaseDto(issue, submission, lease, names, events, actions, candidates, late, historyEval);
+        var dto = ToCaseDto(issue, submission, lease, names, new CaseHistory(events, actions, candidates, late, historyEval));
         return (dto, historyEval?.Denial);
     }
 
@@ -231,17 +237,22 @@ public sealed class ReconciliationCaseMapper(
                 historyEval?.RetryEligible ?? false,
                 historyEval?.LinkEligible ?? false);
 
+    private readonly record struct CaseHistory(
+        IReadOnlyList<ReconciliationCaseEvent> Events,
+        IReadOnlyList<ReconciliationAction> Actions,
+        IReadOnlyList<ReconciliationLinkCandidateDto> Candidates,
+        TillLatePosting? Late,
+        LicenseHistoryCaseEvaluation? HistoryEval);
+
     private static ReconciliationCaseDto ToCaseDto(
         ReconciliationIssue issue,
         OfflineSubmission? submission,
         InvoiceLease? lease,
         IReadOnlyDictionary<Guid, string> names,
-        IReadOnlyList<ReconciliationCaseEvent> events,
-        IReadOnlyList<ReconciliationAction> actions,
-        IReadOnlyList<ReconciliationLinkCandidateDto> candidates,
-        TillLatePosting? late,
-        LicenseHistoryCaseEvaluation? historyEval) =>
-        new(
+        CaseHistory caseHistory)
+    {
+        var (events, actions, candidates, late, historyEval) = caseHistory;
+        return new(
             issue.Id,
             issue.Version,
             issue.InvoiceNumber,
@@ -298,6 +309,7 @@ public sealed class ReconciliationCaseMapper(
                     late.IncludedInCount,
                     late.EvidenceReason),
             historyEval?.Dto);
+    }
 
     private readonly record struct ExpiryReviewState(bool TillEligible, bool ExpiryVerified, bool ExpiryLinkVerified);
 

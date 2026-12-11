@@ -181,12 +181,15 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
                        SELECT max(c.revision) FROM public.scheduled_subscription_changes c
                        WHERE c.account_id = t.account_id AND c.term_id = t.term_id), 0) AS cancellation_revision,
                    coalesce(i.target_revision,0) AS capacity_revision,
-                   CASE WHEN i.capacity>1 THEN 'Grouped' ELSE t.mode END AS mode, EXISTS (SELECT FROM public.payment_fulfilments r WHERE r.account_id = t.account_id
+                   CASE WHEN i.capacity>1 THEN 'Grouped' ELSE t.mode END AS mode, EXISTS (SELECT
+                       FROM public.payment_fulfilments r WHERE r.account_id = t.account_id
                        AND r.term_id = t.term_id AND (r.predecessor_term_id IS NOT NULL OR EXISTS (
-                           SELECT FROM public.paid_fresh_starts x WHERE x.account_id = r.account_id AND x.order_id = r.order_id))) AS renewed,
+                           SELECT FROM public.paid_fresh_starts x WHERE x.account_id = r.account_id
+                               AND x.order_id = r.order_id))) AS renewed,
                    (SELECT sr.schedule_id FROM public.scheduled_capacity_reductions sr
                        WHERE sr.account_id = t.account_id AND sr.term_id = t.term_id
-                           AND sr.state IN ('Scheduled','Funded','Applying','NeedsResolution','NeedsReview') LIMIT 1) AS active_reduction_id,
+                           AND sr.state IN ('Scheduled','Funded','Applying','NeedsResolution',
+                               'NeedsReview') LIMIT 1) AS active_reduction_id,
                    EXISTS (SELECT FROM public.scheduled_capacity_reductions sr
                        WHERE sr.account_id = t.account_id AND sr.term_id = t.term_id
                            AND (sr.state IN ('Funded','Applying','NeedsResolution')
@@ -221,12 +224,10 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
     public async Task<bool> SaveAsync(
         CheckoutQuoteV1 q,
         CheckoutSource source,
-        Guid actor,
-        Guid key,
-        string requestHash,
-        Guid replay,
+        (Guid Actor, Guid Key, string RequestHash, Guid Replay) operation,
         CancellationToken ct)
     {
+        var (actor, key, requestHash, replay) = operation;
         if (!CheckoutOrderEvidence.IsComplete(q, source))
         {
             return false;
@@ -276,18 +277,16 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
         CancellationToken ct) =>
         db.Database.ExecuteSqlAsync(
             $"""
-                            INSERT INTO public.checkout_order_shops
-                                (account_id, order_id, shop_id, shop_name, affiliation_request_id, replay_id, shop_reference, city)
-                            SELECT a.account_id, {q.OrderId}, a.shop_id, coalesce(d.name,a.shop_name), a.request_id, {replay}, d.shop_reference, d.city
-                            FROM unnest({shops
-        .Select(s => s.ShopId).ToArray()}, {shops
-        .Select(s => s.AffiliationRequestId).ToArray()})
-                                AS s(shop_id, request_id)
-                            JOIN public.current_shop_affiliations a
-                                ON a.account_id = {q.AccountId} AND a.shop_id = s.shop_id AND a.request_id = s.request_id
-                            LEFT JOIN public.registered_shops d ON d.shop_id = a.shop_id
-                            WHERE a.applied_at <= {q.CreatedAt}
-                            """,
+            INSERT INTO public.checkout_order_shops
+                (account_id, order_id, shop_id, shop_name, affiliation_request_id, replay_id, shop_reference, city)
+            SELECT a.account_id, {q.OrderId}, a.shop_id, coalesce(d.name,a.shop_name), a.request_id, {replay}, d.shop_reference, d.city
+            FROM unnest({shops.Select(s => s.ShopId).ToArray()}, {shops.Select(s => s.AffiliationRequestId).ToArray()})
+                AS s(shop_id, request_id)
+            JOIN public.current_shop_affiliations a
+                ON a.account_id = {q.AccountId} AND a.shop_id = s.shop_id AND a.request_id = s.request_id
+            LEFT JOIN public.registered_shops d ON d.shop_id = a.shop_id
+            WHERE a.applied_at <= {q.CreatedAt}
+            """,
             ct);
 
     // Each frozen trial must still be its shop's latest revision, and a first purchase freezes every trial shop it names.
@@ -350,19 +349,19 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
                                 ORDER BY s.shop_id LIMIT {CheckoutOrdersV1.PageSize + 1}
                                 """) : db.Database.SqlQuery<CheckoutShopV1>(
                 $"""
-                                SELECT a.shop_id, coalesce(d.name,a.shop_name) AS name, subject.term_id, d.city::text, d.shop_reference::text,
-                                    t.business_reference AS term_reference, t.starts_at AS term_starts_at,
-                                    CASE WHEN t.term_id IS NOT NULL THEN coalesce(p.coverage_ends_at,t.ends_at) END AS term_ends_at
-                                FROM public.current_shop_affiliations a
-                                LEFT JOIN public.registered_shops d ON d.shop_id = a.shop_id
-                                LEFT JOIN LATERAL public.shop_effective_paid_link(a.account_id, a.shop_id, NULL, NULL) p ON true
-                                CROSS JOIN LATERAL (
-                                    SELECT CASE WHEN p.is_released THEN NULL::uuid ELSE coalesce(p.term_id,a.term_id) END AS term_id
-                                ) subject
-                                LEFT JOIN public.subscription_coverage_terms t ON t.account_id=a.account_id AND t.term_id=subject.term_id
-                                WHERE a.account_id = {account} AND ({after}::uuid IS NULL OR a.shop_id > {after})
-                                ORDER BY a.shop_id LIMIT {CheckoutOrdersV1.PageSize + 1}
-                                """))
+                SELECT a.shop_id, coalesce(d.name,a.shop_name) AS name, subject.term_id, d.city::text, d.shop_reference::text,
+                    t.business_reference AS term_reference, t.starts_at AS term_starts_at,
+                    CASE WHEN t.term_id IS NOT NULL THEN coalesce(p.coverage_ends_at,t.ends_at) END AS term_ends_at
+                FROM public.current_shop_affiliations a
+                LEFT JOIN public.registered_shops d ON d.shop_id = a.shop_id
+                LEFT JOIN LATERAL public.shop_effective_paid_link(a.account_id, a.shop_id, NULL, NULL) p ON true
+                CROSS JOIN LATERAL (
+                    SELECT CASE WHEN p.is_released THEN NULL::uuid ELSE coalesce(p.term_id,a.term_id) END AS term_id
+                ) subject
+                LEFT JOIN public.subscription_coverage_terms t ON t.account_id=a.account_id AND t.term_id=subject.term_id
+                WHERE a.account_id = {account} AND ({after}::uuid IS NULL OR a.shop_id > {after})
+                ORDER BY a.shop_id LIMIT {CheckoutOrdersV1.PageSize + 1}
+                """))
             .ToListAsync(ct);
         var items = rows
             .Take(CheckoutOrdersV1.PageSize).ToArray();
@@ -398,12 +397,11 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
     public async Task<int> AcceptAsync(
         CheckoutQuoteV1 quote,
         CheckoutAcceptanceV1 acceptance,
-        Guid actor,
-        Guid request,
-        Guid replay,
+        (Guid Actor, Guid Request, Guid Replay) delegation,
         string requestHash,
         CancellationToken ct)
     {
+        var (actor, request, replay) = delegation;
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         var rows = await db.Database.ExecuteSqlAsync(
                 $"""

@@ -55,6 +55,7 @@ public sealed class DeclareGstFilingProfileCommandHandler(
     IUserRepository users,
     IBusinessClock clock)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<GstFilingProfileDto>> HandleAsync(
         DeclareGstFilingProfileCommand command,
@@ -73,6 +74,7 @@ public sealed class DeclareGstFilingProfileCommandHandler(
             (shop, lease, token) => WriteAsync(shop, command, lease, token),
             ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<GstFilingProfileDto>> WriteAsync(
         Shop shop,

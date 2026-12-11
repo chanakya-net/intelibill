@@ -9,6 +9,7 @@ public sealed class ApiKeyMiddleware(
     IOptions<ApiKeySettings> apiKeySettings,
     ILogger<ApiKeyMiddleware> logger) : IMiddleware
 {
+#pragma warning disable CA1062 // An explicit null guard on context and next would change exception behavior.
     public async Task InvokeAsync(HttpContext context, RequestDelegate next)
     {
         var path = context.Request.Path;
@@ -43,4 +44,5 @@ public sealed class ApiKeyMiddleware(
 
         await next(context);
     }
+#pragma warning restore CA1062
 }

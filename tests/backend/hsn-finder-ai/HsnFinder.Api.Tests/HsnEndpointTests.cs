@@ -23,7 +23,9 @@ public sealed class HsnEndpointTests
     // (Endpoint, ApiKey, Model, Api, ReasoningEffort, Verbosity, Store, WebSearch), CacheSettings.TtlDays and
     // ApiKeySettings.Key.
     private static WebApplicationFactory<Program> CreateFactory(IChatClient chatClient, string aiModel = "test")
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         => new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+#pragma warning restore CA2000
         {
             builder.UseEnvironment("Development");
             builder.ConfigureServices(services =>
@@ -68,7 +70,8 @@ public sealed class HsnEndpointTests
     [InlineData("Production")]
     public async Task ApiReference_ExposesLookupWithoutApiKey(string environment)
     {
-        await using var baseFactory = CreateFactory(FakeChatClient.Returning(RiceJson));
+        using var chatClient = FakeChatClient.Returning(RiceJson);
+        await using var baseFactory = CreateFactory(chatClient);
         await using var factory = baseFactory.WithWebHostBuilder(builder => builder.UseEnvironment(environment));
         using var client = CreateClient(factory, withKey: false);
 
@@ -86,7 +89,8 @@ public sealed class HsnEndpointTests
     [Fact]
     public async Task Post_WithoutApiKeyHeader_Returns401()
     {
-        await using var factory = CreateFactory(FakeChatClient.Returning(RiceJson));
+        using var chatClient = FakeChatClient.Returning(RiceJson);
+        await using var factory = CreateFactory(chatClient);
         using var client = CreateClient(factory, withKey: false);
 
         var response = await client.PostAsJsonAsync("/api/hsn", new { productName = "rice" });
@@ -97,7 +101,7 @@ public sealed class HsnEndpointTests
     [Fact]
     public async Task Post_ValidRequest_Returns200WithThePairsInOrder()
     {
-        var fake = FakeChatClient.Returning(RiceJson);
+        using var fake = FakeChatClient.Returning(RiceJson);
         await using var factory = CreateFactory(fake);
         using var client = CreateClient(factory);
 
@@ -117,7 +121,8 @@ public sealed class HsnEndpointTests
     [Fact]
     public async Task Post_ModelRepliesWithEmptyArray_Returns200WithAnEmptyList()
     {
-        await using var factory = CreateFactory(FakeChatClient.Returning("[]"));
+        using var chatClient = FakeChatClient.Returning("[]");
+        await using var factory = CreateFactory(chatClient);
         using var client = CreateClient(factory);
 
         var response = await client.PostAsJsonAsync("/api/hsn", new { productName = "haircut" });
@@ -131,7 +136,8 @@ public sealed class HsnEndpointTests
     [Fact]
     public async Task Post_ModelRepliesWithSomethingElse_Returns200WithAnEmptyListAndNoModelText()
     {
-        await using var factory = CreateFactory(FakeChatClient.Returning("SECRET-MODEL-TEXT, not json"));
+        using var chatClient = FakeChatClient.Returning("SECRET-MODEL-TEXT, not json");
+        await using var factory = CreateFactory(chatClient);
         using var client = CreateClient(factory);
 
         var response = await client.PostAsJsonAsync("/api/hsn", new { productName = "rice" });
@@ -147,7 +153,7 @@ public sealed class HsnEndpointTests
     [Fact]
     public async Task Post_EmptyProductName_Returns400()
     {
-        var fake = FakeChatClient.Returning(RiceJson);
+        using var fake = FakeChatClient.Returning(RiceJson);
         await using var factory = CreateFactory(fake);
         using var client = CreateClient(factory);
 
@@ -160,7 +166,7 @@ public sealed class HsnEndpointTests
     [Fact]
     public async Task Post_ProviderFails_Returns503()
     {
-        var fake = new FakeChatClient((_, _, _) => throw new InvalidOperationException("provider down"));
+        using var fake = new FakeChatClient((_, _, _) => throw new InvalidOperationException("provider down"));
         await using var factory = CreateFactory(fake);
         using var client = CreateClient(factory);
 
@@ -176,7 +182,8 @@ public sealed class HsnEndpointTests
     [Fact]
     public async Task Host_MissingAiModel_FailsToStart()
     {
-        await using var factory = CreateFactory(FakeChatClient.Returning(RiceJson), aiModel: "");
+        using var chatClient = FakeChatClient.Returning(RiceJson);
+        await using var factory = CreateFactory(chatClient, aiModel: "");
 
         var ex = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
 

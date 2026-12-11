@@ -16,7 +16,8 @@ namespace Intelibill.Application.Common.Licensing.Offline;
 /// <param name="LeaseExpiresAt">The reserved invoice lease's own expiry.</param>
 /// <param name="FiscalYearEndsAt">Start of the fiscal year after the leased series.</param>
 /// <param name="SnapshotCompletedAt">When the server finished the stock snapshot the device holds.</param>
-/// <param name="EarliestStockEvidenceExpiry">First expiry among the snapshot's retained lot evidence; null only for a complete empty snapshot.</param>
+/// <param name="EarliestStockEvidenceExpiry">First expiry among the snapshot's retained lot evidence; null only for a
+/// complete empty snapshot.</param>
 /// <param name="TillDayEndsAt">End of the open till session's business day; null only when the shop runs no till sessions.</param>
 public sealed record OfflinePermitCaps(
     DateTimeOffset AuthorityVerifiedAt, DateTimeOffset LicenceValidUntil, DateTimeOffset CurrentLicenceValidUntil,
@@ -43,6 +44,7 @@ public static class OfflineLicencePermitPolicy
     public const string StockEvidenceExpiry = "StockEvidenceExpiry";
     public const string TillDayEnd = "TillDayEnd";
 
+#pragma warning disable CA1062 // An explicit null guard on caps would change exception behavior.
     /// <summary>Caps in tie order: when two end at the same instant the earlier entry names the reason.</summary>
     public static IReadOnlyList<(string Reason, DateTimeOffset Deadline)> Deadlines(OfflinePermitCaps caps)
     {
@@ -69,7 +71,9 @@ public static class OfflineLicencePermitPolicy
 
         return deadlines;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on caps would change exception behavior.
     public static ErrorOr<OfflinePermitWindow> Evaluate(OfflinePermitCaps caps, DateTimeOffset issuedAt)
     {
         // Verification, reservation and capture all precede issue; anything else is not this server's evidence.
@@ -85,6 +89,7 @@ public static class OfflineLicencePermitPolicy
             ? new OfflinePermitWindow(issuedAt, validUntil, reason)
             : PermitErrors.DeadlineReached(reason);
     }
+#pragma warning restore CA1062
 
     /// <summary>Half-open: valid at <c>NotBefore</c>, not at <c>ValidUntil</c>.</summary>
     public static bool Covers(DateTimeOffset notBefore, DateTimeOffset validUntil, DateTimeOffset at) =>

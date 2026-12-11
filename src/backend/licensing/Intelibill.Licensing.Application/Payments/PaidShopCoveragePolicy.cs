@@ -39,6 +39,7 @@ public sealed record PaidShopLinkFacts(
 /// </summary>
 public static class PaidShopCoveragePolicy
 {
+#pragma warning disable CA1062 // An explicit null guard on scope and shop would change exception behavior.
     /// <summary>
     /// A renewal (not a restored-access fresh start) keeps the prior term's link for the shop, else the slot handoff
     /// that put the shop on the prior roster, else the replacement this renewal applied for it. Anything else starts
@@ -65,7 +66,9 @@ public static class PaidShopCoveragePolicy
             ? new(r.IncomingCoverageFrom, null, r.ReplacementId)
             : CarriedShopCoverage.None;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on carried and scope and shop would change exception behavior.
     /// <summary>
     /// The shop must be on the order under its current affiliation. A first purchase needs a shop no paid term holds
     /// and whose affiliation is attached to no other term (unless that term handed the shop off). A renewal keeps only
@@ -91,8 +94,11 @@ public static class PaidShopCoveragePolicy
 
         return !shop.Trialled || (renewal ? shop.ConvertedOnAccount : shop.ConvertedByOrder);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on carried would change exception behavior.
     /// <summary>The window the link must not share with another paid coverage of the same shop.</summary>
     public static DateTimeOffset WindowStart(DateTimeOffset termStartsAt, CarriedShopCoverage carried) =>
         carried.CoverageFrom is { } from && from > termStartsAt ? from : termStartsAt;
+#pragma warning restore CA1062
 }

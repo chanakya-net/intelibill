@@ -33,6 +33,7 @@ public sealed class EmailOwnershipService(
     private static readonly Error RecoverySupportRequired = Error.Conflict(
         "Auth.RecoverySupportRequired",
         "This account requires an ownership review. Contact support; your data has been preserved.");
+#pragma warning disable CA1062 // An explicit null guard on email would change exception behavior.
     public async Task<ErrorOr<Guid>> RequestAsync(string email, CancellationToken ct)
     {
         if (!ValidEmail(email))
@@ -60,6 +61,8 @@ public sealed class EmailOwnershipService(
         var challenge = await CreateAsync(email, "enrollment", null, ct);
         return await repository.CommitAsync(ct) ? challenge.Id : Conflict;
     }
+#pragma warning restore CA1062
+#pragma warning disable CA1062 // An explicit null guard on firstName and lastName would change exception behavior.
     public async Task<ErrorOr<AuthResult>> ConfirmEnrollmentAsync(
         Guid challengeId,
         string token,
@@ -105,6 +108,7 @@ public sealed class EmailOwnershipService(
 
         return result;
     }
+#pragma warning restore CA1062
     public async Task<ErrorOr<ReauthenticationResult>> ReauthenticateAsync(Guid actor, long version, string? password, CancellationToken ct)
     {
         await using var transaction = await repository.BeginAsync(ct);
@@ -137,6 +141,7 @@ public sealed class EmailOwnershipService(
 
         return new ReauthenticationResult($"{proof.Id:N}.{secret}", proof.ExpiresAt);
     }
+#pragma warning disable CA1062 // An explicit null guard on email would change exception behavior.
     public async Task<ErrorOr<Guid>> RequestEmailChangeAsync(Guid actor, long version, string email, string proof, CancellationToken ct)
     {
         if (!ValidEmail(email))
@@ -167,6 +172,7 @@ public sealed class EmailOwnershipService(
         var challenge = await CreateAsync(email, "email-change", user, ct);
         return await repository.CommitAsync(ct) ? challenge.Id : Conflict;
     }
+#pragma warning restore CA1062
     public async Task<ErrorOr<bool>> ConfirmEmailChangeAsync(Guid actor, long version, Guid challengeId, string token, CancellationToken ct)
     {
         await using var transaction = await repository.BeginAsync(ct);

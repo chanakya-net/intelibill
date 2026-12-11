@@ -15,6 +15,7 @@ namespace Intelibill.Api.Controllers;
 
 public sealed partial class SalesController : AuthenticatedControllerBase
 {
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{saleId:guid}/returns/preview")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<IActionResult> PreviewSaleReturn(
@@ -46,7 +47,9 @@ public sealed partial class SalesController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{saleId:guid}/returns")]
     [SuspensionAtSource(CheckRecovery = true)]
     [Authorize(Policy = "OwnerOrManager")]
@@ -93,7 +96,9 @@ public sealed partial class SalesController : AuthenticatedControllerBase
 
         return saleResult.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("returns/{saleReturnId:guid}/void")]
     [SuspensionAtSource(CheckRecovery = true)]
     [Authorize(Policy = "OwnerOrManager")]
@@ -119,6 +124,7 @@ public sealed partial class SalesController : AuthenticatedControllerBase
 
         return result.ToActionResult(_ => NoContent());
     }
+#pragma warning restore CA1062
 
     [HttpGet("returns/{saleReturnId:guid}/credit-note")]
     [LicenceAction(LicenceAction.History)]

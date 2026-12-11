@@ -106,7 +106,7 @@ public sealed partial class SynchronizationStatusTests
     [InlineData("Unknown")]
     public async Task MerchantRelayRejectsIncoherentConfirmation(string state)
     {
-        var transport = new IncoherentStatusTransport(state);
+        using var transport = new IncoherentStatusTransport(state);
         await using var hosts = await StartAsync(database, ShopTrialFixture.Start, inner =>
         {
             transport.InnerHandler = inner;

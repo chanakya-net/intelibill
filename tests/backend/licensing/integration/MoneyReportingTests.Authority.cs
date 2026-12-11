@@ -4,7 +4,9 @@ using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class MoneyReportingTests
+#pragma warning restore CA1506
 {
     private static readonly string[] NonFinanceRoles = ["support", "licensing-manager", "security-administrator"];
     private static readonly bool[] EntryPointOnly = [true, false, false];
@@ -33,7 +35,9 @@ public sealed partial class MoneyReportingTests
         await AssertRefusedAsync(platform, full + "&after=not-a-cursor", HttpStatusCode.Forbidden, "Reporting.AccessDenied");
         foreach (var role in NonFinanceRoles)
         {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             using var admin = await AccessTimelineTests.SignInRoleAsync(delivery, platform, role, $"money-reporting-{role}@example.test");
+#pragma warning restore CA2000
             await AssertRefusedAsync(admin, full + "&after=not-a-cursor", HttpStatusCode.Forbidden, "Reporting.FinanceDenied");
             await AssertRefusedAsync(admin, Route + "?from=bad", HttpStatusCode.Forbidden, "Reporting.FinanceDenied");
         }
@@ -157,7 +161,9 @@ public sealed partial class MoneyReportingTests
         // The switch forged above is itself a foreign context; a clean connection proves the stranger refusal alone.
         await using var clean = new NpgsqlConnection(runtime.ConnectionString);
         await clean.OpenAsync();
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var stranger = Facts(clean, Guid.NewGuid(), Guid.NewGuid());
+#pragma warning restore CA2000
         Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => stranger.ExecuteScalarAsync())).SqlState);
         await AssertSqlAuthorityAsync(fixture, clean);
     }

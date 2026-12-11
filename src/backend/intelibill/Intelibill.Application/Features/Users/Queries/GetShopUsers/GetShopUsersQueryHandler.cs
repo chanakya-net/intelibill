@@ -9,6 +9,7 @@ namespace Intelibill.Application.Features.Users.Queries.GetShopUsers;
 
 public sealed class GetShopUsersQueryHandler(IUserRepository userRepository, IShopRepository shopRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<IReadOnlyList<ShopUserDto>>> HandleAsync(GetShopUsersQuery query, CancellationToken cancellationToken)
     {
@@ -72,6 +73,7 @@ public sealed class GetShopUsersQueryHandler(IUserRepository userRepository, ISh
 
         return users;
     }
+#pragma warning restore CA1062
 
     private static int GetRoleOrder(ShopRole role)
     {

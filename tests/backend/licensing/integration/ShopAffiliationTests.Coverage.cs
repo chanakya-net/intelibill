@@ -105,7 +105,8 @@ public sealed partial class ShopAffiliationTests
         Assert.Equal(2, view.GetProperty("requests").EnumerateArray().Count(row => row.GetProperty("status").GetString() == "Applied"));
         Assert.Equal(now.AddDays(25), Assert.Single(view.GetProperty("terms").EnumerateArray()).GetProperty("endsAt").GetDateTimeOffset());
         Assert.Equal(2L, await BillingAccountsFixture.CountAsync(database, host.Fixture,
-            "SELECT count(*) FROM public.shop_affiliations a JOIN public.subscription_coverage_terms t ON a.term_id = t.term_id WHERE a.coverage_ends_at = t.ends_at"));
+            "SELECT count(*) FROM public.shop_affiliations a JOIN public.subscription_coverage_terms t ON " +
+            "a.term_id = t.term_id WHERE a.coverage_ends_at = t.ends_at"));
     }
 
     [Fact]

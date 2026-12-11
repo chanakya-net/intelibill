@@ -24,8 +24,10 @@ internal sealed partial class MerchantBillingClient : IMerchantCoverageReplaceme
             HttpMethod.Get, $"{CoverageReplacementsV1.Path(account, term)}/operations/{key:D}", account, []),
             row => row.AccountId == account && row.TermId == term, ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<ReplacementOwnerV1>> ReplacementConsentAsync(MerchantBillingCaller caller, Guid account, Guid shop,
         Guid replacement, ShopAffiliationConsentAction action, Guid key, CancellationToken ct)
+#pragma warning restore IB1004
     {
         if (action != ShopAffiliationConsentAction.Read && key == Guid.Empty)
         {

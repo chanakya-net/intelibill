@@ -71,11 +71,7 @@ public sealed class ShopSetupSampleBuilder(
                 var sample = await BuildAsync(
                     context,
                     line,
-                    service.Name,
-                    service.Code,
-                    service.HsnCode,
-                    null,
-                    service.SupplyClass,
+                    new SampleSellable(service.Name, service.Code, service.HsnCode, null, service.SupplyClass),
                     ct);
                 if (sample.IsError)
                 {
@@ -138,11 +134,7 @@ public sealed class ShopSetupSampleBuilder(
                 var sample = await BuildAsync(
                     context,
                     line,
-                    item.Name,
-                    item.Barcode,
-                    item.HsnCode,
-                    item,
-                    item.SupplyClass,
+                    new SampleSellable(item.Name, item.Barcode, item.HsnCode, item, item.SupplyClass),
                     ct);
                 if (sample.IsError)
                 {
@@ -215,13 +207,10 @@ public sealed class ShopSetupSampleBuilder(
     private static async Task<ErrorOr<ShopSetupSampleDto>> BuildAsync(
         SampleContext context,
         SalePricingLineCalculationRequest request,
-        string name,
-        string code,
-        string? hsn,
-        Item? item,
-        GstSupplyClass supplyClass,
+        SampleSellable sellable,
         CancellationToken ct)
     {
+        var (name, code, hsn, item, _) = sellable;
         var mode = SalesGstPolicy.From(context.Profile!.Seller.TaxRegime);
         if (mode != SalesGstMode.NoGst && !SaleLineValidator.IsValidTaxRatePercent(request.TaxRatePercent))
         {
@@ -259,10 +248,22 @@ public sealed class ShopSetupSampleBuilder(
             return sale.Errors;
         }
 
+        return BuildSampleDocument(context, sellable, line, sale.Value);
+    }
+
+    private sealed record SampleSellable(string Name, string Code, string? Hsn, Item? Item, GstSupplyClass SupplyClass);
+
+    private static ErrorOr<ShopSetupSampleDto> BuildSampleDocument(
+        SampleContext context,
+        SampleSellable sellable,
+        SalePricingLineCalculation line,
+        Sale sale)
+    {
+        var item = sellable.Item;
         var units = item is null ? null : new Dictionary<Guid, string> { [item.Id] = item.DocumentUnit };
         var classKey = item?.Id ?? line.ServiceId;
         var supplyClasses = classKey is { } id
-            ? new Dictionary<Guid, GstSupplyClass> { [id] = supplyClass }
+            ? new Dictionary<Guid, GstSupplyClass> { [id] = sellable.SupplyClass }
             : null;
         var document = InvoiceDocumentBuilder.Build(
             new InvoiceIssueContext(
@@ -274,7 +275,7 @@ public sealed class ShopSetupSampleBuilder(
                 units,
                 context.Day.Date,
                 supplyClasses),
-            sale.Value);
+            sale);
         if (document.IsError)
         {
             return document.Errors;

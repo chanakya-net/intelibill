@@ -65,7 +65,13 @@ public sealed partial class TallySupplementalVouchers
                 lines.Add(new(PurchaseLedger(ledgers, row.RatePercent), amount, debitPurchase));
             }
 
-            var components = TaxComponents(row.RatePercent, row.CessRatePercent, row.Igst, row.Cgst, row.SgstUtgst, row.Cess, row.IsUtgst);
+            var components = TaxComponents(
+                (row.RatePercent, row.CessRatePercent),
+                row.Igst,
+                row.Cgst,
+                row.SgstUtgst,
+                row.Cess,
+                row.IsUtgst);
             AddInputTax(ledgers, lines, new InwardTaxPosting(components, row.ItcEligibility == ItcEligibility.Eligible,
                 bill.ReverseCharge), debitPurchase);
         }
@@ -81,7 +87,7 @@ public sealed partial class TallySupplementalVouchers
         {
             return lines.Count == 0
                 ? null
-                : Voucher(bill.Id.ToString("D"), bill.SupplierDocumentNumber, "Journal", bill.BookingDate,
+                : Voucher((bill.Id.ToString("D"), bill.SupplierDocumentNumber, "Journal", bill.BookingDate),
                     AggregatePostingLines(lines), bill.Notes, bill.SupplierDocumentNumber, bill.SupplierDocumentDate);
         }
 
@@ -92,7 +98,7 @@ public sealed partial class TallySupplementalVouchers
             : new AccountingBillAllocation(bill.SupplierDocumentNumber, AccountingBillKind.NewReference);
         var postings = AggregatePostingLines(lines);
         postings.Insert(0, new AccountingVoucherLine(party, bill.DocumentTotal, !debitPurchase) { Bill = allocation });
-        return Voucher(bill.Id.ToString("D"), bill.SupplierDocumentNumber, debitPurchase ? "Purchase" : "Debit Note", bill.BookingDate,
+        return Voucher((bill.Id.ToString("D"), bill.SupplierDocumentNumber, debitPurchase ? "Purchase" : "Debit Note", bill.BookingDate),
             postings, bill.Notes, bill.SupplierDocumentNumber, bill.SupplierDocumentDate, party) with
         {
             Gst = new AccountingVoucherGst(
@@ -211,7 +217,7 @@ public sealed partial class TallySupplementalVouchers
         {
             Bill = new AccountingBillAllocation(number, AccountingBillKind.OnAccount),
         };
-        return Voucher(credit.Id.ToString("D"), number, "Debit Note", credit.BusinessDate,
+        return Voucher((credit.Id.ToString("D"), number, "Debit Note", credit.BusinessDate),
             [partyLine, new(PurchaseLedger(ledgers, 0m), amount, false)],
             credit.Reason, credit.SupplierReference ?? source.ReturnNumber, party: party);
     }

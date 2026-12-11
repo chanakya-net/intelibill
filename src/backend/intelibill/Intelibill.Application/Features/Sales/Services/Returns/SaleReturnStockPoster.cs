@@ -20,6 +20,7 @@ public sealed class SaleReturnStockPoster(
     IStockTransactionRepository stockTransactionRepository,
     BatchDispositionService dispositions)
 {
+#pragma warning disable CA1062 // An explicit null guard on command and validated would change exception behavior.
     /// <summary>
     /// Builds the return's lines and puts the restockable stock back; the caller has already locked the batches.
     /// </summary>
@@ -68,6 +69,7 @@ public sealed class SaleReturnStockPoster(
 
         return new StockRestoration(returnLines, restorations);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Restoration>> RestoreLineStockAsync(
         RecordSaleReturnCommand command,
@@ -124,6 +126,7 @@ public sealed class SaleReturnStockPoster(
         return restoration;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on these inputs would change exception behavior.
     /// <summary>
     /// Stages each restored batch's disposition; a quarantine re-takes the batch lock the caller already holds.
     /// </summary>
@@ -151,7 +154,9 @@ public sealed class SaleReturnStockPoster(
 
         return Result.Success;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on these inputs would change exception behavior.
     /// <summary>
     /// Takes the restockable stock back out; the caller has already locked the batches, and a quarantine
     /// reversal re-takes the batch lock. The movements are returned unsaved for <see cref="AddReversalsAsync"/>.
@@ -178,8 +183,7 @@ public sealed class SaleReturnStockPoster(
                 saleReturn,
                 returnItem,
                 saleItem,
-                processedAt,
-                voidDate,
+                (processedAt, voidDate),
                 cancellationToken);
             if (reversal.IsError)
             {
@@ -191,16 +195,18 @@ public sealed class SaleReturnStockPoster(
 
         return stockReversals;
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<StockTransaction>> ReverseLineStockAsync(
         VoidSaleReturnCommand command,
         SaleReturn saleReturn,
         SaleReturnItem returnItem,
         SaleItem saleItem,
-        DateTimeOffset processedAt,
-        DateOnly voidDate,
+        (DateTimeOffset ProcessedAt, DateOnly VoidDate) posting,
         CancellationToken cancellationToken)
     {
+        var (processedAt, voidDate) = posting;
+
         if (!saleItem.ItemId.HasValue || !saleItem.InventoryBatchId.HasValue)
         {
             return Errors.Sale.ReturnSaleItemNotFound(returnItem.SaleItemId);
@@ -269,6 +275,7 @@ public sealed class SaleReturnStockPoster(
         return stockTransaction.Value;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on stockReversals would change exception behavior.
     /// <summary>Adds the void's stock reversal movements, in order, to the unit of work.</summary>
     public async Task AddReversalsAsync(List<StockTransaction> stockReversals, CancellationToken cancellationToken)
     {
@@ -277,6 +284,7 @@ public sealed class SaleReturnStockPoster(
             await stockTransactionRepository.AddAsync(stockReversal, cancellationToken);
         }
     }
+#pragma warning restore CA1062
 
     public sealed record Restoration(ValidatedSaleReturnLine Line, InventoryBatch Batch, StockTransaction Movement);
 

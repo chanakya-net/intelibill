@@ -100,11 +100,13 @@ public sealed partial class LicenceNoticePlanningTests
         Assert.NotEqual("***@example.test", NotificationPlanner.MaskEmail("***@example.test"));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData("a", "***")]
     [InlineData("****", "***")]
     [InlineData("𐐨", "***")]
     public async Task OneCharacterEmailLocalPartIsMaskedInContactsJobsAndPreviewWhileDeliverable(string local, string expected)
+#pragma warning restore CA1506
     {
         var jan31 = Utc("2028-01-31T04:30:00Z");
         await using var paid = await SubscriptionRenewalFixture.StartAsync(database, jan31);
@@ -209,7 +211,8 @@ public sealed partial class LicenceNoticePlanningTests
         await using var conn = new NpgsqlConnection(settings.ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(
-            "SELECT scope_kind, scope_id, recipient_key, destination_hint, protected_destination FROM public.notification_jobs WHERE account_id = $1 AND destination_hint IS NOT NULL",
+            "SELECT scope_kind, scope_id, recipient_key, destination_hint, protected_destination FROM " +
+            "public.notification_jobs WHERE account_id = $1 AND destination_hint IS NOT NULL",
             conn);
         cmd.Parameters.AddWithValue(accountId);
         await using var reader = await cmd.ExecuteReaderAsync();

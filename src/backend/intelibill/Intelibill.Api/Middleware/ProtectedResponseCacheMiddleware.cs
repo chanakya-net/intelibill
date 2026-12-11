@@ -15,6 +15,7 @@ public sealed class ProtectedResponseCacheMiddleware(RequestDelegate next)
 {
     private const string NoStore = "no-store";
 
+#pragma warning disable CA1062 // An explicit null guard on context would change exception behavior.
     public Task InvokeAsync(HttpContext context)
     {
         if (!IsProtected(context.Request.Path))
@@ -31,6 +32,7 @@ public sealed class ProtectedResponseCacheMiddleware(RequestDelegate next)
 
         return next(context);
     }
+#pragma warning restore CA1062
 
     private static bool IsProtected(PathString path) =>
         path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)

@@ -9,10 +9,12 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class LicenceNoticePlanningTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task FirstInsertUsesLifecycleAtTheCommitFence(bool convert)
+#pragma warning restore CA1506
     {
         var initial = Utc("2028-02-01T04:30:00Z");
         var barrier = new ObservationCommitGapBarrier();

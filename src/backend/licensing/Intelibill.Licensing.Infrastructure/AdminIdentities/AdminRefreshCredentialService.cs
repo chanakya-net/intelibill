@@ -61,8 +61,8 @@ internal sealed class AdminRefreshCredentialService(LicensingDbContext context, 
             return false;
         }
 
-        await AdminSessionRevocation.StageAsync(context, audit, locked.Session, clock.GetUtcNow(),
-            BootstrapAuditAction.DeviceSignedOut, AuditReason.SignedOut, cancellationToken);
+        await AdminSessionRevocation.StageAsync(context, audit, (locked.Session, clock.GetUtcNow()),
+            (BootstrapAuditAction.DeviceSignedOut, AuditReason.SignedOut), cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;

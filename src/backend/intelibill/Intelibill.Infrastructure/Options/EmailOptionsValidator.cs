@@ -22,7 +22,8 @@ internal sealed class EmailOptionsValidator(
         {
             return deployed
                 ? ValidateOptionsResult.Fail(
-                    "Email:Enabled must be true outside Development and Testing: enrollment, recovery and invitations depend on mail delivery.")
+                    "Email:Enabled must be true outside Development and Testing: enrollment, recovery and invitations "
+                        + "depend on mail delivery.")
                 : ValidateOptionsResult.Success;
         }
 

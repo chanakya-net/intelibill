@@ -87,8 +87,12 @@ internal sealed class EntitlementDeliveryTransport : IDisposable
     {
         _merchantOrigin = merchant;
         _licensingOrigin = licensing;
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         _toMerchant = new HttpMessageInvoker(browser ? LocalSockets() : hosts.Merchant.Server.CreateHandler());
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         _toLicensing = new HttpMessageInvoker(browser ? LocalSockets() : hosts.Licensing.Server.CreateHandler());
+#pragma warning restore CA2000
     }
 
     internal HttpMessageHandler Bridge(bool licensing) => new BridgeHandler(this, licensing);

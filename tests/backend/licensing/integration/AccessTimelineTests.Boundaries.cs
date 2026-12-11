@@ -111,6 +111,7 @@ public sealed partial class AccessTimelineTests
         }
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     /// <summary>One microsecond before, at and after the boundary, against the exact instant the server reports.</summary>
     private static async Task AssertBoundaryAsync(
         SessionRefreshCookieBrowser admin,
@@ -118,6 +119,7 @@ public sealed partial class AccessTimelineTests
         Guid account,
         DateTimeOffset boundary,
         (string State, string Basis) before, (string State, string Basis) after, string cause)
+#pragma warning restore IB1004
     {
         clock.Now = boundary - Microsecond;
         var early = await AccessAsync(admin, account);

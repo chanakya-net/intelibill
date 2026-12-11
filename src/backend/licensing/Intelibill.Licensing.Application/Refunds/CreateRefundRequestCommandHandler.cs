@@ -50,7 +50,7 @@ public sealed class CreateRefundRequestCommandHandler(IBillingDelegationAccess a
             var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             var created = new RefundRequestV1(Guid.NewGuid(), account, request.OrderId, request.ConfirmationId,
                 RefundRequestsV1.Requested, request.AmountPaise, payment.AmountPaise, payment.Currency, reason, now);
-            await store.SaveAsync(created, payment, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token);
+            await store.SaveAsync(created, payment, (proof.ActorId, request.OperationKey, hash, proof.ReplayId), token);
             var saved = await store.FindAsync(account, request.OperationKey, token);
             return saved is null ? Errors.Billing.DelegationUnavailable : saved.Request;
         }, ct);

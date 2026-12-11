@@ -226,8 +226,10 @@ public sealed class ExportJobHandlersTests
             Now,
             Now.AddHours(168));
 
+#pragma warning disable CA2000 // The consumer reads the returned resource after this call.
         _fileStore.OpenReadAsync(ShopId, storageKey, Arg.Any<CancellationToken>())
             .Returns(new TenantFileReadResult(new MemoryStream(Encoding.UTF8.GetBytes("data")), "application/json", 4));
+#pragma warning restore CA2000
 
         var ok = await sut.HandleAsync(new DownloadExportJobFileQuery(ShopId, UserId, job.Id), CancellationToken.None);
         Assert.False(ok.IsError);
@@ -245,8 +247,10 @@ public sealed class ExportJobHandlersTests
         Assert.Equal(Errors.ExportJob.Expired.Code, expired.FirstError.Code);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task AuditSearchJobs_RequireOwnerForRequestGetListAndDownloadAndStageAuditSearchAction()
+#pragma warning restore CA1506
     {
         var managerId = Guid.Parse("33333333-3333-3333-3333-333333333333");
         _shopRepository.GetActiveRoleAsync(managerId, ShopId, Arg.Any<CancellationToken>())
@@ -303,8 +307,8 @@ public sealed class ExportJobHandlersTests
 
         var managerListAll = await listSut.HandleAsync(new ListExportJobsQuery(ShopId, managerId), CancellationToken.None);
         Assert.False(managerListAll.IsError);
-        Assert.Single(managerListAll.Value.Items);
-        Assert.Equal(ExportJobKind.Sales, managerListAll.Value.Items[0].Kind);
+        var exportJob = Assert.Single(managerListAll.Value.Items);
+        Assert.Equal(ExportJobKind.Sales, exportJob.Kind);
     }
 
     private RequestExportJobCommandHandler CreateRequestSut() => new(

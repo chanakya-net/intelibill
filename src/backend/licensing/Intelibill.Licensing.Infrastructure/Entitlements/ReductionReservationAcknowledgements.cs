@@ -24,9 +24,9 @@ internal sealed partial class ReductionReservationAcknowledgements(
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    internal async Task<bool> ApplyAsync(ReductionReceiptV1 ack, CancellationToken ct)
+    private Task<SourceRow?> ReadSourceAsync(ReductionReceiptV1 ack, CancellationToken ct)
     {
-        var row = await (
+        return (
             from s in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.ScheduledCapacityReductionRecord>()
             .AsNoTracking()
             from m in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.EntitlementMessageRecord>()
@@ -60,6 +60,11 @@ internal sealed partial class ReductionReservationAcknowledgements(
                 (long)s.AmountPaise,
                 s.TargetPlanVersionId))
             .SingleOrDefaultAsync(ct);
+    }
+
+    internal async Task<bool> ApplyAsync(ReductionReceiptV1 ack, CancellationToken ct)
+    {
+        var row = await ReadSourceAsync(ack, ct);
         if (row is null
                 || row.Digest != ack.CommandDigest)
         {
@@ -140,8 +145,7 @@ internal sealed partial class ReductionReservationAcknowledgements(
         };
         await reductions.AppendMessageAsync(
                 next.EventId,
-                c.AccountId,
-                c.RoutingShopId,
+                (c.AccountId, c.RoutingShopId),
                 ReductionTransportV1.ConsumeKind,
                 next,
                 reductions.TransportNow,
@@ -227,26 +231,7 @@ internal sealed partial class ReductionReservationAcknowledgements(
         CancellationToken ct)
     {
         var snap = JsonSerializer.Deserialize<ScheduledCapacityReductionV1>(row.Snapshot, Json)!;
-        // Only a schedule whose consume command and successor term were queued can be applied.
-        var from = ScheduledReductionLifecycle.From(ScheduledReductionLifecycle.Applying, ScheduledReductionLifecycle.Applied);
-        var updated = await db.Set<ScheduledCapacityReductionRecord>()
-            .Where(
-                persistedRow => ((((persistedRow.AccountId == c.AccountId
-                && persistedRow.ScheduleId == c.ScheduleId)
-                && persistedRow.State == from)
-                && persistedRow.ConsumeEvent != null)
-                && persistedRow.SuccessorTermId != null))
-            .ExecuteUpdateAsync(
-                setters => setters
-            .SetProperty(persistedRow => persistedRow.State, ScheduledReductionLifecycle.Applied)
-            .SetProperty(persistedRow => persistedRow.Reason, (string?)null)
-            .SetProperty(persistedRow => persistedRow.Conflicts, (string?)null)
-            .SetProperty(persistedRow => persistedRow.AppliedAt, now),
-                ct);
-        if (updated != 1)
-        {
-            throw new InvalidOperationException("Reduction schedule could not transition to Applied.");
-        }
+        await MarkScheduleAppliedAsync(c, now, ct);
 
         {
             var statementRow = CreatePaymentFulfilmentRecordForApplySuccessor(c, row, now);
@@ -306,6 +291,30 @@ internal sealed partial class ReductionReservationAcknowledgements(
 
         await PublishSuccessorAsync(c, now, ct);
         return true;
+    }
+
+    private async Task MarkScheduleAppliedAsync(ReductionReservationV1 c, DateTimeOffset now, CancellationToken ct)
+    {
+        // Only a schedule whose consume command and successor term were queued can be applied.
+        var from = ScheduledReductionLifecycle.From(ScheduledReductionLifecycle.Applying, ScheduledReductionLifecycle.Applied);
+        var updated = await db.Set<ScheduledCapacityReductionRecord>()
+            .Where(
+                persistedRow => ((((persistedRow.AccountId == c.AccountId
+                && persistedRow.ScheduleId == c.ScheduleId)
+                && persistedRow.State == from)
+                && persistedRow.ConsumeEvent != null)
+                && persistedRow.SuccessorTermId != null))
+            .ExecuteUpdateAsync(
+                setters => setters
+            .SetProperty(persistedRow => persistedRow.State, ScheduledReductionLifecycle.Applied)
+            .SetProperty(persistedRow => persistedRow.Reason, (string?)null)
+            .SetProperty(persistedRow => persistedRow.Conflicts, (string?)null)
+            .SetProperty(persistedRow => persistedRow.AppliedAt, now),
+                ct);
+        if (updated != 1)
+        {
+            throw new InvalidOperationException("Reduction schedule could not transition to Applied.");
+        }
     }
 
     private async Task<bool> LinkRetainedShopsAsync(ReductionReservationV1 c, CancellationToken ct)

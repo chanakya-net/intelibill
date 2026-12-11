@@ -14,8 +14,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class LicenceNoticePlanningTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ContactApprovalOmitsMailboxProofAndRequiresIndependentHolderVerification()
+#pragma warning restore CA1506
     {
         var jan31 = Utc("2028-01-31T04:30:00Z");
         await using var paid = await SubscriptionRenewalFixture.StartAsync(
@@ -67,6 +69,14 @@ public sealed partial class LicenceNoticePlanningTests
             Assert.True((await optIn.Content.ReadFromJsonAsync<BillingContactV1>())!.Eligible);
         }
 
+        await VerifyStandaloneContactAsync(paid, package, contactUser);
+    }
+
+    private async Task VerifyStandaloneContactAsync(
+        SubscriptionRenewalFixture paid,
+        Package package,
+        Merchant contactUser)
+    {
         // 2. Standalone address-only contact: raw approve & list omit secret; isolated mailbox sink delivers proof.
         var standaloneEmail = BillingAccountsFixture.UniqueEmail();
         var (standalone, standaloneRaw) = await ApproveContactRawAsync(
@@ -96,8 +106,10 @@ public sealed partial class LicenceNoticePlanningTests
             (await contactUser.Client.GetAsync($"/api/licensing/shops/{package.Shops[0].ShopId:D}/notices")).StatusCode);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ContactConsentAndRevocationAreReplaySafeAndPreserveOptOut()
+#pragma warning restore CA1506
     {
         var jan31 = Utc("2028-01-31T04:30:00Z");
         await using var paid = await SubscriptionRenewalFixture.StartAsync(database, jan31);
@@ -159,8 +171,10 @@ public sealed partial class LicenceNoticePlanningTests
         Assert.Equal(HttpStatusCode.Conflict, reusedRevokeKey.StatusCode);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task SequentialMemberAndContactAliasOverlapPreservesOneEmailAndAuthorizedInAppView()
+#pragma warning restore CA1506
     {
         var jan31 = Utc("2028-01-31T04:30:00Z");
         await using var paid = await SubscriptionRenewalFixture.StartAsync(
@@ -369,7 +383,8 @@ public sealed partial class LicenceNoticePlanningTests
         await using var conn = new NpgsqlConnection(settings.ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(
-            "SELECT revision, event_kind FROM public.billing_notice_contact_events WHERE contact_id = $1 ORDER BY revision ASC, event_kind ASC",
+            "SELECT revision, event_kind FROM public.billing_notice_contact_events WHERE contact_id = $1 ORDER BY " +
+            "revision ASC, event_kind ASC",
             conn);
         cmd.Parameters.AddWithValue(contactId);
         await using var reader = await cmd.ExecuteReaderAsync();

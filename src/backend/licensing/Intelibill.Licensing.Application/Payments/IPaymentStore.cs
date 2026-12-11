@@ -74,8 +74,13 @@ public interface IPaymentStore
     Task<bool> HasOverlappingPaymentAsync(Guid account, Guid order, CancellationToken ct);
     Task<PaymentRestorationEvidence> ReadRestorationEvidenceAsync(Guid account, DateTimeOffset at, CancellationToken ct);
     Task<PaymentRestorationHold?> FindRestorationHoldAsync(Guid account, Guid order, CancellationToken ct);
-    Task RecordRestorationHoldAsync(Guid account, Guid order, Guid? attempt, Guid? receipt,
-        DateTimeOffset effectiveAt, PaymentRestorationEvidence evidence, CancellationToken ct);
+    Task RecordRestorationHoldAsync(
+        Guid account,
+        Guid order,
+        (Guid? Attempt, Guid? Receipt) payment,
+        DateTimeOffset effectiveAt,
+        PaymentRestorationEvidence evidence,
+        CancellationToken ct);
     /// <summary>Records the attempt and queues its pending reconciliation work in the caller's transaction.</summary>
     Task InsertAttemptAsync(NewPaymentAttempt attempt, CancellationToken ct);
     Task<bool> RecordSessionAsync(StoredPaymentAttempt attempt, CheckoutSession session, DateTimeOffset at, CancellationToken ct);
@@ -83,7 +88,9 @@ public interface IPaymentStore
     Task<bool> HasDefinitiveFailureAsync(Guid attempt, CancellationToken ct);
     /// <summary>Whether a verification request is outstanding: recorded after the attempt's latest resume confirmation.</summary>
     Task<bool> IsUncertainAsync(Guid attempt, CancellationToken ct);
-    /// <summary>How many verification requests the attempt has recorded; append-only, so a later count that grew proves newer uncertainty.</summary>
+    /// <summary>
+    /// How many verification requests the attempt has recorded; append-only, so a later count that grew proves newer uncertainty.
+    /// </summary>
     Task<long> CountVerificationRequestsAsync(Guid attempt, CancellationToken ct);
     Task<string?> FindVerifiedPaymentReferenceAsync(Guid attempt, CancellationToken ct);
     Task<bool> HasVerifiedPaymentAsync(Guid attempt, CancellationToken ct);

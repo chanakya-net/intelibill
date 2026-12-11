@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Infrastructure.Services.GstReturns;
 
+#pragma warning disable CA1506 // Keep the existing scoped dependencies and transaction boundary.
 internal sealed partial class Gstr3bSourceReader
+#pragma warning restore CA1506
 {
     private async Task<Gstr3bCaseEvidence> ReadCaseEvidenceAsync(
         GstReturnPeriodKey key, IQueryable<GstInwardLine> inward, Gstr2bPeriodKey statement, bool hasStatement, CancellationToken ct)

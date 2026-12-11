@@ -13,6 +13,7 @@ public sealed class AddBankAccountCommandHandler(
     IBankAccountRepository bankAccountRepository,
     ShopSetupAccess access)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public Task<ErrorOr<BankAccountDto>> HandleAsync(AddBankAccountCommand command, CancellationToken ct)
     {
@@ -24,6 +25,7 @@ public sealed class AddBankAccountCommandHandler(
         return access.WriteAsync<BankAccountDto>(session, session.UserId, command.ShopId, LicenceAction.OperationalCapacity,
             (_, lease, token) => WriteAsync(command, lease, token), ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<BankAccountDto>> WriteAsync(
         AddBankAccountCommand command,

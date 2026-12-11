@@ -46,7 +46,7 @@ public sealed class CloseShopCommandHandler(IBillingDelegationAccess access, ICl
                 return Errors.Closure.ReviewChanged;
             }
 
-            var validation = await merchantConsent.RequireConsentAsync(input.AccountId, input.OperationKey, [input.Target], scope.ActorId,
+            var validation = await merchantConsent.RequireConsentAsync((input.AccountId, input.OperationKey), [input.Target], scope.ActorId,
                 saved is not null, proof.ExpiresAt, token);
             if (validation.IsError)
             {

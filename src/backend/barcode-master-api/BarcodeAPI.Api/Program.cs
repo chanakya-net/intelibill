@@ -16,52 +16,8 @@ using Wolverine;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
-
-builder.Services.AddScoped<IProductRepository, ProductRepository>();
-builder.Services.Configure<OpenFoodFactsOptions>(
-    builder.Configuration.GetSection("OpenFoodFacts"));
-
-builder.Services.AddHttpClient<IOpenFoodFactsClient, OpenFoodFactsClient>((sp, client) =>
-{
-    var options = sp.GetRequiredService<IOptions<OpenFoodFactsOptions>>().Value;
-    client.BaseAddress = new Uri(options.BaseUrl);
-    client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-});
-
-builder.Services.AddAuthentication()
-    .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
-    {
-        var jwt = builder.Configuration.GetSection("Jwt");
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt["Secret"]!)),
-            ValidateIssuer = true,
-            ValidIssuer = jwt["Issuer"],
-            ValidateAudience = true,
-            ValidAudience = jwt["Audience"],
-            ValidateLifetime = true,
-            ClockSkew = TimeSpan.Zero,
-        };
-    })
-    .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
-        "ApiKey", _ => { });
-
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy("DualAuth", policy =>
-    {
-        policy.RequireAuthenticatedUser();
-        policy.AddAuthenticationSchemes(
-            JwtBearerDefaults.AuthenticationScheme,
-            "ApiKey");
-        policy.Requirements.Add(new DualAuthRequirement());
-    });
-});
-
-builder.Services.AddSingleton<IAuthorizationHandler, DualAuthHandler>();
+BarcodeStartup.AddProductServices(builder);
+BarcodeStartup.AddAccess(builder);
 
 builder.Host.UseWolverine(options => options.Discovery.IncludeAssembly(typeof(CreateProductCommand).Assembly));
 
@@ -82,4 +38,56 @@ app.MapControllers();
 
 app.Run();
 
-public partial class Program;
+file static class BarcodeStartup
+{
+    internal static void AddProductServices(WebApplicationBuilder builder)
+    {
+        builder.Services.AddDbContext<ApplicationDbContext>(options =>
+            options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+        builder.Services.AddScoped<IProductRepository, ProductRepository>();
+        builder.Services.Configure<OpenFoodFactsOptions>(
+            builder.Configuration.GetSection("OpenFoodFacts"));
+
+        builder.Services.AddHttpClient<IOpenFoodFactsClient, OpenFoodFactsClient>((sp, client) =>
+        {
+            var options = sp.GetRequiredService<IOptions<OpenFoodFactsOptions>>().Value;
+            client.BaseAddress = new Uri(options.BaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+        });
+    }
+
+    internal static void AddAccess(WebApplicationBuilder builder)
+    {
+        builder.Services.AddAuthentication()
+            .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
+            {
+                var jwt = builder.Configuration.GetSection("Jwt");
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt["Secret"]!)),
+                    ValidateIssuer = true,
+                    ValidIssuer = jwt["Issuer"],
+                    ValidateAudience = true,
+                    ValidAudience = jwt["Audience"],
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.Zero,
+                };
+            })
+            .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
+                "ApiKey", _ => { });
+
+        builder.Services.AddAuthorizationBuilder()
+            .AddPolicy("DualAuth", policy =>
+            {
+                policy.RequireAuthenticatedUser();
+                policy.AddAuthenticationSchemes(
+                    JwtBearerDefaults.AuthenticationScheme,
+                    "ApiKey");
+                policy.Requirements.Add(new DualAuthRequirement());
+            });
+
+        builder.Services.AddSingleton<IAuthorizationHandler, DualAuthHandler>();
+    }
+}

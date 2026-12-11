@@ -106,9 +106,15 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         var write = change switch
         {
             "revocation" =>
-                $"UPDATE auth_sessions SET revoked_at = now(), revocation_reason = 'offline-permit-issuance-under-lock' WHERE id = '{actor.Session:D}'",
+                $"""
+                UPDATE auth_sessions SET revoked_at = now(), revocation_reason = 'offline-permit-issuance-under-lock' WHERE
+                id = '{actor.Session:D}'
+                """,
             "role-loss" =>
-                $"UPDATE shop_memberships SET status = 'Suspended', authority_version = authority_version + 1 WHERE user_id = '{actor.User:D}'",
+                $"""
+                UPDATE shop_memberships SET status = 'Suspended', authority_version = authority_version + 1 WHERE user_id =
+                '{actor.User:D}'
+                """,
             _ => $"UPDATE shop_memberships SET authority_version = authority_version + 1 WHERE user_id = '{actor.User:D}'",
         };
         await using var holder = await RowHold.BeginAsync(

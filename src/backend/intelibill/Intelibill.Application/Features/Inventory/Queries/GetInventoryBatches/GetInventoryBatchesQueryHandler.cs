@@ -22,6 +22,7 @@ public sealed class GetInventoryBatchesQueryHandler(
     IExpiryPolicyFence expiryFence,
     IUnitOfWork unitOfWork)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<PaginatedList<InventoryBatchDto>>> Handle(
         GetInventoryBatchesQuery query,
@@ -85,6 +86,7 @@ public sealed class GetInventoryBatchesQueryHandler(
             return new PaginatedList<InventoryBatchDto>(pageItems, page.TotalCount, page.PageNumber, pageSize);
         }, cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<IReadOnlyList<InventoryBatchDto>> MapBatchesAsync(
         Guid shopId,

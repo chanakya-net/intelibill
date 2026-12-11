@@ -105,8 +105,10 @@ public sealed class EntitlementDeliveryBrowserTests(LicensingPostgreSqlFixture d
     }
 
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task WriteEvidenceAsync(EntitlementDeliveryFixture fixture, EntitlementBrowserRun run,
         EntitlementSnapshotV1 trial, Guid shop, long before, string times, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var stock = await fixture.MerchantScalarAsync($"SELECT count(*) FROM public.inventory_batches WHERE shop_id = '{shop:D}'");
         Assert.Equal(4L, stock);

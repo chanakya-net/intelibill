@@ -39,7 +39,13 @@ public sealed class RecordReopeningConsentCommandHandler(IBillingDelegationAcces
                 return Errors.Reopening.ConsentRequired;
             }
 
-            return await store.SaveOwnerConsentAsync(request.AccountId, target, scope.ActorId, name, owner, input.OperationKey, now, token);
+            return await store.SaveOwnerConsentAsync(
+                request.AccountId,
+                target,
+                (scope.ActorId, name, owner),
+                input.OperationKey,
+                now,
+                token);
         }, ct);
     }
 }

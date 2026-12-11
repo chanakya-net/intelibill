@@ -179,8 +179,10 @@ public sealed partial class InvoiceCorrectionTests
         return (financeSeed, managerSeed);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<Guid> SupersedeAsFinanceAsync(Scenario s, string financeSeed, string adminPath,
         Guid predecessorId, byte[] pdf, string fileName, string issuer, string reference, string reason)
+#pragma warning restore IB1004
     {
         using var finance = await s.F.Checkout.Trial.Catalogue.SignInOperatorAsync(financeSeed, "invoice-correction.finance@example.test");
         var meta = SupersedeMetadata(pdf, fileName, issuer, reference, InvoiceAttachmentTests.IssueDate, reason);

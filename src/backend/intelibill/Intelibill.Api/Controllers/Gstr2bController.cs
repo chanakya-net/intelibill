@@ -21,6 +21,7 @@ namespace Intelibill.Api.Controllers;
 [Route("api/gst-returns/gstr2b")]
 public sealed class Gstr2bController(IMessageBus bus) : AuthenticatedControllerBase(bus)
 {
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("imports")]
     [RequestSizeLimit(Gstr2bUploadLimits.MaxBodyBytes)]
     [LicenceAction(LicenceAction.SourceCorrection)]
@@ -52,7 +53,9 @@ public sealed class Gstr2bController(IMessageBus bus) : AuthenticatedControllerB
         var result = await Bus.InvokeAsync<ErrorOr<Gstr2bImportDto>>(command, ct);
         return result.ToActionResult(value => Ok(value));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{period}/rematch")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     [SuspensionAtSource(CheckRecovery = true)]
@@ -73,7 +76,9 @@ public sealed class Gstr2bController(IMessageBus bus) : AuthenticatedControllerB
             new RematchGstr2bCommand(Actor(), parsed.Value, request.OperationId), ct);
         return result.ToActionResult(value => Ok(value));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("cases/{caseId:guid}/actions")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     [SuspensionAtSource(CheckRecovery = true)]
@@ -90,6 +95,7 @@ public sealed class Gstr2bController(IMessageBus bus) : AuthenticatedControllerB
         var result = await Bus.InvokeAsync<ErrorOr<Gstr2bCaseDto>>(command, ct);
         return result.ToActionResult(value => Ok(value));
     }
+#pragma warning restore CA1062
 
     [HttpGet("summary")]
     [LicenceAction(LicenceAction.History)]

@@ -48,17 +48,7 @@ public sealed class SaleCancellation : BaseEntity
                 "Cancellation identity, reason and frozen invoice facts are required.");
         }
 
-        if (input.TotalAmount < 0
-            || input.RevenueAmount < 0
-            || input.DueReductionAmount < 0
-            || input.CashRefundAmount < 0
-            || input.TaxAmount != 0
-            || input.RevenueAmount != input.TotalAmount
-            || input.TotalAmount != input.DueReductionAmount + input.CashRefundAmount
-            || (input.DueReductionAmount > 0) != (input.CustomerLedgerEntryId.HasValue && input.CustomerLedgerEntryId != Guid.Empty)
-            || (input.DueReductionAmount == 0 && input.CustomerLedgerEntryId.HasValue)
-            || input.CashRefundConfirmed != (input.CashRefundAmount > 0)
-            || !input.GoodsRecoveredConfirmed)
+        if (HasInvalidSettlement(input))
         {
             return Error.Validation(
                 "SaleCancellation.SettlementInvalid",
@@ -70,31 +60,7 @@ public sealed class SaleCancellation : BaseEntity
             return Error.Validation("SaleCancellation.LinesRequired", "A cancellation must record its original sale lines.");
         }
 
-        var cancellation = new SaleCancellation
-        {
-            ShopId = input.ShopId,
-            SaleId = input.SaleId,
-            ActorUserId = input.ActorUserId,
-            OperationKey = input.OperationKey.Trim(),
-            ReferenceNumber = $"SC-{Guid.NewGuid():N}",
-            Reason = input.Reason.Trim(),
-            CancelledAt = input.CancelledAt.ToUniversalTime(),
-            BusinessDate = input.BusinessDate,
-            BusinessTimeZoneId = input.BusinessTimeZoneId,
-            PolicyVersion = "receipt-cash-due/1",
-            OriginalInvoiceNumber = input.OriginalInvoiceNumber,
-            OriginalBusinessDate = input.OriginalBusinessDate,
-            TotalAmount = input.TotalAmount,
-            RevenueAmount = input.RevenueAmount,
-            TaxAmount = input.TaxAmount,
-            DueReductionAmount = input.DueReductionAmount,
-            CashRefundAmount = input.CashRefundAmount,
-            CustomerLedgerEntryId = input.CustomerLedgerEntryId,
-            Seller = input.Seller,
-            Buyer = input.Buyer,
-            GoodsRecoveredConfirmed = input.GoodsRecoveredConfirmed,
-            CashRefundConfirmed = input.CashRefundConfirmed,
-        };
+        var cancellation = CreateHeader(input);
         HashSet<Guid> saleItemIds = [];
         HashSet<Guid> stockTransactionIds = [];
         foreach (var lineInput in input.Lines)
@@ -132,4 +98,44 @@ public sealed class SaleCancellation : BaseEntity
 
         return cancellation;
     }
+
+    private static bool HasInvalidSettlement(SaleCancellationInput input) =>
+        input.TotalAmount < 0
+        || input.RevenueAmount < 0
+        || input.DueReductionAmount < 0
+        || input.CashRefundAmount < 0
+        || input.TaxAmount != 0
+        || input.RevenueAmount != input.TotalAmount
+        || input.TotalAmount != input.DueReductionAmount + input.CashRefundAmount
+        || (input.DueReductionAmount > 0) != (input.CustomerLedgerEntryId.HasValue && input.CustomerLedgerEntryId != Guid.Empty)
+        || (input.DueReductionAmount == 0 && input.CustomerLedgerEntryId.HasValue)
+        || input.CashRefundConfirmed != (input.CashRefundAmount > 0)
+        || !input.GoodsRecoveredConfirmed;
+
+    private static SaleCancellation CreateHeader(SaleCancellationInput input) =>
+        new SaleCancellation
+        {
+            ShopId = input.ShopId,
+            SaleId = input.SaleId,
+            ActorUserId = input.ActorUserId,
+            OperationKey = input.OperationKey.Trim(),
+            ReferenceNumber = $"SC-{Guid.NewGuid():N}",
+            Reason = input.Reason.Trim(),
+            CancelledAt = input.CancelledAt.ToUniversalTime(),
+            BusinessDate = input.BusinessDate,
+            BusinessTimeZoneId = input.BusinessTimeZoneId,
+            PolicyVersion = "receipt-cash-due/1",
+            OriginalInvoiceNumber = input.OriginalInvoiceNumber,
+            OriginalBusinessDate = input.OriginalBusinessDate,
+            TotalAmount = input.TotalAmount,
+            RevenueAmount = input.RevenueAmount,
+            TaxAmount = input.TaxAmount,
+            DueReductionAmount = input.DueReductionAmount,
+            CashRefundAmount = input.CashRefundAmount,
+            CustomerLedgerEntryId = input.CustomerLedgerEntryId,
+            Seller = input.Seller,
+            Buyer = input.Buyer,
+            GoodsRecoveredConfirmed = input.GoodsRecoveredConfirmed,
+            CashRefundConfirmed = input.CashRefundConfirmed,
+        };
 }

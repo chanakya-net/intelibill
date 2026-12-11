@@ -18,8 +18,10 @@ public sealed class SaleExpiryGuard(IExpiryPolicyRepository policies, IShopRepos
         CancellationToken ct) =>
         new(shopId, businessDate, await policies.GetEffectiveForItemsAsync(shopId, itemIds.Distinct().ToArray(), ct));
 
+#pragma warning disable CA1062 // An explicit null guard on batch would change exception behavior.
     public async Task<SellabilityDecision> EvaluateBatchAsync(InventoryBatch batch, DateOnly date, CancellationToken ct) =>
         (await BeginEvaluationAsync(batch.ShopId, date, [batch.ItemId], ct)).EvaluateBatch(batch);
+#pragma warning restore CA1062
 
     public async Task<IReadOnlyList<SaleExpiryLineDecision>> EvaluateAsync(
         Guid shopId,

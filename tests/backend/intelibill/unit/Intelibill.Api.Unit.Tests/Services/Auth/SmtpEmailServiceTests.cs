@@ -26,7 +26,7 @@ public class SmtpEmailServiceTests
     [Fact]
     public async Task SendIdentityAsync_ComposesExpectedMessageAndUsesStartTls()
     {
-        var smtpClient = new RecordingSmtpClient();
+        await using var smtpClient = new RecordingSmtpClient();
         var service = new SmtpEmailService(
             Microsoft.Extensions.Options.Options.Create(Options()),
             new RecordingSmtpClientFactory(smtpClient));
@@ -53,7 +53,7 @@ public class SmtpEmailServiceTests
     [Fact]
     public async Task SendIdentityAsync_WithoutStartTls_RequiresImplicitTls()
     {
-        var smtpClient = new RecordingSmtpClient();
+        await using var smtpClient = new RecordingSmtpClient();
         var service = new SmtpEmailService(
             Microsoft.Extensions.Options.Options.Create(Options(useStartTls: false)),
             new RecordingSmtpClientFactory(smtpClient));

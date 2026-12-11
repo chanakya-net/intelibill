@@ -12,6 +12,7 @@ public interface ITallyProfileStore
 
 public static class TallyProfileProjection
 {
+#pragma warning disable CA1062 // An explicit null guard on settings would change exception behavior.
     public static TallyProfileDto Project(ShopTallySettings settings, IReadOnlyList<TallyLedgerMapping> mappings) =>
         new(
             settings.CompanyName,
@@ -23,4 +24,5 @@ public static class TallyProfileProjection
             settings.Version,
             mappings.Select(mapping => new TallyLedgerMappingDto(mapping.Role, mapping.Qualifier, mapping.LedgerName, mapping.ParentGroup))
                 .ToList());
+#pragma warning restore CA1062
 }

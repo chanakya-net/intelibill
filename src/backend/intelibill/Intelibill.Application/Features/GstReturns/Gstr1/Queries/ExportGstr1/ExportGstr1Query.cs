@@ -23,6 +23,7 @@ public sealed class ExportGstr1QueryHandler(
     IGstr1ExcelRenderer excelRenderer,
     IExportFileNameBuilder fileNameBuilder)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<Gstr1ExportResult>> HandleAsync(
         ExportGstr1Query query,
@@ -65,4 +66,5 @@ public sealed class ExportGstr1QueryHandler(
 
         return new Gstr1ExportResult(bytes, contentType, fileName, value.FiguresHash);
     }
+#pragma warning restore CA1062
 }

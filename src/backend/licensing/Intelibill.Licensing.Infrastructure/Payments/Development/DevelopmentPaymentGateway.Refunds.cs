@@ -52,8 +52,10 @@ internal sealed partial class DevelopmentPaymentGateway
             SELECT {id},{request.Receipt},p.provider_payment_reference,{request.AmountPaise},p.currency,
                 s.provider_account_id,s.environment,s.configuration_version FROM public.development_gateway_payments p
             JOIN public.development_gateway_sessions s USING(provider_order_reference)
-            WHERE p.provider_payment_reference={request.ProviderPaymentReference} AND p.provider_order_reference={request.ProviderOrderReference}
-                AND s.account_id={request.Payment!.AccountId} AND s.attempt_id={request.Payment.AttemptId} AND s.order_id={request.Payment.OrderId}
+            WHERE p.provider_payment_reference={request.ProviderPaymentReference}
+                AND p.provider_order_reference={request.ProviderOrderReference}
+                AND s.account_id={request.Payment!.AccountId} AND s.attempt_id
+                    ={request.Payment.AttemptId} AND s.order_id={request.Payment.OrderId}
                 AND p.state='Captured' AND p.currency={request.Currency} AND p.amount_paise={request.Payment.AmountPaise}
             """, token), ct);
         if (inserted != 1)

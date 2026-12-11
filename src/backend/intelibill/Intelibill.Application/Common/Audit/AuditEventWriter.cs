@@ -31,7 +31,9 @@ public sealed class AuditEventWriter(
         {
             return BuildCore(staged, context, eventId, shopId, utcOccurredAt);
         }
+#pragma warning disable CA1031 // Keep the existing audit failure policy for unexpected exceptions.
         catch (Exception)
+#pragma warning restore CA1031
         {
             var fallback = SerializeMinimalFallback(eventId, shopId, null, utcOccurredAt, staged?.Action);
             return new SerializedAuditEvent(eventId, shopId, utcOccurredAt, fallback, 0);
@@ -51,7 +53,9 @@ public sealed class AuditEventWriter(
         {
             return BuildIdentityCore(staged, context, eventId, userId, utcOccurredAt);
         }
+#pragma warning disable CA1031 // Keep the existing audit failure policy for unexpected exceptions.
         catch (Exception)
+#pragma warning restore CA1031
         {
             var fallback = SerializeMinimalFallback(eventId, null, userId, utcOccurredAt, staged?.Action);
             return new SerializedIdentityAuditEvent(eventId, userId, utcOccurredAt, fallback, 0);

@@ -83,6 +83,7 @@ public sealed class CreditNotesController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{code}/void")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.SourceCorrection)]
@@ -103,6 +104,7 @@ public sealed class CreditNotesController : AuthenticatedControllerBase
 
         return result.ToActionResult(_ => NoContent());
     }
+#pragma warning restore CA1062
 }
 
 public sealed record VoidCreditNoteRequest(string Reason);

@@ -6,6 +6,7 @@ namespace Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 
 public interface IOfflineSaleVarianceAnalyzer
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     Task<Guid> AddReviewIssueAsync(
         Guid shopId,
         Guid? saleId,
@@ -18,7 +19,9 @@ public interface IOfflineSaleVarianceAnalyzer
         CancellationToken cancellationToken,
         string? invoiceNumber = null,
         Guid? offlineSubmissionId = null);
+#pragma warning restore IB1004
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     Task<ReconciliationIssue> OpenOrAttachLicenceHistoryAsync(
         Guid shopId,
         Guid? saleId,
@@ -31,6 +34,7 @@ public interface IOfflineSaleVarianceAnalyzer
         OfflineLicenceObservationFact? observation,
         DateTimeOffset observedAt,
         CancellationToken cancellationToken);
+#pragma warning restore IB1004
 
     Task AttachLicenceObservationAsync(
         ReconciliationIssue existingCase,

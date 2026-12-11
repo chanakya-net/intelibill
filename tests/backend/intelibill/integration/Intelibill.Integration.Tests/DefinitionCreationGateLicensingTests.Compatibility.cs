@@ -7,7 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class DefinitionCreationGateLicensingTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task Pending_shop_keeps_existing_stock_history_and_quantity_validation()
@@ -179,7 +181,8 @@ public sealed partial class DefinitionCreationGateLicensingTests
         var quantity = await db.InventoryBatches.Where(x => x.ShopId == shop).Select(x => x.Quantity).SingleAsync(Ct);
         var movementCount = await db.StockTransactions.CountAsync(x => x.ShopId == shop, Ct);
         _output.WriteLine(
-            $"PostgreSQL items: 1; unit: {item.UnitCode}; scale: {item.QuantityScale}; batches: 1; quantity: {quantity}; stock movements: {movementCount}");
+            $"PostgreSQL items: 1; unit: {item.UnitCode}; scale: {item.QuantityScale}; batches: 1; quantity: " +
+            $"{quantity}; stock movements: {movementCount}");
         return new(item.Id, item.UnitCode, item.QuantityScale, quantity, movementCount);
     }
 

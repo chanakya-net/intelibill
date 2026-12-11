@@ -10,7 +10,7 @@ using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Unit.Tests.Features.Sales.Services.CreditNotes;
 
-public sealed class CreditNoteDocumentBuilderTests
+public sealed partial class CreditNoteDocumentBuilderTests
 {
     private static readonly Guid ShopId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ActorId = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -145,6 +145,13 @@ public sealed class CreditNoteDocumentBuilderTests
         var sale = TestSales.Create(
             ShopId, "A/2627/000004", null, "Ravi", "9876543210", PaymentMethod.Cash, InvoiceAt, 168m, 0m, 168m, 18m, [item1, item2]);
 
+        AttachMixedTaxDocument(sale);
+
+        AssertMixedTaxReturn(sale);
+    }
+
+    private static void AttachMixedTaxDocument(Sale sale)
+    {
         var components = new List<InvoiceTaxComponent>
         {
             new(TaxComponentKind.Cgst, 9m, 100m, 9m),
@@ -201,7 +208,10 @@ public sealed class CreditNoteDocumentBuilderTests
             default(InvoiceSignatureMode),
             InvoiceDocumentBuilder.TaxCalculation);
         sale.AttachInvoiceDocument(inv, GstReturnMonth.Of(InvoiceDate));
+    }
 
+    private static void AssertMixedTaxReturn(Sale sale)
+    {
         var saleReturn = SaleReturn.Record(
             ShopId, sale.Id, "RET-20261110-0004", ReturnAt, new BusinessDay(ReturnDate, BusinessTimeZones.DefaultId), ActorId,
             null, 168m, 0m, 168m, ReturnPayoutDestination.Refund, 150m, 18m, null, null,
@@ -368,137 +378,5 @@ public sealed class CreditNoteDocumentBuilderTests
         Assert.Equal("847130", line.HsnOrSac);
         Assert.Equal("PCS", line.Uom);
         Assert.Equal(Line1SaleItemId, line.SaleItemId);
-    }
-
-    private static CreditNoteIssueContext Context(string number) =>
-        new("CN", number, ReturnAt, ReturnDate, FiscalYear.ForDate(ReturnAt));
-
-    private static (Sale Sale, SaleReturn SaleReturn) CreateSingleLineFixture(
-        string invoiceNumber,
-        InvoiceSeller seller,
-        InvoiceBuyer buyer,
-        string posCode,
-        string posName,
-        bool isInterstate,
-        decimal approvedRefund,
-        decimal taxable,
-        decimal tax,
-        decimal nonTax = 0m,
-        int snapshotVersion = IssuedInvoiceSnapshot.CurrentVersion,
-        bool includeSaleItemIdOnInvoiceLine = true,
-        string invoiceHsn = "7323",
-        string invoiceUom = "NOS")
-    {
-        var rate = seller.TaxRegime == TaxRegime.Regular ? 18m : 0m;
-        var item = WithId(
-            SaleItem.CreateGoods(
-                ShopId, Guid.NewGuid(), Guid.NewGuid(), "Steel Bottle", "BOTTLE",
-                1m, 60m, 100m, 120m, rate, false, false, hsnCode: "9999"),
-            Line1SaleItemId);
-        var saleTotal = seller.TaxRegime == TaxRegime.Regular ? 118m : 100m;
-        var saleTax = seller.TaxRegime == TaxRegime.Regular ? 18m : 0m;
-        var sale = TestSales.Create(
-            ShopId, invoiceNumber, null, buyer.Name, buyer.Phone, PaymentMethod.Cash, InvoiceAt,
-            saleTotal, 0m, saleTotal, saleTax, [item]);
-
-        var invComponents = seller.TaxRegime != TaxRegime.Regular
-            ? new List<InvoiceTaxComponent>()
-            : isInterstate
-                ? [new InvoiceTaxComponent(TaxComponentKind.Igst, 18m, 100m, 18m)]
-                : [
-                    new InvoiceTaxComponent(TaxComponentKind.Cgst, 9m, 100m, 9m),
-                    new InvoiceTaxComponent(posCode == "04" ? TaxComponentKind.Utgst : TaxComponentKind.Sgst, 9m, 100m, 9m),
-                ];
-        var docType = seller.TaxRegime == TaxRegime.Regular
-            ? InvoiceDocumentType.TaxInvoice
-            : InvoiceDocumentType.BillOfSupply;
-        var inv = new IssuedInvoiceSnapshot(
-            snapshotVersion,
-            docType,
-            InvoiceAt,
-            InvoiceDate,
-            2026,
-            "A",
-            invoiceNumber,
-            seller,
-            buyer,
-            posCode,
-            posName,
-            isInterstate,
-            false,
-            [
-                new InvoiceDocumentLine(
-                    1,
-                    "Steel Bottle",
-                    invoiceHsn,
-                    invoiceUom,
-                    1m,
-                    100m,
-                    0m,
-                    100m,
-                    rate,
-                    seller.TaxRegime != TaxRegime.Regular,
-                    invComponents,
-                    saleTotal,
-                    seller.TaxRegime == TaxRegime.Regular ? GstSupplyClass.Taxable : GstSupplyClass.Exempt,
-                    includeSaleItemIdOnInvoiceLine ? Line1SaleItemId : null),
-            ],
-            new InvoiceDocumentTotals(
-                seller.TaxRegime == TaxRegime.Regular ? 100m : 0m,
-                seller.TaxRegime == TaxRegime.Regular ? 0m : 100m,
-                invComponents,
-                saleTax,
-                0m,
-                saleTotal),
-            [],
-            default(InvoiceSignatureMode),
-            InvoiceDocumentBuilder.TaxCalculation);
-        sale.AttachInvoiceDocument(inv, GstReturnMonth.Of(InvoiceDate));
-
-        var maxRefund = Math.Max(saleTotal, approvedRefund);
-        var lineTaxable = taxable + nonTax;
-        var saleReturnOrError = SaleReturn.Record(
-            ShopId, sale.Id, "RET-20261110-0001", ReturnAt, new BusinessDay(ReturnDate, BusinessTimeZones.DefaultId), ActorId,
-            null, approvedRefund, 0m, approvedRefund, ReturnPayoutDestination.Refund, lineTaxable, tax, null, null,
-            [new SaleReturnLineInput(
-                ShopId,
-                Line1SaleItemId,
-                1m,
-                SaleReturnCondition.Restockable,
-                60m,
-                100m,
-                rate,
-                false,
-                maxRefund,
-                approvedRefund,
-                lineTaxable,
-                tax,
-                "Partial or adjusted refund")]);
-        Assert.False(saleReturnOrError.IsError, saleReturnOrError.IsError ? saleReturnOrError.FirstError.Code : null);
-        var saleReturn = saleReturnOrError.Value;
-        var accounting = ReturnAccountingSnapshot.Create(
-            "proportional-line-tax/1",
-            [new ReturnLineAccounting(Line1SaleItemId, taxable, tax, nonTax)],
-            [new ReturnSettlementInput(ReturnSettlementKind.ExternalRefund, approvedRefund)]).Value;
-        Assert.False(saleReturn.PostAccounting(accounting).IsError);
-
-        return (sale, saleReturn);
-    }
-
-    private static SaleItem WithId(SaleItem item, Guid id)
-    {
-        typeof(BaseEntity).GetProperty(nameof(BaseEntity.Id))!.SetValue(item, id);
-        return item;
-    }
-
-    private static void AssertMatchesGolden(string fileName, IssuedCreditNoteSnapshot actual)
-    {
-        var path = Path.Combine(AppContext.BaseDirectory, "Features", "Sales", "Services", "CreditNotes", "Golden", fileName);
-        var expectedJson = File.ReadAllText(path);
-        var actualJson = JsonSerializer.Serialize(actual, GoldenJsonOptions);
-
-        Assert.True(
-            JsonNode.DeepEquals(JsonNode.Parse(expectedJson), JsonNode.Parse(actualJson)),
-            $"Snapshot did not match golden {fileName}.\nActual:\n{actualJson}");
     }
 }

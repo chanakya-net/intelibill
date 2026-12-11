@@ -16,8 +16,10 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class LicenceHistoryReviewLicensingTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Quarantined_snapshot_cannot_establish_commercial_coverage()
+#pragma warning restore CA1506
     {
         var start = At("2027-01-20T12:00:00Z");
         var soldAt = start.AddDays(-2);
@@ -99,8 +101,10 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         Assert.False(await db.LicenseHistoryReviewObservations.AnyAsync(o => o.CaseId == issue.Id, Ct));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task<ReconciliationIssue> SeedUnanchoredHoldAsync(Actor actor, DateTimeOffset soldAt,
         Guid? assertedIssuer, Guid? verifiedIssuer)
+#pragma warning restore CA1506
     {
         await using var db = Open(Migrator);
         var year = FiscalYear.ForDate(soldAt);

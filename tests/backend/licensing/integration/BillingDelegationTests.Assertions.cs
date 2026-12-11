@@ -7,7 +7,9 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class BillingDelegationTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task InvalidAssertion_IsRejectedBeforeMembershipOrReplay()
@@ -117,9 +119,11 @@ public sealed partial class BillingDelegationTests
         await AssertProblemAsync(response, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static LocalAssertion CreateAssertion(BillingDelegationFixture fixture, Guid account, Guid actor,
         Action<JsonObject>? mutateClaims = null, Action<JsonObject>? mutateHeader = null,
         RSA? key = null, bool duplicateAudience = false)
+#pragma warning restore IB1004
     {
         var now = fixture.Clock.Now.ToUnixTimeSeconds();
         var request = Guid.NewGuid();

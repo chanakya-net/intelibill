@@ -164,10 +164,12 @@ public sealed partial class HistoricalOfflineSyncLicensingTests
         Assert.False(await db.Sales.AnyAsync(x => x.ShopId == actor.Shop, Ct));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData(1)]
     [InlineData(5)]
     public async Task Device_clock_within_skew_allowance_posts_with_original_facts(int skewMinutes)
+#pragma warning restore CA1506
     {
         var start = At("2027-01-20T12:00:00Z");
         var end = start.AddHours(1);

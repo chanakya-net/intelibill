@@ -42,10 +42,12 @@ public sealed class ShopLicenseState
         return Result.Success;
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public void Apply(long revision, DateTimeOffset verifiedAt, string state, Guid? termId, string? basis,
         DateTimeOffset? startsAt, DateTimeOffset? endsAt, DateTimeOffset? nextBoundary, int? capacity, int? members, Guid evidence,
         string? suspensionMode = null, DateTimeOffset? suspensionEffectiveAt = null, string? suspensionExplanation = null,
         long? releasedRevision = null, long? reopenedRevision = null, long? closureRevision = null)
+#pragma warning restore IB1004
     {
         Revision = revision;
         UpstreamVerifiedAt = verifiedAt;

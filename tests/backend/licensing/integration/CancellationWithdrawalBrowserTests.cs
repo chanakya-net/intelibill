@@ -47,8 +47,10 @@ public sealed class CancellationWithdrawalBrowserTests(LicensingPostgreSqlFixtur
             (run, ct) => ExerciseAsync(fixture, run, owner, account, term, end, paidBefore, ct));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task ExerciseAsync(EntitlementDeliveryFixture fixture, EntitlementBrowserRun run, Merchant owner, Guid account,
         Guid term, DateTimeOffset end, string paidBefore, CancellationToken ct)
+#pragma warning restore IB1004
     {
         await run.AssertPhaseAsync(fixture, "prepare", ct);
         var scheduled = await fixture.LatestSnapshotAsync(owner.ShopId);
@@ -66,8 +68,10 @@ public sealed class CancellationWithdrawalBrowserTests(LicensingPostgreSqlFixtur
         await WriteDatabaseEvidenceAsync(fixture, run, owner, account, term, paidBefore, ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task WriteDatabaseEvidenceAsync(EntitlementDeliveryFixture fixture, EntitlementBrowserRun run, Merchant owner,
         Guid account, Guid term, string paidBefore, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var history = (string)(await fixture.SourceScalarAsync("""
             SELECT jsonb_agg(jsonb_build_object('term', term_id, 'revision', revision, 'kind', kind, 'effectiveAt', effective_at,

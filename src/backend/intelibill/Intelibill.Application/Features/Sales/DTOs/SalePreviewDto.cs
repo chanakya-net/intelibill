@@ -54,6 +54,7 @@ public sealed record SalePreviewLineDto(
     EconomicLine? Economics = null,
     bool RequiresSalesGstReview = false)
 {
+#pragma warning disable IB1004 // Keep constructor binding and parameter order intact.
     public SalePreviewLineDto(
         Guid itemId,
         string barcode,
@@ -78,6 +79,7 @@ public sealed record SalePreviewLineDto(
         decimal? configuredBatchRulePercentage,
         bool hasClientPriceMismatch,
         string? clientLineKey)
+#pragma warning restore IB1004
         : this(
             SaleLineType.Goods,
             itemId,

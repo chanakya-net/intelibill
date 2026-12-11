@@ -31,7 +31,8 @@ public sealed partial class PurchaseOrderGateLicensingTests
             Receipt(line, "LATE", 6, keyed ? Guid.NewGuid() : null, deadline.AddMinutes(-10)), Ct);
         var after = await ReadFactsAsync(shop, order);
         _output.WriteLine(
-            $"Keyed={keyed}, server deadline={deadline:O}, HTTP {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
+            $"Keyed={keyed}, server deadline={deadline:O}, HTTP {(int)response.StatusCode}: " +
+            $"{await response.Content.ReadAsStringAsync(Ct)}");
         _output.WriteLine($"PostgreSQL before: {before}\nPostgreSQL after: {after}");
         await AssertProblemAsync(response, HttpStatusCode.Forbidden, "Licence.Expired");
         Assert.Equal(before, after);

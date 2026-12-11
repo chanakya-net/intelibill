@@ -199,8 +199,10 @@ public sealed partial class InvitationOnboardingActivationIntegrationTests
         Assert.Equal(1, await db.AuthSessions.CountAsync(s => s.UserId == user.Id));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ConcurrentRedemptionOfTwoShopsInvitationsForSameEmail_ActivatesOnceAndAllowsSecondAccept()
+#pragma warning restore CA1506
     {
         using var host = CreateHost();
         await host.InitializeAsync();

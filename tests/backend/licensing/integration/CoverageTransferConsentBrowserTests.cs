@@ -165,7 +165,8 @@ public sealed class CoverageTransferConsentBrowserTests(LicensingPostgreSqlFixtu
     {
         using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(root, "dist/INVENTORY/browser/ngsw.json"), ct));
         var consents = (string)(await s.F.ScalarAsync("""
-            SELECT jsonb_agg(jsonb_build_object('purpose', purpose, 'kind', kind, 'generation', generation) ORDER BY recorded_at, purpose)::text
+            SELECT jsonb_agg(jsonb_build_object('purpose', purpose, 'kind', kind, 'generation', generation) ORDER BY
+                recorded_at, purpose)::text
             FROM public.coverage_transfer_consents
             """))!;
         await File.WriteAllTextAsync(Path.Combine(evidence, "build-and-postgres.json"), JsonSerializer.Serialize(new

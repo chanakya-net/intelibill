@@ -22,7 +22,9 @@ public sealed class RefundReconciliationBrowserTests(LicensingPostgreSqlFixture 
         finally { scratch.Delete(true); }
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task RunAsync(string scratch, string evidence, CancellationToken ct)
+#pragma warning restore CA1506
     {
         await using var fixture = await SubscriptionRenewalFixture.StartAsync(
             database,
@@ -106,6 +108,7 @@ public sealed class RefundReconciliationBrowserTests(LicensingPostgreSqlFixture 
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task RecordAsync(
         SubscriptionRenewalFixture fixture,
         SubscriptionRenewalFixture.Package package,
@@ -113,6 +116,7 @@ public sealed class RefundReconciliationBrowserTests(LicensingPostgreSqlFixture 
         string evidence,
         string admin,
         string merchant, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var term = await SubscriptionRenewalFixture.ShopTermAsync(package, package.Shops[0]);
         Assert.Equal("Expired", term.GetProperty("state").GetString());

@@ -63,18 +63,17 @@ public sealed class ApproveCoverageExceptionCommandHandler(
             }
 
             var preview = previewResult.Value;
-            if (!MatchesPreview(preview, request))
+            if (PreviewRefusal(preview, request) is { } refusal)
             {
-                return Errors.Coverage.ExceptionChanged;
+                return refusal;
             }
 
-            if (!preview.CanApprove)
-            {
-                return Errors.Coverage.ExceptionConsentsRequired;
-            }
-
-            var saved = await store.RecordApprovalAndQueuePrepareAsync(account, exceptionId, caller,
-                afterLock.MfaVerifiedAt!.Value, afterLock.AuthorizedAt!.Value, now, request, reason, digest, preview, token);
+            var saved = await store.RecordApprovalAndQueuePrepareAsync(
+                (account, exceptionId),
+                (caller, afterLock.MfaVerifiedAt!.Value, afterLock.AuthorizedAt!.Value, now),
+                (request, reason, digest),
+                preview,
+                token);
             if (saved.IsError)
             {
                 return saved.Errors;
@@ -93,6 +92,21 @@ public sealed class ApproveCoverageExceptionCommandHandler(
 
             return new CoverageExceptionApprovalOutcome(saved.Value, Created: true);
         }, ct);
+    }
+
+    private static Error? PreviewRefusal(AdminCoverageExceptionPreviewV1 preview, ApproveCoverageReplacementRequestV1 request)
+    {
+        if (!MatchesPreview(preview, request))
+        {
+            return Errors.Coverage.ExceptionChanged;
+        }
+
+        if (!preview.CanApprove)
+        {
+            return Errors.Coverage.ExceptionConsentsRequired;
+        }
+
+        return null;
     }
 
     private static string? ValidateRequest(Guid account, Guid exceptionId, ApproveCoverageReplacementRequestV1? r)

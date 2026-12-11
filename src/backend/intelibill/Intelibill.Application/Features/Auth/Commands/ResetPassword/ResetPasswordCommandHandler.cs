@@ -19,6 +19,7 @@ public sealed class ResetPasswordCommandHandler(
     TimeProvider clock,
     IIdentityAuditRecorder? identityAudit = null)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<bool>> HandleAsync(
         ResetPasswordCommand command,
@@ -85,4 +86,5 @@ public sealed class ResetPasswordCommandHandler(
 
         return true;
     }
+#pragma warning restore CA1062
 }

@@ -173,8 +173,10 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
     [LoggerMessage(Level = LogLevel.Warning, Message = "An affiliation decision remains pending ({Cause}).")]
     private static partial void LogRetry(ILogger logger, string cause);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal static async Task<string> SignAsync(MerchantBillingSigningKey key, byte[] body, TimeProvider clock,
         string path, string type, string issuer, string audience, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var now = clock.GetUtcNow().ToUnixTimeSeconds();
         var header = new { alg = "RS256", typ = type, kid = key.Id };

@@ -94,8 +94,10 @@ public sealed partial class RefundApprovalTests
             PricePaise: 12000, Grouped: true, Capacity: 3, PlanVersionId: plan);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task AdjustedImportedTermRejectsOldCancellationAndPendingShopConsent()
+#pragma warning restore CA1506
     {
         var now = BillingAccountsFixture.WholeSecondNow().AddSeconds(1);
         await using var fixture = await StartAsync(database, now, ManualPaymentTests.Settings);

@@ -10,6 +10,7 @@ namespace Intelibill.Application.Common.Behaviours;
 /// </summary>
 public sealed class W3COutboundEnvelopeModifier : IEnvelopeRule
 {
+#pragma warning disable CA1062 // An explicit null guard on envelope would change exception behavior.
     public void Modify(Envelope envelope)
     {
         var activity = Activity.Current;
@@ -27,6 +28,7 @@ public sealed class W3COutboundEnvelopeModifier : IEnvelopeRule
             envelope.Headers["tracestate"] = activity.TraceStateString;
         }
     }
+#pragma warning restore CA1062
 }
 
 /// <summary>
@@ -39,6 +41,7 @@ public sealed class W3CInboundEnvelopeMiddleware
 {
     private static readonly ActivitySource Source = new("InteliBill.Wolverine", "1.0.0");
 
+#pragma warning disable CA1062 // An explicit null guard on envelope would change exception behavior.
     /// <summary>
     /// Wolverine injects the <see cref="Envelope"/> automatically.
     /// Returning <see cref="Activity?"/> makes it available to <see cref="After"/>.
@@ -64,6 +67,7 @@ public sealed class W3CInboundEnvelopeMiddleware
 
         return (HandlerContinuation.Continue, activity);
     }
+#pragma warning restore CA1062
 
     public static void After(Activity? activity) => activity?.Stop();
 }

@@ -13,6 +13,7 @@ public sealed class GetExportJobQueryHandler(
     IExportJobRepository exportJobRepository,
     TimeProvider clock)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<ExportJobDto>> HandleAsync(
         GetExportJobQuery query,
@@ -48,4 +49,5 @@ public sealed class GetExportJobQueryHandler(
 
         return ExportJobMapper.ToDto(job, clock.GetUtcNow());
     }
+#pragma warning restore CA1062
 }

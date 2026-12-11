@@ -30,6 +30,7 @@ public sealed class GetOfflineCutoverStatusQueryHandler(
     IInvoiceLeaseRepository leases,
     TimeProvider clock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public Task<ErrorOr<OfflineCutoverStatusDto>> HandleAsync(GetOfflineCutoverStatusQuery query, CancellationToken ct)
     {
@@ -57,6 +58,7 @@ public sealed class GetOfflineCutoverStatusQueryHandler(
             (status, _) => status,
             ct);
     }
+#pragma warning restore CA1062
 }
 
 public sealed class StartOfflineCutoverCommandHandler(
@@ -65,6 +67,7 @@ public sealed class StartOfflineCutoverCommandHandler(
     TimeProvider clock,
     IShopUpdatesNotifier updates)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<OfflineCutoverStatusDto>> HandleAsync(StartOfflineCutoverCommand command, CancellationToken ct)
     {
@@ -98,6 +101,7 @@ public sealed class StartOfflineCutoverCommandHandler(
 
         return result;
     }
+#pragma warning restore CA1062
 }
 
 public sealed class CancelOfflineCutoverCommandHandler(
@@ -106,6 +110,7 @@ public sealed class CancelOfflineCutoverCommandHandler(
     TimeProvider clock,
     IShopUpdatesNotifier updates)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<OfflineCutoverStatusDto>> HandleAsync(CancelOfflineCutoverCommand command, CancellationToken ct)
     {
@@ -137,4 +142,5 @@ public sealed class CancelOfflineCutoverCommandHandler(
 
         return result;
     }
+#pragma warning restore CA1062
 }

@@ -114,7 +114,9 @@ public sealed partial class FullPaymentAcceptanceTests
         await using (var scope = fixture.Hosts.Licensing.Services.CreateAsyncScope())
         {
             var gateway = scope.ServiceProvider.GetRequiredService<IPaymentGatewayResolver>().ForPin(ProviderSwitchTests.A);
+#pragma warning disable xUnit2032 // Keep the original assertion and its failure diagnostics.
             await Assert.IsAssignableFrom<IPaymentSimulator>(gateway).SimulateAsync(reference, "Captured", default);
+#pragma warning restore xUnit2032
         }
         using var ingress = fixture.Hosts.Licensing.CreateClient();
         for (var index = 0; index < 2; index++)

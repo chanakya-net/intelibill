@@ -57,8 +57,8 @@ public class GetSuppliersQueryHandlerTests
         var result = await handler.HandleAsync(new GetSuppliersQuery(caller.Id, shop.Id), CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Single(result.Value);
-        Assert.Equal(6600m, result.Value[0].BalanceDue);
+        var supplierBalance = Assert.Single(result.Value);
+        Assert.Equal(6600m, supplierBalance.BalanceDue);
     }
 
     [Fact]

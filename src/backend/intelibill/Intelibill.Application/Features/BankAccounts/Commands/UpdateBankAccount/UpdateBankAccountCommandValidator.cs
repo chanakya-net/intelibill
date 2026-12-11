@@ -4,9 +4,10 @@ using System.Text.RegularExpressions;
 
 namespace Intelibill.Application.Features.BankAccounts.Commands.UpdateBankAccount;
 
-public sealed class UpdateBankAccountCommandValidator : AbstractValidator<UpdateBankAccountCommand>
+public sealed partial class UpdateBankAccountCommandValidator : AbstractValidator<UpdateBankAccountCommand>
 {
-    private static readonly Regex IfscRegex = new("^[A-Z]{4}0[A-Z0-9]{6}$", RegexOptions.Compiled);
+    [GeneratedRegex("^[A-Z]{4}0[A-Z0-9]{6}$")]
+    private static partial Regex IfscRegex();
 
     public UpdateBankAccountCommandValidator()
     {
@@ -16,7 +17,7 @@ public sealed class UpdateBankAccountCommandValidator : AbstractValidator<Update
         RuleFor(x => x.AccountNumber).NotEmpty().MaximumLength(50);
 
         RuleFor(x => x.IfscCode)
-            .Matches(IfscRegex)
+            .Matches(IfscRegex())
             .WithErrorCode(Errors.BankAccount.IfscCodeInvalid.Code)
             .WithMessage(Errors.BankAccount.IfscCodeInvalid.Description)
             .When(x => !string.IsNullOrWhiteSpace(x.IfscCode));

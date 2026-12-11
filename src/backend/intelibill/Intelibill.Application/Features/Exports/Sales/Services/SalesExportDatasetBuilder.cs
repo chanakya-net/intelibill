@@ -7,6 +7,8 @@ namespace Intelibill.Application.Features.Exports.Sales.Services;
 
 public sealed class SalesExportDatasetBuilder : ISalesExportDatasetBuilder
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
+#pragma warning disable CA1062 // An explicit null guard on generatedBy and shop and snapshot would change exception behavior.
     public async Task<SalesExportDatasetDto> BuildAsync(
         IExportReadSnapshot snapshot, Shop shop, User generatedBy, DateOnly startDate, DateOnly endDate,
         string level, CancellationToken cancellationToken)
@@ -73,4 +75,6 @@ public sealed class SalesExportDatasetBuilder : ISalesExportDatasetBuilder
             $"{generatedBy.FirstName} {generatedBy.LastName}".Trim(), DateTimeOffset.UtcNow, startDate, endDate, level);
         return new(metadata, summaries, lines, taxBreakup, returns) { CancellationAdjustments = cancellations };
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 }

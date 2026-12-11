@@ -127,10 +127,7 @@ internal sealed class SalePricingCalculator(IDiscountRuleRepository discountRule
         }
 
         var taxableAfterAllDiscounts = SalePricingMath.RoundMoney(draft.TaxableAfterItemDiscount - saleDiscountForLine);
-        var revenueForCostCheck = SalePricingMath.CalculateRevenueForCostCheck(
-            taxableAfterAllDiscounts,
-            draft.TaxRatePercent,
-            draft.IsPriceIncludingTax);
+        var revenueForCostCheck = SalePricingMath.CalculateRevenueForCostCheck(taxableAfterAllDiscounts);
         if (revenueForCostCheck < draft.CostTotal)
         {
             return Errors.Sale.BelowRecordedCost("SalePricing.BelowCost", draft.InventoryBatchId, revenueForCostCheck, draft.CostTotal);
@@ -240,11 +237,7 @@ internal sealed class SalePricingCalculator(IDiscountRuleRepository discountRule
         var preTaxBeforeDiscount = SalePricingMath.RoundMoney(
             SalePricingMath.ExtractPreTaxAmount(line.Quantity, line.SalesPrice, line.TaxRatePercent, line.IsPriceIncludingTax));
         var costTotal = SalePricingMath.RoundMoney(line.CostPrice * line.Quantity);
-        var maxAllowedItemDiscountFlat = SalePricingMath.CalculateDiscountCapacity(
-            preTaxBeforeDiscount,
-            costTotal,
-            line.TaxRatePercent,
-            line.IsPriceIncludingTax);
+        var maxAllowedItemDiscountFlat = SalePricingMath.CalculateDiscountCapacity(preTaxBeforeDiscount, costTotal);
         var maxAllowedItemDiscountPercent = SalePricingMath.ComputeSafeMaxPercent(preTaxBeforeDiscount, maxAllowedItemDiscountFlat);
         var itemDiscountAmount = SalePricingMath.CalculateEffectiveItemDiscountAmount(
             line.ItemDiscount,
@@ -260,20 +253,13 @@ internal sealed class SalePricingCalculator(IDiscountRuleRepository discountRule
         }
 
         var taxableAfterItemDiscount = SalePricingMath.RoundMoney(preTaxBeforeDiscount - itemDiscountAmount);
-        var revenueAfterItemDiscount = SalePricingMath.CalculateRevenueForCostCheck(
-            taxableAfterItemDiscount,
-            line.TaxRatePercent,
-            line.IsPriceIncludingTax);
+        var revenueAfterItemDiscount = SalePricingMath.CalculateRevenueForCostCheck(taxableAfterItemDiscount);
         if (revenueAfterItemDiscount < costTotal)
         {
             return Errors.Sale.BelowRecordedCost("SalePricing.BelowCost", line.InventoryBatchId, revenueAfterItemDiscount, costTotal);
         }
 
-        var saleDiscountCapacity = SalePricingMath.CalculateDiscountCapacity(
-            taxableAfterItemDiscount,
-            costTotal,
-            line.TaxRatePercent,
-            line.IsPriceIncludingTax);
+        var saleDiscountCapacity = SalePricingMath.CalculateDiscountCapacity(taxableAfterItemDiscount, costTotal);
         return new LineDraft(
             lineIndex,
             line.LineType,

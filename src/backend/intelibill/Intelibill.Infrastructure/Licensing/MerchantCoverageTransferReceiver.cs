@@ -91,6 +91,26 @@ internal sealed class MerchantCoverageTransferReceiver(
         return Result.Success;
     }
 
+    private Task<Inspection> InspectShopAsync(TransferCommandV1 c, CancellationToken ct)
+    {
+        return db.CoverageTransferShopInspect(
+                c.SourceAccountId,
+                c.ShopId,
+                c.AffiliationId,
+                c.TransferId,
+                c.ShopConsent,
+                c.ShopOwner,
+                c.MembershipId,
+                c.AuthorityRevision,
+                c.ProposalRevision,
+                c.TermsDigest,
+                c.PermitEvaluatedAt)
+            .AsNoTracking()
+            .Select(
+                persistedRow => new Inspection(persistedRow.Reason, persistedRow.PermitDigest!))
+            .SingleAsync(ct);
+    }
+
     private async Task<string?> CheckAsync(TransferCommandV1 c, CancellationToken ct)
     {
         var prepared = await PriorAsync(c.TransferId, Prepare, ct);
@@ -145,22 +165,7 @@ internal sealed class MerchantCoverageTransferReceiver(
             return "CutoverElapsed";
         }
 
-        var observed = await db.CoverageTransferShopInspect(
-                c.SourceAccountId,
-                c.ShopId,
-                c.AffiliationId,
-                c.TransferId,
-                c.ShopConsent,
-                c.ShopOwner,
-                c.MembershipId,
-                c.AuthorityRevision,
-                c.ProposalRevision,
-                c.TermsDigest,
-                c.PermitEvaluatedAt)
-            .AsNoTracking()
-            .Select(
-                persistedRow => new Inspection(persistedRow.Reason, persistedRow.PermitDigest!))
-            .SingleAsync(ct);
+        var observed = await InspectShopAsync(c, ct);
         if (observed.Reason is not null)
         {
             return observed.Reason;

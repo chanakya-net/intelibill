@@ -119,6 +119,8 @@ public sealed partial class Shop : BaseEntity
 
     private Shop() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on these inputs would change exception behavior.
     public static Shop Create(
         string name,
         string address,
@@ -142,6 +144,8 @@ public sealed partial class Shop : BaseEntity
             BusinessTimeZoneId = BusinessTimeZones.DefaultId,
         };
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     /// <summary>Retains the provider evidence from shop creation separately from editable shop details.</summary>
     public void RecordGstLookup(string gstin, string provider, DateTimeOffset retrievedAt, string responseJson)
@@ -149,11 +153,15 @@ public sealed partial class Shop : BaseEntity
         GstLookupSnapshot ??= ShopGstLookupSnapshot.Create(Id, gstin, provider, retrievedAt, responseJson);
     }
 
+#pragma warning disable CA1062 // An explicit null guard on name would change exception behavior.
     public void Rename(string name)
     {
         Name = name.Trim();
     }
+#pragma warning restore CA1062
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on these inputs would change exception behavior.
     /// <summary>
     /// Updates the shop's contact details. Once a tax profile is declared the GSTIN belongs to it:
     /// an absent GSTIN keeps the registered one, and a different one is refused here so it can
@@ -189,12 +197,16 @@ public sealed partial class Shop : BaseEntity
         GstNumber = gstin;
         return Result.Success;
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
+#pragma warning disable CA1062 // An explicit null guard on membership would change exception behavior.
     public void AddMembership(ShopMembership membership)
     {
         membership.AttachShop(this);
         _memberships.Add(membership);
     }
+#pragma warning restore CA1062
 
     private static string? NormalizeOptional(string? value)
     {

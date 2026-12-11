@@ -183,10 +183,14 @@ public sealed partial class EnforcementSwitchE2ETests
         return (serviceId, saleId);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+#pragma warning disable IDE0060 // Retain the parameter for caller and signature compatibility.
     private static async Task AssertPausedEnforcedRestrictionsAsync(
         EntitlementDeliveryFixture fixture, SessionRefreshCookieBrowser security,
         HttpClient restartedA, HttpClient restartedSec, Guid account, Guid shopAId, Guid shopSecId,
         Guid serviceId, Guid saleId, Guid orderId, Guid confirmationId, Guid refundId)
+#pragma warning restore IDE0060
+#pragma warning restore IB1004
     {
         var statusA = await AccessStatusFixture.ReadAsync(await ShopStatusAsync(restartedA, shopAId));
         Assert.False(statusA.GetProperty("observeOnly").GetBoolean());

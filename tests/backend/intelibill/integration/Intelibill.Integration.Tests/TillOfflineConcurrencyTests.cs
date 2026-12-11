@@ -8,12 +8,16 @@ using static Intelibill.Integration.Tests.TillTestContext;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class TillOfflineReconciliationTests
+#pragma warning restore CA1506
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task CloseVersusOfflineSync_ForcedDatabaseOrdering_NoLostOrDoubledCash(bool closeWins)
+#pragma warning restore CA1506
     {
         using var client = CreateClient();
         var (owner, payload, session) = await ArrangeAsync(client);
@@ -77,26 +81,36 @@ public sealed partial class TillOfflineReconciliationTests
         }
         else
         {
-            Assert.True(synced.GetProperty("status").GetString() is "created" or "SyncedWithWarnings");
-            Assert.Equal(HttpStatusCode.Conflict, closed.StatusCode);
-            Assert.Contains("Till.VersionConflict", await closed.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-            var movement = await app.Db.TillMovements.SingleAsync(x => x.SessionId == session.Id);
-            Assert.Equal(118m, movement.SignedAmount);
-            Assert.False(await app.Db.TillLatePostings.AnyAsync(x => x.ShopId == owner.ShopId));
-            app.Db.ChangeTracker.Clear();
-            var current = Success(await app.Reads.SessionAsync(owner.ShopId, owner.UserId, session.Id, 1, 20, default)).Session;
-            var saved = Success(
-                await app.Lifecycle.CloseAsync(
-                    new(owner.ShopId, owner.UserId, session.Id, 1118m, null, current.Version, "fresh-close"),
-                    default));
-            Assert.Equal(1118m, saved.Close!.ExpectedCash);
-            Assert.Equal(1, saved.Close.Totals.MovementCount);
+            await VerifySyncAndCloseAsync(owner, session, app, synced, closed);
         }
         var sale = await app.Db.Sales.AsNoTracking().SingleAsync(x => x.ShopId == owner.ShopId);
         Assert.Equal(payload["invoiceNumber"]!.GetValue<string>(), sale.InvoiceNumber);
         AssertSameInstant(payload["soldAt"]!.GetValue<DateTimeOffset>(), sale.SoldAt);
         Assert.Equal(session.BusinessDate, sale.BusinessDate);
         Assert.Equal(9m, (await app.Db.InventoryBatches.SingleAsync(x => x.ShopId == owner.ShopId)).Quantity);
+    }
+
+    private static async Task VerifySyncAndCloseAsync(
+        OwnerContext owner,
+        Application.Features.Tills.TillSessionDto session,
+        TillTestContext app,
+        JsonElement synced,
+        HttpResponseMessage closed)
+    {
+        Assert.True(synced.GetProperty("status").GetString() is "created" or "SyncedWithWarnings");
+        Assert.Equal(HttpStatusCode.Conflict, closed.StatusCode);
+        Assert.Contains("Till.VersionConflict", await closed.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var movement = await app.Db.TillMovements.SingleAsync(x => x.SessionId == session.Id);
+        Assert.Equal(118m, movement.SignedAmount);
+        Assert.False(await app.Db.TillLatePostings.AnyAsync(x => x.ShopId == owner.ShopId));
+        app.Db.ChangeTracker.Clear();
+        var current = Success(await app.Reads.SessionAsync(owner.ShopId, owner.UserId, session.Id, 1, 20, default)).Session;
+        var saved = Success(
+            await app.Lifecycle.CloseAsync(
+                new(owner.ShopId, owner.UserId, session.Id, 1118m, null, current.Version, "fresh-close"),
+                default));
+        Assert.Equal(1118m, saved.Close!.ExpectedCash);
+        Assert.Equal(1, saved.Close.Totals.MovementCount);
     }
 
     [Fact]

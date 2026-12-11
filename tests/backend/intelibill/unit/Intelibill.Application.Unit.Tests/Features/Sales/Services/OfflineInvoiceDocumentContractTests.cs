@@ -104,6 +104,15 @@ public class OfflineInvoiceDocumentContractTests
         Assert.Equal(profile.Seller, document.Seller);
         Assert.Equal(profile.SeriesCode, document.SeriesCode);
 
+        AssertSharedInvoice(testCase, sale, document, expected);
+    }
+
+    private static void AssertSharedInvoice(
+        JsonElement testCase,
+        ErrorOr.ErrorOr<Sale> sale,
+        IssuedInvoiceSnapshot document,
+        JsonElement expected)
+    {
         var buyer = expected.GetProperty("buyer");
         Assert.Equal(
             (OptionalString(

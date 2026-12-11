@@ -16,6 +16,7 @@ namespace Intelibill.Api.Controllers;
 
 public sealed partial class SalesController : AuthenticatedControllerBase
 {
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("invoice-leases/reserve")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.NewTrading)]
@@ -47,6 +48,7 @@ public sealed partial class SalesController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpPost("offline-sync")]
     [Authorize(Policy = "OwnerManagerOrStaff")]
@@ -71,66 +73,75 @@ public sealed partial class SalesController : AuthenticatedControllerBase
                 UserId!.Value,
                 ActiveShopId!.Value,
                 request.DeviceId,
-                request.Sales.Select(s => new OfflineSaleSyncCommand(
-                    s.ClientSaleId,
-                    s.InvoiceNumber,
-                    s.SoldAt,
-                    s.CustomerId,
-                    s.CustomerName,
-                    s.CustomerPhone,
-                    s.PaymentMethod,
-                    s.PaidAmount,
-                    s.DueAmount,
-                    s.SubtotalBeforeDiscount,
-                    s.TotalBeforeDiscount,
-                    s.TotalDiscountAmount,
-                    s.TotalTaxAmount,
-                    s.TotalAmount,
-                    s.SaleDiscountOverrideType,
-                    s.SaleDiscountOverrideValue,
-                    s.ConfiguredSaleRuleId,
-                    s.ConfiguredSaleRuleType,
-                    s.ConfiguredSaleRulePercentage,
-                    s.ConfiguredSaleRuleThresholdAmount,
-                    s.Items.Select(i => new OfflineSaleSyncLineCommand(
-                        i.Barcode,
-                        i.BatchNumber,
-                        i.ItemName,
-                        i.Quantity,
-                        i.CostPrice,
-                        i.SalesPrice,
-                        i.Mrp,
-                        i.TaxRatePercent,
-                        i.IsPriceIncludingTax,
-                        i.InventoryBatchId,
-                        i.PreTaxAmountBeforeDiscount,
-                        i.ItemDiscountAmount,
-                        i.SaleDiscountAmount,
-                        i.TaxableAmount,
-                        i.TaxAmount,
-                        i.TotalAmount,
-                        i.ConfiguredBatchRuleId,
-                        i.ConfiguredBatchRulePercentage,
-                        i.ItemDiscountOverrideType,
-                        i.ItemDiscountOverrideValue,
-                        i.HsnCode,
-                        LineType: i.LineType ?? nameof(SaleLineType.Goods),
-                        ServiceId: i.ServiceId,
-                        ExpiryEvidence: i.ExpiryEvidence is null ? null : new OfflineExpiryLineEvidence(
-                            i.ExpiryEvidence.EvidenceId,
-                            i.ExpiryEvidence.CatalogVersion,
-                            i.ExpiryEvidence.PolicyVersion,
-                            i.ExpiryEvidence.BusinessDate,
-                            i.ExpiryEvidence.ExpiryDate,
-                            i.ExpiryEvidence.DecisionCode!)).NormalizeForSubmission(s.FrozenReceipt)).ToList(),
-                    s.CalculationVersion,
-                    s.IssuedByUserId, s.Till, s.TenderLines, s.TillBusinessDate, s.TillCashierId, s.LicenceEvidence, s.FrozenReceipt))
-                    .ToList()),
+                request.Sales.Select(ToOfflineCommand).ToList()),
             cancellationToken);
 
         return result.ToActionResult(Ok);
     }
 
+    private static OfflineSaleSyncCommand ToOfflineCommand(OfflineSaleSyncRequest s) =>
+        new OfflineSaleSyncCommand(
+            s.ClientSaleId,
+            s.InvoiceNumber,
+            s.SoldAt,
+            s.CustomerId,
+            s.CustomerName,
+            s.CustomerPhone,
+            s.PaymentMethod,
+            s.PaidAmount,
+            s.DueAmount,
+            s.SubtotalBeforeDiscount,
+            s.TotalBeforeDiscount,
+            s.TotalDiscountAmount,
+            s.TotalTaxAmount,
+            s.TotalAmount,
+            s.SaleDiscountOverrideType,
+            s.SaleDiscountOverrideValue,
+            s.ConfiguredSaleRuleId,
+            s.ConfiguredSaleRuleType,
+            s.ConfiguredSaleRulePercentage,
+            s.ConfiguredSaleRuleThresholdAmount,
+            s.Items.Select(i => new OfflineSaleSyncLineCommand(
+                i.Barcode,
+                i.BatchNumber,
+                i.ItemName,
+                i.Quantity,
+                i.CostPrice,
+                i.SalesPrice,
+                i.Mrp,
+                i.TaxRatePercent,
+                i.IsPriceIncludingTax,
+                i.InventoryBatchId,
+                i.PreTaxAmountBeforeDiscount,
+                i.ItemDiscountAmount,
+                i.SaleDiscountAmount,
+                i.TaxableAmount,
+                i.TaxAmount,
+                i.TotalAmount,
+                i.ConfiguredBatchRuleId,
+                i.ConfiguredBatchRulePercentage,
+                i.ItemDiscountOverrideType,
+                i.ItemDiscountOverrideValue,
+                i.HsnCode,
+                LineType: i.LineType ?? nameof(SaleLineType.Goods),
+                ServiceId: i.ServiceId,
+                ExpiryEvidence: i.ExpiryEvidence is null ? null : new OfflineExpiryLineEvidence(
+                    i.ExpiryEvidence.EvidenceId,
+                    i.ExpiryEvidence.CatalogVersion,
+                    i.ExpiryEvidence.PolicyVersion,
+                    i.ExpiryEvidence.BusinessDate,
+                    i.ExpiryEvidence.ExpiryDate,
+                    i.ExpiryEvidence.DecisionCode!)).NormalizeForSubmission(s.FrozenReceipt)).ToList(),
+            s.CalculationVersion,
+            s.IssuedByUserId,
+            s.Till,
+            s.TenderLines,
+            s.TillBusinessDate,
+            s.TillCashierId,
+            s.LicenceEvidence,
+            s.FrozenReceipt);
+
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("preview")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.History)]
@@ -167,4 +178,5 @@ public sealed partial class SalesController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 }

@@ -44,7 +44,8 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         await using (var db = Open(Migrator))
         {
             Assert.Equal(1, await db.Database.ExecuteSqlRawAsync(
-                "UPDATE offline_submissions SET payload_json = jsonb_set(payload_json, '{{customerName}}', '\"Tampered Legacy Customer\"') WHERE shop_id = {0}",
+                "UPDATE offline_submissions SET payload_json = jsonb_set(payload_json, '{{customerName}}', " +
+                "'\"Tampered Legacy Customer\"') WHERE shop_id = {0}",
                 [actor.Shop], Ct));
         }
 
@@ -83,7 +84,8 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         await using (var db = Open(Migrator))
         {
             Assert.Equal(1, await db.Database.ExecuteSqlRawAsync(
-                "UPDATE offline_submissions SET payload_json = jsonb_set(jsonb_set(payload_json, '{{items,0,lineType}}', {1}::jsonb), '{{items,0,serviceId}}', {2}::jsonb) WHERE shop_id = {0}",
+                "UPDATE offline_submissions SET payload_json = jsonb_set(jsonb_set(payload_json, " +
+                "'{{items,0,lineType}}', {1}::jsonb), '{{items,0,serviceId}}', {2}::jsonb) WHERE shop_id = {0}",
                 [actor.Shop, JsonSerializer.Serialize(mutatedLineType), serviceJson], Ct));
         }
 
@@ -118,7 +120,8 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         await using (var db = Open(Migrator))
         {
             Assert.Equal(1, await db.Database.ExecuteSqlRawAsync(
-                "UPDATE offline_submissions SET payload_json = (payload_json #- '{{items,0,lineType}}') #- '{{items,0,serviceId}}' WHERE shop_id = {0}",
+                "UPDATE offline_submissions SET payload_json = (payload_json #- '{{items,0,lineType}}') #- " +
+                "'{{items,0,serviceId}}' WHERE shop_id = {0}",
                 [actor.Shop], Ct));
         }
 

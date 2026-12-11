@@ -49,7 +49,7 @@ internal sealed partial class TallyOpeningBalancesExport
             new OpeningParty(row.Name, row.Gstin, row.StateCode, row.RegistrationType?.ToString()));
         var movements = ledger.Value.Select(row => new OpeningMovement(
             row.CustomerId, row.SaleId, row.EntryType.ToBalanceDelta(row.Amount)));
-        return Parties("Customer", partyMap, sales.Value, movements, allocations, PaymentAllocationTargetType.CustomerInvoice, 1m);
+        return Parties("Customer", partyMap, sales.Value, movements, allocations, (PaymentAllocationTargetType.CustomerInvoice, 1m));
     }
 
     private async Task<ErrorOr<List<TallyOpeningParty>>> ReadSuppliersAsync(
@@ -102,7 +102,7 @@ internal sealed partial class TallyOpeningBalancesExport
             DocumentId = documents.Value.References.GetValueOrDefault(row.DocumentId, row.DocumentId)
         }).ToList();
         return Parties("Supplier", partyMap, documents.Value.Documents, journal,
-            vendorAllocations, PaymentAllocationTargetType.SupplierBill, -1m);
+            vendorAllocations, (PaymentAllocationTargetType.SupplierBill, -1m));
     }
 
     private async Task<ErrorOr<SupplierDocuments>> ReadSupplierReferencesAsync(
@@ -146,9 +146,9 @@ internal sealed partial class TallyOpeningBalancesExport
         List<OpeningDocument> documents,
         IEnumerable<OpeningMovement> ledger,
         List<OpeningAllocation> allocations,
-        PaymentAllocationTargetType type,
-        decimal sign)
+        (PaymentAllocationTargetType Type, decimal Sign) side)
     {
+        var (type, sign) = side;
         var byParty = ledger.ToLookup(row => row.PartyId);
         var byDocument = documents.ToDictionary(row => row.Id);
         var byAllocation = allocations.Where(row => row.Type == type).ToLookup(row => row.PartyId);

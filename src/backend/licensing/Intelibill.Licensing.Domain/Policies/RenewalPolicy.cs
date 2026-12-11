@@ -33,13 +33,15 @@ public sealed record RenewalDecision(
 /// Pure decision seam for the term a fulfilled payment produces. First purchase and trial conversion start at
 /// fulfilment with a fresh anchor. An on-time renewal (before the grace end, or verified as paid before it with
 /// an accepted quote) continues the old anchor from the old paid-through and discloses the grace days it
-/// includes, counted to the verified payment time when an accepted quote supplies one. After restriction the term starts at restored access with a fresh anchor and no charge for the gap.
+/// includes, counted to the verified payment time when an accepted quote supplies one.
+/// After restriction the term starts at restored access with a fresh anchor and no charge for the gap.
 /// Missing or contradictory evidence is unresolved, never guessed. No payment is verified or written here.
 /// </summary>
 public static class RenewalPolicy
 {
     public const string Version = "renewal/1";
 
+#pragma warning disable CA1062 // An explicit null guard on input would change exception behavior.
     public static RenewalDecision DetermineTerm(RenewalInput input)
     {
         if (input.PriorBasis is null or SubscriptionBasis.Trial)
@@ -80,6 +82,7 @@ public static class RenewalPolicy
             ? Fresh(input.Period, restored, input.RoundFreshStartUp) with { Start = RenewalStart.RestoredAccess }
             : RenewalDecision.Unresolved;
     }
+#pragma warning restore CA1062
 
     private static RenewalDecision Fresh(BillingPeriod period, DateTimeOffset startsAt, bool roundUp)
     {

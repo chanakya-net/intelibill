@@ -16,6 +16,7 @@ public sealed class ExceptionHandlingMiddleware(
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
+#pragma warning disable CA1062 // An explicit null guard on context would change exception behavior.
     public async Task InvokeAsync(HttpContext context)
     {
         try
@@ -31,7 +32,9 @@ public sealed class ExceptionHandlingMiddleware(
                 context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
             }
         }
+#pragma warning disable CA1031 // Map unexpected failures to a safe response.
         catch (Exception exception)
+#pragma warning restore CA1031
         {
             var traceId = SafeTraceId.Resolve(context);
             var error = errorFactory.Create(exception, traceId);
@@ -59,6 +62,7 @@ public sealed class ExceptionHandlingMiddleware(
             await WriteProblemAsync(context, error);
         }
     }
+#pragma warning restore CA1062
 
     private static Task WriteProblemAsync(HttpContext context, PublicError error)
     {

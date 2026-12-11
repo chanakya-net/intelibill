@@ -21,7 +21,9 @@ using Wolverine;
 
 namespace Intelibill.Api.Unit.Tests.Infrastructure;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed class AuditCaptureCoreTests
+#pragma warning restore CA1506
 {
     private static readonly Guid ShopA = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ShopB = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -42,8 +44,8 @@ public sealed class AuditCaptureCoreTests
         await context.SaveChangesAsync();
 
         var afterNoOp = await context.AuditOutboxEntries.AsNoTracking().OrderBy(e => e.Id).ToListAsync();
-        Assert.Single(afterNoOp);
-        Assert.Contains(AuditActions.ItemCreated, afterNoOp[0].Payload, StringComparison.Ordinal);
+        var createdRow = Assert.Single(afterNoOp);
+        Assert.Contains(AuditActions.ItemCreated, createdRow.Payload, StringComparison.Ordinal);
 
         // Real modification records exact original-versus-current diffs for commercial fields.
         item.Update("Premium Basmati", "Aged", "BAR-001", true, UserId, "100630", 12m, false);
@@ -177,8 +179,10 @@ public sealed class AuditCaptureCoreTests
         Assert.DoesNotContain("ep-failed", row.Payload, StringComparison.Ordinal);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ConflictRetry_PreservesNonConflictedItemCreatedEventExactlyOnce()
+#pragma warning restore CA1506
     {
         var failOnce = new FailOnceConcurrencyInterceptor();
         var harness = CreateHarness(extraInterceptor: failOnce);
@@ -209,8 +213,8 @@ public sealed class AuditCaptureCoreTests
             .Where(r => r.Payload.Contains(newItem.Id.ToString("D"), StringComparison.Ordinal))
             .ToList();
 
-        Assert.Single(teaRows);
-        Assert.Contains(AuditActions.ItemCreated, teaRows[0].Payload, StringComparison.Ordinal);
+        var teaRow = Assert.Single(teaRows);
+        Assert.Contains(AuditActions.ItemCreated, teaRow.Payload, StringComparison.Ordinal);
         await harness.MessageBus.Received(1).PublishAsync(
             Arg.Is<ItemCreatedDomainEvent>(e => e.ItemId == newItem.Id));
     }
@@ -302,7 +306,9 @@ public sealed class AuditCaptureCoreTests
             .Options;
 
         var bus = Substitute.For<IMessageBus>();
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var context = new ApplicationDbContext(options, messageBus: bus, auditStagingBuffer: buffer);
+#pragma warning restore CA2000
         return new CaptureHarness(context, buffer, bus);
     }
 

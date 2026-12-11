@@ -17,9 +17,9 @@ internal sealed class NotificationEmailDeliveryConfiguration : IEntityTypeConfig
             table.HasCheckConstraint(
                     "ck_email_source",
                     """
-                                (job_id IS NOT NULL AND proof_contact_id IS NULL AND protected_proof IS NULL)
-                                OR (job_id IS NULL AND proof_contact_id IS NOT NULL AND protected_proof IS NOT NULL AND affiliation_request_id IS NULL)
-                                """);
+                    (job_id IS NOT NULL AND proof_contact_id IS NULL AND protected_proof IS NULL)
+                    OR (job_id IS NULL AND proof_contact_id IS NOT NULL AND protected_proof IS NOT NULL AND affiliation_request_id IS NULL)
+                    """);
             table.HasCheckConstraint(
                     "ck_email_state",
                     """

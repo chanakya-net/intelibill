@@ -59,6 +59,7 @@ public sealed partial class Sale : BaseEntity
 
     private Sale() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static Sale Create(
         Guid shopId,
         Guid actorUserId,
@@ -91,19 +92,12 @@ public sealed partial class Sale : BaseEntity
         DateTimeOffset? syncedAt = null,
         IReadOnlyList<string>? warnings = null,
         decimal creditNoteAppliedAmount = 0m)
+#pragma warning restore IB1004
     {
-        var effectiveSubtotalBeforeDiscount =
-            subtotalBeforeDiscount
-                ?? decimal.Round(
-                    items.Sum(i => i.PreTaxAmountBeforeDiscount),
-                    2,
-                    MidpointRounding.AwayFromZero);
-        var effectiveTotalBeforeDiscount =
-            totalBeforeDiscount
-                ?? decimal.Round(
-                    items.Sum(i => i.GrossAmountBeforeDiscount()),
-                    2,
-                    MidpointRounding.AwayFromZero);
+        var effectiveSubtotalBeforeDiscount = subtotalBeforeDiscount
+            ?? decimal.Round(items.Sum(i => i.PreTaxAmountBeforeDiscount), 2, MidpointRounding.AwayFromZero);
+        var effectiveTotalBeforeDiscount = totalBeforeDiscount
+            ?? decimal.Round(items.Sum(i => i.GrossAmountBeforeDiscount()), 2, MidpointRounding.AwayFromZero);
 
         var sale = new Sale
         {

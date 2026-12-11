@@ -6,6 +6,7 @@ namespace Intelibill.Application.Features.Exports.Tally;
 
 public interface ITallyInventoryExport
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     Task<ErrorOr<TallyInventoryExportResult>> LoadAsync(
         Guid shopId,
         DateOnly from,
@@ -16,6 +17,7 @@ public interface ITallyInventoryExport
         Func<decimal, string?, string> purchaseLedger,
         int remainingSourceRows,
         CancellationToken ct);
+#pragma warning restore IB1004
 }
 
 public sealed record TallyInventoryExportResult(

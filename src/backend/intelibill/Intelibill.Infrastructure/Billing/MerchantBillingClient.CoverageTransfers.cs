@@ -40,8 +40,10 @@ internal sealed partial class MerchantBillingClient : IMerchantCoverageTransfers
             CoverageTransfersV1.ReadPath(account, transfer), account, []),
             row => row.TransferId == transfer && IsParty(row, account), ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public Task<ErrorOr<CoverageTransferV1>> DecideCoverageTransferAsync(MerchantBillingCaller caller, Guid account,
         Guid transfer, string purpose, string kind, CoverageTransferDecisionV1 decision, CancellationToken ct) =>
+#pragma warning restore IB1004
         TransferAsync<CoverageTransferV1>(caller, new(CoverageTransfersV1.Consent, HttpMethod.Post,
                 CoverageTransfersV1.ConsentPath(account, transfer, purpose, kind), account,
                 JsonSerializer.SerializeToUtf8Bytes(decision, Json)),
@@ -53,9 +55,11 @@ internal sealed partial class MerchantBillingClient : IMerchantCoverageTransfers
             CoverageTransfersV1.ConsentRecoverPath(account, transfer, purpose, key), account, []),
             row => row.TransferId == transfer && IsParty(row, account), ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<CoverageTransferShopOwnerV1>> CoverageTransferShopConsentAsync(MerchantBillingCaller caller,
         Guid account, Guid shop, Guid transfer, CoverageTransferShopAction action, CoverageTransferDecisionV1? decision,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         if (action != CoverageTransferShopAction.Read && decision?.IsValid() != true)
         {

@@ -29,22 +29,7 @@ public sealed class Gstr1ReportTests(PostgreSqlTestFixture fixture)
         await SellAsync(shop, stock);
         await ReturnAsync(shop, b2bInvoice);
 
-        // Advance past October 2026 so period has ended.
-        Clock.Set(Utc(2026, 11, 5, 10, 0));
-
-        // 2) Summary returns populated sections, fp = 102026, non-draft, 64-char hash.
-        var summary = await GetGstr1SummaryAsync(shop, "gstr1", "2026-10");
-        Assert.Equal("Gstr1", summary.GetProperty("returnType").GetString());
-        Assert.Equal("102026", summary.GetProperty("fp").GetString());
-        Assert.Equal("Open", summary.GetProperty("status").GetString());
-        Assert.False(summary.GetProperty("isDraft").GetBoolean());
-        var summaryHash = summary.GetProperty("figuresHash").GetString()!;
-        Assert.Equal(64, summaryHash.Length);
-        Assert.Equal(1, summary.GetProperty("sectionCounts").GetProperty("b2b").GetInt32());
-        Assert.Equal(1, summary.GetProperty("sectionCounts").GetProperty("b2cs").GetInt32());
-        Assert.Equal(1, summary.GetProperty("sectionCounts").GetProperty("cdnr").GetInt32());
-        Assert.True(summary.GetProperty("sectionCounts").GetProperty("hsnB2c").GetInt32() >= 1);
-        Assert.True(summary.GetProperty("sectionCounts").GetProperty("docs").GetInt32() >= 2);
+        var summaryHash = await ReadOriginalSummaryHashAsync(shop);
 
         // 3) JSON export returns X-Gst-Figures-Hash matching summary & canonical portal JSON.
         using var jsonResp = await SendAsync(shop, HttpMethod.Get, "/api/gst-returns/gstr1/2026-10/gstr1/export?format=json");
@@ -96,6 +81,32 @@ public sealed class Gstr1ReportTests(PostgreSqlTestFixture fixture)
         Assert.Equal(HttpStatusCode.Conflict, staleFile.StatusCode);
         Assert.Equal("GstReturn.FiguresChanged", await ReadErrorCodeAsync(staleFile));
 
+        await VerifyUpdatedFilingAsync(shop, stock, summaryHash);
+    }
+
+    private async Task<string> ReadOriginalSummaryHashAsync(Shop shop)
+    {
+        // Advance past October 2026 so period has ended.
+        Clock.Set(Utc(2026, 11, 5, 10, 0));
+
+        // 2) Summary returns populated sections, fp = 102026, non-draft, 64-char hash.
+        var summary = await GetGstr1SummaryAsync(shop, "gstr1", "2026-10");
+        Assert.Equal("Gstr1", summary.GetProperty("returnType").GetString());
+        Assert.Equal("102026", summary.GetProperty("fp").GetString());
+        Assert.Equal("Open", summary.GetProperty("status").GetString());
+        Assert.False(summary.GetProperty("isDraft").GetBoolean());
+        var summaryHash = summary.GetProperty("figuresHash").GetString()!;
+        Assert.Equal(64, summaryHash.Length);
+        Assert.Equal(1, summary.GetProperty("sectionCounts").GetProperty("b2b").GetInt32());
+        Assert.Equal(1, summary.GetProperty("sectionCounts").GetProperty("b2cs").GetInt32());
+        Assert.Equal(1, summary.GetProperty("sectionCounts").GetProperty("cdnr").GetInt32());
+        Assert.True(summary.GetProperty("sectionCounts").GetProperty("hsnB2c").GetInt32() >= 1);
+        Assert.True(summary.GetProperty("sectionCounts").GetProperty("docs").GetInt32() >= 2);
+        return summaryHash;
+    }
+
+    private async Task VerifyUpdatedFilingAsync(Shop shop, Stock stock, string summaryHash)
+    {
         // 7) Re-fetch summary, re-prepare, and file with fresh hash.
         var updatedSummary = await GetGstr1SummaryAsync(shop, "gstr1", "2026-10");
         var freshHash = updatedSummary.GetProperty("figuresHash").GetString()!;

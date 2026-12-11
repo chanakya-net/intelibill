@@ -16,7 +16,8 @@ internal sealed class GetSalesQueryValidator : AbstractValidator<GetSalesQuery>
             .Must(status => SaleHistoryStatus.IsValid(status))
             .WithErrorCode("Sales.History.InvalidStatus")
             .WithMessage(
-                $"'status' must be one of: all, {SaleHistoryStatus.Paid}, {SaleHistoryStatus.PartiallyPaid}, {SaleHistoryStatus.Refunded}, {SaleHistoryStatus.Unknown}, {SaleHistoryStatus.Cancelled}.");
+                $"'status' must be one of: all, {SaleHistoryStatus.Paid}, {SaleHistoryStatus.PartiallyPaid}, "
+                + $"{SaleHistoryStatus.Refunded}, {SaleHistoryStatus.Unknown}, {SaleHistoryStatus.Cancelled}.");
     }
 
     private static bool HaveValidDateRange(GetSalesQuery query) =>

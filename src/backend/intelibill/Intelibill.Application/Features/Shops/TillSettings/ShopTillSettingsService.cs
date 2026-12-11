@@ -24,6 +24,7 @@ public sealed record UpdateShopTillSettingsCommand(Guid ShopId, Guid ActorUserId
 public sealed class ShopTillSettingsService(ITillRepository tills, IShopRepository shops,
     IMembershipAuthorityRepository authority, ITillSessionPolicy policy, TimeProvider clock, ShopSetupAccess access)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     public async Task<ErrorOr<ShopTillSettingsDto>> GetAsync(GetShopTillSettingsQuery query, CancellationToken ct)
     {
         if (query.ShopId != query.ActiveShopId ||
@@ -34,7 +35,9 @@ public sealed class ShopTillSettingsService(ITillRepository tills, IShopReposito
 
         return await ReadAsync(query.ShopId, ct);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on command would change exception behavior.
     public async Task<ErrorOr<ShopTillSettingsDto>> UpdateAsync(UpdateShopTillSettingsCommand command, CancellationToken ct)
     {
         if (command.ShopId != command.ActiveShopId || command.Session?.ActiveShopId != command.ShopId ||
@@ -95,6 +98,7 @@ public sealed class ShopTillSettingsService(ITillRepository tills, IShopReposito
 
         return await SaveSettingsAsync(command, lease.Value, ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ShopTillSettingsDto>> SaveSettingsAsync(UpdateShopTillSettingsCommand command,
         ShopLicenceLease lease, CancellationToken ct)

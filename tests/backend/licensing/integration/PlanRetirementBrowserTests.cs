@@ -36,8 +36,10 @@ public sealed class PlanRetirementBrowserTests(LicensingPostgreSqlFixture databa
             bootstrap, coverage, timeout.Token);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task RunDemoAsync(LicensingApiFactory licensing, Uri licensingOrigin, Uri merchantOrigin, string email,
         NpgsqlConnectionStringBuilder bootstrap, object? coverage, CancellationToken token)
+#pragma warning restore IB1004
     {
         var adminRoot = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
         await using var adminWeb = await StartAdminWebAsync(adminRoot, licensingOrigin, token);

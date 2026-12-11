@@ -11,6 +11,7 @@ public sealed partial class RowLockCommandInterceptor : DbCommandInterceptor, IQ
 {
     public static RowLockCommandInterceptor Instance { get; } = new();
 
+#pragma warning disable CA1062 // An explicit null guard on command and eventData would change exception behavior.
     public override InterceptionResult<DbDataReader> ReaderExecuting(
         DbCommand command,
         CommandEventData eventData,
@@ -19,7 +20,9 @@ public sealed partial class RowLockCommandInterceptor : DbCommandInterceptor, IQ
         ApplyLock(command, eventData);
         return result;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on command and eventData would change exception behavior.
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
         DbCommand command,
         CommandEventData eventData,
@@ -29,7 +32,9 @@ public sealed partial class RowLockCommandInterceptor : DbCommandInterceptor, IQ
         ApplyLock(command, eventData);
         return ValueTask.FromResult(result);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on command and eventData would change exception behavior.
     public override InterceptionResult<object> ScalarExecuting(
         DbCommand command,
         CommandEventData eventData,
@@ -38,7 +43,9 @@ public sealed partial class RowLockCommandInterceptor : DbCommandInterceptor, IQ
         ApplyLock(command, eventData);
         return result;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on command and eventData would change exception behavior.
     public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
         DbCommand command,
         CommandEventData eventData,
@@ -48,7 +55,9 @@ public sealed partial class RowLockCommandInterceptor : DbCommandInterceptor, IQ
         ApplyLock(command, eventData);
         return ValueTask.FromResult(result);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on command and eventData would change exception behavior.
     public override InterceptionResult<int> NonQueryExecuting(
         DbCommand command,
         CommandEventData eventData,
@@ -57,7 +66,9 @@ public sealed partial class RowLockCommandInterceptor : DbCommandInterceptor, IQ
         ApplyLock(command, eventData);
         return result;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on command and eventData would change exception behavior.
     public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
         DbCommand command,
         CommandEventData eventData,
@@ -67,6 +78,7 @@ public sealed partial class RowLockCommandInterceptor : DbCommandInterceptor, IQ
         ApplyLock(command, eventData);
         return ValueTask.FromResult(result);
     }
+#pragma warning restore CA1062
 
     private static void ApplyLock(DbCommand command, CommandEventData eventData)
     {

@@ -47,12 +47,14 @@ public sealed class SaleCancellationStockRestorer(
         return preview;
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     /// <summary>
     /// Locks the batches whose restoration will be quarantined (one call), then restores every line's stock
     /// and stages its cancellation movement.
     /// </summary>
     internal async Task<ErrorOr<StockRestoration>> LockHeldBatchesAndStageStockAsync(Sale sale, Guid actorUserId, string reason,
         BusinessDay day, DateTimeOffset now, SaleCancellationEvaluation e, CancellationToken token)
+#pragma warning restore IB1004
     {
         var shopId = sale.ShopId;
         List<SaleCancellationLineInput> lines = [];

@@ -75,7 +75,7 @@ public sealed class BankAccountsControllerTests(PostgreSqlTestFixture fixture) :
             bankName = "HDFC Bank",
             accountNumber = UniqueAccountNumber(),
             accountType = "Savings",
-            ifscCode = ifscCode,
+            ifscCode,
             accountHolderName = "Test Owner"
         });
         var response = await client.SendAsync(request);

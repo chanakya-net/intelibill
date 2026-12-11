@@ -25,6 +25,7 @@ public sealed class CreateShopCommandHandler(
     ShopSetupAccess access,
     IShopGstLookupDrafts gstLookups)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<AccessScopeResult>> HandleAsync(CreateShopCommand command, CancellationToken ct)
     {
@@ -47,6 +48,7 @@ public sealed class CreateShopCommandHandler(
         // The shop remains switchable if the requesting device loses its session after commit.
         return await sessions.RescopeAsync(command.UserId, command.SessionId, created.Value, ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Guid>> CreateAsync(CreateShopCommand command, CancellationToken ct)
     {

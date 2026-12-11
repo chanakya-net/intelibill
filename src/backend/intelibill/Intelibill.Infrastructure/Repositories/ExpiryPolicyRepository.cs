@@ -45,6 +45,11 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
         return query.OrderByDescending(x => x.CatalogVersion).FirstOrDefaultAsync(ct);
     }
 
+    private static bool HasInvalidBaseline(ExpiryPolicyRevision? baseline, ShopExpiryState state) =>
+        baseline is null
+        || baseline.ItemId is not null
+        || baseline.Policy != ExpiryPolicy.Default || baseline.PreFeatureBaseline != state.PreFeatureBaseline;
+
     public async Task<EffectiveExpiryPolicy> GetEffectiveAsync(Guid shopId, Guid itemId, DateTimeOffset? asOf, CancellationToken ct)
     {
         var state = await db.ShopExpiryStates.AsNoTracking().SingleOrDefaultAsync(x => x.ShopId == shopId, ct);
@@ -56,9 +61,7 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
         var baseline = await db.ExpiryPolicyRevisions.AsNoTracking().SingleOrDefaultAsync(
             x => x.ShopId == shopId && x.CatalogVersion == 1,
             ct);
-        if (baseline is null
-            || baseline.ItemId is not null
-                || baseline.Policy != ExpiryPolicy.Default || baseline.PreFeatureBaseline != state.PreFeatureBaseline)
+        if (HasInvalidBaseline(baseline, state))
         {
             return new(null, state.CatalogVersion, false);
         }
@@ -84,17 +87,23 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
             return new(null, state.CatalogVersion, false);
         }
 
-        var version = asOf.HasValue
-            ? await db.ExpiryPolicyRevisions.Where(
-                x => x.ShopId == shopId
-                    && (x.EffectiveAt <= asOf.Value || x.PreFeatureBaseline)).MaxAsync(x => (long?)x.CatalogVersion, ct) ?? 0
-            : state.CatalogVersion;
+        var version = await ReadCatalogVersionAsync(shopId, state, asOf, ct);
         if (version < policy.Version)
         {
             return new(null, version, false);
         }
 
         return new(policy, version, true, defaults.PreFeatureBaseline && item is null, item?.EffectiveAt ?? defaults.EffectiveAt);
+    }
+
+    private async Task<long> ReadCatalogVersionAsync(
+        Guid shopId, ShopExpiryState state, DateTimeOffset? asOf, CancellationToken ct)
+    {
+        return asOf.HasValue
+            ? await db.ExpiryPolicyRevisions.Where(
+                x => x.ShopId == shopId
+                    && (x.EffectiveAt <= asOf.Value || x.PreFeatureBaseline)).MaxAsync(x => (long?)x.CatalogVersion, ct) ?? 0
+            : state.CatalogVersion;
     }
 
     public async Task<IReadOnlyDictionary<Guid, EffectiveExpiryPolicy>> GetEffectiveForItemsAsync(
@@ -116,9 +125,7 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
         }
 
         var baseline = await GetInitialRevisionAsync(shopId, ct);
-        if (baseline is null
-            || baseline.ItemId is not null
-                || baseline.Policy != ExpiryPolicy.Default || baseline.PreFeatureBaseline != state.PreFeatureBaseline)
+        if (HasInvalidBaseline(baseline, state))
         {
             return result;
         }

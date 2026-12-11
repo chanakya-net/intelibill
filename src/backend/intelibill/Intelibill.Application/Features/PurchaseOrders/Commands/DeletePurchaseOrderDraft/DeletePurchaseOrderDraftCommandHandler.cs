@@ -16,6 +16,7 @@ public sealed class DeletePurchaseOrderDraftCommandHandler(
     IShopLicenceFence licenceFence,
     ILiveSessionAuthority authority)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<Deleted>> HandleAsync(
         DeletePurchaseOrderDraftCommand command,
@@ -41,6 +42,7 @@ public sealed class DeletePurchaseOrderDraftCommandHandler(
         return await PostingTransaction.RunAsync<Deleted>(unitOfWork,
             ct => CompleteAsync(command, ct), cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Deleted>> CompleteAsync(DeletePurchaseOrderDraftCommand command, CancellationToken cancellationToken)
     {

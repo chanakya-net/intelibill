@@ -28,6 +28,8 @@ public sealed class PaymentReversal : BaseEntity
 
     private PaymentReversal() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on receipt would change exception behavior.
     public static ErrorOr<PaymentReversal> Create(
         PaymentReceipt receipt,
         string? reason,
@@ -84,4 +86,6 @@ public sealed class PaymentReversal : BaseEntity
 
         return reversal;
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 }

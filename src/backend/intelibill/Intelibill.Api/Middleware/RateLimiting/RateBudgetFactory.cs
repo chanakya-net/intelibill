@@ -46,6 +46,7 @@ public sealed class RateBudgetFactory(
     private const int MaxPolicyIdLength = 200;
     private const int SecondsPerDay = 86_400;
 
+#pragma warning disable CA1062 // An explicit null guard on context would change exception behavior.
     public RateBudgetSet Create(ActionExecutingContext context, RateLimitPolicy policy)
     {
         var http = context.HttpContext;
@@ -82,6 +83,7 @@ public sealed class RateBudgetFactory(
 
         return new RateBudgetSet(request, subject);
     }
+#pragma warning restore CA1062
 
     private void Add(List<RateBudget> budgets, string policyId, string material, int limit, int windowSeconds, int backoffSeconds)
     {

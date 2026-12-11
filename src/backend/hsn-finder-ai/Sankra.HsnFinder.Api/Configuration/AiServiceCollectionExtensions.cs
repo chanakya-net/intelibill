@@ -8,6 +8,7 @@ namespace HsnFinder.Api.Configuration;
 
 public static class AiServiceCollectionExtensions
 {
+#pragma warning disable CA1062 // An explicit null guard on configuration would change exception behavior.
     public static IServiceCollection AddAiChatClient(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<AiSettings>()
@@ -35,6 +36,7 @@ public static class AiServiceCollectionExtensions
 
         return services;
     }
+#pragma warning restore CA1062
 
     // OpenAIClient.GetResponsesClient and AsIChatClient(ResponsesClient) are [Experimental("OPENAI001")].
 #pragma warning disable OPENAI001

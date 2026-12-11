@@ -157,13 +157,19 @@ public sealed partial class InvoiceAttachmentTests(LicensingPostgreSqlFixture da
         return await ReadAsync(response, HttpStatusCode.OK);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<HttpResponseMessage> UploadAsync(SessionRefreshCookieBrowser billing, string path,
         object command, byte[]? bytes = null, string mediaType = "application/pdf", string? proof = null,
         string origin = SessionRefreshCookieBrowser.Origin)
+#pragma warning restore IB1004
     {
         using var form = new MultipartFormDataContent();
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         form.Add(JsonContent.Create(command), "command");
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         var content = new ByteArrayContent(bytes ?? Pdf());
+#pragma warning restore CA2000
         content.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
         form.Add(content, "content", "fixture-invoice.pdf");
         return await billing.SendAsync(HttpMethod.Post, path, form,

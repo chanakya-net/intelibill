@@ -22,7 +22,8 @@ public static class LeasedHttpOutboxSchema
             lease_token uuid,
             lease_expires_at timestamptz CHECK (isfinite(lease_expires_at)),
             attempts integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 12),
-            last_failure text CHECK (last_failure IN ('Unavailable', 'Rejected', 'InvalidResponse', 'AcknowledgementMissing', 'LeaseExpired')),
+            last_failure text CHECK (last_failure IN ('Unavailable', 'Rejected', 'InvalidResponse', 'AcknowledgementMissing',
+                'LeaseExpired')),
             CHECK ((status = 'Leased') = (lease_token IS NOT NULL AND lease_expires_at IS NOT NULL)),
             CHECK ((lease_token IS NULL) = (lease_expires_at IS NULL)),
             FOREIGN KEY (event_id, account_id, shop_id) REFERENCES public.entitlement_messages(event_id, account_id, shop_id)
@@ -56,12 +57,15 @@ public static class LeasedHttpOutboxSchema
 
     private const string DeadCapacityAndReduction = """
         OR o.status = 'DeadLetter' AND EXISTS (SELECT FROM public.entitlement_messages m
-            WHERE m.event_id = o.event_id AND m.kind IN ('CapacityReserve','CapacityConsume','ReductionManifest','ReductionReserve','ReductionConsume'))
+            WHERE m.event_id = o.event_id
+                AND m.kind IN ('CapacityReserve','CapacityConsume','ReductionManifest','ReductionReserve','ReductionConsume'))
         """;
 
     private const string DeadCapacityReductionAndExceptions = """
         OR o.status = 'DeadLetter' AND EXISTS (SELECT FROM public.entitlement_messages m
-            WHERE m.event_id = o.event_id AND m.kind IN ('CapacityReserve','CapacityConsume','ReductionManifest','ReductionReserve','ReductionConsume','CoverageExceptionPrepare','CoverageExceptionConsume','CoverageExceptionAbort'))
+            WHERE m.event_id = o.event_id
+                AND m.kind IN ('CapacityReserve','CapacityConsume','ReductionManifest','ReductionReserve','ReductionConsume',
+                    'CoverageExceptionPrepare','CoverageExceptionConsume','CoverageExceptionAbort'))
         """;
 
     private const string DeadTransfer = """
@@ -81,7 +85,12 @@ public static class LeasedHttpOutboxSchema
         LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog AS $$
             WITH due AS MATERIALIZED (
                 SELECT o.event_id, (o.attempts < 12 OR o.status = 'DeadLetter') AS claimable FROM public.entitlement_outbox o
-                WHERE (o.status IN ('Pending', 'Leased', 'AwaitingAcknowledgement') {{(recoverTransfers ? DeadCapacityReductionAndExceptions + " " + DeadTransfer : recoverExceptions ? DeadCapacityReductionAndExceptions : recoverReductions ? DeadCapacityAndReduction : recoverCapacity ? DeadCapacity : "")}})
+                WHERE (o.status IN ('Pending', 'Leased',
+                    'AwaitingAcknowledgement')
+                    {{(recoverTransfers ? DeadCapacityReductionAndExceptions + " " + DeadTransfer
+                        : recoverExceptions ? DeadCapacityReductionAndExceptions
+                        : recoverReductions ? DeadCapacityAndReduction
+                        : recoverCapacity ? DeadCapacity : "")}})
                     AND o.next_attempt_at <= p_now AND {{Unscoped}}
                 ORDER BY o.next_attempt_at, o.event_id LIMIT 1 FOR UPDATE SKIP LOCKED
             ), claimed AS (

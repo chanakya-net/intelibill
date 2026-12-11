@@ -62,7 +62,7 @@ public sealed class PreviewCapacityReductionCommandHandler(IBillingDelegationAcc
 
             var preview = BuildPreview(account, source, target.Value, observed.Value, now);
             if (!CapacityReductionEvidence.PreviewIsComplete(preview, source) || !await store.SavePreviewAsync(preview, source,
-                    observed.Value, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token))
+                    observed.Value, (proof.ActorId, request.OperationKey, hash, proof.ReplayId), token))
             {
                 return Errors.Billing.CapacityReductionSourceChanged;
             }

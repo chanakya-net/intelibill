@@ -18,6 +18,7 @@ public sealed class UpdateShopMembershipCommandHandler(
 {
     // Entry-point classification is conservative. MembershipLicenceActions classifies the
     // specific change using the live status and whether the requested role differs.
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<MembershipDto>> HandleAsync(
         UpdateShopMembershipCommand command,
@@ -58,35 +59,13 @@ public sealed class UpdateShopMembershipCommandHandler(
             return Errors.Shop.ShopNotFound;
         }
 
-        var actorMembership = await authority.LockMembershipAsync(command.ShopId, command.ActorUserId, cancellationToken);
-        if (await ValidateLockedActorAsync(actorMembership, command.ActorUserId, cancellationToken) is { } actorError)
+        var memberships = await LockAndValidateMembershipsAsync(command, role, status, licence.Value, cancellationToken);
+        if (memberships.IsError)
         {
-            return actorError;
+            return memberships.Errors;
         }
 
-        var target = await authority.LockMembershipAsync(command.ShopId, command.TargetUserId, cancellationToken);
-        if (!await IsLiveAsync(command, cancellationToken))
-        {
-            return Errors.Auth.SessionInvalidated;
-        }
-
-        if (ValidateTarget(target, command.ExpectedVersion) is { } targetError)
-        {
-            return targetError;
-        }
-
-        var action = MembershipLicenceActions.For(target!.Status, status, role != target.Role);
-        var denial = await ValidateLicenceAndSeatsAsync(
-            licence.Value,
-            command.ShopId,
-            target.Status,
-            status,
-            action,
-            cancellationToken);
-        if (denial is { } seatOrLicenceDenial)
-        {
-            return seatOrLicenceDenial;
-        }
+        var (actorMembership, target, action) = memberships.Value;
 
         var now = clock.GetUtcNow();
         target.ChangeAuthority(role, status, command.ActorUserId, actorMembership!.Role);
@@ -111,6 +90,50 @@ public sealed class UpdateShopMembershipCommandHandler(
         }
 
         return ToDto(target, action);
+    }
+#pragma warning restore CA1062
+
+    private async Task<ErrorOr<(
+        Domain.Entities.ShopMembership? ActorMembership,
+        Domain.Entities.ShopMembership Target,
+        LicenceAction Action)>> LockAndValidateMembershipsAsync(
+        UpdateShopMembershipCommand command,
+        ShopRole role,
+        MembershipStatus status,
+        ShopLicenceLease licence,
+        CancellationToken cancellationToken)
+    {
+        var actorMembership = await authority.LockMembershipAsync(command.ShopId, command.ActorUserId, cancellationToken);
+        if (await ValidateLockedActorAsync(actorMembership, command.ActorUserId, cancellationToken) is { } actorError)
+        {
+            return actorError;
+        }
+
+        var target = await authority.LockMembershipAsync(command.ShopId, command.TargetUserId, cancellationToken);
+        if (!await IsLiveAsync(command, cancellationToken))
+        {
+            return Errors.Auth.SessionInvalidated;
+        }
+
+        if (ValidateTarget(target, command.ExpectedVersion) is { } targetError)
+        {
+            return targetError;
+        }
+
+        var action = MembershipLicenceActions.For(target!.Status, status, role != target.Role);
+        var denial = await ValidateLicenceAndSeatsAsync(
+            licence,
+            command.ShopId,
+            target.Status,
+            status,
+            action,
+            cancellationToken);
+        if (denial is { } seatOrLicenceDenial)
+        {
+            return seatOrLicenceDenial;
+        }
+
+        return (actorMembership, target, action);
     }
 
     private static ErrorOr<(ShopRole Role, MembershipStatus Status)> ParseRequest(UpdateShopMembershipCommand command)

@@ -84,11 +84,7 @@ internal sealed partial class MerchantBillingClient
 
     internal static bool IsCheckoutQuoteValid(CheckoutQuoteV1 q, Guid account) =>
         q.SchemaVersion == 1 && q.AccountId == account && q.OrderId != Guid.Empty && q.Revision == 1 &&
-        q.PlanId != Guid.Empty && q.PlanVersionId != Guid.Empty && q.PlanVersion > 0 &&
-        q.PlanName is { Length: > 0 and <= 80 } && q.TermId != Guid.Empty && q.Period is "Month" or "Year" &&
-        q.Capacity is > 0 and <= CheckoutOrdersV1.MaxShops && q.ShopCount > 0 && q.ShopCount <= q.Capacity &&
-        q.MembersPerShop is > 0 and <= CheckoutOrdersV1.MaxShops &&
-        CheckoutOrdersV1.IsHash(q.ShopHash) && CheckoutOrdersV1.IsHash(q.SourceHash) &&
+        HasValidCheckoutPlan(q) &&
         q.AmountPaise is > 0 and <= CheckoutOrdersV1.MaxPaise && q.Currency == "INR" && q.PriceBasis == "TaxInclusiveFinal" &&
         q.CustomerTermsVersion is { Length: > 0 and <= 80 } && q.RefundPolicyVersion is { Length: > 0 and <= 80 } &&
         ((q.Increase is not null) == (q.StartRule == CapacityIncreaseOrderV1.Rule))
@@ -97,6 +93,13 @@ internal sealed partial class MerchantBillingClient
         (q.Acceptance is null || q.Acceptance is { } a && a.OperationKey != Guid.Empty && a.QuoteRevision == q.Revision &&
             a.SnapshotHash == q.SnapshotHash && EntitlementSnapshotsV1.IsInstant(a.AcceptedAt) &&
             a.AcceptedAt >= q.CreatedAt && a.AcceptedAt < q.ExpiresAt);
+
+    private static bool HasValidCheckoutPlan(CheckoutQuoteV1 q) =>
+        q.PlanId != Guid.Empty && q.PlanVersionId != Guid.Empty && q.PlanVersion > 0 &&
+        q.PlanName is { Length: > 0 and <= 80 } && q.TermId != Guid.Empty && q.Period is "Month" or "Year" &&
+        q.Capacity is > 0 and <= CheckoutOrdersV1.MaxShops && q.ShopCount > 0 && q.ShopCount <= q.Capacity &&
+        q.MembersPerShop is > 0 and <= CheckoutOrdersV1.MaxShops &&
+        CheckoutOrdersV1.IsHash(q.ShopHash) && CheckoutOrdersV1.IsHash(q.SourceHash);
 
     private static bool ValidFreshStart(CheckoutQuoteV1 quote) =>
         quote.FreshStart is null || quote.FreshStart is { Policy: CheckoutOrdersV1.FreshStartPolicy, TrialShopCount: >= 0 } fresh &&

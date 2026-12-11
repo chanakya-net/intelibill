@@ -71,8 +71,10 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
     public Task<TillSession?> GetOpenSessionAsync(Guid shopId, Guid tillId, CancellationToken ct = default) =>
         context.TillSessions.SingleOrDefaultAsync(x => x.ShopId == shopId && x.TillId == tillId && x.State == TillSessionState.Open, ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<(IReadOnlyList<TillSession> Items, int TotalCount)> ListSessionsAsync(Guid shopId, Guid? cashierId,
         TillSessionState? state, DateOnly? businessDate, int page, int pageSize, CancellationToken ct = default)
+#pragma warning restore IB1004
     {
         ValidatePage(page, pageSize);
         var query = context.TillSessions.AsNoTracking().Where(x => x.ShopId == shopId);
@@ -227,54 +229,64 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
                 continue;
             }
 
-            if (type is TillMovementSource.SaleReturn or TillMovementSource.SaleReturnVoid)
-            {
-                foreach (var row in await context.SaleReturns.AsNoTracking().Where(
-                    x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => new { x.Id, x.SaleId }).ToArrayAsync(ct))
-                {
-                    result[(type, row.Id)] = new(ParentSaleId: row.SaleId);
-                }
-            }
-            else if (type == TillMovementSource.SaleCancellation)
-            {
-                foreach (var row in await context.SaleCancellations.AsNoTracking().Where(
-                    x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => new { x.Id, x.SaleId }).ToArrayAsync(ct))
-                {
-                    result[(type, row.Id)] = new(ParentSaleId: row.SaleId);
-                }
-            }
-            else if (type is TillMovementSource.CustomerPayment or TillMovementSource.SupplierPayment)
-            {
-                var party = type == TillMovementSource.CustomerPayment ? PaymentPartyType.Customer : PaymentPartyType.Supplier;
-                foreach (var id in await context.PaymentReceipts.AsNoTracking().Where(
-                    x => x.ShopId == shopId && x.PartyType == party && ids.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct))
-                {
-                    result[(type, id)] = new(PaymentReceiptId: id);
-                }
-            }
-            else if (type is TillMovementSource.CustomerPaymentReversal or TillMovementSource.SupplierPaymentReversal)
-            {
-                var party = type == TillMovementSource.CustomerPaymentReversal ? PaymentPartyType.Customer : PaymentPartyType.Supplier;
-                var rows = await (from reversal in context.PaymentReversals.AsNoTracking()
-                                  join receipt in context.PaymentReceipts.AsNoTracking() on reversal.ReceiptId equals receipt.Id
-                                  where reversal.ShopId == shopId
-                                      && receipt.ShopId == shopId && receipt.PartyType == party && ids.Contains(reversal.Id)
-                                  select new { reversal.Id, reversal.ReceiptId }).ToArrayAsync(ct);
-                foreach (var row in rows)
-                {
-                    result[(type, row.Id)] = new(PaymentReceiptId: row.ReceiptId);
-                }
-            }
-            else if (type is TillMovementSource.Expense or TillMovementSource.ExpenseCorrection)
-            {
-                foreach (var id in await context.Expenses.AsNoTracking().Where(
-                    x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct))
-                {
-                    result[(type, id)] = new(ExpenseId: id);
-                }
-            }
+            await AddFinancialReferencesAsync(result, shopId, type, ids, ct);
         }
         return result;
+    }
+
+    private async Task AddFinancialReferencesAsync(
+        Dictionary<(TillMovementSource Type, Guid Id), TillSourceReference> result,
+        Guid shopId,
+        TillMovementSource type,
+        Guid[] ids,
+        CancellationToken ct)
+    {
+        if (type is TillMovementSource.SaleReturn or TillMovementSource.SaleReturnVoid)
+        {
+            foreach (var row in await context.SaleReturns.AsNoTracking().Where(
+                x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => new { x.Id, x.SaleId }).ToArrayAsync(ct))
+            {
+                result[(type, row.Id)] = new(ParentSaleId: row.SaleId);
+            }
+        }
+        else if (type == TillMovementSource.SaleCancellation)
+        {
+            foreach (var row in await context.SaleCancellations.AsNoTracking().Where(
+                x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => new { x.Id, x.SaleId }).ToArrayAsync(ct))
+            {
+                result[(type, row.Id)] = new(ParentSaleId: row.SaleId);
+            }
+        }
+        else if (type is TillMovementSource.CustomerPayment or TillMovementSource.SupplierPayment)
+        {
+            var party = type == TillMovementSource.CustomerPayment ? PaymentPartyType.Customer : PaymentPartyType.Supplier;
+            foreach (var id in await context.PaymentReceipts.AsNoTracking().Where(
+                x => x.ShopId == shopId && x.PartyType == party && ids.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct))
+            {
+                result[(type, id)] = new(PaymentReceiptId: id);
+            }
+        }
+        else if (type is TillMovementSource.CustomerPaymentReversal or TillMovementSource.SupplierPaymentReversal)
+        {
+            var party = type == TillMovementSource.CustomerPaymentReversal ? PaymentPartyType.Customer : PaymentPartyType.Supplier;
+            var rows = await (from reversal in context.PaymentReversals.AsNoTracking()
+                              join receipt in context.PaymentReceipts.AsNoTracking() on reversal.ReceiptId equals receipt.Id
+                              where reversal.ShopId == shopId
+                                  && receipt.ShopId == shopId && receipt.PartyType == party && ids.Contains(reversal.Id)
+                              select new { reversal.Id, reversal.ReceiptId }).ToArrayAsync(ct);
+            foreach (var row in rows)
+            {
+                result[(type, row.Id)] = new(PaymentReceiptId: row.ReceiptId);
+            }
+        }
+        else if (type is TillMovementSource.Expense or TillMovementSource.ExpenseCorrection)
+        {
+            foreach (var id in await context.Expenses.AsNoTracking().Where(
+                x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct))
+            {
+                result[(type, id)] = new(ExpenseId: id);
+            }
+        }
     }
 
     public async Task<TillSourceRecord?> FindSourceAsync(

@@ -28,6 +28,7 @@ public sealed class DiscountRule : BaseEntity
 
     private DiscountRule() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<DiscountRule> Create(
         Guid shopId,
         DiscountRuleType ruleType,
@@ -41,6 +42,7 @@ public sealed class DiscountRule : BaseEntity
         bool belowCostConfirmed,
         string? belowCostConfirmationReason,
         Guid createdBy)
+#pragma warning restore IB1004
     {
         var validation = Validate(ruleType, name, percentage, thresholdAmount, startsAt, endsAt);
         if (validation.IsError)

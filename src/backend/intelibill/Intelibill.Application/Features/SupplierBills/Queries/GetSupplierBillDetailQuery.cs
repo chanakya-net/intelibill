@@ -10,6 +10,7 @@ public sealed record GetSupplierBillDetailQuery(Guid Actor, Guid Shop, Guid Id);
 
 public sealed class GetSupplierBillDetailQueryHandler(IShopRepository shops, ISupplierBillRepository bills)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<SupplierBillDto>> HandleAsync(GetSupplierBillDetailQuery query, CancellationToken ct)
     {
@@ -21,4 +22,5 @@ public sealed class GetSupplierBillDetailQueryHandler(IShopRepository shops, ISu
         var bill = await bills.GetDetailAsync(query.Shop, query.Id, ct);
         return bill is null ? Errors.SupplierBill.NotFound : new SupplierBillDto(bill);
     }
+#pragma warning restore CA1062
 }

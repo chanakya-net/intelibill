@@ -18,6 +18,7 @@ public sealed class PreviewSaleReturnQueryHandler(
     IShopLicenceFence fence,
     IBusinessClock clock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<SaleReturnPreviewDto>> Handle(
         PreviewSaleReturnQuery query,
@@ -32,6 +33,7 @@ public sealed class PreviewSaleReturnQueryHandler(
         return await transactions.RunAsync<SaleReturnPreviewDto>(null, query.ActorUserId, query.SaleId, null,
             ct => PreviewAsync(query, ct), cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<SaleReturnPreviewDto>> PreviewAsync(PreviewSaleReturnQuery query, CancellationToken cancellationToken)
     {

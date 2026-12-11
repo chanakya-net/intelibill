@@ -118,7 +118,7 @@ public abstract class PurchaseOrdersControllerTestBase(PostgreSqlTestFixture fix
             confirmPassword = userPassword,
             role,
         });
-        var response = await client.SeedVerifiedStaffAsync(request);
+        using var response = await client.SeedVerifiedStaffAsync(request);
         response.EnsureSuccessStatusCode();
 
         return (userEmail, userPassword);
@@ -346,6 +346,7 @@ public abstract class PurchaseOrdersControllerTestBase(PostgreSqlTestFixture fix
         return response;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private protected async Task AssertPostingAsync(
         Guid poId,
         Guid supplierId,
@@ -354,6 +355,7 @@ public abstract class PurchaseOrdersControllerTestBase(PostgreSqlTestFixture fix
         decimal quantity,
         decimal value,
         int operations)
+#pragma warning restore IB1004
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

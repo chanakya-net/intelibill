@@ -38,6 +38,7 @@ public sealed class SupplierBillPoster(
         return await StageLedgerAsync(bill, SupplierLedgerEntryType.BillRecorded, bill.PayableAmount, bill.BookingDate, bill.CreatedBy, ct);
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal async Task<ErrorOr<Success>> StageReversalAsync(
         SupplierBill bill,
         IReadOnlyList<PurchaseReceiptValue> lots,
@@ -46,6 +47,7 @@ public sealed class SupplierBillPoster(
         Guid actor,
         DateTimeOffset now,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         foreach (var lot in lots)
         {

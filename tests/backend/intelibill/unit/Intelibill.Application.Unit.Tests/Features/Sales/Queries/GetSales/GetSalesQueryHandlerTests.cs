@@ -175,7 +175,7 @@ public sealed class GetSalesQueryHandlerTests
             CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Single(result.Value.Items);
-        Assert.Equal(125m, result.Value.Items[0].CreditNoteAppliedAmount);
+        var resultItem = Assert.Single(result.Value.Items);
+        Assert.Equal(125m, resultItem.CreditNoteAppliedAmount);
     }
 }

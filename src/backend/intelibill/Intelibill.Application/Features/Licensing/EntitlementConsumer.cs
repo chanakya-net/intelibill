@@ -6,6 +6,8 @@ namespace Intelibill.Application.Features.Licensing;
 
 public static class EntitlementConsumer
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
+#pragma warning disable CA1062 // An explicit null guard on snapshot would change exception behavior.
     public static string? ReviewReason(EntitlementSnapshotV1 snapshot, AccountLicenseRestriction? account, ShopLicenseState? shop,
         LicenseProofIssuance? previousProofs, DateTimeOffset issuedAt, Guid? savedSlotAssignmentId = null,
         Guid? savedReplacementId = null, Guid? savedReleasedReplacementId = null,
@@ -32,14 +34,21 @@ public static class EntitlementConsumer
         }
 
         if (shop is not null && ShopConflicts(incomingShop, shop, previousProofs?.ShopIssuedAt, issuedAt,
-                savedSlotAssignmentId, savedReplacementId, savedReleasedReplacementId,
-                savedExceptionId, savedExceptionLeg, savedExceptionGeneration))
+                new SavedAssignments(
+                    savedSlotAssignmentId,
+                    savedReplacementId,
+                    savedReleasedReplacementId,
+                    savedExceptionId,
+                    savedExceptionLeg,
+                    savedExceptionGeneration)))
         {
             return "ConflictingShopScope";
         }
 
         return null;
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     private static bool AccountConflicts(AccountRestrictionSnapshotV1 incoming, AccountLicenseRestriction saved,
         DateTimeOffset? previousIssuedAt, DateTimeOffset issuedAt)
@@ -88,9 +97,16 @@ public static class EntitlementConsumer
                 (incoming.Suspension is not null || saved.Restriction == "Security" && incoming.Restriction != "Security");
     }
 
+    private readonly record struct SavedAssignments(
+        Guid? SavedSlotAssignmentId,
+        Guid? SavedReplacementId,
+        Guid? SavedReleasedReplacementId,
+        Guid? SavedExceptionId,
+        string? SavedExceptionLeg,
+        long? SavedExceptionGeneration);
+
     private static bool ShopConflicts(ShopEntitlementSnapshotV1 incoming, ShopLicenseState saved,
-        DateTimeOffset? previousIssuedAt, DateTimeOffset issuedAt, Guid? savedSlotAssignmentId, Guid? savedReplacementId,
-        Guid? savedReleasedReplacementId, Guid? savedExceptionId, string? savedExceptionLeg, long? savedExceptionGeneration)
+        DateTimeOffset? previousIssuedAt, DateTimeOffset issuedAt, SavedAssignments savedAssignments)
     {
         if (incoming.Revision < saved.Revision)
         {
@@ -113,8 +129,8 @@ public static class EntitlementConsumer
         return incoming != new ShopEntitlementSnapshotV1(saved.Revision, saved.UpstreamVerifiedAt, saved.State,
             saved.TermId, saved.Basis, saved.StartsAt, saved.AccessEndsAt, saved.NextBoundary, saved.ShopCapacity,
             saved.MemberAllowance, suspension, saved.ReleasedRevision, saved.ReopenedRevision, saved.ClosureRevision,
-            savedSlotAssignmentId, savedReplacementId, savedReleasedReplacementId,
-            savedExceptionId, savedExceptionLeg, savedExceptionGeneration);
+            savedAssignments.SavedSlotAssignmentId, savedAssignments.SavedReplacementId, savedAssignments.SavedReleasedReplacementId,
+            savedAssignments.SavedExceptionId, savedAssignments.SavedExceptionLeg, savedAssignments.SavedExceptionGeneration);
     }
 
     // A repeated cutoff preserves the previously accepted release. An advancing cutoff must cover the retained head.

@@ -22,12 +22,16 @@ public sealed partial class RazorpayCheckoutTests
 
     private async Task<RenewalRun> StartRenewalAsync(DateTimeOffset createdAt)
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var fake = new FakeRazorpay();
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var fixture = await StartAsync(
             database,
             March31,
             FakeRazorpay.Settings(),
             razorpayHandler: fake);
+#pragma warning restore CA2000
         fake.Clock = () => fixture.Checkout.CheckoutClock.Now;
         var package = await fixture.PackageAsync(1);
         var first = await AcceptAsync(package, await FirstQuoteAsync(package, "Month"));

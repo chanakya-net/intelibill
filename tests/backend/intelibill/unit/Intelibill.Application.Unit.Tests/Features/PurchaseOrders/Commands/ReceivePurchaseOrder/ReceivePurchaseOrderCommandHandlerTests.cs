@@ -293,8 +293,10 @@ public class ReceivePurchaseOrderCommandHandlerTests
         await _unitOfWork.Received(1).CommitTransactionAsync(Arg.Any<CancellationToken>());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task HandleAsync_WhenReceivingMultipleLines_PersistsOneReceiptAndReceivedStatus()
+#pragma warning restore CA1506
     {
         var (actor, shop) = MakeActor(ShopRole.Manager);
         var supplierId = Guid.NewGuid();

@@ -27,6 +27,7 @@ public sealed class VoidSupplierBillCommandHandler(
     SupplierBillPoster poster,
     IUnitOfWork unitOfWork)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<SupplierBillResultDto>> HandleAsync(VoidSupplierBillCommand command, CancellationToken ct)
     {
@@ -51,6 +52,7 @@ public sealed class VoidSupplierBillCommandHandler(
         return await transactions.RunAsync<SupplierBillResultDto>(
             scope, command.Actor, command.Id, hash, token => PostAsync(command, token), ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<SupplierBillResultDto>> PostAsync(VoidSupplierBillCommand command, CancellationToken ct)
     {
@@ -92,36 +94,14 @@ public sealed class VoidSupplierBillCommandHandler(
         }
 
         await locks.LockBillsAsync(shop.Id, voidSource.SupplierId, [command.Id], ct);
-        var bill = await bills.GetForVoidAsync(shop.Id, command.Id, ct);
-        if (bill is null)
+
+        var loaded = await LoadVoidableBillAsync(command, licenceLease.Value, shop, ct);
+        if (loaded.IsError)
         {
-            return Errors.SupplierBill.NotFound;
+            return loaded.Errors;
         }
 
-        if (licenceLease.Value.CurrentDecision().ExistingSourceDenial(bill.CreatedAt) is { } sourceDenied)
-        {
-            return sourceDenied;
-        }
-
-        if (bill.Status == SupplierBillStatus.Voided)
-        {
-            return BillErrors.AlreadyVoided;
-        }
-
-        if (bill.Source == SupplierBillSource.SupplierReturnCredit)
-        {
-            return Errors.SupplierBill.ReturnCreditCannotVoid;
-        }
-
-        if (await bills.HasRecordedNotesAsync(shop.Id, bill.Id, ct))
-        {
-            return Errors.SupplierBill.HasLinkedNotes;
-        }
-
-        if (await bills.HasActiveAllocationsAsync(shop.Id, bill.Id, ct))
-        {
-            return Errors.SupplierBill.HasAllocations;
-        }
+        var bill = loaded.Value;
 
         var lotIds = await bills.GetLinkedLotIdsAsync(shop.Id, bill.Id, ct);
         await locks.LockLotsAsync(shop.Id, voidSource.SupplierId, lotIds, ct);
@@ -146,6 +126,46 @@ public sealed class VoidSupplierBillCommandHandler(
 
         await unitOfWork.SaveChangesAsync(ct);
         return new SupplierBillResultDto(bill.Id);
+    }
+
+    private async Task<ErrorOr<SupplierBill>> LoadVoidableBillAsync(
+        VoidSupplierBillCommand command,
+        ShopLicenceLease licenceLease,
+        Shop shop,
+        CancellationToken ct)
+    {
+        var bill = await bills.GetForVoidAsync(shop.Id, command.Id, ct);
+        if (bill is null)
+        {
+            return Errors.SupplierBill.NotFound;
+        }
+
+        if (licenceLease.CurrentDecision().ExistingSourceDenial(bill.CreatedAt) is { } sourceDenied)
+        {
+            return sourceDenied;
+        }
+
+        if (bill.Status == SupplierBillStatus.Voided)
+        {
+            return BillErrors.AlreadyVoided;
+        }
+
+        if (bill.Source == SupplierBillSource.SupplierReturnCredit)
+        {
+            return Errors.SupplierBill.ReturnCreditCannotVoid;
+        }
+
+        if (await bills.HasRecordedNotesAsync(shop.Id, bill.Id, ct))
+        {
+            return Errors.SupplierBill.HasLinkedNotes;
+        }
+
+        if (await bills.HasActiveAllocationsAsync(shop.Id, bill.Id, ct))
+        {
+            return Errors.SupplierBill.HasAllocations;
+        }
+
+        return bill;
     }
 
     private async Task<Error?> VerifyAsync(VoidSupplierBillCommand command, CancellationToken ct) =>

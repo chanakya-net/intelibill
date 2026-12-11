@@ -62,7 +62,7 @@ public sealed class ConvertCapacityQuoteCommandHandler(IBillingDelegationAccess 
             }
 
             var order = Build(q, source, offer, pin, revision);
-            if (!await orders.SaveAsync(order, source, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token))
+            if (!await orders.SaveAsync(order, source, (proof.ActorId, request.OperationKey, hash, proof.ReplayId), token))
             {
                 return Errors.Billing.CheckoutSourceChanged;
             }

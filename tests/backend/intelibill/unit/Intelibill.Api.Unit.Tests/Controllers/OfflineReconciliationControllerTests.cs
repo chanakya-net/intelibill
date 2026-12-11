@@ -84,7 +84,9 @@ public sealed class OfflineReconciliationControllerTests
         var shopId = Guid.NewGuid();
         var exportedAt = new DateTimeOffset(2026, 11, 2, 18, 30, 0, TimeSpan.FromHours(5.5));
         var body =
-            $$$"""{"format":"intelibill.offline-recovery","version":1,"shopId":"{{{shopId}}}","deviceId":"device-1","exportedAt":"2026-11-02T18:30:00+05:30","checksum":"ABC123","invoices":{{{invoices}}}}""";
+            $"{{\"format\":\"intelibill.offline-recovery\",\"version\":1,\"shopId\":\"{shopId}\"," +
+            $"\"deviceId\":\"device-1\",\"exportedAt\":\"2026-11-02T18:30:00+05:30\",\"checksum\":\"ABC123\"," +
+            $"\"invoices\":{invoices}}}";
         var response = new RecoverySubmissionResultDto("recovery-1", []);
         _bus.InvokeAsync<ErrorOr<RecoverySubmissionResultDto>>(Arg.Any<object>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<RecoverySubmissionResultDto>>(response));
@@ -105,14 +107,36 @@ public sealed class OfflineReconciliationControllerTests
 
     [Theory]
     [InlineData("[]")]
-    [InlineData("""{"version":1,"shopId":"6f1c2c9e-8f5e-4a51-9d6b-0b8e4f1d2a10","deviceId":"d","exportedAt":"2026-11-02T00:00:00Z","checksum":"c","invoices":[]}""")]
-    [InlineData("""{"format":"intelibill.offline-recovery","version":"1","shopId":"6f1c2c9e-8f5e-4a51-9d6b-0b8e4f1d2a10","deviceId":"d","exportedAt":"2026-11-02T00:00:00Z","checksum":"c","invoices":[]}""")]
-    [InlineData("""{"format":"intelibill.offline-recovery","version":1.5,"shopId":"6f1c2c9e-8f5e-4a51-9d6b-0b8e4f1d2a10","deviceId":"d","exportedAt":"2026-11-02T00:00:00Z","checksum":"c","invoices":[]}""")]
-    [InlineData("""{"format":"intelibill.offline-recovery","version":1,"shopId":"shop-1","deviceId":"d","exportedAt":"2026-11-02T00:00:00Z","checksum":"c","invoices":[]}""")]
-    [InlineData("""{"format":"intelibill.offline-recovery","version":1,"shopId":"6f1c2c9e-8f5e-4a51-9d6b-0b8e4f1d2a10","deviceId":7,"exportedAt":"2026-11-02T00:00:00Z","checksum":"c","invoices":[]}""")]
-    [InlineData("""{"format":"intelibill.offline-recovery","version":1,"shopId":"6f1c2c9e-8f5e-4a51-9d6b-0b8e4f1d2a10","deviceId":"d","exportedAt":"yesterday","checksum":"c","invoices":[]}""")]
-    [InlineData("""{"format":"intelibill.offline-recovery","version":1,"shopId":"6f1c2c9e-8f5e-4a51-9d6b-0b8e4f1d2a10","deviceId":"d","exportedAt":"2026-11-02T00:00:00Z","invoices":[]}""")]
-    [InlineData("""{"format":"intelibill.offline-recovery","version":1,"shopId":"6f1c2c9e-8f5e-4a51-9d6b-0b8e4f1d2a10","deviceId":"d","exportedAt":"2026-11-02T00:00:00Z","checksum":"c","invoices":{}}""")]
+    [InlineData(
+        "{\"version\":1,\"shopId\":\"6f1c2c9e-8f5e-4a51-9d6b-0b8e4f1d2a10\",\"deviceId\":\"d\"," +
+        "\"exportedAt\":\"2026-11-02T00:00:00Z\",\"checksum\":\"c\",\"invoices\":[]}")]
+    [InlineData(
+        "{\"format\":\"intelibill.offline-recovery\",\"version\":\"1\"," +
+        "\"shopId\":\"6f1c2c9e-8f5e-4a51-9d6b-0b8e4f1d2a10\",\"deviceId\":\"d\"," +
+        "\"exportedAt\":\"2026-11-02T00:00:00Z\",\"checksum\":\"c\",\"invoices\":[]}")]
+    [InlineData(
+        "{\"format\":\"intelibill.offline-recovery\",\"version\":1.5," +
+        "\"shopId\":\"6f1c2c9e-8f5e-4a51-9d6b-0b8e4f1d2a10\",\"deviceId\":\"d\"," +
+        "\"exportedAt\":\"2026-11-02T00:00:00Z\",\"checksum\":\"c\",\"invoices\":[]}")]
+    [InlineData(
+        "{\"format\":\"intelibill.offline-recovery\",\"version\":1,\"shopId\":\"shop-1\",\"deviceId\":\"d\"," +
+        "\"exportedAt\":\"2026-11-02T00:00:00Z\",\"checksum\":\"c\",\"invoices\":[]}")]
+    [InlineData(
+        "{\"format\":\"intelibill.offline-recovery\",\"version\":1," +
+        "\"shopId\":\"6f1c2c9e-8f5e-4a51-9d6b-0b8e4f1d2a10\",\"deviceId\":7," +
+        "\"exportedAt\":\"2026-11-02T00:00:00Z\",\"checksum\":\"c\",\"invoices\":[]}")]
+    [InlineData(
+        "{\"format\":\"intelibill.offline-recovery\",\"version\":1," +
+        "\"shopId\":\"6f1c2c9e-8f5e-4a51-9d6b-0b8e4f1d2a10\",\"deviceId\":\"d\",\"exportedAt\":\"yesterday\"," +
+        "\"checksum\":\"c\",\"invoices\":[]}")]
+    [InlineData(
+        "{\"format\":\"intelibill.offline-recovery\",\"version\":1," +
+        "\"shopId\":\"6f1c2c9e-8f5e-4a51-9d6b-0b8e4f1d2a10\",\"deviceId\":\"d\"," +
+        "\"exportedAt\":\"2026-11-02T00:00:00Z\",\"invoices\":[]}")]
+    [InlineData(
+        "{\"format\":\"intelibill.offline-recovery\",\"version\":1," +
+        "\"shopId\":\"6f1c2c9e-8f5e-4a51-9d6b-0b8e4f1d2a10\",\"deviceId\":\"d\"," +
+        "\"exportedAt\":\"2026-11-02T00:00:00Z\",\"checksum\":\"c\",\"invoices\":{}}")]
     public async Task SubmitRecoveryBundle_MissingOrIllTypedMember_IsBundleInvalid(string bundle)
     {
         var result = await _controller.SubmitRecoveryBundle(

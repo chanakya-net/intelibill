@@ -33,11 +33,12 @@ public sealed class GatewayWebhookContractTests(LicensingPostgreSqlFixture datab
         await MatchAsync(goldens, "stored", await PaymentWebhooksTests.SendAsync(client, body, "event_1"));
         await MatchAsync(goldens, "duplicate", await PaymentWebhooksTests.SendAsync(client, body, "event_1"));
         await MatchAsync(goldens, "forged", await PaymentWebhooksTests.SendAsync(client, body, "event_2", "wrong-secret"));
-        await MatchAsync(goldens, "unknown provider", await client.PostAsync("/api/payments/webhooks/fixture",
-            new StringContent(body, Encoding.UTF8, "application/json")));
+        using var content = new StringContent(body, Encoding.UTF8, "application/json");
+        await MatchAsync(goldens, "unknown provider", await client.PostAsync("/api/payments/webhooks/fixture", content));
         var oversize = new string(' ', (64 * 1024) + 1);
         await MatchAsync(goldens, "over the limit", await PaymentWebhooksTests.SendAsync(client, oversize, "event_3"));
-        await MatchAsync(goldens, "over the limit without a length", await client.PostAsync(Path, Unsized(oversize)));
+        using var unsized = Unsized(oversize);
+        await MatchAsync(goldens, "over the limit without a length", await client.PostAsync(Path, unsized));
 
         await LicensingPostgreSqlFixture.ExecuteAsync(rig.Fixture.Hosts.LicensingOwner,
             $"REVOKE EXECUTE ON FUNCTION {Receive} FROM licensing_runtime");

@@ -135,7 +135,9 @@ public sealed partial class SaleCancellationGateLicensingTests
         await AssertPostedExactlyOnceAsync(receipt);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task AssertDirectSecurityRefusalsAsync(ApiWebApplicationFactory host, Receipt receipt)
+#pragma warning restore CA1506
     {
         var accessor = host.Services.GetRequiredService<IHttpContextAccessor>();
         var original = accessor.HttpContext;

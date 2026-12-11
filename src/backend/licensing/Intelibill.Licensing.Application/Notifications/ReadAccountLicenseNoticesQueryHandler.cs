@@ -59,8 +59,7 @@ public sealed class ReadAccountLicenseNoticesQueryHandler(
             actorId,
             activeSources,
             now,
-            after,
-            LicenseNoticesV1.PageSize,
+            (after, LicenseNoticesV1.PageSize),
             ct);
         var items = page.Rows
             .Select(row => LicenseNoticeProjections.ProjectAccountNotice(row, bySource.GetValueOrDefault(row.SourceId)))

@@ -49,9 +49,11 @@ internal sealed class SuspensionAccessReader(
         return await ReadActiveShopDenialAsync(shopId, action, ct);
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<Error?> DeliverAsync(Guid shopId, SessionClaims? session, Func<CancellationToken, Task> deliver, CancellationToken ct,
         LicenceAction action = LicenceAction.History, Func<CancellationToken, Task>? prepare = null,
         OwnerResponseAuthority? owner = null)
+#pragma warning restore IB1004
     {
         // Neither a source transaction nor a streaming query can share this connection.
         await using var reader = services.CreateAsyncScope();

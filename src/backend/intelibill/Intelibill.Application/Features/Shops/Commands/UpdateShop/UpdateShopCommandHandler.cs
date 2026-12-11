@@ -10,6 +10,7 @@ namespace Intelibill.Application.Features.Shops.Commands.UpdateShop;
 
 public sealed class UpdateShopCommandHandler(ShopSetupAccess access, IBankAccountRepository banks)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public Task<ErrorOr<ShopDetailsDto>> HandleAsync(UpdateShopCommand command, CancellationToken ct) =>
         access.WriteAsync<ShopDetailsDto>(command.Session, command.UserId, command.ShopId, LicenceAction.BasicShopSetup,
@@ -41,6 +42,7 @@ public sealed class UpdateShopCommandHandler(ShopSetupAccess access, IBankAccoun
                     accounts.Count > 0 ? accounts[0] : null,
                     ShopSetupAccess.Hint(shop.Id, ShopRole.Owner, decision));
             }, ct);
+#pragma warning restore CA1062
 
     private static (string Address, string City, string State, string Pincode, string? GstNumber) ProtectedIdentity(Shop shop) =>
         (shop.Address, shop.City, shop.State, shop.Pincode, shop.GstNumber);

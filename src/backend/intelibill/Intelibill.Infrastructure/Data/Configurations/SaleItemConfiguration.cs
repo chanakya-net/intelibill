@@ -9,11 +9,20 @@ internal sealed class SaleItemConfiguration : IEntityTypeConfiguration<SaleItem>
 {
     public void Configure(EntityTypeBuilder<SaleItem> builder)
     {
+        ConfigureLineIdentity(builder);
+        ConfigurePricingAndTax(builder);
+        ConfigureIndexesAndRelationships(builder);
+    }
+
+    private static void ConfigureLineIdentity(EntityTypeBuilder<SaleItem> builder)
+    {
         builder.ToTable("sale_items", tableBuilder =>
         {
             tableBuilder.HasCheckConstraint(
                 "ck_sale_items_line_type_refs",
-                "((line_type = 'GOODS' AND item_id IS NOT NULL AND inventory_batch_id IS NOT NULL AND service_id IS NULL) OR (line_type = 'SERVICE' AND service_id IS NOT NULL AND item_id IS NULL AND inventory_batch_id IS NULL))");
+                "((line_type = 'GOODS' AND item_id IS NOT NULL AND inventory_batch_id IS NOT NULL AND service_id IS "
+                    + "NULL) OR (line_type = 'SERVICE' AND service_id IS NOT NULL AND item_id IS NULL AND "
+                    + "inventory_batch_id IS NULL))");
             tableBuilder.HasCheckConstraint(
                 "ck_sale_items_line_snapshots_required",
                 "line_name IS NOT NULL AND length(btrim(line_name)) > 0 AND line_code IS NOT NULL AND length(btrim(line_code)) > 0");
@@ -48,7 +57,10 @@ internal sealed class SaleItemConfiguration : IEntityTypeConfiguration<SaleItem>
         builder.Property(si => si.LineCode)
             .IsRequired()
             .HasMaxLength(128);
+    }
 
+    private static void ConfigurePricingAndTax(EntityTypeBuilder<SaleItem> builder)
+    {
         builder.Property(si => si.Quantity)
             .HasPrecision(18, 3)
             .IsRequired();
@@ -122,7 +134,10 @@ internal sealed class SaleItemConfiguration : IEntityTypeConfiguration<SaleItem>
         builder.Property(si => si.ItemDiscountOverrideValue)
             .HasPrecision(18, 2)
             .IsRequired();
+    }
 
+    private static void ConfigureIndexesAndRelationships(EntityTypeBuilder<SaleItem> builder)
+    {
         builder.HasIndex(si => si.ShopId);
         builder.HasIndex(si => new { si.ShopId, si.ItemId });
         builder.HasIndex(si => new { si.ShopId, si.ServiceId });

@@ -15,8 +15,10 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class PurchaseOrderGateLicensingTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Direct_handlers_check_current_trading_scope_and_history()
+#pragma warning restore CA1506
     {
         using var host = CreateHost();
         await host.InitializeAsync();

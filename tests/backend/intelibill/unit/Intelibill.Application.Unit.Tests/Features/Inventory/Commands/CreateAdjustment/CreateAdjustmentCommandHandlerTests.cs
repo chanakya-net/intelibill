@@ -30,7 +30,7 @@ public sealed class CreateAdjustmentCommandHandlerTests
         _shops.GetActiveRoleAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((ShopRole?)ShopRole.Owner);
         _numberGenerator.Generate(Arg.Any<DateOnly>()).Returns("ADJ-20260505-ABCDEF12");
         _itemRepository.GetByIdsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(ci => new List<Item> { Item.Create(ci.ArgAt<Guid>(0), "Rice", "d", "kg", "BC-0", true, Guid.NewGuid()) });
+            .Returns(ci => (List<Item>)[Item.Create(ci.ArgAt<Guid>(0), "Rice", "d", "kg", "BC-0", true, Guid.NewGuid())]);
     }
 
     [Fact]
@@ -321,7 +321,7 @@ public sealed class CreateAdjustmentCommandHandlerTests
             actor.Id).Value;
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _batchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
-        _itemRepository.GetByIdsAsync(shop.Id, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(new List<Item>());
+        _itemRepository.GetByIdsAsync(shop.Id, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns((List<Item>)[]);
 
         var result = await CreateHandler().HandleAsync(
             new CreateAdjustmentCommand(batch.Id, actor.Id, shop.Id, InventoryAdjustmentDirection.Decrease,

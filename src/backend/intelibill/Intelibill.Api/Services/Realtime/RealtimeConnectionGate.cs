@@ -118,7 +118,9 @@ public sealed partial class RealtimeConnectionGate(
         {
             await registry.RemoveAsync(context.ConnectionId, CancellationToken.None);
         }
+#pragma warning disable CA1031 // Narrowing this catch would propagate previously handled failures.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             // A lease that outlives its socket is not a delivery risk: the dispatcher sends to a
             // connection id the transport layer no longer knows, and the sweep removes the row at

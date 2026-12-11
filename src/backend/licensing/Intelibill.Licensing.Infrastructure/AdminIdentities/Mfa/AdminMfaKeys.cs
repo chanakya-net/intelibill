@@ -7,7 +7,7 @@ namespace Intelibill.Licensing.Infrastructure.AdminIdentities.Mfa;
 internal sealed class AdminMfaOptions
 {
     public string? ActiveKeyId { get; init; }
-    public Dictionary<string, string> Keys { get; init; } = new(StringComparer.Ordinal);
+    public Dictionary<string, string> Keys { get; init; } = [with(StringComparer.Ordinal)];
 
     internal bool IsValid()
     {

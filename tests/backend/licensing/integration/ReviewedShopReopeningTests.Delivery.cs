@@ -114,7 +114,9 @@ public sealed partial class ReviewedShopReopeningTests
         Assert.Equal(received, status.GetProperty("reopeningReceived").GetBoolean());
         Assert.Equal(enforced, status.TryGetProperty("reopeningEnforced", out var local) ? local.GetBoolean() : null);
         Assert.Equal(partial, status.TryGetProperty("closedAt", out _));
+#pragma warning disable IDE0075 // Keep the existing assertion and its truth table.
         Assert.Equal(partial || enforced.HasValue ? false : true, status.GetProperty("observeOnly").GetBoolean());
+#pragma warning restore IDE0075
         Assert.Equal(received && !partial, status.TryGetProperty("reopenedVersion", out _));
         Assert.False(status.TryGetProperty("reopeningRequiredRevision", out _));
         if (partial)

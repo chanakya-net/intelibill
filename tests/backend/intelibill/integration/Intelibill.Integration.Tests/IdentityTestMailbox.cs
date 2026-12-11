@@ -12,7 +12,7 @@ namespace Intelibill.Integration.Tests;
 internal static class IdentityTestMailbox
 {
     internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<HttpClient, WebApplicationFactory<Program>> Factories =
-        new();
+        [];
     internal static Task<HttpResponseMessage> EnrollAsync<T>(
         this HttpClient client,
         T request) => Factories.GetValue(

@@ -44,42 +44,7 @@ internal static class EdgeExtensions
             .Bind(configuration.GetSection(CorsOptions.SectionName))
             .ValidateOnStart();
 
-        services.AddOptions<ForwardedHeadersOptions>()
-            .Configure<IOptions<ProxyOptions>>((forwarded, proxyOptions) =>
-            {
-                var proxy = proxyOptions.Value;
-                if (!proxy.Enabled)
-                {
-                    forwarded.ForwardedHeaders = ForwardedHeaders.None;
-                    return;
-                }
-
-                forwarded.ForwardedHeaders =
-                    ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
-                forwarded.ForwardLimit = proxy.ForwardLimit;
-
-                // The defaults trust loopback only, which no external ingress is.
-                forwarded.KnownProxies.Clear();
-                forwarded.KnownIPNetworks.Clear();
-
-                if (proxy.TrustAnyProxy)
-                {
-                    // An empty list of known proxies and networks means "accept from
-                    // anywhere". Safe only where nothing can reach the container
-                    // except the ingress that put the headers there.
-                    return;
-                }
-
-                foreach (var address in proxy.KnownProxies)
-                {
-                    forwarded.KnownProxies.Add(IPAddress.Parse(address));
-                }
-
-                foreach (var network in proxy.KnownNetworks)
-                {
-                    forwarded.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
-                }
-            });
+        ConfigureForwardedHeaders(services);
 
         services.AddCors(options =>
         {
@@ -118,6 +83,46 @@ internal static class EdgeExtensions
             .AddCheck<IdentityMailReadinessCheck>("identity-mail", tags: [ReadinessTag]);
 
         return services;
+    }
+
+    private static void ConfigureForwardedHeaders(IServiceCollection services)
+    {
+        services.AddOptions<ForwardedHeadersOptions>()
+            .Configure<IOptions<ProxyOptions>>((forwarded, proxyOptions) =>
+            {
+                var proxy = proxyOptions.Value;
+                if (!proxy.Enabled)
+                {
+                    forwarded.ForwardedHeaders = ForwardedHeaders.None;
+                    return;
+                }
+
+                forwarded.ForwardedHeaders =
+                    ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+                forwarded.ForwardLimit = proxy.ForwardLimit;
+
+                // The defaults trust loopback only, which no external ingress is.
+                forwarded.KnownProxies.Clear();
+                forwarded.KnownIPNetworks.Clear();
+
+                if (proxy.TrustAnyProxy)
+                {
+                    // An empty list of known proxies and networks means "accept from
+                    // anywhere". Safe only where nothing can reach the container
+                    // except the ingress that put the headers there.
+                    return;
+                }
+
+                foreach (var address in proxy.KnownProxies)
+                {
+                    forwarded.KnownProxies.Add(IPAddress.Parse(address));
+                }
+
+                foreach (var network in proxy.KnownNetworks)
+                {
+                    forwarded.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+                }
+            });
     }
 
     /// <summary>

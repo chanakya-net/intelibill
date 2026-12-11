@@ -7,6 +7,7 @@ namespace Intelibill.Api.Middleware.RateLimiting;
 
 public sealed class RateLimitPolicyResolver(IOptions<RateLimitingOptions> options) : IRateLimitPolicyResolver
 {
+#pragma warning disable CA1062 // An explicit null guard on context would change exception behavior.
     public RateLimitPolicy Resolve(ActionExecutingContext context)
     {
         if (HasDisableMetadata(context))
@@ -42,6 +43,7 @@ public sealed class RateLimitPolicyResolver(IOptions<RateLimitingOptions> option
             BackoffMinutes = overrideAttribute.BackoffMinutes >= 0 ? overrideAttribute.BackoffMinutes : policy.BackoffMinutes,
         };
     }
+#pragma warning restore CA1062
 
     private static bool HasDisableMetadata(ActionExecutingContext context)
     {

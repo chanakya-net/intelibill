@@ -156,6 +156,7 @@ public sealed class GstReturnPeriod : BaseEntity
             now);
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public ErrorOr<GstReturnPeriodEvent> File(
         GstReturnFigures current,
         string expectedHash,
@@ -164,6 +165,7 @@ public sealed class GstReturnPeriod : BaseEntity
         Guid actorUserId,
         DateTimeOffset now,
         DateOnly today)
+#pragma warning restore IB1004
     {
         ArgumentNullException.ThrowIfNull(current);
 

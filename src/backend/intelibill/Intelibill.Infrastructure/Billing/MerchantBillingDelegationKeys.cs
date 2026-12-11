@@ -161,21 +161,26 @@ internal sealed class MerchantBillingDelegationKeys(
 
     private static LocalSigningKey? ReadLocalKey(string id, string pem)
     {
-        var rsa = RSA.Create();
+        RSA? rsa = RSA.Create();
         try
         {
             rsa.ImportFromPem(pem);
             if (rsa.KeySize >= 2048)
             {
-                return new LocalSigningKey(id, rsa);
+                var key = new LocalSigningKey(id, rsa);
+                rsa = null; // The key now owns the RSA instance.
+                return key;
             }
         }
         catch (Exception exception) when (exception is ArgumentException or CryptographicException)
         {
             // An unusable test key leaves this boundary unavailable.
         }
+        finally
+        {
+            rsa?.Dispose();
+        }
 
-        rsa.Dispose();
         return null;
     }
 

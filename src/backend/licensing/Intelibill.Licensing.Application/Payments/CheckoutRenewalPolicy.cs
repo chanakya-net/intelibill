@@ -18,19 +18,28 @@ public static class CheckoutRenewalPolicy
     public const string FirstPurchase = nameof(RenewalStart.Fulfilment);
     public const string Renewal = nameof(RenewalStart.PriorPaidThrough);
 
+#pragma warning disable CA1062 // An explicit null guard on quote would change exception behavior.
     public static bool IsRenewal(CheckoutQuoteV1 quote) => quote.TermId is not null && quote.StartRule == Renewal;
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on quote would change exception behavior.
     public static bool IsRestoredAccess(CheckoutQuoteV1 quote) =>
         quote.TermId is not null && quote.StartRule == nameof(RenewalStart.RestoredAccess) &&
         quote.FreshStart?.Policy == CheckoutOrdersV1.FreshStartPolicy;
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on quote would change exception behavior.
     public static bool Payable(CheckoutQuoteV1 quote) =>
         quote.Acceptance is not null && (quote.TermId is null ? quote.StartRule == FirstPurchase
             : IsRenewal(quote) || IsRestoredAccess(quote) || quote.Increase is not null || IsPlanSwitch(quote));
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on quote would change exception behavior.
     public static bool IsPlanSwitch(CheckoutQuoteV1 quote) =>
         quote.TermId is not null && quote.StartRule == CheckoutPlanSwitchV1.Rule && quote.PlanSwitch is not null;
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on quote would change exception behavior.
     public static bool WindowOpen(CheckoutQuoteV1 quote, DateTimeOffset now)
     {
         if (quote.PlanSwitch is { } change)
@@ -45,7 +54,9 @@ public static class CheckoutRenewalPolicy
 
         return !IsRenewal(quote) || now < quote.PreviewStartsAt + GracePolicy.EligiblePaidGrace;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on orders and quote would change exception behavior.
     /// <summary>The live source the quote was frozen from: its paid term, or its named open shops.</summary>
     public static async Task<CheckoutSource?> SourceAsync(ICheckoutOrderStore orders, CheckoutQuoteV1 quote, CancellationToken ct)
     {
@@ -58,6 +69,7 @@ public static class CheckoutRenewalPolicy
         return quote.PlanSwitch is not null && source is not null
             ? await orders.BindPlanSwitchAsync(quote.AccountId, term, source, quote.CreatedAt, ct) : source;
     }
+#pragma warning restore CA1062
 
     /// <summary>The source and named coverage window must still support the quoted purchase at decision time.</summary>
     internal static async Task<bool> SourceIsCurrentAsync(ICheckoutOrderStore orders, CheckoutQuoteV1 quote,
@@ -94,9 +106,10 @@ public static class CheckoutRenewalPolicy
 
     internal static async Task<bool> ReplacementCurrentAsync(ICheckoutOrderStore orders, CheckoutQuoteV1 quote,
         DateTimeOffset now, CancellationToken ct) => !IsRenewal(quote) || quote.Reduction is not null ||
-        quote.Replacement == await orders.ReplacementAsync(quote.AccountId, quote.TermId!.Value, quote.Capacity,
-            quote.MembersPerShop, quote.PreviewStartsAt, now, ct);
+        quote.Replacement == await orders.ReplacementAsync(quote.AccountId, quote.TermId!.Value,
+            (quote.Capacity, quote.MembersPerShop), quote.PreviewStartsAt, now, ct);
 
+#pragma warning disable CA1062 // An explicit null guard on prior and quote would change exception behavior.
     /// <summary>
     /// The successor period for verified funds effective at <paramref name="effectiveAt"/> and observed at
     /// <paramref name="now"/>: exactly the accepted quote's period on the prior anchor, or null.
@@ -124,7 +137,9 @@ public static class CheckoutRenewalPolicy
         graceDays = decision.IncludedGraceDays;
         return new PaidTerm(Guid.NewGuid(), prior.Mode, prior.Capacity, starts, ends, quote.Period, prior.AnchorLocal, ordinal);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on prior and quote would change exception behavior.
     public static bool ReductionTiming(CheckoutQuoteV1 quote, CheckoutRenewalSource prior, DateTimeOffset effectiveAt,
         DateTimeOffset now, out int graceDays)
     {
@@ -148,6 +163,7 @@ public static class CheckoutRenewalPolicy
         graceDays = decision.IncludedGraceDays;
         return true;
     }
+#pragma warning restore CA1062
 
     private static RenewalDecision PlanSwitchDates(CheckoutQuoteV1 quote, DateTimeOffset at)
     {
@@ -166,6 +182,7 @@ public static class CheckoutRenewalPolicy
         return (new(Guid.NewGuid(), mode, quote.Capacity, starts, ends, quote.Period, anchor.LocalStart, 0), CheckoutPlanSwitchV1.Rule);
     }
 
+#pragma warning disable CA1062 // An explicit null guard on quote and source would change exception behavior.
     public static (PaidTerm Term, string Kind)? FreshTerm(CheckoutQuoteV1 quote, CheckoutSource source,
         DateTimeOffset effectiveAt, DateTimeOffset now)
     {
@@ -208,4 +225,5 @@ public static class CheckoutRenewalPolicy
         var kind = restored ? "RestoredAccess" : source.Trials is { Length: > 0 } ? "TrialConversion" : "FirstPurchase";
         return (new(Guid.NewGuid(), mode, quote.Capacity, starts, ends, quote.Period, anchor.LocalStart, 0), kind);
     }
+#pragma warning restore CA1062
 }

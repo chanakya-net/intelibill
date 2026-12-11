@@ -74,8 +74,8 @@ internal sealed partial class AdminSessionStore
             return;
         }
 
-        await AdminSessionRevocation.StageAsync(context, audit, scope.Caller, scope.Now,
-            BootstrapAuditAction.DeviceSignedOut, AuditReason.SignedOut, token);
+        await AdminSessionRevocation.StageAsync(context, audit, (scope.Caller, scope.Now),
+            (BootstrapAuditAction.DeviceSignedOut, AuditReason.SignedOut), token);
         await context.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
     }
@@ -93,8 +93,8 @@ internal sealed partial class AdminSessionStore
             return Denied(caller, scope.Now, AuditReason.RecentMfaRequired, Errors.Admin.DeviceSessionRecentMfaRequired);
         }
 
-        await AdminSessionRevocation.StageAsync(context, audit, scope.Target, scope.Now,
-            BootstrapAuditAction.DeviceSessionRevoked, reason, token);
+        await AdminSessionRevocation.StageAsync(context, audit, (scope.Target, scope.Now),
+            (BootstrapAuditAction.DeviceSessionRevoked, reason), token);
         return Result.Success;
     }
 

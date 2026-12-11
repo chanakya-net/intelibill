@@ -25,6 +25,8 @@ public static class SignedServiceAssertion
     private const int LifetimeSeconds = 60;
     public const int TokenLimit = 4096;
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
+#pragma warning disable CA1062 // An explicit null guard on clock and purpose and sign would change exception behavior.
     public static async Task<string> SignAsync(ServiceAssertionPurpose purpose, string keyId, string path, byte[] body,
         TimeProvider clock, Func<byte[], CancellationToken, ValueTask<byte[]>> sign, CancellationToken ct)
     {
@@ -36,7 +38,10 @@ public static class SignedServiceAssertion
             Encode(JsonSerializer.SerializeToUtf8Bytes(claims, EntitlementSnapshotsV1.Json));
         return input + "." + Encode(await sign(Encoding.ASCII.GetBytes(input), ct));
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
+#pragma warning disable CA1062 // An explicit null guard on clock and purpose and resolve would change exception behavior.
     public static VerifiedServiceAssertion? Verify(string? token, ServiceAssertionPurpose purpose, string path,
         byte[] body, TimeProvider clock, Func<string, string?> resolve)
     {
@@ -79,6 +84,7 @@ public static class SignedServiceAssertion
             return null;
         }
     }
+#pragma warning restore CA1062
 
     private static bool Matches(Claims claims, ServiceAssertionPurpose purpose, string path, string digest, long now) =>
         claims.V == 1 && claims.Iss == purpose.Issuer && claims.Aud == purpose.Audience && claims.Jti != Guid.Empty &&

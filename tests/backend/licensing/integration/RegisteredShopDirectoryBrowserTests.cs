@@ -6,9 +6,11 @@ namespace Intelibill.Licensing.Integration.Tests;
 public sealed class RegisteredShopDirectoryBrowserTests(LicensingPostgreSqlFixture database, ITestOutputHelper output)
     : IClassFixture<LicensingPostgreSqlFixture>
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [RegisteredShopBrowserFact]
     [Trait("Category", "Browser")]
     public async Task MerchantCreatesShopAndOnboardingReaderSelectsIt()
+#pragma warning restore CA1506
     {
         var evidence = Environment.GetEnvironmentVariable("SHOP_REGISTRATION_EVIDENCE_DIR")!;
         Directory.CreateDirectory(evidence);

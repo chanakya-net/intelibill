@@ -164,6 +164,7 @@ public sealed record Gstr1ExportResult(
 
 public static class Gstr1ReportMapper
 {
+#pragma warning disable CA1062 // An explicit null guard on report would change exception behavior.
     public static Gstr1SummaryDto ToSummaryDto(
         Gstr1Report report,
         GstReturnPeriod? period,
@@ -222,10 +223,24 @@ public static class Gstr1ReportMapper
             sections,
             checklist);
     }
+#pragma warning restore CA1062
 
     private static Gstr1SectionsDto BuildSections(Gstr1Report report)
     {
-        var b2b = report.B2b
+        return new Gstr1SectionsDto(
+            MapB2b(report),
+            MapB2cl(report),
+            MapB2cs(report),
+            MapCdnr(report),
+            MapCdnur(report),
+            MapExemp(report),
+            MapHsn(report.HsnB2b),
+            MapHsn(report.HsnB2c),
+            MapDocs(report));
+    }
+
+    private static Gstr1B2bRowDto[] MapB2b(Gstr1Report report) =>
+        report.B2b
             .SelectMany(inv => inv.Items.Select(item => new Gstr1B2bRowDto(
                 inv.RecipientGstin,
                 inv.RecipientName,
@@ -242,7 +257,8 @@ public static class Gstr1ReportMapper
                 FormatMonth(inv.CarriedForwardFrom))))
             .ToArray();
 
-        var b2cl = report.B2cl
+    private static Gstr1B2clRowDto[] MapB2cl(Gstr1Report report) =>
+        report.B2cl
             .SelectMany(inv => inv.Items.Select(item => new Gstr1B2clRowDto(
                 inv.InvoiceNumber,
                 inv.InvoiceDate,
@@ -255,7 +271,8 @@ public static class Gstr1ReportMapper
                 FormatMonth(inv.CarriedForwardFrom))))
             .ToArray();
 
-        var b2cs = report.B2cs
+    private static Gstr1B2csRowDto[] MapB2cs(Gstr1Report report) =>
+        report.B2cs
             .Select(row => new Gstr1B2csRowDto(
                 row.SupplyType,
                 row.PlaceOfSupply,
@@ -267,7 +284,8 @@ public static class Gstr1ReportMapper
                 row.Cess))
             .ToArray();
 
-        var cdnr = report.Cdnr
+    private static Gstr1CdnrRowDto[] MapCdnr(Gstr1Report report) =>
+        report.Cdnr
             .SelectMany(note => note.Items.Select(item => new Gstr1CdnrRowDto(
                 note.RecipientGstin!,
                 note.RecipientName,
@@ -284,7 +302,8 @@ public static class Gstr1ReportMapper
                 FormatMonth(note.CarriedForwardFrom))))
             .ToArray();
 
-        var cdnur = report.Cdnur
+    private static Gstr1CdnurRowDto[] MapCdnur(Gstr1Report report) =>
+        report.Cdnur
             .SelectMany(note => note.Items.Select(item => new Gstr1CdnurRowDto(
                 note.SupplyCategory,
                 note.NoteNumber,
@@ -300,11 +319,13 @@ public static class Gstr1ReportMapper
                 FormatMonth(note.CarriedForwardFrom))))
             .ToArray();
 
-        var exemp = report.Exemp
+    private static Gstr1ExempRowDto[] MapExemp(Gstr1Report report) =>
+        report.Exemp
             .Select(row => new Gstr1ExempRowDto(row.SupplyType, row.NilRated, row.Exempt, row.NonGst))
             .ToArray();
 
-        var hsnB2b = report.HsnB2b
+    private static Gstr1HsnRowDto[] MapHsn(IReadOnlyList<Gstr1HsnRow> rows) =>
+        rows
             .Select(row => new Gstr1HsnRowDto(
                 row.HsnSac,
                 row.Description,
@@ -318,21 +339,8 @@ public static class Gstr1ReportMapper
                 row.Cess))
             .ToArray();
 
-        var hsnB2c = report.HsnB2c
-            .Select(row => new Gstr1HsnRowDto(
-                row.HsnSac,
-                row.Description,
-                row.Uqc,
-                row.Quantity,
-                row.RatePercent,
-                row.TaxableValue,
-                row.Igst,
-                row.Cgst,
-                row.SgstUtgst,
-                row.Cess))
-            .ToArray();
-
-        var docs = report.Docs
+    private static Gstr1DocsRowDto[] MapDocs(Gstr1Report report) =>
+        report.Docs
             .Select(row => new Gstr1DocsRowDto(
                 row.DocumentType,
                 row.Series,
@@ -342,9 +350,6 @@ public static class Gstr1ReportMapper
                 row.CancelledCount,
                 row.NetIssuedCount))
             .ToArray();
-
-        return new Gstr1SectionsDto(b2b, b2cl, b2cs, cdnr, cdnur, exemp, hsnB2b, hsnB2c, docs);
-    }
 
     private static string? FormatMonth(DateOnly? monthStart) =>
         monthStart?.ToString("yyyy-MM", CultureInfo.InvariantCulture);

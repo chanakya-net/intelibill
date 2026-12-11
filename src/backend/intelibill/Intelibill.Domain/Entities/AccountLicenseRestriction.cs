@@ -12,8 +12,10 @@ public sealed class AccountLicenseRestriction
     public long? PreviousReleaseRevision { get; private set; }
     public Guid EvidenceId { get; private set; }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public void Apply(long revision, DateTimeOffset verifiedAt, string restriction, long? releasedRevision, Guid evidence,
         DateTimeOffset? suspensionEffectiveAt = null, string? suspensionExplanation = null, long? previousReleaseRevision = null)
+#pragma warning restore IB1004
     {
         Revision = revision;
         UpstreamVerifiedAt = verifiedAt;

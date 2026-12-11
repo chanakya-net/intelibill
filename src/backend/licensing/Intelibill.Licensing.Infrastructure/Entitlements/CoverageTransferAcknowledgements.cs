@@ -185,13 +185,18 @@ internal sealed class CoverageTransferAcknowledgements(LicensingDbContext db, En
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         var added = await db.Database.ExecuteSqlAsync(
                 $"""
-                            INSERT INTO public.coverage_transfer_bindings(transfer_id,predecessor_id,source_account_id,destination_account_id,shop_id,
-                                shop_name,source_term_id,slot_origin_shop_id,member_allowance,owner_id,membership_id,authority_revision,cutover_at,paid_through_at)
-                            SELECT p.transfer_id,p.source_affiliation_id,p.source_account_id,p.destination_account_id,p.shop_id,p.shop_name,p.source_term_id,
-                                r.slot_origin_shop_id,{c.MemberAllowance},{c.ShopOwner},{c.MembershipId},{c.AuthorityRevision},{c.CutoverAt},{c.PaidThroughAt}
-                            FROM public.coverage_transfer_proposals p CROSS JOIN LATERAL public.pre_transfer_paid_slot_intervals(p.source_account_id,p.source_term_id) r
-                            WHERE p.transfer_id={c.TransferId} AND r.shop_id=p.shop_id AND r.affiliation_request_id=p.source_affiliation_id AND r.is_final_holder
-                            """,
+                INSERT INTO public.coverage_transfer_bindings(transfer_id,predecessor_id,source_account_id,destination_account_id,shop_id,
+                    shop_name,source_term_id,slot_origin_shop_id,member_allowance,owner_id,
+                        membership_id,authority_revision,cutover_at,paid_through_at)
+                SELECT p.transfer_id,p.source_affiliation_id,p.source_account_id,
+                    p.destination_account_id,p.shop_id,p.shop_name,p.source_term_id,
+                    r.slot_origin_shop_id,{c.MemberAllowance},{c.ShopOwner},{c.MembershipId},
+                        {c.AuthorityRevision},{c.CutoverAt},{c.PaidThroughAt}
+                FROM public.coverage_transfer_proposals p
+                    CROSS JOIN LATERAL public.pre_transfer_paid_slot_intervals(p.source_account_id,p.source_term_id) r
+                WHERE p.transfer_id={c.TransferId} AND r.shop_id=p.shop_id
+                    AND r.affiliation_request_id=p.source_affiliation_id AND r.is_final_holder
+                """,
                 ct);
         if (added != 1)
         {
@@ -215,13 +220,13 @@ internal sealed class CoverageTransferAcknowledgements(LicensingDbContext db, En
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync(
                 $"""
-                            INSERT INTO public.shop_affiliation_requests(request_id,account_id,account_name,shop_id,requester_id,requester_revision,
-                                operation_key,created_at,expires_at)
-                            SELECT {c.TransferId},{c.DestinationAccountId},consent.account_name,{c.ShopId},consent.actor_id,
-                                consent.authority_revision,{c.EventId},consent.recorded_at,consent.recorded_at + interval '1 day'
-                            FROM public.coverage_transfer_consents consent WHERE consent.transfer_id={c.TransferId}
-                                AND consent.purpose='DestinationBillingOwner' AND consent.kind='Accepted' ORDER BY generation DESC LIMIT 1
-                            """,
+                INSERT INTO public.shop_affiliation_requests(request_id,account_id,account_name,shop_id,requester_id,requester_revision,
+                    operation_key,created_at,expires_at)
+                SELECT {c.TransferId},{c.DestinationAccountId},consent.account_name,{c.ShopId},consent.actor_id,
+                    consent.authority_revision,{c.EventId},consent.recorded_at,consent.recorded_at + interval '1 day'
+                FROM public.coverage_transfer_consents consent WHERE consent.transfer_id={c.TransferId}
+                    AND consent.purpose='DestinationBillingOwner' AND consent.kind='Accepted' ORDER BY generation DESC LIMIT 1
+                """,
                 ct);
         await publisher.PublishTransferAsync(c, ct);
     }

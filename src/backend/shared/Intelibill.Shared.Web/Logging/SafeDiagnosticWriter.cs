@@ -83,6 +83,7 @@ public sealed partial class SafeDiagnosticWriter(ILogger<SafeDiagnosticWriter> l
             SafeExceptionDescription.Frames(exception));
     }
 
+#pragma warning disable IB1004 // Keep structured log arguments aligned with the event template.
     [LoggerMessage(
         Level = LogLevel.Error,
         Message =
@@ -100,7 +101,9 @@ public sealed partial class SafeDiagnosticWriter(ILogger<SafeDiagnosticWriter> l
         string? sqlState,
         int? providerStatus,
         IReadOnlyList<string> exceptionFrames);
+#pragma warning restore IB1004
 
+#pragma warning disable IB1004 // Keep structured log arguments aligned with the event template.
     [LoggerMessage(
         Level = LogLevel.Warning,
         Message = "Request rejected {ErrorCode} on {Method} {Route}, answered {Status}, trace {TraceId}. "
@@ -114,4 +117,5 @@ public sealed partial class SafeDiagnosticWriter(ILogger<SafeDiagnosticWriter> l
         string traceId,
         IReadOnlyList<string> exceptionTypes,
         IReadOnlyList<string> exceptionFrames);
+#pragma warning restore IB1004
 }

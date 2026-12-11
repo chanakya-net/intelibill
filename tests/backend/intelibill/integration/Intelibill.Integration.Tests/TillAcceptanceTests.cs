@@ -48,8 +48,10 @@ public sealed partial class SaleCancellationTests
         using var zero = await s.Client.PostAsJsonAsync(route, body);
         Assert.True(zero.IsSuccessStatusCode, await zero.Content.ReadAsStringAsync());
     }
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ExactDrawerAcceptance_RealSources_Frozen1250Count1240_Upi700Separate()
+#pragma warning restore CA1506
     {
         var s = await SeedAsync();
         var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
@@ -58,17 +60,7 @@ public sealed partial class SaleCancellationTests
         await TillTestContext.OptInAsync(factory.MigratorConnectionString, s.ShopId);
         await using var app = new TillTestContext(factory.MigratorConnectionString, s.ShopId,
             new TillTestClock { Now = factory.Services.GetRequiredService<Intelibill.Application.Common.Time.IBusinessClock>().UtcNow });
-        var shop = await app.Db.Shops.SingleAsync(x => x.Id == s.ShopId);
-        TillTestContext.Success(
-            shop.DeclareTaxProfile(
-                null,
-                "29",
-                TaxRegime.Unregistered,
-                null,
-                "B",
-                EInvoiceStatus.BelowThreshold,
-                s.ActorId,
-                app.Clock.UtcNow));
+        await ConfigureDrawerTaxAsync(s, app);
         await app.Db.SaveChangesAsync();
         using var tillResponse = await s.Client.PostAsJsonAsync("/api/tills", new { name = "Acceptance", operationKey = "accept-create" });
         tillResponse.EnsureSuccessStatusCode();
@@ -99,7 +91,73 @@ public sealed partial class SaleCancellationTests
         using var cashSale = await s.Client.PostAsJsonAsync("/api/sales", SaleRequest("Cash", 500m, 5m, "accept-sale"));
         Assert.True(cashSale.IsSuccessStatusCode, await cashSale.Content.ReadAsStringAsync());
         var saleId = (await cashSale.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("saleId").GetGuid();
-        using var collection = await s.Client.PostAsJsonAsync(
+        using var collection = await CollectCustomerPaymentAsync(s, session);
+        Assert.True(collection.IsSuccessStatusCode, await collection.Content.ReadAsStringAsync());
+        var receiptId = (await collection.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("receiptId").GetGuid();
+        var sale = await app.Db.Sales.AsNoTracking().Include(x => x.Items).SingleAsync(x => x.Id == saleId);
+        var saleBytes = JsonSerializer.Serialize(sale.InvoiceDocument);
+        using var refund = await RefundDrawerSaleAsync(s, session, saleId, sale);
+        Assert.True(refund.IsSuccessStatusCode, await refund.Content.ReadAsStringAsync());
+        using var expense = await RecordCleaningExpenseAsync(s, session);
+        Assert.True(expense.IsSuccessStatusCode, await expense.Content.ReadAsStringAsync());
+        var expenseId = (await expense.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        using var transfer = await TransferCashToSafeAsync(s, session);
+        Assert.True(transfer.IsSuccessStatusCode, await transfer.Content.ReadAsStringAsync());
+        var batch = CreateDrawerBatch(s, item);
+        app.Db.InventoryBatches.Add(batch);
+        var inventory = await app.Db.Inventory.SingleAsync(x => x.ItemId == item.Id);
+        TillTestContext.Success(inventory.AddQuantity(7m, s.ActorId));
+        await app.Db.SaveChangesAsync();
+        var upiPayload = JsonSerializer.SerializeToNode(SaleRequest("Upi", 700m, 7m, "accept-upi"))!.AsObject();
+        upiPayload["items"]![0]!["batchNumber"] = "UPI-LOT";
+        upiPayload["items"]![0]!["inventoryBatchId"] = batch.Id;
+        using var upi = await s.Client.PostAsJsonAsync("/api/sales", upiPayload);
+        Assert.True(upi.IsSuccessStatusCode, await upi.Content.ReadAsStringAsync());
+        using var closeResponse = await VerifyExpectedCashAndCloseAsync(s, session);
+        Assert.True(closeResponse.IsSuccessStatusCode, await closeResponse.Content.ReadAsStringAsync());
+        var closed = (await closeResponse.Content.ReadFromJsonAsync<TillSessionDto>(TillApiJson))!;
+        await VerifyDrawerCloseAsync(app, session, saleId, receiptId, expenseId, closed);
+        var frozen = JsonSerializer.Serialize(closed.Close);
+        options.Enabled = false;
+        using var replay = await s.Client.PostAsJsonAsync("/api/sales", SaleRequest("Cash", 500m, 5m, "accept-sale"));
+        replay.EnsureSuccessStatusCode();
+        var fetched = (await s.Client.GetFromJsonAsync<TillSessionDetailDto>($"/api/tills/sessions/{session.Id}", TillApiJson))!;
+        Assert.Equal(frozen, JsonSerializer.Serialize(fetched.Session.Close));
+        Assert.Equal(6, fetched.Sources.TotalCount);
+        await VerifyFrozenInvoiceAsync(app, saleId, saleBytes);
+    }
+
+    private static async Task VerifyFrozenInvoiceAsync(TillTestContext app, Guid saleId, string saleBytes)
+    {
+        Assert.Equal(
+            saleBytes,
+            JsonSerializer.Serialize((await app.Db.Sales.AsNoTracking().SingleAsync(x => x.Id == saleId)).InvoiceDocument));
+        var immutable = await Assert.ThrowsAsync<PostgresException>(
+            () => app.Db.Database.ExecuteSqlAsync($"UPDATE till_source_records SET operation_key='changed' WHERE source_id={saleId}"));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, immutable.SqlState);
+    }
+
+    private static async Task<HttpResponseMessage> RefundDrawerSaleAsync(
+        Seed s,
+        TillSessionDto session,
+        Guid saleId,
+        Domain.Entities.Sale sale)
+    {
+        var refund = await s.Client.PostAsJsonAsync($"/api/sales/{saleId}/returns", new
+        {
+            operationKey = "accept-refund",
+            till = new { sessionId = session.Id },
+            payoutDestination = "Refund",
+            refundConfirmed = true,
+            refundTender = new { method = "Cash", appliedAmount = 100m },
+            items = new[] { new { saleItemId = sale.Items[0].Id, quantity = 1m, condition = "Restockable" } }
+        });
+        return refund;
+    }
+
+    private static async Task<HttpResponseMessage> CollectCustomerPaymentAsync(Seed s, TillSessionDto session)
+    {
+        var collection = await s.Client.PostAsJsonAsync(
             $"/api/customers/{s.CustomerId}/payments",
             new
             {
@@ -112,21 +170,12 @@ public sealed partial class SaleCancellationTests
                     sessionId = session.Id
                 }
             });
-        Assert.True(collection.IsSuccessStatusCode, await collection.Content.ReadAsStringAsync());
-        var receiptId = (await collection.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("receiptId").GetGuid();
-        var sale = await app.Db.Sales.AsNoTracking().Include(x => x.Items).SingleAsync(x => x.Id == saleId);
-        var saleBytes = JsonSerializer.Serialize(sale.InvoiceDocument);
-        using var refund = await s.Client.PostAsJsonAsync($"/api/sales/{saleId}/returns", new
-        {
-            operationKey = "accept-refund",
-            till = new { sessionId = session.Id },
-            payoutDestination = "Refund",
-            refundConfirmed = true,
-            refundTender = new { method = "Cash", appliedAmount = 100m },
-            items = new[] { new { saleItemId = sale.Items[0].Id, quantity = 1m, condition = "Restockable" } }
-        });
-        Assert.True(refund.IsSuccessStatusCode, await refund.Content.ReadAsStringAsync());
-        using var expense = await s.Client.PostAsJsonAsync(
+        return collection;
+    }
+
+    private static async Task<HttpResponseMessage> RecordCleaningExpenseAsync(Seed s, TillSessionDto session)
+    {
+        var expense = await s.Client.PostAsJsonAsync(
             "/api/expenses",
             new
             {
@@ -142,10 +191,13 @@ public sealed partial class SaleCancellationTests
                     appliedAmount = 50m
                 }
             });
-        Assert.True(expense.IsSuccessStatusCode, await expense.Content.ReadAsStringAsync());
-        var expenseId = (await expense.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        return expense;
+    }
+
+    private static async Task<HttpResponseMessage> TransferCashToSafeAsync(Seed s, TillSessionDto session)
+    {
         var current = (await s.Client.GetFromJsonAsync<TillSessionDetailDto>($"/api/tills/sessions/{session.Id}", TillApiJson))!.Session;
-        using var transfer = await s.Client.PostAsJsonAsync(
+        var transfer = await s.Client.PostAsJsonAsync(
             $"/api/tills/sessions/{session.Id}/cash-movements",
             new
             {
@@ -155,7 +207,42 @@ public sealed partial class SaleCancellationTests
                 expectedVersion = current.Version,
                 operationKey = "accept-transfer"
             });
-        Assert.True(transfer.IsSuccessStatusCode, await transfer.Content.ReadAsStringAsync());
+        return transfer;
+    }
+
+    private static async Task<HttpResponseMessage> VerifyExpectedCashAndCloseAsync(Seed s, TillSessionDto session)
+    {
+        var current = (await s.Client.GetFromJsonAsync<TillSessionDetailDto>($"/api/tills/sessions/{session.Id}", TillApiJson))!.Session;
+        Assert.Equal(1250m, current.ExpectedCash);
+        var closeResponse = await s.Client.PostAsJsonAsync(
+            $"/api/tills/sessions/{session.Id}/close",
+            new
+            {
+                countedCash = 1240m,
+                reason = "Physical count short ten",
+                expectedVersion = current.Version,
+                operationKey = "accept-close"
+            });
+        return closeResponse;
+    }
+
+    private static async Task ConfigureDrawerTaxAsync(Seed s, TillTestContext app)
+    {
+        var shop = await app.Db.Shops.SingleAsync(x => x.Id == s.ShopId);
+        TillTestContext.Success(
+            shop.DeclareTaxProfile(
+                null,
+                "29",
+                TaxRegime.Unregistered,
+                null,
+                "B",
+                EInvoiceStatus.BelowThreshold,
+                s.ActorId,
+                app.Clock.UtcNow));
+    }
+
+    private static Domain.Entities.InventoryBatch CreateDrawerBatch(Seed s, Domain.Entities.Item item)
+    {
         // Use seven units from another lot: this is a real second sale, not a staged till source.
         var batch = Intelibill.Domain.Entities.InventoryBatch.Create(
             s.ShopId,
@@ -171,28 +258,17 @@ public sealed partial class SaleCancellationTests
             null,
             null,
             s.ActorId).Value;
-        app.Db.InventoryBatches.Add(batch);
-        var inventory = await app.Db.Inventory.SingleAsync(x => x.ItemId == item.Id);
-        TillTestContext.Success(inventory.AddQuantity(7m, s.ActorId));
-        await app.Db.SaveChangesAsync();
-        var upiPayload = JsonSerializer.SerializeToNode(SaleRequest("Upi", 700m, 7m, "accept-upi"))!.AsObject();
-        upiPayload["items"]![0]!["batchNumber"] = "UPI-LOT";
-        upiPayload["items"]![0]!["inventoryBatchId"] = batch.Id;
-        using var upi = await s.Client.PostAsJsonAsync("/api/sales", upiPayload);
-        Assert.True(upi.IsSuccessStatusCode, await upi.Content.ReadAsStringAsync());
-        current = (await s.Client.GetFromJsonAsync<TillSessionDetailDto>($"/api/tills/sessions/{session.Id}", TillApiJson))!.Session;
-        Assert.Equal(1250m, current.ExpectedCash);
-        using var closeResponse = await s.Client.PostAsJsonAsync(
-            $"/api/tills/sessions/{session.Id}/close",
-            new
-            {
-                countedCash = 1240m,
-                reason = "Physical count short ten",
-                expectedVersion = current.Version,
-                operationKey = "accept-close"
-            });
-        Assert.True(closeResponse.IsSuccessStatusCode, await closeResponse.Content.ReadAsStringAsync());
-        var closed = (await closeResponse.Content.ReadFromJsonAsync<TillSessionDto>(TillApiJson))!;
+        return batch;
+    }
+
+    private static async Task VerifyDrawerCloseAsync(
+        TillTestContext app,
+        TillSessionDto session,
+        Guid saleId,
+        Guid receiptId,
+        Guid expenseId,
+        TillSessionDto closed)
+    {
         Assert.Equal(1250m, closed.Close!.ExpectedCash);
         Assert.Equal(1240m, closed.Close.CountedCash);
         Assert.Equal(-10m, closed.Close.Variance);
@@ -206,19 +282,6 @@ public sealed partial class SaleCancellationTests
         Assert.Contains(sources, x => x.SourceId == expenseId && x.SourceType == TillMovementSource.Expense);
         var returnId = await app.Db.SaleReturns.Where(x => x.SaleId == saleId).Select(x => x.Id).SingleAsync();
         Assert.Contains(sources, x => x.SourceId == returnId && x.SourceType == TillMovementSource.SaleReturn);
-        var frozen = JsonSerializer.Serialize(closed.Close);
-        options.Enabled = false;
-        using var replay = await s.Client.PostAsJsonAsync("/api/sales", SaleRequest("Cash", 500m, 5m, "accept-sale"));
-        replay.EnsureSuccessStatusCode();
-        var fetched = (await s.Client.GetFromJsonAsync<TillSessionDetailDto>($"/api/tills/sessions/{session.Id}", TillApiJson))!;
-        Assert.Equal(frozen, JsonSerializer.Serialize(fetched.Session.Close));
-        Assert.Equal(6, fetched.Sources.TotalCount);
-        Assert.Equal(
-            saleBytes,
-            JsonSerializer.Serialize((await app.Db.Sales.AsNoTracking().SingleAsync(x => x.Id == saleId)).InvoiceDocument));
-        var immutable = await Assert.ThrowsAsync<PostgresException>(
-            () => app.Db.Database.ExecuteSqlAsync($"UPDATE till_source_records SET operation_key='changed' WHERE source_id={saleId}"));
-        Assert.Equal(PostgresErrorCodes.CheckViolation, immutable.SqlState);
     }
     [Fact]
     public async Task ReturnEvidence_DatabaseRefusesMutationDeletionAndInvalidLateAttachment()

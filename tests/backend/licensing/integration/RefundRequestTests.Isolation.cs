@@ -10,8 +10,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class RefundRequestTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ListsAreAccountScoped()
+#pragma warning restore CA1506
     {
         await using var fixture = await StartAsync(database, RequestedInstant);
         var package = await fixture.PackageAsync(1, ["Scoped Shop"]);

@@ -7,7 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class SupplierCreationGateLicensingTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData("Expired")]

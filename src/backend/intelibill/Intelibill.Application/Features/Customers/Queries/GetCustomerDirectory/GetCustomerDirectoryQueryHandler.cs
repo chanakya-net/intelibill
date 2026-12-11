@@ -10,6 +10,7 @@ namespace Intelibill.Application.Features.Customers.Queries.GetCustomerDirectory
 public sealed class GetCustomerDirectoryQueryHandler(ICustomerRepository customers, ICustomerLedgerEntryRepository ledger,
     ISaleRepository sales, IShopRepository shops, IBusinessClock clock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<CustomerDirectoryDto>> HandleAsync(GetCustomerDirectoryQuery query, CancellationToken cancellationToken)
     {
@@ -37,4 +38,5 @@ public sealed class GetCustomerDirectoryQueryHandler(ICustomerRepository custome
         var summary = await customers.GetDirectorySummaryAsync(query.ShopId, month, cancellationToken);
         return new CustomerDirectoryDto(enriched.Value, page.TotalCount, page.PageNumber, page.PageSize, summary);
     }
+#pragma warning restore CA1062
 }

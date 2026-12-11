@@ -99,7 +99,8 @@ public sealed partial class SlotAssignmentTests
         using var accepted = await Decide(shop.Client, consent, "accept");
         accepted.EnsureSuccessStatusCode();
         await LicensingPostgreSqlFixture.ExecuteAsync(f.Hosts.LicensingOwner,
-            $"UPDATE billing_account_members SET status=2,revision=revision+1 WHERE account_id='{p.Account}' AND merchant_user_id='{manager.UserId}'");
+            $"UPDATE billing_account_members SET status=2,revision=revision+1 WHERE account_id='{p.Account}' AND " +
+            $"merchant_user_id='{manager.UserId}'");
         await f.Checkout.Delivery.DrainAsync(false);
         Assert.Equal("RequesterChanged", await f.ScalarAsync("SELECT reason FROM coverage_slot_assignments"));
         Assert.Equal(2L, await f.CountAsync("payment_fulfilment_shops"));

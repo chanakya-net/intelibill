@@ -16,6 +16,7 @@ public sealed record PreparePartyGstLookup(string? Gstin, string? PartyType, Ses
 
 public sealed class PreparePartyGstLookupHandler(ILiveSessionAuthority authority, GstLookupPreparation preparation)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<ShopGstLookupResult>> HandleAsync(PreparePartyGstLookup query, CancellationToken ct)
     {
@@ -48,4 +49,5 @@ public sealed class PreparePartyGstLookupHandler(ILiveSessionAuthority authority
 
         return await preparation.LookupAsync(gstin, session, new(shopId, partyType.Value), ct);
     }
+#pragma warning restore CA1062
 }

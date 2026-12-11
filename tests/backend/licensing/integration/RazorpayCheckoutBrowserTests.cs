@@ -144,7 +144,9 @@ public sealed partial class RazorpayCheckoutBrowserTests(LicensingPostgreSqlFixt
             var other = withOtherAccount ? await OtherAccountQuoteAsync(fixture, payer) : null;
             session.Run = new Run(Path.Combine(ProjectPaths.Root, "src/frontend/intelibill"), evidence, payer.Email, quote, other);
             session.staged = new MerchantWebBuild(session.Run.Frontend);
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
             var started = await StartMerchantWebAsync(session.staged.Root, payer.Client.BaseAddress!, session.Timeout);
+#pragma warning restore CA2000
             (session.web, session.Origin) = (started, started.Origin);
             return session;
         }
@@ -238,8 +240,10 @@ public sealed partial class RazorpayCheckoutBrowserTests(LicensingPostgreSqlFixt
             && !report.Contains("skipped", StringComparison.OrdinalIgnoreCase), report + await stderr);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task RecordAsync(SimulatorPurchaseFixture fixture, Run run, FakeRazorpay fake, string file, string[] phases,
         CancellationToken ct, string configuration = Configuration)
+#pragma warning restore IB1004
     {
         using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(
             Path.Combine(run.Frontend, "dist/INVENTORY/browser/ngsw.json"), ct));

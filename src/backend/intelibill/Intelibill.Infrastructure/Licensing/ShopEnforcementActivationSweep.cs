@@ -42,7 +42,9 @@ public sealed class ShopEnforcementActivationSweep(
         return activated;
     }
 
+#pragma warning disable CA1506 // Keep the existing scoped dependencies and transaction boundary.
     private async Task<bool> ActivateOneAsync(PendingActivation item, CancellationToken ct)
+#pragma warning restore CA1506
     {
         var now = EntitlementSnapshotsV1.Instant(clock);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);

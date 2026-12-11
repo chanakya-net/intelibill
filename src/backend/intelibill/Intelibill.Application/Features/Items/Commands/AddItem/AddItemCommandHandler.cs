@@ -21,6 +21,7 @@ public sealed class AddItemCommandHandler(
     IGstFilingProfileReader? filingProfileReader = null,
     IBusinessClock? businessClock = null)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<ItemDto>> HandleAsync(AddItemCommand command, CancellationToken cancellationToken)
     {
@@ -46,6 +47,7 @@ public sealed class AddItemCommandHandler(
                 ? Task.FromResult<ErrorOr<ItemDto>>(denial)
                 : AddDefinitionAsync(command, ct), cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ItemDto>> AddDefinitionAsync(AddItemCommand command, CancellationToken cancellationToken)
     {

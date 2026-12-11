@@ -13,12 +13,14 @@ using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 /// <summary>
 /// Dual-host shipping admin + merchant web builds in Chromium against real APIs and real PostgreSQL.
 /// Development simulator payment and local fixtures support notice scheduling and visibility only;
 /// no live email delivery or payment provider verification is claimed.
 /// </summary>
 public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSqlFixture database, ITestOutputHelper output)
+#pragma warning restore CA1506
     : IClassFixture<LicensingPostgreSqlFixture>
 {
     private const string Config = "../../../tests/backend/licensing/browser/playwright.licence-notice-planning.config.ts";
@@ -98,6 +100,7 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         await WritePostgresEvidenceAsync(paid, seeded, merchantRoot, adminRoot, evidence, grep, label, ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task RunPlaywrightAndCheckAsync(
         SubscriptionRenewalFixture paid,
         SeededBrowserData seeded,
@@ -110,6 +113,7 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         string grep,
         string label,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         var start = BrowserStart(adminRoot, adminOrigin, merchantOrigin, scratch, evidence, grep);
         await using var browser = new OwnedProcess(start);
@@ -140,6 +144,7 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         }
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task WatchBrowserSignalsAsync(
         Process process,
         SubscriptionRenewalFixture paid,
@@ -148,6 +153,7 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         string adminOrigin,
         string scratch,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         Guid? activeNorthRestriction = null;
         while (!process.HasExited)
@@ -181,6 +187,7 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         await File.WriteAllTextAsync(Path.Combine(scratch, "advance-clock.ack"), text, ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<Guid?> HandleSuspensionSignalsAsync(
         SubscriptionRenewalFixture paid,
         SeededBrowserData seeded,
@@ -189,6 +196,7 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         string scratch,
         Guid? currentRestriction,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         var suspendReq = Path.Combine(scratch, "suspend-north.req");
         if (File.Exists(suspendReq))
@@ -260,6 +268,7 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         await File.WriteAllTextAsync(Path.Combine(scratch, "billing-revoked"), "revoked", ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task WritePostgresEvidenceAsync(
         SubscriptionRenewalFixture paid,
         SeededBrowserData seeded,
@@ -269,6 +278,7 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         string grep,
         string label,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         var finalJobCount = (await ReadAccountJobIdsAsync(paid.Hosts.LicensingOwner, seeded.PackageA.Account, ct)).Length;
         var adminIndexSha256 = InvoiceAttachmentTests.Hash(
@@ -281,7 +291,8 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
                 new
                 {
                     boundary =
-                        "Shipping admin and merchant web builds, real APIs, real PostgreSQL, local simulator and fixtures only. No live delivery or provider verification.",
+                        "Shipping admin and merchant web builds, real APIs, real PostgreSQL, local simulator and " +
+                        "fixtures only. No live delivery or provider verification.",
                     caseName = grep,
                     accountA = seeded.PackageA.Account,
                     accountB = seeded.PackageB.Account,

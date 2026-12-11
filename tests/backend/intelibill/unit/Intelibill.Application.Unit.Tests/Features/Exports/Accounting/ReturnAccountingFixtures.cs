@@ -44,6 +44,7 @@ internal static class ReturnAccountingFixtures
             [saleItem]);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     /// <summary>A return of one unit, posted with the given split and settlement legs, or left unposted.</summary>
     public static SaleReturn Return(
         Sale sale,
@@ -58,6 +59,7 @@ internal static class ReturnAccountingFixtures
         string returnNumber = "RET-001",
         SaleReturnCondition condition = SaleReturnCondition.Restockable,
         bool post = true)
+#pragma warning restore IB1004
     {
         var saleItem = sale.Items[0];
         var payout = approved - dueReduction;
@@ -124,7 +126,8 @@ internal static class ReturnAccountingFixtures
         return saleReturn;
     }
 
-    /// <summary>Posts a recorded return the way the return handler does: each line split pro rata to its recorded tax share, settled where it says.</summary>
+    /// <summary>Posts a recorded return the way the return handler does: each line split pro rata to its recorded tax share, settled
+    /// where it says.</summary>
     public static SaleReturn Posted(this SaleReturn saleReturn, Guid? customerId = null)
     {
         var lines = saleReturn.Items.Select(item =>

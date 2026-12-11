@@ -87,7 +87,8 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
             INSERT INTO offline_submissions
                 (id, shop_id, device_id, client_sale_id, invoice_number, payload_hash, payload_json,
                  claimed_sold_at, received_at, source, submitted_by_user_id, asserted_issuer_user_id,
-                 original_issuer_user_id, original_lease_id, recovery_operation_id, sale_id, created_at, licence_permit_id, licence_grant_id)
+                 original_issuer_user_id, original_lease_id, recovery_operation_id, sale_id, created_at, licence_permit_id,
+                     licence_grant_id)
             SELECT {candidate.Id}, {candidate.ShopId}, {candidate.DeviceId}, {candidate.ClientSaleId},
                  {candidate.InvoiceNumber}, {candidate.PayloadHash}, receipt.payload,
                  {candidate.ClaimedSoldAt}, {candidate.ReceivedAt}, {(int)candidate.Source},

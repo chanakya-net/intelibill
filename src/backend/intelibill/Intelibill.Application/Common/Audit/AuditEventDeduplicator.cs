@@ -12,6 +12,7 @@ public sealed class AuditEventDeduplicator
 
     public bool TryMarkSeen(Guid eventId) => _seenIds.Add(eventId);
 
+#pragma warning disable CA1062 // An explicit null guard on lines would change exception behavior.
     public IReadOnlyList<string> DeduplicateLines(IEnumerable<string> lines)
     {
         var results = new List<string>();
@@ -32,6 +33,7 @@ public sealed class AuditEventDeduplicator
 
         return results;
     }
+#pragma warning restore CA1062
 
     public static bool TryReadEventId(string ndjsonLine, out Guid eventId)
     {

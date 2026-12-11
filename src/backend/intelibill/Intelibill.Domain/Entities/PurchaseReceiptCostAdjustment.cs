@@ -29,6 +29,7 @@ public sealed class PurchaseReceiptCostAdjustment : BaseEntity
 
     private PurchaseReceiptCostAdjustment() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<PurchaseReceiptCostAdjustment> Create(
         Guid shopId,
         Guid purchaseReceiptValueId,
@@ -39,6 +40,7 @@ public sealed class PurchaseReceiptCostAdjustment : BaseEntity
         Guid? supplierLedgerEntryId,
         DateTimeOffset performedAt,
         Guid performedBy)
+#pragma warning restore IB1004
     {
         if (priorTotalCost < 0 || revisedTotalCost < 0)
         {

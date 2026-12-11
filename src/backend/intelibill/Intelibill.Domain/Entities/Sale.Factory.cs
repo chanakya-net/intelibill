@@ -7,6 +7,7 @@ namespace Intelibill.Domain.Entities;
 
 public sealed partial class Sale
 {
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<Sale> Record(
         Guid shopId,
         Guid actorUserId,
@@ -30,21 +31,14 @@ public sealed partial class Sale
         decimal saleDiscountOverrideValue = 0m,
         IReadOnlyList<string>? warnings = null,
         decimal creditNoteAppliedAmount = 0m)
+#pragma warning restore IB1004
     {
-        var inputError = ValidateRecordInputs(
+        var itemsOrError = ValidateAndCalculateSale(
+            shopId,
             lines,
-            customerId,
-            customerPhone,
+            (customerId, customerPhone),
             paymentMethod,
-            paidAmount,
-            dueAmount,
-            creditNoteAppliedAmount);
-        if (inputError is { } error)
-        {
-            return error;
-        }
-
-        var itemsOrError = CreateSaleItems(shopId, lines);
+            (paidAmount, dueAmount, creditNoteAppliedAmount));
         if (itemsOrError.IsError)
         {
             return itemsOrError.Errors;
@@ -53,11 +47,6 @@ public sealed partial class Sale
         var (saleItems, subtotalBeforeDiscount, totalBeforeDiscount, totalDiscountAmount, totalAmount, totalTaxAmount) =
             itemsOrError.Value;
 
-        if (decimal.Round(totalAmount, 2, MidpointRounding.AwayFromZero) !=
-            decimal.Round(paidAmount + dueAmount + creditNoteAppliedAmount, 2, MidpointRounding.AwayFromZero))
-        {
-            return Errors.Sale.PaidAndDueAmountMismatch;
-        }
 
         var sale = new Sale
         {
@@ -97,15 +86,42 @@ public sealed partial class Sale
         return sale;
     }
 
+    private static ErrorOr<SaleItemsAndTotals> ValidateAndCalculateSale(
+        Guid shopId,
+        IReadOnlyList<SaleLineInput> lines,
+        (Guid? Id, string? Phone) customer,
+        PaymentMethod paymentMethod,
+        (decimal Paid, decimal Due, decimal Credit) amounts)
+    {
+        var inputError = ValidateRecordInputs(lines, customer, paymentMethod, amounts);
+        if (inputError is { } error)
+        {
+            return error;
+        }
+
+        var itemsOrError = CreateSaleItems(shopId, lines);
+        if (itemsOrError.IsError)
+        {
+            return itemsOrError.Errors;
+        }
+
+        if (decimal.Round(itemsOrError.Value.TotalAmount, 2, MidpointRounding.AwayFromZero) !=
+            decimal.Round(amounts.Paid + amounts.Due + amounts.Credit, 2, MidpointRounding.AwayFromZero))
+        {
+            return Errors.Sale.PaidAndDueAmountMismatch;
+        }
+
+        return itemsOrError;
+    }
+
     private static Error? ValidateRecordInputs(
         IReadOnlyList<SaleLineInput> lines,
-        Guid? customerId,
-        string? customerPhone,
+        (Guid? Id, string? Phone) customer,
         PaymentMethod paymentMethod,
-        decimal paidAmount,
-        decimal dueAmount,
-        decimal creditNoteAppliedAmount)
+        (decimal Paid, decimal Due, decimal Credit) amounts)
     {
+        var (customerId, customerPhone) = customer;
+        var (paidAmount, dueAmount, creditNoteAppliedAmount) = amounts;
         if (lines is null || lines.Count == 0)
         {
             return Errors.Sale.ItemsRequired;

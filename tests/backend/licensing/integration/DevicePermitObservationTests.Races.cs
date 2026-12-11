@@ -28,8 +28,10 @@ public sealed partial class DevicePermitObservationTests
             path: OfflineDeviceObservationsV1.Path);
         var token = signed.Headers.Authorization!.Parameter;
         using var first = await run.Fixture.LicensingApi.SendAsync(signed);
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         using var replayed = await run.Fixture.LicensingApi.SendAsync(
             EntitlementDeliveryTransport.Request(body, OfflineDeviceObservationsV1.Path, token));
+#pragma warning restore CA2000
         using var resigned = await run.PostAsync(newer);
         Assert.Equal((HttpStatusCode.NoContent, HttpStatusCode.Unauthorized, HttpStatusCode.NoContent),
             (first.StatusCode, replayed.StatusCode, resigned.StatusCode));

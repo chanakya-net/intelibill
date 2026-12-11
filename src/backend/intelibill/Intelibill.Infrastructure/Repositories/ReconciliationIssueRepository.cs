@@ -21,6 +21,7 @@ internal sealed class ReconciliationIssueRepository(ApplicationDbContext context
             .OrderByDescending(issue => issue.CreatedAt)
             .ToListAsync(cancellationToken);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<Guid?> FindOpenIssueIdAsync(
         Guid shopId,
         string clientSaleId,
@@ -30,6 +31,7 @@ internal sealed class ReconciliationIssueRepository(ApplicationDbContext context
         string message,
         Guid? offlineSubmissionId = null,
         CancellationToken cancellationToken = default) =>
+#pragma warning restore IB1004
         await DbSet
             .AsNoTracking()
             .Where(issue => issue.ShopId == shopId

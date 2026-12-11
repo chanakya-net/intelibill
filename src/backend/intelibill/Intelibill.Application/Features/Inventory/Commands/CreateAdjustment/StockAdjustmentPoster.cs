@@ -52,8 +52,7 @@ public sealed class StockAdjustmentPoster(
             batch,
             inventory,
             adjustmentNumber,
-            batchQuantityBefore,
-            inventoryQuantityBefore,
+            (batchQuantityBefore, inventoryQuantityBefore),
             performedAt);
         if (adjustment.IsError)
         {
@@ -104,10 +103,11 @@ public sealed class StockAdjustmentPoster(
         InventoryBatch batch,
         Intelibill.Domain.Entities.Inventory inventory,
         string adjustmentNumber,
-        decimal batchQuantityBefore,
-        decimal inventoryQuantityBefore,
+        (decimal BatchQuantityBefore, decimal InventoryQuantityBefore) quantitiesBefore,
         DateTimeOffset performedAt)
     {
+        var (batchQuantityBefore, inventoryQuantityBefore) = quantitiesBefore;
+
         var costImpact = decimal.Round(command.Quantity * batch.CostPrice, 2, MidpointRounding.AwayFromZero);
 
         return InventoryAdjustment.Create(

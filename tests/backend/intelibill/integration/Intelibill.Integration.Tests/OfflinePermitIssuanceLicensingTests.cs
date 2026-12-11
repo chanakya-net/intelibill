@@ -6,12 +6,14 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class OfflinePermitIssuanceLicensingTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     /// <summary>
     /// The observable demonstration: a head verified 2026-11-20 12:00 UTC bounds every permit of a
     /// lease reserved under it at 2026-11-22 12:00 UTC, whatever is read or renewed afterwards.
     /// </summary>
     [Fact]
     public async Task Completed_snapshot_issues_from_the_original_verified_grant()
+#pragma warning restore CA1506
     {
         var verified = At("2026-11-20T12:00:00Z");
         var deadline = At("2026-11-22T12:00:00Z");

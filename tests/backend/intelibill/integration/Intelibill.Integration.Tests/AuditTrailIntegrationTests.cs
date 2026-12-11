@@ -25,8 +25,10 @@ using Npgsql;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
-public sealed class AuditTrailIntegrationTests(PostgreSqlTestFixture fixture)
+public sealed partial class AuditTrailIntegrationTests(PostgreSqlTestFixture fixture)
+#pragma warning restore CA1506
 {
     private const string AzuriteImage = "mcr.microsoft.com/azure-storage/azurite:3.34.0";
     private const string AzuriteAccountKey =
@@ -48,78 +50,28 @@ public sealed class AuditTrailIntegrationTests(PostgreSqlTestFixture fixture)
         // 1. Insert under shopA succeeds; inserting for shopB under shopA fails RLS (42501).
         await using (var tx = await runtimeConn.BeginTransactionAsync())
         {
-            await ExecuteNonQueryAsync(
-                runtimeConn,
-                tx,
-                "SELECT set_config('app.active_shop_id', @shop, true);",
-                ("shop", shopA.ToString("D")));
-
-            await ExecuteNonQueryAsync(
-                runtimeConn,
-                tx,
-                "INSERT INTO public.audit_outbox (event_id, shop_id, occurred_at, payload) VALUES (@eid, @shop, @at, @payload);",
-                ("eid", eventIdA),
-                ("shop", shopA),
-                ("at", occurredA),
-                ("payload", payloadA));
+            await InsertFirstShopAuditAsync(shopA, eventIdA, occurredA, payloadA, runtimeConn, tx);
 
             await tx.CommitAsync();
         }
 
         await using (var tx = await runtimeConn.BeginTransactionAsync())
         {
-            await ExecuteNonQueryAsync(
-                runtimeConn,
-                tx,
-                "SELECT set_config('app.active_shop_id', @shop, true);",
-                ("shop", shopA.ToString("D")));
-
-            var crossShopInsert = await Assert.ThrowsAsync<PostgresException>(() =>
-                ExecuteNonQueryAsync(
-                    runtimeConn,
-                    tx,
-                    "INSERT INTO public.audit_outbox (event_id, shop_id, occurred_at, payload) VALUES (@eid, @shop, @at, @payload);",
-                    ("eid", Guid.CreateVersion7()),
-                    ("shop", shopB),
-                    ("at", occurredA),
-                    ("payload", payloadA)));
-            Assert.Equal("42501", crossShopInsert.SqlState);
+            await AssertCrossShopWriteDeniedAsync(shopA, shopB, occurredA, payloadA, runtimeConn, tx);
             await tx.RollbackAsync();
         }
 
         // 2. Under shopB, shopA's row is invisible.
         await using (var tx = await runtimeConn.BeginTransactionAsync())
         {
-            await ExecuteNonQueryAsync(
-                runtimeConn,
-                tx,
-                "SELECT set_config('app.active_shop_id', @shop, true);",
-                ("shop", shopB.ToString("D")));
-
-            var visibleToB = await ExecuteScalarLongAsync(
-                runtimeConn,
-                tx,
-                "SELECT count(*) FROM public.audit_outbox;");
-            Assert.Equal(0L, visibleToB);
+            await AssertOtherShopIsolationAsync(shopB, runtimeConn, tx);
             await tx.CommitAsync();
         }
 
         // 3. UPDATE and TRUNCATE are refused for the runtime role; DELETE succeeds.
         await using (var tx = await runtimeConn.BeginTransactionAsync())
         {
-            await ExecuteNonQueryAsync(
-                runtimeConn,
-                tx,
-                "SELECT set_config('app.active_shop_id', @shop, true);",
-                ("shop", shopA.ToString("D")));
-
-            var updateEx = await Assert.ThrowsAsync<PostgresException>(() =>
-                ExecuteNonQueryAsync(
-                    runtimeConn,
-                    tx,
-                    "UPDATE public.audit_outbox SET payload = '{}' WHERE shop_id = @shop;",
-                    ("shop", shopA)));
-            Assert.Equal("42501", updateEx.SqlState);
+            await AssertAuditUpdateDeniedAsync(shopA, runtimeConn, tx);
             await tx.RollbackAsync();
         }
 
@@ -127,10 +79,33 @@ public sealed class AuditTrailIntegrationTests(PostgreSqlTestFixture fixture)
             ExecuteNonQueryAsync(runtimeConn, null, "TRUNCATE public.audit_outbox;"));
         Assert.Equal("42501", truncateEx.SqlState);
 
+        await VerifyPendingShopVisibilityAsync(runtimeConn, shopA);
+
+        // 5. Grant check passes when audit_outbox lacks UPDATE and fails if UPDATE is granted.
+        await using var ownerConn = new NpgsqlConnection(db.MigratorConnectionString);
+        await ownerConn.OpenAsync();
+        Assert.Empty(await RunGrantCheckQueryAsync(ownerConn, RestrictedRuntimeRole.Name));
+
+        await VerifyUnexpectedGrantDetectionAsync(ownerConn);
+
+        // 6. DELETE succeeds under shopA.
+        await using (var tx = await runtimeConn.BeginTransactionAsync())
+        {
+            await ExecuteNonQueryAsync(
+                runtimeConn,
+                tx,
+                "SELECT set_config('app.active_shop_id', @shop, true);",
+                ("shop", shopA.ToString("D")));
+            await ExecuteNonQueryAsync(runtimeConn, tx, "DELETE FROM public.audit_outbox WHERE shop_id = @shop;", ("shop", shopA));
+            await tx.CommitAsync();
+        }
+    }
+
+    private static async Task VerifyPendingShopVisibilityAsync(NpgsqlConnection runtimeConn, Guid shopA)
+    {
         // 4. Lookup returns shopA with no session context, and returns empty when shop or user context is set.
         var pending = await ReadPendingShopsAsync(runtimeConn, null, Guid.Empty);
-        var pendingShop = Assert.Single(pending);
-        Assert.Equal(shopA, pendingShop.ShopId);
+        Assert.Equal(shopA, Assert.Single(pending).ShopId);
 
         await using (var tx = await runtimeConn.BeginTransactionAsync())
         {
@@ -153,12 +128,98 @@ public sealed class AuditTrailIntegrationTests(PostgreSqlTestFixture fixture)
             Assert.Empty(await ReadPendingShopsAsync(runtimeConn, tx, Guid.Empty));
             await tx.RollbackAsync();
         }
+    }
 
-        // 5. Grant check passes when audit_outbox lacks UPDATE and fails if UPDATE is granted.
-        await using var ownerConn = new NpgsqlConnection(db.MigratorConnectionString);
-        await ownerConn.OpenAsync();
-        Assert.Empty(await RunGrantCheckQueryAsync(ownerConn, RestrictedRuntimeRole.Name));
+    private static async Task InsertFirstShopAuditAsync(
+        Guid shopA,
+        Guid eventIdA,
+        DateTimeOffset occurredA,
+        string payloadA,
+        NpgsqlConnection runtimeConn,
+        NpgsqlTransaction tx)
+    {
+        await ExecuteNonQueryAsync(
+            runtimeConn,
+            tx,
+            "SELECT set_config('app.active_shop_id', @shop, true);",
+            ("shop", shopA.ToString("D")));
 
+        await ExecuteNonQueryAsync(
+            runtimeConn,
+            tx,
+            "INSERT INTO public.audit_outbox (event_id, shop_id, occurred_at, payload) VALUES (@eid, @shop, @at, @payload);",
+            ("eid", eventIdA),
+            ("shop", shopA),
+            ("at", occurredA),
+            ("payload", payloadA));
+    }
+
+    private static async Task AssertCrossShopWriteDeniedAsync(
+        Guid shopA,
+        Guid shopB,
+        DateTimeOffset occurredA,
+        string payloadA,
+        NpgsqlConnection runtimeConn,
+        NpgsqlTransaction tx)
+    {
+        await ExecuteNonQueryAsync(
+            runtimeConn,
+            tx,
+            "SELECT set_config('app.active_shop_id', @shop, true);",
+            ("shop", shopA.ToString("D")));
+
+        var crossShopInsert = await Assert.ThrowsAsync<PostgresException>(() =>
+            ExecuteNonQueryAsync(
+                runtimeConn,
+                tx,
+                "INSERT INTO public.audit_outbox (event_id, shop_id, occurred_at, payload) VALUES (@eid, @shop, @at, @payload);",
+                ("eid", Guid.CreateVersion7()),
+                ("shop", shopB),
+                ("at", occurredA),
+                ("payload", payloadA)));
+        Assert.Equal("42501", crossShopInsert.SqlState);
+    }
+
+    private static async Task AssertOtherShopIsolationAsync(
+        Guid shopB,
+        NpgsqlConnection runtimeConn,
+        NpgsqlTransaction tx)
+    {
+        await ExecuteNonQueryAsync(
+            runtimeConn,
+            tx,
+            "SELECT set_config('app.active_shop_id', @shop, true);",
+            ("shop", shopB.ToString("D")));
+
+        var visibleToB = await ExecuteScalarLongAsync(
+            runtimeConn,
+            tx,
+            "SELECT count(*) FROM public.audit_outbox;");
+        Assert.Equal(0L, visibleToB);
+    }
+
+    private static async Task AssertAuditUpdateDeniedAsync(
+        Guid shopA,
+        NpgsqlConnection runtimeConn,
+        NpgsqlTransaction tx)
+    {
+        await ExecuteNonQueryAsync(
+            runtimeConn,
+            tx,
+            "SELECT set_config('app.active_shop_id', @shop, true);",
+            ("shop", shopA.ToString("D")));
+
+        var updateEx = await Assert.ThrowsAsync<PostgresException>(() =>
+            ExecuteNonQueryAsync(
+                runtimeConn,
+                tx,
+                "UPDATE public.audit_outbox SET payload = '{}' WHERE shop_id = @shop;",
+                ("shop", shopA)));
+        Assert.Equal("42501", updateEx.SqlState);
+    }
+
+    private static async Task VerifyUnexpectedGrantDetectionAsync(NpgsqlConnection ownerConn)
+    {
         await ExecuteNonQueryAsync(
             ownerConn,
             null,
@@ -169,22 +230,12 @@ public sealed class AuditTrailIntegrationTests(PostgreSqlTestFixture fixture)
             ownerConn,
             null,
             $"REVOKE UPDATE ON public.audit_outbox FROM {RestrictedRuntimeRole.Name};");
-
-        // 6. DELETE succeeds under shopA.
-        await using (var tx = await runtimeConn.BeginTransactionAsync())
-        {
-            await ExecuteNonQueryAsync(
-                runtimeConn,
-                tx,
-                "SELECT set_config('app.active_shop_id', @shop, true);",
-                ("shop", shopA.ToString("D")));
-            await ExecuteNonQueryAsync(runtimeConn, tx, "DELETE FROM public.audit_outbox WHERE shop_id = @shop;", ("shop", shopA));
-            await tx.CommitAsync();
-        }
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task StagedAuditRows_CommitWithBusinessWriteAndRollBackWithTransaction()
+#pragma warning restore CA1506
     {
         await using var factory = new ApiWebApplicationFactory(fixture);
         await factory.InitializeAsync();
@@ -262,8 +313,10 @@ public sealed class AuditTrailIntegrationTests(PostgreSqlTestFixture fixture)
         Assert.DoesNotContain("simulated-outbox-failure", body, StringComparison.Ordinal);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Shipper_EndToEndWithPostgresAndAzuriteShipsDeduplicatesAndDrains()
+#pragma warning restore CA1506
     {
         await using var azurite = new ContainerBuilder(AzuriteImage)
             .WithCommand("azurite", "--blobHost", "0.0.0.0", "--tableHost", "0.0.0.0", "--skipApiVersionCheck")
@@ -335,6 +388,15 @@ public sealed class AuditTrailIntegrationTests(PostgreSqlTestFixture fixture)
         // Outbox is drained.
         Assert.Empty(await store.ReadPendingShopPageAsync(Guid.Empty, CancellationToken.None));
 
+        await VerifyShippedBlobAndIndexAsync(connectionString, shopId, today, initialBatch);
+    }
+
+    private static async Task VerifyShippedBlobAndIndexAsync(
+        string connectionString,
+        Guid shopId,
+        DateOnly today,
+        IReadOnlyList<AuditOutboxItem> initialBatch)
+    {
         // Blob has duplicated lines from the crash-before-delete; AuditEventDeduplicator collapses them cleanly.
         var blobClient = new BlobServiceClient(connectionString)
             .GetBlobContainerClient("audit")
@@ -357,83 +419,6 @@ public sealed class AuditTrailIntegrationTests(PostgreSqlTestFixture fixture)
         }
 
         Assert.Equal(initialBatch.Count, tableEntities.Count);
-    }
-
-    private static async Task ExecuteNonQueryAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction? tx,
-        string sql,
-        params (string Name, object Value)[] parameters)
-    {
-        await using var cmd = new NpgsqlCommand(sql, connection, tx);
-        foreach (var (name, value) in parameters)
-        {
-            cmd.Parameters.AddWithValue(name, value);
-        }
-
-        await cmd.ExecuteNonQueryAsync();
-    }
-
-    private static async Task<long> ExecuteScalarLongAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction? tx,
-        string sql)
-    {
-        await using var cmd = new NpgsqlCommand(sql, connection, tx);
-        return (long)(await cmd.ExecuteScalarAsync())!;
-    }
-
-    private static async Task<List<PendingAuditShop>> ReadPendingShopsAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction? tx,
-        Guid after)
-    {
-        await using var cmd = new NpgsqlCommand(
-            "SELECT shop_id, oldest_occurred_at FROM public.audit_outbox_pending_shops(@after);",
-            connection,
-            tx);
-        cmd.Parameters.AddWithValue("after", after);
-
-        var list = new List<PendingAuditShop>();
-        await using var reader = await cmd.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            list.Add(new PendingAuditShop(reader.GetGuid(0), reader.GetFieldValue<DateTimeOffset>(1)));
-        }
-
-        return list;
-    }
-
-    private static async Task<List<string>> RunGrantCheckQueryAsync(NpgsqlConnection connection, string roleName)
-    {
-        await using var cmd = new NpgsqlCommand(
-            """
-            SELECT c.relname AS table_name
-            FROM pg_class c
-            JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE n.nspname = 'public'
-              AND c.relkind = 'r'
-              AND c.relname <> '__EFMigrationsHistory'
-              AND NOT (has_table_privilege(@role, c.oid, 'SELECT')
-                   AND has_table_privilege(@role, c.oid, 'INSERT')
-                   AND (CASE WHEN c.relname IN ('audit_outbox', 'identity_audit_outbox')
-                             THEN NOT has_table_privilege(@role, c.oid, 'UPDATE')
-                             ELSE has_table_privilege(@role, c.oid, 'UPDATE')
-                        END)
-                   AND has_table_privilege(@role, c.oid, 'DELETE'))
-            ORDER BY c.relname;
-            """,
-            connection);
-        cmd.Parameters.AddWithValue("role", roleName);
-
-        var rows = new List<string>();
-        await using var reader = await cmd.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            rows.Add(reader.GetString(0));
-        }
-
-        return rows;
     }
 
     private sealed class FailingAuditOutboxWriter : IAuditOutboxWriter

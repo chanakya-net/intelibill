@@ -7,8 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ExistingDuesSettlementLicensingTests
+#pragma warning restore CA1506
 {
+#pragma warning disable CA1062 // An explicit null guard on partyType would change exception behavior.
     [Theory]
     [InlineData("Customer")]
     [InlineData("Supplier")]
@@ -63,6 +66,7 @@ public sealed partial class ExistingDuesSettlementLicensingTests
         Assert.Equal(2, await db.OperationReceipts.CountAsync(x => x.ShopId == shop, Ct));
         Assert.Equal(partyType == "Supplier" ? 2 : 0, await db.Expenses.CountAsync(x => x.ShopId == shop, Ct));
     }
+#pragma warning restore CA1062
 
     [Theory]
     [InlineData("Customer")]

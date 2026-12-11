@@ -45,7 +45,9 @@ internal sealed partial class RealtimeRevocationWorker(
             {
                 break;
             }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception ex)
+#pragma warning restore CA1031
             {
                 LogSweepFailed(logger, ex);
             }
@@ -82,7 +84,9 @@ internal sealed partial class RealtimeRevocationWorker(
             {
                 throw;
             }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception ex)
+#pragma warning restore CA1031
             {
                 LogAuthorityUnavailable(logger, connection.ConnectionId, ex);
                 continue;
@@ -121,7 +125,9 @@ internal sealed partial class RealtimeRevocationWorker(
         {
             throw;
         }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             LogCleanupFailed(logger, ex);
         }
@@ -137,7 +143,8 @@ internal sealed partial class RealtimeRevocationWorker(
     [LoggerMessage(
         Level = LogLevel.Warning,
         Message =
-            "Could not re-check connection {ConnectionId}; it stays open until the next sweep. No payload reaches it meanwhile, because dispatch authorizes every recipient.")]
+            "Could not re-check connection {ConnectionId}; it stays open until the next sweep. No "
+                + "payload reaches it meanwhile, because dispatch authorizes every recipient.")]
     private static partial void LogAuthorityUnavailable(ILogger logger, string connectionId, Exception exception);
 
     [LoggerMessage(

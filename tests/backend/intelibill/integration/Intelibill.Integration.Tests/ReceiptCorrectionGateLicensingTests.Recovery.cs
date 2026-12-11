@@ -53,7 +53,8 @@ public sealed partial class ReceiptCorrectionGateLicensingTests
             HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
         Assert.Equal(before, await FactsAsync(source));
         _output.WriteLine(
-            "Concurrent exact-key replay, stale-outcome lookup by manager, changed target 409, miss 404, and security 403 for hits and misses. Unchanged {0}.",
+            "Concurrent exact-key replay, stale-outcome lookup by manager, changed target 409, miss 404, and " +
+            "security 403 for hits and misses. Unchanged {0}.",
             before);
     }
 }

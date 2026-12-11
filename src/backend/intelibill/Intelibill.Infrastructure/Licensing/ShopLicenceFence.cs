@@ -113,19 +113,30 @@ public sealed class ShopLicenceFence(
             EffectiveSuspension = LicenseProjectionPolicy.EffectiveSuspension(shop, account, now),
             ReleasedAccountRestriction = account?.ReleasedRevision ?? account?.PreviousReleaseRevision,
             ReleasedShopRestriction = Math.Max(shop?.ReleasedRevision ?? 0, shop?.ReopenedRevision ?? 0),
-            UndatedTradingRestriction = shop?.State == "Closed" ||
-                (shop?.State == "Suspended" && shop.SuspensionEffectiveAt is null) ||
-                (account?.Restriction == "Trading" && account.SuspensionEffectiveAt is null),
-            MemberAllowance = shop is { TermId: { } term }
-                && (shop.EnforcementActivatedAt is not null || enforcementEnabled)
-                && action == LicenceAction.OperationalCapacity
-                ? await AppliedAllowanceAsync(shop, term, now, ct) ?? shop.MemberAllowance
-                : shop?.MemberAllowance,
+            UndatedTradingRestriction = HasUndatedTradingRestriction(shop, account),
+            MemberAllowance = await ReadMemberAllowanceAsync(shop, action, enforcementEnabled, now, ct),
             AffiliationRequestId = shop?.AffiliationRequestId,
             AccountEvidenceId = account?.EvidenceId,
             ShopEvidenceId = shop?.EvidenceId,
         };
     }
+
+    private static bool HasUndatedTradingRestriction(ShopLicenseState? shop, AccountLicenseRestriction? account) =>
+        shop?.State == "Closed" ||
+            (shop?.State == "Suspended" && shop.SuspensionEffectiveAt is null) ||
+            (account?.Restriction == "Trading" && account.SuspensionEffectiveAt is null);
+
+    private async Task<int?> ReadMemberAllowanceAsync(
+        ShopLicenseState? shop,
+        LicenceAction action,
+        bool enforcementEnabled,
+        DateTimeOffset now,
+        CancellationToken ct) =>
+        shop is { TermId: { } term }
+            && (shop.EnforcementActivatedAt is not null || enforcementEnabled)
+            && action == LicenceAction.OperationalCapacity
+            ? await AppliedAllowanceAsync(shop, term, now, ct) ?? shop.MemberAllowance
+            : shop?.MemberAllowance;
 
     private async Task ApplyExceptionCutoffAsync(ShopLicenseState shop, Guid termId, CancellationToken ct)
     {

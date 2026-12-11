@@ -41,15 +41,14 @@ public sealed partial class TallySupplementalVouchers
     }
 
     private static IEnumerable<TaxComponent> TaxComponents(
-        decimal rate,
-        decimal cessRate,
+        (decimal Rate, decimal CessRate) rates,
         decimal igst,
         decimal cgst,
         decimal local,
         decimal cess,
         bool utgst) =>
-        [new("Igst", rate, igst), new("Cgst", rate / 2m, cgst), new(utgst ? "Utgst" : "Sgst", rate / 2m, local),
-            new("Cess", cessRate, cess)];
+        [new("Igst", rates.Rate, igst), new("Cgst", rates.Rate / 2m, cgst), new(utgst ? "Utgst" : "Sgst", rates.Rate / 2m, local),
+            new("Cess", rates.CessRate, cess)];
 
     private sealed record TaxComponent(string Head, decimal Rate, decimal Amount);
     private sealed record InwardTaxPosting(IEnumerable<TaxComponent> Components, bool Eligible, bool ReverseCharge);

@@ -13,6 +13,7 @@ public static class TrialEligibilityPolicy
         hasHistory ? "AlreadyUsed" : affiliation is null ? "AffiliationRequired" :
         affiliation.TermId is not null || everPaid ? "CoverageExists" : policy is null ? "PolicyUnavailable" : null;
 
+#pragma warning disable CA1062 // An explicit null guard on consent and policy and term would change exception behavior.
     public static string? CheckConsent(ShopTrialConsentV1 consent, ShopTrialPolicyV1 policy, TrialInterval term, DateTimeOffset at)
     {
         if (consent.AcceptedAt > at || at >= term.EndsAt)
@@ -28,6 +29,7 @@ public static class TrialEligibilityPolicy
 
         return consent.ActiveMembers > policy.MemberCap ? "MemberCap" : null;
     }
+#pragma warning restore CA1062
 
     // End events sort before start events at the same instant, so adjacent intervals never overlap.
     public static bool HasCapacity(IReadOnlyList<TrialInterval> existing, TrialInterval candidate, int cap)

@@ -51,6 +51,11 @@ internal sealed class ShopConfiguration : IEntityTypeConfiguration<Shop>
         builder.Property(s => s.MobileNumber)
             .HasMaxLength(32);
 
+        ConfigureTaxProfile(builder);
+    }
+
+    private static void ConfigureTaxProfile(EntityTypeBuilder<Shop> builder)
+    {
         builder.Property(s => s.GstNumber)
             .HasMaxLength(20);
 

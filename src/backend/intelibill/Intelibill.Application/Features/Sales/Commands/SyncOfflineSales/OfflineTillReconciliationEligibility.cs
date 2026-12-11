@@ -13,6 +13,7 @@ namespace Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 public sealed class OfflineTillReconciliationEligibility(
     ITillSessionPolicy policy, ITillRepository tills, IShopRepository shops, IBusinessClock clock)
 {
+#pragma warning disable CA1062 // An explicit null guard on sale would change exception behavior.
     public async Task<bool> CanReconcileAsync(Guid shopId, OfflineSaleSyncCommand sale, Guid issuer,
         DateTimeOffset now, CancellationToken ct)
     {
@@ -47,6 +48,7 @@ public sealed class OfflineTillReconciliationEligibility(
 
         return !IsCurrentOpen(candidate, clock, now);
     }
+#pragma warning restore CA1062
 
     internal static bool MatchesHistorical(Guid shopId, OfflineSaleSyncCommand sale, TillSession session,
         Guid issuer, DateOnly businessDate, DateTimeOffset now) =>

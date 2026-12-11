@@ -39,8 +39,8 @@ public class GetExpensesQueryHandlerTests
         var result = await CreateHandler().Handle(new GetExpensesQuery(Guid.NewGuid(), shopId, null, 1, 20), CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Single(result.Value.Items);
+        var paymentItem = Assert.Single(result.Value.Items);
         Assert.Equal(1, result.Value.TotalCount);
-        Assert.Equal(500m, result.Value.Items[0].Amount);
+        Assert.Equal(500m, paymentItem.Amount);
     }
 }

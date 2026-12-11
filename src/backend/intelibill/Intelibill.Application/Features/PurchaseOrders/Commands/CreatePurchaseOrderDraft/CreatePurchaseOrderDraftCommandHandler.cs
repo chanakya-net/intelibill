@@ -35,11 +35,13 @@ public sealed class CreatePurchaseOrderDraftCommandHandler(
     IPurchaseOrderNumberGenerator numberGenerator,
     PurchaseOrderTrading trading)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.NewTrading)]
     public Task<ErrorOr<PurchaseOrderDetailDto>> HandleAsync(
         CreatePurchaseOrderDraftCommand command, CancellationToken cancellationToken) =>
         trading.RunAsync(command.ActorUserId, command.ActiveShopId, command.Session,
             Errors.PurchaseOrder.UserCannotCreatePurchaseOrder, ct => StageAsync(command, ct), cancellationToken);
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<PurchaseOrder>> StageAsync(
         CreatePurchaseOrderDraftCommand command, CancellationToken cancellationToken)

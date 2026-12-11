@@ -22,6 +22,7 @@ public sealed class DeclareShopTaxProfileCommandHandler(
     TimeProvider clock,
     IShopUpdatesNotifier updates)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<ShopDetailsDto>> HandleAsync(DeclareShopTaxProfileCommand command, CancellationToken ct)
     {
@@ -59,6 +60,7 @@ public sealed class DeclareShopTaxProfileCommandHandler(
 
         return result;
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Success>> ApplyAtomicDeclarationAsync(
         Shop shop,

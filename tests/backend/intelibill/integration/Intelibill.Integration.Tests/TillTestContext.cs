@@ -32,12 +32,14 @@ internal sealed class TillTestContext : IAsyncDisposable
     public TillTestClock Time { get; }
     public IBusinessClock Clock { get; }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     public TillTestContext(
         string connection,
         Guid shopId,
         TillTestClock? time = null,
         TillSessionOptions? options = null,
         bool enforceLicence = false)
+#pragma warning restore CA1506
     {
         Time = time ?? new();
         Clock = new BusinessClock(Time);

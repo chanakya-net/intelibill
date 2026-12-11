@@ -75,6 +75,7 @@ public sealed class GstFilingProfileHistory
         return chosen;
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public ErrorOr<ShopGstFilingProfileRevision> Declare(
         Guid shopId,
         GstFilingDeclaration input,
@@ -83,6 +84,7 @@ public sealed class GstFilingProfileHistory
         DateOnly today,
         Guid actor,
         DateTimeOffset now)
+#pragma warning restore IB1004
     {
         ArgumentNullException.ThrowIfNull(input);
 

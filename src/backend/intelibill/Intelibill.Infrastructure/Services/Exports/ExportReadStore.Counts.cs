@@ -71,6 +71,26 @@ internal sealed partial class ExportReadSnapshot
             }
         }
 
+        var source = await CountSourceRowsAsync(
+            shopId,
+            (saleIds, returns, returnIds),
+            (cancellations, cancelIds, cancellationLines),
+            isLines,
+            isXml,
+            cancellationToken);
+        return new(output, source);
+    }
+
+    private async Task<long> CountSourceRowsAsync(
+        Guid shopId,
+        (IQueryable<Guid> SaleIds, IQueryable<SaleReturn> Returns, IQueryable<Guid> ReturnIds) salesScope,
+        (IQueryable<SaleCancellation> Rows, IQueryable<Guid> Ids, long LineCount) cancellationScope,
+        bool isLines,
+        bool isXml,
+        CancellationToken cancellationToken)
+    {
+        var (saleIds, returns, returnIds) = salesScope;
+        var (cancellations, cancelIds, cancellationLines) = cancellationScope;
         // SQL subqueries deduplicate overlapping dependencies without loading IDs or any detail graph.
         var neededSales = db.Sales.Where(
             s => s.ShopId == shopId && (saleIds.Contains(s.Id) || returns.Select(r => r.SaleId).Contains(s.Id)));
@@ -112,7 +132,7 @@ internal sealed partial class ExportReadSnapshot
                     i => i.ShopId == shopId && fallbackItemIds.Contains(i.Id),
                     cancellationToken) : 0);
         }
-        return new(output, source);
+        return source;
     }
 
     public async Task<IReadOnlyList<decimal>> ReadDistinctTaxRatesAsync(

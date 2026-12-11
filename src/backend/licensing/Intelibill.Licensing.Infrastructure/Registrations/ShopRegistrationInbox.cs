@@ -11,6 +11,7 @@ public sealed partial class ShopRegistrationInbox(LicensingDbContext db) : IShop
 {
 
     // Call only after the canonical request's signature and payload have been verified.
+#pragma warning disable CA1062 // An explicit null guard on shop would change exception behavior.
     public async Task<ShopRegistrationReceiptV1?> ReceiveAsync(ShopRegistrationV1 shop, string digest, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -68,17 +69,18 @@ public sealed partial class ShopRegistrationInbox(LicensingDbContext db) : IShop
             // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
             await db.Database.ExecuteSqlAsync(
                     $"""
-                                        INSERT INTO public.registered_shops (shop_id,shop_reference,revision,name,city)
-                                        VALUES ({shop.ShopId},{shop.ShopReference},{shop.Revision},{shop.Name},{shop.City})
-                                        ON CONFLICT (shop_id) DO UPDATE SET revision=excluded.revision,name=excluded.name,city=excluded.city;
-                                        UPDATE public.shop_directory_cursor SET revision=revision+1 WHERE singleton
-                                        """,
+                    INSERT INTO public.registered_shops (shop_id,shop_reference,revision,name,city)
+                    VALUES ({shop.ShopId},{shop.ShopReference},{shop.Revision},{shop.Name},{shop.City})
+                    ON CONFLICT (shop_id) DO UPDATE SET revision=excluded.revision,name=excluded.name,city=excluded.city;
+                    UPDATE public.shop_directory_cursor SET revision=revision+1 WHERE singleton
+                    """,
                     ct);
         }
 
         await transaction.CommitAsync(ct);
         return receipt;
     }
+#pragma warning restore CA1062
 
     private async Task LockAsync(ShopRegistrationV1 shop, CancellationToken ct)
     {

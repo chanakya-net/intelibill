@@ -8,6 +8,7 @@ namespace Intelibill.Application.Features.Sales.Services;
 /// <summary>Takes a sold quantity out of a batch and its inventory and adds the sale's OUT stock movement.</summary>
 public sealed class SaleStockOutPoster(IStockTransactionRepository stockTransactionRepository)
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     /// <summary>
     /// Subtracts <paramref name="quantity"/> from the batch, then from the inventory, then adds the OUT movement;
     /// the first refused step's errors are returned and later steps are not run. The caller owns any stock checks.
@@ -23,6 +24,7 @@ public sealed class SaleStockOutPoster(IStockTransactionRepository stockTransact
         Guid performedByUserId,
         Guid recordedByUserId,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         var batchResult = batch.SubtractQuantity(quantity, recordedByUserId);
         if (batchResult.IsError)

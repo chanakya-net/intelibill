@@ -12,7 +12,8 @@ internal sealed class SupplierReturnCreditLineConfiguration : IEntityTypeConfigu
             "supplier_return_credit_lines",
             t => t.HasCheckConstraint(
                 "ck_supplier_return_credit_lines_amounts",
-                "accepted_amount >= 0 AND ((accepted_amount = 0 AND supplier_ledger_entry_id IS NULL) OR (accepted_amount > 0 AND supplier_ledger_entry_id IS NOT NULL))"));
+                "accepted_amount >= 0 AND ((accepted_amount = 0 AND supplier_ledger_entry_id IS NULL) OR "
+                    + "(accepted_amount > 0 AND supplier_ledger_entry_id IS NOT NULL))"));
         b.HasKey(x => x.Id);
         b.HasAlternateKey(x => new { x.Id, x.ShopId });
         b.HasOne<Shop>().WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Restrict);

@@ -14,10 +14,14 @@ internal sealed class SaleCancellationConfiguration : IEntityTypeConfiguration<S
         {
             table.HasCheckConstraint(
                 "ck_sale_cancellations_amounts",
-                "total_amount >= 0 AND revenue_amount >= 0 AND tax_amount = 0 AND due_reduction_amount >= 0 AND cash_refund_amount >= 0 AND total_amount = due_reduction_amount + cash_refund_amount AND revenue_amount = total_amount");
+                "total_amount >= 0 AND revenue_amount >= 0 AND tax_amount = 0 AND due_reduction_amount >= 0 AND "
+                    + "cash_refund_amount >= 0 AND total_amount = due_reduction_amount + cash_refund_amount AND "
+                    + "revenue_amount = total_amount");
             table.HasCheckConstraint(
                 "ck_sale_cancellations_settlement",
-                "((due_reduction_amount > 0 AND customer_ledger_entry_id IS NOT NULL) OR (due_reduction_amount = 0 AND customer_ledger_entry_id IS NULL)) AND cash_refund_confirmed = (cash_refund_amount > 0) AND goods_recovered_confirmed");
+                "((due_reduction_amount > 0 AND customer_ledger_entry_id IS NOT NULL) OR (due_reduction_amount = 0 "
+                    + "AND customer_ledger_entry_id IS NULL)) AND cash_refund_confirmed = (cash_refund_amount > 0) AND "
+                    + "goods_recovered_confirmed");
             table.HasCheckConstraint(
                 "ck_sale_cancellations_reason",
                 "length(btrim(reason)) BETWEEN 3 AND 255 AND length(btrim(operation_key)) BETWEEN 1 AND 128");

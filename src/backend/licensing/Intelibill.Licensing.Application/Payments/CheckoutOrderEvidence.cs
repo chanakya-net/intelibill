@@ -13,6 +13,7 @@ public static class CheckoutOrderEvidence
     private const string Currency = "INR";
     private const string PriceBasis = "TaxInclusiveFinal";
 
+#pragma warning disable CA1062 // An explicit null guard on quote and source would change exception behavior.
     public static bool IsComplete(CheckoutQuoteV1 quote, CheckoutSource source)
     {
         var shops = source.OrderShopIds(quote.Replacement);
@@ -23,6 +24,7 @@ public static class CheckoutOrderEvidence
             && FreezesTrialSources(quote, source)
             && CarriesOneChange(quote, shops);
     }
+#pragma warning restore CA1062
 
     // shop_count and shop_hash describe exactly the shop rows written with the order.
     private static bool NamesItsShops(CheckoutQuoteV1 quote, Guid[] shops) =>

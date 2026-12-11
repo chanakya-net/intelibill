@@ -281,11 +281,13 @@ public sealed record NoticeRecipientAuthorityResponseV1(
     [property: JsonPropertyName("shopMembers")] NoticeRecipientActorV1[] ShopMembers,
     [property: JsonPropertyName("nextShopMemberCursor")] Guid? NextShopMemberCursor)
 {
+#pragma warning disable CA1062 // An explicit null guard on request would change exception behavior.
     public bool IsValid(NoticeRecipientAuthorityRequestV1 request) =>
         request.IsValid()
         && HasMatchingEnvelope(request)
         && HasValidRequestedActors(request)
         && HasValidShopMembersPage(request);
+#pragma warning restore CA1062
 
     private bool HasMatchingEnvelope(NoticeRecipientAuthorityRequestV1 request) =>
         SchemaVersion == LicenseNoticesV1.SchemaVersion

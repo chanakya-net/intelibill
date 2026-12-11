@@ -34,6 +34,7 @@ public sealed class GstCatalogueScan : BaseEntity
 
     private GstCatalogueScan() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static GstCatalogueScan Create(
         Guid shopId,
         Guid requestedByUserId,
@@ -45,6 +46,7 @@ public sealed class GstCatalogueScan : BaseEntity
         DateOnly targetEffectiveDate,
         int targetMinHsnDigits,
         string targetFingerprint)
+#pragma warning restore IB1004
     {
         return new GstCatalogueScan
         {
@@ -70,6 +72,7 @@ public sealed class GstCatalogueScan : BaseEntity
         LastErrorCode = null;
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public void UpdateProgress(
         Guid? goodsCursorId,
         bool goodsComplete,
@@ -81,6 +84,7 @@ public sealed class GstCatalogueScan : BaseEntity
         int needsReviewCount,
         int appliedCount,
         int failedCount)
+#pragma warning restore IB1004
     {
         GoodsCursorId = goodsCursorId;
         GoodsEnumerationComplete = goodsComplete;

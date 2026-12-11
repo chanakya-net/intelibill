@@ -5,6 +5,7 @@ namespace Intelibill.Application.Features.Exports.Accounting;
 
 public sealed class AccountingVoucherValidator : IAccountingVoucherValidator
 {
+#pragma warning disable CA1062 // An explicit null guard on voucher would change exception behavior.
     public ErrorOr<Success> Validate(AccountingVoucher voucher)
     {
         if (string.IsNullOrWhiteSpace(voucher.RemoteId))
@@ -45,6 +46,7 @@ public sealed class AccountingVoucherValidator : IAccountingVoucherValidator
             ? Result.Success
             : Errors.Export.VoucherUnbalanced(voucher.Number, voucher.Debits, voucher.Credits);
     }
+#pragma warning restore CA1062
 
     private static Error? ValidateLine(string number, AccountingVoucherLine line)
     {

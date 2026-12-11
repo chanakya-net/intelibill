@@ -388,7 +388,7 @@ public sealed class FinancialOperationTests(PostgreSqlTestFixture fixture) : IAs
             role,
         });
 
-        var response = await client.SeedVerifiedStaffAsync(request);
+        using var response = await client.SeedVerifiedStaffAsync(request);
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         return (body.GetProperty("userId").GetGuid(), email, password);

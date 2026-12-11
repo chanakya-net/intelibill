@@ -11,18 +11,32 @@ internal sealed class SaleReturnConfiguration : IEntityTypeConfiguration<SaleRet
 {
     public void Configure(EntityTypeBuilder<SaleReturn> builder)
     {
+        ConfigureReturnIdentity(builder);
+        ConfigureSettlement(builder);
+        ConfigureAccountingAndCreditNote(builder);
+        ConfigureIndexesAndRelationships(builder);
+    }
+
+    private static void ConfigureReturnIdentity(EntityTypeBuilder<SaleReturn> builder)
+    {
         builder.ToTable("sale_returns", tableBuilder =>
         {
             tableBuilder.HasCheckConstraint(
                 "ck_sale_returns_refund_amounts_non_negative",
-                "total_refund_amount >= 0 AND due_reduction_amount >= 0 AND payout_amount >= 0 AND total_taxable_amount >= 0 AND total_tax_amount >= 0");
+                "total_refund_amount >= 0 AND due_reduction_amount >= 0 AND payout_amount >= 0 AND "
+                    + "total_taxable_amount >= 0 AND total_tax_amount >= 0");
             tableBuilder.HasCheckConstraint("ck_sale_returns_refund_split", "due_reduction_amount + payout_amount = total_refund_amount");
             tableBuilder.HasCheckConstraint(
                 "ck_sale_returns_accounting_balanced",
-                "accounting_status IS DISTINCT FROM 'BALANCED' OR (accounting_policy_version IS NOT NULL AND adjustment_taxable_amount IS NOT NULL AND adjustment_tax_amount IS NOT NULL AND adjustment_non_tax_amount IS NOT NULL AND adjustment_taxable_amount >= 0 AND adjustment_tax_amount >= 0 AND adjustment_non_tax_amount >= 0 AND adjustment_taxable_amount + adjustment_tax_amount + adjustment_non_tax_amount = total_refund_amount)");
+                "accounting_status IS DISTINCT FROM 'BALANCED' OR (accounting_policy_version IS NOT NULL AND "
+                    + "adjustment_taxable_amount IS NOT NULL AND adjustment_tax_amount IS NOT NULL AND "
+                    + "adjustment_non_tax_amount IS NOT NULL AND adjustment_taxable_amount >= 0 AND adjustment_tax_amount "
+                    + ">= 0 AND adjustment_non_tax_amount >= 0 AND adjustment_taxable_amount + adjustment_tax_amount + "
+                    + "adjustment_non_tax_amount = total_refund_amount)");
             tableBuilder.HasCheckConstraint(
                 "ck_sale_returns_void_audit",
-                "(is_voided = false AND voided_at IS NULL AND voided_by IS NULL AND void_reason IS NULL) OR (is_voided = true AND voided_at IS NOT NULL AND voided_by IS NOT NULL AND void_reason IS NOT NULL)");
+                "(is_voided = false AND voided_at IS NULL AND voided_by IS NULL AND void_reason IS NULL) OR "
+                    + "(is_voided = true AND voided_at IS NOT NULL AND voided_by IS NOT NULL AND void_reason IS NOT NULL)");
             tableBuilder.HasCheckConstraint(
                 "ck_sale_returns_gst_credit_note",
                 "(credit_note_number IS NULL AND credit_note_fiscal_year_start IS NULL " +
@@ -68,7 +82,10 @@ internal sealed class SaleReturnConfiguration : IEntityTypeConfiguration<SaleRet
 
         builder.Property(r => r.Notes)
             .HasMaxLength(1000);
+    }
 
+    private static void ConfigureSettlement(EntityTypeBuilder<SaleReturn> builder)
+    {
         builder.Property(r => r.TotalRefundAmount)
             .HasPrecision(18, 2)
             .IsRequired();
@@ -105,7 +122,10 @@ internal sealed class SaleReturnConfiguration : IEntityTypeConfiguration<SaleRet
 
         builder.Property(r => r.VoidReason)
             .HasMaxLength(500);
+    }
 
+    private static void ConfigureAccountingAndCreditNote(EntityTypeBuilder<SaleReturn> builder)
+    {
         builder.Property(r => r.AccountingStatus)
             .HasConversion(s => ToProviderValue(s), value => FromProviderValue(value))
             .HasMaxLength(20);
@@ -140,7 +160,10 @@ internal sealed class SaleReturnConfiguration : IEntityTypeConfiguration<SaleRet
         builder.Property(r => r.CreditNoteReturnPeriod);
 
         builder.Ignore(r => r.OriginalReturnedGross);
+    }
 
+    private static void ConfigureIndexesAndRelationships(EntityTypeBuilder<SaleReturn> builder)
+    {
         builder.HasIndex(r => new { r.ShopId, r.ReturnNumber })
             .IsUnique();
 

@@ -16,6 +16,7 @@ public sealed class SupplierReturnCredit : BaseEntity
     public string? SupplierReference { get; private set; }
     public ICollection<SupplierReturnCreditLine> Lines { get; private set; } = [];
     private SupplierReturnCredit() { }
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<SupplierReturnCredit> Create(
         Guid shopId,
         Guid returnId,
@@ -25,6 +26,7 @@ public sealed class SupplierReturnCredit : BaseEntity
         string zone,
         string reason,
         string? reference)
+#pragma warning restore IB1004
     {
         if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length is < 3 or > 255 || reference?.Length > 255)
         {
@@ -43,6 +45,7 @@ public sealed class SupplierReturnCredit : BaseEntity
             SupplierReference = reference?.Trim()
         };
     }
+#pragma warning disable CA1062 // An explicit null guard on line would change exception behavior.
     public ErrorOr<Success> AddLine(SupplierReturnCreditLine line)
     {
         if (line.ShopId != ShopId || line.SupplierReturnCreditId != Id || Lines.Any(l => l.ReturnLineId == line.ReturnLineId))
@@ -53,4 +56,5 @@ public sealed class SupplierReturnCredit : BaseEntity
         Lines.Add(line);
         return Result.Success;
     }
+#pragma warning restore CA1062
 }

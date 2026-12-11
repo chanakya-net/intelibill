@@ -8,8 +8,6 @@ using Intelibill.Application.Features.Sales.Services;
 using Intelibill.Application.Common.Posting;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
-using Intelibill.Domain.Interfaces.Repositories;
-using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 
@@ -83,7 +81,12 @@ internal sealed class OfflineSalePoster(
             return Errors.Sale.PaidAndDueAmountMismatch;
         }
 
-        foreach (var line in sale.Items)
+        return CheckLineStructure(sale.Items);
+    }
+
+    private static ErrorOr<Success> CheckLineStructure(IReadOnlyList<OfflineSaleSyncLineCommand> lines)
+    {
+        foreach (var line in lines)
         {
             if (string.IsNullOrWhiteSpace(line.Barcode))
             {
@@ -139,7 +142,6 @@ internal sealed class OfflineSalePoster(
         }
 
         var shopId = request.ShopId;
-        var recordedBy = request.RecordedByUserId;
 
         var issuing = await issuingContextReader.ReadAsync(request, cancellationToken);
         if (issuing.IsError)
@@ -189,6 +191,28 @@ internal sealed class OfflineSalePoster(
             return ClassifyTillFailure(till.FirstError);
         }
 
+        var authority = new OfflineInvoiceAuthority(issuing.Value, period.Value, expiry.Value, till.Value);
+        var staged = await ReviewCustomerAndStageInvoiceAsync(request, authority, cancellationToken);
+        if (staged is not OfflineSalePostingOutcome.Staged)
+        {
+            return staged;
+        }
+
+        if (licenceLease.CurrentDecision() != initialDecision &&
+            await licenceHistory.EvaluateAsync(licenceLease, request, cancellationToken) is { } changed)
+        {
+            return changed;
+        }
+
+        return staged;
+    }
+
+    private async Task<OfflineSalePostingOutcome> ReviewCustomerAndStageInvoiceAsync(
+        OfflineSalePostingRequest request,
+        OfflineInvoiceAuthority authority,
+        CancellationToken cancellationToken)
+    {
+        var sale = request.Sale;
         var invoiceNumber = (sale.InvoiceNumber ?? string.Empty).Trim();
 
         var warnings = new List<string>();
@@ -225,53 +249,38 @@ internal sealed class OfflineSalePoster(
 
         var vLines = validation.Value.Lines;
 
-        var saleItems = BuildSaleItems(shopId, vLines, lineByKey);
+        var saleItems = OfflineInvoiceBuilder.BuildSaleItems(request.ShopId, vLines, lineByKey);
         if (saleItems.IsError)
         {
             return new OfflineSalePostingOutcome.Rejected(saleItems.FirstError);
         }
 
-        var consumption = PlanStockConsumption(request, vLines, warnings, pendingIssues);
-        var saleEntity = CreateSale(request, invoiceNumber, businessDay, resolvedCust, saleItems.Value, warnings);
+        var consumption = OfflineInvoiceBuilder.PlanStockConsumption(request, vLines, warnings, pendingIssues);
+        var saleEntity = OfflineInvoiceBuilder.CreateSale(
+            request, invoiceNumber, authority.Issuing.BusinessDay, resolvedCust, saleItems.Value, warnings);
 
-        saleEntity.AttachExpiryDecisions(expiry.Value);
+        saleEntity.AttachExpiryDecisions(authority.Expiry);
         saleEntity.ApplyCreditTerms(resolvedCust?.CreditTermsDays);
-        AttachDocument(
-            request,
-            issuing.Value,
-            saleEntity,
-            resolvedCust,
-            vLines,
-            period.Value?.Gst ?? GstReporting.Natural(saleEntity.BusinessDate),
-            pendingIssues);
+        OfflineInvoiceBuilder.AttachDocument(
+            request, authority, saleEntity, resolvedCust, vLines, pendingIssues);
 
         // Built before anything is staged so a refused entry leaves the unit of work untouched.
-        CustomerLedgerEntry? dueEntry = null;
-        if (saleEntity.DueAmount > 0 && saleEntity.CustomerId.HasValue)
+        var ledger = OfflineInvoiceBuilder.CreateDueEntry(saleEntity, request.RecordedByUserId);
+        if (ledger.IsError)
         {
-            var ledger = CreateDueEntry(saleEntity, saleEntity.CustomerId.Value, recordedBy);
-            if (ledger.IsError)
-            {
-                return new OfflineSalePostingOutcome.Rejected(ledger.FirstError);
-            }
-
-            dueEntry = ledger.Value;
+            return new OfflineSalePostingOutcome.Rejected(ledger.FirstError);
         }
 
-        var settlement = await tillSettler.StageTillAsync(request, saleEntity, till.Value, cancellationToken);
+        var settlement = await tillSettler.StageTillAsync(request, saleEntity, authority.Till, cancellationToken);
         if (settlement.IsError)
         {
             return new OfflineSalePostingOutcome.Rejected(settlement.FirstError);
         }
 
         await stockAndDuePoster.StageSaleStockAndDueAsync(
-            request, vLines, consumption, invoiceNumber, saleEntity, pendingIssues, dueEntry, cancellationToken);
-
-        if (licenceLease.CurrentDecision() != initialDecision &&
-            await licenceHistory.EvaluateAsync(licenceLease, request, cancellationToken) is { } changed)
-        {
-            return changed;
-        }
+            request,
+            new StagedInvoice(vLines, consumption, invoiceNumber, saleEntity, pendingIssues, ledger.Value),
+            cancellationToken);
 
         return new OfflineSalePostingOutcome.Staged(saleEntity, warnings);
     }
@@ -380,244 +389,29 @@ internal sealed class OfflineSalePoster(
         List<string> warnings,
         List<ReconciliationIssue> pendingIssues)
     {
-        var shopId = request.ShopId;
-        var recordedBy = request.RecordedByUserId;
-        var clientSaleId = request.ClientSaleId;
-        var deviceId = request.DeviceId;
         OfflineSaleSyncHelpers.AddValidationVarianceIssues(
-            shopId,
-            recordedBy,
-            clientSaleId,
-            deviceId,
+            request,
             warnings.Skip(warnCountBefore),
             pendingIssues);
         OfflineSaleSyncHelpers.AddEconomicVarianceWarnings(
-            shopId,
-            recordedBy,
-            clientSaleId,
-            deviceId,
+            request,
             vLines,
             lineByKey,
             warnings,
             pendingIssues);
         OfflineSaleSyncHelpers.AddPricingVarianceWarnings(
-            shopId,
-            recordedBy,
-            clientSaleId,
-            deviceId,
+            request,
             vLines,
             lineByKey,
             warnings,
             pendingIssues);
         OfflineSaleSyncHelpers.AddDiscountVarianceWarnings(
-            shopId,
-            recordedBy,
-            clientSaleId,
-            deviceId,
+            request,
             request.Sale,
             lineByKey.Values,
             request.ActiveDiscountRulesById,
             warnings,
             pendingIssues);
-    }
-
-    private static ErrorOr<List<SaleItem>> BuildSaleItems(
-        Guid shopId,
-        IReadOnlyList<ValidatedSaleLine> vLines,
-        Dictionary<string, OfflineSaleSyncLineCommand> lineByKey)
-    {
-        var saleItems = new List<SaleItem>(vLines.Count);
-        foreach (var v in vLines)
-        {
-            if (!lineByKey.TryGetValue(v.Command.ClientLineKey!, out var line))
-            {
-                return Errors.General.Unexpected("Line mapping failed.");
-            }
-
-            if (v.LineType == SaleLineType.Service)
-            {
-                saleItems.Add(CreateServiceItem(shopId, v, line));
-            }
-            else
-            {
-                saleItems.Add(CreateGoodsItem(shopId, v, line));
-            }
-        }
-
-        return saleItems;
-    }
-
-    private static SaleItem CreateServiceItem(Guid shopId, ValidatedSaleLine v, OfflineSaleSyncLineCommand line) =>
-        SaleItem.CreateService(
-            shopId,
-            v.Service!.Id,
-            lineName: line.ItemName,
-            lineCode: line.Barcode,
-            line.Quantity,
-            costPrice: 0m,
-            line.SalesPrice,
-            mrp: 0m,
-            line.TaxRatePercent,
-            line.IsPriceIncludingTax,
-            hasPriceMismatch: false,
-            preTaxAmountBeforeDiscount: line.PreTaxAmountBeforeDiscount,
-            itemDiscountAmount: 0m,
-            saleDiscountAmount: line.SaleDiscountAmount,
-            taxableAmount: line.TaxableAmount,
-            taxAmount: line.TaxAmount,
-            totalAmount: line.TotalAmount,
-            hsnCode: line.HsnCode);
-
-    private static SaleItem CreateGoodsItem(Guid shopId, ValidatedSaleLine v, OfflineSaleSyncLineCommand line) =>
-        SaleItem.CreateGoods(
-            shopId,
-            v.Item!.Id,
-            v.Batch!.Id,
-            lineName: line.ItemName,
-            lineCode: line.Barcode,
-            line.Quantity,
-            line.CostPrice,
-            line.SalesPrice,
-            line.Mrp,
-            line.TaxRatePercent,
-            line.IsPriceIncludingTax,
-            v.HasPriceMismatch,
-            preTaxAmountBeforeDiscount: line.PreTaxAmountBeforeDiscount,
-            itemDiscountAmount: line.ItemDiscountAmount,
-            saleDiscountAmount: line.SaleDiscountAmount,
-            taxableAmount: line.TaxableAmount,
-            taxAmount: line.TaxAmount,
-            totalAmount: line.TotalAmount,
-            configuredBatchRuleId: line.ConfiguredBatchRuleId,
-            configuredBatchRulePercentage: line.ConfiguredBatchRulePercentage,
-            itemDiscountOverrideType: line.ItemDiscountOverrideType,
-            itemDiscountOverrideValue: line.ItemDiscountOverrideValue,
-            hsnCode: line.HsnCode);
-
-    private static Sale CreateSale(
-        OfflineSalePostingRequest request,
-        string invoiceNumber,
-        BusinessDay businessDay,
-        Customer? resolvedCust,
-        List<SaleItem> saleItems,
-        List<string> warnings)
-    {
-        var sale = request.Sale;
-        var deviceId = request.DeviceId;
-        var clientSaleId = request.ClientSaleId;
-        return Sale.Create(
-            request.ShopId,
-            request.AttributedUserId,
-            OfflineSaleSyncIdempotencyHasher.ComputeKey(deviceId, clientSaleId),
-            request.PayloadHash,
-            invoiceNumber,
-            resolvedCust?.Id ?? sale.CustomerId,
-            sale.CustomerName ?? resolvedCust?.Name,
-            sale.CustomerPhone ?? resolvedCust?.PhoneNumber,
-            sale.PaymentMethod,
-            sale.SoldAt,
-            businessDay,
-            sale.PaidAmount,
-            sale.DueAmount,
-            sale.TotalAmount,
-            sale.TotalTaxAmount,
-            saleItems,
-            sale.SubtotalBeforeDiscount,
-            sale.TotalBeforeDiscount,
-            sale.TotalDiscountAmount,
-            sale.ConfiguredSaleRuleId,
-            sale.ConfiguredSaleRuleType,
-            sale.ConfiguredSaleRulePercentage,
-            sale.ConfiguredSaleRuleThresholdAmount,
-            sale.SaleDiscountOverrideType,
-            sale.SaleDiscountOverrideValue,
-            SaleSource.Offline,
-            clientSaleId,
-            deviceId,
-            request.Now,
-            warnings);
-    }
-
-    private static List<OfflineStockConsumption> PlanStockConsumption(
-        OfflineSalePostingRequest request,
-        IReadOnlyList<ValidatedSaleLine> vLines,
-        List<string> warnings,
-        List<ReconciliationIssue> pendingIssues) =>
-        OfflineSaleSyncHelpers.BuildStockConsumptionPlan(
-            request.ShopId,
-            request.RecordedByUserId,
-            request.ClientSaleId,
-            request.DeviceId,
-            vLines,
-            warnings,
-            pendingIssues);
-
-    private static ErrorOr<CustomerLedgerEntry> CreateDueEntry(Sale saleEntity, Guid customerId, Guid recordedBy) =>
-        CustomerLedgerEntry.Create(
-            saleEntity.ShopId,
-            customerId,
-            saleEntity.Id,
-            CustomerLedgerEntryType.SaleDue,
-            saleEntity.DueAmount,
-            saleEntity.BusinessDate,
-            $"Due recorded from sale {saleEntity.InvoiceNumber}",
-            recordedBy);
-
-    /// <summary>
-    /// Issues the sale's document under the profile its lease froze (the shop's current one, with the turnover band
-    /// in force on the sale's business date, for ranges reserved before profiles were frozen). The device has already
-    /// handed the invoice over, so a profile that cannot issue it does not stop the sale: it posts without a document
-    /// and a review case records why.
-    /// </summary>
-    private static void AttachDocument(
-        OfflineSalePostingRequest request,
-        OfflineSaleIssuingContext issuing,
-        Sale saleEntity,
-        Customer? customer,
-        IReadOnlyList<ValidatedSaleLine> validatedLines,
-        GstReporting gstReporting,
-        List<ReconciliationIssue> pendingIssues)
-    {
-        var lease = request.Lease;
-        ErrorOr<InvoiceSellerProfile> profile;
-        if (lease?.SellerProfile is { } frozen)
-        {
-            profile = frozen;
-        }
-        else
-        {
-            profile = InvoiceSellerProfileCapture.Capture(issuing.Shop, issuing.TurnoverBand)
-                .Then(current => current with { SeriesCode = string.Empty });
-        }
-
-        var fiscalYear = lease is null ? FiscalYear.ForBusinessDate(saleEntity.BusinessDate) : new FiscalYear(lease.FiscalYearStart);
-        var document = profile.Then(p => request.Sale.FrozenReceipt is { } receipt
-            ? receipt.BuildDocument(p, lease, fiscalYear, saleEntity)
-            : InvoiceDocumentBuilder.Build(new InvoiceIssueContext(
-                p,
-                customer,
-                PlaceOfSupplyStateCode: null,
-                saleEntity.SoldAt,
-                fiscalYear,
-                ValidatedSaleLines.DocumentUnitsOf(validatedLines),
-                saleEntity.BusinessDate,
-                ValidatedSaleLines.SupplyClassesOf(validatedLines)), saleEntity));
-
-        if (!document.IsError)
-        {
-            saleEntity.AttachInvoiceDocument(document.Value, gstReporting.For(document.Value.Buyer.IsRegistered));
-            return;
-        }
-
-        pendingIssues.Add(ReconciliationIssue.Create(
-            request.ShopId,
-            null,
-            request.ClientSaleId,
-            request.DeviceId,
-            ReconciliationIssueType.DocumentReview,
-            document.FirstError.Code,
-            $"Posted without a GST document: {document.FirstError.Description}",
-            request.RecordedByUserId));
     }
 
     private static bool AmountsMatch(decimal paid, decimal due, decimal total) =>

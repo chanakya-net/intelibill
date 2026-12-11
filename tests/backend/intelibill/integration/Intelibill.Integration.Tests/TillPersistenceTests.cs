@@ -35,7 +35,9 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
         foreach (var table in Tables)
         {
             await using var command = new NpgsqlCommand(
-                "SELECT count(*) FROM pg_class c JOIN pg_policy p ON p.polrelid=c.oid WHERE c.relname=@table AND c.relrowsecurity AND c.relforcerowsecurity AND p.polqual IS NOT NULL AND p.polwithcheck IS NOT NULL",
+                "SELECT count(*) FROM pg_class c JOIN pg_policy p ON p.polrelid=c.oid WHERE c.relname=@table AND " +
+                "c.relrowsecurity AND c.relforcerowsecurity AND p.polqual IS NOT NULL AND p.polwithcheck IS NOT " +
+                "NULL",
                 owner);
             command.Parameters.AddWithValue("table", table);
             Assert.Equal(1L, (long)(await command.ExecuteScalarAsync())!);
@@ -44,8 +46,10 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
                 JOIN pg_class child ON child.oid=fk.conrelid
                 JOIN pg_class parent ON parent.oid=fk.confrelid
                 WHERE fk.contype='f' AND child.relname=@table AND parent.relname<>'shops'
-                AND (NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid=fk.conrelid AND a.attnum=ANY(fk.conkey) AND a.attname='shop_id')
-                  OR NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid=fk.confrelid AND a.attnum=ANY(fk.confkey) AND a.attname='shop_id'))
+                AND (NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid=fk.conrelid AND a.attnum=ANY(fk.conkey)
+                    AND a.attname='shop_id')
+                  OR NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid=fk.confrelid AND a.attnum=ANY(fk.confkey)
+                      AND a.attname='shop_id'))
                 """, owner);
             foreignKeys.Parameters.AddWithValue("table", table);
             Assert.Equal(0L, (long)(await foreignKeys.ExecuteScalarAsync())!);
@@ -53,6 +57,7 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
         }
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Persistence_FreezesCloseAndUsesXminAndTenantIsolation()
     {
@@ -94,16 +99,7 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
             null,
             null,
             new(0, 0, 20m)).Value;
-        var movement = TillMovement.Record(
-            session,
-            source,
-            1,
-            new(ReceiptTenderMethod.Cash, 300m, 500m, 200m, null, null),
-            1m,
-            user.Id,
-            now,
-            null).Value;
-        context.AddRange(source, movement);
+        RecordTillMovement(context, now, user, session, source);
         await context.SaveChangesAsync();
         Assert.NotEqual(version, session.Version);
         var duplicate = TillSourceRecord.Record(
@@ -140,6 +136,35 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
         context.AddRange(submission, sale, issue, late);
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
+        await VerifyFrozenCloseAsync(shop, session, repository, close);
+    }
+#pragma warning restore CA1506
+
+    private static void RecordTillMovement(
+        ApplicationDbContext context,
+        DateTimeOffset now,
+        User user,
+        TillSession session,
+        TillSourceRecord source)
+    {
+        var movement = TillMovement.Record(
+            session,
+            source,
+            1,
+            new(ReceiptTenderMethod.Cash, 300m, 500m, 200m, null, null),
+            1m,
+            user.Id,
+            now,
+            null).Value;
+        context.AddRange(source, movement);
+    }
+
+    private async Task VerifyFrozenCloseAsync(
+        Shop shop,
+        TillSession session,
+        TillRepository repository,
+        TillClose close)
+    {
         var stored = await repository.GetCloseAsync(shop.Id, session.Id);
         Assert.Equal(1300m, stored!.ExpectedCash);
         Assert.Equal(-10m, stored.Variance);

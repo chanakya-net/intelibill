@@ -86,7 +86,9 @@ public sealed partial class RestrictionReleaseTests
         EntitlementDeliveryFixture fixture)
     {
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var alpha = await SignInOperatorAsync(fixture, owner, "race.alpha@example.test", ["security-administrator"]);
+#pragma warning restore CA2000
         var beta = await SignInOperatorAsync(fixture, owner, "race.beta@example.test", ["security-administrator"]);
         return (alpha, beta);
     }

@@ -42,8 +42,10 @@ public sealed partial class ProviderSwitchTests
         AssertStatus(await StatusAsync(purchase.Payer.Client, purchase.Quote), "AwaitingPayment", "NotFulfilled", "NotApplicable");
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task HistoricalWorkerSurvivesTerminatedProviderStorageAndRecoversOnItsOriginalPin()
+#pragma warning restore CA1506
     {
         var pause = new PausePaymentRead("claim_pending_payment");
         var clock = new BillingDelegationClock { Now = WholeSecondStart };

@@ -113,7 +113,9 @@ public sealed partial class AccessTimelineTests
         foreach (var grants in new[] { new[] { "billing" }, new[] { "billing", "licensing-manager" } })
         {
             await CatalogueAdminFixture.GrantAsync(owner, email, grants);
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             using var finance = await catalogue.SignInOperatorAsync(seed, email);
+#pragma warning restore CA2000
             var decision = Assert.Single(await ItemsAsync(finance, TimelinePath(account)), row => Kind(row) == "CapacityIncreased");
             Assert.Equal(order, decision.GetProperty("commercial").GetProperty("orderId").GetGuid());
             Assert.Equal(Id(change), Id(decision));

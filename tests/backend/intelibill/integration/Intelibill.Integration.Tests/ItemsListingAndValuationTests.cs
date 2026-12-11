@@ -150,35 +150,17 @@ public sealed class ItemsListingAndValuationTests(PostgreSqlTestFixture fixture)
         using var descriptionSearchRequest = new HttpRequestMessage(
             HttpMethod.Get,
             $"/api/items?search={Uri.EscapeDataString(fixture.InStockDescription)}");
-        descriptionSearchRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
-
-        var descriptionSearchResponse = await client.SendAsync(descriptionSearchRequest);
-        Assert.Equal(HttpStatusCode.OK, descriptionSearchResponse.StatusCode);
-        var descriptionSearch = await descriptionSearchResponse.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(1, descriptionSearch.GetProperty("totalCount").GetInt32());
-        Assert.Equal(fixture.InStockName, descriptionSearch.GetProperty("items").EnumerateArray().Single().GetProperty("name").GetString());
+        await VerifyDescriptionSearchAsync(client, fixture, descriptionSearchRequest);
 
         using var uomSearchRequest = new HttpRequestMessage(
             HttpMethod.Get,
             $"/api/items?search={Uri.EscapeDataString(fixture.ReorderUom)}");
-        uomSearchRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
-
-        var uomSearchResponse = await client.SendAsync(uomSearchRequest);
-        Assert.Equal(HttpStatusCode.OK, uomSearchResponse.StatusCode);
-        var uomSearch = await uomSearchResponse.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(1, uomSearch.GetProperty("totalCount").GetInt32());
-        Assert.Equal(fixture.ReorderName, uomSearch.GetProperty("items").EnumerateArray().Single().GetProperty("name").GetString());
+        await VerifyUnitOfMeasureSearchAsync(client, fixture, uomSearchRequest);
 
         using var hsnCodeSearchRequest = new HttpRequestMessage(
             HttpMethod.Get,
             $"/api/items?search={Uri.EscapeDataString(fixture.OutOfStockHsnCode)}");
-        hsnCodeSearchRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
-
-        var hsnCodeSearchResponse = await client.SendAsync(hsnCodeSearchRequest);
-        Assert.Equal(HttpStatusCode.OK, hsnCodeSearchResponse.StatusCode);
-        var hsnCodeSearch = await hsnCodeSearchResponse.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(1, hsnCodeSearch.GetProperty("totalCount").GetInt32());
-        Assert.Equal(fixture.OutOfStockName, hsnCodeSearch.GetProperty("items").EnumerateArray().Single().GetProperty("name").GetString());
+        await VerifyHsnCodeSearchAsync(client, fixture, hsnCodeSearchRequest);
 
         foreach (var (status, expectedCount, expectedName) in new[]
         {
@@ -190,16 +172,7 @@ public sealed class ItemsListingAndValuationTests(PostgreSqlTestFixture fixture)
         })
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/items?status={Uri.EscapeDataString(status)}");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
-
-            var response = await client.SendAsync(request);
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-
-            Assert.Equal(expectedCount, body.GetProperty("totalCount").GetInt32());
-            Assert.Equal(expectedCount, body.GetProperty("items").GetArrayLength());
-            Assert.Contains(body.GetProperty("items").EnumerateArray(), item => item.GetProperty("name").GetString() == expectedName);
-            var summary = body.GetProperty("summary");
+            var summary = await ReadFilteredItemSummaryAsync(client, fixture, expectedCount, expectedName, request);
             Assert.Equal(expectedTotalItems, summary.GetProperty("totalItems").GetInt32());
             Assert.Equal(expectedActiveItems, summary.GetProperty("activeItems").GetInt32());
             Assert.Equal(expectedInactiveItems, summary.GetProperty("inactiveItems").GetInt32());
@@ -207,6 +180,68 @@ public sealed class ItemsListingAndValuationTests(PostgreSqlTestFixture fixture)
             Assert.Equal(expectedCriticalStock, summary.GetProperty("criticalStockCount").GetInt32());
             Assert.Equal(expectedTotalStockValue, summary.GetProperty("totalStockValueAtSalesPrice").GetDecimal());
         }
+    }
+
+    private static async Task VerifyDescriptionSearchAsync(
+        HttpClient client,
+        CatalogSeedData fixture,
+        HttpRequestMessage descriptionSearchRequest)
+    {
+        descriptionSearchRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
+
+        var descriptionSearchResponse = await client.SendAsync(descriptionSearchRequest);
+        Assert.Equal(HttpStatusCode.OK, descriptionSearchResponse.StatusCode);
+        var descriptionSearch = await descriptionSearchResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, descriptionSearch.GetProperty("totalCount").GetInt32());
+        Assert.Equal(fixture.InStockName, descriptionSearch.GetProperty("items").EnumerateArray().Single().GetProperty("name").GetString());
+    }
+
+    private static async Task VerifyUnitOfMeasureSearchAsync(
+        HttpClient client,
+        CatalogSeedData fixture,
+        HttpRequestMessage uomSearchRequest)
+    {
+        uomSearchRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
+
+        var uomSearchResponse = await client.SendAsync(uomSearchRequest);
+        Assert.Equal(HttpStatusCode.OK, uomSearchResponse.StatusCode);
+        var uomSearch = await uomSearchResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, uomSearch.GetProperty("totalCount").GetInt32());
+        Assert.Equal(fixture.ReorderName, uomSearch.GetProperty("items").EnumerateArray().Single().GetProperty("name").GetString());
+    }
+
+    private static async Task VerifyHsnCodeSearchAsync(
+        HttpClient client,
+        CatalogSeedData fixture,
+        HttpRequestMessage hsnCodeSearchRequest)
+    {
+        hsnCodeSearchRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
+
+        var hsnCodeSearchResponse = await client.SendAsync(hsnCodeSearchRequest);
+        Assert.Equal(HttpStatusCode.OK, hsnCodeSearchResponse.StatusCode);
+        var hsnCodeSearch = await hsnCodeSearchResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, hsnCodeSearch.GetProperty("totalCount").GetInt32());
+        Assert.Equal(fixture.OutOfStockName, hsnCodeSearch.GetProperty("items").EnumerateArray().Single().GetProperty("name").GetString());
+    }
+
+    private static async Task<JsonElement> ReadFilteredItemSummaryAsync(
+        HttpClient client,
+        CatalogSeedData fixture,
+        int expectedCount,
+        string expectedName,
+        HttpRequestMessage request)
+    {
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
+
+        var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(expectedCount, body.GetProperty("totalCount").GetInt32());
+        Assert.Equal(expectedCount, body.GetProperty("items").GetArrayLength());
+        Assert.Contains(body.GetProperty("items").EnumerateArray(), item => item.GetProperty("name").GetString() == expectedName);
+        var summary = body.GetProperty("summary");
+        return summary;
     }
 
     [Fact]

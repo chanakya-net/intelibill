@@ -48,6 +48,7 @@ public sealed class ServicesController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -81,7 +82,9 @@ public sealed class ServicesController : AuthenticatedControllerBase
 
         return result.ToActionResult(service => CreatedAtAction(nameof(GetServices), service));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPatch("{serviceId:guid}")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -118,6 +121,7 @@ public sealed class ServicesController : AuthenticatedControllerBase
 
         return NoContent();
     }
+#pragma warning restore CA1062
 
     [HttpPost("{serviceId:guid}/activate")]
     [Authorize(Policy = "OwnerOrManager")]

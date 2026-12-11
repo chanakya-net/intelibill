@@ -12,10 +12,12 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class RestrictionPropagationTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task InvitationUsesTargetAccountWithOppositeOrAbsentActiveShop(bool withOppositeShop)
+#pragma warning restore CA1506
     {
         await using var fixture = await EntitlementDeliveryFixture.StartAsync(database,
             businessClock: new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() });

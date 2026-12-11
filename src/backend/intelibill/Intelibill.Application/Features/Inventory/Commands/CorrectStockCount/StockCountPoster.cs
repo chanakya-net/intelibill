@@ -15,6 +15,7 @@ public sealed class StockCountPoster(
     IStockCountRepository stockCountRepository,
     IInventoryAdjustmentNumberGenerator adjustmentNumberGenerator)
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal async Task StageCountAsync(
         CorrectStockCountCommand command,
         InventoryBatch batch,
@@ -23,6 +24,7 @@ public sealed class StockCountPoster(
         StockTransaction? movement,
         StockCount count,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         batch.MarkUpdatedBy(command.ActorUserId);
         inventoryBatchRepository.Update(batch);

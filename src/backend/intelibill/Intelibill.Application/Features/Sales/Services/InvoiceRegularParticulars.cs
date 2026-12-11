@@ -11,6 +11,7 @@ namespace Intelibill.Application.Features.Sales.Services;
 /// <summary>Checks statutory particulars required on documents issued by a Regular GST seller.</summary>
 public static class InvoiceRegularParticulars
 {
+#pragma warning disable CA1062 // An explicit null guard on buyer and profile and sale would change exception behavior.
     public static ErrorOr<Success> Check(
         InvoiceSellerProfile profile,
         InvoiceDocumentType documentType,
@@ -61,4 +62,5 @@ public static class InvoiceRegularParticulars
 
         return Result.Success;
     }
+#pragma warning restore CA1062
 }

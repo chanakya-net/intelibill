@@ -15,6 +15,7 @@ public sealed class OfflineExpiryEvidence : BaseEntity
     public ExpiryPolicy EffectivePolicy { get; private set; } = null!;
     public ExpiryBatchFacts BatchFacts { get; private set; } = null!;
     private OfflineExpiryEvidence() { }
+#pragma warning disable CA1062 // An explicit null guard on batch would change exception behavior.
     public static OfflineExpiryEvidence Capture(
         Guid snapshotId,
         InventoryBatch batch,
@@ -33,4 +34,5 @@ public sealed class OfflineExpiryEvidence : BaseEntity
             BatchFacts = new(batch.Id, batch.ItemId, batch.ExpiryDate, batch.ManufacturingDate, batch.Quantity,
             batch.QuarantinedQuantity, batch.IsVoided, batch.Item.IsActive, batch.Version),
         };
+#pragma warning restore CA1062
 }

@@ -12,6 +12,7 @@ public sealed class RevokeShopInvitationCommandHandler(
     ITenantWriteScope tenantScope,
     TimeProvider clock)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.MemberRemoval)]
     public async Task<ErrorOr<bool>> HandleAsync(
         RevokeShopInvitationCommand command,
@@ -57,4 +58,5 @@ public sealed class RevokeShopInvitationCommandHandler(
             ? true
             : Errors.Users.InvitationNotAcceptable;
     }
+#pragma warning restore CA1062
 }

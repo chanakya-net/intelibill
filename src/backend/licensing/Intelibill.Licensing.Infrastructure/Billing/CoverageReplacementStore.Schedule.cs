@@ -71,10 +71,10 @@ internal sealed partial class CoverageReplacementStore
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         await db.Database.ExecuteSqlAsync(
                 $"""
-                        UPDATE public.coverage_replacements r SET state='Blocked',reason='SourceChanged'
-                        WHERE account_id={account} AND (incoming_shop_id={incoming} OR term_id={term}) AND state IN ('AwaitingConsent','Scheduled')
-                            AND public.replacement_stale(r.replacement_id,{now})
-                        """,
+                UPDATE public.coverage_replacements r SET state='Blocked',reason='SourceChanged'
+                WHERE account_id={account} AND (incoming_shop_id={incoming} OR term_id={term}) AND state IN ('AwaitingConsent','Scheduled')
+                    AND public.replacement_stale(r.replacement_id,{now})
+                """,
                 ct);
     }
 

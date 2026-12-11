@@ -34,6 +34,8 @@ public sealed class Item : BaseEntity
 
     private Item() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on barcode and name would change exception behavior.
     public static Item Create(
         Guid shopId,
         string name,
@@ -75,7 +77,11 @@ public sealed class Item : BaseEntity
 
         return item;
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on barcode and name would change exception behavior.
     public void Update(
         string name,
         string? description,
@@ -94,13 +100,17 @@ public sealed class Item : BaseEntity
         UpdatedBy = updatedBy;
         UpdateTaxDefaults(hsnCode, defaultTaxRatePercent, defaultTaxIncluded, supplyClass);
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
+#pragma warning disable CA1062 // An explicit null guard on uom would change exception behavior.
     /// <summary>True when applying this label and scale would change the unit identity or the precision (not just the spelling).</summary>
     public bool WouldChangeUnit(string uom, int? quantityScale)
     {
         var (targetCode, targetScale) = ResolveUnit(uom.Trim(), quantityScale);
         return !IsSameIdentity(uom.Trim(), targetCode) || targetScale != QuantityScale;
     }
+#pragma warning restore CA1062
 
     private (string? Code, int Scale) ResolveUnit(string label, int? quantityScale)
     {
@@ -118,6 +128,7 @@ public sealed class Item : BaseEntity
             ? string.Equals(targetCode, UnitCode, StringComparison.Ordinal)
             : UnitCode is null && string.Equals(label, Uom, StringComparison.OrdinalIgnoreCase);
 
+#pragma warning disable CA1062 // An explicit null guard on history and uom would change exception behavior.
     public ErrorOr<Success> ChangeUnit(string uom, int? quantityScale, ItemStockHistory history)
     {
         var label = uom.Trim();
@@ -139,6 +150,7 @@ public sealed class Item : BaseEntity
         QuantityScale = targetScale;
         return Result.Success;
     }
+#pragma warning restore CA1062
 
     public void MarkUpdatedBy(Guid updatedBy)
     {

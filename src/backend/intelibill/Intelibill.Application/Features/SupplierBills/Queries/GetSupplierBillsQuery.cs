@@ -11,6 +11,7 @@ public sealed record GetSupplierBillsQuery(Guid Actor, Guid Shop, SupplierBillLi
 
 public sealed class GetSupplierBillsQueryHandler(IShopRepository shops, ISupplierBillRepository bills)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<SupplierBillPageDto>> HandleAsync(GetSupplierBillsQuery query, CancellationToken ct)
     {
@@ -32,6 +33,7 @@ public sealed class GetSupplierBillsQueryHandler(IShopRepository shops, ISupplie
             : null;
         return new SupplierBillPageDto(items, nextCursor);
     }
+#pragma warning restore CA1062
 
     private static ErrorOr<SupplierBillListFilter> ParseFilter(SupplierBillListRequest request)
     {

@@ -7,11 +7,15 @@ using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class BoundedOfflineAcceptanceTests
+#pragma warning restore CA1506
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [BoundedOfflineAcceptanceBrowserFact]
     [Trait("Category", "Browser")]
     public async Task BrowserSaleRecoversAfterOrdinaryExpiry()
+#pragma warning restore CA1506
     {
         var evidence = CreateScenarioEvidence("ordinary-expiry");
         var frontend = Path.Combine(ProjectPaths.Root, "src/frontend/intelibill");
@@ -89,9 +93,11 @@ public sealed partial class BoundedOfflineAcceptanceTests
         }, ct);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [BoundedOfflineAcceptanceBrowserFact]
     [Trait("Category", "Browser")]
     public async Task MissedSuspensionRetainsOneReview()
+#pragma warning restore CA1506
     {
         var evidence = CreateScenarioEvidence("missed-suspension");
         var frontend = Path.Combine(ProjectPaths.Root, "src/frontend/intelibill");
@@ -138,13 +144,7 @@ public sealed partial class BoundedOfflineAcceptanceTests
         var held = new HeldCase(shop.ShopId, AssertBrowserHeldForReview(synced), queued, permit, syncAt, baseline.Stock, baseline.Sequence);
         var (submission, replayAt) = await AssertReceiptSurvivesReplayRaceAsync(fixture, businessClock, actors, held, wireSale, ct);
         await VerifyReviewAccessAndActionsAsync(fixture, actors, held, wireSale, effectiveAt, ct);
-        var deviceRef = await AssertMissedSuspensionProviderViewAsync(
-            fixture,
-            account,
-            shop.ShopId,
-            queued.InvoiceNumber,
-            permit.ValidUntil,
-            replayAt);
+        var deviceRef = await AssertMissedSuspensionProviderViewAsync(fixture, account, held, replayAt);
 
         await WriteCorrelatedEvidenceAsync(evidence, "postgres-missed-suspension.json", new
         {
@@ -203,9 +203,15 @@ public sealed partial class BoundedOfflineAcceptanceTests
             synced.GetProperty("serverSaleId").GetGuid()));
     }
 
-    private static async Task<(SubmissionEvidence Submission, SaleEvidence Sale, string ReplayStatus, DateTimeOffset ReplayAt)> AssertPostedOnceAndReplayAsync(
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+    private static async Task<(
+        SubmissionEvidence Submission,
+        SaleEvidence Sale,
+        string ReplayStatus,
+        DateTimeOffset ReplayAt)> AssertPostedOnceAndReplayAsync(
         EntitlementDeliveryFixture fixture, Merchant shop, HttpClient client, HeldPermit permit, QueuedSale queued,
         DateTimeOffset syncAt, JsonElement wireSale, CancellationToken ct)
+#pragma warning restore IB1004
     {
         Assert.Equal(
             1L,

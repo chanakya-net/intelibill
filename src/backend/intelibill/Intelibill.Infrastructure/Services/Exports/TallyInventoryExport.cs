@@ -12,6 +12,7 @@ namespace Intelibill.Infrastructure.Services.Exports;
 
 internal sealed partial class TallyInventoryExport(ApplicationDbContext db) : ITallyInventoryExport
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<TallyInventoryExportResult>> LoadAsync(
         Guid shopId,
         DateOnly from,
@@ -22,6 +23,7 @@ internal sealed partial class TallyInventoryExport(ApplicationDbContext db) : IT
         Func<decimal, string?, string> purchaseLedger,
         int remainingSourceRows,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         var budget = new TallySourceBudget(remainingSourceRows);
         var period = new InventoryPeriod(
@@ -180,7 +182,7 @@ internal sealed partial class TallyInventoryExport(ApplicationDbContext db) : IT
             var amount = snapshot?.TaxableValue ?? line.Amount;
             var ledger = resolve(snapshot?.TaxRatePercent ?? line.TaxRate, snapshot?.SupplyClass?.ToString());
             return new InventoryAllocation(line.SaleId, Allocation(
-                line.ItemId, line.BatchId, line.UnitCode, line.QuantityScale, line.Quantity, amount, false, ledger));
+                (line.ItemId, line.BatchId), (line.UnitCode, line.QuantityScale), line.Quantity, amount, false, ledger));
         }).ToList();
     }
 
@@ -200,7 +202,7 @@ internal sealed partial class TallyInventoryExport(ApplicationDbContext db) : IT
             var amount = TallySupplementalVouchers.PurchaseBaseAmount(row.Bill, row.Line);
             var ledger = resolve(row.Line.RatePercent, row.Line.SupplyClass.ToString());
             allocations.Add(new InventoryAllocation(row.Bill.Id, Allocation(
-                row.Lot.ItemId, row.Lot.InventoryBatchId, row.Unit, row.Scale, row.Lot.ReceivedQuantity, amount, true, ledger)));
+                (row.Lot.ItemId, row.Lot.InventoryBatchId), (row.Unit, row.Scale), row.Lot.ReceivedQuantity, amount, true, ledger)));
         }
 
         return allocations;
@@ -258,9 +260,17 @@ internal sealed partial class TallyInventoryExport(ApplicationDbContext db) : IT
         new(id, number, "Stock Journal", date, number, date, narration, []) { Inventory = lines };
 
     private static AccountingInventoryLine Allocation(
-        Guid itemId, Guid batchId, string? unit, int scale, decimal quantity, decimal amount, bool stockIn, string ledger) =>
-        new(TallyStockNames.Item(itemId), TallyStockNames.Batch(batchId), TallyStockNames.Unit(unit, scale),
-            scale, quantity, quantity > 0m ? amount / quantity : 0m, amount, stockIn, ledger, stockIn);
+        (Guid ItemId, Guid BatchId) stock,
+        (string? Unit, int Scale) measurement,
+        decimal quantity,
+        decimal amount,
+        bool stockIn,
+        string ledger) =>
+        new(
+            TallyStockNames.Item(stock.ItemId),
+            TallyStockNames.Batch(stock.BatchId),
+            TallyStockNames.Unit(measurement.Unit, measurement.Scale),
+            measurement.Scale, quantity, quantity > 0m ? amount / quantity : 0m, amount, stockIn, ledger, stockIn);
 
     private sealed record InventoryPeriod(Guid ShopId, DateOnly From, DateOnly To, DateTimeOffset Start, DateTimeOffset End);
     private sealed record InventoryAllocation(Guid VoucherId, AccountingInventoryLine Line);

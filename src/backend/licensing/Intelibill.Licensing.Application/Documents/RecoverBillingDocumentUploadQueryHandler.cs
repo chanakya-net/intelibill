@@ -10,7 +10,7 @@ public sealed class RecoverBillingDocumentUploadQueryHandler(IManualPaymentStore
     public Task<ErrorOr<BillingDocumentVersionView>> Handle(RecoverBillingDocumentUploadQuery message, CancellationToken ct)
     {
         var (caller, account, order, operationKey) = message;
-        return authority.InManualScopeAsync<BillingDocumentVersionView>(caller, account, order, true, false,
+        return authority.InManualScopeAsync<BillingDocumentVersionView>(caller, (account, order), true, false,
             async (_, token) =>
             {
                 var saved = await documents.FindOperationAsync(account, operationKey, token);

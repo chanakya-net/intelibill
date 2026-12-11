@@ -13,9 +13,11 @@ namespace Intelibill.Licensing.Integration.Tests;
 public sealed class OwnershipTransferBrowserTests(LicensingPostgreSqlFixture database, ITestOutputHelper output)
     : IClassFixture<LicensingPostgreSqlFixture>
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [OwnershipTransferBrowserFact]
     [Trait("Category", "Browser")]
     public async Task MerchantWeb_TransfersOwnershipWithoutChangingShopAuthority()
+#pragma warning restore CA1506
     {
         await using var fixture = await BillingDelegationFixture.CreateAsync(database);
         await database.PrepareMerchantAsync(fixture.Slot!);

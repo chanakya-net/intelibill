@@ -16,6 +16,7 @@ public sealed class GetAvailableBatchesQueryHandler(
     IInventoryBatchRepository inventoryBatchRepository,
     SaleExpiryGuard expiryGuard, IBusinessClock clock, IExpiryPolicyFence expiryFence, IUnitOfWork unitOfWork)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<IReadOnlyList<AvailableBatchDto>>> Handle(
         GetAvailableBatchesQuery query,
@@ -87,4 +88,5 @@ public sealed class GetAvailableBatchesQueryHandler(
             return projected;
         }, cancellationToken);
     }
+#pragma warning restore CA1062
 }

@@ -20,6 +20,7 @@ public sealed class ShopGstFilingProfileRevision : BaseEntity
 
     private ShopGstFilingProfileRevision() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static ShopGstFilingProfileRevision Record(
         Guid shopId,
         int revision,
@@ -29,6 +30,7 @@ public sealed class ShopGstFilingProfileRevision : BaseEntity
         Guid declaredByUserId,
         DateTimeOffset declaredAt,
         string reason)
+#pragma warning restore IB1004
     {
         var entity = new ShopGstFilingProfileRevision
         {

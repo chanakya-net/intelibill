@@ -35,7 +35,9 @@ internal sealed partial class ExportJobRetentionWorker(
             {
                 break;
             }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception ex)
+#pragma warning restore CA1031
             {
                 LogRetentionFailure(logger, ex.GetType().Name);
             }

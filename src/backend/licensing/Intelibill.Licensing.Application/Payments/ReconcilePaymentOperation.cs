@@ -15,6 +15,7 @@ public sealed partial class ReconcilePaymentOperation(
     TimeProvider clock,
     TimeProvider leaseClock)
 {
+#pragma warning disable CA1062 // An explicit null guard on attempt would change exception behavior.
     /// <summary>
     /// Reconciles one attempt. A request carrying a browser claim never resolves uncertainty; only a proof-free check
     /// may, and only on the adapter's fresh confirmation that the original order is unpaid.
@@ -23,7 +24,9 @@ public sealed partial class ReconcilePaymentOperation(
         IReadOnlyDictionary<string, string>? launcherProof = null, bool launcherClaim = false, bool successClaim = false) =>
         ReconcileAsync(attempt, false, null, new(launcherProof, launcherClaim || launcherProof is not null || successClaim,
             successClaim), ct);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on lease would change exception behavior.
     public async Task<ErrorOr<bool>> RunLeaseAsync(PendingPaymentLease lease, CancellationToken ct)
     {
         var loaded = await store.InAttemptScopeAsync<(StoredPaymentAttempt Attempt, bool Verified)>(lease.AccountId,
@@ -39,6 +42,7 @@ public sealed partial class ReconcilePaymentOperation(
             }, ct);
         return loaded.IsError ? loaded.Errors : await ReconcileAsync(loaded.Value.Attempt, loaded.Value.Verified, lease, Claim.None, ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<bool>> ReconcileAsync(StoredPaymentAttempt attempt, bool verified, PendingPaymentLease? lease,
         Claim claim, CancellationToken ct)

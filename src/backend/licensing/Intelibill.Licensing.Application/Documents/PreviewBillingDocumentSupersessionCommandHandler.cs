@@ -14,7 +14,7 @@ public sealed class PreviewBillingDocumentSupersessionCommandHandler(IManualPaym
         CancellationToken ct)
     {
         var (caller, account, order, predecessorId, metadata) = message;
-        return authority.InManualScopeAsync<BillingDocumentSupersessionPreview>(caller, account, order, false, false,
+        return authority.InManualScopeAsync<BillingDocumentSupersessionPreview>(caller, (account, order), false, false,
             async (_, token) =>
             {
                 if (metadata is null)

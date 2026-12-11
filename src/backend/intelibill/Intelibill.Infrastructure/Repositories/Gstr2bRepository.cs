@@ -98,6 +98,7 @@ internal sealed partial class Gstr2bRepository(ApplicationDbContext context, IGs
         context.Gstr2bMatches.AddRange(matches);
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<Gstr2bPage<Gstr2bMatch>> ListMatchesAsync(
         Gstr2bPeriodKey key,
         Guid importId,
@@ -106,6 +107,7 @@ internal sealed partial class Gstr2bRepository(ApplicationDbContext context, IGs
         int offset,
         int limit,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         var query = ScopedMatches(key, importId);
         if (outcome.HasValue)

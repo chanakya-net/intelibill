@@ -9,8 +9,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class PaidCapacityIncreaseTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task LostMerchantReplyAndLateProofRecoverOriginalDecision()
+#pragma warning restore CA1506
     {
         await using var fixture = await StartAsync(database, January31);
         var (package, term, path, request) = await PreviewAsync(fixture);

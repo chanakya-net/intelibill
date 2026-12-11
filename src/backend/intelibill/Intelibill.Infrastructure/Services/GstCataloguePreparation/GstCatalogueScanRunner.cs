@@ -78,7 +78,9 @@ internal sealed partial class GstCatalogueScanRunner(
         {
             await ReturnToQueueOnShutdownAsync(claim);
         }
+#pragma warning disable CA1031 // Narrowing this catch would propagate previously handled failures.
         catch (Exception)
+#pragma warning restore CA1031
         {
             await MarkScanFailedAsync(claim, "GstCatalogueScan.ExecutionFailed");
         }
@@ -180,7 +182,7 @@ internal sealed partial class GstCatalogueScanRunner(
                 continue;
             }
 
-            var entry = await EvaluateItemRowAsync(row, item, batch, barcodeCache, hsnLookupCache, evaluatedAt, ct);
+            var entry = await EvaluateItemRowAsync((row, item), batch, barcodeCache, hsnLookupCache, evaluatedAt, ct);
             evaluated.Add(entry);
         }
 
@@ -188,14 +190,14 @@ internal sealed partial class GstCatalogueScanRunner(
     }
 
     private async Task<EvaluatedScanRow> EvaluateItemRowAsync(
-        GstCatalogueScanRow row,
-        Item item,
+        (GstCatalogueScanRow Row, Item Item) sellable,
         PendingEvaluationBatch batch,
         Dictionary<string, (ExternalProductLookupResult? Result, bool Failed)> barcodeCache,
         Dictionary<string, (IReadOnlyList<ExternalHsnSuggestion>? Results, bool Failed)> hsnLookupCache,
         DateTimeOffset evaluatedAt,
         CancellationToken ct)
     {
+        var (row, item) = sellable;
         var itemBatches = batch.Batches.GetValueOrDefault(item.Id, []);
         var supplierEvidence = batch.Supplier.GetValueOrDefault(item.Id, []);
         var lotsHash = GstCatalogueEvidenceEvaluator.ComputeLotsVersionHash(itemBatches);
@@ -313,24 +315,7 @@ internal sealed partial class GstCatalogueScanRunner(
             var trackedRows = (await repository.GetRowsByIdsAsync(claim.ShopId, claim.ScanId, rowIds, ct))
                 .ToDictionary(r => r.Id);
 
-            // Recheck current item, lot, and service versions before saving fresh evidence so edits made
-            // during external lookups never get overwritten by stale classification output.
-            var itemIds = evaluated.Where(e => e.Kind == GstCatalogueSellableKind.Item).Select(e => e.SellableId).Distinct().ToArray();
-            var serviceIds = evaluated.Where(
-                e => e.Kind == GstCatalogueSellableKind.Service).Select(e => e.SellableId).Distinct().ToArray();
-            var liveItemVersions = itemIds.Length == 0
-                ? []
-                : await db.Items.AsNoTracking().Where(i => i.ShopId == claim.ShopId && itemIds.Contains(i.Id))
-                    .ToDictionaryAsync(i => i.Id, i => (long)i.Version, ct);
-            var liveBatchHashes = itemIds.Length == 0
-                ? []
-                : (await repository.GetNonVoidedBatchesForItemsAsync(claim.ShopId, itemIds, ct))
-                    .GroupBy(b => b.ItemId)
-                    .ToDictionary(g => g.Key, g => GstCatalogueEvidenceEvaluator.ComputeLotsVersionHash(g.ToList()));
-            var liveServiceVersions = serviceIds.Length == 0
-                ? []
-                : await db.Services.AsNoTracking().Where(s => s.ShopId == claim.ShopId && serviceIds.Contains(s.Id))
-                    .ToDictionaryAsync(s => s.Id, s => (long)s.Version, ct);
+            var (liveItemVersions, liveBatchHashes, liveServiceVersions) = await ReadCurrentVersionsAsync(claim, evaluated, ct);
 
             var updatedCount = 0;
             foreach (var entry in evaluated)
@@ -383,6 +368,30 @@ internal sealed partial class GstCatalogueScanRunner(
         }
     }
 
+    private async Task<(Dictionary<Guid, long> Items, Dictionary<Guid, string> Lots, Dictionary<Guid, long> Services)>
+        ReadCurrentVersionsAsync(ClaimedGstCatalogueScan claim, List<EvaluatedScanRow> evaluated, CancellationToken ct)
+    {
+        // Recheck current item, lot, and service versions before saving fresh evidence so edits made
+        // during external lookups never get overwritten by stale classification output.
+        var itemIds = evaluated.Where(e => e.Kind == GstCatalogueSellableKind.Item).Select(e => e.SellableId).Distinct().ToArray();
+        var serviceIds = evaluated.Where(
+            e => e.Kind == GstCatalogueSellableKind.Service).Select(e => e.SellableId).Distinct().ToArray();
+        var liveItemVersions = itemIds.Length == 0
+            ? []
+            : await db.Items.AsNoTracking().Where(i => i.ShopId == claim.ShopId && itemIds.Contains(i.Id))
+                .ToDictionaryAsync(i => i.Id, i => (long)i.Version, ct);
+        var liveBatchHashes = itemIds.Length == 0
+            ? []
+            : (await repository.GetNonVoidedBatchesForItemsAsync(claim.ShopId, itemIds, ct))
+                .GroupBy(b => b.ItemId)
+                .ToDictionary(g => g.Key, g => GstCatalogueEvidenceEvaluator.ComputeLotsVersionHash(g.ToList()));
+        var liveServiceVersions = serviceIds.Length == 0
+            ? []
+            : await db.Services.AsNoTracking().Where(s => s.ShopId == claim.ShopId && serviceIds.Contains(s.Id))
+                .ToDictionaryAsync(s => s.Id, s => (long)s.Version, ct);
+        return (liveItemVersions, liveBatchHashes, liveServiceVersions);
+    }
+
     private async Task CompleteScanAsync(ClaimedGstCatalogueScan claim, CancellationToken ct)
     {
         await unitOfWork.BeginTransactionAsync(ct);
@@ -426,7 +435,9 @@ internal sealed partial class GstCatalogueScanRunner(
             }
             await unitOfWork.CommitTransactionAsync(CancellationToken.None);
         }
+#pragma warning disable CA1031 // Narrowing this catch would propagate previously handled failures.
         catch
+#pragma warning restore CA1031
         {
             await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
         }
@@ -446,7 +457,9 @@ internal sealed partial class GstCatalogueScanRunner(
             }
             await unitOfWork.CommitTransactionAsync(CancellationToken.None);
         }
+#pragma warning disable CA1031 // Narrowing this catch would propagate previously handled failures.
         catch
+#pragma warning restore CA1031
         {
             await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
         }

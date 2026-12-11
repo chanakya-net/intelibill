@@ -4,7 +4,9 @@ using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ReminderSuppressionTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task SupersededReminderNeverReachesSmtpAfterTrialConversion()

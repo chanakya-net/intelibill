@@ -7,6 +7,7 @@ namespace Intelibill.Licensing.Infrastructure.Data;
 public sealed partial class LicensingDbContext
 {
 
+#pragma warning disable IB1004 // Keep the database function signature and parameter order.
     [DbFunction("receive_gateway_inbox_event", "public")]
     internal static bool? ReceiveGatewayInboxEventValue(
         Guid? argument0,
@@ -21,7 +22,9 @@ public sealed partial class LicensingDbContext
         byte[]? argument9,
         byte[]? argument10,
         DateTimeOffset? argument11) => throw new InvalidOperationException("Use only in database queries.");
+#pragma warning restore IB1004
 
+#pragma warning disable IB1004 // Keep the database function signature and parameter order.
     internal IQueryable<ReceiveGatewayInboxEventResult> ReceiveGatewayInboxEvent(
         Guid? argument0,
         string? argument1,
@@ -35,6 +38,7 @@ public sealed partial class LicensingDbContext
         byte[]? argument9,
         byte[]? argument10,
         DateTimeOffset? argument11) =>
+#pragma warning restore IB1004
         FromExpression(
             SingleValueQuery
         .Select(

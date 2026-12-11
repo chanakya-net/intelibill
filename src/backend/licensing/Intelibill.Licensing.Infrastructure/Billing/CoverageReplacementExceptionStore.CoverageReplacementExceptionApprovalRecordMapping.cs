@@ -24,22 +24,19 @@ namespace Intelibill.Licensing.Infrastructure.Billing;
 internal sealed partial class CoverageReplacementExceptionStore
 {
 
-    private static CoverageReplacementExceptionApprovalRecord CreateCoverageReplacementExceptionApprovalRecordForRecordApprovalAndQueuePrepare(
-        Guid approvalId,
-        Guid exceptionId,
-        Guid account,
-        AdminCoverageExceptionPreviewV1 preview,
-        Int64 generation,
-        AdminSessionCaller caller,
-        DateTimeOffset mfaVerifiedAt,
-        DateTimeOffset authorizedAt,
-        DateTimeOffset decidedAt,
-        ApproveCoverageReplacementRequestV1 request,
-        String payloadDigest,
-        String normalizedReason,
-        Guid prepareEventId,
-        DateTimeOffset expiresAt) =>
-        new CoverageReplacementExceptionApprovalRecord
+    private static CoverageReplacementExceptionApprovalRecord CreateApprovalRecord(
+        (Guid ApprovalId, Guid ExceptionId, Guid Account) identity,
+        (AdminCoverageExceptionPreviewV1 Preview, Int64 Generation) proposal,
+        (AdminSessionCaller Caller, DateTimeOffset MfaVerifiedAt, DateTimeOffset AuthorizedAt, DateTimeOffset DecidedAt) authority,
+        (ApproveCoverageReplacementRequestV1 Request, String PayloadDigest, String NormalizedReason) submission,
+        (Guid PrepareEventId, DateTimeOffset ExpiresAt) preparation)
+    {
+        var (approvalId, exceptionId, account) = identity;
+        var (preview, generation) = proposal;
+        var (caller, mfaVerifiedAt, authorizedAt, decidedAt) = authority;
+        var (request, payloadDigest, normalizedReason) = submission;
+        var (prepareEventId, expiresAt) = preparation;
+        return new CoverageReplacementExceptionApprovalRecord
         {
 
             ApprovalId = approvalId,
@@ -64,4 +61,5 @@ internal sealed partial class CoverageReplacementExceptionStore
             PrepareExpiresAt = expiresAt,
             State = "Preparing",
         };
+    }
 }

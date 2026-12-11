@@ -36,8 +36,10 @@ public sealed class ReceivePurchaseOrderCommandHandler(
         CancellationToken cancellationToken)
     {
         var roleRefusal = Errors.PurchaseOrder.UserCannotMutatePurchaseOrder;
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
         Task<Error?> CheckAuthorityAsync(CancellationToken ct) =>
             access.CheckAuthorityAsync(command.ActorUserId, command.ActiveShopId, command.Session, ct, roleRefusal);
+#pragma warning restore CA1062
 
         if (await CheckAuthorityAsync(cancellationToken) is { } denied)
         {
@@ -192,6 +194,15 @@ public sealed class ReceivePurchaseOrderCommandHandler(
             }
         }
 
+        return await ValidateResolvedLinesAsync(command, errors, resolvedLines, cancellationToken);
+    }
+
+    private async Task<ErrorOr<List<ResolvedLine>>> ValidateResolvedLinesAsync(
+        ReceivePurchaseOrderCommand command,
+        List<Error> errors,
+        List<ResolvedLine> resolvedLines,
+        CancellationToken cancellationToken)
+    {
         foreach (var group in resolvedLines.GroupBy(l => l.Line.Id))
         {
             if (group.Sum(l => (long)l.Input.Quantity) > group.First().Line.RemainingQuantity)
@@ -281,8 +292,8 @@ public sealed class ReceivePurchaseOrderCommandHandler(
 
         foreach (var row in resolvedLines)
         {
-            var posted = await StageLineAsync(command, po, receipt, row,
-                receivedAt, itemResolutionContext, inventoryUpdateContext, cancellationToken);
+            var posted = await StageLineAsync(command, (po, receipt), row,
+                receivedAt, (itemResolutionContext, inventoryUpdateContext), cancellationToken);
             if (posted.IsError)
             {
                 return posted.Errors;
@@ -304,10 +315,16 @@ public sealed class ReceivePurchaseOrderCommandHandler(
     }
 
     private async Task<ErrorOr<Success>> StageLineAsync(
-        ReceivePurchaseOrderCommand command, PurchaseOrder po, PurchaseOrderReceipt receipt,
-        ResolvedLine row, DateTimeOffset receivedAt, ItemResolutionContext itemResolutionContext,
-        InventoryUpdateContext inventoryUpdateContext, CancellationToken cancellationToken)
+        ReceivePurchaseOrderCommand command,
+        (PurchaseOrder Po, PurchaseOrderReceipt Receipt) source,
+        ResolvedLine row,
+        DateTimeOffset receivedAt,
+        (ItemResolutionContext ItemResolution, InventoryUpdateContext InventoryUpdate) resolution,
+        CancellationToken cancellationToken)
     {
+        var (po, receipt) = source;
+        var (itemResolutionContext, inventoryUpdateContext) = resolution;
+
         var (lineInput, poLine, index) = row;
         var inboundInput = new InboundInventoryLineInput(
             poLine.ItemId,

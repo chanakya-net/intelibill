@@ -22,6 +22,7 @@ public sealed class UpdateItemCommandHandler(
     IShopLicenceFence licenceFence,
     ILiveSessionAuthority authority)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<Success>> HandleAsync(UpdateItemCommand command, CancellationToken cancellationToken)
     {
@@ -56,6 +57,7 @@ public sealed class UpdateItemCommandHandler(
 
         return Result.Success;
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<bool>> UpdateAsync(UpdateItemCommand command, CancellationToken cancellationToken)
     {
@@ -121,6 +123,22 @@ public sealed class UpdateItemCommandHandler(
             return unitChange.Errors;
         }
 
+        ApplyItemDetails(command, item, shop, preserveGst, (normalizedName, normalizedBarcode), targetIsActive);
+
+        itemRepository.Update(item);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return isRenamed || isDeactivated;
+    }
+
+    private static void ApplyItemDetails(
+        UpdateItemCommand command,
+        Domain.Entities.Item item,
+        Domain.Entities.Shop shop,
+        bool preserveGst,
+        (string Name, string Barcode) normalized,
+        bool targetIsActive)
+    {
         var targetHsn = preserveGst ? item.HsnCode : command.HsnCode;
         var targetTaxRate = preserveGst ? item.DefaultTaxRatePercent : command.DefaultTaxRatePercent.GetValueOrDefault();
         var targetTaxIncluded = item.DefaultTaxIncluded;
@@ -131,9 +149,9 @@ public sealed class UpdateItemCommandHandler(
                 || item.SupplyClass != targetSupplyClass);
 
         item.Update(
-            normalizedName,
+            normalized.Name,
             command.Description,
-            normalizedBarcode,
+            normalized.Barcode,
             targetIsActive,
             command.ActorUserId,
             targetHsn,
@@ -145,10 +163,5 @@ public sealed class UpdateItemCommandHandler(
         {
             item.ClearSalesGstApproval();
         }
-
-        itemRepository.Update(item);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return isRenamed || isDeactivated;
     }
 }

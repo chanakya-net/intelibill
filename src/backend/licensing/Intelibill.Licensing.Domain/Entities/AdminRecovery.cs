@@ -58,6 +58,7 @@ public sealed class AdminRecovery
     public static AdminRecovery FromCode(Guid adminId, DateTimeOffset now) =>
         new(Guid.NewGuid(), adminId, AdminRecoveryKind.RecoveryCode, now) { RedeemedAt = now };
 
+#pragma warning disable CA1062 // An explicit null guard on evidence would change exception behavior.
     public static AdminRecovery Reviewed(Guid adminId, Guid reviewerId, AdminRecoveryEvidence evidence,
         string grantDigest, DateTimeOffset now) =>
         new(Guid.NewGuid(), adminId, AdminRecoveryKind.ReviewedReset, now)
@@ -69,6 +70,7 @@ public sealed class AdminRecovery
             GrantDigest = grantDigest,
             GrantExpiresAt = now + GrantLifetime,
         };
+#pragma warning restore CA1062
 
     public bool IsOpen(DateTimeOffset now) =>
         Kind == AdminRecoveryKind.ReviewedReset && RedeemedAt is null && RetiredAt is null && GrantExpiresAt > now;

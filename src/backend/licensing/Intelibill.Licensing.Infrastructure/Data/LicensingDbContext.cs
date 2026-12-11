@@ -43,19 +43,15 @@ public sealed partial class LicensingDbContext(DbContextOptions<LicensingDbConte
         }
     }
 
+#pragma warning disable CA1062 // An explicit null guard on optionsBuilder would change exception behavior.
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
         optionsBuilder.AddInterceptors(
             BillingChangeVersions.Instance,
             Intelibill.Shared.Web.Persistence.RowLockCommandInterceptor.Instance);
+#pragma warning restore CA1062
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    private static void ConfigureAdmin(ModelBuilder modelBuilder)
     {
-        modelBuilder.ConfigurePostgresJsonFunctions();
-        base.OnModelCreating(modelBuilder);
-        modelBuilder.ApplyConfigurationsFromAssembly(
-                typeof(LicensingDbContext).Assembly,
-                type =>
-                    type.Namespace is "Intelibill.Licensing.Infrastructure.Data.Records" or "Intelibill.Licensing.Infrastructure.Data.Functions" or "Intelibill.Licensing.Infrastructure.Data.Views");
         modelBuilder.ApplyConfiguration(new BootstrapMapping());
         modelBuilder.ApplyConfiguration(new AdminIdentityMapping());
         modelBuilder.ApplyConfiguration(new EnrollmentCredentialMapping());
@@ -68,6 +64,10 @@ public sealed partial class LicensingDbContext(DbContextOptions<LicensingDbConte
         modelBuilder.ApplyConfiguration(new AdminTotpMapping());
         modelBuilder.ApplyConfiguration(new AdminRecoveryCodeMapping());
         modelBuilder.ApplyConfiguration(new AdminRecoveryMapping());
+    }
+
+    private static void ConfigureBillingAndCatalogue(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfiguration(new MerchantBillingDelegationUseConfiguration());
         modelBuilder.ApplyConfiguration(new BillingAccountConfiguration());
         modelBuilder.ApplyConfiguration(new BillingAccountMemberConfiguration());
@@ -80,10 +80,26 @@ public sealed partial class LicensingDbContext(DbContextOptions<LicensingDbConte
         modelBuilder.ApplyConfiguration(new PublishedCatalogueOfferConfiguration());
         modelBuilder.ApplyConfiguration(new CatalogueRetirementConfiguration());
         modelBuilder.ApplyConfiguration(new WithdrawnCatalogueOfferConfiguration());
+    }
+
+#pragma warning disable CA1062 // An explicit null guard on modelBuilder would change exception behavior.
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ConfigurePostgresJsonFunctions();
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(
+                typeof(LicensingDbContext).Assembly,
+                type =>
+                    type.Namespace is "Intelibill.Licensing.Infrastructure.Data.Records"
+                        or "Intelibill.Licensing.Infrastructure.Data.Functions"
+                        or "Intelibill.Licensing.Infrastructure.Data.Views");
+        ConfigureAdmin(modelBuilder);
+        ConfigureBillingAndCatalogue(modelBuilder);
         modelBuilder.ApplyConfiguration(new NotificationJobConfiguration());
         modelBuilder.ApplyConfiguration(new NotificationEmailDeliveryConfiguration());
         modelBuilder.ApplyConfiguration(new BillingNoticeContactConfiguration());
         modelBuilder.ApplyConfiguration(new BillingNoticeContactEventConfiguration());
         modelBuilder.ApplyConfiguration(new BillingNoticeContactOperationConfiguration());
     }
+#pragma warning restore CA1062
 }

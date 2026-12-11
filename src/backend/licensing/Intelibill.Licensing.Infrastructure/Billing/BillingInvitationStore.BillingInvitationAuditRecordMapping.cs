@@ -17,13 +17,13 @@ internal sealed partial class BillingInvitationStore
     private static BillingInvitationAuditRecord CreateBillingInvitationAuditRecordForAudit(
         Guid invitation,
         Guid account,
-        Guid actor,
-        Guid requestId,
-        DateTimeOffset at,
+        (Guid Actor, Guid RequestId, DateTimeOffset At) operation,
         String action,
         Int32 revision,
-        Guid? member) =>
-        new BillingInvitationAuditRecord
+        Guid? member)
+    {
+        var (actor, requestId, at) = operation;
+        return new BillingInvitationAuditRecord
         {
 
             InvitationId = invitation,
@@ -35,4 +35,5 @@ internal sealed partial class BillingInvitationStore
             InvitationRevision = revision,
             MemberId = member,
         };
+    }
 }

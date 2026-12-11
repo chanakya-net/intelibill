@@ -46,6 +46,11 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
 
         builder.Property(i => i.UpdatedBy);
 
+        ConfigureTaxAndUnits(builder);
+    }
+
+    private static void ConfigureTaxAndUnits(EntityTypeBuilder<Item> builder)
+    {
         builder.Property(i => i.HsnCode)
             .HasMaxLength(20);
 

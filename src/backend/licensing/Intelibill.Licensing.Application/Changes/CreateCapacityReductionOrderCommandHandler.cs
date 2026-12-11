@@ -83,29 +83,41 @@ public sealed class CreateCapacityReductionOrderCommandHandler(IBillingDelegatio
                 return driftError;
             }
 
-            var checkoutSource = await orders.SourceAsync(account, term, [], token);
-            if (checkoutSource?.Prior is not { } priorTerm)
-            {
-                return Errors.Billing.CheckoutSourceChanged;
-            }
-            // A retained shop is ordered only under the affiliation the schedule froze for it.
-            var retainedSet = frozenShops.Where(s => s.Retained).Select(s => (s.ShopId, s.AffiliationRequestId)).ToHashSet();
-            var retainedCheckoutShops = checkoutSource.Shops.Where(s => retainedSet.Contains((s.ShopId, s.RequestId))).ToArray();
-            if (retainedCheckoutShops.Length != schedule.RetainedShopCount)
-            {
-                return Errors.Billing.CheckoutSourceChanged;
-            }
-
-            var order = BuildOrder(schedule, checkoutSource, priorTerm, now);
-            var orderSource = new CheckoutSource(retainedCheckoutShops, priorTerm);
-            if (!await orders.SaveAsync(order, orderSource, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token))
-            {
-                return Errors.Billing.CheckoutSourceChanged;
-            }
-
-            var saved = await orders.FindAsync(account, order.OrderId, false, token);
-            return saved is null ? Errors.Billing.CheckoutSourceChanged : saved.Quote;
+            return await CreateRenewalOrderAsync(message, schedule, frozenShops, hash, now, token);
         }, ct);
+    }
+
+    private async Task<ErrorOr<CheckoutQuoteV1>> CreateRenewalOrderAsync(
+        CreateCapacityReductionOrderCommand message,
+        ScheduledCapacityReductionV1 schedule,
+        StoredReductionShop[] frozenShops,
+        string hash,
+        DateTimeOffset now,
+        CancellationToken token)
+    {
+        var (proof, account, term, _, request) = message;
+        var checkoutSource = await orders.SourceAsync(account, term, [], token);
+        if (checkoutSource?.Prior is not { } priorTerm)
+        {
+            return Errors.Billing.CheckoutSourceChanged;
+        }
+        // A retained shop is ordered only under the affiliation the schedule froze for it.
+        var retainedSet = frozenShops.Where(s => s.Retained).Select(s => (s.ShopId, s.AffiliationRequestId)).ToHashSet();
+        var retainedCheckoutShops = checkoutSource.Shops.Where(s => retainedSet.Contains((s.ShopId, s.RequestId))).ToArray();
+        if (retainedCheckoutShops.Length != schedule.RetainedShopCount)
+        {
+            return Errors.Billing.CheckoutSourceChanged;
+        }
+
+        var order = BuildOrder(schedule, checkoutSource, priorTerm, now);
+        var orderSource = new CheckoutSource(retainedCheckoutShops, priorTerm);
+        if (!await orders.SaveAsync(order, orderSource, (proof.ActorId, request.OperationKey, hash, proof.ReplayId), token))
+        {
+            return Errors.Billing.CheckoutSourceChanged;
+        }
+
+        var saved = await orders.FindAsync(account, order.OrderId, false, token);
+        return saved is null ? Errors.Billing.CheckoutSourceChanged : saved.Quote;
     }
 
     private static CheckoutQuoteV1 BuildOrder(ScheduledCapacityReductionV1 s, CheckoutSource fullSource,

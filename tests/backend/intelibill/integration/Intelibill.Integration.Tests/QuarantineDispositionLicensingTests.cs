@@ -12,8 +12,10 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed partial class QuarantineDispositionLicensingTests : ExpiryDispositionFixture
+#pragma warning restore CA1506
 {
     private readonly TestClock _clock = new(EntitlementSnapshotsV1.Instant(TimeProvider.System));
     protected override ApiWebApplicationFactory Factory { get; }
@@ -257,7 +259,9 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
         var client = Factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
         using var enrollment = await client.EnrollAsync(new { email, password = "Pass123!Aa", firstName = "Test", lastName = "Manager" });
         enrollment.EnsureSuccessStatusCode();
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         var member = new Shop(client, (await enrollment.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!);
+#pragma warning restore CA2000
         var shopId = ShopId(shop);
         using var invited = await SendAsync(shop, HttpMethod.Post, $"/api/shops/{shopId}/invitations", new { email, role = "Manager" });
         Assert.True(invited.IsSuccessStatusCode, await invited.Content.ReadAsStringAsync());
@@ -343,8 +347,10 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
             await db.Inventory.Where(x => x.ShopId == shopId && x.ItemId == item).Select(x => x.Quantity).SingleAsync()));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task RefuseDispositionAsync(Shop shop, Guid batchId, Guid root, uint version, string code,
         decimal quantity = 1m, string action = "Dispose")
+#pragma warning restore IB1004
     {
         using var denied = await DisposeAsync(shop, batchId, root, version, quantity, action: action);
         await AssertCodeAsync(denied, code);

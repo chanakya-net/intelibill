@@ -12,8 +12,10 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class ProtectedHistoryAccessLicensingTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Keyed_payment_delivery_contention_is_uncertain_and_receipt_recovers_one_posting()
+#pragma warning restore CA1506
     {
         using var key = RSA.Create(2048);
         var pause = new PauseResult("RecordPayment");

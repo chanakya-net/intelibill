@@ -112,7 +112,8 @@ internal sealed class MerchantCapacityReservationStore(
         {
             // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
             await db.Database.ExecuteSqlAsync($"""
-                INSERT INTO public.applied_shop_capacity(shop_id,account_id,term_id,affiliation_id,revision,applied_event,members,paid_through)
+                INSERT INTO public.applied_shop_capacity
+                    (shop_id,account_id,term_id,affiliation_id,revision,applied_event,members,paid_through)
                 SELECT shop_id,{c.AccountId},{c.TermId},affiliation_id,{c.TargetRevision},{c.EventId},{c.Members},{c.PaidThrough}
                 FROM public.capacity_fence_shops({c.AccountId},{c.TermId})
                 """, ct);
@@ -232,7 +233,8 @@ internal sealed class MerchantCapacityReservationStore(
                 encode(sha256(convert_to(string_agg(shop_revision::text||'/'||seat_hash,',' ORDER BY shop_id) ||
                     '/' || (SELECT revision FROM public.account_license_restrictions WHERE account_id={c.AccountId})::text,
                     'UTF8')),'hex') AS fence_hash,
-                coalesce(bool_and(state='Active' AND starts_at={c.StartsAt} AND next_boundary={c.PaidThrough} AND access_ends_at>={c.PaidThrough}
+                coalesce(bool_and(state='Active' AND starts_at={c.StartsAt} AND next_boundary={c.PaidThrough}
+                    AND access_ends_at>={c.PaidThrough}
                     AND capacity={c.PriorCapacity} AND members={c.PriorMembers} AND active_members<=members
                     AND active_members>0),false) AS coherent,
                 coalesce((SELECT max(revision) FROM public.capacity_reservation_receipts WHERE account_id={c.AccountId}

@@ -11,6 +11,7 @@ public sealed class GetSuppliersQueryHandler(
     ISupplierRepository supplierRepository,
     ISupplierLedgerEntryRepository supplierLedgerEntryRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<IReadOnlyList<SupplierDto>>> HandleAsync(GetSuppliersQuery query, CancellationToken cancellationToken)
     {
@@ -34,4 +35,5 @@ public sealed class GetSuppliersQueryHandler(
             supplierLedgerEntryRepository,
             cancellationToken)).ToErrorOr();
     }
+#pragma warning restore CA1062
 }

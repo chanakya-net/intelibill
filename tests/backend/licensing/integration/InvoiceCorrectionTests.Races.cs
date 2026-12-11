@@ -219,9 +219,11 @@ public sealed partial class InvoiceCorrectionTests
         await AssertProblemAsync(loser, HttpStatusCode.Conflict, "BillingDocument.PredecessorStale");
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task AssertPayloadAndOperatorMismatchesAsync(SimulatorPurchaseFixture fixture, SessionRefreshCookieBrowser billing,
         SimulatorPurchaseFixture.Purchase first, SimulatorPurchaseFixture.Purchase second, Guid v1First, Guid v3Id, Guid v2Key,
         Dictionary<string, object> v2Command, byte[] pdf2)
+#pragma warning restore IB1004
     {
         var firstPath = InvoiceAttachmentTests.Path(first.Quote);
         var changedReason = new Dictionary<string, object>(v2Command) { ["reason"] = "Different correction reason" };
@@ -350,8 +352,10 @@ public sealed partial class InvoiceCorrectionTests
         }
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task VerifyDirectSqlGuardsAsync(SimulatorPurchaseFixture fixture, CheckoutQuoteV1 quote, Guid doc1,
         Guid v1Id, Guid sameAccountOtherDocId, Guid sameAccountOtherV1Id, Guid crossAccountV1Id)
+#pragma warning restore IB1004
     {
         var actor = await ReadLatestActorAsync(fixture);
         // Missing/blank reason on v2 and reason on v1 (23514); gap, wrong doc, same-account foreign-order parent,
@@ -386,8 +390,10 @@ public sealed partial class InvoiceCorrectionTests
         return (r.GetGuid(0), r.GetGuid(1), r.GetDateTime(2));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task DirectInsertAsync(SimulatorPurchaseFixture fixture, CheckoutQuoteV1 quote,
         (Guid Admin, Guid Session, DateTime Mfa) actor, Guid documentId, int version, Guid? predecessor, string? reason)
+#pragma warning restore IB1004
     {
         await using var conn = new NpgsqlConnection(fixture.Hosts.Database.Login(
             fixture.Hosts.Fixture.Owner.Database!, "licensing_runtime").ConnectionString);

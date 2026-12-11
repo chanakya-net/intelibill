@@ -26,6 +26,7 @@ public sealed class ReassignBatchSupplierCommandHandler(
     ILiveSessionAuthority authority,
     BatchSupplierLedgerReassigner ledgerReassigner)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<Success>> HandleAsync(ReassignBatchSupplierCommand command, CancellationToken cancellationToken)
     {
@@ -57,6 +58,7 @@ public sealed class ReassignBatchSupplierCommandHandler(
             ct => ReassignAsync(command, shop, ct),
             cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Success>> ReassignAsync(
         ReassignBatchSupplierCommand command,
@@ -88,6 +90,61 @@ public sealed class ReassignBatchSupplierCommandHandler(
 
         var batch = batchOrError.Value;
 
+        var resolved = await ResolveSupplierAsync(command, batch, cancellationToken);
+        if (resolved.IsError)
+        {
+            return resolved.Errors;
+        }
+
+        var (receiptValue, batchEntries, goodsReceivedEntry, newSupplier) = resolved.Value;
+
+        var periodFence = await AuthorizePostingPeriodsAsync(command, shop, batchEntries, cancellationToken);
+        if (periodFence.IsError)
+        {
+            return periodFence.Errors;
+        }
+
+        var supplierLock = await TakeReceiptSupplierLockAsync(command, receiptValue, cancellationToken);
+        if (supplierLock.IsError)
+        {
+            return supplierLock.Errors;
+        }
+
+        if (licence.Value.CurrentDecision().ExistingSourceDenial(receiptValue?.ReceivedAt ?? batch.CreatedAt) is { } sourceDenial)
+        {
+            return sourceDenial;
+        }
+
+        ledgerReassigner.ReassignLedgerEntries(goodsReceivedEntry, batchEntries, newSupplier.Id);
+
+        if (receiptValue?.HasSupplierReturns == true)
+        {
+            return Error.Conflict("PurchaseReceipt.HasSupplierReturns", "This receipt has supplier shipments; its supplier cannot change.");
+        }
+
+        if (receiptValue is not null)
+        {
+            receiptValue.ReassignSupplier(newSupplier.Id);
+            purchaseReceiptValueRepository.Update(receiptValue);
+        }
+
+        batch.AssignSupplier(newSupplier.Id, command.ActorUserId);
+        inventoryBatchRepository.Update(batch);
+
+        return await SaveAsync(cancellationToken);
+    }
+
+    private sealed record SupplierResolution(
+        PurchaseReceiptValue? ReceiptValue,
+        IReadOnlyList<SupplierLedgerEntry> BatchEntries,
+        SupplierLedgerEntry? GoodsReceivedEntry,
+        Supplier NewSupplier);
+
+    private async Task<ErrorOr<SupplierResolution>> ResolveSupplierAsync(
+        ReassignBatchSupplierCommand command,
+        InventoryBatch batch,
+        CancellationToken cancellationToken)
+    {
         // Read before the ledger entries: a cost correction writes the receipt and the batch, so one
         // committing after these reads fails the save below instead of being left behind.
         var receiptValue = await purchaseReceiptValueRepository.GetByBatchAsync(
@@ -124,40 +181,7 @@ public sealed class ReassignBatchSupplierCommandHandler(
 
         var newSupplier = newSupplierOrError.Value;
 
-        var periodFence = await AuthorizePostingPeriodsAsync(command, shop, batchEntries, cancellationToken);
-        if (periodFence.IsError)
-        {
-            return periodFence.Errors;
-        }
-
-        var supplierLock = await TakeReceiptSupplierLockAsync(command, receiptValue, cancellationToken);
-        if (supplierLock.IsError)
-        {
-            return supplierLock.Errors;
-        }
-
-        if (licence.Value.CurrentDecision().ExistingSourceDenial(receiptValue?.ReceivedAt ?? batch.CreatedAt) is { } sourceDenial)
-        {
-            return sourceDenial;
-        }
-
-        ledgerReassigner.ReassignLedgerEntries(goodsReceivedEntry, batchEntries, newSupplier.Id);
-
-        if (receiptValue?.HasSupplierReturns == true)
-        {
-            return Error.Conflict("PurchaseReceipt.HasSupplierReturns", "This receipt has supplier shipments; its supplier cannot change.");
-        }
-
-        if (receiptValue is not null)
-        {
-            receiptValue.ReassignSupplier(newSupplier.Id);
-            purchaseReceiptValueRepository.Update(receiptValue);
-        }
-
-        batch.AssignSupplier(newSupplier.Id, command.ActorUserId);
-        inventoryBatchRepository.Update(batch);
-
-        return await SaveAsync(cancellationToken);
+        return new SupplierResolution(receiptValue, batchEntries, goodsReceivedEntry, newSupplier);
     }
 
     private async Task<ErrorOr<InventoryBatch>> LoadReassignableBatchAsync(

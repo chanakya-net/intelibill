@@ -19,7 +19,9 @@ internal sealed class SmtpEmailService(
             throw new InvalidOperationException("Email delivery is disabled.");
         }
 
+#pragma warning disable CA2000 // The SMTP transport retains the message body after sending.
         var message = new MimeMessage();
+#pragma warning restore CA2000
         message.From.Add(new MailboxAddress(settings.FromName, settings.FromEmail));
         message.To.Add(MailboxAddress.Parse(toEmail));
         message.Subject = subject;

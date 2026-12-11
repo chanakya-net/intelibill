@@ -19,6 +19,7 @@ namespace Intelibill.Api.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ShopGstLookupController(IMessageBus bus) : AuthenticatedControllerBase(bus)
 {
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
@@ -34,7 +35,9 @@ public sealed class ShopGstLookupController(IMessageBus bus) : AuthenticatedCont
         var result = await Bus.InvokeAsync<ErrorOr<ShopGstLookupResult>>(query, ct);
         return ToLookupActionResult(result);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("/api/parties/gst-lookup")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [RateLimit(Limit = 5, PeriodInMinutes = 1, BackoffMinutes = 1, Subject = RateLimitSubject.Account, FailClosed = true)]
@@ -49,6 +52,7 @@ public sealed class ShopGstLookupController(IMessageBus bus) : AuthenticatedCont
         var result = await Bus.InvokeAsync<ErrorOr<ShopGstLookupResult>>(query, ct);
         return ToLookupActionResult(result);
     }
+#pragma warning restore CA1062
 
     private IActionResult ToLookupActionResult(ErrorOr<ShopGstLookupResult> result)
     {

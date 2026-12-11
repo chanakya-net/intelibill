@@ -19,7 +19,9 @@ using Wolverine;
 
 namespace Intelibill.Api.Unit.Tests.Infrastructure;
 
-public sealed class AuditSlice2bSalesTests
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
+public sealed partial class AuditSlice2bSalesTests
+#pragma warning restore CA1506
 {
     private static readonly Guid ShopA = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid UserId = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -46,7 +48,9 @@ public sealed class AuditSlice2bSalesTests
         var sampleEvents = CreateSampleEvents();
         foreach (var (domainEvent, expectedAction) in sampleEvents)
         {
+#pragma warning disable xUnit2032 // Keep the original assertion and its failure diagnostics.
             Assert.IsAssignableFrom<IAuditOnlyDomainEvent>(domainEvent);
+#pragma warning restore xUnit2032
             Assert.True(actionMap.IsMappedOrIgnored(domainEvent.GetType()));
 
             var mapped = Assert.Single(actionMap.Map(domainEvent));
@@ -111,6 +115,15 @@ public sealed class AuditSlice2bSalesTests
         context.SaleCancellations.Add(cancellation);
         await context.SaveChangesAsync();
 
+        await VerifyCancellationAuditAsync(harness, context, sale, cancellation);
+    }
+
+    private static async Task VerifyCancellationAuditAsync(
+        CaptureHarness harness,
+        ApplicationDbContext context,
+        Sale sale,
+        SaleCancellation cancellation)
+    {
         var rows = await context.AuditOutboxEntries.AsNoTracking().OrderBy(e => e.Id).ToListAsync();
         Assert.Equal(3, rows.Count);
         Assert.All(rows, row =>
@@ -263,8 +276,10 @@ public sealed class AuditSlice2bSalesTests
         await harness.MessageBus.DidNotReceiveWithAnyArgs().PublishAsync(Arg.Any<object>());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task PaymentReceipt_AllocationAndReversal_CapturesReceiptAllocatedReversedAndReleasedEvents()
+#pragma warning restore CA1506
     {
         var harness = CreateHarness();
         await using var context = harness.Context;
@@ -413,6 +428,14 @@ public sealed class AuditSlice2bSalesTests
         AssertActor(invDoc.RootElement, "Device", UserId, "Staff", "pos-tablet-07");
         Assert.Equal("pos-tablet-07", invDoc.RootElement.GetProperty("summary").GetProperty("deviceId").GetString());
 
+        await AssertReconciliationAuditAsync(harness, issue, rows);
+    }
+
+    private static async Task AssertReconciliationAuditAsync(
+        CaptureHarness harness,
+        ReconciliationIssue issue,
+        List<Intelibill.Infrastructure.Data.Audit.AuditOutboxEntry> rows)
+    {
         using var raisedDoc = JsonDocument.Parse(rows[2].Payload);
         AssertFactEnvelope(raisedDoc.RootElement, AuditActions.ReconciliationIssueRaised, "ReconciliationIssue", issue.Id);
         AssertActor(raisedDoc.RootElement, "Device", UserId, "Staff", "pos-tablet-07");
@@ -431,282 +454,4 @@ public sealed class AuditSlice2bSalesTests
 
         await harness.MessageBus.DidNotReceiveWithAnyArgs().PublishAsync(Arg.Any<object>());
     }
-
-    private static IReadOnlyList<(IDomainEvent Event, string Action)> CreateSampleEvents() =>
-    [
-        (new SaleRecordedDomainEvent(ShopA, Guid.NewGuid(), "INV-1", 100m, 18m, 100m, 0m, 0m, PaymentMethod.Cash, 1, Day.Date),
-            AuditActions.SaleRecorded),
-        (new SaleCancelledDomainEvent(ShopA, Guid.NewGuid(), Guid.NewGuid(), "INV-1", 100m, 100m, 0m, "Mistake"),
-            AuditActions.SaleCancelled),
-        (new SaleCreditLimitOverriddenDomainEvent(ShopA, Guid.NewGuid(), "INV-1", CustomerId, 5000m, 4000m, 1000m, "Approved"),
-            AuditActions.SaleCreditLimitOverridden),
-        (new SaleReturnRecordedDomainEvent(
-                ShopA,
-                Guid.NewGuid(),
-                Guid.NewGuid(),
-                "RET-1",
-                100m,
-                0m,
-                100m,
-                ReturnPayoutDestination.Refund,
-                18m,
-                1,
-                Day.Date),
-            AuditActions.SaleReturnRecorded),
-        (new SaleReturnVoidedDomainEvent(ShopA, Guid.NewGuid(), Guid.NewGuid(), "RET-1", 100m, "Wrong invoice", Day.Date),
-            AuditActions.SaleReturnVoided),
-        (new CreditNoteIssuedDomainEvent(ShopA, Guid.NewGuid(), Guid.NewGuid(), "CN-1", 100m, "Store credit", Now.AddDays(30)),
-            AuditActions.CreditNoteIssued),
-        (new CreditNoteRedeemedDomainEvent(ShopA, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "CN-1", 40m, 60m),
-            AuditActions.CreditNoteRedeemed),
-        (new CreditNoteVoidedDomainEvent(ShopA, Guid.NewGuid(), Guid.NewGuid(), "CN-1", 100m, 100m, "Voided"),
-            AuditActions.CreditNoteVoided),
-        (new PaymentReceiptRecordedDomainEvent(
-                ShopA,
-                Guid.NewGuid(),
-                PaymentPartyType.Customer,
-                CustomerId,
-                200m,
-                ReceiptTenderMethod.Cash,
-                Day.Date,
-                null),
-            AuditActions.PaymentReceiptRecorded),
-        (new PaymentReceiptReversedDomainEvent(
-                ShopA,
-                Guid.NewGuid(),
-                Guid.NewGuid(),
-                PaymentPartyType.Customer,
-                CustomerId,
-                200m,
-                "Duplicate",
-                Day.Date),
-            AuditActions.PaymentReceiptReversed),
-        (new PaymentAllocationCreatedDomainEvent(
-                ShopA,
-                Guid.NewGuid(),
-                Guid.NewGuid(),
-                PaymentAllocationTargetType.CustomerInvoice,
-                Guid.NewGuid(),
-                200m),
-            AuditActions.PaymentAllocationCreated),
-        (new PaymentAllocationReleasedDomainEvent(
-                ShopA,
-                Guid.NewGuid(),
-                Guid.NewGuid(),
-                Guid.NewGuid(),
-                PaymentAllocationTargetType.CustomerInvoice,
-                Guid.NewGuid(),
-                200m,
-                "Duplicate"),
-            AuditActions.PaymentAllocationReleased),
-        (new OfflineSubmissionReceivedDomainEvent(ShopA, Guid.NewGuid(), "dev-1", "cs-1", "INV-OFF-1", OfflineSubmissionSource.Sync, Now),
-            AuditActions.OfflineSubmissionReceived),
-        (new OfflineInvoicePostedDomainEvent(
-                ShopA,
-                Guid.NewGuid(),
-                "INV-OFF-1",
-                "dev-1",
-                "cs-1",
-                100m,
-                18m,
-                100m,
-                0m,
-                PaymentMethod.Cash,
-                1,
-                Day.Date),
-            AuditActions.OfflineInvoicePosted),
-        (new ReconciliationIssueRaisedDomainEvent(
-                ShopA,
-                Guid.NewGuid(),
-                null,
-                Guid.NewGuid(),
-                "dev-1",
-                "cs-1",
-                "INV-OFF-1",
-                ReconciliationIssueType.StockVariance,
-                "Offline.Stock"),
-            AuditActions.ReconciliationIssueRaised),
-        (new ReconciliationCaseEscalatedDomainEvent(
-                ShopA,
-                Guid.NewGuid(),
-                null,
-                "dev-1",
-                "cs-1",
-                "INV-OFF-1",
-                ReconciliationIssueType.ProvenanceReview,
-                "Offline.Provenance"),
-            AuditActions.ReconciliationCaseEscalated),
-        (new ReconciliationCaseResolvedDomainEvent(
-                ShopA,
-                Guid.NewGuid(),
-                null,
-                "dev-1",
-                "cs-1",
-                "INV-OFF-1",
-                ReconciliationIssueType.StockVariance,
-                "Offline.Stock",
-                ReconciliationAction.AcknowledgeVariance,
-                "Verified",
-                null,
-                null),
-            AuditActions.ReconciliationCaseResolved),
-    ];
-
-    private static Sale CreateOnlineSale(string invoiceNumber, decimal paidAmount, decimal dueAmount)
-    {
-        var line = new SaleLineInput(
-            ShopA,
-            SaleLineType.Goods,
-            ItemId,
-            BatchId,
-            null,
-            "Basmati Rice",
-            "BAR-001",
-            1m,
-            700m,
-            1000m,
-            1100m,
-            18m,
-            true,
-            false,
-            PreTaxAmountBeforeDiscount: 847.46m,
-            TaxableAmount: 847.46m,
-            TaxAmount: 152.54m,
-            TotalAmount: 1000.00m);
-
-        return Sale.Record(
-            ShopA,
-            UserId,
-            $"idem-{invoiceNumber}",
-            new string('h', 64),
-            invoiceNumber,
-            [line],
-            CustomerId,
-            "Asha Verma",
-            "9876543210",
-            dueAmount > 0m ? PaymentMethod.Credit : PaymentMethod.Cash,
-            paidAmount,
-            dueAmount,
-            Now,
-            Day).Value;
-    }
-
-    private static Sale CreateOfflineSale(string invoiceNumber, string deviceId, string clientSaleId)
-    {
-        var item = SaleItem.CreateGoods(
-            ShopA,
-            ItemId,
-            BatchId,
-            "Basmati Rice",
-            "BAR-001",
-            1m,
-            700m,
-            1000m,
-            1100m,
-            18m,
-            true,
-            false,
-            preTaxAmountBeforeDiscount: 847.46m,
-            taxableAmount: 847.46m,
-            taxAmount: 152.54m,
-            totalAmount: 1000.00m);
-
-        return Sale.Create(
-            ShopA,
-            UserId,
-            $"offline-{clientSaleId}",
-            new string('f', 64),
-            invoiceNumber,
-            CustomerId,
-            "Asha Verma",
-            "9876543210",
-            PaymentMethod.Cash,
-            Now,
-            Day,
-            1000.00m,
-            0m,
-            1000.00m,
-            152.54m,
-            [item],
-            source: SaleSource.Offline,
-            clientSaleId: clientSaleId,
-            deviceId: deviceId,
-            syncedAt: Now);
-    }
-
-    private static void AssertFactEnvelope(JsonElement root, string expectedAction, string expectedEntityType, Guid expectedEntityId)
-    {
-        Assert.Equal(expectedAction, root.GetProperty("action").GetString());
-        Assert.Equal("Fact", root.GetProperty("category").GetString());
-        Assert.Equal(ShopA.ToString("D"), root.GetProperty("shopId").GetString());
-        var entity = root.GetProperty("entity");
-        Assert.Equal(expectedEntityType, entity.GetProperty("type").GetString());
-        Assert.Equal(expectedEntityId.ToString("D"), entity.GetProperty("id").GetString());
-    }
-
-    private static void AssertActor(
-        JsonElement root,
-        string expectedKind,
-        Guid expectedUserId,
-        string expectedRole,
-        string? expectedDeviceId)
-    {
-        var actor = root.GetProperty("actor");
-        Assert.Equal(expectedKind, actor.GetProperty("kind").GetString());
-        Assert.Equal(expectedUserId.ToString("D"), actor.GetProperty("userId").GetString());
-        Assert.Equal(expectedRole, actor.GetProperty("role").GetString());
-        if (expectedDeviceId is null)
-        {
-            Assert.Equal(JsonValueKind.Null, actor.GetProperty("deviceId").ValueKind);
-        }
-        else
-        {
-            Assert.Equal(expectedDeviceId, actor.GetProperty("deviceId").GetString());
-        }
-    }
-
-    private static CaptureHarness CreateHarness()
-    {
-        var services = new ServiceCollection();
-        services.AddAuditCapture();
-        using var provider = services.BuildServiceProvider();
-        var manifest = provider.GetRequiredService<AuditManifest>();
-        var actionMap = provider.GetRequiredService<AuditActionMap>();
-        var classifier = provider.GetRequiredService<IAuditFieldClassifier>();
-
-        var actorScope = new AuditActorScope();
-        var session = Substitute.For<ICurrentSessionContext>();
-        session.UserId.Returns(UserId);
-        session.ActiveShopId.Returns(ShopA);
-
-        var httpContext = new DefaultHttpContext();
-        httpContext.Request.Path = "/api/sales";
-        httpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("active_shop_role", "Owner")]));
-        var httpAccessor = Substitute.For<IHttpContextAccessor>();
-        httpAccessor.HttpContext.Returns(httpContext);
-
-        var auditContext = new HttpAuditContext(session, httpAccessor, actorScope);
-        var buffer = new AuditStagingBuffer();
-        var interceptor = new AuditCaptureInterceptor(
-            auditContext,
-            buffer,
-            new AuditEventWriter(fieldClassifier: classifier),
-            TimeProvider.System,
-            manifest,
-            actionMap);
-
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase($"audit-sales-{Guid.NewGuid():N}")
-            .AddInterceptors(interceptor)
-            .Options;
-
-        var bus = Substitute.For<IMessageBus>();
-        var context = new ApplicationDbContext(options, messageBus: bus, auditStagingBuffer: buffer);
-        return new CaptureHarness(context, actorScope, bus);
-    }
-
-    private sealed record CaptureHarness(
-        ApplicationDbContext Context,
-        AuditActorScope ActorScope,
-        IMessageBus MessageBus);
 }

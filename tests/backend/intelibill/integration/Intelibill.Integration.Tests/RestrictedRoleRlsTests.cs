@@ -133,7 +133,9 @@ public sealed class RestrictedRoleRlsTests(PostgreSqlTestFixture fixture) : IAsy
     {
         await using var connection = await OpenRuntimeConnectionAsync();
         await using var metadata = new NpgsqlCommand(
-            "select c.relrowsecurity and c.relforcerowsecurity and exists(select 1 from pg_policies p where p.tablename=c.relname and p.qual is not null and p.with_check is not null) from pg_class c where c.relname=@table",
+            "select c.relrowsecurity and c.relforcerowsecurity and exists(select 1 from pg_policies p where " +
+            "p.tablename=c.relname and p.qual is not null and p.with_check is not null) from pg_class c where " +
+            "c.relname=@table",
             connection);
         metadata.Parameters.AddWithValue("table", table);
         Assert.Equal(true, await metadata.ExecuteScalarAsync());

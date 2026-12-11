@@ -83,7 +83,7 @@ public sealed class ReturnAdjustmentReader(
             .Select(r => r.Id)
             .ToArray();
         var creditNoteCodes = returnIdsWithStoreCredit.Length == 0
-            ? new Dictionary<Guid, string>()
+            ? []
             : (await creditNoteRepository.GetByReturnIdsAsync(shopId, returnIdsWithStoreCredit, cancellationToken))
                 .ToDictionary(note => note.Id, note => note.Code);
 

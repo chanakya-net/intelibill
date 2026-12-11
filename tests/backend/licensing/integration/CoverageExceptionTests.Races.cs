@@ -77,6 +77,16 @@ public sealed partial class CoverageExceptionTests
         Assert.Equal(0L, await f.Checkout.Delivery.MerchantScalarAsync(
             $"SELECT count(*) FROM public.merchant_coverage_exception_cutoffs WHERE account_id='{p.Account}'"));
 
+        await VerifyConsumedPermitAsync(f, p, term, manager, secondPermit);
+    }
+
+    private static async Task VerifyConsumedPermitAsync(
+        SubscriptionRenewalFixture f,
+        SubscriptionRenewalFixture.Package p,
+        Guid term,
+        SessionRefreshCookieBrowser manager,
+        DevicePermitObservationTests.Permit secondPermit)
+    {
         // Order 3: Consume wins -> durable cutoff committed on Merchant -> late permit issuance capped at <= cutoff.
         await DrainAtAsync(f, EarlyStart.AddMinutes(10), licensing: false);
         var finalCutover = secondPermit.ValidUntil;

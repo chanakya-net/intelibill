@@ -13,9 +13,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Infrastructure.Services.Exports;
 
+#pragma warning disable CA1506 // Preserve query order and the shared export snapshot.
 /// <summary>Reads non-sales voucher sources inside the caller's tenant-scoped export snapshot.</summary>
 public sealed partial class TallySupplementalVouchers(ApplicationDbContext db, IBusinessClock clock) : ITallySupplementalVouchers
+#pragma warning restore CA1506
 {
+#pragma warning disable CA1062 // An explicit null guard on ledgers would change exception behavior.
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<TallySupplementalResult>> ReadAsync(
         Guid shopId,
         DateOnly from,
@@ -75,6 +79,8 @@ public sealed partial class TallySupplementalVouchers(ApplicationDbContext db, I
 
         return new TallySupplementalResult(vouchers.Rows, vouchers.Voided, budget.Consumed);
     }
+#pragma warning restore IB1004
+#pragma warning restore CA1062
 
     private static bool RefuseProjection(
         ErrorOr<Success> result,
@@ -83,16 +89,22 @@ public sealed partial class TallySupplementalVouchers(ApplicationDbContext db, I
         result.IsError && (budget.Exceeded || !ledgers.IsDiscoveringMasters);
 
     private static AccountingVoucher Voucher(
-        string id,
-        string number,
-        string type,
-        DateOnly date,
+        (string Id, string Number, string Type, DateOnly Date) header,
         IReadOnlyList<AccountingVoucherLine> lines,
         string? narration = null,
         string? reference = null,
         DateOnly? referenceDate = null,
         string? party = null) =>
-        new(id, number, type, date, reference ?? number, referenceDate ?? date, narration, lines) { PartyLedger = party };
+        new(
+            header.Id,
+            header.Number,
+            header.Type,
+            header.Date,
+            reference ?? header.Number,
+            referenceDate ?? header.Date,
+            narration,
+            lines)
+        { PartyLedger = party };
 
     private static string Cash(TallyLedgerResolver ledgers) => ledgers.Ledger("Cash", "", "Cash", "Cash-in-Hand");
 
@@ -195,7 +207,7 @@ public sealed partial class TallySupplementalVouchers(ApplicationDbContext db, I
     {
         public TallyLedgerResolver Ledgers { get; } = ledgers;
         public List<AccountingVoucher> Rows { get; } = [];
-        public HashSet<string> Voided { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> Voided { get; } = [with(StringComparer.Ordinal)];
     }
 
     private sealed class ReadBudget(int limit, CancellationToken ct)

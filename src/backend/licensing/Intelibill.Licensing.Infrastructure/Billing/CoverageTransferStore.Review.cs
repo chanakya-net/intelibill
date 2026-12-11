@@ -76,6 +76,11 @@ internal sealed partial class CoverageTransferStore
         }
 
         var rows = await ConsentsAsync(transferId, ct);
+        return EvaluateConsents(p, rows, now);
+    }
+
+    private static CoverageTransferReviewCheck EvaluateConsents(Proposal p, ConsentRow[] rows, DateTimeOffset now)
+    {
         var bindings = new List<CoverageTransferConsentBinding>(Purposes.Length);
         foreach (var purpose in Purposes)
         {

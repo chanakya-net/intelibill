@@ -165,12 +165,21 @@ public sealed partial class ShopSetupGateLicensingTests
         Assert.Equal("7s", await LockTimeoutAsync(db));
     }
 
-    private async Task<(ApiWebApplicationFactory Host, HttpClient Client, Guid Shop, Binding Binding, DateTimeOffset End)> OpenStockedShopAsync(
+    private async Task<(
+        ApiWebApplicationFactory Host,
+        HttpClient Client,
+        Guid Shop,
+        Binding Binding,
+        DateTimeOffset End)> OpenStockedShopAsync(
         string? email = null)
     {
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         var host = CreateHost();
+#pragma warning restore CA2000
         await host.InitializeAsync();
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
         var client = CreateClient(host);
+#pragma warning restore CA2000
         if (email is not null)
         {
             await RegisterAsync(client, email);

@@ -31,6 +31,8 @@ public sealed class TillLatePosting : BaseEntity
 
         EvidenceReason = reason.Trim();
     }
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on tenderLines would change exception behavior.
     public static ErrorOr<TillLatePosting> Record(Guid shopId, Guid submissionId, Guid saleId, Guid caseId, Guid? sessionId,
         Guid? closeId, DateOnly businessDate, DateTimeOffset occurredAt, DateTimeOffset recordedAt, Guid cashierId,
         IReadOnlyList<TenderLine> tenderLines, string evidenceStatus, string managerReason)
@@ -71,4 +73,6 @@ public sealed class TillLatePosting : BaseEntity
             ManagerReason = managerReason.Trim()
         };
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 }

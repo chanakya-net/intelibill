@@ -78,6 +78,11 @@ internal sealed class InventoryBatchConfiguration : IEntityTypeConfiguration<Inv
 
         builder.Property(b => b.UpdatedBy);
 
+        ConfigureIndexesAndRelationships(builder);
+    }
+
+    private static void ConfigureIndexesAndRelationships(EntityTypeBuilder<InventoryBatch> builder)
+    {
         builder.HasIndex(b => new { b.ShopId, b.ItemId, b.BatchNumber })
             .IsUnique()
             .HasFilter("is_voided = false");

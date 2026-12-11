@@ -28,8 +28,6 @@ public sealed class CustomersControllerTests(PostgreSqlTestFixture fixture) : IA
     });
 
     private static string UniqueEmail() => $"customers-{Guid.NewGuid():N}@test.com";
-    private static string UniqueBarcode() => $"CUST-{Guid.NewGuid():N}";
-
     private static async Task<string> RegisterAsync(HttpClient client)
     {
         var response = await client.EnrollAsync(new
@@ -281,7 +279,7 @@ public sealed class CustomersControllerTests(PostgreSqlTestFixture fixture) : IA
             confirmPassword = staffPassword,
             role = "Staff",
         });
-        var addUserResponse = await client.SeedVerifiedStaffAsync(addUserRequest);
+        using var addUserResponse = await client.SeedVerifiedStaffAsync(addUserRequest);
         addUserResponse.EnsureSuccessStatusCode();
 
         var staffToken = await LoginAsync(client, staffEmail, staffPassword);
@@ -449,7 +447,7 @@ public sealed class CustomersControllerTests(PostgreSqlTestFixture fixture) : IA
             confirmPassword = staffPassword,
             role = "Staff",
         });
-        var addUserResponse = await client.SeedVerifiedStaffAsync(addUserRequest);
+        using var addUserResponse = await client.SeedVerifiedStaffAsync(addUserRequest);
         addUserResponse.EnsureSuccessStatusCode();
 
         var staffToken = await LoginAsync(client, staffEmail, staffPassword);

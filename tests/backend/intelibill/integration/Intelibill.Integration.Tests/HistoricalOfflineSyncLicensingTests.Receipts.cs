@@ -9,10 +9,12 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class HistoricalOfflineSyncLicensingTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData(true, 0)]
     [InlineData(false, 10)]
     public async Task Offline_receipt_posts_its_original_zero_gst_amount_and_one_stock_movement(bool taxIncluded, int discount)
+#pragma warning restore CA1506
     {
         var start = At("2027-01-20T12:00:00Z");
         var end = start.AddHours(1);
@@ -100,8 +102,10 @@ public sealed partial class HistoricalOfflineSyncLicensingTests
         Assert.False(await db.Sales.AnyAsync(x => x.ShopId == actor.Shop, Ct));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Offline_service_receipt_with_no_sac_posts_without_stock_changes()
+#pragma warning restore CA1506
     {
         var start = At("2027-01-20T12:00:00Z");
         var end = start.AddHours(1);

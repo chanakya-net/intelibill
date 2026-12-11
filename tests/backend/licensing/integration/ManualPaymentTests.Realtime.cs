@@ -9,8 +9,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class ManualPaymentTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task OpenBillingStreamObservesCommittedReceiptAndRejectsAnotherAccount()
+#pragma warning restore CA1506
     {
         await using var renewal = await RefundApprovalTests.StartAsync(database, RefundApprovalTests.Instant, Settings);
         var fixture = renewal.Checkout;

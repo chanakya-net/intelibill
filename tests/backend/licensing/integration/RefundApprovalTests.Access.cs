@@ -4,7 +4,9 @@ using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class RefundApprovalTests
+#pragma warning restore CA1506
 {
     // A property: static initializers across partial files have no defined order.
     private static DateTimeOffset Boundary => Instant.AddDays(10);
@@ -16,6 +18,11 @@ public sealed partial class RefundApprovalTests
     public async Task ExplicitAccessTreatmentAffectsOnlyTheNamedTerm(string treatment)
     {
         await using var fixture = await StartAsync(database, Instant);
+        await VerifySubscriptionTreatmentAsync(treatment, fixture);
+    }
+
+    private static async Task VerifySubscriptionTreatmentAsync(string treatment, SubscriptionRenewalFixture fixture)
+    {
         var (package, named, independent, request) = await TwoSubscriptionsAsync(fixture);
         var original = await TermAsync(named.Shops[0]);
         var paidThrough = original.GetProperty("paidThrough").GetDateTimeOffset();
@@ -206,13 +213,17 @@ public sealed partial class RefundApprovalTests
         string.Join('|',
             (await TermAsync(independent)).GetRawText(),
             await fixture.ScalarAsync(
-                "SELECT string_agg(term_id::text || starts_at::text || ends_at::text || capacity::text, ',' ORDER BY term_id) FROM public.subscription_coverage_terms"),
+                "SELECT string_agg(term_id::text || starts_at::text || ends_at::text || capacity::text, ',' ORDER " +
+                "BY term_id) FROM public.subscription_coverage_terms"),
             await fixture.ScalarAsync(
-                "SELECT string_agg(term_id::text || price_paise::text || anchor_local::text, ',' ORDER BY term_id) FROM public.subscription_term_facts"),
+                "SELECT string_agg(term_id::text || price_paise::text || anchor_local::text, ',' ORDER BY " +
+                "term_id) FROM public.subscription_term_facts"),
             await fixture.ScalarAsync(
-                "SELECT string_agg(shop_id::text || coalesce(term_id::text, '') || request_id::text, ',' ORDER BY shop_id) FROM public.shop_affiliations"),
+                "SELECT string_agg(shop_id::text || coalesce(term_id::text, '') || request_id::text, ',' ORDER BY " +
+                "shop_id) FROM public.shop_affiliations"),
             await fixture.ScalarAsync(
-                "SELECT string_agg(merchant_user_id::text || role::text || status::text, ',' ORDER BY merchant_user_id) FROM public.billing_account_members"),
+                "SELECT string_agg(merchant_user_id::text || role::text || status::text, ',' ORDER BY " +
+                "merchant_user_id) FROM public.billing_account_members"),
             await fixture.CountAsync("payment_fulfilments"), await fixture.CountAsync("verified_payments"),
             await fixture.CountAsync("payment_confirmations"), await fixture.CountAsync("payment_events"),
             await fixture.CountAsync("operational_restrictions"), await fixture.CountAsync("operational_closures"),

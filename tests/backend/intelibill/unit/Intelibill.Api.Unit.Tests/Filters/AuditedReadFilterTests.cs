@@ -181,7 +181,7 @@ public sealed class AuditedReadFilterTests : IDisposable
             DisplayName = "TestController.Download",
             EndpointMetadata = endpointMetadata,
         };
-        var routeData = new RouteData(routeValues ?? new RouteValueDictionary());
+        var routeData = new RouteData(routeValues ?? []);
         var actionContext = new ActionContext(httpContext, routeData, actionDescriptor);
         return new ResultExecutingContext(actionContext, [], result, controller: new object());
     }

@@ -34,6 +34,7 @@ public sealed partial class RateLimitKeyHasher
     // An empty entry stands for unkeyed hashing.
     private readonly byte[][] _keys;
 
+#pragma warning disable CA1062 // An explicit null guard on options would change exception behavior.
     public RateLimitKeyHasher(
         IOptions<RateLimitingOptions> options,
         IHostEnvironment? environment = null,
@@ -60,6 +61,7 @@ public sealed partial class RateLimitKeyHasher
             _keys = TryParseKey(value.PreviousBucketKey, out var previous) ? [current, previous] : [current];
         }
     }
+#pragma warning restore CA1062
 
     /// <summary>One key per configured secret, the current secret first.</summary>
     public IReadOnlyList<string> Hash(string material)
@@ -102,6 +104,7 @@ public sealed partial class RateLimitKeyHasher
     // running below its intended strength rather than a passing condition.
     [LoggerMessage(Level = LogLevel
         .Error, Message =
-            "RateLimiting:BucketKey is not configured; rate-limit buckets are hashed without a key. Limits still hold across replicas, but supply a base64 32-byte key from the secret store.")]
+            "RateLimiting:BucketKey is not configured; rate-limit buckets are hashed without a key. "
+                + "Limits still hold across replicas, but supply a base64 32-byte key from the secret store.")]
     private static partial void LogUnkeyed(ILogger logger);
 }

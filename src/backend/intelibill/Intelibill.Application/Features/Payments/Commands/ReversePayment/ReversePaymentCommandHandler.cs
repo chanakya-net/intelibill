@@ -40,6 +40,7 @@ public sealed class ReversePaymentCommandHandler(
     PaymentCompletionPolicy completionPolicy,
     ReversalLedgerEntryPoster ledgerEntryPoster)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.ExistingPayment)]
     public async Task<ErrorOr<PaymentReceiptDto>> HandleAsync(ReversePaymentCommand command, CancellationToken cancellationToken)
     {
@@ -73,6 +74,7 @@ public sealed class ReversePaymentCommandHandler(
             ct => ReverseAsync(receipt, reason, command, ct),
             cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<PaymentReceiptDto>> ReverseAsync(
         PaymentReceipt receipt,
@@ -137,44 +139,11 @@ public sealed class ReversePaymentCommandHandler(
             return permitted.Errors;
         }
 
-        var ledgerEntryId = await ledgerEntryPoster.PostReversalLedgerEntryAsync(
-            receipt,
-            reason,
-            businessDate,
-            actorUserId,
-            expensesToVoid.Value,
-            cancellationToken);
-        if (ledgerEntryId.IsError)
-        {
-            return ledgerEntryId.Errors;
-        }
-
-        var reversal = PaymentReversal.Create(
-            receipt,
-            reason,
-            ledgerEntryId.Value,
-            businessDate,
-            actorUserId,
-            command.SettlementEvidence,
-            locked.Value);
+        var source = new ReversalSource(receipt, reason, actorUserId, businessDate, expensesToVoid.Value);
+        var reversal = await StageReversalAsync(command, source, locked.Value, acquired.Value, cancellationToken);
         if (reversal.IsError)
         {
             return reversal.Errors;
-        }
-
-        var appended = await settlement.AppendAsync(
-            acquired.Value,
-            receipt.PartyType == PaymentPartyType.Customer
-                ? TillMovementSource.CustomerPaymentReversal
-                : TillMovementSource.SupplierPaymentReversal,
-            reversal.Value.Id,
-            actorUserId,
-            command.OperationKey,
-            command.SettlementEvidence,
-            cancellationToken);
-        if (appended.IsError)
-        {
-            return appended.Errors;
         }
 
         await receiptRepository.AddReversalAsync(reversal.Value, cancellationToken);
@@ -254,4 +223,62 @@ public sealed class ReversePaymentCommandHandler(
         string Reason,
         TillPostingContext? Till,
         TillSettlementEvidence? SettlementEvidence);
+
+    private sealed record ReversalSource(
+        PaymentReceipt Receipt,
+        string Reason,
+        Guid ActorUserId,
+        DateOnly BusinessDate,
+        List<Expense> Expenses);
+
+    private async Task<ErrorOr<PaymentReversal>> StageReversalAsync(
+        ReversePaymentCommand command,
+        ReversalSource source,
+        IReadOnlyList<PaymentAllocation> allocations,
+        TillSession? session,
+        CancellationToken cancellationToken)
+    {
+        var (receipt, reason, actorUserId, businessDate, expensesToVoid) = source;
+        var ledgerEntryId = await ledgerEntryPoster.PostReversalLedgerEntryAsync(
+            receipt,
+            reason,
+            businessDate,
+            actorUserId,
+            expensesToVoid,
+            cancellationToken);
+        if (ledgerEntryId.IsError)
+        {
+            return ledgerEntryId.Errors;
+        }
+
+        var reversal = PaymentReversal.Create(
+            receipt,
+            reason,
+            ledgerEntryId.Value,
+            businessDate,
+            actorUserId,
+            command.SettlementEvidence,
+            allocations);
+        if (reversal.IsError)
+        {
+            return reversal.Errors;
+        }
+
+        var appended = await settlement.AppendAsync(
+            session,
+            receipt.PartyType == PaymentPartyType.Customer
+                ? TillMovementSource.CustomerPaymentReversal
+                : TillMovementSource.SupplierPaymentReversal,
+            reversal.Value.Id,
+            actorUserId,
+            command.OperationKey,
+            command.SettlementEvidence,
+            cancellationToken);
+        if (appended.IsError)
+        {
+            return appended.Errors;
+        }
+
+        return reversal.Value;
+    }
 }

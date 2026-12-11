@@ -30,8 +30,10 @@ public sealed class TillClose : BaseEntity
     public string CashierName { get; private set; } = string.Empty;
     public Guid CashierId { get; private set; }
     private TillClose() { }
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static TillClose Record(TillSession session, TillTotals totals, decimal expectedCash, decimal countedCash,
         Guid actorId, DateTimeOffset now, string? reason, bool overdue, bool awaitingReview, string? overrideReason) =>
+#pragma warning restore IB1004
         new()
         {
             ShopId = session.ShopId,

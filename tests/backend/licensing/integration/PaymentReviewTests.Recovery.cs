@@ -62,8 +62,10 @@ public sealed partial class PaymentReviewTests
         Assert.Equal(1L, await fixture.Checkout.CountAsync("payment_fulfilments"));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task CoverageHoldRetainsVerifiedPaymentWithSlightProviderClockSkew()
+#pragma warning restore CA1506
     {
         var probe = new SimulatorPurchaseTests.GatewayProbe();
         await using var fixture = await SubscriptionRenewalFixture.StartAsync(database, ShopTrialFixture.Start, ManualPaymentTests.Settings,

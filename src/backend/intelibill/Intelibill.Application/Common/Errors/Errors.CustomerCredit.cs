@@ -20,7 +20,8 @@ public static partial class Errors
         public static Error LimitExceeded =>
             Error.Conflict(
                 "Customer.CreditLimitExceeded",
-                "This due would take the customer over their credit limit. Collect more now, or ask an owner or manager to approve an override.");
+                "This due would take the customer over their credit limit. Collect more now, or ask "
+                + "an owner or manager to approve an override.");
 
         public static Error OverrideNotPermitted =>
             Error.Forbidden(

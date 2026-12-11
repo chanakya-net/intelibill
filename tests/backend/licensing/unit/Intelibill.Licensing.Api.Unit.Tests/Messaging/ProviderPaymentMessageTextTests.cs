@@ -68,7 +68,7 @@ public sealed class ProviderPaymentMessageTextTests
             Caller, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Correction, Secret, Bytes),
     };
 
-    public static TheoryData<string> Cases => new(Messages.Keys);
+    public static TheoryData<string> Cases => [with(Messages.Keys)];
 
     [Theory]
     [MemberData(nameof(Cases))]

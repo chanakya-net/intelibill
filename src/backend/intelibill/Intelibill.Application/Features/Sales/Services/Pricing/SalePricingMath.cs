@@ -52,19 +52,11 @@ internal static class SalePricingMath
         return RoundMoney(Math.Max(0m, grossBeforeDiscount - grossDiscount));
     }
 
-    internal static decimal CalculateRevenueForCostCheck(
-        decimal taxableAmount,
-        decimal taxRatePercent,
-        bool isPriceIncludingTax)
-    {
-        return RoundMoney(taxableAmount);
-    }
+    internal static decimal CalculateRevenueForCostCheck(decimal taxableAmount) =>
+        RoundMoney(taxableAmount);
 
-    internal static decimal CalculateDiscountCapacity(
-        decimal taxableAmount,
-        decimal costTotal,
-        decimal taxRatePercent,
-        bool isPriceIncludingTax) => SaleEconomicsCalculator.DiscountCapacity(taxableAmount, costTotal);
+    internal static decimal CalculateDiscountCapacity(decimal taxableAmount, decimal costTotal) =>
+        SaleEconomicsCalculator.DiscountCapacity(taxableAmount, costTotal);
 
     internal static decimal CalculateLineDiscountAmount(InstantDiscount discount, decimal preTaxAmount)
     {
@@ -192,6 +184,15 @@ internal static class SalePricingMath
             return result;
         }
 
+        return AllocateByRemainder(eligibleDrafts, result, totalCents, subtotalCents);
+    }
+
+    private static decimal[] AllocateByRemainder(
+        IReadOnlyList<LineDraft> eligibleDrafts,
+        decimal[] result,
+        long totalCents,
+        long subtotalCents)
+    {
         var allocations = new long[eligibleDrafts.Count];
         var remainders = new decimal[eligibleDrafts.Count];
         var capacities = eligibleDrafts.Select(d => ToCents(d.SaleDiscountCapacity)).ToArray();

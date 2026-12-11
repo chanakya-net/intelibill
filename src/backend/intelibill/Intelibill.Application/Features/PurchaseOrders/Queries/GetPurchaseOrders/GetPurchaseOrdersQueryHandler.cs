@@ -30,9 +30,11 @@ public sealed class GetPurchaseOrdersQueryHandler(
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 100;
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public Task<ErrorOr<PurchaseOrderPagedResultDto>> HandleAsync(GetPurchaseOrdersQuery query, CancellationToken cancellationToken) =>
         history.ReadAsync(query.ActorUserId, query.ActiveShopId, query.Session, ct => ReadAsync(query, ct), cancellationToken);
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<PurchaseOrderPagedResultDto>> ReadAsync(GetPurchaseOrdersQuery query, CancellationToken cancellationToken)
     {

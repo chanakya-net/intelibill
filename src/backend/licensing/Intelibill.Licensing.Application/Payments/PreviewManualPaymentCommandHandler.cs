@@ -12,7 +12,7 @@ public sealed class PreviewManualPaymentCommandHandler(IManualPaymentStore store
     public Task<ErrorOr<ManualPaymentPreview>> Handle(PreviewManualPaymentCommand message, CancellationToken ct)
     {
         var (caller, account, order, command) = message;
-        return store.InManualScopeAsync<ManualPaymentPreview>(caller, account, order, false, true, async (_, token) =>
+        return store.InManualScopeAsync<ManualPaymentPreview>(caller, (account, order), false, true, async (_, token) =>
         {
             var input = await inputs.ValidateAsync(account, order, command, token);
             if (input.IsError)

@@ -5,7 +5,9 @@ using static Intelibill.Licensing.Integration.Tests.CapacityIncreaseQuoteTests;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class CoverageReplacementTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData(true)]
@@ -21,7 +23,8 @@ public sealed partial class CoverageReplacementTests
         if (changedOwner)
         {
             await LicensingPostgreSqlFixture.ExecuteAsync(f.Checkout.Delivery.MerchantDb,
-                $"UPDATE shop_memberships SET authority_version=authority_version+1 WHERE user_id='{shop.UserId}' AND shop_id='{shop.ShopId}'");
+                $"UPDATE shop_memberships SET authority_version=authority_version+1 WHERE user_id='{shop.UserId}' " +
+                $"AND shop_id='{shop.ShopId}'");
         }
         else
         {

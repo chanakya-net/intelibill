@@ -12,8 +12,10 @@ namespace Intelibill.Integration.Tests;
 [Collection("Integration Tests")]
 public sealed class GstCreditNoteVoidTests(PostgreSqlTestFixture fixture) : BusinessPostingPeriodTestBase(fixture)
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task VoidReturnWithCreditNote_CancelsNoteAndAppendsPositiveCancellationRowsInOriginalPeriod()
+#pragma warning restore CA1506
     {
         using var shop = await OpenShopAsync();
         var stock = await StockAsync(shop);

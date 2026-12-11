@@ -37,7 +37,8 @@ public sealed partial class AdminRecoveryTests(LicensingPostgreSqlFixture databa
         Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(recovering, HttpMethod.Get, Session));
         Assert.Equal(HttpStatusCode.Unauthorized, await fixture.SignInStatusAsync(OwnerEmail, fixture.Password, fixture.Seed));
 
-        using var replay = await PostAsync(fixture.Browser(), RecoveryCode,
+        using var replayBrowser = fixture.Browser();
+        using var replay = await PostAsync(replayBrowser, RecoveryCode,
             new { email = OwnerEmail, password = fixture.Password, recoveryCode = fixture.Codes[0] });
         Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
         using var resume = await ResumeAsync(fixture);
@@ -49,7 +50,8 @@ public sealed partial class AdminRecoveryTests(LicensingPostgreSqlFixture databa
         Assert.Equal(10, codes.Length);
         using var renewed = await fixture.OwnerAsync(seed);
         Assert.Equal(HttpStatusCode.NoContent, await StatusAsync(renewed, HttpMethod.Get, Business));
-        using var stale = await PostAsync(fixture.Browser(), RecoveryCode,
+        using var staleBrowser = fixture.Browser();
+        using var stale = await PostAsync(staleBrowser, RecoveryCode,
             new { email = OwnerEmail, password = fixture.Password, recoveryCode = fixture.Codes[1] });
         Assert.Equal(HttpStatusCode.Unauthorized, stale.StatusCode);
 

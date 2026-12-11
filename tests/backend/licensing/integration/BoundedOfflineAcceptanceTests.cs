@@ -119,9 +119,11 @@ public sealed partial class BoundedOfflineAcceptanceTests(LicensingPostgreSqlFix
         Assert.Equal(expectedEnd, (await ReadAuthorityAsync(ownerClient, shopId)).GetProperty("validUntil").GetDateTimeOffset());
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task AssertLaterStockAndRevisionKeepDeadlineAsync(
         EntitlementDeliveryFixture fixture, AccessStatusFixture.Merchant owner, HttpClient ownerClient, string device,
         Guid leaseId, Guid grantId, EntitlementSnapshotV1 initialSnapshot, Guid firstPermitId, DateTimeOffset expectedEnd)
+#pragma warning restore IB1004
     {
         fixture.Hosts.Fixture.Clock.Now = fixture.Hosts.Fixture.Clock.Now.AddMinutes(1);
         await SeedGoodsStockAsync(owner, "Batch-2");
@@ -162,12 +164,14 @@ public sealed partial class BoundedOfflineAcceptanceTests(LicensingPostgreSqlFix
         Assert.Equal((expectedEnd, "AuthorityFreshness"), (afterRevision.ValidUntil, afterRevision.Reason));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<(long PermitsIssued, string RefusalCode)> AssertExactHalfOpenBoundaryAsync(
         EntitlementDeliveryFixture fixture,
         AccessStatusFixture.Merchant owner,
         AccessStatusFixture.Merchant staleOnly,
         HttpClient staleClient,
         string device, Guid leaseId, Guid grantId, EntitlementSnapshotV1 staleSnapshot, DateTimeOffset expectedEnd)
+#pragma warning restore IB1004
     {
         fixture.Hosts.Fixture.Clock.Now = expectedEnd.AddMicroseconds(-1);
         var lastAllowed = await DevicePermitObservationTests.Run.CompleteSnapshotAsync(owner, device, leaseId, grantId);

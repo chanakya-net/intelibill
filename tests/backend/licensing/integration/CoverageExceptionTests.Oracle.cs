@@ -191,8 +191,10 @@ public sealed partial class CoverageExceptionTests
         }
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task CompareProductionRosterFunctionsAsync(SubscriptionRenewalFixture f, Guid account, Guid term,
         OracleInterval[] expected, DateTimeOffset expectedStart, DateTimeOffset expectedEnd, PersistedHandoff[] handoffs)
+#pragma warning restore IB1004
     {
         var prodJson = (string)(await f.ScalarAsync($"""
             SELECT jsonb_agg(jsonb_build_object(

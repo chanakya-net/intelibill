@@ -17,8 +17,9 @@ namespace Intelibill.Licensing.Integration.Tests;
 internal sealed partial class MerchantReceiverAnswers : IDisposable
 {
     // Literal paths: these are the bytes on the wire, so a renamed constant must not move them.
-    internal static readonly HashSet<string> Receivers = new(StringComparer.Ordinal)
-    {
+    internal static readonly HashSet<string> Receivers =
+    [
+        with(StringComparer.Ordinal),
         "/internal/licensing/v1/capacity-reductions/consume",
         "/internal/licensing/v1/capacity-reductions/manifest",
         "/internal/licensing/v1/capacity-reductions/reserve",
@@ -33,7 +34,7 @@ internal sealed partial class MerchantReceiverAnswers : IDisposable
         "/internal/merchant/v1/capacity-reductions/observe",
         "/internal/merchant/v1/closures/validate",
         "/internal/merchant/v1/licensing/notice-recipients",
-    };
+    ];
 
     // Rewrites a sorted request body with the characters the sender wrote unescaped (such as + in an offset).
     private static readonly JsonSerializerOptions Unescaped = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };

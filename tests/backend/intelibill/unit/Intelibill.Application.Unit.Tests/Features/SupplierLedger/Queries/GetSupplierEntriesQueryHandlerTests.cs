@@ -138,7 +138,7 @@ public class GetSupplierEntriesQueryHandlerTests
             CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Single(result.Value);
-        Assert.Equal(SupplierLedgerEntryType.PaymentMade, result.Value[0].EntryType);
+        var ledgerEntry = Assert.Single(result.Value);
+        Assert.Equal(SupplierLedgerEntryType.PaymentMade, ledgerEntry.EntryType);
     }
 }

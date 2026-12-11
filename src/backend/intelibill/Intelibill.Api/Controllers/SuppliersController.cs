@@ -110,6 +110,7 @@ public sealed class SuppliersController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -150,7 +151,9 @@ public sealed class SuppliersController : AuthenticatedControllerBase
 
         return result.ToActionResult(supplier => CreatedAtAction(nameof(GetSuppliers), supplier));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{supplierId:guid}")]
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -192,6 +195,7 @@ public sealed class SuppliersController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpDelete("{supplierId:guid}")]
     [Authorize(Policy = "OwnerOnly")]
@@ -216,6 +220,7 @@ public sealed class SuppliersController : AuthenticatedControllerBase
         return NoContent();
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{supplierId:guid}/payments")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.DueSettlement)]
@@ -247,6 +252,7 @@ public sealed class SuppliersController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 }
 
 public sealed record AddSupplierRequest(

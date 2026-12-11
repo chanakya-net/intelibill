@@ -41,8 +41,10 @@ public sealed class RegisteredShopDirectoryTests(LicensingPostgreSqlFixture data
         Assert.DoesNotContain("items", await result.Content.ReadAsStringAsync());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task OutageDuplicatesReverseDeliveryAndLiveOnboardingPermission()
+#pragma warning restore CA1506
     {
         await using var f = await EntitlementDeliveryFixture.StartAsync(database, merchantServices: _ => { });
         var person = await AccessStatusFixture.SignInAsync(f.Hosts);
@@ -103,8 +105,10 @@ public sealed class RegisteredShopDirectoryTests(LicensingPostgreSqlFixture data
         Assert.True(revoked.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task HealthyCommitToSelectable()
+#pragma warning restore CA1506
     {
         await using var f = await EntitlementDeliveryFixture.StartAsync(database, liveDelivery: true,
             merchantExtras: new Dictionary<string, string?> { ["MerchantDeliveryPolling:Interval"] = "00:00:03" },
@@ -153,8 +157,10 @@ public sealed class RegisteredShopDirectoryTests(LicensingPostgreSqlFixture data
             $"Create request to provider selection: n={times.Length} p95={times[28]:F0} ms max={times[^1]:F0} ms."));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task RollbackLostRescopeReplyAndWorkerRestartRetainExactlyTheCommittedRecord()
+#pragma warning restore CA1506
     {
         await using var f = await EntitlementDeliveryFixture.StartAsync(database, merchantServices: _ => { });
         var owner = await AccessStatusFixture.SignInAsync(f.Hosts);

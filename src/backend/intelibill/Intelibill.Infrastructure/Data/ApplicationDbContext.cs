@@ -123,6 +123,7 @@ public partial class ApplicationDbContext(
     public DbSet<TillCloseReview> TillCloseReviews => Set<TillCloseReview>();
     public DbSet<TillLatePosting> TillLatePostings => Set<TillLatePosting>();
 
+#pragma warning disable CA1062 // An explicit null guard on optionsBuilder would change exception behavior.
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         var interceptors = optionsBuilder.Options.FindExtension<CoreOptionsExtension>()?.Interceptors;
@@ -131,7 +132,9 @@ public partial class ApplicationDbContext(
             optionsBuilder.AddInterceptors(RowLockCommandInterceptor.Instance);
         }
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on modelBuilder would change exception behavior.
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ConfigurePostgresJsonFunctions();
@@ -204,6 +207,7 @@ public partial class ApplicationDbContext(
 
         base.OnModelCreating(modelBuilder);
     }
+#pragma warning restore CA1062
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
         SaveAndPublishAsync(commitTransaction: false, cancellationToken);

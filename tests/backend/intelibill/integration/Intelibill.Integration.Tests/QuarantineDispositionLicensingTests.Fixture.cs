@@ -28,9 +28,13 @@ public sealed partial class QuarantineDispositionLicensingTests
         return (sale, held.Root, (await BatchAsync(sale)).Version);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task GrantAsync(Shop shop, DateTimeOffset end, DateTimeOffset? verified = null,
         CustomerSuspensionV1? security = null, bool accountSecurity = false,
         string state = "Active", bool enforced = true)
+#pragma warning restore CA1506
+#pragma warning restore IB1004
     {
         var shopId = ShopId(shop);
         var account = Guid.NewGuid();

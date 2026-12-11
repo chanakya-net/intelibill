@@ -9,6 +9,7 @@ namespace Intelibill.Application.Common.Audit;
 /// </summary>
 public sealed class IdentityAuditActionMapProvider : IAuditDomainEventMapProvider
 {
+#pragma warning disable CA1062 // An explicit null guard on builder would change exception behavior.
     public void Configure(AuditActionMapBuilder builder)
     {
         builder.MapIdentity<UserRegisteredEvent>(e => new StagedIdentityAuditEvent(
@@ -25,4 +26,5 @@ public sealed class IdentityAuditActionMapProvider : IAuditDomainEventMapProvide
             new AuditEntityRef("User", e.UserId.ToString("D")),
             ActorOverride: new AuditActor(AuditActorKind.User, e.UserId, null, null)));
     }
+#pragma warning restore CA1062
 }

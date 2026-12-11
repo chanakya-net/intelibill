@@ -41,7 +41,7 @@ public sealed class PreviewReopeningCommandHandler(IClosureStore closures, ISusp
                 return Errors.Reopening.AlreadyReopened;
             }
 
-            var impact = await ReopeningImpacts.ReadAsync(scope, terms, suspensions, clocks.Status, account, target, token);
+            var impact = await ReopeningImpacts.ReadAsync(scope, terms, suspensions, clocks.Status, (account, target), token);
             return impact with { OwnerConsents = await closures.ListOwnerConsentsAsync(account, closure, shop, token) };
         }, ct);
     }

@@ -29,7 +29,7 @@ internal sealed partial class TallyInventoryExport
             .Select(group => StockJournal(
                 $"{group.Key.Id:D}-stock", group.Key.Number, group.Key.Date, "Goods issued on zero-value sale",
                 group.Select(row => Movement(
-                    row.ItemId, row.BatchId, row.Unit, row.Scale, row.Quantity, row.Cost, Round(row.Cost * row.Quantity), false))
+                    (row.ItemId, row.BatchId), (row.Unit, row.Scale), row.Quantity, row.Cost, Round(row.Cost * row.Quantity), false))
                     .ToArray()))
             .ToList();
     }
@@ -55,7 +55,7 @@ internal sealed partial class TallyInventoryExport
     private static AccountingInventoryLine FreePurchaseMovement(PurchaseStockLine row)
     {
         var amount = TallySupplementalVouchers.PurchaseBaseAmount(row.Bill, row.Line);
-        return Movement(row.Lot.ItemId, row.Lot.InventoryBatchId, row.Unit, row.Scale, row.Lot.ReceivedQuantity,
+        return Movement((row.Lot.ItemId, row.Lot.InventoryBatchId), (row.Unit, row.Scale), row.Lot.ReceivedQuantity,
             amount / row.Lot.ReceivedQuantity, amount, true);
     }
 

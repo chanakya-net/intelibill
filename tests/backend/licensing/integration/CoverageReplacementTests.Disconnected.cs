@@ -71,6 +71,7 @@ public sealed partial class CoverageReplacementTests
 
     private async Task<SubscriptionRenewalFixture> PermitFixtureAsync(RSA key, BillingDelegationClock business)
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var checkout = await SimulatorPurchaseFixture.StartAsync(database, business, merchantExtras: new Dictionary<string, string?>
         {
             ["Jwt:AccessTokenExpiryMinutes"] = "360",
@@ -79,6 +80,7 @@ public sealed partial class CoverageReplacementTests
         }, merchantServices: services => services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
             .PostConfigure<TimeProvider>((options, clock) => options.TokenValidationParameters.LifetimeValidator =
                 (nbf, exp, _, _) => nbf <= clock.GetUtcNow().UtcDateTime && exp > clock.GetUtcNow().UtcDateTime));
+#pragma warning restore CA2000
         return new SubscriptionRenewalFixture(checkout);
     }
 

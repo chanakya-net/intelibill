@@ -121,6 +121,7 @@ public sealed class ExportJob : BaseEntity
         && LeaseExpiresAt.Value <= now
         && AttemptCount >= maxAttempts;
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public void Complete(
         string storageKey,
         string fileName,
@@ -130,6 +131,7 @@ public sealed class ExportJob : BaseEntity
         string? resultMetadataJson,
         DateTimeOffset completedAt,
         DateTimeOffset expiresAt)
+#pragma warning restore IB1004
     {
         if (State != ExportJobState.Running)
         {

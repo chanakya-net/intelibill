@@ -99,7 +99,7 @@ internal sealed partial class CoverageTransferShopConsentStore(
             return ConsentInvalid;
         }
 
-        await SaveAsync(terms, owner, kind, generation.Value, decision.OperationKey, hash, now, ct);
+        await SaveAsync(terms, owner, (kind, generation.Value), (decision.OperationKey, hash), now, ct);
         await tx.CommitAsync(ct);
         return View(t, [.. own, new(Guid.Empty, t.TransferId, generation.Value, kind, owner.ActorId, owner.MembershipId,
             owner.Version, decision.OperationKey, hash)], kind, owner, state);
@@ -190,17 +190,16 @@ internal sealed partial class CoverageTransferShopConsentStore(
     private async Task SaveAsync(
         CoverageTransferOwnerTermsV1 terms,
         Owner owner,
-        string kind,
-        int generation,
-        Guid key,
-        string hash,
+        (string Kind, int Generation) decision,
+        (Guid Key, string Hash) operation,
         DateTimeOffset now,
         CancellationToken ct)
     {
+        var (kind, generation) = decision;
         var t = terms.Transfer;
         var id = Guid.NewGuid();
         {
-            var statementRow = CreateCoverageTransferConsentEventRecordForSave(id, t, terms, owner, key, hash, generation, kind, now);
+            var statementRow = CreateCoverageTransferConsentEventRecordForSave(id, terms, owner, operation, decision, now);
             await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
             {
                 statementWrite.Add(statementRow);

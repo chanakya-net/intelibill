@@ -24,7 +24,9 @@ internal sealed class StubResponsesHandler(string outputText = "ok") : HttpMessa
                 new OpenAIClientOptions
                 {
                     Endpoint = new Uri("https://ai.example.test/v1"),
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
                     Transport = new HttpClientPipelineTransport(new HttpClient(this))
+#pragma warning restore CA2000
                 })
             .GetResponsesClient()
             .AsIChatClient(model);
@@ -36,7 +38,9 @@ internal sealed class StubResponsesHandler(string outputText = "ok") : HttpMessa
                 new OpenAIClientOptions
                 {
                     Endpoint = new Uri("https://ai.example.test/v1"),
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
                     Transport = new HttpClientPipelineTransport(new HttpClient(this))
+#pragma warning restore CA2000
                 })
             .GetChatClient(model)
             .AsIChatClient();

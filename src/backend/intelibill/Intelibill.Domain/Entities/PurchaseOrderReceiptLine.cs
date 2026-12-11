@@ -22,6 +22,7 @@ public sealed class PurchaseOrderReceiptLine : BaseEntity
 
     private PurchaseOrderReceiptLine() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static PurchaseOrderReceiptLine Create(
         Guid purchaseOrderReceiptId,
         Guid purchaseOrderLineId,
@@ -36,6 +37,7 @@ public sealed class PurchaseOrderReceiptLine : BaseEntity
         bool taxIncluded,
         bool purchaseTaxIncluded,
         Guid? clientLineId = null)
+#pragma warning restore IB1004
     {
         if (quantity <= 0)
         {

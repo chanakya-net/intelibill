@@ -129,7 +129,7 @@ public sealed class CorrectReceiptCostCommandHandlerTests
     {
         UseRole(ShopRole.Owner);
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .ThrowsAsync(new DbUpdateConcurrencyException("conflict", new List<IUpdateEntry>()));
+            .ThrowsAsync(new DbUpdateConcurrencyException("conflict", (List<IUpdateEntry>)[]));
 
         var result = await CreateHandler().HandleAsync(Command(1100m), CancellationToken.None);
 

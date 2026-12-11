@@ -25,6 +25,7 @@ public sealed class ChangeMyPasswordCommandHandler(
     TimeProvider clock,
     IIdentityAuditRecorder? identityAudit = null)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<bool>> HandleAsync(ChangeMyPasswordCommand command, CancellationToken cancellationToken)
     {
@@ -96,4 +97,5 @@ public sealed class ChangeMyPasswordCommandHandler(
             ? true
             : Errors.Auth.SessionInvalidated;
     }
+#pragma warning restore CA1062
 }

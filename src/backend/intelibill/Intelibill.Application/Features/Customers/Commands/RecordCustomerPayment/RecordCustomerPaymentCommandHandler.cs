@@ -33,6 +33,7 @@ public sealed class RecordCustomerPaymentCommandHandler(
     PaymentCompletionPolicy completionPolicy,
     PaymentReceiptPoster receiptPoster)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.DueSettlement)]
     public async Task<ErrorOr<CustomerLedgerEntryDto>> HandleAsync(
         RecordCustomerPaymentCommand command,
@@ -83,6 +84,7 @@ public sealed class RecordCustomerPaymentCommandHandler(
             ct => PostAsync(command, allocations, ct),
             cancellationToken);
     }
+#pragma warning restore CA1062
 
     /// <summary>
     /// The payment's business fields and till context, never the actor: another owner or manager
@@ -138,6 +140,52 @@ public sealed class RecordCustomerPaymentCommandHandler(
             return locked.Errors;
         }
 
+        var prepared = await PrepareReceiptAsync(command, allocationRequests, licence.Value, cancellationToken);
+        if (prepared.IsError)
+        {
+            return prepared.Errors;
+        }
+
+        var (paymentEntry, receipt, allocations) = prepared.Value;
+
+        await StagePaymentAsync(paymentEntry, receipt, allocations, cancellationToken);
+
+        if (acquired.Value is { } session)
+        {
+            var appended = await AppendTillMovementAsync(session, command, receipt, cancellationToken);
+            if (appended.IsError)
+            {
+                return appended.Errors;
+            }
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        var balance = await customerLedgerEntryRepository.GetCustomerBalanceAsync(
+            command.ActiveShopId,
+            command.CustomerId,
+            cancellationToken);
+
+        return new CustomerLedgerEntryDto(
+            paymentEntry.Id,
+            paymentEntry.SaleId,
+            paymentEntry.EntryType,
+            paymentEntry.Amount,
+            paymentEntry.EntryDate,
+            paymentEntry.Notes,
+            balance,
+            receipt.Id);
+    }
+
+    private async Task<ErrorOr<(
+        CustomerLedgerEntry PaymentEntry,
+        PaymentReceipt Receipt,
+        IReadOnlyList<PaymentAllocation> Allocations)>> PrepareReceiptAsync(
+        RecordCustomerPaymentCommand command,
+        IReadOnlyList<PaymentAllocationRequest> allocationRequests,
+        ShopLicenceLease licence,
+        CancellationToken cancellationToken)
+    {
         var paymentEntryResult = CustomerLedgerEntry.Create(
             command.ActiveShopId,
             command.CustomerId,
@@ -167,39 +215,13 @@ public sealed class RecordCustomerPaymentCommandHandler(
             return allocations.Errors;
         }
 
-        var permitted = await completionPolicy.CheckSettlementAsync(licence.Value, receipt, allocationRequests, cancellationToken);
+        var permitted = await completionPolicy.CheckSettlementAsync(licence, receipt, allocationRequests, cancellationToken);
         if (permitted.IsError)
         {
             return permitted.Errors;
         }
 
-        await StagePaymentAsync(paymentEntry, receipt, allocations.Value, cancellationToken);
-
-        if (acquired.Value is { } session)
-        {
-            var appended = await AppendTillMovementAsync(session, command, receipt, cancellationToken);
-            if (appended.IsError)
-            {
-                return appended.Errors;
-            }
-        }
-
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        var balance = await customerLedgerEntryRepository.GetCustomerBalanceAsync(
-            command.ActiveShopId,
-            command.CustomerId,
-            cancellationToken);
-
-        return new CustomerLedgerEntryDto(
-            paymentEntry.Id,
-            paymentEntry.SaleId,
-            paymentEntry.EntryType,
-            paymentEntry.Amount,
-            paymentEntry.EntryDate,
-            paymentEntry.Notes,
-            balance,
-            receipt.Id);
+        return (paymentEntry, receipt, allocations.Value);
     }
 
     private async Task<ErrorOr<TillSession?>> AcquireTillSessionAsync(

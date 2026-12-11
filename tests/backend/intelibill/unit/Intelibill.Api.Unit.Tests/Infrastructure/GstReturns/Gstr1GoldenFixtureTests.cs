@@ -27,9 +27,11 @@ public sealed class Gstr1GoldenFixtureTests
         }
     }
 
+#pragma warning disable xUnit1042 // Preserve data provider shape and test discovery.
     [Theory]
     [MemberData(nameof(FixtureFiles))]
     public void Fixture_MatchesExpectedGstr1Sections_AndValidatesAgainstSchema(string fileName)
+#pragma warning restore xUnit1042
     {
         var path = Path.Combine(AppContext.BaseDirectory, "fixtures", "gst", "gstr1", fileName);
         using var fixtureDoc = JsonDocument.Parse(File.ReadAllText(path));
@@ -182,6 +184,18 @@ public sealed class Gstr1GoldenFixtureTests
         var kind = doc.GetProperty("kind").GetString() == "CreditNote"
             ? GstDocumentKind.CreditNote
             : GstDocumentKind.Invoice;
+        var list = ParseDocumentLines(doc, sellerGstin, sellerState, defaultReturnMonth, kind);
+
+        return list;
+    }
+
+    private static List<Gstr1OutwardRow> ParseDocumentLines(
+        JsonElement doc,
+        string sellerGstin,
+        string sellerState,
+        int defaultReturnMonth,
+        GstDocumentKind kind)
+    {
         var sign = kind == GstDocumentKind.CreditNote ? -1m : 1m;
         var number = doc.GetProperty("number").GetString()!;
         var series = doc.GetProperty("series").GetString()!;
@@ -251,15 +265,16 @@ public sealed class Gstr1GoldenFixtureTests
                 utgst > 0m,
                 sign * gross));
         }
-
         return list;
     }
 
+#pragma warning disable IDE0060 // Retain the parameter for caller and signature compatibility.
     private static void AssertQuarterlyResidual(
         string fileName,
         JsonElement root,
         Gstr1SourceInput iffInput,
         JsonElement residual)
+#pragma warning restore IDE0060
     {
         var qStart = GstReturnPeriodRules.QuarterStartOf(iffInput.Key.PeriodStart);
         var qEnd = GstReturnPeriodRules.PeriodEndOf(GstPeriodKind.Quarter, qStart);

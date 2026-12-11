@@ -14,7 +14,10 @@ internal sealed class TillCloseConfiguration : IEntityTypeConfiguration<TillClos
         {
             t.HasCheckConstraint(
                 "ck_till_closes_amount",
-                "opening_float >= 0 AND counted_cash >= 0 AND opening_float <= 9999999999999999.99 AND counted_cash <= 9999999999999999.99 AND opening_float = round(opening_float,2) AND counted_cash = round(counted_cash,2) AND expected_cash = round(expected_cash,2) AND variance = counted_cash - expected_cash");
+                "opening_float >= 0 AND counted_cash >= 0 AND opening_float <= 9999999999999999.99 AND counted_cash "
+                    + "<= 9999999999999999.99 AND opening_float = round(opening_float,2) AND counted_cash = "
+                    + "round(counted_cash,2) AND expected_cash = round(expected_cash,2) AND variance = counted_cash - "
+                    + "expected_cash");
             t.HasCheckConstraint(
                 "ck_till_closes_reason",
                 "(variance = 0 AND NOT is_overdue) OR (reason IS NOT NULL AND length(btrim(reason)) BETWEEN 1 AND 500)");

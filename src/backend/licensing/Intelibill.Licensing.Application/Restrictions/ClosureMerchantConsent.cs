@@ -10,9 +10,15 @@ namespace Intelibill.Licensing.Application.Restrictions;
 /// </summary>
 public sealed class ClosureMerchantConsent(IMerchantClosureValidation merchant, ApplicationClock clock)
 {
-    public async Task<ErrorOr<ClosureValidatedV1>> RequireConsentAsync(Guid account, Guid proposal, ClosureTargetV1[] targets,
-        Guid? actor, bool recovering, DateTimeOffset proofExpiresAt, CancellationToken ct)
+    public async Task<ErrorOr<ClosureValidatedV1>> RequireConsentAsync(
+        (Guid Account, Guid Proposal) closure,
+        ClosureTargetV1[] targets,
+        Guid? actor,
+        bool recovering,
+        DateTimeOffset proofExpiresAt,
+        CancellationToken ct)
     {
+        var (account, proposal) = closure;
         var deadline = clock.Time.GetUtcNow().AddSeconds(8);
         if (proofExpiresAt < deadline)
         {

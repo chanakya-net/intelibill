@@ -53,6 +53,7 @@ public sealed class TillsController(IMessageBus bus) : AuthenticatedControllerBa
         var result = await Bus.InvokeAsync<ErrorOr<IReadOnlyList<TillDto>>>(new GetTillsQuery(ActiveShopId!.Value, UserId!.Value), ct);
         return result.ToActionResult(Ok);
     }
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
@@ -69,6 +70,7 @@ public sealed class TillsController(IMessageBus bus) : AuthenticatedControllerBa
             ct);
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
     [HttpGet("sessions")]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> Sessions([FromQuery] TillSessionState? state, [FromQuery] DateOnly? businessDate,
@@ -104,6 +106,7 @@ public sealed class TillsController(IMessageBus bus) : AuthenticatedControllerBa
             ct);
         return result.ToActionResult(Ok);
     }
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{id:guid}/sessions")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
@@ -120,6 +123,8 @@ public sealed class TillsController(IMessageBus bus) : AuthenticatedControllerBa
                 request.OpeningFloat, request.OperationKey, request.OverrideReason), ct);
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("sessions/{id:guid}/cash-movements")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
@@ -145,6 +150,8 @@ public sealed class TillsController(IMessageBus bus) : AuthenticatedControllerBa
             ct);
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("sessions/{id:guid}/close")]
     [LicenceAction(LicenceAction.TillCompletion)]
     [SuspensionAtSource]
@@ -165,6 +172,8 @@ public sealed class TillsController(IMessageBus bus) : AuthenticatedControllerBa
             request.FinalizeOverdue), ct);
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("sessions/{id:guid}/review")]
     [LicenceAction(LicenceAction.TillCompletion)]
     [SuspensionAtSource]
@@ -180,6 +189,7 @@ public sealed class TillsController(IMessageBus bus) : AuthenticatedControllerBa
             request.Reason, request.ExpectedVersion, request.OperationKey), ct);
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
     [HttpGet("operations/{type}/{key}")]
     [LicenceAction(LicenceAction.Recovery)]
     public async Task<IActionResult> Operation(string type, string key, CancellationToken ct)

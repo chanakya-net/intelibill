@@ -105,7 +105,8 @@ internal static class InvoiceAttachmentPdfFixtures
         var packed = Deflate(Encoding.ASCII.GetBytes(directory.ToString() + bodies));
         var xrefNumber = members.Length + 2;
         var head = Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture,
-            $"%PDF-1.7\n1 0 obj\n<< /Type /ObjStm /N {members.Length} /First {directory.Length} /Filter /FlateDecode /Length {packed.Length} >>\nstream\n"));
+            $"%PDF-1.7\n1 0 obj\n<< /Type /ObjStm /N {members.Length} /First {directory.Length} /Filter " +
+            $"/FlateDecode /Length {packed.Length} >>\nstream\n"));
         byte[] body = [.. head, .. packed, .. "\nendstream\nendobj\n"u8];
 
         var entries = new byte[(xrefNumber + 1) * 7];
@@ -118,7 +119,8 @@ internal static class InvoiceAttachmentPdfFixtures
 
         WriteEntry(entries, xrefNumber, 1, body.Length, 0);
         var xref = Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture,
-            $"{xrefNumber} 0 obj\n<< /Type /XRef /Root {root} 0 R /Size {xrefNumber + 1} /W [1 4 2] /Length {entries.Length} >>\nstream\n"));
+            $"{xrefNumber} 0 obj\n<< /Type /XRef /Root {root} 0 R /Size {xrefNumber + 1} /W [1 4 2] /Length " +
+            $"{entries.Length} >>\nstream\n"));
         var tail = Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture,
             $"\nendstream\nendobj\nstartxref\n{body.Length}\n%%EOF\n"));
         return [.. body, .. xref, .. entries, .. tail];

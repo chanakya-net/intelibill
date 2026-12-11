@@ -38,22 +38,7 @@ internal sealed class ReplacementConsentStore(ApplicationDbContext db, ShopAffil
         }
 
         var now = EntitlementSnapshotsV1.Instant(businessClock);
-        var events = await db.Set<CoverageReplacementConsentEventRecord>()
-            .AsNoTracking()
-            .Where(
-                persistedRow => (persistedRow.ShopId == row.IncomingShopId
-                && ((persistedRow.ReplacementId == row.ReplacementId
-                || ((persistedRow.ActorId == owner.ActorId
-                && persistedRow.OperationKey == key))))))
-            .Select(
-                persistedRow => new ConsentEvent(
-                persistedRow.ReplacementId,
-                persistedRow.ActorId,
-                persistedRow.MembershipId,
-                (long)persistedRow.AuthorityVersion,
-                persistedRow.Kind,
-                persistedRow.OperationKey))
-            .ToArrayAsync(ct);
+        var events = await ReadConsentEventsAsync(row, owner, key, ct);
         var prior = events
             .Where(e => e.ReplacementId == row.ReplacementId).ToArray();
         var status = Status(prior, owner, row, now);
@@ -107,9 +92,33 @@ internal sealed class ReplacementConsentStore(ApplicationDbContext db, ShopAffil
             return Error.Conflict("Coverage.MemberCapacityExceeded");
         }
 
-        await SaveAsync(row, owner, kind, key, now, seats, ct);
+        await SaveAsync(row, owner, (kind, key, now), seats, ct);
         await tx.CommitAsync(ct);
         return View(row, kind);
+    }
+
+    private Task<ConsentEvent[]> ReadConsentEventsAsync(
+        CoverageReplacementV1 row,
+        Owner owner,
+        Guid key,
+        CancellationToken ct)
+    {
+        return db.Set<CoverageReplacementConsentEventRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => (persistedRow.ShopId == row.IncomingShopId
+                && ((persistedRow.ReplacementId == row.ReplacementId
+                || ((persistedRow.ActorId == owner.ActorId
+                && persistedRow.OperationKey == key))))))
+            .Select(
+                persistedRow => new ConsentEvent(
+                persistedRow.ReplacementId,
+                persistedRow.ActorId,
+                persistedRow.MembershipId,
+                (long)persistedRow.AuthorityVersion,
+                persistedRow.Kind,
+                persistedRow.OperationKey))
+            .ToArrayAsync(ct);
     }
 
     private static ReplacementOwnerV1 View(CoverageReplacementV1 row, string status) =>
@@ -137,12 +146,11 @@ internal sealed class ReplacementConsentStore(ApplicationDbContext db, ShopAffil
     private async Task SaveAsync(
         CoverageReplacementV1 row,
         Owner owner,
-        string kind,
-        Guid key,
-        DateTimeOffset now,
+        (string Kind, Guid Key, DateTimeOffset Now) decision,
         Seats seats,
         CancellationToken ct)
     {
+        var (kind, key, now) = decision;
         var id = Guid.NewGuid();
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync($"""
@@ -151,7 +159,8 @@ internal sealed class ReplacementConsentStore(ApplicationDbContext db, ShopAffil
                 member_allowance,active_members,seat_hash,outgoing_shop_id)
             VALUES({id},{row.IncomingShopId},{row.AccountId},{row.ReplacementId},{row.IncomingAffiliationId},{row.TermId},{owner.ActorId},
                 {owner.MembershipId},{owner.Version},{key},{kind},{now},{row.ExpiresAt},{row.EffectiveAt},{row.MemberAllowance},
-                {(kind == "Accepted" ? (int?)seats.ActiveMembers : null)}::int,{(kind == "Accepted" ? seats.SeatHash : null)}::text,{row.OutgoingShopId})
+                {(kind == "Accepted" ? (int?)seats.ActiveMembers : null)}::int,
+                {(kind == "Accepted" ? seats.SeatHash : null)}::text,{row.OutgoingShopId})
             """, ct);
         if (kind == "Granted")
         {

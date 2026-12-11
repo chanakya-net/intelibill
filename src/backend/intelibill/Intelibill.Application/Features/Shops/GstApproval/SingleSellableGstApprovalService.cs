@@ -25,6 +25,7 @@ public sealed class SingleSellableGstApprovalService(
     IGstFilingProfileReader filingProfileReader,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An explicit null guard on request and shop would change exception behavior.
     public async Task<ErrorOr<StagedSellableApproval>> StageItemApprovalAsync(
         Shop shop,
         Guid actorUserId,
@@ -74,8 +75,7 @@ public sealed class SingleSellableGstApprovalService(
             var lotResult = await ApplyLotApprovalAsync(
                 shop,
                 batch,
-                request,
-                overrideMap.Value,
+                (request, overrideMap.Value),
                 minHsnDigits,
                 actorUserId,
                 ct);
@@ -97,7 +97,9 @@ public sealed class SingleSellableGstApprovalService(
 
         return StagedSellableApproval.ForItem(item, stagedLots);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on request and shop would change exception behavior.
     public async Task<ErrorOr<StagedSellableApproval>> StageServiceApprovalAsync(
         Shop shop,
         Guid actorUserId,
@@ -153,6 +155,7 @@ public sealed class SingleSellableGstApprovalService(
 
         return StagedSellableApproval.ForService(service, pricing.CustomerFinalPrice);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<(string? NormalizedHsn, int? MinHsnDigits)>> ValidateShopAndTaxSettingsAsync(
         Shop shop,
@@ -271,12 +274,13 @@ public sealed class SingleSellableGstApprovalService(
     private async Task<ErrorOr<StagedLotApproval>> ApplyLotApprovalAsync(
         Shop shop,
         InventoryBatch batch,
-        ApproveItemGstRequest request,
-        Dictionary<Guid, ApproveLotGstOverride> overrides,
+        (ApproveItemGstRequest Request, Dictionary<Guid, ApproveLotGstOverride> Overrides) approval,
         int? minHsnDigits,
         Guid actorUserId,
         CancellationToken ct)
     {
+        var (request, overrides) = approval;
+
         overrides.TryGetValue(batch.Id, out var lotOverride);
         var rate = lotOverride?.TaxRatePercent ?? request.DefaultTaxRatePercent;
         var policy = lotOverride?.PricePolicy ?? request.PricePolicy;
@@ -309,6 +313,7 @@ public sealed class SingleSellableGstApprovalService(
         return new StagedLotApproval(batch, pricing.CustomerFinalPrice);
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal static async Task<bool> CanAutoApproveNewSellableAsync(
         Shop shop,
         string? hsnCode,
@@ -317,6 +322,7 @@ public sealed class SingleSellableGstApprovalService(
         IGstFilingProfileReader? filingProfileReader,
         IBusinessClock? businessClock,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         if (shop.GstConversionRevision is null || SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst)
         {

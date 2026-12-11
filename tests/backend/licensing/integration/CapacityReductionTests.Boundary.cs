@@ -7,7 +7,9 @@ using static Intelibill.Licensing.Integration.Tests.CapacityIncreaseQuoteTests;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class CapacityReductionTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData("single-shop", 1, "Independent")]
@@ -83,6 +85,16 @@ public sealed partial class CapacityReductionTests
                 $"SELECT state FROM shop_license_states WHERE shop_id = '{shopId:D}'"));
         }
 
+        await VerifyReducedRenewalAsync(targetCapacity, fixture, package, targetPlan, successorId);
+    }
+
+    private static async Task VerifyReducedRenewalAsync(
+        int targetCapacity,
+        SubscriptionRenewalFixture fixture,
+        Package package,
+        Guid targetPlan,
+        Guid successorId)
+    {
         // Ordinary renewal of the reduced successor works seamlessly on the new capacity and anchor.
         fixture.At(AccessStatusFixture.Utc("2028-03-15T04:30:00Z"));
         using var nextRes = await package.Payer.Client.PostAsJsonAsync($"/api/billing/accounts/{package.Account:D}/orders",

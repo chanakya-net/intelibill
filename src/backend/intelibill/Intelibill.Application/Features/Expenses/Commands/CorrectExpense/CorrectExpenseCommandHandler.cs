@@ -27,6 +27,7 @@ public sealed class CorrectExpenseCommandHandler(
     ExpenseGstStager gst,
     ISupplierGstDocumentGuard gstDocuments)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<ExpenseDto>> HandleAsync(
         CorrectExpenseCommand command,
@@ -83,6 +84,7 @@ public sealed class CorrectExpenseCommandHandler(
             ct => CorrectAsync(command, original, ct),
             cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ExpenseDto>> CorrectAsync(
         CorrectExpenseCommand command,
@@ -151,7 +153,7 @@ public sealed class CorrectExpenseCommandHandler(
         }
 
         var posted = await StageCorrectionAsync(
-            command, original, correction, originalGst.Value, acquired.Value, restricted.Value.CurrentDecision(), cancellationToken);
+            command, original, (correction, originalGst.Value), acquired.Value, restricted.Value.CurrentDecision(), cancellationToken);
         if (posted.IsError)
         {
             return posted.Errors;
@@ -251,12 +253,13 @@ public sealed class CorrectExpenseCommandHandler(
     private async Task<ErrorOr<Success>> StageCorrectionAsync(
         CorrectExpenseCommand command,
         Expense original,
-        PreparedExpenseCorrection correction,
-        GstInwardLine? reversalSource,
+        (PreparedExpenseCorrection Correction, GstInwardLine? ReversalSource) replacement,
         TillSession? till,
         LicenceDecision decision,
         CancellationToken ct)
     {
+        var (correction, reversalSource) = replacement;
+
         if (WriteDenial(decision, original, command, reversalSource, correction.GstDetail) is { } denied)
         {
             return denied;

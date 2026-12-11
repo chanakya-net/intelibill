@@ -43,6 +43,7 @@ public sealed class GetPendingGstApprovalQueryHandler(
     IGstFilingProfileReader filingProfileReader,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public Task<ErrorOr<PendingGstApprovalSummaryDto>> HandleAsync(
         GetPendingGstApprovalQuery query,
@@ -112,6 +113,7 @@ public sealed class GetPendingGstApprovalQueryHandler(
             (summary, _) => summary,
             ct);
     }
+#pragma warning restore CA1062
 
     private async Task<List<PendingGstItemDto>> BuildPendingItemsAsync(
         Guid shopId,
@@ -148,6 +150,7 @@ public sealed class ApproveItemSalesGstCommandHandler(
     TimeProvider clock,
     IShopUpdatesNotifier updates)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<ApproveSellableResultDto>> HandleAsync(
         ApproveItemSalesGstCommand command,
@@ -192,6 +195,7 @@ public sealed class ApproveItemSalesGstCommandHandler(
 
         return result;
     }
+#pragma warning restore CA1062
 }
 
 public sealed class ApproveServiceSalesGstCommandHandler(
@@ -201,6 +205,7 @@ public sealed class ApproveServiceSalesGstCommandHandler(
     TimeProvider clock,
     IShopUpdatesNotifier updates)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<ApproveSellableResultDto>> HandleAsync(
         ApproveServiceSalesGstCommand command,
@@ -245,4 +250,5 @@ public sealed class ApproveServiceSalesGstCommandHandler(
 
         return result;
     }
+#pragma warning restore CA1062
 }

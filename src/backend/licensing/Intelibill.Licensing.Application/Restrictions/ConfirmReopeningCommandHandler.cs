@@ -35,13 +35,18 @@ public sealed class ConfirmReopeningCommandHandler(IClosureStore closures, ISusp
             }
 
             return command is not { } valid || !valid.IsValid() ? Errors.Reopening.Invalid
-                : await SaveAsync(caller, account, closure, shop, valid, authority.Value, token);
+                : await SaveAsync(caller, (account, closure, shop), valid, authority.Value, token);
         }, ct);
     }
 
-    private async Task<ErrorOr<ReopeningOutcome>> SaveAsync(AdminSessionCaller caller, Guid account, Guid closure, Guid shop,
-        ReviewReopeningCommand command, DateTimeOffset mfaAt, CancellationToken ct)
+    private async Task<ErrorOr<ReopeningOutcome>> SaveAsync(
+        AdminSessionCaller caller,
+        (Guid Account, Guid Closure, Guid Shop) identity,
+        ReviewReopeningCommand command,
+        DateTimeOffset mfaAt,
+        CancellationToken ct)
     {
+        var (account, closure, shop) = identity;
         // The member names account, closure, shop and command are part of the payload digest.
         var digest = RestrictionDigests.Hash(new { action = "ReopenShop", account, closure, shop, command });
         if (await closures.ReadReopeningOperationAsync(account, command.OperationKey, ct) is { } prior)
@@ -61,7 +66,7 @@ public sealed class ConfirmReopeningCommandHandler(IClosureStore closures, ISusp
             return Errors.Reopening.AlreadyReopened;
         }
 
-        var impact = await ReopeningImpacts.ReadAsync(scope, terms, suspensions, clocks.Status, account, target, ct);
+        var impact = await ReopeningImpacts.ReadAsync(scope, terms, suspensions, clocks.Status, (account, target), ct);
         if (impact.Version != command.ExpectedVersion || impact.ImpactDigest != command.ImpactDigest)
         {
             return Errors.Reopening.VersionConflict;

@@ -31,6 +31,7 @@ public sealed class MakeSupplierPaymentCommandHandler(
     PaymentReceiptPoster receiptPoster,
     SupplierPaymentExpensePoster expensePoster)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.DueSettlement)]
     public async Task<ErrorOr<SupplierLedgerEntryDto>> HandleAsync(
         MakeSupplierPaymentCommand command,
@@ -55,6 +56,7 @@ public sealed class MakeSupplierPaymentCommandHandler(
             ct => PostAsync(command, allocations, ct),
             cancellationToken);
     }
+#pragma warning restore CA1062
 
     /// <summary>
     /// The payment's business fields and till context, never the actor: another owner or manager
@@ -110,6 +112,45 @@ public sealed class MakeSupplierPaymentCommandHandler(
             return locked.Errors;
         }
 
+        var prepared = await PrepareReceiptAsync(command, allocationRequests, licence.Value, cancellationToken);
+        if (prepared.IsError)
+        {
+            return prepared.Errors;
+        }
+
+        var (_, _, entry, _, receipt, _) = prepared.Value;
+
+        await StagePaymentAsync(prepared.Value, cancellationToken);
+
+        if (acquired.Value is { } session)
+        {
+            var appended = await AppendTillMovementAsync(session, command, receipt, cancellationToken);
+            if (appended.IsError)
+            {
+                return appended.Errors;
+            }
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        var e = entry;
+        return new SupplierLedgerEntryDto(e.Id, e.SupplierId, e.EntryType, e.Amount, e.EntryDate, e.Notes, receipt.Id);
+    }
+
+    private sealed record SupplierPayment(
+        ExpenseCategory Category,
+        bool NewCategory,
+        SupplierLedgerEntry Entry,
+        Expense Expense,
+        PaymentReceipt Receipt,
+        IReadOnlyList<PaymentAllocation> Allocations);
+
+    private async Task<ErrorOr<SupplierPayment>> PrepareReceiptAsync(
+        MakeSupplierPaymentCommand command,
+        IReadOnlyList<PaymentAllocationRequest> allocationRequests,
+        ShopLicenceLease licence,
+        CancellationToken cancellationToken)
+    {
         var entryOrError = SupplierLedgerEntry.Create(
             command.ActiveShopId,
             command.SupplierId,
@@ -150,27 +191,13 @@ public sealed class MakeSupplierPaymentCommandHandler(
             return allocations.Errors;
         }
 
-        var permitted = await completionPolicy.CheckSettlementAsync(licence.Value, receipt, allocationRequests, cancellationToken);
+        var permitted = await completionPolicy.CheckSettlementAsync(licence, receipt, allocationRequests, cancellationToken);
         if (permitted.IsError)
         {
             return permitted.Errors;
         }
 
-        await StagePaymentAsync(category, newCategory, entry, expense, receipt, allocations.Value, cancellationToken);
-
-        if (acquired.Value is { } session)
-        {
-            var appended = await AppendTillMovementAsync(session, command, receipt, cancellationToken);
-            if (appended.IsError)
-            {
-                return appended.Errors;
-            }
-        }
-
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        var e = entry;
-        return new SupplierLedgerEntryDto(e.Id, e.SupplierId, e.EntryType, e.Amount, e.EntryDate, e.Notes, receipt.Id);
+        return new SupplierPayment(category, newCategory, entry, expense, receipt, allocations.Value);
     }
 
     private async Task<ErrorOr<TillSession?>> AcquireTillSessionAsync(
@@ -239,15 +266,9 @@ public sealed class MakeSupplierPaymentCommandHandler(
             expense.Id,
             command.ActorUserId);
 
-    private async Task StagePaymentAsync(
-        ExpenseCategory category,
-        bool newCategory,
-        SupplierLedgerEntry entry,
-        Expense expense,
-        PaymentReceipt receipt,
-        IReadOnlyList<PaymentAllocation> allocations,
-        CancellationToken cancellationToken)
+    private async Task StagePaymentAsync(SupplierPayment payment, CancellationToken cancellationToken)
     {
+        var (category, newCategory, entry, expense, receipt, allocations) = payment;
         await expensePoster.StageAsync(category, newCategory, entry, expense, cancellationToken);
         await receiptPoster.StageReceiptAsync(receipt, allocations, cancellationToken);
     }

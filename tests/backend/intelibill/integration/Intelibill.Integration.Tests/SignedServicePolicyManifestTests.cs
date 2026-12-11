@@ -27,7 +27,8 @@ public sealed class SignedServicePolicyManifestTests(PostgreSqlTestFixture fixtu
         const string sql = """
             SELECT t.relname, p.polname, pg_get_expr(p.polqual, p.polrelid), pg_get_expr(p.polwithcheck, p.polrelid),
                 p.polcmd::text, p.polpermissive,
-                (SELECT string_agg(CASE WHEN r = 0 THEN 'PUBLIC' WHEN r = t.relowner THEN '<table-owner>' ELSE pg_get_userbyid(r) END, ',' ORDER BY r)
+                (SELECT string_agg(CASE WHEN r = 0 THEN 'PUBLIC' WHEN r = t.relowner THEN '<table-owner>' ELSE
+                    pg_get_userbyid(r) END, ',' ORDER BY r)
                     FROM unnest(p.polroles) r), t.relrowsecurity, t.relforcerowsecurity
             FROM pg_class t
             JOIN pg_namespace n ON n.oid = t.relnamespace

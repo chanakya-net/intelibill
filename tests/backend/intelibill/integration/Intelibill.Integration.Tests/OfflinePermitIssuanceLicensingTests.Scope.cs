@@ -103,7 +103,10 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         // Revoking the session hides the commercial outcome behind Auth.SessionInvalidated.
         await using var db = Open(Migrator);
         await db.Database.ExecuteSqlAsync(
-            $"UPDATE auth_sessions SET revoked_at = {_clock.Now}, revocation_reason = 'offline-permit-issuance-r006' WHERE id = {actor.Session}",
+            $"""
+            UPDATE auth_sessions SET revoked_at = {_clock.Now}, revocation_reason = 'offline-permit-issuance-r006' WHERE
+            id = {actor.Session}
+            """,
             Ct);
         await RefusedAsync(
             actor.Shop,

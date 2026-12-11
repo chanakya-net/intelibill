@@ -72,6 +72,11 @@ internal static class SalesExcelCancellationRenderer
         sheet.Columns(8, 11).Style.NumberFormat.Format = "#,##0.00";
         sheet.Column(15).Style.NumberFormat.Format = "#,##0.00";
 
+        RenderPeriodTotals(workbook, dataset);
+    }
+
+    private static void RenderPeriodTotals(XLWorkbook workbook, SalesExportDatasetDto dataset)
+    {
         var totals = workbook.Worksheets.Add("Period Totals");
         totals.Cell(1, 1).Value = "Original invoices";
         totals.Cell(1, 2).Value = dataset.SummaryRows.Count;
@@ -82,11 +87,9 @@ internal static class SalesExcelCancellationRenderer
         totals.Cell(4, 1).Value = "Cancellations";
         totals.Cell(4, 2).Value = dataset.CancellationAdjustments.Sum(c => c.TotalAmount);
         totals.Cell(5, 1).Value = "Net sales";
-        totals.Cell(
-            5,
-            2).Value = dataset.SummaryRows.Sum(
-                r => r.TotalAmount) - dataset.ReturnAdjustments.Sum(
-                    r => r.FinancialAdjustment) - dataset.CancellationAdjustments.Sum(c => c.TotalAmount);
+        totals.Cell(5, 2).Value = dataset.SummaryRows.Sum(r => r.TotalAmount)
+            - dataset.ReturnAdjustments.Sum(r => r.FinancialAdjustment)
+            - dataset.CancellationAdjustments.Sum(c => c.TotalAmount);
         totals.Cell(6, 1).Value = "Net taxable revenue";
         totals.Cell(6, 2).Value = dataset.TaxBreakup.Sum(t => t.NetTaxableAmount);
         totals.Cell(7, 1).Value = "Net tax";

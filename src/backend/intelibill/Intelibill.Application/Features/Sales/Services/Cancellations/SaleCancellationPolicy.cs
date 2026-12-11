@@ -26,6 +26,7 @@ public sealed class SaleCancellationPolicy(
     IInvoiceBalanceReader balances,
     ICustomerLedgerEntryRepository ledger)
 {
+#pragma warning disable CA1062 // An explicit null guard on sale would change exception behavior.
     public async Task<SaleCancellationEvaluation> EvaluateAsync(Guid shopId, Sale sale, BusinessDay day, CancellationToken ct)
     {
         List<SaleCancellationReasonDto> reasons = [];
@@ -88,9 +89,21 @@ public sealed class SaleCancellationPolicy(
                 $"Applied credit of {credit:0.00} requires review. No credit balance is restored by cancellation.");
         }
 
+        await CheckSettlementAsync(shopId, sale, Block, ct);
+        var lines = await CheckStockLinksAsync(shopId, sale, matched, Block, ct);
+        return new(reasons, lines, credit);
+    }
+#pragma warning restore CA1062
+
+    private async Task CheckSettlementAsync(
+        Guid shopId,
+        Sale sale,
+        Action<string, string> block,
+        CancellationToken ct)
+    {
         if (await payments.HasActiveAllocationsAsync(shopId, PaymentAllocationTargetType.CustomerInvoice, sale.Id, ct))
         {
-            Block("CollectionsRequireReview", "Active collections allocated to this invoice require review.");
+            block("CollectionsRequireReview", "Active collections allocated to this invoice require review.");
         }
 
         if (sale.DueAmount > 0)
@@ -107,21 +120,30 @@ public sealed class SaleCancellationPolicy(
             }
             if (!safe)
             {
-                Block(
+                block(
                     "CollectionsRequireReview",
-                    "Original due cannot be fully reduced: invoice outstanding, account balance or unallocated collections require review.");
+                    "Original due cannot be fully reduced: invoice outstanding, account balance or "
+                    + "unallocated collections require review.");
             }
         }
         if (sale.PaidAmount > 0 && sale.PaymentMethod != PaymentMethod.Cash)
         {
-            Block("ExternalRefundWorkflowRequired", "External refund is not recorded by this cancellation workflow.");
+            block("ExternalRefundWorkflowRequired", "External refund is not recorded by this cancellation workflow.");
         }
 
         if (sale.TotalAmount < 0 || sale.PaidAmount < 0 || sale.DueAmount < 0 || sale.PaidAmount + sale.DueAmount != sale.TotalAmount)
         {
-            Block("SettlementMismatch", "Original paid and due amounts must exactly settle the receipt total.");
+            block("SettlementMismatch", "Original paid and due amounts must exactly settle the receipt total.");
         }
+    }
 
+    private async Task<List<SaleCancellationPreviewLineDto>> CheckStockLinksAsync(
+        Guid shopId,
+        Sale sale,
+        Dictionary<Guid, InvoiceDocumentLine>? matched,
+        Action<string, string> block,
+        CancellationToken ct)
+    {
         List<SaleCancellationPreviewLineDto> lines = [];
         for (var i = 0; i < sale.Items.Count; i++)
         {
@@ -137,7 +159,7 @@ public sealed class SaleCancellationPolicy(
                     frozen?.Uom ?? string.Empty));
             if (line.LineType != SaleLineType.Goods)
             {
-                Block("ServiceBlocked", "Every line must be recoverable inventory goods.");
+                block("ServiceBlocked", "Every line must be recoverable inventory goods.");
                 continue;
             }
             var batch = line.InventoryBatchId is { } batchId ? await batches.GetByIdAsync(batchId, ct) : null;
@@ -150,16 +172,17 @@ public sealed class SaleCancellationPolicy(
                 || aggregate is null
                 || aggregate.ShopId != shopId)
             {
-                Block("StockLinksInvalid", "Original goods must have an existing nonvoided batch and inventory aggregate in this shop.");
+                block("StockLinksInvalid", "Original goods must have an existing nonvoided batch and inventory aggregate in this shop.");
             }
         }
         if (lines.Count == 0)
         {
-            Block("StockLinksInvalid", "No original inventory goods were found.");
+            block("StockLinksInvalid", "No original inventory goods were found.");
         }
 
-        return new(reasons, lines, credit);
+        return lines;
     }
+
     private static bool HasValidShape(IssuedInvoiceSnapshot? d) =>
         d is { Seller: not null, Buyer: not null, Totals.Components: not null, Lines: not null } &&
         d.Totals.Components.All(c => c is not null) &&

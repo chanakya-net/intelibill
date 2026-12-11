@@ -12,6 +12,7 @@ public sealed class GetSupplierEntriesQueryHandler(
     ISupplierLedgerEntryRepository ledgerRepository,
     ISupplierReturnRepository? supplierReturns = null)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<IReadOnlyList<SupplierLedgerEntryDto>>> HandleAsync(
         GetSupplierEntriesQuery query,
@@ -58,4 +59,5 @@ public sealed class GetSupplierEntriesQueryHandler(
                 SupplierReturnId: links.GetValueOrDefault(e.Id)))
             .ToList();
     }
+#pragma warning restore CA1062
 }

@@ -16,8 +16,10 @@ namespace Intelibill.Integration.Tests;
 [Collection("Integration Tests")]
 public sealed class AuditSlice2aIntegrationTests(PostgreSqlTestFixture fixture)
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task BankDetailsUpdate_CapturesDiffMasksAccountNumberAndSkipsNoOpUpdate()
+#pragma warning restore CA1506
     {
         await using var factory = new ApiWebApplicationFactory(fixture);
         await factory.InitializeAsync();
@@ -84,8 +86,10 @@ public sealed class AuditSlice2aIntegrationTests(PostgreSqlTestFixture fixture)
         Assert.Equal("ICICI Bank", bankChange.GetProperty("to").GetString());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task SavepointRollbackAndFailedSave_ProduceOnlyCommittedEventsWithNoStaleLeak()
+#pragma warning restore CA1506
     {
         await using var factory = new ApiWebApplicationFactory(fixture);
         await factory.InitializeAsync();
@@ -161,8 +165,10 @@ public sealed class AuditSlice2aIntegrationTests(PostgreSqlTestFixture fixture)
         Assert.DoesNotContain(rows, r => r.Payload.Contains("failed-save-ep", StringComparison.Ordinal));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task EntityOwnedShopIdAndPurchaseBasisSwitch_CommitCleanlyUnderForcedRls()
+#pragma warning restore CA1506
     {
         await using var factory = new ApiWebApplicationFactory(fixture);
         await factory.InitializeAsync();

@@ -12,10 +12,15 @@ internal static class TrialExtensionPreviews
 {
     // An extension continues the account's own trial for the shop from its current end, at the next version
     // (the caller compared that version under the locks). A trial a paid fulfilment converted is never extended.
-    internal static async Task<ErrorOr<TrialExtensionPreviewV1>> ReadAsync(ITrialExtensionStore store,
-        ISubscriptionAccessFactsReader reader, TimeProvider lifecycleClock, Guid account, Guid shop, long version,
-        TrialExtensionFacts facts, CancellationToken ct)
+    internal static async Task<ErrorOr<TrialExtensionPreviewV1>> ReadAsync(
+        ITrialExtensionStore store,
+        ISubscriptionAccessFactsReader reader,
+        TimeProvider lifecycleClock,
+        (Guid Account, Guid Shop, long Version) target,
+        TrialExtensionFacts facts,
+        CancellationToken ct)
     {
+        var (account, shop, version) = target;
         var affiliation = await store.ReadShopAsync(account, shop, ct);
         if (affiliation is null)
         {

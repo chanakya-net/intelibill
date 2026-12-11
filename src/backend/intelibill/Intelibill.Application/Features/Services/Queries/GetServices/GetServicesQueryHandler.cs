@@ -18,6 +18,7 @@ public sealed class GetServicesQueryHandler(
     IGstFilingProfileReader gstFilingProfileReader,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<ServiceCatalogResultDto>> HandleAsync(
         GetServicesQuery query,
@@ -58,6 +59,7 @@ public sealed class GetServicesQueryHandler(
 
         return new ServiceCatalogResultDto(filtered.Select(ToDto).ToList(), gstGaps);
     }
+#pragma warning restore CA1062
 
     private async Task<GstGapCounts> ComputeGapsAsync(
         GetServicesQuery query,

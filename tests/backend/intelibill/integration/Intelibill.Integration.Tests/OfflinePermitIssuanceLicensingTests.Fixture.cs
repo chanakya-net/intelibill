@@ -191,6 +191,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
         return binding;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     /// <summary>
     /// Applies a synthetic, already-verified entitlement assertion through the production projection store.
     /// Entitlement HTTP signature verification is exercised separately by VerifiedTradingAuthorityLicensingTests.
@@ -198,6 +199,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
     private async Task ApplyAsync(Binding binding, DateTimeOffset end, long revision = 1, string restriction = "Unrestricted",
         string state = "Active", DateTimeOffset? boundary = null, DateTimeOffset? suspensionEffectiveAt = null,
         long? accountRevision = null)
+#pragma warning restore IB1004
     {
         await using var db = Open(RestrictedRuntimeRole.ConnectionStringFor(Migrator));
         var now = _clock.Now;
@@ -217,6 +219,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
         Assert.True(acknowledgement?.Outcome == "Applied", acknowledgement?.Disposition);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     /// <summary>
     /// What a reservation does, through the same production services, with the issuer taking part
     /// before the lease is saved. By default a refused capture rolls the reservation back; callers
@@ -225,6 +228,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
     private async Task<(Guid Lease, ErrorOr<OfflineGrantEvidence> Grant)> ReserveAsync(ApiWebApplicationFactory host, Actor actor,
         string device = Device, SessionClaims? claims = null, bool useClaims = true, DateTimeOffset? leaseExpiresAt = null,
         bool commitLegacyOnRefusal = false)
+#pragma warning restore IB1004
     {
         using var ambient = AmbientSessionContext.Enter(actor.User, actor.Shop);
         await using var scope = host.Services.CreateAsyncScope();
@@ -275,8 +279,10 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
         return capture.Completion!;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<ErrorOr<OfflinePermitEvidence>> IssueAsync(ApiWebApplicationFactory host, Actor actor, Guid grant,
         OfflineSnapshotCompletion? completion, Guid? till = null, SessionClaims? claims = null, bool useClaims = true)
+#pragma warning restore IB1004
     {
         using var ambient = AmbientSessionContext.Enter(actor.User, actor.Shop);
         await using var scope = host.Services.CreateAsyncScope();

@@ -9,7 +9,7 @@ public sealed class ListRefundIntakeQueryHandler(IManualPaymentStore admins, IRe
     public Task<ErrorOr<RefundIntakePage>> Handle(ListRefundIntakeQuery message, CancellationToken ct)
     {
         var (caller, account, after, request) = message;
-        return admins.InManualScopeAsync<RefundIntakePage>(caller, account, Guid.Empty, recentMfa: false, lockAccount: false,
+        return admins.InManualScopeAsync<RefundIntakePage>(caller, (account, Guid.Empty), recentMfa: false, lockAccount: false,
             async (_, token) => await store.IntakeAsync(account, after, token, request), ct);
     }
 }

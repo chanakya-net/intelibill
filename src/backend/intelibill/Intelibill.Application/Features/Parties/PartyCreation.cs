@@ -19,11 +19,15 @@ public sealed class PartyCreation(
         }
     }
 
+#pragma warning disable CA1062 // An explicit null guard on customer and session would change exception behavior.
     public ErrorOr<ShopGstLookupDraft?> StageLookup(Customer customer, SessionClaims session, Guid? lookupId) =>
         StageLookup(session, lookupId, customer.Id, customer.Gstin, GstLookupPartyType.Customer);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on session and supplier would change exception behavior.
     public ErrorOr<ShopGstLookupDraft?> StageLookup(Supplier supplier, SessionClaims session, Guid? lookupId) =>
         StageLookup(session, lookupId, supplier.Id, supplier.Gstin, GstLookupPartyType.Supplier);
+#pragma warning restore CA1062
 
     private ErrorOr<ShopGstLookupDraft?> StageLookup(
         SessionClaims session, Guid? lookupId, Guid partyId, string? gstin, GstLookupPartyType partyType)

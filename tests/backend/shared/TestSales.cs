@@ -10,6 +10,7 @@ namespace Intelibill.Tests.Fixtures;
 /// </summary>
 internal static class TestSales
 {
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     public static Sale Create(
         Guid shopId,
         string invoiceNumber,
@@ -36,6 +37,7 @@ internal static class TestSales
         string? clientSaleId = null,
         string? deviceId = null,
         DateTimeOffset? syncedAt = null) =>
+#pragma warning restore IB1004
         Sale.Create(
             shopId,
             Guid.Empty,

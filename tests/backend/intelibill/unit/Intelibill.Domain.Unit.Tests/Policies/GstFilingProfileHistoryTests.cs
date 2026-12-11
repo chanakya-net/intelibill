@@ -178,6 +178,11 @@ public sealed class GstFilingProfileHistoryTests
             Now);
         Assert.Equal(Errors.GstFilingProfile.FrequencyChangeNotAtQuarterStart.Code, midQuarterWithoutRegMonth.FirstError.Code);
 
+        VerifyMonthlyRevisionChange();
+    }
+
+    private static void VerifyMonthlyRevisionChange()
+    {
         var existingMonthly = CreateSut(
             MakeRevision(1, new DateOnly(2026, 4, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.UpToFiveCrore));
 

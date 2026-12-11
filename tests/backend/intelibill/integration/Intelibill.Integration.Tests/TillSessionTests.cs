@@ -16,8 +16,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed class TillSessionTests(PostgreSqlTestFixture fixture)
+#pragma warning restore CA1506
 {
     private static readonly string[] SessionErrorCodes = [
         "Till.SessionNotFound",
@@ -291,8 +293,10 @@ public sealed class TillSessionTests(PostgreSqlTestFixture fixture)
         Assert.Equal(1, await app.Db.TillMovements.CountAsync(x => x.ShopId == shop));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Posting_ValidatesWholeSourceBeforeStagingAndAttributesAllDueAudit()
+#pragma warning restore CA1506
     {
         await using var db = await fixture.AcquireDatabaseAsync();
         var (shop, owner, cashier, _) = await SeedAsync(db.MigratorConnectionString);
@@ -333,8 +337,10 @@ public sealed class TillSessionTests(PostgreSqlTestFixture fixture)
         Assert.Equal(1000m, detail.Session.ExpectedCash);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Close_FreezesCommittedCashAndRecordedTenderBoundary()
+#pragma warning restore CA1506
     {
         await using var db = await fixture.AcquireDatabaseAsync();
         var (shop, owner, cashier, _) = await SeedAsync(db.MigratorConnectionString);
@@ -438,8 +444,10 @@ public sealed class TillSessionTests(PostgreSqlTestFixture fixture)
         await closedTx.RollbackAsync();
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Api_RuntimeRole_CreatesOpensMovesAndClosesWithTypedRecovery()
+#pragma warning restore CA1506
     {
         using var factory = new ApiWebApplicationFactory(fixture);
         await factory.InitializeAsync();

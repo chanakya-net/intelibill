@@ -99,6 +99,7 @@ public sealed record ComplimentaryGrantFacts(Guid[] ShopIds, DateTimeOffset Star
 
     public string CoverageMode => ComplimentaryAccessPolicy.CoverageMode(ShopIds.Length);
 
+#pragma warning disable CA1062 // An explicit null guard on shops would change exception behavior.
     public static ComplimentaryGrantFacts? From(
         Guid[]? shops,
         string? startsAt,
@@ -120,6 +121,7 @@ public sealed record ComplimentaryGrantFacts(Guid[] ShopIds, DateTimeOffset Star
 
         return new([.. shops.Order()], start, end, memberAllowance, trimmed, paymentOrderId);
     }
+#pragma warning restore CA1062
 
     public static DateTimeOffset? ParseInstant(string? value) =>
         value is { Length: <= 40 } && Instant.IsMatch(value)

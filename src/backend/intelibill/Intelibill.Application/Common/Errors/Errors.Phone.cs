@@ -34,7 +34,8 @@ public static partial class Errors
         public static Error RecoverySupportRequired =>
             Error.Conflict(
                 "Auth.RecoverySupportRequired",
-                "This number belongs to an established account. Contact support for an ownership review; the account's data has been preserved.");
+                "This number belongs to an established account. Contact support for an ownership "
+                + "review; the account's data has been preserved.");
 
         public static Error ChangeRequiresProof =>
             Error.Conflict(

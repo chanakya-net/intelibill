@@ -58,10 +58,8 @@ internal sealed partial class NotificationPlanStore(
         var terms = await NotificationPlanSourceQueries.ReadEffectiveTermSourcesAsync(
             db,
             factsReader,
-            accountId,
-            now,
-            Math.Clamp(termPageSize, 1, 100),
-            filterTermIds: null,
+            (accountId, now),
+            (Math.Clamp(termPageSize, 1, 100), null),
             ct);
         await tx.CommitAsync(ct);
 

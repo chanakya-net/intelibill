@@ -235,7 +235,8 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
         VALUES ({saved.AccountId}, 1, {saved.RecordedAt}, {saved.Mode})
         ON CONFLICT (account_id) DO UPDATE SET revision = entitlement_account_heads.revision + 1,
             restriction = EXCLUDED.restriction,
-            previous_release_revision = coalesce(entitlement_account_heads.released_revision, entitlement_account_heads.previous_release_revision),
+            previous_release_revision = coalesce(entitlement_account_heads.released_revision,
+                entitlement_account_heads.previous_release_revision),
             released_revision = NULL
         """, ct);
 }

@@ -108,8 +108,10 @@ public sealed partial class EntitlementDeliveryTests(LicensingPostgreSqlFixture 
         Assert.Equal(LicenseProjectionDecision.Expired, Evaluate(shop, account, now.AddDays(1).AddTicks(10)));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static EntitlementSnapshotV1 Snapshot(Guid account, Guid shop, Guid request, long accountRevision,
         string restriction, long shopRevision, DateTimeOffset now) =>
+#pragma warning restore IB1004
         new(1, EntitlementSnapshotsV1.PolicyVersion, Guid.NewGuid(), account, shop, request,
             new(accountRevision, now, restriction, null),
             new(shopRevision, now, "Active", Guid.NewGuid(), "Trial", now, now.AddDays(1), null, 1, 5));

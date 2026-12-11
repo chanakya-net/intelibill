@@ -48,8 +48,10 @@ public sealed class BillingDelegationBrowserTests(LicensingPostgreSqlFixture dat
         output.WriteLine($"Sanitized browser output directory {evidence}");
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task RunPlaywrightAsync(string adminRoot, string merchantWeb, string adminWeb,
         Uri licensingOrigin, Guid account, string evidence, CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         var playwright = new ProcessStartInfo(
             "bun")

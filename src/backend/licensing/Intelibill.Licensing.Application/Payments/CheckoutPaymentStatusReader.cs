@@ -101,12 +101,7 @@ public sealed class CheckoutPaymentStatusReader(ICheckoutOrderStore orders, IPay
         }
 
         var fulfilment = row.TermId is not null ? "Fulfilled" : (row.NeedsReview || routingReview) ? "NeedsReview" : "NotFulfilled";
-        var applied = row.Deliveries.Count(d => closures.GetValueOrDefault(d.ShopId)?.Closed != true &&
-            synced.TryGetValue(d.ShopId, out var s) && Applied(d, s, closures.GetValueOrDefault(d.ShopId)));
-        var review = closures.Values.Any(s => s.Closed) || row.Deliveries.Any(d => d.ShopRevision is not null &&
-            synced.TryGetValue(d.ShopId, out var s) && s.State == "NeedsReview" && !Applied(d, s, closures.GetValueOrDefault(d.ShopId)));
-        var access = row.TermId is null ? "NotApplicable"
-            : applied == quote.ShopCount ? "Applied" : review ? "NeedsReview" : "Applying";
+        var (applied, access) = DeliveryStatus(quote, row, closures, synced);
         // A persisted launcher is offered only while the runtime still permits the attempt's pinned adapter.
         var launch = payment == "AwaitingPayment" && row.ManualVerifiedAt is null && gateway is not null &&
             attempt is { LauncherFlow: { } flow, ProviderOrderReference: { } reference }
@@ -120,6 +115,21 @@ public sealed class CheckoutPaymentStatusReader(ICheckoutOrderStore orders, IPay
             row.TermEndsAt,
             quote.ShopCount, applied, canStart, launch, row.ManualVerifiedAt is { } verified ? new("Verified", verified) : null,
             row.RestorationHeld, row.ServiceRestoration);
+    }
+
+    private static (int AppliedCount, string Access) DeliveryStatus(
+        CheckoutQuoteV1 quote,
+        PaymentStatusRow row,
+        IReadOnlyDictionary<Guid, CheckoutClosureStatus> closures,
+        IReadOnlyDictionary<Guid, EntitlementSynchronizationV1> synced)
+    {
+        var applied = row.Deliveries.Count(d => closures.GetValueOrDefault(d.ShopId)?.Closed != true &&
+            synced.TryGetValue(d.ShopId, out var s) && Applied(d, s, closures.GetValueOrDefault(d.ShopId)));
+        var review = closures.Values.Any(s => s.Closed) || row.Deliveries.Any(d => d.ShopRevision is not null &&
+            synced.TryGetValue(d.ShopId, out var s) && s.State == "NeedsReview" && !Applied(d, s, closures.GetValueOrDefault(d.ShopId)));
+        var access = row.TermId is null ? "NotApplicable"
+            : applied == quote.ShopCount ? "Applied" : review ? "NeedsReview" : "Applying";
+        return (applied, access);
     }
 
     private static bool Applied(PaymentShopDelivery delivery, EntitlementSynchronizationV1 synchronization,

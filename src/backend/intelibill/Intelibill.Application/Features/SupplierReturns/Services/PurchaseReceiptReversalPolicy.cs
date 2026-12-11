@@ -16,6 +16,7 @@ public sealed class PurchaseReceiptReversalPolicy(
     IStockTransactionRepository movements,
     IBatchDispositionRepository dispositions)
 {
+#pragma warning disable CA1062 // An explicit null guard on batch and receipt would change exception behavior.
     public async Task<List<string>> GetReasonsAsync(
         PurchaseReceiptValue receipt,
         InventoryBatch batch,
@@ -67,4 +68,5 @@ public sealed class PurchaseReceiptReversalPolicy(
 
         return result;
     }
+#pragma warning restore CA1062
 }

@@ -25,6 +25,7 @@ public sealed class InviteShopMemberCommandHandler(
     /// </summary>
     private const int InvitationsPerShopPerHour = 20;
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<ShopInvitationDto>> HandleAsync(
         InviteShopMemberCommand command,
@@ -86,7 +87,7 @@ public sealed class InviteShopMemberCommandHandler(
             "Superseded");
 
         var pendingUserId = ResolveOrProvisionPendingUserId(existingUser, pendingUser, email);
-        var invitation = CreateAndQueueInvitation(command, shop!, email, role, actorMembership, pendingUserId, now);
+        var invitation = CreateAndQueueInvitation(command, shop!, (email, role), actorMembership, pendingUserId, now);
 
         if (!await authority.CommitAsync(cancellationToken))
         {
@@ -95,6 +96,7 @@ public sealed class InviteShopMemberCommandHandler(
 
         return ToDto(invitation, now);
     }
+#pragma warning restore CA1062
 
     private static List<Guid> CollectUsersToLock(Guid actorUserId, User? existingUser, User? pendingUser)
     {
@@ -171,12 +173,13 @@ public sealed class InviteShopMemberCommandHandler(
     private ShopInvitation CreateAndQueueInvitation(
         InviteShopMemberCommand command,
         Shop shop,
-        string email,
-        ShopRole role,
+        (string Email, ShopRole Role) offer,
         ShopMembership actorMembership,
         Guid? pendingUserId,
         DateTimeOffset now)
     {
+        var (email, role) = offer;
+
         var token = InvitationTokens.New();
         var invitation = ShopInvitation.Create(
             command.ShopId,

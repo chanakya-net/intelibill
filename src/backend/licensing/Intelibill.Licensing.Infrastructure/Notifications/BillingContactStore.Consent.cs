@@ -64,20 +64,14 @@ internal sealed partial class BillingContactStore
         var payloadHash = HashOperationPayload(
             ActionSelfConsent,
             actorId,
-            row.AccountId,
-            row.Id,
-            row.MerchantUserId,
+            (row.AccountId, row.Id, row.MerchantUserId),
             normalizedEmail,
-            request.OptedIn,
-            localeToken,
+            (request.OptedIn, localeToken),
             proofDigestHex: null);
         return await ApplyConsentWithReplayAsync(
             row,
-            ActionSelfConsent,
-            actorId,
-            request.OperationKey,
-            request.OptedIn,
-            request.Locale,
+            (ActionSelfConsent, actorId, request.OperationKey),
+            (request.OptedIn, request.Locale),
             payloadHash,
             now,
             ct);
@@ -159,12 +153,9 @@ internal sealed partial class BillingContactStore
         var payloadHash = HashOperationPayload(
             ActionStandaloneConsent,
             actorId: null,
-            accountId,
-            contactId,
-            merchantUserId: null,
+            (accountId, contactId, null),
             normalizedEmail,
-            request.OptedIn,
-            NormalizeRequestedLocaleToken(request.Locale),
+            (request.OptedIn, NormalizeRequestedLocaleToken(request.Locale)),
             Convert.ToHexStringLower(presentedHash));
 
         var existingOp = await ReadOperationAsync(accountId, ActionStandaloneConsent, request.OperationKey, ct);
@@ -181,7 +172,7 @@ internal sealed partial class BillingContactStore
         }
 
         return await ApplyNewConsentAsync(
-            row, ActionStandaloneConsent, null, request.OperationKey, request.OptedIn, request.Locale, payloadHash, now, ct);
+            row, (ActionStandaloneConsent, null, request.OperationKey), (request.OptedIn, request.Locale), payloadHash, now, ct);
     }
 
     private static bool IsStandaloneProofLiveAndValid(ContactRow row, byte[] presentedHash, DateTimeOffset now) =>
@@ -193,15 +184,14 @@ internal sealed partial class BillingContactStore
 
     private async Task<ErrorOr<BillingContactV1>> ApplyConsentWithReplayAsync(
         ContactRow row,
-        string action,
-        Guid? actorId,
-        Guid operationKey,
-        bool optedIn,
-        string? requestedLocale,
+        (string Action, Guid? ActorId, Guid OperationKey) operation,
+        (bool OptedIn, string? RequestedLocale) preferences,
         byte[] payloadHash,
         DateTimeOffset now,
         CancellationToken ct)
     {
+        var (action, actorId, operationKey) = operation;
+        var (optedIn, requestedLocale) = preferences;
         var existingOp = await ReadOperationAsync(row.AccountId, action, operationKey, ct);
         if (existingOp is not null)
         {
@@ -217,11 +207,8 @@ internal sealed partial class BillingContactStore
 
         return await ApplyNewConsentAsync(
             row,
-            action,
-            actorId,
-            operationKey,
-            optedIn,
-            requestedLocale,
+            (action, actorId, operationKey),
+            (optedIn, requestedLocale),
             payloadHash,
             now,
             ct);
@@ -229,15 +216,14 @@ internal sealed partial class BillingContactStore
 
     private async Task<BillingContactV1> ApplyNewConsentAsync(
         ContactRow row,
-        string action,
-        Guid? actorId,
-        Guid operationKey,
-        bool optedIn,
-        string? requestedLocale,
+        (string Action, Guid? ActorId, Guid OperationKey) operation,
+        (bool OptedIn, string? RequestedLocale) preferences,
         byte[] payloadHash,
         DateTimeOffset now,
         CancellationToken ct)
     {
+        var (action, actorId, operationKey) = operation;
+        var (optedIn, requestedLocale) = preferences;
         var locale = string.IsNullOrWhiteSpace(requestedLocale) ? row.Locale : LicenseNoticesV1.NormalizeLocale(requestedLocale);
         var verifiedAt = row.VerifiedAt ?? now;
         DateTimeOffset? optedInAt = optedIn ? row.OptedInAt ?? now : null;
@@ -266,13 +252,10 @@ internal sealed partial class BillingContactStore
         await AppendConsentEventsAsync(row, actorId, optedIn, nextRevision, now, ct);
         await RecordOperationAsync(
                 row.AccountId,
-                action,
-                operationKey,
-                row.Id,
-                actorId,
+                (action, operationKey),
+                (row.Id, actorId),
                 payloadHash,
-                nextRevision,
-                now,
+                (nextRevision, now),
                 ct);
         return new BillingContactV1(
                 row.Id,
@@ -298,17 +281,17 @@ internal sealed partial class BillingContactStore
     {
         if (row.VerifiedAt is null)
         {
-            await AppendEventAsync(row.Id, row.AccountId, "Verified", actorId, revision, now, ct);
+            await AppendEventAsync((row.Id, row.AccountId), "Verified", actorId, revision, now, ct);
         }
 
         if (optedIn && row.OptedInAt is null)
         {
-            await AppendEventAsync(row.Id, row.AccountId, "OptedIn", actorId, revision, now, ct);
+            await AppendEventAsync((row.Id, row.AccountId), "OptedIn", actorId, revision, now, ct);
         }
 
         if (!optedIn && row.OptedInAt is not null)
         {
-            await AppendEventAsync(row.Id, row.AccountId, "OptedOut", actorId, revision, now, ct);
+            await AppendEventAsync((row.Id, row.AccountId), "OptedOut", actorId, revision, now, ct);
         }
     }
 
@@ -323,12 +306,9 @@ internal sealed partial class BillingContactStore
         var payloadHash = HashOperationPayload(
                 action,
                 actorId,
-                row.AccountId,
-                row.Id,
-                row.MerchantUserId,
+                (row.AccountId, row.Id, row.MerchantUserId),
                 normalizedEmail: null,
-                optedIn: null,
-                normalizedLocaleToken: null,
+                preferences: (null, null),
                 proofDigestHex: null);
         var existingOp = await ReadOperationAsync(row.AccountId, action, operationKey, ct);
         if (existingOp is not null)
@@ -344,13 +324,10 @@ internal sealed partial class BillingContactStore
         {
             await RecordOperationAsync(
                     row.AccountId,
-                    action,
-                    operationKey,
-                    row.Id,
-                    actorId,
+                    (action, operationKey),
+                    (row.Id, actorId),
                     payloadHash,
-                    row.Revision,
-                    now,
+                    (row.Revision, now),
                     ct);
             return ToContract(row);
         }
@@ -368,16 +345,13 @@ internal sealed partial class BillingContactStore
             .SetProperty(persistedRow => persistedRow.VerificationExpiresAt, (DateTimeOffset?)null)
             .SetProperty(persistedRow => persistedRow.Revision, nextRevision),
                 ct);
-        await AppendEventAsync(row.Id, row.AccountId, "Revoked", actorId, nextRevision, now, ct);
+        await AppendEventAsync((row.Id, row.AccountId), "Revoked", actorId, nextRevision, now, ct);
         await RecordOperationAsync(
                 row.AccountId,
-                action,
-                operationKey,
-                row.Id,
-                actorId,
+                (action, operationKey),
+                (row.Id, actorId),
                 payloadHash,
-                nextRevision,
-                now,
+                (nextRevision, now),
                 ct);
         return new BillingContactV1(
                 row.Id,

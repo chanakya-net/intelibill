@@ -17,8 +17,10 @@ using Npgsql;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed class ShopGstFilingProfileTests(PostgreSqlTestFixture fixture) : IAsyncLifetime, IDisposable
+#pragma warning restore CA1506
 {
     private const string Password = "Pass123!Aa";
     private const string ValidKarnatakaGstin = "29AAPFU0939F1ZR";
@@ -87,8 +89,10 @@ public sealed class ShopGstFilingProfileTests(PostgreSqlTestFixture fixture) : I
         return (body.GetProperty("activeShopId").GetGuid(), body.GetProperty("accessToken").GetString()!, email);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task OwnerDeclaresAndReads_ManagerReadsOnly_StaffForbidden()
+#pragma warning restore CA1506
     {
         using var client = CreateClient();
         var (shopId, ownerToken, email) = await CreateRegularShopAsync(client, "roles");
@@ -152,16 +156,7 @@ public sealed class ShopGstFilingProfileTests(PostgreSqlTestFixture fixture) : I
         Assert.Equal(HttpStatusCode.OK, managerGetResponse.StatusCode);
 
         using var managerPut = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{shopId}/gst-filing-profile");
-        managerPut.Headers.Authorization = new AuthenticationHeaderValue("Bearer", managerToken);
-        managerPut.Content = JsonContent.Create(new
-        {
-            effectiveFrom = quarterStart.AddMonths(3),
-            filingFrequency = "Monthly",
-            turnoverBand = "UpToFiveCrore",
-            registrationDate = (string?)null,
-            expectedRevision = 1,
-            reason = "Manager attempt",
-        });
+        ConfigureManagerDeclaration(quarterStart, managerToken, managerPut);
         using var managerPutResponse = await client.SendAsync(managerPut);
         Assert.Equal(HttpStatusCode.Forbidden, managerPutResponse.StatusCode);
 
@@ -172,6 +167,11 @@ public sealed class ShopGstFilingProfileTests(PostgreSqlTestFixture fixture) : I
             await db.SaveChangesAsync();
         }
 
+        await VerifyStaffAccessForbiddenAsync(client, shopId, email);
+    }
+
+    private static async Task VerifyStaffAccessForbiddenAsync(HttpClient client, Guid shopId, string email)
+    {
         using var staffLogin = await client.PostAsJsonAsync("/api/auth/login", new { identifier = email, password = Password });
         staffLogin.EnsureSuccessStatusCode();
         var staffToken = (await staffLogin.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
@@ -182,6 +182,23 @@ public sealed class ShopGstFilingProfileTests(PostgreSqlTestFixture fixture) : I
         Assert.Equal(HttpStatusCode.Forbidden, staffGetResponse.StatusCode);
     }
 
+    private static void ConfigureManagerDeclaration(
+        DateOnly quarterStart,
+        string managerToken,
+        HttpRequestMessage managerPut)
+    {
+        managerPut.Headers.Authorization = new AuthenticationHeaderValue("Bearer", managerToken);
+        managerPut.Content = JsonContent.Create(new
+        {
+            effectiveFrom = quarterStart.AddMonths(3),
+            filingFrequency = "Monthly",
+            turnoverBand = "UpToFiveCrore",
+            registrationDate = (string?)null,
+            expectedRevision = 1,
+            reason = "Manager attempt",
+        });
+    }
+
     [Fact]
     public async Task ConcurrentPutsWithSameExpectedRevision_OneSucceedsAndOneGetsRevisionConflict()
     {
@@ -190,9 +207,9 @@ public sealed class ShopGstFilingProfileTests(PostgreSqlTestFixture fixture) : I
         var today = BusinessDates.Today;
         var quarterStart = new DateOnly(today.Year, ((today.Month - 1) / 3) * 3 + 1, 1);
 
-        Task<HttpResponseMessage> SendAsync(string frequency, string reason)
+        async Task<HttpResponseMessage> SendAsync(string frequency, string reason)
         {
-            var request = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{shopId}/gst-filing-profile");
+            using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{shopId}/gst-filing-profile");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             request.Content = JsonContent.Create(new
             {
@@ -203,7 +220,7 @@ public sealed class ShopGstFilingProfileTests(PostgreSqlTestFixture fixture) : I
                 expectedRevision = 0,
                 reason,
             });
-            return client.SendAsync(request);
+            return await client.SendAsync(request);
         }
 
         var responses = await Task.WhenAll(
@@ -309,7 +326,9 @@ public sealed class ShopGstFilingProfileTests(PostgreSqlTestFixture fixture) : I
         Assert.Equal(HttpStatusCode.Forbidden, put.StatusCode);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task BindAndApplyTradingSuspensionAsync(ApiWebApplicationFactory host, Guid shopId)
+#pragma warning restore CA1506
     {
         var now = _clock.Now;
         var accountId = Guid.NewGuid();

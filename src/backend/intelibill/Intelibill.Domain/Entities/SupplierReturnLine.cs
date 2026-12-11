@@ -22,6 +22,7 @@ public sealed class SupplierReturnLine : BaseEntity
     public string? SourceReference { get; private set; }
     public Guid StockTransactionId { get; private set; }
     private SupplierReturnLine() { }
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<SupplierReturnLine> Create(
         Guid shopId,
         Guid returnId,
@@ -38,6 +39,7 @@ public sealed class SupplierReturnLine : BaseEntity
         string? reference,
         Guid movement,
         string? batchNumberSnapshot = null)
+#pragma warning restore IB1004
     {
         if (quantity <= 0
             || decimal.Round(

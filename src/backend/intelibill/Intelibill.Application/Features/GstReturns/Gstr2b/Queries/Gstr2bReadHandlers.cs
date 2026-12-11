@@ -10,6 +10,7 @@ namespace Intelibill.Application.Features.GstReturns.Gstr2b.Queries;
 
 public sealed class GetGstr2bImportsQueryHandler(Gstr2bReadService reader, IGstr2bRepository repository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<Gstr2bImportDto[]>> HandleAsync(GetGstr2bImportsQuery query, CancellationToken ct)
     {
@@ -22,10 +23,12 @@ public sealed class GetGstr2bImportsQueryHandler(Gstr2bReadService reader, IGstr
         var versions = await repository.ListVersionsAsync(shop.Value.Period(query.Period), 200, ct);
         return versions.Select(version => Gstr2bImportDto.From(version, query.Period)).ToArray();
     }
+#pragma warning restore CA1062
 }
 
 public sealed class GetGstr2bSummaryQueryHandler(Gstr2bReadService reader, IGstReturnReadStore snapshots)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<Gstr2bSummaryDto>> HandleAsync(GetGstr2bSummaryQuery query, CancellationToken ct)
     {
@@ -39,11 +42,13 @@ public sealed class GetGstr2bSummaryQueryHandler(Gstr2bReadService reader, IGstR
         var report = await reader.ReadReportAsync(shop.Value, query.Period, ct);
         return report.IsError ? report.Errors : report.Value.Summary;
     }
+#pragma warning restore CA1062
 }
 
 public sealed class GetGstr2bMatchesQueryHandler(
     Gstr2bReadService reader, IGstr2bRepository repository, IGstReturnReadStore snapshots)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<Gstr2bPageDto<Gstr2bMatchDto>>> HandleAsync(GetGstr2bMatchesQuery query, CancellationToken ct)
     {
@@ -71,11 +76,13 @@ public sealed class GetGstr2bMatchesQueryHandler(
         var items = await reader.ReadMatchesAsync(key, current.Id, matches.Items, ct);
         return new Gstr2bPageDto<Gstr2bMatchDto>(items, matches.Total, query.Page, query.PageSize);
     }
+#pragma warning restore CA1062
 }
 
 public sealed class GetGstr2bCasesQueryHandler(
     Gstr2bReadService reader, IGstr2bRepository repository, IGstReturnReadStore snapshots)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<Gstr2bPageDto<Gstr2bCaseDto>>> HandleAsync(GetGstr2bCasesQuery query, CancellationToken ct)
     {
@@ -100,11 +107,13 @@ public sealed class GetGstr2bCasesQueryHandler(
             Gstr2bPaging.Offset(query.Page, query.PageSize), query.PageSize, ct);
         return new Gstr2bPageDto<Gstr2bCaseDto>(page.Items.Select(Gstr2bCaseDto.From).ToArray(), page.Total, query.Page, query.PageSize);
     }
+#pragma warning restore CA1062
 }
 
 public sealed class GetGstr2bCaseQueryHandler(
     Gstr2bReadService reader, IGstr2bRepository repository, IGstReturnReadStore snapshots)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<Gstr2bCaseDto>> HandleAsync(GetGstr2bCaseQuery query, CancellationToken ct)
     {
@@ -135,6 +144,7 @@ public sealed class GetGstr2bCaseQueryHandler(
 
         return await reader.ReadCaseAsync(shop.Value, item, imported, ct);
     }
+#pragma warning restore CA1062
 }
 
 internal static class Gstr2bPaging

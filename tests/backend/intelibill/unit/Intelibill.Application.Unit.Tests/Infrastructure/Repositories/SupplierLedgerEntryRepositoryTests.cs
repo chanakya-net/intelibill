@@ -18,54 +18,53 @@ public sealed class SupplierLedgerEntryRepositoryTests
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         var otherShop = Shop.Create("Other", "Address", "City", "State", "560002", null, null, null);
 
-        var supplierA = Supplier.Create(
-            shop.Id,
-            "Supplier A",
-            null,
-            null,
-            new(null, null, null),
-            TestSupplierProfiles.Karnataka,
-            true,
-            false);
-        var supplierB = Supplier.Create(
-            shop.Id,
-            "Supplier B",
-            null,
-            null,
-            new(null, null, null),
-            TestSupplierProfiles.Karnataka,
-            true,
-            false);
-        var supplierC = Supplier.Create(
-            shop.Id,
-            "Supplier C",
-            null,
-            null,
-            new(null, null, null),
-            TestSupplierProfiles.Karnataka,
-            true,
-            false);
-        var supplierD = Supplier.Create(
-            shop.Id,
-            "Supplier D",
-            null,
-            null,
-            new(null, null, null),
-            TestSupplierProfiles.Karnataka,
-            true,
-            false);
-        var otherSupplier = Supplier.Create(
-            otherShop.Id,
-            "Supplier X",
-            null,
-            null,
-            new(null, null, null),
-            TestSupplierProfiles.Karnataka,
-            true,
-            false);
+        var (supplierA, supplierB, supplierC) = CreateActiveShopSuppliers(shop);
+        var (supplierD, otherSupplier) = CreateAdditionalSuppliers(shop, otherShop);
 
-        var entries = new[]
-        {
+        SupplierLedgerEntry[] entries =
+        [
+            .. CreateActiveShopLedger(shop, actorId, supplierA, supplierB, supplierC, supplierD),
+            SupplierLedgerEntry.Create(
+                otherShop.Id,
+                otherSupplier.Id,
+                Guid.NewGuid(),
+                SupplierLedgerEntryType.GoodsReceived,
+                900m,
+                DateOnly.FromDateTime(new DateTime(2026, 5, 8)),
+                null,
+                actorId).Value,
+        ];
+
+        await context.AddRangeAsync(
+            shop,
+            otherShop,
+            supplierA,
+            supplierB,
+            supplierC,
+            supplierD,
+            otherSupplier,
+            entries[0],
+            entries[1],
+            entries[2],
+            entries[3],
+            entries[4],
+            entries[5],
+            entries[6],
+            entries[7]);
+        await context.SaveChangesAsync();
+
+        var repository = new SupplierLedgerEntryRepository(context);
+
+        var result = await repository.GetSupplierPayablesAsync(shop.Id, CancellationToken.None);
+
+        Assert.Equal(800m, result);
+    }
+
+    private static SupplierLedgerEntry[] CreateActiveShopLedger(
+        Shop shop, Guid actorId, Supplier supplierA, Supplier supplierB, Supplier supplierC, Supplier supplierD)
+    {
+        return
+        [
             SupplierLedgerEntry.Create(
                 shop.Id,
                 supplierA.Id,
@@ -129,40 +128,62 @@ public sealed class SupplierLedgerEntryRepositoryTests
                 DateOnly.FromDateTime(new DateTime(2026, 5, 7)),
                 null,
                 actorId).Value,
-            SupplierLedgerEntry.Create(
-                otherShop.Id,
-                otherSupplier.Id,
-                Guid.NewGuid(),
-                SupplierLedgerEntryType.GoodsReceived,
-                900m,
-                DateOnly.FromDateTime(new DateTime(2026, 5, 8)),
-                null,
-                actorId).Value,
-        };
+        ];
+    }
 
-        await context.AddRangeAsync(
-            shop,
-            otherShop,
-            supplierA,
-            supplierB,
-            supplierC,
-            supplierD,
-            otherSupplier,
-            entries[0],
-            entries[1],
-            entries[2],
-            entries[3],
-            entries[4],
-            entries[5],
-            entries[6],
-            entries[7]);
-        await context.SaveChangesAsync();
+    private static (Supplier supplierA, Supplier supplierB, Supplier supplierC) CreateActiveShopSuppliers(Shop shop)
+    {
+        var supplierA = Supplier.Create(
+            shop.Id,
+            "Supplier A",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
+        var supplierB = Supplier.Create(
+            shop.Id,
+            "Supplier B",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
+        var supplierC = Supplier.Create(
+            shop.Id,
+            "Supplier C",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
+        return (supplierA, supplierB, supplierC);
+    }
 
-        var repository = new SupplierLedgerEntryRepository(context);
-
-        var result = await repository.GetSupplierPayablesAsync(shop.Id, CancellationToken.None);
-
-        Assert.Equal(800m, result);
+    private static (Supplier supplierD, Supplier otherSupplier) CreateAdditionalSuppliers(Shop shop, Shop otherShop)
+    {
+        var supplierD = Supplier.Create(
+            shop.Id,
+            "Supplier D",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
+        var otherSupplier = Supplier.Create(
+            otherShop.Id,
+            "Supplier X",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
+        return (supplierD, otherSupplier);
     }
 
     [Fact]

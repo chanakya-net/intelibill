@@ -30,9 +30,13 @@ public sealed partial class CataloguePublicationTests
                  })
         {
             settingsOverride["CataloguePublication:Mode"] = mode;
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
             await using var alternate = new LicensingApiFactory(fixture.Runtime, environment: environment,
                 clock: fixture.Clock, settings: settingsOverride);
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
             using var actor = manager.Fork(AuditHistoryTests.RawClient(alternate));
+#pragma warning restore CA2000
             using var denied = await actor.SendAsync(HttpMethod.Post, path + "/publish-preview",
                 new { operationKey = Guid.NewGuid(), expectedVersion = 1, reason = "Local fixture" },
                 await CatalogueAdminFixture.ProofAsync(actor));

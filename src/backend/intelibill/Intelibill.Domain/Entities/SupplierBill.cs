@@ -64,6 +64,7 @@ public sealed class SupplierBill : BaseEntity
 
     private SupplierBill() { }
 
+#pragma warning disable CA1062 // An explicit null guard on input and lines and supplier would change exception behavior.
     public static ErrorOr<SupplierBill> Record(
         Supplier supplier,
         SupplierBillInput input,
@@ -105,6 +106,7 @@ public sealed class SupplierBill : BaseEntity
 
         return bill.FreezeTotals(input.DocumentTotal);
     }
+#pragma warning restore CA1062
 
     public ErrorOr<Success> Void(string reason, Guid actor, DateTimeOffset at)
     {

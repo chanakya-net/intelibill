@@ -29,7 +29,8 @@ internal sealed class SimulatorPurchaseFixture(EntitlementDeliveryFixture delive
         GRANT SELECT, INSERT ON public.coverage_transfer_approvals, public.coverage_transfer_progress,
             public.coverage_transfer_bindings TO licensing_runtime;
         GRANT SELECT, INSERT ON public.billing_document_versions TO licensing_runtime;
-        GRANT SELECT, INSERT, UPDATE ON public.coverage_replacement_exceptions, public.coverage_replacement_exception_approvals TO licensing_runtime;
+        GRANT SELECT, INSERT, UPDATE ON public.coverage_replacement_exceptions,
+            public.coverage_replacement_exception_approvals TO licensing_runtime;
         GRANT SELECT, INSERT ON public.paid_slot_handoffs TO licensing_runtime;
         GRANT SELECT, INSERT, UPDATE ON public.coverage_replacements TO licensing_runtime;
         GRANT SELECT, INSERT, UPDATE ON public.coverage_slot_assignments TO licensing_runtime;
@@ -41,8 +42,10 @@ internal sealed class SimulatorPurchaseFixture(EntitlementDeliveryFixture delive
         GRANT SELECT, INSERT, UPDATE ON public.scheduled_capacity_reductions TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.due_transfer_applications(timestamptz) TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.due_scheduled_capacity_reductions(timestamptz) TO licensing_runtime;
-        GRANT EXECUTE ON FUNCTION public.claim_refund(timestamptz,uuid), public.start_refund_send(uuid,timestamptz), public.finish_refund(uuid,timestamptz,text,text,text),
-            public.refund_outcome(uuid,uuid), public.refund_finance_observation(uuid,uuid), public.recheck_refund(uuid,uuid,timestamptz,text),
+        GRANT EXECUTE ON FUNCTION public.claim_refund(timestamptz,uuid), public.start_refund_send(uuid,
+            timestamptz), public.finish_refund(uuid,timestamptz,text,text,text),
+            public.refund_outcome(uuid,uuid), public.refund_finance_observation(uuid,uuid),
+                public.recheck_refund(uuid,uuid,timestamptz,text),
             public.receive_refund_hint(uuid,text,text,text,text,text,text,text,text,bytea,bytea,timestamptz) TO licensing_runtime;
         GRANT SELECT,INSERT ON public.development_gateway_refunds TO licensing_runtime;
         GRANT SELECT ON public.development_refund_controls TO licensing_runtime;
@@ -55,7 +58,8 @@ internal sealed class SimulatorPurchaseFixture(EntitlementDeliveryFixture delive
             public.payment_fulfilment_deliveries, public.development_gateway_sessions, public.development_gateway_payments,
             public.development_gateway_controls, public.manual_payment_receipts, public.checkout_trial_sources,
             public.paid_fresh_starts, public.payment_trial_conversions, public.payment_restoration_holds,
-            public.payment_provider_routing, public.payment_provider_selections, public.payment_routing_events, public.payment_provider_bindings,
+            public.payment_provider_routing, public.payment_provider_selections, public.payment_routing_events,
+                public.payment_provider_bindings,
             public.payment_confirmations, public.service_restoration_adjustments, public.unmatched_payments, public.payment_review_decisions
             TO licensing_runtime;
         GRANT SELECT, INSERT ON public.operational_restrictions, public.operational_restriction_deliveries,
@@ -67,7 +71,8 @@ internal sealed class SimulatorPurchaseFixture(EntitlementDeliveryFixture delive
         GRANT SELECT ON public.active_operational_closure_targets, public.applied_entitlement_shop_receipts TO licensing_runtime;
         GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO licensing_runtime;
         REVOKE ALL ON SEQUENCE public.billing_finance_cursor_revision_seq FROM licensing_runtime;
-        GRANT EXECUTE ON FUNCTION public.receive_gateway_inbox_event(uuid,text,text,text,text,text,text,text,text,bytea,bytea,timestamptz) TO licensing_runtime;
+        GRANT EXECUTE ON FUNCTION public.receive_gateway_inbox_event(uuid,text,text,text,text,text,text,text,
+            text,bytea,bytea,timestamptz) TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.claim_gateway_inbox_event(timestamptz,uuid) TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.lock_gateway_inbox_event(uuid,uuid,timestamptz) TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.finish_gateway_inbox_event(uuid,uuid,timestamptz,text,text,boolean) TO licensing_runtime;
@@ -82,11 +87,14 @@ internal sealed class SimulatorPurchaseFixture(EntitlementDeliveryFixture delive
     internal Hosts Hosts => Delivery.Hosts;
     internal BillingDelegationClock CheckoutClock { get; } = checkout;
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task<SimulatorPurchaseFixture> StartAsync(LicensingPostgreSqlFixture database, BillingDelegationClock checkout,
         IReadOnlyDictionary<string, string?>? settings = null, Action<IServiceCollection>? services = null, bool browser = false,
         IReadOnlyDictionary<string, string?>? merchantExtras = null, Action<IServiceCollection>? merchantServices = null,
         HttpMessageHandler? razorpayHandler = null, bool observeDelegation = false)
+#pragma warning restore IB1004
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var delivery = await EntitlementDeliveryFixture.StartAsync(
             database,
             browser,
@@ -99,6 +107,7 @@ internal sealed class SimulatorPurchaseFixture(EntitlementDeliveryFixture delive
             checkoutClock: checkout,
             razorpayHandler: razorpayHandler,
             observeDelegation: observeDelegation);
+#pragma warning restore CA2000
         if (!delivery.Trial.HasPreappliedCheckoutGrants)
         {
             await LicensingPostgreSqlFixture.ExecuteAsync(delivery.Hosts.LicensingOwner, RuntimeGrant);

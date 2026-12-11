@@ -11,14 +11,15 @@ namespace Intelibill.Api.Unit.Tests.Architecture;
 /// </summary>
 public sealed partial class AuditSourceGuardTests
 {
-    private static readonly HashSet<string> HttpMethodAttributes = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> HttpMethodAttributes =
+    [
+        with(StringComparer.Ordinal),
         "HttpGet", "HttpGetAttribute",
         "HttpPost", "HttpPostAttribute",
         "HttpPut", "HttpPutAttribute",
         "HttpPatch", "HttpPatchAttribute",
         "HttpDelete", "HttpDeleteAttribute",
-    };
+    ];
 
     [Fact]
     public void EveryHttpActionReachingFileInvocation_HasAuditedOrNotAuditedReadAttribute()

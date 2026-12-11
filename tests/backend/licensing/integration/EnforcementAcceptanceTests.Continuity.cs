@@ -79,7 +79,9 @@ public sealed partial class EnforcementAcceptanceTests
 
     private sealed class MerchantHttpCounter : IHttpMessageHandlerBuilderFilter
     {
+#pragma warning disable IDE0032 // Interlocked and Volatile require addressable backing storage.
         private int _calls;
+#pragma warning restore IDE0032
         internal int Calls => Volatile.Read(ref _calls);
 
         public Action<HttpMessageHandlerBuilder> Configure(Action<HttpMessageHandlerBuilder> next) => builder =>

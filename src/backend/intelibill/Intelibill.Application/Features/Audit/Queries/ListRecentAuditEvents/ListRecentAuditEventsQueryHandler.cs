@@ -18,6 +18,7 @@ public sealed class ListRecentAuditEventsQueryHandler(
     private const int MaxOutboxScanBatches = 50;
     private const int MinOutboxFetchSize = 100;
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<ListAuditEventsResponse>> HandleAsync(
         ListRecentAuditEventsQuery query,
@@ -63,6 +64,7 @@ public sealed class ListRecentAuditEventsQueryHandler(
 
         return new ListAuditEventsResponse(items, nextCursor?.Encode(), windowDays);
     }
+#pragma warning restore CA1062
 
     private async Task<Error?> AuthorizeOwnerAsync(
         Guid actorUserId,
@@ -120,6 +122,7 @@ public sealed class ListRecentAuditEventsQueryHandler(
     {
         var deduplicator = new AuditEventDeduplicator();
         var collected = new List<ParsedAuditEvent>(limit);
+        var page = new AuditPage(limit, deduplicator, collected);
         var fromUtcDay = DateOnly.FromDateTime(filter.From.UtcDateTime);
         var toUtcDay = DateOnly.FromDateTime(filter.To.UtcDateTime);
         AuditCursor? nextCursor = null;
@@ -130,10 +133,8 @@ public sealed class ListRecentAuditEventsQueryHandler(
                 shopId,
                 filter,
                 cursor?.OutboxBeforeId,
-                limit,
                 toUtcDay,
-                deduplicator,
-                collected,
+                page,
                 cancellationToken);
         }
 
@@ -149,13 +150,8 @@ public sealed class ListRecentAuditEventsQueryHandler(
             nextCursor = await ReadTablePhaseAsync(
                 shopId,
                 filter,
-                fromUtcDay,
-                toUtcDay,
-                startDay,
-                startAfterRowKey,
-                limit,
-                deduplicator,
-                collected,
+                new TableWindow(fromUtcDay, toUtcDay, startDay, startAfterRowKey),
+                page,
                 cancellationToken);
         }
 
@@ -164,16 +160,18 @@ public sealed class ListRecentAuditEventsQueryHandler(
         return (dtos, nextCursor);
     }
 
+    private sealed record AuditPage(int Limit, AuditEventDeduplicator Deduplicator, List<ParsedAuditEvent> Collected);
+
     private async Task<AuditCursor?> ReadOutboxPhaseAsync(
         Guid shopId,
         AuditEventFilter filter,
         long? beforeId,
-        int limit,
         DateOnly toUtcDay,
-        AuditEventDeduplicator deduplicator,
-        List<ParsedAuditEvent> collected,
+        AuditPage page,
         CancellationToken cancellationToken)
     {
+        var (limit, deduplicator, collected) = page;
+
         var fetchSize = Math.Max(limit + 1, MinOutboxFetchSize);
         var currentBeforeId = beforeId;
         var outboxExhausted = false;
@@ -249,18 +247,22 @@ public sealed class ListRecentAuditEventsQueryHandler(
         return (null, lastProcessedId);
     }
 
+    private readonly record struct TableWindow(
+        DateOnly FromUtcDay,
+        DateOnly ToUtcDay,
+        DateOnly StartDay,
+        string? StartAfterRowKey);
+
     private async Task<AuditCursor?> ReadTablePhaseAsync(
         Guid shopId,
         AuditEventFilter filter,
-        DateOnly fromUtcDay,
-        DateOnly toUtcDay,
-        DateOnly startDay,
-        string? startAfterRowKey,
-        int limit,
-        AuditEventDeduplicator deduplicator,
-        List<ParsedAuditEvent> collected,
+        TableWindow tableWindow,
+        AuditPage page,
         CancellationToken cancellationToken)
     {
+        var (fromUtcDay, toUtcDay, startDay, startAfterRowKey) = tableWindow;
+        var (limit, deduplicator, collected) = page;
+
         var currentDay = startDay > toUtcDay ? toUtcDay : startDay;
         var currentAfterRowKey = startDay > toUtcDay ? null : startAfterRowKey;
 

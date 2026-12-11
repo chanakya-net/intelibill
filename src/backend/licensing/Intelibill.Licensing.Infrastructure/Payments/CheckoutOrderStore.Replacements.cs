@@ -11,12 +11,12 @@ internal sealed partial class CheckoutOrderStore
     public async Task<CoverageReplacementOrderV1?> ReplacementAsync(
         Guid account,
         Guid term,
-        int capacity,
-        int allowance,
+        (int Capacity, int Allowance) package,
         DateTimeOffset boundary,
         DateTimeOffset now,
         CancellationToken ct)
     {
+        var (capacity, allowance) = package;
         var candidate = await (
             from r in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageReplacementRecord>()
             .AsNoTracking()

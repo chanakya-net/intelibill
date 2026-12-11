@@ -157,7 +157,7 @@ public abstract class ItemsControllerTestBase(PostgreSqlTestFixture fixture) : I
             role,
         });
 
-        var response = await client.SeedVerifiedStaffAsync(request);
+        using var response = await client.SeedVerifiedStaffAsync(request);
         if (!response.IsSuccessStatusCode)
         {
             var errorBody = await response.Content.ReadAsStringAsync();
@@ -183,6 +183,7 @@ public abstract class ItemsControllerTestBase(PostgreSqlTestFixture fixture) : I
         return body.GetProperty("accessToken").GetString()!;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private protected static async Task<Guid> AddItemAsync(
         HttpClient client,
         string token,
@@ -192,6 +193,7 @@ public abstract class ItemsControllerTestBase(PostgreSqlTestFixture fixture) : I
         string? description = null,
         string uom = "kg",
         string? hsnCode = null)
+#pragma warning restore IB1004
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/items");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -228,6 +230,7 @@ public abstract class ItemsControllerTestBase(PostgreSqlTestFixture fixture) : I
         return body.GetProperty("barcode").GetString()!;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private protected static async Task SeedInventoryAsync(
         ApplicationDbContext db,
         Guid shopId,
@@ -236,6 +239,7 @@ public abstract class ItemsControllerTestBase(PostgreSqlTestFixture fixture) : I
         decimal quantity,
         decimal reorderLevel,
         params CatalogBatchSeed[] batches)
+#pragma warning restore IB1004
     {
         var inventory = Inventory.Create(shopId, itemId, quantity, reorderLevel, Math.Max(quantity, reorderLevel), createdBy).Value;
         await db.Inventory.AddAsync(inventory);

@@ -11,7 +11,7 @@ public sealed partial class AccessStatusTests
     [Fact]
     public async Task UnavailableVerificationAndExpiredStatusDoNotBlockObserveOnlyCommerce()
     {
-        var transport = new SwitchableTransport();
+        using var transport = new SwitchableTransport();
         await using var host = await StartAsync(database, Utc("2027-03-07T04:30:00Z"), inner =>
         {
             transport.InnerHandler = inner;

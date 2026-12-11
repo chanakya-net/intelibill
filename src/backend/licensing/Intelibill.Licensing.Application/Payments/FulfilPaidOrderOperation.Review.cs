@@ -33,7 +33,8 @@ public sealed partial class FulfilPaidOrderOperation
         // Direct provider times are exact. A provider creation time may have second precision.
         var notBefore = attempt is null ? quote.CreatedAt : review.CapturedAt is null
             ? attempt.CreatedAt.AddTicks(-(attempt.CreatedAt.Ticks % TimeSpan.TicksPerSecond)) : attempt.CreatedAt;
-        return await DecideAsync(quote, timing.EarliestCaptureAt, ct, notBefore, retry: hold, attempt: attempt?.AttemptId,
-            recovery: new(review.CaseId, review.ManualReceiptId, source, timing.LatestPossibleCaptureAt));
+        return await DecideAsync(quote, timing.EarliestCaptureAt,
+            new PaymentEvidence(notBefore, Retry: hold, Attempt: attempt?.AttemptId,
+                Recovery: new(review.CaseId, review.ManualReceiptId, source, timing.LatestPossibleCaptureAt)), ct);
     }
 }

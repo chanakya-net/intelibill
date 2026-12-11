@@ -35,7 +35,12 @@ public interface ICapacityChangeQuoteStore
     /// <see cref="CapacityChangeQuoteEvidence"/> refuses the quote or a shop is no longer affiliated as the source read
     /// it; the caller must then commit nothing.
     /// </summary>
-    Task<bool> SaveAsync(CapacityChangeQuoteV1 quote, CapacityChangeSource source, PaymentProviderPin? pin, long? routingRevision,
-        Guid actor, Guid key, string requestHash, Guid replay, CancellationToken ct);
+    Task<bool> SaveAsync(
+        CapacityChangeQuoteV1 quote,
+        CapacityChangeSource source,
+        PaymentProviderPin? pin,
+        long? routingRevision,
+        (Guid Actor, Guid Key, string RequestHash, Guid Replay) operation,
+        CancellationToken ct);
     Task<CapacityChangeShopPageV1?> PageAsync(Guid account, Guid term, Guid quote, Guid? after, CancellationToken ct);
 }

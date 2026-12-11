@@ -10,6 +10,7 @@ public static class Gstr2bPortalAmendments
     public static bool IsAmendment(Gstr2bSection section) =>
         section is Gstr2bSection.B2ba or Gstr2bSection.Cdnra or Gstr2bSection.Isda;
 
+#pragma warning disable CA1062 // An explicit null guard on groups would change exception behavior.
     public static IReadOnlyDictionary<Gstr2bAmendmentGroup, Gstr2bAmounts> ReadTaxDeltas(
         string rawStatement, IEnumerable<Gstr2bAmendmentGroup> groups)
     {
@@ -34,6 +35,7 @@ public static class Gstr2bPortalAmendments
             return new Dictionary<Gstr2bAmendmentGroup, Gstr2bAmounts>();
         }
     }
+#pragma warning restore CA1062
 
     private static Gstr2bAmounts? ReadGroup(JsonElement summary, Gstr2bAmendmentGroup group)
     {

@@ -8,8 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
+#pragma warning restore CA1506
 {
     private MerchantDatabaseLease? _database;
 
@@ -36,6 +38,62 @@ public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsync
             true,
             false);
         var foreignCustomer = Customer.Create(other.Id, "Foreign", "999", null);
+        var foreignSupplier = SeedForeignSupplier(owner, user, other, foreignCustomer);
+        var sale = TestSales.Create(
+            shop.Id,
+            "L-001",
+            customer.Id,
+            customer.Name,
+            null,
+            PaymentMethod.Credit,
+            DateTimeOffset.UtcNow,
+            100,
+            0,
+            0,
+            100,
+            []);
+        owner.AddRange(
+            user,
+            shop,
+            other,
+            customer,
+            negative,
+            supplier,
+            supplierCredit,
+            sale,
+            ShopMembership.Create(shop.Id, user.Id, ShopRole.Owner, true));
+        SeedCustomerLedger(owner, user, shop, customer, sale);
+
+        SeedSupplierAndNegativeBalances(owner, user, shop, negative, supplier, supplierCredit);
+        await owner.SaveChangesAsync();
+        var commands = new ReadQueryProbe();
+        await using var db = await Runtime(shop.Id, user.Id, commands);
+        using var observed = commands.Observe();
+        var customers = new CustomerLedgerEntryRepository(db);
+        var suppliers = new SupplierLedgerEntryRepository(db);
+        Assert.Equal(60m, await customers.GetCustomerBalanceAsync(shop.Id, customer.Id));
+        Assert.Equal(60m, await customers.GetCustomerCreditDueAsync(shop.Id));
+        Assert.Equal(60m, (await customers.GetCustomerBalancesAsync(shop.Id, [customer.Id, negative.Id]))[customer.Id]);
+        Assert.Equal(46m, await suppliers.GetSupplierBalanceAsync(shop.Id, supplier.Id));
+        Assert.Equal(46m, await suppliers.GetSupplierPayablesAsync(shop.Id));
+        var groupedSuppliers = await suppliers.GetSupplierBalancesAsync(shop.Id, [supplier.Id, supplierCredit.Id, foreignSupplier.Id]);
+        Assert.Equal(46m, groupedSuppliers[supplier.Id]);
+        Assert.Equal(-200m, groupedSuppliers[supplierCredit.Id]);
+        Assert.False(groupedSuppliers.ContainsKey(foreignSupplier.Id));
+        Assert.Empty(await customers.GetCustomerBalancesAsync(shop.Id, [foreignCustomer.Id]));
+        Assert.Equal(0m, await customers.GetCustomerBalanceAsync(shop.Id, Guid.NewGuid()));
+        Assert.Equal(0m, await suppliers.GetSupplierBalanceAsync(shop.Id, Guid.NewGuid()));
+        Assert.Equal(0m, await suppliers.GetSupplierPayablesAsync(other.Id));
+        Assert.Equal(0m, await customers.GetCustomerCreditDueAsync(other.Id));
+        await VerifyDirectoryAggregatesAsync(shop, db, observed);
+    }
+
+    private static Supplier SeedForeignSupplier(
+        ApplicationDbContext owner,
+        User user,
+        Shop other,
+        Customer foreignCustomer)
+    {
         var foreignSupplier = Supplier.Create(
             other.Id,
             "Foreign",
@@ -64,29 +122,16 @@ public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsync
                 new(2026, 6, 1),
                 null,
                 user.Id).Value);
-        var sale = TestSales.Create(
-            shop.Id,
-            "L-001",
-            customer.Id,
-            customer.Name,
-            null,
-            PaymentMethod.Credit,
-            DateTimeOffset.UtcNow,
-            100,
-            0,
-            0,
-            100,
-            []);
-        owner.AddRange(
-            user,
-            shop,
-            other,
-            customer,
-            negative,
-            supplier,
-            supplierCredit,
-            sale,
-            ShopMembership.Create(shop.Id, user.Id, ShopRole.Owner, true));
+        return foreignSupplier;
+    }
+
+    private static void SeedCustomerLedger(
+        ApplicationDbContext owner,
+        User user,
+        Shop shop,
+        Customer customer,
+        Sale sale)
+    {
         var amounts = new[] { 100m, 40m, 10m, 5m, 20m, 15m };
         var types = Enum.GetValues<CustomerLedgerEntryType>();
         Assert.Equal(6, types.Length);
@@ -101,7 +146,16 @@ public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsync
                 null,
                 user.Id).Value);
         }
+    }
 
+    private static void SeedSupplierAndNegativeBalances(
+        ApplicationDbContext owner,
+        User user,
+        Shop shop,
+        Customer negative,
+        Supplier supplier,
+        Supplier supplierCredit)
+    {
         owner.Add(
             CustomerLedgerEntry.Create(
                 shop.Id,
@@ -170,26 +224,13 @@ public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsync
                 new(2026, 6, 1),
                 null,
                 user.Id).Value);
-        await owner.SaveChangesAsync();
-        var commands = new ReadQueryProbe();
-        await using var db = await Runtime(shop.Id, user.Id, commands);
-        using var observed = commands.Observe();
-        var customers = new CustomerLedgerEntryRepository(db);
-        var suppliers = new SupplierLedgerEntryRepository(db);
-        Assert.Equal(60m, await customers.GetCustomerBalanceAsync(shop.Id, customer.Id));
-        Assert.Equal(60m, await customers.GetCustomerCreditDueAsync(shop.Id));
-        Assert.Equal(60m, (await customers.GetCustomerBalancesAsync(shop.Id, [customer.Id, negative.Id]))[customer.Id]);
-        Assert.Equal(46m, await suppliers.GetSupplierBalanceAsync(shop.Id, supplier.Id));
-        Assert.Equal(46m, await suppliers.GetSupplierPayablesAsync(shop.Id));
-        var groupedSuppliers = await suppliers.GetSupplierBalancesAsync(shop.Id, [supplier.Id, supplierCredit.Id, foreignSupplier.Id]);
-        Assert.Equal(46m, groupedSuppliers[supplier.Id]);
-        Assert.Equal(-200m, groupedSuppliers[supplierCredit.Id]);
-        Assert.False(groupedSuppliers.ContainsKey(foreignSupplier.Id));
-        Assert.Empty(await customers.GetCustomerBalancesAsync(shop.Id, [foreignCustomer.Id]));
-        Assert.Equal(0m, await customers.GetCustomerBalanceAsync(shop.Id, Guid.NewGuid()));
-        Assert.Equal(0m, await suppliers.GetSupplierBalanceAsync(shop.Id, Guid.NewGuid()));
-        Assert.Equal(0m, await suppliers.GetSupplierPayablesAsync(other.Id));
-        Assert.Equal(0m, await customers.GetCustomerCreditDueAsync(other.Id));
+    }
+
+    private static async Task VerifyDirectoryAggregatesAsync(
+        Shop shop,
+        ApplicationDbContext db,
+        ReadQueryProbe.Observation observed)
+    {
         Assert.Contains(
             observed.Reads.Select(r => r.Sql),
             sql => sql.Contains("sum(", StringComparison.OrdinalIgnoreCase) && sql.Contains("CASE", StringComparison.OrdinalIgnoreCase));
@@ -235,7 +276,10 @@ public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsync
         await owner.Database.ExecuteSqlAsync($"UPDATE customer_ledger_entries SET entry_type = 'FUTURE_TYPE' WHERE id = {entry.Id}");
         await owner.Database.ExecuteSqlRawAsync($"SET LOCAL ROLE {RestrictedRuntimeRole.Name}");
         await owner.Database.ExecuteSqlAsync(
-            $"SELECT set_config('app.active_shop_id', {shop.Id.ToString()}, true), set_config('app.current_user_id', {user.Id.ToString()}, true)");
+            $"""
+            SELECT set_config('app.active_shop_id', {shop.Id.ToString()}, true), set_config('app.current_user_id',
+            {user.Id.ToString()}, true)
+            """);
         owner.ChangeTracker.Clear();
         var repository = new CustomerLedgerEntryRepository(owner);
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repository.GetCustomerBalanceAsync(shop.Id, customer.Id));
@@ -277,7 +321,10 @@ public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsync
         var db = new ApplicationDbContext(options.Options);
         await db.Database.OpenConnectionAsync();
         await db.Database.ExecuteSqlAsync(
-            $"SELECT set_config('app.active_shop_id', {shop.ToString()}, false), set_config('app.current_user_id', {user.ToString()}, false)");
+            $"""
+            SELECT set_config('app.active_shop_id', {shop.ToString()}, false), set_config('app.current_user_id',
+            {user.ToString()}, false)
+            """);
         return db;
     }
 }

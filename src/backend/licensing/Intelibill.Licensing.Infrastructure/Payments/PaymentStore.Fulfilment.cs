@@ -129,14 +129,14 @@ internal sealed partial class PaymentStore
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync(
                 $"""
-                            INSERT INTO public.subscription_term_facts (term_id, account_id, basis, billing_period, anchor_local, time_zone,
-                                period_ordinal, calendar_version, access_policy_version, member_allowance, price_paise, currency,
-                                plan_version_id, source_reference, development_fixture, recorded_at)
-                            VALUES ({term.TermId}, {f.AccountId}, 'Paid', {term.Period}, {anchor}::timestamp,
-                                {BillingCalendar.Zone}, {term.Ordinal}, {BillingCalendar.Version}, {GracePolicy.Version}, {f.MemberAllowance},
-                                {f.PlanSwitch?.NewPricePaise ?? f.AmountPaise}, {f.Currency}, {f.PlanVersionId}, {PaymentFulfilmentPolicy.Version},
-                                {f.DevelopmentFixture}, {f.At})
-                            """,
+                INSERT INTO public.subscription_term_facts (term_id, account_id, basis, billing_period, anchor_local, time_zone,
+                    period_ordinal, calendar_version, access_policy_version, member_allowance, price_paise, currency,
+                    plan_version_id, source_reference, development_fixture, recorded_at)
+                VALUES ({term.TermId}, {f.AccountId}, 'Paid', {term.Period}, {anchor}::timestamp,
+                    {BillingCalendar.Zone}, {term.Ordinal}, {BillingCalendar.Version}, {GracePolicy.Version}, {f.MemberAllowance},
+                    {f.PlanSwitch?.NewPricePaise ?? f.AmountPaise}, {f.Currency}, {f.PlanVersionId}, {PaymentFulfilmentPolicy.Version},
+                    {f.DevelopmentFixture}, {f.At})
+                """,
                 ct);
     }
 

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.ValueObjects;
@@ -11,10 +10,6 @@ public class OfflineInvoiceArithmeticValidatorTests
     // The hand-written contract cases plus a random corpus, both with expected amounts from an independent exact-rational reference.
     private static readonly Lazy<IReadOnlyList<JsonElement>> Version1Cases = new(() =>
         [.. ContractCases("offline-invoice-arithmetic-v1.json"), .. ContractCases("offline-invoice-arithmetic-v1-corpus.json")]);
-
-    private static readonly JsonSerializerOptions CorpusOptions = new(
-        JsonSerializerDefaults.Web)
-    { Converters = { new JsonStringEnumConverter() } };
 
     private static readonly decimal[] OnePaiseOverThreeLines = [0.01m, 0m, 0m];
     private static readonly decimal[] SixPaiseOverTenLines = [0.01m, 0.01m, 0.01m, 0.01m, 0.01m, 0.01m, 0m, 0m, 0m, 0m];
@@ -352,6 +347,7 @@ public class OfflineInvoiceArithmeticValidatorTests
         return line with { SaleDiscountAmount = saleDiscount, TaxableAmount = taxable, TotalAmount = taxable + line.TaxAmount };
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static OfflineSaleSyncLineCommand Line(
         decimal quantity,
         decimal salesPrice,
@@ -361,6 +357,7 @@ public class OfflineInvoiceArithmeticValidatorTests
         decimal taxable,
         decimal tax,
         decimal total) =>
+#pragma warning restore IB1004
         new(
             "BC-001",
             "B-01",

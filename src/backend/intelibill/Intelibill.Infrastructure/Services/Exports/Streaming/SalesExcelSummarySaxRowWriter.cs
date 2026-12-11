@@ -58,7 +58,7 @@ internal static class SalesExcelSummarySaxRowWriter
         var returnAmount = earlier.Sum(a => a.FinancialAdjustment);
         var returnTaxable = earlier.Sum(a => a.TaxableAdjustment);
         var storeCredit = earlier.Sum(a => a.SettledBy(ReturnSettlementKind.StoreCreditIssued));
-        WriteEarlierReturnsRow(writer, plan, rowNumber, labels, returnAmount, returnTaxable, storeCredit, sums);
+        WriteEarlierReturnsRow(writer, plan, rowNumber, labels, (returnAmount, returnTaxable, storeCredit), sums);
         return true;
     }
 
@@ -79,7 +79,7 @@ internal static class SalesExcelSummarySaxRowWriter
         var returnAmount = unmatched.Sum(r => r.ReturnAmount);
         var returnTaxable = unmatched.Sum(r => r.ReturnTaxableAmount);
         var storeCredit = unmatched.Sum(r => r.StoreCreditAmount);
-        WriteEarlierReturnsRow(writer, plan, rowNumber, labels, returnAmount, returnTaxable, storeCredit, sums);
+        WriteEarlierReturnsRow(writer, plan, rowNumber, labels, (returnAmount, returnTaxable, storeCredit), sums);
         return true;
     }
 
@@ -102,6 +102,7 @@ internal static class SalesExcelSummarySaxRowWriter
         writer.EndRow();
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public static void WriteTotalsRow(
         SaxSheetWriter writer,
         int dataRowCount,
@@ -110,6 +111,7 @@ internal static class SalesExcelSummarySaxRowWriter
         int firstDataRow,
         int totalsRow,
         Dictionary<int, decimal> sums)
+#pragma warning restore IB1004
     {
         var lastDataRow = Math.Max(firstDataRow, totalsRow - 1);
         var hasData = dataRowCount > 0;
@@ -191,11 +193,10 @@ internal static class SalesExcelSummarySaxRowWriter
         SummaryColumnPlan plan,
         int rowNumber,
         string labels,
-        decimal returnAmount,
-        decimal returnTaxable,
-        decimal storeCredit,
+        (decimal ReturnAmount, decimal ReturnTaxable, decimal StoreCredit) returns,
         Dictionary<int, decimal> sums)
     {
+        var (returnAmount, returnTaxable, storeCredit) = returns;
         writer.BeginRow(rowNumber);
         for (var col = 1; col <= plan.TotalColumnsEnd; col++)
         {

@@ -13,7 +13,8 @@ public static partial class Errors
         public static Error HistoricalLeaseReviewRequired =>
             Error.Validation(
                 "OfflineReconciliation.HistoricalLeaseReviewRequired",
-                "The invoice reached the server only after its invoice range expired, so an owner or manager must review it before it posts.");
+                "The invoice reached the server only after its invoice range expired, so an owner or "
+                + "manager must review it before it posts.");
 
         public static Error IssuedAfterLeaseExpiry =>
             Error.Validation(

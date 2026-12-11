@@ -66,6 +66,7 @@ internal static class TallyEnvelopeWriter
         document.Save(writer);
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal static void WriteEnvelope(
         Stream destination,
         string reportName,
@@ -74,6 +75,7 @@ internal static class TallyEnvelopeWriter
         IEnumerable<XElement> messages,
         string? extraComment = null,
         CancellationToken cancellationToken = default)
+#pragma warning restore IB1004
     {
         WriteEnvelopeCore(
             destination,
@@ -91,6 +93,7 @@ internal static class TallyEnvelopeWriter
             });
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal static void WritePayloadEnvelope(
         Stream destination,
         string reportName,
@@ -99,6 +102,7 @@ internal static class TallyEnvelopeWriter
         IEnumerable<XElement> payloads,
         string? extraComment = null,
         CancellationToken cancellationToken = default)
+#pragma warning restore IB1004
     {
         WriteEnvelopeCore(
             destination,

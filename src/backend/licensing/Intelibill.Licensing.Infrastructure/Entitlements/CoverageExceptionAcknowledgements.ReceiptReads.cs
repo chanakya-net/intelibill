@@ -13,11 +13,7 @@ namespace Intelibill.Licensing.Infrastructure.Entitlements;
 internal sealed partial class CoverageExceptionAcknowledgements
 {
 
-    private async Task<string?> CheckPreparedStillValidAsync(
-        ApprovalContext row,
-        CoverageExceptionReceiptV1 ack,
-        DateTimeOffset now,
-        CancellationToken ct)
+    private static string? PrepareRefusal(ApprovalContext row, CoverageExceptionReceiptV1 ack, DateTimeOffset now)
     {
         if (row.ExceptionState != "Preparing")
         {
@@ -50,6 +46,20 @@ internal sealed partial class CoverageExceptionAcknowledgements
             return "UnseenPermitEvidence";
         }
 
+        return null;
+    }
+
+    private async Task<string?> CheckPreparedStillValidAsync(
+        ApprovalContext row,
+        CoverageExceptionReceiptV1 ack,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        if (PrepareRefusal(row, ack, now) is { } refusal)
+        {
+            return refusal;
+        }
+
         var source = await terms.SourceAsync(row.AccountId, row.TermId, now, ct);
         if (source is not { Closed: false, Superseded: false, Suspended: false }
                 || source.Hash() != row.SourceHash)
@@ -69,14 +79,17 @@ internal sealed partial class CoverageExceptionAcknowledgements
         var live = await db.Database.SqlQuery<LivePrepCheck>(
                 $"""
                 SELECT public.coverage_exception_owner_current({row.AccountId}, {row.ExceptionId}) AS owner_current,
-                    coalesce((SELECT revision FROM public.complimentary_grant_scopes WHERE account_id = {row.AccountId}), 0) AS grant_version,
-                    public.replacement_permit_end({row.AccountId}, {row.OutgoingShopId}, {row.OutgoingAffiliationId}, {now}) AS live_permit_end,
+                    coalesce((SELECT revision FROM public.complimentary_grant_scopes
+                        WHERE account_id = {row.AccountId}), 0) AS grant_version,
+                    public.replacement_permit_end({row.AccountId}, {row.OutgoingShopId},
+                        {row.OutgoingAffiliationId}, {now}) AS live_permit_end,
                     EXISTS (SELECT FROM public.current_shop_affiliations a WHERE a.account_id = {row.AccountId}
                         AND a.shop_id = {row.IncomingShopId} AND a.request_id = {row.IncomingAffiliationId}) AS incoming_affiliated,
                     EXISTS (SELECT FROM public.active_operational_closure_targets c WHERE c.account_id = {row.AccountId}
                         AND c.shop_id IN ({row.OutgoingShopId}, {row.IncomingShopId})) AS any_closed,
                     EXISTS (SELECT FROM public.active_operational_restrictions r WHERE r.account_id = {row.AccountId}
-                        AND r.effective_at <= {now} AND (r.shop_id IS NULL OR r.shop_id IN ({row.OutgoingShopId}, {row.IncomingShopId}))) AS any_suspended,
+                        AND r.effective_at <= {now} AND (r.shop_id IS NULL
+                            OR r.shop_id IN ({row.OutgoingShopId}, {row.IncomingShopId}))) AS any_suspended,
                     EXISTS (SELECT FROM public.complimentary_grant_shops g WHERE g.shop_id = {row.IncomingShopId}
                         AND g.starts_at < {row.PaidCutoverAt} AND {effectiveCourtesyStart} < g.ends_at) AS grant_overlap
                 """)

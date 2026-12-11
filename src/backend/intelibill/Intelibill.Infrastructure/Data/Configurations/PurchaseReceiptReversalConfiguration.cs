@@ -11,7 +11,8 @@ internal sealed class PurchaseReceiptReversalConfiguration : IEntityTypeConfigur
     {
         b.ToTable("purchase_receipt_reversals", table => table.HasCheckConstraint(
             "ck_purchase_receipt_reversals_amounts",
-            "quantity > 0 AND effective_amount >= 0 AND ((payable_basis = 1 AND effective_amount > 0) = (supplier_ledger_entry_id IS NOT NULL))"));
+            "quantity > 0 AND effective_amount >= 0 AND ((payable_basis = 1 AND effective_amount > 0) = "
+                + "(supplier_ledger_entry_id IS NOT NULL))"));
         b.Property(x => x.PayableBasis).HasDefaultValue(SupplierPayableBasis.ReceiptLots);
         b.HasKey(x => x.Id);
         b.HasAlternateKey(x => new { x.Id, x.ShopId });

@@ -17,10 +17,12 @@ public sealed class UpdateShopBankDetailsCommandHandler(ShopSetupAccess access, 
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         TimeSpan.FromMilliseconds(250));
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public Task<ErrorOr<ShopDetailsDto>> HandleAsync(UpdateShopBankDetailsCommand command, CancellationToken ct) =>
         access.WriteAsync<ShopDetailsDto>(command.Session, command.UserId, command.ShopId, LicenceAction.OperationalCapacity,
             (shop, lease, token) => WriteAsync(command, shop, lease, token), ct);
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ShopDetailsDto>> WriteAsync(UpdateShopBankDetailsCommand command, Shop shop,
         ShopLicenceLease lease, CancellationToken ct)

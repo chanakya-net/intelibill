@@ -6,6 +6,7 @@ namespace Intelibill.Application.Features.Tills.Services;
 
 public sealed class TillDtoBuilder(ITillRepository tills)
 {
+#pragma warning disable CA1062 // An explicit null guard on session would change exception behavior.
     public async Task<TillSessionDto> BuildAsync(TillSession session, CancellationToken ct = default)
     {
         var close = await tills.GetCloseAsync(session.ShopId, session.Id, ct);
@@ -36,7 +37,9 @@ public sealed class TillDtoBuilder(ITillRepository tills)
                 x.IncludedInCount,
                 x.EvidenceReason)).ToArray());
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on session would change exception behavior.
     public async Task<TillSessionDetailDto> DetailAsync(
         TillSession session,
         int page,
@@ -64,4 +67,5 @@ public sealed class TillDtoBuilder(ITillRepository tills)
                     links.GetValueOrDefault((x.SourceType, x.SourceId))?.PaymentReceiptId,
                     links.GetValueOrDefault((x.SourceType, x.SourceId))?.ExpenseId)).ToArray(), page, pageSize, sources.TotalCount));
     }
+#pragma warning restore CA1062
 }

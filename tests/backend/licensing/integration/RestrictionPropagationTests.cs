@@ -14,7 +14,9 @@ using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixture database) : IClassFixture<LicensingPostgreSqlFixture>
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData("Account", "Security")]
@@ -118,12 +120,14 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         Assert.Equal(scope == "Shop" ? "ConflictingShopScope" : "Applied", ack?.Disposition);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<Guid> SaveAsync(
         EntitlementDeliveryFixture fixture,
         SessionRefreshCookieBrowser security,
         string path,
         string scope,
         Guid? shopId, string mode, JsonElement impact, DateTimeOffset effectiveAt)
+#pragma warning restore IB1004
     {
         var command = JsonNode.Parse(impact.GetProperty("selection").GetRawText())!.AsObject();
         Assert.Equal(scope, (string?)command["scope"]);

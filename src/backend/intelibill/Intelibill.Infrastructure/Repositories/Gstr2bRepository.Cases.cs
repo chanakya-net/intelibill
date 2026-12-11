@@ -57,6 +57,7 @@ internal sealed partial class Gstr2bRepository
     public Task<Gstr2bMatchCase?> GetCaseAsync(Gstr2bPeriodKey key, Guid caseId, CancellationToken ct) =>
         ScopedCases(key).AsNoTracking().SingleOrDefaultAsync(item => item.Id == caseId, ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<Gstr2bPage<Gstr2bMatchCase>> ListCasesAsync(
         Gstr2bPeriodKey key,
         Gstr2bCaseStatus? status,
@@ -65,6 +66,7 @@ internal sealed partial class Gstr2bRepository
         int offset,
         int limit,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         var query = ScopedCases(key).AsNoTracking();
         if (status.HasValue)

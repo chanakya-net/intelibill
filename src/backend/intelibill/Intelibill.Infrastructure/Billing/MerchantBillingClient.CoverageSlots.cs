@@ -38,8 +38,10 @@ internal sealed partial class MerchantBillingClient : IMerchantCoverageSlots
             account,
             []), row => row.TermId == term && row.AccountId == account, ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<CoverageSlotOwnerV1>> SlotConsentAsync(MerchantBillingCaller caller, Guid account, Guid shop,
         Guid assignment, ShopAffiliationConsentAction action, Guid key, CancellationToken ct)
+#pragma warning restore IB1004
     {
         if (action != ShopAffiliationConsentAction.Read && key == Guid.Empty)
         {

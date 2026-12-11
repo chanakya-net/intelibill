@@ -11,7 +11,7 @@ using NSubstitute;
 
 namespace Intelibill.Application.Unit.Tests.Features.Sales.Queries.GetProfitLossReport;
 
-public class GetProfitLossReportQueryHandlerTests
+public partial class GetProfitLossReportQueryHandlerTests
 {
     private readonly IExpenseRepository _expenses = Substitute.For<IExpenseRepository>();
     private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
@@ -78,8 +78,10 @@ public class GetProfitLossReportQueryHandlerTests
         Assert.Equal(treatment == ExpenseTreatment.Operating ? "Complete" : "UnclassifiedExpenses", economics.OperatingProfitStatus);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Handle_UsesDefaultWindowAndReturnsRowMargin()
+#pragma warning restore CA1506
     {
         var user = MakeUser();
         var shop = MakeShop();
@@ -139,8 +141,10 @@ public class GetProfitLossReportQueryHandlerTests
         Assert.Equal(0, result.Value.Summary.AdjustmentCount);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Handle_PaginatesAndSummarizesFilteredRows()
+#pragma warning restore CA1506
     {
         var user = MakeUser();
         var shop = MakeShop();
@@ -196,8 +200,8 @@ public class GetProfitLossReportQueryHandlerTests
         Assert.False(secondPage.IsError);
         Assert.Equal(2, firstPage.Value.TotalCount);
         Assert.Equal(2, firstPage.Value.Summary.InvoiceCount);
-        Assert.Single(firstPage.Value.Items);
-        Assert.Equal("INV-002", firstPage.Value.Items[0].ReferenceNumber);
+        var pageItem = Assert.Single(firstPage.Value.Items);
+        Assert.Equal("INV-002", pageItem.ReferenceNumber);
         Assert.Equal("INV-001", secondPage.Value.Items[0].ReferenceNumber);
         Assert.Equal(50m, firstPage.Value.Summary.NetProfitAfterTax);
         Assert.Equal(220m, firstPage.Value.Summary.RevenueIncludingTax);
@@ -240,6 +244,41 @@ public class GetProfitLossReportQueryHandlerTests
             100m,
             0m,
             [saleItem]);
+        var saleReturn = CreateSearchableReturn(shop, saleItem, sale);
+        var adjustment = InventoryAdjustment.Create(
+            shop.Id,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "ADJ-001",
+            InventoryAdjustmentDirection.Decrease,
+            InventoryAdjustmentReason.Damaged,
+            1m,
+            50m,
+            50m,
+            5m,
+            4m,
+            5m,
+            4m,
+            new DateTimeOffset(2026, 5, 4, 10, 0, 0, TimeSpan.Zero),
+            user.Id,
+            null,
+            user.Id).Value;
+
+        _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
+        _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
+        _saleRepository.GetByShopAndDateRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([sale]);
+        _saleReturnRepository.GetPostedInRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([saleReturn]);
+        _inventoryAdjustmentRepository.GetPostedInRangeAsync(
+            shop.Id,
+            Arg.Any<UtcDateWindow>(),
+            Arg.Any<CancellationToken>()).Returns([adjustment]);
+
+        await VerifyCustomerSearchAsync(user, shop, from, to);
+    }
+
+    private static SaleReturn CreateSearchableReturn(Shop shop, SaleItem saleItem, Sale sale)
+    {
         var saleReturn = SaleReturn.Record(
             shop.Id,
             sale.Id,
@@ -272,35 +311,15 @@ public class GetProfitLossReportQueryHandlerTests
                     0m,
                     null)
             ]).Value.Posted();
-        var adjustment = InventoryAdjustment.Create(
-            shop.Id,
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            "ADJ-001",
-            InventoryAdjustmentDirection.Decrease,
-            InventoryAdjustmentReason.Damaged,
-            1m,
-            50m,
-            50m,
-            5m,
-            4m,
-            5m,
-            4m,
-            new DateTimeOffset(2026, 5, 4, 10, 0, 0, TimeSpan.Zero),
-            user.Id,
-            null,
-            user.Id).Value;
+        return saleReturn;
+    }
 
-        _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
-        _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
-        _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
-        _saleRepository.GetByShopAndDateRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([sale]);
-        _saleReturnRepository.GetPostedInRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([saleReturn]);
-        _inventoryAdjustmentRepository.GetPostedInRangeAsync(
-            shop.Id,
-            Arg.Any<UtcDateWindow>(),
-            Arg.Any<CancellationToken>()).Returns([adjustment]);
-
+    private async Task VerifyCustomerSearchAsync(
+        User user,
+        Shop shop,
+        DateOnly from,
+        DateOnly to)
+    {
         var customerSearch = await CreateHandler().Handle(
             new GetProfitLossReportQuery(user.Id, shop.Id, from, to, Search: "Customer"),
             CancellationToken.None);
@@ -321,8 +340,10 @@ public class GetProfitLossReportQueryHandlerTests
         Assert.Single(adjustmentSearch.Value.Items, row => row.ReferenceNumber == "ADJ-001");
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Handle_RespectsTypeFilter()
+#pragma warning restore CA1506
     {
         var user = MakeUser();
         var shop = MakeShop();
@@ -356,36 +377,7 @@ public class GetProfitLossReportQueryHandlerTests
             100m,
             0m,
             [saleItem]);
-        var saleReturn = SaleReturn.Record(
-            shop.Id,
-            sale.Id,
-            "RET-001",
-            new DateTimeOffset(2026, 5, 3, 10, 0, 0, TimeSpan.Zero),
-            global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(new DateTimeOffset(2026, 5, 3, 10, 0, 0, TimeSpan.Zero)),
-            Guid.NewGuid(),
-            null,
-            100m,
-            0m,
-            100m,
-            ReturnPayoutDestination.Refund,
-            100m,
-            0m,
-            null,
-            null,
-            [new SaleReturnLineInput(
-                shop.Id,
-                saleItem.Id,
-                1m,
-                SaleReturnCondition.Restockable,
-                80m,
-                100m,
-                0m,
-                false,
-                100m,
-                100m,
-                100m,
-                0m,
-                null)]).Value.Posted();
+        var saleReturn = CreateFilteredReturn(shop, saleItem, sale);
         var adjustment = InventoryAdjustment.Create(
             shop.Id,
             Guid.NewGuid(),
@@ -424,42 +416,9 @@ public class GetProfitLossReportQueryHandlerTests
         Assert.All(result.Value.Items, row => Assert.Equal(ProfitLossReportRowTypes.SaleReturn, row.RowType));
     }
 
-    [Fact]
-    public async Task Handle_VoidInPeriod_AddsReversalRow_AndRetainsOriginalLossUntilItsLaterVoid()
+    private static SaleReturn CreateFilteredReturn(Shop shop, SaleItem saleItem, Sale sale)
     {
-        var user = MakeUser();
-        var shop = MakeShop();
-        var membership = MakeMembership(shop.Id, user.Id);
-        var from = new DateOnly(2026, 5, 1);
-        var to = new DateOnly(2026, 5, 7);
-
-        var saleItem = SaleItem.CreateGoods(
-            shop.Id,
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            "Item",
-            "BC-001",
-            1m,
-            80m,
-            100m,
-            100m,
-            0m,
-            false,
-            false);
-        var sale = TestSales.Create(
-            shop.Id,
-            "INV-001",
-            null,
-            "Customer",
-            null,
-            PaymentMethod.Cash,
-            new DateTimeOffset(2026, 5, 2, 10, 0, 0, TimeSpan.Zero),
-            100m,
-            0m,
-            100m,
-            0m,
-            [saleItem]);
-        var activeReturn = SaleReturn.Record(
+        var saleReturn = SaleReturn.Record(
             shop.Id,
             sale.Id,
             "RET-001",
@@ -489,240 +448,6 @@ public class GetProfitLossReportQueryHandlerTests
                 100m,
                 0m,
                 null)]).Value.Posted();
-        var voidedReturn = SaleReturn.Record(
-            shop.Id,
-            sale.Id,
-            "RET-VOID",
-            new DateTimeOffset(2026, 5, 4, 10, 0, 0, TimeSpan.Zero),
-            global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(new DateTimeOffset(2026, 5, 4, 10, 0, 0, TimeSpan.Zero)),
-            Guid.NewGuid(),
-            null,
-            100m,
-            0m,
-            100m,
-            ReturnPayoutDestination.Refund,
-            100m,
-            0m,
-            null,
-            null,
-            [new SaleReturnLineInput(
-                shop.Id,
-                saleItem.Id,
-                1m,
-                SaleReturnCondition.Restockable,
-                80m,
-                100m,
-                0m,
-                false,
-                100m,
-                100m,
-                100m,
-                0m,
-                null)]).Value.Posted();
-        voidedReturn.Void(
-            new DateTimeOffset(2026, 5, 6, 12, 0, 0, TimeSpan.Zero),
-            global::Intelibill.Domain.Common.BusinessCalendar.DateOf(new DateTimeOffset(2026, 5, 6, 12, 0, 0, TimeSpan.Zero)),
-            user.Id,
-            "Mistake");
-
-        var decrease = InventoryAdjustment.Create(
-            shop.Id,
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            "ADJ-LOSS",
-            InventoryAdjustmentDirection.Decrease,
-            InventoryAdjustmentReason.Damaged,
-            1m,
-            40m,
-            40m,
-            5m,
-            4m,
-            5m,
-            4m,
-            new DateTimeOffset(2026, 5, 5, 10, 0, 0, TimeSpan.Zero),
-            user.Id,
-            null,
-            user.Id).Value;
-        var increase = InventoryAdjustment.Create(
-            shop.Id,
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            "ADJ-GAIN",
-            InventoryAdjustmentDirection.Increase,
-            InventoryAdjustmentReason.FoundStock,
-            1m,
-            40m,
-            40m,
-            5m,
-            6m,
-            5m,
-            6m,
-            new DateTimeOffset(2026, 5, 6, 10, 0, 0, TimeSpan.Zero),
-            user.Id,
-            null,
-            user.Id).Value;
-        var voidedDecrease = InventoryAdjustment.Create(
-            shop.Id,
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            "ADJ-VOID",
-            InventoryAdjustmentDirection.Decrease,
-            InventoryAdjustmentReason.Expired,
-            1m,
-            40m,
-            40m,
-            5m,
-            4m,
-            5m,
-            4m,
-            new DateTimeOffset(2026, 5, 6, 10, 0, 0, TimeSpan.Zero),
-            user.Id,
-            null,
-            user.Id).Value;
-        voidedDecrease.Void(DateTimeOffset.UtcNow, user.Id, "Mistake", Guid.NewGuid());
-
-        _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
-        _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
-        _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
-        _saleRepository.GetByShopAndDateRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([sale]);
-        _saleReturnRepository.GetPostedInRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([activeReturn, voidedReturn]);
-        _inventoryAdjustmentRepository.GetPostedInRangeAsync(
-            shop.Id,
-            Arg.Any<UtcDateWindow>(),
-            Arg.Any<CancellationToken>()).Returns([decrease, increase, voidedDecrease]);
-
-        var result = await CreateHandler().Handle(new GetProfitLossReportQuery(user.Id, shop.Id, from, to), CancellationToken.None);
-
-        Assert.False(result.IsError);
-        Assert.Equal(
-            ["INV-001 / RET-VOID (void)", "ADJ-VOID", "ADJ-LOSS", "INV-001 / RET-VOID", "INV-001 / RET-001", "INV-001"],
-            result.Value.Items.Select(x => x.ReferenceNumber).ToArray());
-        Assert.DoesNotContain(result.Value.Items, x => x.ReferenceNumber == "ADJ-GAIN");
-
-        var voidedRows = result.Value.Items.Where(x => x.ReferenceNumber.Contains("RET-VOID", StringComparison.Ordinal)).ToList();
-        Assert.Single(voidedRows, x => x.IsReversal);
-        Assert.Equal(0m, voidedRows.Sum(x => x.RevenueAfterTax));
-        Assert.Equal(0m, voidedRows.Sum(x => x.TotalCost));
-        Assert.Equal(0m, voidedRows.Sum(x => x.ProfitAfterTax));
-        Assert.Equal(2, result.Value.Summary.ReturnCount);
-        Assert.Equal(2, result.Value.Summary.AdjustmentCount);
-    }
-
-    [Fact]
-    public async Task Handle_ReturnVoidedInLaterPeriod_PostsOnlyTheReversalThere()
-    {
-        var user = MakeUser();
-        var shop = MakeShop();
-        var membership = MakeMembership(shop.Id, user.Id);
-        var sale = ReturnAccountingFixtures.Sale(shop.Id);
-        var saleReturn = ReturnAccountingFixtures.Return(sale, approved: 118m, taxable: 100m, tax: 18m);
-        saleReturn.Void(
-            new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero),
-            global::Intelibill.Domain.Common.BusinessCalendar.DateOf(new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero)),
-            user.Id,
-            "Wrong customer");
-        var from = new DateOnly(2026, 7, 1);
-        var to = new DateOnly(2026, 7, 31);
-
-        _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
-        _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
-        _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
-        _saleRepository.GetByShopAndDateRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns(Array.Empty<Sale>());
-        _saleRepository.GetByIdsAsync(shop.Id, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([sale]);
-        _saleReturnRepository.GetPostedInRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([saleReturn]);
-        _inventoryAdjustmentRepository.GetPostedInRangeAsync(
-            shop.Id,
-            Arg.Any<UtcDateWindow>(),
-            Arg.Any<CancellationToken>()).Returns(Array.Empty<InventoryAdjustment>());
-
-        var result = await CreateHandler().Handle(new GetProfitLossReportQuery(user.Id, shop.Id, from, to), CancellationToken.None);
-
-        Assert.False(result.IsError);
-        var row = Assert.Single(result.Value.Items);
-        Assert.True(row.IsReversal);
-        Assert.Equal("INV-001 / RET-001 (void)", row.ReferenceNumber);
-        Assert.Equal(new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero), row.OccurredAt);
-        Assert.Equal(118m, row.RevenueAfterTax);
-        Assert.Equal(100m, row.RevenueBeforeTax);
-        Assert.Equal(80m, row.TotalCost);
-        Assert.Equal(0, result.Value.Summary.ReturnCount);
-    }
-
-    [Fact]
-    public async Task Handle_ReturnRevenue_UsesThePostedTaxSplit()
-    {
-        var user = MakeUser();
-        var shop = MakeShop();
-        var membership = MakeMembership(shop.Id, user.Id);
-        var sale = ReturnAccountingFixtures.Sale(shop.Id);
-        var saleReturn = ReturnAccountingFixtures.Return(sale, approved: 100m, taxable: 84.75m, tax: 15.25m);
-        var from = new DateOnly(2026, 6, 1);
-        var to = new DateOnly(2026, 6, 30);
-
-        _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
-        _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
-        _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
-        _saleRepository.GetByShopAndDateRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([sale]);
-        _saleReturnRepository.GetPostedInRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([saleReturn]);
-        _inventoryAdjustmentRepository.GetPostedInRangeAsync(
-            shop.Id,
-            Arg.Any<UtcDateWindow>(),
-            Arg.Any<CancellationToken>()).Returns(Array.Empty<InventoryAdjustment>());
-
-        var result = await CreateHandler().Handle(
-            new GetProfitLossReportQuery(user.Id, shop.Id, from, to, Type: "saleReturn"),
-            CancellationToken.None);
-
-        Assert.False(result.IsError);
-        var posted = Assert.Single(result.Value.Items, x => x.ReferenceNumber == "INV-001 / RET-001");
-        Assert.Equal(-100m, posted.RevenueAfterTax);
-        Assert.Equal(-84.75m, posted.RevenueBeforeTax);
-    }
-
-    [Fact]
-    public async Task Handle_ReturnsZeroMarginWhenCostIsZero()
-    {
-        var user = MakeUser();
-        var shop = MakeShop();
-        var membership = MakeMembership(shop.Id, user.Id);
-        var from = new DateOnly(2026, 5, 1);
-        var to = new DateOnly(2026, 5, 7);
-
-        var serviceItem = SaleItem.CreateService(shop.Id, Guid.NewGuid(), "Consulting", "SRV-001", 1m, 0m, 150m, 150m, 0m, false, false);
-        var sale = TestSales.Create(
-            shop.Id,
-            "INV-SRV",
-            null,
-            "Service Customer",
-            null,
-            PaymentMethod.Cash,
-            new DateTimeOffset(2026, 5, 2, 10, 0, 0, TimeSpan.Zero),
-            150m,
-            0m,
-            150m,
-            0m,
-            [serviceItem]);
-
-        _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
-        _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
-        _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
-        _saleRepository.GetByShopAndDateRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([sale]);
-        _saleReturnRepository.GetPostedInRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns(Array.Empty<SaleReturn>());
-        _inventoryAdjustmentRepository.GetPostedInRangeAsync(
-            shop.Id,
-            Arg.Any<UtcDateWindow>(),
-            Arg.Any<CancellationToken>()).Returns(Array.Empty<InventoryAdjustment>());
-
-        var result = await CreateHandler().Handle(new GetProfitLossReportQuery(user.Id, shop.Id, from, to), CancellationToken.None);
-
-        Assert.False(result.IsError);
-        var row = Assert.Single(result.Value.Items);
-        Assert.Equal(0m, row.TotalCost);
-        Assert.Null(row.MarginPercent);
-        Assert.Null(result.Value.Summary.AverageMarginPercent);
-        Assert.Equal(100m, result.Value.Summary.Economics!.GrossMarginPercent);
-        Assert.Null(result.Value.Summary.Economics.MarkupPercent);
-        Assert.Null(result.Value.Summary.Economics.OperatingProfit);
-        Assert.Equal("ServiceCostsUnmodeled", result.Value.Summary.Economics.OperatingProfitStatus);
+        return saleReturn;
     }
 }

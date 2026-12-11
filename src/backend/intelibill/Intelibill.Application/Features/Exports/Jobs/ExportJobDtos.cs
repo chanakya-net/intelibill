@@ -78,6 +78,7 @@ public static class ExportJobMapper
 {
     private static readonly JsonElement EmptyObject = ParseObjectOrEmpty("{}");
 
+#pragma warning disable CA1062 // An explicit null guard on job would change exception behavior.
     public static ExportJobDto ToDto(ExportJob job, DateTimeOffset now) => new(
         job.Id,
         job.ShopId,
@@ -100,6 +101,7 @@ public static class ExportJobMapper
         job.ErrorCode,
         job.ErrorMessage,
         job.CanDownloadAt(now));
+#pragma warning restore CA1062
 
     private static JsonElement ParseObjectOrEmpty(string json)
     {

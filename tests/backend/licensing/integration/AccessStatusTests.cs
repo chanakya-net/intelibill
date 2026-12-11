@@ -5,8 +5,10 @@ using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 /// <summary>AccessStatus: one computed access basis, exact zoned deadlines and observe-only status for merchant and provider.</summary>
 public sealed partial class AccessStatusTests(LicensingPostgreSqlFixture database) : IClassFixture<LicensingPostgreSqlFixture>
+#pragma warning restore CA1506
 {
     // 31 Jan 2027 10:00 IST: the month anchor whose February and March boundaries clip and then recover.
     private static readonly DateTimeOffset Jan31 = Utc("2027-01-31T04:30:00Z");

@@ -13,7 +13,9 @@ using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class LicenceNoticePlanningTests
+#pragma warning restore CA1506
 {
     private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
 
@@ -113,7 +115,8 @@ public sealed partial class LicenceNoticePlanningTests
         var removedId = await InviteBillingManagerAsync(paid.Hosts.LicensingOwner, packageA.Payer.Client, packageA.Account, removed);
         await LicensingPostgreSqlFixture.ExecuteAsync(
             paid.Hosts.LicensingOwner,
-            $"UPDATE billing_account_members SET status = {(int)BillingAccountMemberStatus.Removed}, revision = revision + 1 WHERE id = '{removedId:D}'");
+            $"UPDATE billing_account_members SET status = {(int)BillingAccountMemberStatus.Removed}, revision = " +
+            $"revision + 1 WHERE id = '{removedId:D}'");
 
         return new AuthorityRoles(noShopManager, phoneManager, staff, disabled, unverified, removed);
     }
@@ -247,6 +250,7 @@ public sealed partial class LicenceNoticePlanningTests
         Assert.All(redacted.Items, item => Assert.Null(item.Commercial));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task AssertDeniedCursorAndSessionRevocationAsync(
         SubscriptionRenewalFixture paid,
         string pathA,
@@ -255,6 +259,7 @@ public sealed partial class LicenceNoticePlanningTests
         SessionRefreshCookieBrowser billing,
         SessionRefreshCookieBrowser licensingMgr,
         SessionRefreshCookieBrowser security)
+#pragma warning restore IB1004
     {
         foreach (var denied in new[] { platformOwner, security })
         {
@@ -302,7 +307,8 @@ public sealed partial class LicenceNoticePlanningTests
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         return (Guid)(await LicensingPostgreSqlFixture.ReadScalarAsync(
             licensingOwner,
-            $"SELECT id FROM public.billing_account_members WHERE account_id = '{accountId:D}' AND merchant_user_id = '{recipient.UserId:D}' AND status = 1"))!;
+            $"SELECT id FROM public.billing_account_members WHERE account_id = '{accountId:D}' AND " +
+            $"merchant_user_id = '{recipient.UserId:D}' AND status = 1"))!;
     }
 
     internal static async Task<SessionRefreshCookieBrowser> SignInAdminWithAsync(

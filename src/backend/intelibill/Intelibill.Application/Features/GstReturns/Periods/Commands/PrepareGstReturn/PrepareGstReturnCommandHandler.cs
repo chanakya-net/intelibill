@@ -10,6 +10,7 @@ public sealed class PrepareGstReturnCommandHandler(GstReturnTransitionRunner run
 {
     private static readonly PrepareGstReturnCommandValidator Validator = new();
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<GstReturnPeriodDetailDto>> HandleAsync(
         PrepareGstReturnCommand command,
@@ -31,4 +32,5 @@ public sealed class PrepareGstReturnCommandHandler(GstReturnTransitionRunner run
             command.Session,
             cancellationToken);
     }
+#pragma warning restore CA1062
 }

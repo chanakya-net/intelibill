@@ -28,7 +28,9 @@ internal sealed partial class RateLimitBucketCleanupWorker(
             { await DeleteExpiredAsync(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             // Type only: a provider message can quote the connection or the statement.
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception exception) { LogCleanupFailure(logger, exception.GetType().Name); }
+#pragma warning restore CA1031
         }
     }
 

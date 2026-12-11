@@ -108,6 +108,7 @@ public sealed class SupplierBillsController(IMessageBus bus) : AuthenticatedCont
         return result.ToActionResult(page => Ok(page.Items));
     }
 
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     [HttpGet("unbilled-lots/page")]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> GetUnbilledLotPage(
@@ -118,6 +119,7 @@ public sealed class SupplierBillsController(IMessageBus bus) : AuthenticatedCont
         [FromQuery] Guid? cursor,
         [FromQuery] int pageSize = 50,
         CancellationToken ct = default)
+#pragma warning restore IB1004
     {
         if (CheckAuthAndShop() is { } denied)
         {

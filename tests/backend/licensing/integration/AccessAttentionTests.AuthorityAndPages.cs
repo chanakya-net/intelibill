@@ -4,7 +4,9 @@ using Npgsql;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class AccessAttentionTests
+#pragma warning restore CA1506
 {
     private static readonly bool[] AccessEntryPointOnly = [true, false, false];
 
@@ -71,6 +73,42 @@ public sealed partial class AccessAttentionTests
             Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.SendAsync(merchantReq)).StatusCode);
         }
 
+        await VerifyContinuationPermissionsAsync(security, noGrant, restrId);
+
+        // 4. Account isolation & pinned wire contract check.
+        var scoped = await ReadAttentionAsync(security, $"{Route}?accountId={pkgTwo.Account:D}&kind=StaleAcknowledgement");
+        AssertContractShape(scoped);
+        Assert.Equal("Account", scoped.GetProperty("scope").GetString());
+        Assert.Equal(2, scoped.GetProperty("counts").GetProperty("staleAcknowledgement").GetInt32());
+        Assert.DoesNotContain(
+            Items(scoped, "StaleAcknowledgement"),
+            row => row.GetProperty("itemId").GetGuid() == otherRestrId);
+
+        await VerifyContinuationOrderingAsync(fixture, delivery, ownerDb, pkgTwo, security, otherSecurity);
+
+        // 6. Concurrent downgrade under PostgreSQL lock barrier: Security downgraded to zero grants while blocked on
+        //    admin_identities FOR SHARE -> 403 Reporting.AccessDenied, zero rows leaked!
+        await AssertDowngradeDuringBlockedReadAsync(fixture, security);
+
+        // 7. Revoked session refused with 401 Admin.SessionEnded.
+        await LicensingPostgreSqlFixture.ExecuteAsync(ownerDb, """
+            UPDATE admin_sessions SET revoked_at = created_at
+            WHERE admin_id = (SELECT id FROM admin_identities WHERE email = 'ACCESS-ATTENTION-S4-SECURITY2@EXAMPLE.TEST')
+            """);
+        using (var revoked = await otherSecurity.SendAsync(HttpMethod.Get, Route))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
+        }
+
+        // 8. Restricted SQL privilege isolation on template clone.
+        await AssertRestrictedSqlAsync(fixture);
+    }
+
+    private static async Task VerifyContinuationPermissionsAsync(
+        SessionRefreshCookieBrowser security,
+        SessionRefreshCookieBrowser noGrant,
+        Guid restrId)
+    {
         // 2. Zero-grant admin is refused BEFORE invalid filters or cursor are parsed.
         await AssertRefusedAsync(
             noGrant,
@@ -98,16 +136,16 @@ public sealed partial class AccessAttentionTests
         {
             await AssertRefusedAsync(security, Route + badPage, HttpStatusCode.BadRequest, "Reporting.InvalidPage");
         }
+    }
 
-        // 4. Account isolation & pinned wire contract check.
-        var scoped = await ReadAttentionAsync(security, $"{Route}?accountId={pkgTwo.Account:D}&kind=StaleAcknowledgement");
-        AssertContractShape(scoped);
-        Assert.Equal("Account", scoped.GetProperty("scope").GetString());
-        Assert.Equal(2, scoped.GetProperty("counts").GetProperty("staleAcknowledgement").GetInt32());
-        Assert.DoesNotContain(
-            Items(scoped, "StaleAcknowledgement"),
-            row => row.GetProperty("itemId").GetGuid() == otherRestrId);
-
+    private static async Task VerifyContinuationOrderingAsync(
+        SubscriptionRenewalFixture fixture,
+        EntitlementDeliveryFixture delivery,
+        NpgsqlConnectionStringBuilder ownerDb,
+        SubscriptionRenewalFixture.Package pkgTwo,
+        SessionRefreshCookieBrowser security,
+        SessionRefreshCookieBrowser otherSecurity)
+    {
         // 5. Total-order tie-break paging with limit=1 across the 2 tied shop targets of the same restriction!
         var page1 = await ReadAttentionAsync(
             security,
@@ -176,23 +214,6 @@ public sealed partial class AccessAttentionTests
             $"{Route}?accountId={pkgTwo.Account:D}&kind=StaleAcknowledgement&ackAgeMinutes=60&limit=1"
             + $"&after={Uri.EscapeDataString(agedCursor)}";
         await AssertRefusedAsync(security, restartPath, HttpStatusCode.Conflict, "Reporting.Restart");
-
-        // 6. Concurrent downgrade under PostgreSQL lock barrier: Security downgraded to zero grants while blocked on
-        //    admin_identities FOR SHARE -> 403 Reporting.AccessDenied, zero rows leaked!
-        await AssertDowngradeDuringBlockedReadAsync(fixture, security);
-
-        // 7. Revoked session refused with 401 Admin.SessionEnded.
-        await LicensingPostgreSqlFixture.ExecuteAsync(ownerDb, """
-            UPDATE admin_sessions SET revoked_at = created_at
-            WHERE admin_id = (SELECT id FROM admin_identities WHERE email = 'ACCESS-ATTENTION-S4-SECURITY2@EXAMPLE.TEST')
-            """);
-        using (var revoked = await otherSecurity.SendAsync(HttpMethod.Get, Route))
-        {
-            Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
-        }
-
-        // 8. Restricted SQL privilege isolation on template clone.
-        await AssertRestrictedSqlAsync(fixture);
     }
 
     private static async Task AssertDowngradeDuringBlockedReadAsync(

@@ -87,27 +87,27 @@ internal sealed partial class ShopAffiliationStore(
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var terms = await db.Database.SqlQuery<SubscriptionCoverageV1>(
                 $"""
-                                    SELECT t.term_id, CASE WHEN i.capacity>1 THEN 'Grouped' ELSE t.mode END AS mode,
-                                        coalesce(i.capacity,t.capacity) AS capacity,
-                                        t.starts_at AS starts_at, coalesce(rd.new_paid_through,t.ends_at) AS ends_at,
-                                        t.business_reference AS reference, pv.name::text AS plan_name,
-                                        (t.starts_at <= {now} AND public.capacity_slot_available(t.account_id,t.term_id,t.capacity)
-                                            AND NOT EXISTS (SELECT FROM public.payment_fulfilments p WHERE p.account_id=t.account_id AND p.term_id=t.term_id)
-                                            AND NOT EXISTS (SELECT FROM public.complimentary_grants g WHERE g.account_id=t.account_id AND g.term_id=t.term_id)
-                                        ) AS is_eligible
-                                    FROM public.subscription_coverage_terms t
-                                    LEFT JOIN public.subscription_term_facts f USING(account_id,term_id)
-                                    LEFT JOIN public.plan_versions pv ON pv.id = f.plan_version_id
-                                    LEFT JOIN LATERAL (SELECT capacity FROM public.capacity_increases WHERE account_id=t.account_id AND term_id=t.term_id
-                                        AND state='Applied' ORDER BY target_revision DESC LIMIT 1) i ON true
-                                    LEFT JOIN LATERAL public.refund_boundary(t.account_id,t.term_id) rd ON true
-                                    WHERE t.account_id = {account} AND {now} < coalesce(rd.new_paid_through,t.ends_at)
-                                        AND NOT EXISTS (SELECT FROM public.trial_history h WHERE h.term_id = t.term_id)
-                                        AND NOT EXISTS (SELECT FROM public.scheduled_subscription_changes c
-                                            WHERE c.account_id = t.account_id AND c.term_id = t.term_id AND c.kind = 'ScheduleCancellation'
-                                                AND NOT EXISTS (SELECT FROM public.scheduled_subscription_changes w WHERE w.withdraws_change_id = c.change_id))
-                                    ORDER BY starts_at, term_id LIMIT {ShopAffiliationsV1.PageSize}
-                                    """)
+                SELECT t.term_id, CASE WHEN i.capacity>1 THEN 'Grouped' ELSE t.mode END AS mode,
+                    coalesce(i.capacity,t.capacity) AS capacity,
+                    t.starts_at AS starts_at, coalesce(rd.new_paid_through,t.ends_at) AS ends_at,
+                    t.business_reference AS reference, pv.name::text AS plan_name,
+                    (t.starts_at <= {now} AND public.capacity_slot_available(t.account_id,t.term_id,t.capacity)
+                        AND NOT EXISTS (SELECT FROM public.payment_fulfilments p WHERE p.account_id=t.account_id AND p.term_id=t.term_id)
+                        AND NOT EXISTS (SELECT FROM public.complimentary_grants g WHERE g.account_id=t.account_id AND g.term_id=t.term_id)
+                    ) AS is_eligible
+                FROM public.subscription_coverage_terms t
+                LEFT JOIN public.subscription_term_facts f USING(account_id,term_id)
+                LEFT JOIN public.plan_versions pv ON pv.id = f.plan_version_id
+                LEFT JOIN LATERAL (SELECT capacity FROM public.capacity_increases WHERE account_id=t.account_id AND term_id=t.term_id
+                    AND state='Applied' ORDER BY target_revision DESC LIMIT 1) i ON true
+                LEFT JOIN LATERAL public.refund_boundary(t.account_id,t.term_id) rd ON true
+                WHERE t.account_id = {account} AND {now} < coalesce(rd.new_paid_through,t.ends_at)
+                    AND NOT EXISTS (SELECT FROM public.trial_history h WHERE h.term_id = t.term_id)
+                    AND NOT EXISTS (SELECT FROM public.scheduled_subscription_changes c
+                        WHERE c.account_id = t.account_id AND c.term_id = t.term_id AND c.kind = 'ScheduleCancellation'
+                            AND NOT EXISTS (SELECT FROM public.scheduled_subscription_changes w WHERE w.withdraws_change_id = c.change_id))
+                ORDER BY starts_at, term_id LIMIT {ShopAffiliationsV1.PageSize}
+                """)
             .ToArrayAsync(ct);
         var requests = await Requests(account)
             .OrderByDescending(row => row.CreatedAt)
@@ -153,7 +153,8 @@ internal sealed partial class ShopAffiliationStore(
                 AND NOT EXISTS (SELECT FROM public.scheduled_subscription_changes c
                     WHERE c.account_id = t.account_id AND c.term_id = t.term_id AND c.kind = 'ScheduleCancellation'
                         AND NOT EXISTS (SELECT FROM public.scheduled_subscription_changes w WHERE w.withdraws_change_id = c.change_id))
-                  AND t.starts_at <= {now} AND {now} < coalesce(rd.new_paid_through,t.ends_at) AND public.capacity_slot_available(t.account_id,t.term_id,t.capacity)
+                  AND t.starts_at <= {now} AND {now} < coalesce(rd.new_paid_through,t.ends_at)
+                      AND public.capacity_slot_available(t.account_id,t.term_id,t.capacity)
             ) AS "Value"
             """).SingleAsync(ct);
 
@@ -171,7 +172,8 @@ internal sealed partial class ShopAffiliationStore(
                 WHEN received.transfer_id IS NOT NULL THEN CASE public.coverage_transfer_participant_state(received.transfer_id)
                     WHEN 'Applied' THEN 'Applied' WHEN 'NeedsReview' THEN 'NeedsReview' ELSE 'Accepted' END
                 ELSE COALESCE(i.status, 'AwaitingConsent') END AS status,
-            coalesce(a.shop_name,received.shop_name) AS shop_name, a.owner_name AS owner_name, coalesce(a.applied_at,received.cutover_at) AS applied_at
+            coalesce(a.shop_name,received.shop_name) AS shop_name, a.owner_name
+                AS owner_name, coalesce(a.applied_at,received.cutover_at) AS applied_at
         FROM public.shop_affiliation_requests r
         LEFT JOIN public.subscription_coverage_terms t ON r.account_id = t.account_id AND r.term_id = t.term_id
         LEFT JOIN public.subscription_term_facts f ON f.account_id = t.account_id AND f.term_id = t.term_id
@@ -180,7 +182,8 @@ internal sealed partial class ShopAffiliationStore(
             AND state='Applied' ORDER BY target_revision DESC LIMIT 1) adj ON true
         LEFT JOIN public.shop_affiliations a ON r.request_id = a.request_id
         LEFT JOIN public.coverage_transfer_bindings moved ON moved.predecessor_id = r.request_id AND moved.source_account_id=r.account_id
-        LEFT JOIN public.coverage_transfer_bindings received ON received.transfer_id = r.request_id AND received.destination_account_id=r.account_id
+        LEFT JOIN public.coverage_transfer_bindings received
+            ON received.transfer_id = r.request_id AND received.destination_account_id=r.account_id
         LEFT JOIN public.shop_affiliation_inbox i ON r.request_id = i.request_id
         WHERE r.account_id = {account}
         """);

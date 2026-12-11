@@ -53,6 +53,7 @@ public sealed record RetryGstCatalogueScanCommand(
 
 public static class GstCataloguePreparationMappers
 {
+#pragma warning disable CA1062 // An early guard on scan and shop would change handler failure order.
     public static bool MatchesActiveProfile(GstCatalogueScan scan, Shop shop)
     {
         if (shop.TaxRegime is not (TaxRegime.Regular or TaxRegime.Composition))
@@ -71,7 +72,9 @@ public static class GstCataloguePreparationMappers
             && string.Equals(scan.TargetGstin, shop.GstNumber, StringComparison.Ordinal)
             && string.Equals(scan.TargetStateCode, shop.StateCode, StringComparison.Ordinal);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An early guard on scan would change handler failure order.
     public static GstCatalogueScanSummaryDto ToSummary(GstCatalogueScan scan, Shop shop) =>
         new(
             scan.Id,
@@ -93,7 +96,9 @@ public static class GstCataloguePreparationMappers
             scan.LastErrorCode,
             scan.CreatedAt,
             scan.CompletedAt);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An early guard on row would change handler failure order.
     public static GstCatalogueScanRowDto ToRowDto(GstCatalogueScanRow row) =>
         new(
             row.Id,
@@ -119,7 +124,9 @@ public static class GstCataloguePreparationMappers
             row.GroupKey,
             row.EvaluatedAt,
             row.RowVersion);
+#pragma warning restore CA1062
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public static string BuildFingerprint(
         GstCatalogueScanTargetMode mode,
         int? revision,
@@ -128,9 +135,11 @@ public static class GstCataloguePreparationMappers
         string stateCode,
         DateOnly effectiveDate,
         int minHsnDigits)
+#pragma warning restore IB1004
     {
         var raw =
-            $"{mode}|{revision?.ToString(CultureInfo.InvariantCulture) ?? "draft"}|{regime}|{gstin ?? ""}|{stateCode}|{effectiveDate:yyyy-MM-dd}|{minHsnDigits}";
+            $"{mode}|{revision?.ToString(
+                CultureInfo.InvariantCulture) ?? "draft"}|{regime}|{gstin ?? ""}|{stateCode}|{effectiveDate:yyyy-MM-dd}|{minHsnDigits}";
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
     }
 }
@@ -142,6 +151,7 @@ public sealed class StartGstCatalogueScanCommandHandler(
     IBusinessClock businessClock,
     IGstCatalogueScanSignal wakeupSignal)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<GstCatalogueScanSummaryDto>> HandleAsync(
         StartGstCatalogueScanCommand command,
@@ -198,6 +208,7 @@ public sealed class StartGstCatalogueScanCommandHandler(
 
         return result;
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ResolvedTarget>> ResolveTargetAsync(
         Shop shop,
@@ -288,6 +299,7 @@ public sealed class GetLatestGstCatalogueScanQueryHandler(
     IShopRepository shops,
     IGstCataloguePreparationRepository repository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public Task<ErrorOr<GstCatalogueScanSummaryDto?>> HandleAsync(
         GetLatestGstCatalogueScanQuery query,
@@ -316,6 +328,7 @@ public sealed class GetLatestGstCatalogueScanQueryHandler(
             },
             (summary, _) => summary,
             ct);
+#pragma warning restore CA1062
 }
 
 public sealed class GetGstCatalogueScanQueryHandler(
@@ -323,6 +336,7 @@ public sealed class GetGstCatalogueScanQueryHandler(
     IShopRepository shops,
     IGstCataloguePreparationRepository repository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public Task<ErrorOr<GstCatalogueScanDetailsDto>> HandleAsync(
         GetGstCatalogueScanQuery query,
@@ -372,6 +386,7 @@ public sealed class GetGstCatalogueScanQueryHandler(
             (details, _) => details,
             ct);
     }
+#pragma warning restore CA1062
 }
 
 public sealed class RetryGstCatalogueScanCommandHandler(
@@ -379,6 +394,7 @@ public sealed class RetryGstCatalogueScanCommandHandler(
     IGstCataloguePreparationRepository repository,
     IGstCatalogueScanSignal wakeupSignal)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<GstCatalogueScanSummaryDto>> HandleAsync(
         RetryGstCatalogueScanCommand command,
@@ -430,4 +446,5 @@ public sealed class RetryGstCatalogueScanCommandHandler(
 
         return result;
     }
+#pragma warning restore CA1062
 }

@@ -77,7 +77,8 @@ public sealed class HsnLookupPairsTests : IAsyncLifetime, IDisposable
         using var client = CreateClient();
         var token = await CreateShopAsync(client, await RegisterAsync(client));
 
-        using var response = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "Basmati rice" }));
+        using var responseRequest = AuthedPost("/api/hsn/lookup", token, new { productName = "Basmati rice" });
+        using var response = await client.SendAsync(responseRequest);
         response.EnsureSuccessStatusCode();
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -94,11 +95,13 @@ public sealed class HsnLookupPairsTests : IAsyncLifetime, IDisposable
         using var client = CreateClient();
         var token = await CreateShopAsync(client, await RegisterAsync(client));
 
-        using var first = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "Basmati rice" }));
+        using var firstRequest = AuthedPost("/api/hsn/lookup", token, new { productName = "Basmati rice" });
+        using var first = await client.SendAsync(firstRequest);
         first.EnsureSuccessStatusCode();
         _hsnState.Responder = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError);
 
-        using var second = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "basmati RICE" }));
+        using var secondRequest = AuthedPost("/api/hsn/lookup", token, new { productName = "basmati RICE" });
+        using var second = await client.SendAsync(secondRequest);
         second.EnsureSuccessStatusCode();
 
         var body = await second.Content.ReadFromJsonAsync<JsonElement>();
@@ -116,7 +119,8 @@ public sealed class HsnLookupPairsTests : IAsyncLifetime, IDisposable
         using var client = CreateClient();
         var token = await CreateShopAsync(client, await RegisterAsync(client));
 
-        using var response = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "haircut" }));
+        using var responseRequest = AuthedPost("/api/hsn/lookup", token, new { productName = "haircut" });
+        using var response = await client.SendAsync(responseRequest);
         response.EnsureSuccessStatusCode();
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -135,7 +139,8 @@ public sealed class HsnLookupPairsTests : IAsyncLifetime, IDisposable
         using var client = CreateClient();
         var token = await CreateShopAsync(client, await RegisterAsync(client));
 
-        using var response = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "Laptop" }));
+        using var responseRequest = AuthedPost("/api/hsn/lookup", token, new { productName = "Laptop" });
+        using var response = await client.SendAsync(responseRequest);
         response.EnsureSuccessStatusCode();
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -150,7 +155,8 @@ public sealed class HsnLookupPairsTests : IAsyncLifetime, IDisposable
         using var client = CreateClient();
         var token = await CreateShopAsync(client, await RegisterAsync(client));
 
-        using var response = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "Paracetamol" }));
+        using var responseRequest = AuthedPost("/api/hsn/lookup", token, new { productName = "Paracetamol" });
+        using var response = await client.SendAsync(responseRequest);
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.DoesNotContain("taxScenarios", await response.Content.ReadAsStringAsync());

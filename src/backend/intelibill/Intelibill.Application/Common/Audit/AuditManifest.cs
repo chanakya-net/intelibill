@@ -44,6 +44,7 @@ public sealed class AuditManifestBuilder
 {
     private readonly Dictionary<Type, AuditEntityPolicy> _policies = [];
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public AuditManifestBuilder GenericCapture<TEntity>(
         string entityTypeName,
         AuditCategory category,
@@ -56,6 +57,7 @@ public sealed class AuditManifestBuilder
         string shopIdProperty = "ShopId",
         string idProperty = "Id",
         string? secondaryIdProperty = null)
+#pragma warning restore IB1004
         where TEntity : class
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entityTypeName);
@@ -152,7 +154,7 @@ public sealed class AuditManifest
 
     internal AuditManifest(Dictionary<Type, AuditEntityPolicy> policies)
     {
-        _policies = new Dictionary<Type, AuditEntityPolicy>(policies);
+        _policies = [with(policies)];
     }
 
     public AuditManifest(IEnumerable<IAuditManifestProvider> providers)

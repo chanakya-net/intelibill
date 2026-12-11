@@ -49,12 +49,12 @@ internal sealed partial class PaymentStore
     public async Task RecordRestorationHoldAsync(
         Guid account,
         Guid order,
-        Guid? attempt,
-        Guid? receipt,
+        (Guid? Attempt, Guid? Receipt) payment,
         DateTimeOffset effectiveAt,
         PaymentRestorationEvidence evidence,
         CancellationToken ct)
     {
+        var (attempt, receipt) = payment;
         var statementRow = CreatePaymentRestorationHoldRecordForRecordRestorationHold(
             account,
             order,

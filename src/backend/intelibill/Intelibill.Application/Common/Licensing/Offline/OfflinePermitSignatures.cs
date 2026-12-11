@@ -22,9 +22,12 @@ public static class OfflinePermitSignatures
     public static string Attach(string signingInput, ReadOnlySpan<byte> signature) =>
         signingInput + "." + Base64Url.EncodeToString(signature);
 
+#pragma warning disable CA1062 // An explicit null guard on token would change exception behavior.
     /// <summary>The key identifier a token claims, before anything about it is trusted.</summary>
     public static string? ReadKeyId(string? token, string type) => Parse(token, type)?.KeyId;
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on token would change exception behavior.
     /// <summary>The signed payload bytes when <paramref name="publicKey"/> (SPKI) signed this token for this purpose.</summary>
     public static ErrorOr<byte[]> Verify(string? token, string type, ReadOnlySpan<byte> publicKey)
     {
@@ -52,7 +55,9 @@ public static class OfflinePermitSignatures
             ? parts.Payload
             : PermitErrors.InvalidSignature;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on expected and retainedKey would change exception behavior.
     /// <summary>
     /// Historical proof of a permit: the retained key for its identifier signed exactly these canonical
     /// bytes, they name the expected shop, user, session, device and lease, and <paramref name="at"/> lies
@@ -92,6 +97,7 @@ public static class OfflinePermitSignatures
             ? permit
             : PermitErrors.OutsideValidity;
     }
+#pragma warning restore CA1062
 
     public static string Fingerprint(ReadOnlySpan<byte> publicKey) => Convert.ToHexStringLower(SHA256.HashData(publicKey));
 

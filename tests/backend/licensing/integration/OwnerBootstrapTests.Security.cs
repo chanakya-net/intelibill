@@ -25,7 +25,9 @@ public sealed partial class OwnerBootstrapTests
             {
                 using var refused = await SubmitAsync(client, csrf, "malformed-" + attempt, password);
                 Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+#pragma warning disable xUnit2022 // Keep the original assertion and its failure diagnostics.
                 Assert.True(!(await refused.Content.ReadAsStringAsync()).Contains(password, StringComparison.Ordinal));
+#pragma warning restore xUnit2022
             }
         }
 

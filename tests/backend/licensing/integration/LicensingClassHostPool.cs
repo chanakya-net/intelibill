@@ -14,12 +14,28 @@ using Npgsql;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+internal sealed record LicensingHostOptions(
+    bool PublishEntitlements,
+    TimeProvider? CheckoutClock = null,
+    bool UseDelivery = false,
+    EntitlementDeliveryTransport? Transport = null,
+    EntitlementDeliveryTraffic? Traffic = null,
+    HttpMessageHandler? RazorpayHandler = null)
+{
+    public bool LiveDelivery { get; init; }
+}
+
+internal sealed record MerchantHostDelivery(
+    bool UseDelivery = false,
+    EntitlementDeliveryTransport? Transport = null,
+    EntitlementDeliveryTraffic? Traffic = null);
+
 /// <summary>
 /// Reuses ASP.NET Core test hosts across sequential tests within one xUnit test class. Each test still
 /// gets its own isolated licensing PostgreSQL database, clocks, mailer, HTTP bridges and traffic counters;
 /// only the expensive host/DI/endpoint-compilation lifecycle is amortized across the class.
 /// </summary>
-internal sealed class LicensingClassHostPool : IAsyncDisposable
+internal sealed partial class LicensingClassHostPool : IAsyncDisposable
 {
     private const string FixedAdminFixtureId = "11111111-1111-1111-1111-111111111111";
     private const int MaxPooledHostsPerKind = 4;
@@ -33,25 +49,21 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
 
     internal static IEnumerable<int> KnownPoolSizes => TrackedPoolSizes.Keys;
 
-    private readonly Dictionary<string, PooledCatalogueHost> _catalogueHosts = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, PooledLicensingHost> _licensingHosts = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, PooledMerchantHost> _merchantHosts = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PooledCatalogueHost> _catalogueHosts = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, PooledLicensingHost> _licensingHosts = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, PooledMerchantHost> _merchantHosts = [with(StringComparer.Ordinal)];
 
+#pragma warning disable CA2000 // The shared pool retains the host and its handlers across test leases.
     internal PooledCatalogueHost AcquireCatalogueHost(
         NpgsqlConnectionStringBuilder runtime,
         Dictionary<string, string?> settings,
         OwnerBootstrapTests.TestClock clock,
         AuditHistoryTests.FixtureMailer mailer,
         TimeProvider? statusClock,
-        TimeProvider? checkoutClock,
-        bool useDelivery,
-        bool publishEntitlements,
-        EntitlementDeliveryTransport? transport,
-        EntitlementDeliveryTraffic? traffic,
-        HttpMessageHandler? razorpayHandler = null)
+        LicensingHostOptions options)
     {
-        var useRazorpayHandler = razorpayHandler is not null;
-        var key = BuildKey(useRazorpayHandler ? "cat-rzp" : "cat", settings, useDelivery, publishEntitlements);
+        var useRazorpayHandler = options.RazorpayHandler is not null;
+        var key = BuildKey(useRazorpayHandler ? "cat-rzp" : "cat", settings, options.UseDelivery, options.PublishEntitlements);
         var pooledConn = BuildPooledLicensingConnectionString(runtime, maxPoolSize: 8);
         if (!_catalogueHosts.TryGetValue(key, out var host))
         {
@@ -64,9 +76,9 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
             var dbSlot = new SwappableLicensingDatabase(pooledConn);
             var clockSlot = new SwappableTimeProvider(clock);
             var statusClockSlot = new SwappableTimeProvider(statusClock ?? clock);
-            var checkoutClockSlot = new SwappableTimeProvider(checkoutClock ?? clock);
-            var pendingLeaseClockSlot = new SwappableTimeProvider(checkoutClock ?? TimeProvider.System);
-            var leaseClockSlot = new SwappableTimeProvider((TimeProvider?)transport?.LeaseClock ?? clock);
+            var checkoutClockSlot = new SwappableTimeProvider(options.CheckoutClock ?? clock);
+            var pendingLeaseClockSlot = new SwappableTimeProvider(options.CheckoutClock ?? TimeProvider.System);
+            var leaseClockSlot = new SwappableTimeProvider((TimeProvider?)options.Transport?.LeaseClock ?? clock);
             var mailerSlot = new SwappableAdminMailer();
             var entitlementSlot = new SwappableHttpMessageHandler();
             var razorpaySlot = new SwappableHttpMessageHandler();
@@ -83,22 +95,7 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
                     services.AddKeyedSingleton<TimeProvider>(AccessStatusFixture.StatusClockKey, statusClockSlot);
                     services.AddKeyedSingleton<TimeProvider>(CheckoutOrdersV1.Policy, checkoutClockSlot);
                     services.AddKeyedSingleton<TimeProvider>("pending-payment-lease", pendingLeaseClockSlot);
-                    if (!publishEntitlements)
-                    {
-                        services.AddPreEntitlementPublisher();
-                    }
-
-                    if (useDelivery)
-                    {
-                        ConfigureDeliveryShims(services, entitlementSlot, leaseClockSlot, trafficSlot);
-                    }
-
-                    if (useRazorpayHandler)
-                    {
-                        services.AddHttpClient("razorpay-gateway")
-                            .ConfigurePrimaryHttpMessageHandler(() => razorpaySlot)
-                            .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
-                    }
+                    ConfigureLicensingServices(services, options, entitlementSlot, leaseClockSlot, trafficSlot, razorpaySlot);
                 });
 
             host = new PooledCatalogueHost(
@@ -122,30 +119,28 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         host.Database.Set(pooledConn);
         host.Clock.Set(clock);
         host.StatusClock.Set(statusClock ?? clock);
-        host.CheckoutClock.Set(checkoutClock ?? clock);
-        host.PendingLeaseClock.Set(checkoutClock ?? TimeProvider.System);
-        host.LeaseClock.Set((TimeProvider?)transport?.LeaseClock ?? clock);
+        host.CheckoutClock.Set(options.CheckoutClock ?? clock);
+        host.PendingLeaseClock.Set(options.CheckoutClock ?? TimeProvider.System);
+        host.LeaseClock.Set((TimeProvider?)options.Transport?.LeaseClock ?? clock);
         host.Mailer.Set(mailer);
-        host.EntitlementHandler.Set(useDelivery && transport is not null ? transport.Bridge(licensing: true) : null);
-        host.RazorpayHandler.Set(razorpayHandler);
-        host.Traffic.Set(traffic);
+        host.EntitlementHandler.Set(
+            options.UseDelivery && options.Transport is not null ? options.Transport.Bridge(licensing: true) : null);
+        host.RazorpayHandler.Set(options.RazorpayHandler);
+        host.Traffic.Set(options.Traffic);
         return host;
     }
+#pragma warning restore CA2000
 
+#pragma warning disable CA2000 // The shared pool retains the host and its handlers across test leases.
     internal PooledLicensingHost AcquireLicensingHost(
         NpgsqlConnectionStringBuilder runtime,
         Dictionary<string, string?> settings,
         TimeProvider clock,
         TimeProvider businessClock,
-        TimeProvider? checkoutClock,
-        bool useDelivery,
-        bool publishEntitlements,
-        EntitlementDeliveryTransport? transport,
-        EntitlementDeliveryTraffic? traffic,
-        HttpMessageHandler? razorpayHandler = null)
+        LicensingHostOptions options)
     {
-        var useRazorpayHandler = razorpayHandler is not null;
-        var key = BuildKey(useRazorpayHandler ? "lic-rzp" : "lic", settings, useDelivery, publishEntitlements);
+        var useRazorpayHandler = options.RazorpayHandler is not null;
+        var key = BuildKey(useRazorpayHandler ? "lic-rzp" : "lic", settings, options.UseDelivery, options.PublishEntitlements);
         var maxPool = settings.TryGetValue("LicensingDatabase:MaxPoolSize", out var raw) && int.TryParse(raw, out var parsed)
             ? parsed
             : 8;
@@ -163,9 +158,9 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
             var clockSlot = new SwappableTimeProvider(clock);
             var statusClockSlot = new SwappableTimeProvider(businessClock);
             var trialClockSlot = new SwappableTimeProvider(businessClock);
-            var checkoutClockSlot = new SwappableTimeProvider(checkoutClock ?? clock);
-            var pendingLeaseClockSlot = new SwappableTimeProvider(checkoutClock ?? TimeProvider.System);
-            var leaseClockSlot = new SwappableTimeProvider((TimeProvider?)transport?.LeaseClock ?? clock);
+            var checkoutClockSlot = new SwappableTimeProvider(options.CheckoutClock ?? clock);
+            var pendingLeaseClockSlot = new SwappableTimeProvider(options.CheckoutClock ?? TimeProvider.System);
+            var leaseClockSlot = new SwappableTimeProvider((TimeProvider?)options.Transport?.LeaseClock ?? clock);
             var entitlementSlot = new SwappableHttpMessageHandler();
             var razorpaySlot = new SwappableHttpMessageHandler();
             var trafficSlot = new SwappableTrafficFilter();
@@ -181,22 +176,7 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
                     services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, trialClockSlot);
                     services.AddKeyedSingleton<TimeProvider>(CheckoutOrdersV1.Policy, checkoutClockSlot);
                     services.AddKeyedSingleton<TimeProvider>("pending-payment-lease", pendingLeaseClockSlot);
-                    if (!publishEntitlements)
-                    {
-                        services.AddPreEntitlementPublisher();
-                    }
-
-                    if (useDelivery)
-                    {
-                        ConfigureDeliveryShims(services, entitlementSlot, leaseClockSlot, trafficSlot);
-                    }
-
-                    if (useRazorpayHandler)
-                    {
-                        services.AddHttpClient("razorpay-gateway")
-                            .ConfigurePrimaryHttpMessageHandler(() => razorpaySlot)
-                            .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
-                    }
+                    ConfigureLicensingServices(services, options, entitlementSlot, leaseClockSlot, trafficSlot, razorpaySlot);
                 });
 
             host = new PooledLicensingHost(
@@ -221,13 +201,41 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         host.Clock.Set(clock);
         host.StatusClock.Set(businessClock);
         host.TrialClock.Set(businessClock);
-        host.CheckoutClock.Set(checkoutClock ?? clock);
-        host.PendingLeaseClock.Set(checkoutClock ?? TimeProvider.System);
-        host.LeaseClock.Set((TimeProvider?)transport?.LeaseClock ?? clock);
-        host.EntitlementHandler.Set(useDelivery && transport is not null ? transport.Bridge(licensing: true) : null);
-        host.RazorpayHandler.Set(razorpayHandler);
-        host.Traffic.Set(traffic);
+        host.CheckoutClock.Set(options.CheckoutClock ?? clock);
+        host.PendingLeaseClock.Set(options.CheckoutClock ?? TimeProvider.System);
+        host.LeaseClock.Set((TimeProvider?)options.Transport?.LeaseClock ?? clock);
+        host.EntitlementHandler.Set(
+            options.UseDelivery && options.Transport is not null ? options.Transport.Bridge(licensing: true) : null);
+        host.RazorpayHandler.Set(options.RazorpayHandler);
+        host.Traffic.Set(options.Traffic);
         return host;
+    }
+#pragma warning restore CA2000
+
+    private static void ConfigureLicensingServices(
+        IServiceCollection services,
+        LicensingHostOptions options,
+        SwappableHttpMessageHandler entitlementSlot,
+        SwappableTimeProvider leaseClockSlot,
+        SwappableTrafficFilter trafficSlot,
+        SwappableHttpMessageHandler razorpaySlot)
+    {
+        if (!options.PublishEntitlements)
+        {
+            services.AddPreEntitlementPublisher();
+        }
+
+        if (options.UseDelivery)
+        {
+            ConfigureDeliveryShims(services, entitlementSlot, leaseClockSlot, trafficSlot);
+        }
+
+        if (options.RazorpayHandler is not null)
+        {
+            services.AddHttpClient("razorpay-gateway")
+                .ConfigurePrimaryHttpMessageHandler(() => razorpaySlot)
+                .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        }
     }
 
     internal PooledMerchantHost AcquireMerchantHost(
@@ -236,21 +244,24 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         TimeProvider clock,
         TimeProvider businessClock,
         HttpMessageHandler delegationHandler,
-        bool useDelivery,
-        EntitlementDeliveryTransport? transport,
-        EntitlementDeliveryTraffic? traffic)
+        MerchantHostDelivery delivery)
     {
-        var key = BuildKey("mer", settings, useDelivery, publishEntitlements: false);
+        var key = BuildKey("mer", settings, delivery.UseDelivery, publishEntitlements: false);
         if (!_merchantHosts.TryGetValue(key, out var host))
         {
             var clockSlot = new SwappableTimeProvider(clock);
             var trialClockSlot = new SwappableTimeProvider(businessClock);
-            var leaseClockSlot = new SwappableTimeProvider((TimeProvider?)transport?.LeaseClock ?? clock);
+            var leaseClockSlot = new SwappableTimeProvider((TimeProvider?)delivery.Transport?.LeaseClock ?? clock);
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
             var delegationSlot = new SwappableHttpMessageHandler();
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
             var entitlementSlot = new SwappableHttpMessageHandler();
+#pragma warning restore CA2000
             var trafficSlot = new SwappableTrafficFilter();
             var deliveryGate = new DeliveryWorkerGate();
 
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var api = signing.MerchantApi(
                 origin: "https://licensing.test",
                 handler: () => delegationSlot,
@@ -260,7 +271,7 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
                     RemoveIdleMerchantWorkers(services);
                     GateDeliveryKeys(services, ShopAffiliationDeliveryV1.Section, deliveryGate);
                     GateDeliveryKeys(services, ShopTrialsV1.DeliverySection, deliveryGate);
-                    if (useDelivery)
+                    if (delivery.UseDelivery)
                     {
                         ConfigureDeliveryShims(services, entitlementSlot, leaseClockSlot, trafficSlot);
                     }
@@ -268,6 +279,7 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
                     services.AddSingleton<TimeProvider>(clockSlot);
                 },
                 settings: settings);
+#pragma warning restore CA2000
 
             host = new PooledMerchantHost(
                 key,
@@ -285,10 +297,13 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
 
         host.Clock.Set(clock);
         host.TrialClock.Set(businessClock);
-        host.LeaseClock.Set((TimeProvider?)transport?.LeaseClock ?? clock);
+        host.LeaseClock.Set((TimeProvider?)delivery.Transport?.LeaseClock ?? clock);
         host.DelegationHandler.Set(delegationHandler);
-        host.EntitlementHandler.Set(useDelivery && transport is not null ? transport.Bridge(licensing: false) : null);
-        host.Traffic.Set(traffic);
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
+        host.EntitlementHandler.Set(
+            delivery.UseDelivery && delivery.Transport is not null ? delivery.Transport.Bridge(licensing: false) : null);
+#pragma warning restore CA2000
+        host.Traffic.Set(delivery.Traffic);
         host.DeliveryGate.SetActive(true);
         return host;
     }
@@ -299,164 +314,6 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         host.DelegationHandler.Set(null);
         host.EntitlementHandler.Set(null);
         host.Traffic.Set(null);
-    }
-
-    internal static string BuildPooledLicensingConnectionString(
-        NpgsqlConnectionStringBuilder runtime,
-        int maxPoolSize,
-        int maxAutoPrepare = LicensingDatabaseOptions.DefaultMaxAutoPrepare)
-    {
-        TrackedPoolSizes.TryAdd(maxPoolSize, 0);
-        return new NpgsqlConnectionStringBuilder(runtime.ConnectionString)
-        {
-            Pooling = true,
-            MaxPoolSize = maxPoolSize,
-            MaxAutoPrepare = maxAutoPrepare,
-            Timeout = 30,
-            CommandTimeout = 30,
-        }.ConnectionString;
-    }
-
-    private static void ConfigureDeliveryShims(
-        IServiceCollection services,
-        SwappableHttpMessageHandler entitlementSlot,
-        SwappableTimeProvider leaseClockSlot,
-        SwappableTrafficFilter trafficSlot)
-    {
-        var worker = services.SingleOrDefault(service => service.ServiceType == typeof(IHostedService)
-            && service.ImplementationType == typeof(LeasedHttpDeliveryWorker));
-        if (worker is not null)
-        {
-            services.Remove(worker);
-        }
-
-        EntitlementDeliveryFixture.DisableRegistrationWorker(services);
-        services.AddKeyedSingleton<TimeProvider>(LeasedHttpDeliveryPump.LeaseClockKey, leaseClockSlot);
-
-        services.AddHttpClient(LeasedHttpDeliveryPump.ClientName)
-            .ConfigurePrimaryHttpMessageHandler(() => entitlementSlot)
-            .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
-        services.AddSingleton<IStartupFilter>(trafficSlot);
-    }
-
-    private static string BuildKey(
-        string prefix,
-        IReadOnlyDictionary<string, string?> settings,
-        bool useDelivery,
-        bool publishEntitlements)
-    {
-        var builder = new StringBuilder(prefix)
-            .Append('|').Append(useDelivery)
-            .Append('|').Append(publishEntitlements);
-        foreach (var pair in settings.OrderBy(entry => entry.Key, StringComparer.Ordinal))
-        {
-            if (pair.Key.StartsWith("LicensingDatabase:", StringComparison.Ordinal)
-                && pair.Key != "LicensingDatabase:MaxPoolSize"
-                && pair.Key != "LicensingDatabase:MaxAutoPrepare")
-            {
-                continue;
-            }
-
-            if (pair.Key == "AdminFixtures:AdminId")
-            {
-                continue;
-            }
-
-            builder.Append('\n').Append(pair.Key).Append('=').Append(pair.Value);
-        }
-
-        return builder.ToString();
-    }
-
-    internal ValueTask ReleaseCatalogueHostAsync(PooledCatalogueHost host)
-    {
-        host.Traffic.Set(null);
-        host.EntitlementHandler.Set(null);
-        host.RazorpayHandler.Set(null);
-        if (WasConfigurationMutated(host.Api, host.InitialSettings))
-        {
-            _catalogueHosts.Remove(host.Key);
-            return host.Api.DisposeAsync();
-        }
-        return ValueTask.CompletedTask;
-    }
-
-    internal ValueTask ReleaseLicensingHostAsync(PooledLicensingHost host)
-    {
-        host.Traffic.Set(null);
-        host.EntitlementHandler.Set(null);
-        host.RazorpayHandler.Set(null);
-        if (WasConfigurationMutated(host.Api, host.InitialSettings))
-        {
-            _licensingHosts.Remove(host.Key);
-            return host.Api.DisposeAsync();
-        }
-        return ValueTask.CompletedTask;
-    }
-
-    private static void RemoveIdleMerchantWorkers(IServiceCollection services)
-    {
-        var idleWorkers = services
-            .Where(service => service.ServiceType == typeof(IHostedService)
-                && (service.ImplementationType == typeof(LeasedHttpDeliveryWorker)
-                    || service.ImplementationType?.Name is "RealtimeRevocationWorker"
-                        or "RateLimitBucketCleanupWorker"
-                        or "PendingInvitationUserCleanupWorker"
-                        or "BillingChangeHintListener"
-                        or "ShopRegistrationWorker"))
-            .ToArray();
-        foreach (var worker in idleWorkers)
-        {
-            services.Remove(worker);
-        }
-    }
-
-    private static void GateDeliveryKeys(IServiceCollection services, string section, DeliveryWorkerGate gate)
-    {
-        var existing = services.LastOrDefault(service =>
-            service.IsKeyedService
-            && Equals(service.ServiceKey, section)
-            && service.ServiceType == typeof(IMerchantBillingSigningKeys));
-        if (existing?.KeyedImplementationFactory is not { } factory)
-        {
-            return;
-        }
-
-        services.Remove(existing);
-        services.AddKeyedSingleton<IMerchantBillingSigningKeys>(
-            section,
-            (provider, key) => new GatedMerchantSigningKeys((IMerchantBillingSigningKeys)factory(provider, key), gate));
-    }
-
-    private static void TrimOverflow<THost>(
-        Dictionary<string, THost> pool,
-        string keepKey,
-        Func<THost, IDisposable> getDisposable,
-        int limit = MaxPooledHostsPerKind)
-    {
-        while (pool.Count > limit)
-        {
-            var victim = pool.Keys.First(candidate => !string.Equals(candidate, keepKey, StringComparison.Ordinal));
-            var host = pool[victim];
-            pool.Remove(victim);
-            getDisposable(host).Dispose();
-        }
-    }
-
-    private static Dictionary<string, string?> SnapshotSettings(IReadOnlyDictionary<string, string?> settings) =>
-        new(settings, StringComparer.Ordinal);
-
-    private static bool WasConfigurationMutated(LicensingApiFactory api, Dictionary<string, string?> initial)
-    {
-        var config = api.Services.GetRequiredService<IConfiguration>();
-        foreach (var (key, expected) in initial)
-        {
-            if (!string.Equals(config[key], expected, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-        return false;
     }
 
     public async ValueTask DisposeAsync()
@@ -480,45 +337,4 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         _licensingHosts.Clear();
         _catalogueHosts.Clear();
     }
-
-    internal sealed record PooledCatalogueHost(
-        string Key,
-        LicensingApiFactory Api,
-        SwappableLicensingDatabase Database,
-        SwappableTimeProvider Clock,
-        SwappableTimeProvider StatusClock,
-        SwappableTimeProvider CheckoutClock,
-        SwappableTimeProvider PendingLeaseClock,
-        SwappableTimeProvider LeaseClock,
-        SwappableAdminMailer Mailer,
-        SwappableHttpMessageHandler EntitlementHandler,
-        SwappableHttpMessageHandler RazorpayHandler,
-        SwappableTrafficFilter Traffic,
-        Dictionary<string, string?> InitialSettings);
-
-    internal sealed record PooledLicensingHost(
-        string Key,
-        LicensingApiFactory Api,
-        SwappableLicensingDatabase Database,
-        SwappableTimeProvider Clock,
-        SwappableTimeProvider StatusClock,
-        SwappableTimeProvider TrialClock,
-        SwappableTimeProvider CheckoutClock,
-        SwappableTimeProvider PendingLeaseClock,
-        SwappableTimeProvider LeaseClock,
-        SwappableHttpMessageHandler EntitlementHandler,
-        SwappableHttpMessageHandler RazorpayHandler,
-        SwappableTrafficFilter Traffic,
-        Dictionary<string, string?> InitialSettings);
-
-    internal sealed record PooledMerchantHost(
-        string Key,
-        MerchantStartupProbeFactory Api,
-        SwappableTimeProvider Clock,
-        SwappableTimeProvider TrialClock,
-        SwappableTimeProvider LeaseClock,
-        SwappableHttpMessageHandler DelegationHandler,
-        SwappableHttpMessageHandler EntitlementHandler,
-        SwappableTrafficFilter Traffic,
-        DeliveryWorkerGate DeliveryGate);
 }

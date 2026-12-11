@@ -40,6 +40,7 @@ public static class AgreementBasis
         return [.. instants.Where(instant => instant > at).Distinct().Order()];
     }
 
+#pragma warning disable CA1062 // An explicit null guard on candidates and readAt would change exception behavior.
     /// <summary>
     /// The first candidate at which the agreement evaluates differently from now. Coverage can switch source at a
     /// candidate (a trial conversion's paid start, a courtesy-to-paid cutover), so any candidate the evaluation-time
@@ -65,6 +66,7 @@ public static class AgreementBasis
         }
         return null;
     }
+#pragma warning restore CA1062
 
     private static (string?, string?, Guid?) Key(SubscriptionTermStatusV1? status) => (status?.State, status?.Basis, status?.TermId);
 

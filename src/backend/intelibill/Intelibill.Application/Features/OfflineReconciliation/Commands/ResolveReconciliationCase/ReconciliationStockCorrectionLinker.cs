@@ -3,7 +3,8 @@ using Intelibill.Application.Common.Errors;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
-using static Intelibill.Application.Features.OfflineReconciliation.Commands.ResolveReconciliationCase.ResolveReconciliationCaseCommandHandler;
+using static Intelibill.Application.Features.OfflineReconciliation.Commands.ResolveReconciliationCase
+    .ResolveReconciliationCaseCommandHandler;
 
 namespace Intelibill.Application.Features.OfflineReconciliation.Commands.ResolveReconciliationCase;
 

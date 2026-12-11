@@ -20,7 +20,9 @@ namespace Intelibill.Integration.Tests;
 [Collection("Integration Tests")]
 public sealed partial class ExistingDuesSettlementLicensingTests(PostgreSqlTestFixture fixture, ITestOutputHelper output)
 {
+#pragma warning disable IDE0052 // Retain the test output helper supplied by the fixture constructor.
     private readonly ITestOutputHelper _output = output;
+#pragma warning restore IDE0052
     private readonly TestClock _clock = new(EntitlementSnapshotsV1.Instant(TimeProvider.System));
     private Func<string>? _migratorConnection;
     private string Migrator => (_migratorConnection ?? throw new InvalidOperationException("Host not created."))();
@@ -111,9 +113,11 @@ public sealed partial class ExistingDuesSettlementLicensingTests(PostgreSqlTestF
             """, Ct));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task ApplyAsync(Binding binding, DateTimeOffset end, long revision = 1,
         string restriction = "Unrestricted", string state = "Active", DateTimeOffset? verified = null,
         ApplicationDbContext? connection = null)
+#pragma warning restore IB1004
     {
         await using var owned = connection is null ? Open(RestrictedRuntimeRole.ConnectionStringFor(Migrator)) : null;
         var db = connection ?? owned!;

@@ -17,6 +17,7 @@ public sealed class GetReconciliationCaseQueryHandler(
     IOfflineSubmissionRepository submissionRepository,
     ReconciliationCaseMapper mapper)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.Recovery)]
     public async Task<ErrorOr<ReconciliationCaseDto>> HandleAsync(
         GetReconciliationCaseQuery query,
@@ -49,4 +50,5 @@ public sealed class GetReconciliationCaseQueryHandler(
 
         return await mapper.ToDetailOrErrorAsync(issue, submission, role.Value, query.ActorUserId, cancellationToken);
     }
+#pragma warning restore CA1062
 }

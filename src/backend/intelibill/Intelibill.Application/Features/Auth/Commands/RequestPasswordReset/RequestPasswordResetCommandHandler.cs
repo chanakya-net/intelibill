@@ -22,6 +22,7 @@ public sealed class RequestPasswordResetCommandHandler(
     IEmailOwnershipRepository ownership,
     IIdentityAuditRecorder? identityAudit = null)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<bool>> HandleAsync(
         RequestPasswordResetCommand command,
@@ -80,6 +81,7 @@ public sealed class RequestPasswordResetCommandHandler(
         // whether an account exists or whether a message was queued.
         return true;
     }
+#pragma warning restore CA1062
 
     private static (string RawToken, string TokenHash) GenerateToken()
     {

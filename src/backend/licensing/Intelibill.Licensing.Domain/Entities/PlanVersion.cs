@@ -79,6 +79,7 @@ public sealed class PlanVersion
         return version;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     /// <summary>Replace every fact of this draft (a full replacement) and advance its revision.</summary>
     public void Revise(PlanDraftFacts facts, Guid adminId, DateTimeOffset now)
     {
@@ -100,7 +101,9 @@ public sealed class PlanVersion
         NegotiationReason = facts.NegotiationReason;
         Touch(adminId, now);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on prepared and trial would change exception behavior.
     /// <summary>
     /// Publish the draft confirmed by <paramref name="prepared"/> with the published trial policy it names, and
     /// return the confirmation evidence (same administrator, same instant) to store with it.
@@ -117,7 +120,9 @@ public sealed class PlanVersion
         Transition(CatalogueVersionStatus.Draft, CatalogueVersionStatus.Published, prepared.AdminId, now);
         return new CataloguePublication(Id, prepared.AdminId, prepared.OperationKey, now);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on successor would change exception behavior.
     /// <summary>Retire this published version because <paramref name="successor"/> is published in its place.</summary>
     public void RetireFor(PlanVersion successor, Guid adminId, DateTimeOffset now)
     {
@@ -129,6 +134,7 @@ public sealed class PlanVersion
 
         Transition(CatalogueVersionStatus.Published, CatalogueVersionStatus.Retired, adminId, now);
     }
+#pragma warning restore CA1062
 
     /// <summary>Retire this published version on an administrator's request and return the retirement evidence.</summary>
     public CatalogueRetirement Retire(Guid adminId, Guid operationKey, string reason, DateTimeOffset now)

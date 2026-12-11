@@ -5,12 +5,15 @@ namespace Intelibill.Application.Common.Audit;
 
 public sealed class GstAuditActionMapProvider : IAuditDomainEventMapProvider
 {
+#pragma warning disable CA1062 // An explicit null guard on builder would change exception behavior.
     public void Configure(AuditActionMapBuilder builder)
     {
         ConfigureGstReturnPeriods(builder);
         ConfigureGstr3bAdjustments(builder);
-        ConfigureGstr2bStatementsAndCases(builder);
+        ConfigureGstr2bStatements(builder);
+        ConfigureGstr2bCases(builder);
     }
+#pragma warning restore CA1062
 
     private static void ConfigureGstReturnPeriods(AuditActionMapBuilder builder)
     {
@@ -108,7 +111,7 @@ public sealed class GstAuditActionMapProvider : IAuditDomainEventMapProvider
                 })));
     }
 
-    private static void ConfigureGstr2bStatementsAndCases(AuditActionMapBuilder builder)
+    private static void ConfigureGstr2bStatements(AuditActionMapBuilder builder)
     {
         builder.Map<Gstr2bStatementImportedDomainEvent>(e => new AuditMappedEvent(
             new StagedAuditEvent(
@@ -144,7 +147,10 @@ public sealed class GstAuditActionMapProvider : IAuditDomainEventMapProvider
                     ["importVersion"] = e.ImportVersion.ToString(CultureInfo.InvariantCulture),
                     ["documentCount"] = e.DocumentCount.ToString(CultureInfo.InvariantCulture),
                 })));
+    }
 
+    private static void ConfigureGstr2bCases(AuditActionMapBuilder builder)
+    {
         builder.Map<Gstr2bMatchCaseResolvedDomainEvent>(e => new AuditMappedEvent(
             new StagedAuditEvent(
                 e.ShopId,

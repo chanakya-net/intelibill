@@ -73,7 +73,7 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
                 && recipient != actor
                 && await CanInviteAsync(account, actor, request.OwnerRevision, recipient, now, ct))
         {
-            await InsertInvitationAsync(account, actor, requestId, request.OwnerRevision, recipient, now, ct);
+            await InsertInvitationAsync(account, (actor, requestId, request.OwnerRevision), recipient, now, ct);
         }
 
         return acknowledgement;
@@ -91,9 +91,14 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
             ) AS "Value"
         """).SingleAsync(ct);
 
-    private async Task InsertInvitationAsync(Guid account, Guid actor, Guid requestId, int ownerRevision,
-        Guid recipient, DateTimeOffset now, CancellationToken ct)
+    private async Task InsertInvitationAsync(
+        Guid account,
+        (Guid Actor, Guid RequestId, int OwnerRevision) issuance,
+        Guid recipient,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
+        var (actor, requestId, ownerRevision) = issuance;
         var id = Guid.CreateVersion7(now);
         var (hash, sealedProof) = secrets.Create(account, id, recipient);
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
@@ -104,7 +109,7 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
             SELECT {id}, id, {recipient}, {actor}, {ownerRevision}, name, {hash}, {sealedProof}, {now}, {now + Lifetime}
             FROM public.billing_accounts WHERE id = {account}
             """, ct);
-        await AuditAsync(id, account, actor, requestId, now, "Issued", 1, null, ct);
+        await AuditAsync((id, account), (actor, requestId, now), "Issued", 1, null, ct);
         await BillingChangeVersions.ActorAsync(db, recipient, ct);
     }
 
@@ -164,17 +169,22 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
     }
 
     private async Task<int> AuditAsync(
-        Guid invitation,
-        Guid account,
-        Guid actor,
-        Guid requestId,
-        DateTimeOffset at,
+        (Guid Invitation, Guid Account) subject,
+        (Guid Actor, Guid RequestId, DateTimeOffset At) operation,
         string action,
         int revision,
         Guid? member,
         CancellationToken ct)
     {
-        var statementRow = CreateBillingInvitationAuditRecordForAudit(invitation, account, actor, requestId, at, action, revision, member);
+        var (invitation, account) = subject;
+        var (actor, requestId, at) = operation;
+        var statementRow = CreateBillingInvitationAuditRecordForAudit(
+            invitation,
+            account,
+            (actor, requestId, at),
+            action,
+            revision,
+            member);
         await using var statementWrite = await db.CreateStatementWriteAsync(ct);
         statementWrite.Add(statementRow);
         return await statementWrite.SaveChangesAsync(ct);

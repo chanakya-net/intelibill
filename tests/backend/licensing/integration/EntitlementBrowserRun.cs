@@ -7,8 +7,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 internal sealed record EntitlementBrowserRun(string Suite, ITestOutputHelper Output, string Root, string Evidence,
     string Admin, string MerchantOrigin, string OwnerEmail, string StaffEmail, Guid Account, string Proof, string ProviderState)
 {
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task WithWebAsync(EntitlementDeliveryFixture fixture, Merchant owner, Merchant staff, Guid account,
         string evidence, string suite, ITestOutputHelper output, Func<EntitlementBrowserRun, CancellationToken, Task> exercise)
+#pragma warning restore IB1004
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
         var adminRoot = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");

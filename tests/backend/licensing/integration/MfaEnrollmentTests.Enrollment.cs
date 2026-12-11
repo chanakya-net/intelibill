@@ -46,7 +46,9 @@ public sealed partial class MfaEnrollmentTests
 
         await AssertSeparatedKeysAsync(runtime, settings["AdminMfa:Keys:fixture"]!, setupSecret, recoveryCodes[0]);
         await AssertNoPlaintextAsync(runtime, [setupSecret, .. recoveryCodes], logs);
+#pragma warning disable xUnit2022 // Keep the original assertion and its failure diagnostics.
         Assert.True(
+#pragma warning restore xUnit2022
             !logs.Events.Any(entry => entry.Contains(otp, StringComparison.Ordinal)),
             "Diagnostic output contained an authenticator code.");
     }

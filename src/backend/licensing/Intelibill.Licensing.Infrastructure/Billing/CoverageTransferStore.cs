@@ -25,7 +25,7 @@ internal sealed partial class CoverageTransferStore(
         PreviewCoverageTransferV1 query, CancellationToken ct)
     {
         var now = EntitlementSnapshotsV1.Instant(clock);
-        var facts = await ReadSourceAsync(source, term, actor, query.DestinationAccountId, query.ShopId, now, ct);
+        var facts = await ReadSourceAsync((source, term), actor, query.DestinationAccountId, query.ShopId, now, ct);
         if (facts.IsError)
         {
             return facts.Errors;
@@ -63,17 +63,14 @@ internal sealed partial class CoverageTransferStore(
             return prior.Hash == hash ? await ViewAsync(prior.Id, source, actor, now, ct) : Errors.Billing.OperationPayloadMismatch;
         }
 
-        var facts = await ReadSourceAsync(source, term, actor, command.DestinationAccountId, command.ShopId, now, ct);
+        var facts = await ReadSourceAsync((source, term), actor, command.DestinationAccountId, command.ShopId, now, ct);
         if (facts.IsError)
         {
             return facts.Errors;
         }
 
         var f = facts.Value;
-        if (f.Shop.RequestId != command.ExpectedSourceAffiliationId
-                || f.PaidThroughAt != command.ExpectedSourcePaidThroughAt
-                || f.Owner.Revision != command.ExpectedSourceOwnerRevision
-                || f.PreviewDigest != command.ExpectedEvidenceDigest)
+        if (HasSourceChanged(f, command))
         {
             return Errors.Coverage.TransferChanged;
         }
@@ -109,18 +106,11 @@ internal sealed partial class CoverageTransferStore(
                 f.PermitDigest,
                 expires);
         var inserted = await InsertAsync(
-                id,
-                revision,
-                source,
-                term,
-                actor,
-                command,
-                reason,
-                hash,
-                digest,
+                (id, revision),
+                (source, term, actor),
+                (command, reason, hash, digest),
                 f,
-                now,
-                expires,
+                (now, expires),
                 ct);
         if (inserted != 1)
         {
@@ -157,14 +147,14 @@ internal sealed partial class CoverageTransferStore(
     }
 
     private async Task<ErrorOr<SourceFacts>> ReadSourceAsync(
-        Guid source,
-        Guid term,
+        (Guid Source, Guid Term) sourceTerm,
         Guid actor,
         Guid destination,
         Guid shopId,
         DateTimeOffset now,
         CancellationToken ct)
     {
+        var (source, term) = sourceTerm;
         if (await OwnerAsync(source, actor, ct) is not { } owner)
         {
             return Errors.Coverage.TransferPurposeDenied;
@@ -228,9 +218,19 @@ internal sealed partial class CoverageTransferStore(
     }
 
     // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
-    private Task<int> InsertAsync(Guid id, long revision, Guid source, Guid term, Guid actor, RequestCoverageTransferV1 c,
-        string reason, string hash, string digest, SourceFacts f, DateTimeOffset now, DateTimeOffset expires, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"""
+    private Task<int> InsertAsync(
+        (Guid Id, long Revision) proposal,
+        (Guid Source, Guid Term, Guid Actor) origin,
+        (RequestCoverageTransferV1 C, string Reason, string Hash, string Digest) submission,
+        SourceFacts f,
+        (DateTimeOffset Now, DateTimeOffset Expires) validity,
+        CancellationToken ct)
+    {
+        var (id, revision) = proposal;
+        var (source, term, actor) = origin;
+        var (c, reason, hash, digest) = submission;
+        var (now, expires) = validity;
+        return db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.coverage_transfer_proposals (
                 transfer_id, proposal_revision, source_account_id, source_account_name, destination_account_id,
                 source_term_id, shop_id, shop_name, source_affiliation_id, treatment, cutover_at, source_paid_through_at,
@@ -240,10 +240,12 @@ internal sealed partial class CoverageTransferStore(
             VALUES ({id}, {revision}, {source}, {f.SourceName}, {c.DestinationAccountId}, {term}, {f.Shop.ShopId},
                 {f.Shop.Name}, {f.Shop.RequestId}, {c.Treatment}, {c.CutoverAt}::timestamptz, {f.PaidThroughAt},
                 {f.Permits.OutstandingCount}, {f.Permits.ValidUntil}::timestamptz, {f.Permits.LastContactAt}::timestamptz,
-                {now}, {f.PermitDigest}, {f.EvidenceDigest}, {f.FundingDigest}, {digest}, {reason}, {actor}, {f.Owner.Id}, {f.Owner.Revision},
+                {now}, {f.PermitDigest}, {f.EvidenceDigest}, {f.FundingDigest},
+                    {digest}, {reason}, {actor}, {f.Owner.Id}, {f.Owner.Revision},
                 {c.OperationKey}, {hash}, {now}, {expires}, 'Open')
             ON CONFLICT DO NOTHING
             """, ct);
+    }
 
     // An expired or stale open proposal must not hold the named shop's single open slot forever.
     // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
@@ -314,6 +316,12 @@ internal sealed partial class CoverageTransferStore(
         string PermitDigest,
         string? SourceName);
     private sealed record PermitObservation(DateTimeOffset? ValidUntil, DateTimeOffset? LastContactAt, int OutstandingCount);
+    private static bool HasSourceChanged(SourceFacts f, RequestCoverageTransferV1 command) =>
+        f.Shop.RequestId != command.ExpectedSourceAffiliationId
+        || f.PaidThroughAt != command.ExpectedSourcePaidThroughAt
+        || f.Owner.Revision != command.ExpectedSourceOwnerRevision
+        || f.PreviewDigest != command.ExpectedEvidenceDigest;
+
     private sealed record SourceFacts(LiveOwner Owner, CapacityChangeSourceShop Shop, DateTimeOffset PaidThroughAt,
         string EvidenceDigest, string FundingDigest, string PermitDigest, string SourceName, PermitObservation Permits)
     {

@@ -19,10 +19,12 @@ public sealed class RateLimitMetrics
         ArgumentNullException.ThrowIfNull(meter);
         _decisions = meter.CreateCounter<long>(
             DecisionsInstrumentName,
-            description: "Rate-limit decisions by outcome: allowed, denied, or shadow_denied (a subject budget that would have refused in enforce mode).");
+            description: "Rate-limit decisions by outcome: allowed, denied, or shadow_denied (a subject budget that would "
+                + "have refused in enforce mode).");
         _storeUnavailable = meter.CreateCounter<long>(
             StoreUnavailableInstrumentName,
-            description: "Requests decided without the shared rate-limit store, by mode: fail_closed (refused with 503) or local_fallback.");
+            description: "Requests decided without the shared rate-limit store, by mode: fail_closed (refused with 503) or "
+                + "local_fallback.");
     }
 
     public void Allowed() => _decisions.Add(1, new KeyValuePair<string, object?>("outcome", "allowed"));

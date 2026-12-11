@@ -37,7 +37,8 @@ public static partial class Errors
         public static Error GroupTreatmentMismatch =>
             Error.Validation(
                 "GstCataloguePreparation.GroupTreatmentMismatch",
-                "Selected rows do not share matching product and GST rate conditions for one group confirmation. Review them individually.");
+                "Selected rows do not share matching product and GST rate conditions for one group "
+                + "confirmation. Review them individually.");
 
         public static Error BulkApplyOperationConflict =>
             Error.Conflict(

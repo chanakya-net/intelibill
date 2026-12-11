@@ -105,6 +105,7 @@ public sealed class PaymentConfirmationBrowserTests(LicensingPostgreSqlFixture d
         }, cancellationToken: ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static ProcessStartInfo BrowserStart(
         string root,
         string admin,
@@ -113,6 +114,7 @@ public sealed class PaymentConfirmationBrowserTests(LicensingPostgreSqlFixture d
         string evidence,
         Purchase purchase,
         Guid other)
+#pragma warning restore IB1004
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in new[] {
@@ -175,7 +177,8 @@ public sealed class PaymentConfirmationBrowserTests(LicensingPostgreSqlFixture d
             merchantManifestSha = Convert.ToHexStringLower(
                 SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(merchant, "dist/INVENTORY/browser/ngsw.json"), ct))),
             boundary =
-                "Current merchant/admin builds, real APIs and PostgreSQL; development simulator receipt fixture only. No live provider verification."
+                "Current merchant/admin builds, real APIs and PostgreSQL; development simulator receipt fixture " +
+                "only. No live provider verification."
         }), ct);
     }
 }

@@ -91,8 +91,10 @@ public sealed partial class SlotAssignmentTests
         Assert.Equal(HttpStatusCode.Created, released.StatusCode);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task AssertViewsAsync(Package p, Guid term, AccessStatusFixture.Merchant shop, Guid assignment,
         string activation, string receipt, string owner)
+#pragma warning restore IB1004
     {
         var billing = await ReadAssignmentAsync(p.Payer.Client, Slots(p, term), assignment);
         var ownerView = await shop.Client.GetFromJsonAsync<JsonElement>(Consent(p, shop.ShopId, assignment));

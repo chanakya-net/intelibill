@@ -22,6 +22,7 @@ public sealed class SupplierPaymentExpensePoster(
         return (category, newCategory);
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal static Expense CreateExpense(
         Guid shopId,
         Guid categoryId,
@@ -30,6 +31,7 @@ public sealed class SupplierPaymentExpensePoster(
         DateOnly paymentDate,
         Guid actorUserId,
         Guid ledgerEntryId) =>
+#pragma warning restore IB1004
         Expense.CreateFromSupplierPayment(
             shopId,
             categoryId,

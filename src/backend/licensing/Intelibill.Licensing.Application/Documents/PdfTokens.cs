@@ -122,7 +122,7 @@ internal static class PdfTokens
 
     public static bool TryParseDictionary(ReadOnlySpan<byte> content, ref int pos, out Dictionary<string, PdfRange> entries)
     {
-        entries = new Dictionary<string, PdfRange>(StringComparer.Ordinal);
+        entries = [with(StringComparer.Ordinal)];
         SkipSpaceAndComments(content, ref pos);
         if (pos + 2 > content.Length || content[pos] != (byte)'<' || content[pos + 1] != (byte)'<')
         {

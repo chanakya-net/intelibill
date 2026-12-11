@@ -10,6 +10,7 @@ public static class BillingLookupsV1
     public const int MaxPageBytes = 32768;
     public static string Path(Guid account) => $"{MerchantBillingDelegationV1.AccountsPath}/{account:D}/lookups/orders";
 
+#pragma warning disable CA1062 // An explicit null guard on page would change exception behavior.
     public static bool ValidHistory(BillingLookupPageV1 page, Guid account) =>
         page.AccountId == account && page.Items is { Length: <= PageSize } items &&
         items.All(row => row is not null && row.Id != Guid.Empty && row.Name is { Length: > 0 and <= 80 } &&
@@ -18,6 +19,7 @@ public static class BillingLookupsV1
             row.State is "Quoted" or "Accepted" or "AwaitingPayment" or "Failed" or "PendingVerification" or "Verified" or "Expired") &&
         items.DistinctBy(row => row.Id).Count() == items.Length &&
         (page.NextCursor is null || page.NextCursor.Length is > 0 and <= 4096 && items.Length == PageSize);
+#pragma warning restore CA1062
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

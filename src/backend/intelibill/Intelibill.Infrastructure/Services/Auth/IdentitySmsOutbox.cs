@@ -43,7 +43,8 @@ internal sealed class IdentitySmsOutbox(
         null,
         destination,
         bound
-            ? "This number is now the sign-in number for an Intelibill account. Existing devices have been signed out. If this was not you, contact support immediately."
+            ? "This number is now the sign-in number for an Intelibill account. Existing devices have been signed "
+                + "out. If this was not you, contact support immediately."
             : "This number is no longer the sign-in number for an Intelibill account. If this was not you, contact support immediately.",
         DateTimeOffset.UtcNow.AddDays(1));
 

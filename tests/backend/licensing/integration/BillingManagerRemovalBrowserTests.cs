@@ -14,12 +14,18 @@ public sealed partial class BillingManagerRemovalBrowserTests(LicensingPostgreSq
     [Trait("Category", "Browser")]
     public async Task MerchantWeb_RemovesManagerAndClearsRevokedAccountViews()
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var fixture = await BillingDelegationFixture.CreateAsync(database);
+#pragma warning restore CA2000
         await database.PrepareMerchantAsync(fixture.Slot!);
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var licensing = BillingAccountsFixture.LicensingApi(fixture, clock: TimeProvider.System);
+#pragma warning restore CA2000
         licensing.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
         using var licensingClient = licensing.CreateClient();
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
         var merchant = fixture.MerchantApi(licensingClient.BaseAddress!.AbsoluteUri);
+#pragma warning restore CA2000
         merchant.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
         using var merchantClient = merchant.CreateClient();
         await using var scenario = new BillingManagerRemovalTests.Scenario(database, fixture, licensing, merchant, fixture.Slot!);

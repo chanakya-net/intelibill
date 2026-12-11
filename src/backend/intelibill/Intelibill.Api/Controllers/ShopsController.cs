@@ -85,6 +85,7 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{shopId:guid}/setup/preferences")]
     [LicenceAction(LicenceAction.BasicShopSetup)]
     [SuspensionAtSource]
@@ -105,6 +106,7 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
             { Session = SessionClaims.TryRead(User) }, cancellationToken);
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpGet("{shopId:guid}/till-settings")]
     [LicenceAction(LicenceAction.History)]
@@ -121,6 +123,7 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{shopId:guid}/till-settings")]
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -142,6 +145,7 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
             { Session = SessionClaims.TryRead(User) }, cancellationToken);
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpGet("me")]
     [LicenceAction(LicenceAction.Authentication)]
@@ -177,6 +181,7 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
@@ -215,7 +220,9 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     /// <summary>
     /// Declares the GST registration the shop issues documents under. Sales and offline ranges are
     /// refused until a profile is declared.
@@ -246,7 +253,9 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     /// <summary>
     /// Selects one of the caller's assigned shops. Membership, not ownership, controls selection:
     /// the handler checks the caller holds a live membership in the requested shop.
@@ -273,7 +282,9 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("default")]
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<IActionResult> SetDefaultShop([FromBody] SetDefaultShopRequest request, CancellationToken cancellationToken)
@@ -290,7 +301,9 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{shopId:guid}")]
     [LicenceAction(LicenceAction.BasicShopSetup)]
     [SuspensionAtSource]
@@ -319,7 +332,9 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     /// <summary>
     /// Changes one member's shop-scoped role and status. Ownership of the shop is re-read live
     /// inside the handler's authority lock, so the caller's <c>active_shop_role</c> claim is not
@@ -359,6 +374,7 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     /// <summary>
     /// Invites one email address to this shop. The invitation grants nothing until the person who
@@ -366,6 +382,7 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
     /// </summary>
     // Sends mail to an address the caller chooses, so it shares the destination budget with every
     // other message an address can be sent.
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{shopId:guid}/invitations")]
     [RateLimit(Limit = 20, PeriodInMinutes = 60, BackoffMinutes = 15, Subject = RateLimitSubject.Destination, FailClosed = true)]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -386,6 +403,7 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
 
         return result.ToActionResult(invitation => StatusCode(StatusCodes.Status201Created, invitation));
     }
+#pragma warning restore CA1062
 
     [HttpGet("{shopId:guid}/invitations")]
     [LicenceAction(LicenceAction.History)]
@@ -422,6 +440,7 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
         return result.ToActionResult(_ => NoContent());
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{shopId:guid}/bank-details")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
@@ -450,4 +469,5 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 }

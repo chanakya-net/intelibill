@@ -74,7 +74,8 @@ internal sealed partial class MerchantClosureConsentStore
             (SELECT count(*)::integer FROM contacts) AS observed_devices,
             (SELECT coalesce(jsonb_agg(jsonb_build_object('reference', reference, 'lastContactAt', last_contact_at,
                 'recordedLeaseEndsAt', recorded_lease_ends_at) ORDER BY last_contact_at DESC, reference), '[]')::text
-             FROM (SELECT substr(encode(sha256(convert_to({{shop}}::text || ':' || device_id, 'UTF8')), 'hex'), 1, 24) AS reference, last_contact_at, recorded_lease_ends_at
+             FROM (SELECT substr(encode(sha256(convert_to({{shop}}::text || ':' || device_id, 'UTF8')), 'hex'), 1, 24) AS reference,
+                 last_contact_at, recorded_lease_ends_at
                  FROM contacts ORDER BY last_contact_at DESC, reference LIMIT 20) recent) AS device_evidence,
             encode(sha256(convert_to(jsonb_build_array(
                 (SELECT jsonb_agg(to_jsonb(tills) ORDER BY id) FROM tills),

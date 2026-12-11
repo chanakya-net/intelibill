@@ -21,6 +21,29 @@ internal sealed partial class CoverageReplacementExceptionStore(
     ILogger<CoverageReplacementExceptionStore> logger) : ICoverageReplacementExceptionStore
 {
 
+    private Task<SlotShopV1[]> EligibleShopsAsync(
+        Guid account,
+        Guid term,
+        DateTimeOffset now,
+        int offset,
+        CancellationToken ct)
+    {
+        return (
+            from persistedRow94 in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.CurrentShopAffiliationsView>()
+            .AsNoTracking()
+            where ((persistedRow94.AccountId != null
+                && persistedRow94.AccountId == account)
+                && (LicensingDbContext.SlotShopEligibleValue(
+                account,
+                persistedRow94.ShopId,
+                now,
+                LicensingDbContext.TermEffectiveAccessEndValue(account, term)) == true))
+            orderby persistedRow94.ShopName, persistedRow94.ShopId
+            select new SlotShopV1((Guid)persistedRow94.ShopId!, persistedRow94.ShopName!)).Skip(offset)
+            .Take(CoverageReplacementExceptionsV1.PageSize + 1)
+            .ToArrayAsync(ct);
+    }
+
     public async Task<ErrorOr<CoverageReplacementExceptionPreviewV1>> ReadCustomerAsync(
         Guid account,
         Guid term,
@@ -49,20 +72,7 @@ internal sealed partial class CoverageReplacementExceptionStore(
             .Select(s => s.ShopId).ToArray();
         var obs = await ReadObservedPermitsAsync(account, coveredIds, now, ct);
         var labels = await ReadShopLabelsAsync(coveredIds, ct);
-        var eligible = await (
-            from persistedRow94 in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.CurrentShopAffiliationsView>()
-            .AsNoTracking()
-            where ((persistedRow94.AccountId != null
-                && persistedRow94.AccountId == account)
-                && (LicensingDbContext.SlotShopEligibleValue(
-                account,
-                persistedRow94.ShopId,
-                now,
-                LicensingDbContext.TermEffectiveAccessEndValue(account, term)) == true))
-            orderby persistedRow94.ShopName, persistedRow94.ShopId
-            select new SlotShopV1((Guid)persistedRow94.ShopId!, persistedRow94.ShopName!)).Skip(offset)
-            .Take(size + 1)
-            .ToArrayAsync(ct);
+        var eligible = await EligibleShopsAsync(account, term, now, offset, ct);
         var items = await CustomerRows(account, now)
             .Where(r => r.TermId == term)
             .OrderByDescending(r => r.CreatedAt)
@@ -75,11 +85,11 @@ internal sealed partial class CoverageReplacementExceptionStore(
                 && now < source.EndsAt
                 && await db.Database.SqlQuery<bool>(
                 $"""
-                                SELECT public.replacement_term_available({account}, {term}) AND EXISTS (
-                                    SELECT FROM public.billing_account_members
-                                    WHERE account_id = {account} AND merchant_user_id = nullif(current_setting('app.billing_actor_id', true), '')::uuid
-                                        AND role = 1 AND status = 1) AS "Value"
-                                """)
+                SELECT public.replacement_term_available({account}, {term}) AND EXISTS (
+                    SELECT FROM public.billing_account_members
+                    WHERE account_id = {account} AND merchant_user_id = nullif(current_setting('app.billing_actor_id', true), '')::uuid
+                        AND role = 1 AND status = 1) AS "Value"
+                """)
             .SingleAsync(ct);
         var coveredDtos = covered
             .Select(
@@ -106,10 +116,8 @@ internal sealed partial class CoverageReplacementExceptionStore(
                 canRequest,
                 CoverageReplacementExceptionsV1.DisconnectedQueuesNotice,
                 coveredDtos,
-                [..eligible
-            .Take(size)],
-                [..items
-            .Take(size)],
+                [.. eligible.Take(size)],
+                [.. items.Take(size)],
                 items.Length > size
                 || source.Shops.Length - offset > size
                 || eligible.Length > size);
@@ -149,6 +157,73 @@ internal sealed partial class CoverageReplacementExceptionStore(
                 .SingleAsync(r => r.ExceptionId == previous.Id, ct) : Errors.Billing.OperationPayloadMismatch;
         }
 
+        var context = await PrepareReplacementAsync(account, term, command, now, ct);
+        if (context.IsError)
+        {
+            return context.Errors;
+        }
+
+        var (source, outgoing, incoming, obs, revision, id, expires) = context.Value;
+        var termsDigest = RequestTermsDigest((account, term, revision), outgoing, incoming, source, command);
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
+        var inserted = await db.Database.ExecuteSqlAsync(
+                $"""
+                INSERT INTO public.coverage_replacement_exceptions (
+                    exception_id, account_id, term_id, order_id, proposal_revision,
+                    outgoing_shop_id, outgoing_shop_name, outgoing_affiliation_id,
+                    incoming_shop_id, incoming_shop_name, incoming_affiliation_id,
+                    capacity, member_allowance, normal_renewal_at, requested_early_start_at, paid_cutover_at,
+                    overlap_disposition, observed_permit_deadline, observed_at, last_contact_at, last_synchronized_at,
+                    observed_permit_count, request_reason, created_at, expires_at, requester_id, requester_revision,
+                    operation_key, request_hash, source_hash, terms_digest, state)
+                SELECT {id}, {account}, {term}, (SELECT f.order_id FROM public.payment_fulfilments f
+                        WHERE f.account_id = {account} AND f.term_id = {term} LIMIT 1), {revision},
+                    {outgoing.ShopId}, {outgoing.Name}, {outgoing.RequestId},
+                    a.shop_id, a.shop_name, a.request_id,
+                    {source.Capacity}, {command.ObservedMemberAllowance}, {source.EndsAt},
+                    {command.RequestedEarlyStartAt}, {command.ProposedPaidCutoverAt}, {command.OverlapDisposition},
+                    {command.ObservedPermitDeadline}::timestamptz, {now}, {obs?.LastContactAt}::timestamptz,
+                    {obs?.LastSynchronizedAt}::timestamptz, {obs?.OutstandingCount ?? 0}, {reason},
+                    {now}, {expires}, {actor}, m.revision, {command.OperationKey}, {hash}, {source.Hash()}, {termsDigest},
+                    'AwaitingConsents'
+                FROM public.current_shop_affiliations a
+                JOIN public.billing_account_members m USING (account_id)
+                WHERE a.account_id = {account} AND a.shop_id = {incoming.ShopId} AND a.request_id = {incoming.RequestId}
+                    AND m.merchant_user_id = {actor} AND m.status = 1 AND m.role = 1
+                    AND public.slot_shop_eligible({account}, a.shop_id, {now}, public.term_effective_access_end({account}, {term}))
+                    AND public.replacement_term_available({account}, {term})
+                    AND NOT EXISTS (SELECT FROM public.active_operational_restrictions r
+                        WHERE r.account_id = {account} AND r.effective_at <= {now}
+                            AND (r.shop_id IS NULL OR r.shop_id IN ({outgoing.ShopId}, a.shop_id)))
+                    AND ({command.OverlapDisposition} <> 'CourtesyBridge' OR NOT EXISTS (
+                        SELECT FROM public.complimentary_grant_shops g
+                        WHERE g.shop_id = a.shop_id AND g.starts_at < {command.ProposedPaidCutoverAt}
+                            AND {command.RequestedEarlyStartAt} < g.ends_at))
+                    AND public.replacement_permit_end({account}, {outgoing.ShopId}, {outgoing.RequestId}, {now})
+                        IS NOT DISTINCT FROM {command.ObservedPermitDeadline}::timestamptz
+                ON CONFLICT DO NOTHING
+                """,
+                ct);
+        return inserted == 1 ? await CustomerRows(account, now)
+            .SingleAsync(r => r.ExceptionId == id, ct) : Errors.Coverage.ExceptionChanged;
+    }
+
+    private readonly record struct ReplacementContext(
+        CapacityChangeSource Source,
+        CapacityChangeSourceShop Outgoing,
+        IncomingAffiliation Incoming,
+        PermitObservation? Observation,
+        long Revision,
+        Guid Id,
+        DateTimeOffset Expires);
+
+    private async Task<ErrorOr<ReplacementContext>> PrepareReplacementAsync(
+        Guid account,
+        Guid term,
+        RequestCoverageReplacementExceptionV1 command,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
         var source = await terms.SourceAsync(account, term, now, ct);
         if (source is null
                 || source.Suspended
@@ -214,48 +289,7 @@ internal sealed partial class CoverageReplacementExceptionStore(
             return Errors.Coverage.ExceptionChanged;
         }
 
-        var termsDigest = RequestTermsDigest(account, term, revision, outgoing, incoming, source, command);
-        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
-        var inserted = await db.Database.ExecuteSqlAsync(
-                $"""
-                            INSERT INTO public.coverage_replacement_exceptions (
-                                exception_id, account_id, term_id, order_id, proposal_revision,
-                                outgoing_shop_id, outgoing_shop_name, outgoing_affiliation_id,
-                                incoming_shop_id, incoming_shop_name, incoming_affiliation_id,
-                                capacity, member_allowance, normal_renewal_at, requested_early_start_at, paid_cutover_at,
-                                overlap_disposition, observed_permit_deadline, observed_at, last_contact_at, last_synchronized_at,
-                                observed_permit_count, request_reason, created_at, expires_at, requester_id, requester_revision,
-                                operation_key, request_hash, source_hash, terms_digest, state)
-                            SELECT {id}, {account}, {term}, (SELECT f.order_id FROM public.payment_fulfilments f
-                                    WHERE f.account_id = {account} AND f.term_id = {term} LIMIT 1), {revision},
-                                {outgoing.ShopId}, {outgoing.Name}, {outgoing.RequestId},
-                                a.shop_id, a.shop_name, a.request_id,
-                                {source.Capacity}, {command.ObservedMemberAllowance}, {source.EndsAt},
-                                {command.RequestedEarlyStartAt}, {command.ProposedPaidCutoverAt}, {command.OverlapDisposition},
-                                {command.ObservedPermitDeadline}::timestamptz, {now}, {obs?.LastContactAt}::timestamptz,
-                                {obs?.LastSynchronizedAt}::timestamptz, {obs?.OutstandingCount ?? 0}, {reason},
-                                {now}, {expires}, {actor}, m.revision, {command.OperationKey}, {hash}, {source.Hash()}, {termsDigest},
-                                'AwaitingConsents'
-                            FROM public.current_shop_affiliations a
-                            JOIN public.billing_account_members m USING (account_id)
-                            WHERE a.account_id = {account} AND a.shop_id = {incoming.ShopId} AND a.request_id = {incoming.RequestId}
-                                AND m.merchant_user_id = {actor} AND m.status = 1 AND m.role = 1
-                                AND public.slot_shop_eligible({account}, a.shop_id, {now}, public.term_effective_access_end({account}, {term}))
-                                AND public.replacement_term_available({account}, {term})
-                                AND NOT EXISTS (SELECT FROM public.active_operational_restrictions r
-                                    WHERE r.account_id = {account} AND r.effective_at <= {now}
-                                        AND (r.shop_id IS NULL OR r.shop_id IN ({outgoing.ShopId}, a.shop_id)))
-                                AND ({command.OverlapDisposition} <> 'CourtesyBridge' OR NOT EXISTS (
-                                    SELECT FROM public.complimentary_grant_shops g
-                                    WHERE g.shop_id = a.shop_id AND g.starts_at < {command.ProposedPaidCutoverAt}
-                                        AND {command.RequestedEarlyStartAt} < g.ends_at))
-                                AND public.replacement_permit_end({account}, {outgoing.ShopId}, {outgoing.RequestId}, {now})
-                                    IS NOT DISTINCT FROM {command.ObservedPermitDeadline}::timestamptz
-                            ON CONFLICT DO NOTHING
-                            """,
-                ct);
-        return inserted == 1 ? await CustomerRows(account, now)
-            .SingleAsync(r => r.ExceptionId == id, ct) : Errors.Coverage.ExceptionChanged;
+        return new ReplacementContext(source, outgoing, incoming, obs, revision, id, expires);
     }
 
     public async Task<ErrorOr<CoverageReplacementExceptionV1>> RecoverCustomerAsync(Guid account, Guid term, Guid actor,

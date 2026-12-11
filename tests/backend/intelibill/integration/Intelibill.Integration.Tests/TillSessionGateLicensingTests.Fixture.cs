@@ -21,7 +21,9 @@ namespace Intelibill.Integration.Tests;
 public sealed partial class TillSessionGateLicensingTests(PostgreSqlTestFixture fixture, ITestOutputHelper output)
 {
     private static readonly TimeSpan ExpiryDelay = TimeSpan.FromMinutes(1);
+#pragma warning disable IDE0052 // Retain the test output helper supplied by the fixture constructor.
     private readonly ITestOutputHelper _output = output;
+#pragma warning restore IDE0052
     private readonly TestClock _clock = new(SameDayAnchor(EntitlementSnapshotsV1.Instant(TimeProvider.System)));
 
     /// <summary>Keeps JWT issue time at or before wall time and leaves room for expiry before shop midnight.</summary>
@@ -114,9 +116,11 @@ public sealed partial class TillSessionGateLicensingTests(PostgreSqlTestFixture 
             """, Ct));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task ApplyAsync(Binding binding, DateTimeOffset end, long revision = 1,
         string restriction = "Unrestricted", string state = "Active", DateTimeOffset? verified = null,
         ApplicationDbContext? connection = null)
+#pragma warning restore IB1004
     {
         await using var owned = connection is null ? Open(RestrictedRuntimeRole.ConnectionStringFor(Migrator)) : null;
         var db = connection ?? owned!;

@@ -85,7 +85,9 @@ public sealed partial class TenantRowLevelSecurityTests
         Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, error.SqlState);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task<Gstr2bImport> SeedGstr2bAsync(Guid shop)
+#pragma warning restore CA1506
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;

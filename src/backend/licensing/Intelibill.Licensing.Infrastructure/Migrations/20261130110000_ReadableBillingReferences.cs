@@ -8,6 +8,7 @@ namespace Intelibill.Licensing.Infrastructure.Migrations;
 [Migration("20261130110000_ReadableBillingReferences")]
 public sealed class ReadableBillingReferences : Migration
 {
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql("""
@@ -22,7 +23,8 @@ public sealed class ReadableBillingReferences : Migration
         foreach (var (table, prefix) in ReferenceTables)
         {
             migrationBuilder.Sql($$"""
-                ALTER TABLE public.{{table}} ADD COLUMN business_reference text NOT NULL DEFAULT public.random_billing_reference('{{prefix}}'),
+                ALTER TABLE public.{{table}} ADD COLUMN business_reference text NOT NULL
+                    DEFAULT public.random_billing_reference('{{prefix}}'),
                     ADD CONSTRAINT {{table}}_business_reference_key UNIQUE (business_reference),
                     ADD CONSTRAINT {{table}}_business_reference_format
                         CHECK (business_reference ~ '^{{prefix}}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$');
@@ -53,7 +55,8 @@ public sealed class ReadableBillingReferences : Migration
               closure_id uuid NOT NULL, shop_id uuid NOT NULL, account_id uuid NOT NULL, affiliation_id uuid NOT NULL,
               membership_id uuid NOT NULL, owner_version bigint NOT NULL CHECK(owner_version>=0),
               actor_id uuid NOT NULL, operation_key uuid NOT NULL, display_name text NOT NULL CHECK(length(display_name) BETWEEN 1 AND 120),
-              consented_at timestamptz NOT NULL, business_reference text NOT NULL DEFAULT public.random_billing_reference('CNS'),
+              consented_at timestamptz NOT NULL, business_reference text NOT NULL
+                    DEFAULT public.random_billing_reference('CNS'),
               PRIMARY KEY(closure_id,shop_id,actor_id,membership_id,owner_version), UNIQUE(business_reference),
               CHECK(business_reference ~ '^CNS-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$'),
               FOREIGN KEY(closure_id,shop_id) REFERENCES public.operational_closure_targets(closure_id,shop_id));
@@ -86,6 +89,7 @@ public sealed class ReadableBillingReferences : Migration
         migrationBuilder.Sql(OrderRead);
         migrationBuilder.Sql(ProviderRead);
     }
+#pragma warning restore CA1062
 
     private static readonly (string Table, string Prefix)[] ReferenceTables =
     [
@@ -112,7 +116,8 @@ public sealed class ReadableBillingReferences : Migration
             SELECT q.order_id, q.snapshot->>'planName' AS plan, q.business_reference, q.amount_paise,
               q.snapshot->>'currency' AS currency, q.created_at,
               CASE WHEN paid.confirmed THEN 'Verified' WHEN events.failed THEN 'Failed'
-                WHEN attempt.attempt_id IS NOT NULL AND (session.provider_order_reference IS NULL OR events.pending OR routing.kind='Unavailable')
+                WHEN attempt.attempt_id IS NOT NULL AND (session.provider_order_reference IS NULL
+                    OR events.pending OR routing.kind='Unavailable')
                   THEN 'PendingVerification'
                 WHEN attempt.attempt_id IS NOT NULL THEN 'AwaitingPayment'
                 WHEN accepted.order_id IS NOT NULL THEN 'Accepted' WHEN evaluated >= q.expires_at THEN 'Expired'
@@ -150,7 +155,8 @@ public sealed class ReadableBillingReferences : Migration
                     SELECT FROM public.service_restoration_adjustments x WHERE x.account_id=ac AND x.order_id=q.order_id)
                 ELSE false END
           ) s
-          WHERE (query='' OR starts_with(lower(normalize(s.plan)),lower(normalize(query))) OR s.order_id::text=query OR s.business_reference=upper(query))
+          WHERE (query='' OR starts_with(lower(normalize(s.plan)),lower(normalize(query)))
+              OR s.order_id::text=query OR s.business_reference=upper(query))
             AND (state_filter IS NULL OR s.stage=state_filter)
           ORDER BY s.created_at DESC, s.order_id DESC LIMIT 26
         $$;
@@ -194,7 +200,8 @@ public sealed class ReadableBillingReferences : Migration
                 AND EXISTS (
               SELECT FROM public.current_shop_affiliations f WHERE f.account_id=a.id AND
                 public.billing_lookup_shop_eligible(f.account_id,f.shop_id,f.request_id,purpose))))
-              AND (query='' OR starts_with(lower(normalize(a.name)),lower(normalize(query))) OR a.id::text=query OR a.business_reference=upper(query))
+              AND (query='' OR starts_with(lower(normalize(a.name)),lower(normalize(query)))
+                  OR a.id::text=query OR a.business_reference=upper(query))
               AND (seek_id IS NULL OR (lower(normalize(a.name)) COLLATE "C",a.id)>(lower(normalize(seek_name)) COLLATE "C",seek_id))
             ORDER BY lower(normalize(a.name)) COLLATE "C",a.id LIMIT 26;
           ELSIF kind='shops' AND ac IS NOT NULL AND purpose IN ('device-permits','account-status','suspension',
@@ -212,10 +219,12 @@ public sealed class ReadableBillingReferences : Migration
           END IF;
           PERFORM set_config('app.billing_lookup','',true);
         END $$;
-        REVOKE ALL ON FUNCTION public.provider_billing_lookup(uuid,uuid,text,uuid,text,text,text,timestamptz,uuid,bigint,date,text,timestamptz)
+        REVOKE ALL ON FUNCTION public.provider_billing_lookup(
+            uuid,uuid,text,uuid,text,text,text,timestamptz,uuid,bigint,date,text,timestamptz)
             FROM PUBLIC;
         """;
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         foreach (var table in ReferenceTables.Select(source => source.Table).Append("reopening_owner_consents"))
@@ -239,12 +248,17 @@ public sealed class ReadableBillingReferences : Migration
             DROP INDEX public.billing_account_name_seek, public.checkout_order_history_seek, public.checkout_order_amount_seek;
             """);
         foreach (var table in ProviderTables)
+        {
             migrationBuilder.Sql($"DROP POLICY billing_lookup_owner_read ON public.{table};");
+        }
         foreach (var (table, _) in ReferenceTables)
+        {
             migrationBuilder.Sql($"""
                 DROP TRIGGER retain_business_reference ON public.{table};
                 ALTER TABLE public.{table} DROP COLUMN business_reference;
                 """);
+        }
         migrationBuilder.Sql("DROP FUNCTION public.random_billing_reference(text);");
     }
+#pragma warning restore CA1062
 }

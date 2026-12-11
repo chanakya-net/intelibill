@@ -298,7 +298,8 @@ public static partial class Errors
         public static Error ReturnAccountingPolicyUnsupported(Guid saleItemId) =>
             Error.Validation(
                 "SaleReturn.AccountingPolicyUnsupported",
-                $"The refund for sale item '{saleItemId}' cannot be classified for tax under the shop's return accounting policy: the returned share has no paid value to apportion. Approve a zero refund or review the sale.");
+                $"The refund for sale item '{saleItemId}' cannot be classified for tax under the shop's return accounting policy: "
+                + "the returned share has no paid value to apportion. Approve a zero refund or review the sale.");
 
         public static Error ReturnRefundOverrideReasonRequired =>
             Error.Validation(
@@ -332,7 +333,9 @@ public static partial class Errors
             Error.Validation(
                 code,
                 FormattableString.Invariant(
-                    $"Batch '{batchId}': requested net revenue {netRevenue:0.00}, recorded cost {recordedCost:0.00}, loss {Math.Max(0m, recordedCost - netRevenue):0.00}. Reduce the discount or increase the net price."));
+                    $"Batch '{batchId}': requested net revenue {netRevenue:0.00}, recorded cost {recordedCost:0.00}, loss {Math.Max(
+                        0m,
+                        recordedCost - netRevenue):0.00}. Reduce the discount or increase the net price."));
 
         public static Error ItemDiscountWouldBeBelowCost(Guid inventoryBatchId) =>
             Error.Validation("SalePricing.ItemDiscountBelowCost", $"Item discount would make batch '{inventoryBatchId}' sell below cost.");

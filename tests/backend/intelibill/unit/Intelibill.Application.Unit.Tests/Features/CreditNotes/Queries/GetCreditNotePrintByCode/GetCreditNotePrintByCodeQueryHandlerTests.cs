@@ -326,14 +326,6 @@ public sealed class GetCreditNotePrintByCodeQueryHandlerTests
             .Returns(sale);
     }
 
-    private void ConfigureMembershipLookup(Guid userId, ShopMembership membership)
-    {
-        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(membership.User);
-        _shopRepository.GetByIdAsync(membership.ShopId, Arg.Any<CancellationToken>()).Returns(membership.Shop);
-        _shopRepository.GetMembershipAsync(userId, membership.ShopId, Arg.Any<CancellationToken>())
-            .Returns(membership);
-    }
-
     private static Fixture BuildFixture()
     {
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);

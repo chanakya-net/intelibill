@@ -137,7 +137,7 @@ internal sealed partial class MerchantBillingClient(
         timeout.CancelAfter(settings.EffectiveRequestTimeout);
         try
         {
-            return await SendAsync(origin, caller, intent, responseLimit, read, mediaType, timeout.Token);
+            return await SendAsync(origin, (caller, intent), responseLimit, read, mediaType, timeout.Token);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -152,10 +152,12 @@ internal sealed partial class MerchantBillingClient(
         }
     }
 
-    private async Task<ErrorOr<T>> SendAsync<T>(Uri origin, MerchantBillingCaller caller, BillingDelegationIntent intent,
+    private async Task<ErrorOr<T>> SendAsync<T>(Uri origin,
+        (MerchantBillingCaller Caller, BillingDelegationIntent Intent) delegation,
         int responseLimit, Func<HttpResponseMessage, CancellationToken, Task<ErrorOr<T>>> read,
         string mediaType, CancellationToken cancellationToken)
     {
+        var (caller, intent) = delegation;
         var requestId = Guid.NewGuid();
         var token = await issuer.IssueAsync(caller, intent, requestId, cancellationToken);
         if (token.IsError)
@@ -194,6 +196,14 @@ internal sealed partial class MerchantBillingClient(
         return await read(response, cancellationToken);
     }
 
+    private static bool ExpectsCreated(string action) =>
+        action is MerchantBillingDelegationV1.CreateAccount or ShopAffiliationsV1.Request or CheckoutOrdersV1.Create
+            or CheckoutPaymentsV1.Start or CapacityReductionsV1.Schedule or LicenseNoticesV1.ContactApprove;
+
+    private static bool IsReplacementAction(string action) =>
+        action is CoverageReplacementsV1.Read or CoverageReplacementsV1.Schedule
+            or CoverageReplacementsV1.Recover or CoverageReplacementsV1.OwnerRead;
+
     /// <summary>Relay only the allow-listed upstream outcomes; everything else is unavailable.</summary>
     private async Task<Error?> MapFailureAsync(HttpResponseMessage response, string action,
         CancellationToken cancellationToken)
@@ -201,9 +211,7 @@ internal sealed partial class MerchantBillingClient(
         switch (response.StatusCode)
         {
             case HttpStatusCode.OK:
-            case HttpStatusCode.Created when action is MerchantBillingDelegationV1.CreateAccount or ShopAffiliationsV1
-                .Request or CheckoutOrdersV1.Create
-                or CheckoutPaymentsV1.Start or CapacityReductionsV1.Schedule or LicenseNoticesV1.ContactApprove:
+            case HttpStatusCode.Created when ExpectsCreated(action):
             case HttpStatusCode.Accepted when action is BillingInvitationsV1.Issue or BillingOwnershipTransfersV1.Issue:
                 return null;
             case HttpStatusCode.Forbidden when LicenseNoticesV1.IsContactAction(action):
@@ -216,9 +224,7 @@ internal sealed partial class MerchantBillingClient(
             case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when LicenseNoticesV1.IsContactAction(
                 action):
                 return MapNotificationContactFailure(await ReadProblemCodeAsync(response, cancellationToken));
-            case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when action is
-                CoverageReplacementsV1.Read or CoverageReplacementsV1.Schedule or CoverageReplacementsV1.Recover or CoverageReplacementsV1
-                    .OwnerRead:
+            case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when IsReplacementAction(action):
                 return await MapReplacementFailureAsync(response, cancellationToken);
             case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when CoverageReplacementExceptionsV1
                 .IsAction(
@@ -235,6 +241,19 @@ internal sealed partial class MerchantBillingClient(
                 return await MapClosureNotFoundAsync(response, cancellationToken);
             case HttpStatusCode.BadRequest when ShopClosuresV1.IsAction(action):
                 return Error.Validation("Closure.AcknowledgementRequired", "Confirm the closure scope and acknowledgements.");
+
+            default:
+                return await MapBillingOperationFailureAsync(response, action, cancellationToken);
+        }
+    }
+
+    private async Task<Error?> MapBillingOperationFailureAsync(
+        HttpResponseMessage response,
+        string action,
+        CancellationToken cancellationToken)
+    {
+        switch (response.StatusCode)
+        {
             case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when BillingOwnershipTransfersV1.IsAction(
                 action):
                 return MapTransferFailure(response.StatusCode, await ReadProblemCodeAsync(response, cancellationToken));

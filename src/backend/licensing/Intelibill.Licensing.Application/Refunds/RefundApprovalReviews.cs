@@ -11,10 +11,14 @@ namespace Intelibill.Licensing.Application.Refunds;
 /// </summary>
 public sealed class RefundApprovalReviews(IRefundApprovalStore store, RefundApprovalClocks clocks)
 {
-    internal async Task<ErrorOr<RefundApprovalPreview>> ReviewAsync(RefundApprovalSource source, long amount,
-        string treatment, DateTimeOffset? effectiveAt, CancellationToken ct, long? expectedVersion = null,
+    internal async Task<ErrorOr<RefundApprovalPreview>> ReviewAsync(
+        RefundApprovalSource source,
+        (long Amount, string Treatment, DateTimeOffset? EffectiveAt) terms,
+        CancellationToken ct,
+        long? expectedVersion = null,
         string? expectedDigest = null)
     {
+        var (amount, treatment, effectiveAt) = terms;
         var ledger = await store.LedgerAsync(source.AccountId, source.ConfirmationId, ct);
         var at = Now();
         var target = await store.TargetAsync(source, at, ct);

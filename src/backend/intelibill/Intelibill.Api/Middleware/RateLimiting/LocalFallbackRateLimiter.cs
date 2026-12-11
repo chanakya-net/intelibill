@@ -15,7 +15,7 @@ public sealed class LocalFallbackRateLimiter
 {
     public const int Capacity = 10_000;
 
-    private readonly Dictionary<string, Window> _windows = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Window> _windows = [with(StringComparer.Ordinal)];
     private readonly Lock _gate = new();
 
     public RateDecision Acquire(RateBudget budget, DateTimeOffset now)

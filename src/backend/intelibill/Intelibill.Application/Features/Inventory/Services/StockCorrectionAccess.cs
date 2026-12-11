@@ -8,7 +8,8 @@ using Intelibill.Domain.Interfaces.Repositories;
 
 namespace Intelibill.Application.Features.Inventory.Services;
 
-/// <summary>Decides whether an Owner or Manager may correct stock now: enters the GeneralStock licence and re-checks session and role.</summary>
+/// <summary>Decides whether an Owner or Manager may correct stock now: enters the GeneralStock licence and re-checks
+/// session and role.</summary>
 public sealed class StockCorrectionAccess(
     IShopRepository shopRepository,
     IShopLicenceFence licenceFence,

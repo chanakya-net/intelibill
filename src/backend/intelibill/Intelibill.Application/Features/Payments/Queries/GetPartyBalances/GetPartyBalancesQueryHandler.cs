@@ -17,6 +17,7 @@ public sealed class GetPartyBalancesQueryHandler(
     IShopLicenceFence fence,
     PaymentCompletionPolicy completionPolicy)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<PartyBalancesDto>> HandleAsync(GetPartyBalancesQuery query, CancellationToken cancellationToken)
     {
@@ -45,6 +46,7 @@ public sealed class GetPartyBalancesQueryHandler(
         return await transactions.RunAsync<PartyBalancesDto>(null, query.ActorUserId, query.PartyId, null,
             ct => PreviewAsync(query, ct), cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<PartyBalancesDto>> PreviewAsync(GetPartyBalancesQuery query, CancellationToken ct)
     {

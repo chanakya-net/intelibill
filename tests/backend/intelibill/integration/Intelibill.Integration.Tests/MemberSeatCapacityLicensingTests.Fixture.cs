@@ -189,8 +189,10 @@ public sealed partial class MemberSeatCapacityLicensingTests(PostgreSqlTestFixtu
         return await client.SendAsync(request, Ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<HttpResponseMessage> PatchAsync(HttpClient client, Merchant merchant, Guid user,
         string status, long expectedVersion, string role = "Staff", string? token = null)
+#pragma warning restore IB1004
     {
         using var request = Authorized(HttpMethod.Patch, $"/api/shops/{merchant.Shop}/members/{user}",
             token ?? merchant.Owner.Token, new { role, status, expectedVersion });

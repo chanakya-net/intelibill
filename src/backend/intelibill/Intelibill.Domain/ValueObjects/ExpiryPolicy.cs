@@ -23,6 +23,7 @@ public sealed record EffectiveExpiryPolicy(ExpiryPolicy? Policy, long CatalogVer
 
 public static class ExpiryPolicyEvaluator
 {
+#pragma warning disable CA1062 // An explicit null guard on batch and policy would change exception behavior.
     public static SellabilityDecision Evaluate(ExpiryBatchFacts batch, ExpiryPolicy policy, long catalogVersion, DateOnly businessDate)
     {
         var available = batch.PhysicalQuantity - batch.QuarantinedQuantity;
@@ -75,4 +76,5 @@ public static class ExpiryPolicyEvaluator
             ? Decision(true, "Expiry.ExpiringSoon", warning: true)
             : Decision(true);
     }
+#pragma warning restore CA1062
 }

@@ -45,7 +45,9 @@ public sealed partial class OwnerBootstrapTests
             new { email = Email, password });
         Assert.Equal(HttpStatusCode.OK, resumed.StatusCode);
         var replacement = ReadEnrollmentCookie(resumed);
+#pragma warning disable xUnit2022 // Keep the original assertion and its failure diagnostics.
         Assert.True(!string.Equals(cookie.Pair, replacement.Pair, StringComparison.Ordinal));
+#pragma warning restore xUnit2022
         await AssertCookieStatusAsync(newBrowser, EnrollmentPath, replacement.Pair, HttpStatusCode.OK);
         await AssertCookieStatusAsync(newBrowser, BusinessPath, replacement.Pair, HttpStatusCode.Forbidden);
         await AssertOwnerFactsAsync(runtime, proof, 1);

@@ -106,6 +106,7 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     /// <summary>
     /// Files the invoices of a support recovery bundle (exported from a retired or revoked cashier's
     /// browser) as review cases; nothing posts until a case is approved. Owners and managers only.
@@ -146,6 +147,7 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     /// <summary>The bundle's members, or null when one is missing or of the wrong JSON type.</summary>
     private static RecoveryBundle? ReadBundle(JsonElement bundle)

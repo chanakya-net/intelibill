@@ -78,7 +78,7 @@ public sealed class RateLimitFilterTests
         Assert.Equal("RateLimitExceeded", problemDetails.Title);
         Assert.Equal("1", context.HttpContext.Response.Headers["X-RateLimit-Limit"]);
         Assert.Equal("0", context.HttpContext.Response.Headers["X-RateLimit-Remaining"]);
-        Assert.Equal("180", context.HttpContext.Response.Headers["Retry-After"]);
+        Assert.Equal("180", context.HttpContext.Response.Headers.RetryAfter);
         Assert.Equal(Unix(FixedNow.AddMinutes(3)), context.HttpContext.Response.Headers["X-RateLimit-Reset"]);
     }
 
@@ -91,7 +91,7 @@ public sealed class RateLimitFilterTests
 
         await ExecuteAsync(filter, context);
 
-        Assert.Equal("86400", context.HttpContext.Response.Headers["Retry-After"]);
+        Assert.Equal("86400", context.HttpContext.Response.Headers.RetryAfter);
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public sealed class RateLimitFilterTests
         Assert.False(first.HttpContext.Response.Headers.ContainsKey("X-RateLimit-Limit"));
         Assert.False(secondContinued);
         Assert.Equal(StatusCodes.Status429TooManyRequests, Assert.IsType<ObjectResult>(second.Result).StatusCode);
-        Assert.Equal("60", second.HttpContext.Response.Headers["Retry-After"]);
+        Assert.Equal("60", second.HttpContext.Response.Headers.RetryAfter);
     }
 
     [Fact]
@@ -184,6 +184,7 @@ public sealed class RateLimitFilterTests
         var wrapped = Microsoft.Extensions.Options.Options.Create(options ?? new RateLimitingOptions { BucketKey = Key });
         var phones = Substitute.For<IPhoneAuthPolicy>();
         var budgets = new RateBudgetFactory(wrapped, new RateLimitKeyHasher(wrapped), phones);
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         return new RateLimitFilter(
             store,
             new StaticRateLimitPolicyResolver(policy),
@@ -193,6 +194,7 @@ public sealed class RateLimitFilterTests
             wrapped,
             new FakeTimeProvider(FixedNow),
             NullLogger<RateLimitFilter>.Instance);
+#pragma warning restore CA2000
     }
 
     private static async Task<bool> ExecuteAsync(RateLimitFilter filter, ActionExecutingContext context)

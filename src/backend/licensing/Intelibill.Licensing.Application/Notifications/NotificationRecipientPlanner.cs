@@ -36,16 +36,12 @@ internal static class NotificationRecipientPlanner
 
     internal static void AddCommercialWrites(
         AccountPlanContext context,
-        TermPlanSource termSource,
-        SubscriptionAccessFacts facts,
-        ShopPlanSource[] activeShops,
-        NoticeRestrictionScope restriction,
-        int suspendedShopCount,
+        NotificationPlanner.EvaluatedTermPlan evaluated,
         string rosterFingerprint,
-        IReadOnlyList<PlannedThreshold> thresholds,
         List<ResolvedCommercialRecipient> recipients,
         List<PlannedNotificationWrite> writes)
     {
+        var (termSource, facts, activeShops, restriction, suspendedShopCount, thresholds, _) = evaluated;
         var cancellationVersion = SubscriptionStatusProjection.ActiveCancellation(termSource.Term)?.Version ?? 0L;
         var sourceKind = facts.Basis!.Value.ToString();
         var revision = NotificationSchedulePolicy.BuildCommercialSourceRevision(
@@ -54,8 +50,7 @@ internal static class NotificationRecipientPlanner
             facts,
             termSource.TrialExtensionRevision,
             cancellationVersion,
-            termSource.Term.PricePaise,
-            termSource.Term.Currency);
+            (termSource.Term.PricePaise, termSource.Term.Currency));
         var shopSample = LicenseNoticesV1.BoundShopNameSample(activeShops.Select(shop => shop.ShopName));
 
         foreach (var threshold in thresholds)
@@ -69,9 +64,7 @@ internal static class NotificationRecipientPlanner
             foreach (var recipient in recipients)
             {
                 writes.Add(BuildCommercialWrite(
-                    context.AccountId,
-                    termSource.Term.TermId,
-                    revision,
+                    (context.AccountId, termSource.Term.TermId, revision),
                     restriction,
                     rosterFingerprint,
                     threshold,
@@ -84,14 +77,12 @@ internal static class NotificationRecipientPlanner
     internal static void AddOperationalShopWrites(
         Guid accountId,
         TermPlanSource termSource,
-        SubscriptionAccessFacts facts,
-        ShopPlanSource shop,
-        NoticeRestrictionScope restriction,
-        IReadOnlyList<PlannedThreshold> thresholds,
+        NotificationPlanner.EvaluatedShopPlan evaluated,
         IReadOnlyList<NoticeRecipientActorV1> members,
         HashSet<Guid> commercialUserIds,
         List<PlannedNotificationWrite> writes)
     {
+        var (shop, facts, restriction, thresholds) = evaluated;
         var cancellationVersion = SubscriptionStatusProjection.ActiveCancellation(termSource.Term)?.Version ?? 0L;
         var sourceKind = facts.Basis!.Value.ToString();
         var revision = NotificationSchedulePolicy.BuildOperationalSourceRevision(
@@ -108,13 +99,10 @@ internal static class NotificationRecipientPlanner
             foreach (var member in members)
             {
                 if (TryBuildOperationalWrite(
-                    accountId,
-                    termSource.Term.TermId,
-                    revision,
+                    (accountId, termSource.Term.TermId, revision),
                     shop,
                     restriction,
-                    threshold,
-                    argsJson,
+                    (threshold, argsJson),
                     member,
                     commercialUserIds) is { } write)
                 {
@@ -145,15 +133,15 @@ internal static class NotificationRecipientPlanner
         });
 
     private static PlannedNotificationWrite BuildCommercialWrite(
-        Guid accountId,
-        Guid termId,
-        string revision,
+        (Guid AccountId, Guid TermId, string Revision) source,
         NoticeRestrictionScope restriction,
         string rosterFingerprint,
         PlannedThreshold threshold,
         string argsJson,
-        ResolvedCommercialRecipient recipient) =>
-        new(
+        ResolvedCommercialRecipient recipient)
+    {
+        var (accountId, termId, revision) = source;
+        return new(
             accountId,
             LicenseNoticesV1.ScopeAccount,
             accountId,
@@ -180,6 +168,7 @@ internal static class NotificationRecipientPlanner
             recipient.EmailDestination,
             recipient.EmailDestinationHash,
             recipient.DestinationHint);
+    }
 
     private static string SerializeOperationalArgs(string boundedShopName, PlannedThreshold threshold) =>
         JsonSerializer.Serialize(new
@@ -191,16 +180,15 @@ internal static class NotificationRecipientPlanner
         });
 
     private static PlannedNotificationWrite? TryBuildOperationalWrite(
-        Guid accountId,
-        Guid termId,
-        string revision,
+        (Guid AccountId, Guid TermId, string Revision) source,
         ShopPlanSource shop,
         NoticeRestrictionScope restriction,
-        PlannedThreshold threshold,
-        string argsJson,
+        (PlannedThreshold Threshold, string ArgsJson) notice,
         NoticeRecipientActorV1 member,
         HashSet<Guid> commercialUserIds)
     {
+        var (accountId, termId, revision) = source;
+        var (threshold, argsJson) = notice;
         if (!member.IsLoginEnabled || (!member.IsEmailVerified && !member.IsPhoneVerified))
         {
             return null;

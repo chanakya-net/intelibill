@@ -166,12 +166,10 @@ internal sealed partial class CapacityChangeQuoteStore(
         CapacityChangeSource source,
         PaymentProviderPin? pin,
         long? routingRevision,
-        Guid actor,
-        Guid key,
-        string requestHash,
-        Guid replay,
+        (Guid Actor, Guid Key, string RequestHash, Guid Replay) operation,
         CancellationToken ct)
     {
+        var (actor, key, requestHash, replay) = operation;
         if (!CapacityChangeQuoteEvidence.IsComplete(q, source))
         {
             return false;
@@ -188,7 +186,7 @@ internal sealed partial class CapacityChangeQuoteStore(
                 "capacity_change_quotes",
                 async () =>
         {
-            var statementRow = CreateCapacityChangeQuoteRecordForSave(q, actor, key, requestHash, replay, pin, routingRevision);
+            var statementRow = CreateCapacityChangeQuoteRecordForSave(q, (actor, key, requestHash, replay), pin, routingRevision);
             await using var statementWrite = await db.CreateStatementWriteAsync(ct);
             statementWrite.Add(statementRow);
             return await statementWrite.SaveChangesAsync(ct);
@@ -206,16 +204,13 @@ internal sealed partial class CapacityChangeQuoteStore(
         CancellationToken ct) =>
         db.Database.ExecuteSqlAsync(
             $"""
-                            INSERT INTO public.capacity_change_quote_shops (account_id, quote_id, shop_id, shop_name, affiliation_request_id, replay_id)
-                            SELECT a.account_id, {q.QuoteId}, a.shop_id, a.shop_name, a.request_id, {replay}
-                            FROM unnest({shops
-        .Select(s => s.ShopId).ToArray()}, {shops
-        .Select(s => s.Name).ToArray()},
-                                {shops
-        .Select(s => s.RequestId).ToArray()}) AS s(shop_id, shop_name, request_id)
-                            JOIN public.current_shop_affiliations a ON a.account_id = {q.AccountId} AND a.shop_id = s.shop_id
-                                AND a.request_id = s.request_id AND a.shop_name = s.shop_name
-                            """,
+            INSERT INTO public.capacity_change_quote_shops (account_id, quote_id, shop_id, shop_name, affiliation_request_id, replay_id)
+            SELECT a.account_id, {q.QuoteId}, a.shop_id, a.shop_name, a.request_id, {replay}
+            FROM unnest({shops.Select(s => s.ShopId).ToArray()}, {shops.Select(s => s.Name).ToArray()},
+                {shops.Select(s => s.RequestId).ToArray()}) AS s(shop_id, shop_name, request_id)
+            JOIN public.current_shop_affiliations a ON a.account_id = {q.AccountId} AND a.shop_id = s.shop_id
+                AND a.request_id = s.request_id AND a.shop_name = s.shop_name
+            """,
             ct);
 
     public async Task<CapacityChangeShopPageV1?> PageAsync(Guid account, Guid term, Guid quote, Guid? after, CancellationToken ct)

@@ -144,8 +144,8 @@ public class SaleDtoBuilderTests
 
         var dto = await CreateBuilder().BuildSaleDtoAsync(sale, ["warn-1"], CancellationToken.None);
 
-        Assert.Single(dto.Items);
-        Assert.Equal("Rice", dto.Items[0].ItemName);
+        var resultItem = Assert.Single(dto.Items);
+        Assert.Equal("Rice", resultItem.ItemName);
         Assert.Single(dto.Warnings);
         await _itemRepository.Received(1)
             .GetByIdsAsync(shopId, Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 1 && ids[0] == item.Id), Arg.Any<CancellationToken>());
@@ -163,8 +163,8 @@ public class SaleDtoBuilderTests
 
         var dto = await CreateBuilder().BuildSaleDtoAsync(sale, [], CancellationToken.None);
 
-        Assert.Single(dto.Items);
-        Assert.Equal("Rice", dto.Items[0].ItemName);
+        var resultItem = Assert.Single(dto.Items);
+        Assert.Equal("Rice", resultItem.ItemName);
     }
 
     [Fact]

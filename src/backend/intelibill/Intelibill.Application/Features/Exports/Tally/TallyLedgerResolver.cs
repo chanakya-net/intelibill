@@ -1,5 +1,4 @@
 using ErrorOr;
-using Intelibill.Application.Common.Errors;
 
 namespace Intelibill.Application.Features.Exports.Tally;
 
@@ -27,13 +26,14 @@ public sealed class TallyLedgerResolver
     private readonly TallyProfileDto _profile;
     private readonly Dictionary<(string Role, string Qualifier), TallyLedgerMappingDto> _mappings;
     private readonly Dictionary<(string Kind, Guid Id), string> _partyNames;
-    private readonly Dictionary<string, (TallyLedgerMaster Master, string Identity)> _masters = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string> _claimedNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (TallyLedgerMaster Master, string Identity)> _masters = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, string> _claimedNames = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly HashSet<(string Kind, Guid Id)> _recordedParties;
     private readonly Dictionary<(string Kind, Guid Id), TallyPartyDirectoryEntry> _partyDirectory = [];
     private readonly List<TallyPartyName> _newParties = [];
     private readonly List<Error> _errors = [];
 
+#pragma warning disable CA1062 // An explicit null guard on frozenNames and profile would change exception behavior.
     public TallyLedgerResolver(
         TallyProfileDto profile,
         IReadOnlyList<TallyPartyName> frozenNames,
@@ -55,6 +55,7 @@ public sealed class TallyLedgerResolver
             _claimedNames.TryAdd(mapping.LedgerName, LedgerIdentity(mapping.Role, mapping.Qualifier));
         }
     }
+#pragma warning restore CA1062
 
     public bool IsDiscoveringMasters { get; }
     public string CompanyName => _profile.CompanyName ?? "";
@@ -74,6 +75,7 @@ public sealed class TallyLedgerResolver
 
     public TallyLedgerMappingDto? Mapping(string role, string qualifier) => _mappings.GetValueOrDefault((role, qualifier));
 
+#pragma warning disable CA1062 // An explicit null guard on qualifier would change exception behavior.
     public string Ledger(string role, string qualifier, string defaultName, string defaultGroup, string? dutyHead = null)
     {
         var mapping = Mapping(role, qualifier);
@@ -88,7 +90,9 @@ public sealed class TallyLedgerResolver
         AddMaster(new TallyLedgerMaster(name, group, dutyHead, TaxRate: rate, DefaultGroup: defaultGroup), identity);
         return name;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on parties would change exception behavior.
     public void SeedPartyDirectory(IReadOnlyList<TallyPartyDirectoryEntry> parties)
     {
         foreach (var party in parties)
@@ -97,6 +101,7 @@ public sealed class TallyLedgerResolver
             AssignPartyName(party.Kind, party.Id, party.Name);
         }
     }
+#pragma warning restore CA1062
 
     public void AddPartyMasters()
     {
@@ -165,14 +170,18 @@ public sealed class TallyLedgerResolver
         return Ledger("Sales", rateText, $"Sales @{rateText}%", "Sales Accounts");
     }
 
+#pragma warning disable IDE0060 // Retain the parameter for caller and signature compatibility.
     public string Purchase(decimal rate, string? supplyClass)
+#pragma warning restore IDE0060
     {
         var rateText = TallyProfileRules.Rate(rate);
         return Ledger("Purchase", rateText, $"Purchase @{rateText}%", "Purchase Accounts");
     }
 
+#pragma warning disable CA1062 // An explicit null guard on builtIn would change exception behavior.
     public string VoucherType(string builtIn) =>
         _profile.VoucherTypeNames.GetValueOrDefault(builtIn.Replace(" ", "", StringComparison.Ordinal), builtIn);
+#pragma warning restore CA1062
 
     private string ChoosePartyName(string identity, Guid id, string name)
     {

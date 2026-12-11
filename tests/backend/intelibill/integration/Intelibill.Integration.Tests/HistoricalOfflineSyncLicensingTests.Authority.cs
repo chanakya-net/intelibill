@@ -13,7 +13,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class HistoricalOfflineSyncLicensingTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task Another_member_cannot_post_with_the_original_issuers_genuine_permit()
@@ -46,8 +48,10 @@ public sealed partial class HistoricalOfflineSyncLicensingTests
         Assert.True(JsonNode.DeepEquals(sale["licenceEvidence"], persistedEvidence), "Persisted envelope dropped submitted evidence.");
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Suspension_committed_between_first_receipt_and_posting_prevents_the_sale()
+#pragma warning restore CA1506
     {
         var start = At("2027-01-20T12:00:00Z");
         var end = start.AddHours(1);

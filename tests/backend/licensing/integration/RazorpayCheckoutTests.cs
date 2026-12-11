@@ -180,7 +180,7 @@ public sealed partial class RazorpayCheckoutTests(LicensingPostgreSqlFixture dat
     [InlineData("Payments:Razorpay:BaseUrl", "https://attacker.example/")]
     public async Task UnsupportedConfigurationRefusesCheckoutBeforeAnyProviderCall(string key, string value)
     {
-        var fake = new FakeRazorpay();
+        using var fake = new FakeRazorpay();
         var settings = FakeRazorpay.Settings();
         settings[key] = value;
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(
@@ -220,9 +220,11 @@ public sealed partial class RazorpayCheckoutTests(LicensingPostgreSqlFixture dat
         internal required Merchant Payer { get; init; }
         internal required CheckoutQuoteV1 Quote { get; init; }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
         internal static async Task<Rig> StartAsync(LicensingPostgreSqlFixture database, string? account = null,
             long monthlyPricePaise = 12000L, long? maxAmountPaise = null, string[]? methods = null,
             IReadOnlyDictionary<string, string?>? extraSettings = null, Action<IServiceCollection>? configure = null)
+#pragma warning restore IB1004
         {
             var fake = new FakeRazorpay();
             var clock = new BillingDelegationClock { Now = ShopTrialFixture.Start };

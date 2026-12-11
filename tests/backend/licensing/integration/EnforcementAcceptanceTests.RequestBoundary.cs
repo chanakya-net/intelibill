@@ -10,10 +10,12 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class EnforcementAcceptanceTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData("Security", "Licence.SecuritySuspended")]
     [InlineData("Trading", "Licence.TradingRestricted")]
     public async Task Request_gated_routes_refuse_before_binding_and_never_return_shop_data(string mode, string code)
+#pragma warning restore CA1506
     {
         await using var fixture = await EntitlementDeliveryFixture.StartAsync(database,
             businessClock: new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() });

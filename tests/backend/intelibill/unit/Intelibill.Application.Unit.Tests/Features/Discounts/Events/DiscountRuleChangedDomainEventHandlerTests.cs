@@ -31,7 +31,7 @@ public class DiscountRuleChangedDomainEventHandlerTests
     [Fact]
     public async Task HandleAsync_ValidEvent_PassesCancellationToken()
     {
-        var cts = new CancellationTokenSource();
+        using var cts = new CancellationTokenSource();
         var @event = new DiscountRuleChangedDomainEvent(Guid.NewGuid(), new[] { Guid.NewGuid() });
 
         var handler = new DiscountRuleChangedDomainHandler(_notifier);

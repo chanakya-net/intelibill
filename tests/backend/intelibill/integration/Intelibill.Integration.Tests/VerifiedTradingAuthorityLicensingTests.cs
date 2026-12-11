@@ -58,6 +58,7 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests(PostgreSqlTes
         LicenceAction action = LicenceAction.NewTrading) =>
         new ShopLicenceFence(db, new LicenceActionPolicy(), _clock).EnterAsync(shop, action, Ct);
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task ApplyAsync(ApplicationDbContext db, Binding binding, DateTimeOffset accountVerified, DateTimeOffset shopVerified,
         DateTimeOffset end,
         long shopRevision = 1,
@@ -65,6 +66,7 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests(PostgreSqlTes
         long accountRevision = 1,
         DateTimeOffset? boundary = null,
         string state = "Active")
+#pragma warning restore IB1004
     {
         var snapshot = new EntitlementSnapshotV1(1, EntitlementSnapshotsV1.PolicyVersion, Guid.NewGuid(),
             binding.AccountId, binding.ShopId, binding.RequestId, new(accountRevision, accountVerified, restriction, null),

@@ -16,6 +16,7 @@ public sealed class GetSaleByIdempotencyKeyQueryHandler(
     IShopRepository shopRepository,
     ISaleRepository saleRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.Recovery)]
     public async Task<ErrorOr<Guid>> Handle(
         GetSaleByIdempotencyKeyQuery query,
@@ -58,4 +59,5 @@ public sealed class GetSaleByIdempotencyKeyQueryHandler(
 
         return sale is null ? Errors.Sale.IdempotencyKeyNotFound : sale.Id;
     }
+#pragma warning restore CA1062
 }

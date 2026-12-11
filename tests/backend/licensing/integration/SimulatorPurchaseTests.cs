@@ -5,7 +5,9 @@ using static Intelibill.Licensing.Integration.Tests.SimulatorPurchaseFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class SimulatorPurchaseTests(LicensingPostgreSqlFixture database) : IClassFixture<LicensingPostgreSqlFixture>
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task SuccessfulLocalCaptureActivatesWholePackageOnceAndAppliesAfterAcknowledgement()

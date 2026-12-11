@@ -27,25 +27,27 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
 
     // Normalized names (letters and digits, lower case) whose value is a credential wherever it
     // appears. "code" is exact only: StatusCode and ErrorCode are not secrets.
-    private static readonly HashSet<string> CredentialNames = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> CredentialNames =
+    [
+        with(StringComparer.Ordinal),
         "authorization", "proxyauthorization", "cookie", "setcookie", "querystring",
         "code", "verificationcode", "confirmationcode", "otp", "otpcode", "pin",
         "totpcode", "recoverycode", "recoverycodes",
         "token", "accesstoken", "refreshtoken", "idtoken", "rawtoken", "bearer",
         "password", "secret", "clientsecret", "apikey", "xapikey", "privatekey",
         "signature", "connectionstring", "credential", "credentials", "link", "resetlink",
-    };
+    ];
 
     private static readonly string[] CredentialSuffixes =
     [
         "password", "token", "secret", "apikey", "privatekey", "connectionstring", "cookie", "link", "otp", "credential", "credentials",
     ];
 
-    private static readonly HashSet<string> PersonalNames = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> PersonalNames =
+    [
+        with(StringComparer.Ordinal),
         "email", "phone", "phonenumber", "mobile", "cardnumber", "aadhaar", "pan",
-    };
+    ];
 
     private static readonly string[] PersonalSuffixes = ["email", "emailaddress", "phone", "phonenumber"];
 
@@ -274,7 +276,9 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
     // they appear in query strings, fragments, connection strings, headers, JSON (this app's own
     // camelCase included) and record ToString() output. A quoted value runs to its closing quote.
     [GeneratedRegex(
-        """(?<![A-Za-z0-9_])(?<name>[A-Za-z0-9_-]*?(?:token|password|passwd|secret|api[_-]?key)|pwd|otp|signature|sig|(?:verification|confirmation|otp|reset|sms)[_-]?code)(?<sep>["']?\s*[=:]\s*)(?:(?<quote>["'])(?!\*\*\*)[^"']*|(?!\*\*\*)[^&\s#;,'"{}\]]+)""",
+        """(?<![A-Za-z0-9_])(?<name>[A-Za-z0-9_-]*?(?:token|password|passwd|secret|api[_-]?key)"""
+            + """|pwd|otp|signature|sig|(?:verification|confirmation|otp|reset|sms)[_-]?code)"""
+            + """(?<sep>["']?\s*[=:]\s*)(?:(?<quote>["'])(?!\*\*\*)[^"']*|(?!\*\*\*)[^&\s#;,'"{}\]]+)""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NamedSecret();
 

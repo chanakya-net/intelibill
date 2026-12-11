@@ -49,7 +49,7 @@ public sealed partial class CancellationWithdrawalTests
     [Fact]
     public async Task StatusRelayAcceptsOnlyOddCancellationVersions()
     {
-        var transport = new EvenCancellation();
+        using var transport = new EvenCancellation();
         await using var host = await StartAsync(database, ShopTrialFixture.Start, inner =>
         {
             transport.InnerHandler = inner;

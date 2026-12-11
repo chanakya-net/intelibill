@@ -29,8 +29,10 @@ public sealed class AuditReadIntegrationTests(PostgreSqlTestFixture fixture)
     private const string AzuriteAccountKey =
         "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==";
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task OwnerAuditEventsEndpoint_ReturnsPendingEventsRecordsViewedAndRefusesWindowExceeded()
+#pragma warning restore CA1506
     {
         await using var factory = new ApiWebApplicationFactory(fixture);
         await factory.InitializeAsync();
@@ -81,8 +83,10 @@ public sealed class AuditReadIntegrationTests(PostgreSqlTestFixture fixture)
         Assert.Equal(1, viewedCount);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task OwnerAuditSearchExportJob_EnqueuesWithKind9AndProducesZipFromAzuriteArchive()
+#pragma warning restore CA1506
     {
         await using var azurite = new ContainerBuilder(AzuriteImage)
             .WithCommand("azurite", "--blobHost", "0.0.0.0", "--tableHost", "0.0.0.0", "--skipApiVersionCheck")
@@ -143,7 +147,10 @@ public sealed class AuditReadIntegrationTests(PostgreSqlTestFixture fixture)
 
         var eventId = Guid.CreateVersion7(now);
         var payload =
-            $$"""{"v":1,"id":"{{eventId:D}}","shopId":"{{shopId:D}}","occurredAt":"{{now:O}}","actor":{"kind":"User","userId":null,"role":"Owner","deviceId":null},"action":"Sale.Cancelled","category":"Fact","entity":{"type":"Sale","id":"sale-99"},"traceId":null}""";
+            $"{{\"v\":1,\"id\":\"{eventId:D}\",\"shopId\":\"{shopId:D}\",\"occurredAt\":\"{now:O}\"," +
+            $"\"actor\":{{\"kind\":\"User\",\"userId\":null,\"role\":\"Owner\",\"deviceId\":null}}," +
+            $"\"action\":\"Sale.Cancelled\",\"category\":\"Fact\",\"entity\":{{\"type\":\"Sale\"," +
+            $"\"id\":\"sale-99\"}},\"traceId\":null}}";
         var item = new AuditOutboxItem(1, eventId, shopId, now, payload);
 
         await archive.AppendAsync(shopId, today, [item], CancellationToken.None);
@@ -153,6 +160,16 @@ public sealed class AuditReadIntegrationTests(PostgreSqlTestFixture fixture)
         Assert.Equal(1, rebuildResult.EventsIndexed);
         Assert.Equal(1, rebuildResult.DuplicateEventsSkipped);
 
+        await VerifyTableAndExportAsync(shopId, now, today, blobReader, tableQuery);
+    }
+
+    private static async Task VerifyTableAndExportAsync(
+        Guid shopId,
+        DateTimeOffset now,
+        DateOnly today,
+        AuditBlobReader blobReader,
+        AuditTableQueryService tableQuery)
+    {
         var tablePage = await tableQuery.QueryDayAsync(
             shopId,
             today,

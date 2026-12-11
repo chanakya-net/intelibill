@@ -203,15 +203,11 @@ internal sealed class MerchantNoticeRecipientReader(
         var hasMore = rows.Count > pageSize;
         var page = rows.Take(pageSize)
             .Select(row => ToActor(
-                row.Id,
-                row.IsLoginEnabled,
-                row.IsEmailVerified,
-                row.Email,
-                row.IsPhoneVerified,
-                row.PhoneNumber,
+                (row.Id, row.IsLoginEnabled),
+                (row.IsEmailVerified, row.Email),
+                (row.IsPhoneVerified, row.PhoneNumber),
                 row.Language,
-                row.Role.ToString(),
-                row.AuthorityVersion,
+                (row.Role.ToString(), row.AuthorityVersion),
                 includeEmail: row.Role == ShopRole.Owner))
             .ToArray();
         var nextCursor = hasMore && page.Length > 0 ? page[^1].UserId : (Guid?)null;
@@ -238,30 +234,26 @@ internal sealed class MerchantNoticeRecipientReader(
             .ToListAsync(ct);
 
         return users.Select(user => ToActor(
-            user.Id,
-            user.IsLoginEnabled,
-            user.IsEmailVerified,
-            user.Email,
-            user.IsPhoneVerified,
-            user.PhoneNumber,
+            (user.Id, user.IsLoginEnabled),
+            (user.IsEmailVerified, user.Email),
+            (user.IsPhoneVerified, user.PhoneNumber),
             user.Language,
-            null,
-            null,
+            (null, null),
             includeEmail: true)).ToArray();
     }
 
     private static NoticeRecipientActorV1 ToActor(
-        Guid userId,
-        bool isLoginEnabled,
-        bool isEmailVerified,
-        string? email,
-        bool isPhoneVerified,
-        string? phone,
+        (Guid UserId, bool IsLoginEnabled) actor,
+        (bool Verified, string? Address) mailbox,
+        (bool Verified, string? Number) mobile,
         string? language,
-        string? shopRole,
-        long? authorityVersion,
+        (string? Role, long? AuthorityVersion) membership,
         bool includeEmail)
     {
+        var (userId, isLoginEnabled) = actor;
+        var (isEmailVerified, email) = mailbox;
+        var (isPhoneVerified, phone) = mobile;
+        var (shopRole, authorityVersion) = membership;
         var hasVerifiedEmail = isLoginEnabled && isEmailVerified && !string.IsNullOrWhiteSpace(email);
         var hasVerifiedPhone = isLoginEnabled && isPhoneVerified && !string.IsNullOrWhiteSpace(phone);
         var verifiedEmail = includeEmail && hasVerifiedEmail ? email!.Trim().ToLowerInvariant() : null;

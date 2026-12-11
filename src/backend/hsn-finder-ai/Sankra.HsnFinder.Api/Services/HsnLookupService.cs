@@ -20,6 +20,7 @@ public sealed class HsnLookupService(
     // The version changes with the cached shape, so an entry written in an older shape is never read back.
     private const string CacheKeyPrefix = "hsn:v2:";
 
+#pragma warning disable CA1062 // An explicit null guard on productName would change exception behavior.
     public async Task<ErrorOr<IReadOnlyList<HsnSuggestion>>> LookupAsync(
         string productName,
         CancellationToken cancellationToken = default)
@@ -29,7 +30,10 @@ public sealed class HsnLookupService(
 
         if (cache.TryGetValue(cacheKey, out IReadOnlyList<HsnSuggestion>? cached) && cached is not null)
         {
-            logger.LogInformation("Cache hit for product: {ProductName}", loggedName);
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation("Cache hit for product: {ProductName}", loggedName);
+            }
             return ErrorOrFactory.From(cached);
         }
 
@@ -43,7 +47,10 @@ public sealed class HsnLookupService(
             {
                 var ttlDays = cacheSettings.Value.TtlDays;
                 cache.Set(cacheKey, parsed.Suggestions, TimeSpan.FromDays(ttlDays));
-                logger.LogInformation("Cached HSN result for {ProductName} with TTL {TtlDays} days", loggedName, ttlDays);
+                if (logger.IsEnabled(LogLevel.Information))
+                {
+                    logger.LogInformation("Cached HSN result for {ProductName} with TTL {TtlDays} days", loggedName, ttlDays);
+                }
             }
 
             return ErrorOrFactory.From(parsed.Suggestions);
@@ -52,12 +59,15 @@ public sealed class HsnLookupService(
         {
             throw;
         }
+#pragma warning disable CA1031 // Preserve fallback behavior for unexpected provider failures.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             logger.LogError(ex, "All AI provider retries exhausted for {ProductName}", loggedName);
             return Error.Failure("ai_provider_unavailable", "AI provider is currently unavailable.");
         }
     }
+#pragma warning restore CA1062
 
     private async Task<string> AskModelAsync(string productName, CancellationToken cancellationToken)
     {

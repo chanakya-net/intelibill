@@ -69,8 +69,8 @@ public sealed class InventoryRepositoryTests
         var repo = new InventoryRepository(context);
         var alerts = await repo.GetTopLowStockAlertsAsync(shop.Id);
 
-        Assert.Single(alerts);
-        Assert.Equal(item2.Id, alerts[0].ItemId);
+        var alert = Assert.Single(alerts);
+        Assert.Equal(item2.Id, alert.ItemId);
     }
 
     [Fact]
@@ -89,8 +89,8 @@ public sealed class InventoryRepositoryTests
         var repo = new InventoryRepository(context);
         var alerts = await repo.GetTopLowStockAlertsAsync(shop.Id);
 
-        Assert.Single(alerts);
-        Assert.Equal(item2.Id, alerts[0].ItemId);
+        var alert = Assert.Single(alerts);
+        Assert.Equal(item2.Id, alert.ItemId);
     }
 
     [Fact]

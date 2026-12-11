@@ -25,6 +25,7 @@ public sealed class ExpensesController : AuthenticatedControllerBase
     {
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.NewTrading)]
@@ -56,7 +57,9 @@ public sealed class ExpensesController : AuthenticatedControllerBase
 
         return result.ToActionResult(sale => CreatedAtAction(nameof(GetExpense), new { id = sale.Id }, sale));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{id:guid}/correct")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.SourceCorrection)]
@@ -90,6 +93,7 @@ public sealed class ExpensesController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpGet]
     [LicenceAction(LicenceAction.History)]

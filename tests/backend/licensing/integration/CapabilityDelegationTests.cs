@@ -198,8 +198,10 @@ public sealed partial class CapabilityDelegationTests(LicensingPostgreSqlFixture
         settings["AdminFixtures:SessionDigest"] = Convert.ToHexString(
             System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(FixtureToken)));
         var mailer = new AuditHistoryTests.FixtureMailer();
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         var api = new LicensingApiFactory(runtime, clock: clock, settings: settings,
             configure: services => services.AddSingleton<IAdminInvitationMailer>(mailer));
+#pragma warning restore CA2000
         var (password, seed, codes) = await MfaEnrollmentTests.EnrollOwnerWithCodesAsync(api, clock);
         return new(runtime, clock, api, mailer, password, seed, codes);
     }
@@ -217,12 +219,14 @@ public sealed partial class CapabilityDelegationTests(LicensingPostgreSqlFixture
         string[] capabilities, bool confirmed = true) =>
         await SendUpdateAsync(browser, target, capabilities, await ProofAsync(browser), confirmed: confirmed);
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static Task<HttpResponseMessage> SendUpdateAsync(SessionRefreshCookieBrowser browser, Target target,
         string[] capabilities,
         string? csrf,
         bool disable = false,
         bool confirmed = true,
         string origin = SessionRefreshCookieBrowser.Origin) =>
+#pragma warning restore IB1004
         browser.SendAsync(HttpMethod.Put, $"{Users}/{target.Id}/capabilities",
             new { capabilities, expectedVersion = target.Version, reason = "responsibilities-changed", confirmed, disable }, csrf, origin);
 

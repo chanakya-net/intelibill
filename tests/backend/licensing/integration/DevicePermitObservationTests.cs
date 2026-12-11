@@ -122,6 +122,7 @@ public sealed partial class DevicePermitObservationTests(LicensingPostgreSqlFixt
         {
             using var key = TestRsaKeys.Create(TestRsaKeyPurpose.General);
             var clock = new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() };
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var fixture = await EntitlementDeliveryFixture.StartAsync(
                 database,
                 businessClock: clock,
@@ -130,6 +131,7 @@ public sealed partial class DevicePermitObservationTests(LicensingPostgreSqlFixt
                     ["OfflineLicensePermit:LocalKeyId"] = "device-permit-observation-permit",
                     ["OfflineLicensePermit:LocalPrivateKeyPem"] = key.ExportPkcs8PrivateKeyPem(),
                 });
+#pragma warning restore CA2000
             var (owner, account) = await OpenShopAsync(fixture, clock.Now);
             return new(fixture, clock, owner, account);
         }

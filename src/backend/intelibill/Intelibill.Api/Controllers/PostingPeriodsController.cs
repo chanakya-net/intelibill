@@ -24,7 +24,8 @@ namespace Intelibill.Api.Controllers;
 [Authorize]
 public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedControllerBase(bus)
 {
-    /// <param name="fiscalYear">The year the fiscal year starts in (2026 is April 2026 to March 2027); the current one when omitted.</param>
+    /// <param name="fiscalYear">The year the fiscal year starts in (2026 is April 2026 to March 2027); the current one when
+    /// omitted.</param>
     [HttpGet]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> Get([FromQuery] int? fiscalYear, CancellationToken cancellationToken)
@@ -42,6 +43,7 @@ public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedCon
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on period and request.
     /// <param name="period">The month, written <c>yyyy-MM</c>.</param>
     [HttpPost("{period}/close")]
     [LicenceAction(LicenceAction.SourceCorrection)]
@@ -72,7 +74,9 @@ public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedCon
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on period and request.
     /// <param name="period">The month, written <c>yyyy-MM</c>.</param>
     [HttpPost("{period}/reopen")]
     [LicenceAction(LicenceAction.SourceCorrection)]
@@ -105,6 +109,7 @@ public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedCon
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     private static bool TryParseMonth(string value, out DateOnly start)
     {

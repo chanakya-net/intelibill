@@ -87,19 +87,12 @@ public static class AuditEventParser
                 return false;
             }
 
-            if (!TryReadRequiredCore(
-                root,
-                out var version,
-                out var eventId,
-                out var shopIdText,
-                out var occurredAt,
-                out var occurredAtText,
-                out var action,
-                out var category))
+            if (!TryReadRequiredCore(root, out var core))
             {
                 return false;
             }
 
+            var (version, eventId, shopIdText, occurredAt, occurredAtText, action, category) = core;
             var actor = ReadActor(root);
             var entity = ReadEntity(root);
             var traceId = TryGetString(root, "traceId");
@@ -134,6 +127,7 @@ public static class AuditEventParser
         }
     }
 
+#pragma warning disable CA1062 // An explicit null guard on filter and item would change exception behavior.
     public static bool Matches(ParsedAuditEvent item, AuditEventFilter filter)
     {
         if (item.OccurredAt < filter.From || item.OccurredAt > filter.To)
@@ -171,32 +165,28 @@ public static class AuditEventParser
 
         return true;
     }
+#pragma warning restore CA1062
 
-    private static bool TryReadRequiredCore(
-        JsonElement root,
-        out int version,
-        out Guid eventId,
-        out string shopIdText,
-        out DateTimeOffset occurredAt,
-        out string occurredAtText,
-        out string action,
-        out string category)
+    private readonly record struct RequiredFields(
+        int Version,
+        Guid EventId,
+        string ShopIdText,
+        DateTimeOffset OccurredAt,
+        string OccurredAtText,
+        string Action,
+        string Category);
+
+    private static bool TryReadRequiredCore(JsonElement root, out RequiredFields fields)
     {
-        version = 1;
-        eventId = Guid.Empty;
-        shopIdText = string.Empty;
-        occurredAt = default;
-        occurredAtText = string.Empty;
-        action = string.Empty;
-        category = string.Empty;
-
+        fields = default;
+        var version = 1;
         if (root.TryGetProperty("v", out var versionProp) && versionProp.ValueKind == JsonValueKind.Number)
         {
             version = versionProp.GetInt32();
         }
 
         var rawId = TryGetString(root, "id");
-        if (string.IsNullOrWhiteSpace(rawId) || !Guid.TryParse(rawId, out eventId))
+        if (string.IsNullOrWhiteSpace(rawId) || !Guid.TryParse(rawId, out var eventId))
         {
             return false;
         }
@@ -218,16 +208,12 @@ public static class AuditEventParser
             rawOccurredAt,
             CultureInfo.InvariantCulture,
             DateTimeStyles.RoundtripKind,
-            out occurredAt))
+            out var occurredAt))
         {
             return false;
         }
 
-        occurredAt = occurredAt.ToUniversalTime();
-        shopIdText = rawShopId;
-        occurredAtText = rawOccurredAt;
-        action = rawAction;
-        category = rawCategory;
+        fields = new RequiredFields(version, eventId, rawShopId, occurredAt.ToUniversalTime(), rawOccurredAt, rawAction, rawCategory);
         return true;
     }
 

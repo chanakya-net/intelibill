@@ -42,7 +42,8 @@ internal static class ReplacementActivationGate
                                     AND e.affiliation_request_id={snapshot.AffiliationRequestId} AND e.kind='Accepted'
                                     AND m.authority_version=e.authority_version AND m.role='Owner' AND m.status='Active'
                                     AND e.member_allowance={snapshot.Shop!.MemberAllowance}
-                                    AND NOT EXISTS(SELECT FROM public.coverage_replacement_consent_events v WHERE v.replacement_id=e.replacement_id
+                                    AND NOT EXISTS(SELECT FROM public.coverage_replacement_consent_events v
+                                        WHERE v.replacement_id=e.replacement_id
                                         AND v.kind='Revoked') AND (SELECT count(*) FROM public.shop_memberships
                                         WHERE shop_id=e.shop_id AND status='Active')<=e.member_allowance) AS "Value"
                             """)

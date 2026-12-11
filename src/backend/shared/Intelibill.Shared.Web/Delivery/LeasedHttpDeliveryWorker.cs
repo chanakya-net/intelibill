@@ -56,6 +56,7 @@ public sealed class LeasedHttpDeliveryPump(LeasedHttpOutbox outbox, ILeasedHttpD
         }
     }
 
+#pragma warning disable CA1062 // An explicit null guard on client would change exception behavior.
     public static async Task<HttpResponseMessage> PostAsync(HttpClient client, Uri origin, string path,
         byte[] body, string assertion, CancellationToken ct)
     {
@@ -64,6 +65,7 @@ public sealed class LeasedHttpDeliveryPump(LeasedHttpOutbox outbox, ILeasedHttpD
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", assertion);
         return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
     }
+#pragma warning restore CA1062
 
     public static void Register(IServiceCollection services)
     {

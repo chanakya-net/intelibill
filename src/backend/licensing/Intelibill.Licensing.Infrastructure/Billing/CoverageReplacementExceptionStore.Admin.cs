@@ -20,7 +20,9 @@ using Npgsql;
 
 namespace Intelibill.Licensing.Infrastructure.Billing;
 
+#pragma warning disable CA1506 // Keep the existing scoped dependencies and transaction boundary.
 internal sealed partial class CoverageReplacementExceptionStore
+#pragma warning restore CA1506
 {
     public async Task<ErrorOr<T>> InAdminTransactionAsync<T>(Func<CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken ct)
     {
@@ -166,26 +168,8 @@ internal sealed partial class CoverageReplacementExceptionStore
                 row.RequesterRevision,
                 row.OwnerCurrent,
                 true,
-                new(
-                CoverageReplacementExceptionsV1.OutgoingLeg,
-                row.OutgoingShopId,
-                row.OutgoingShopName,
-                outStatus,
-                row.OutgoingConsentEvent,
-                row.OutgoingActorId,
-                row.OutgoingAuthorityVersion,
-                row.OutgoingActiveMembers,
-                row.OutgoingConsentedAt),
-                new(
-                CoverageReplacementExceptionsV1.IncomingLeg,
-                row.IncomingShopId,
-                row.IncomingShopName,
-                inStatus,
-                row.IncomingConsentEvent,
-                row.IncomingActorId,
-                row.IncomingAuthorityVersion,
-                row.IncomingActiveMembers,
-                row.IncomingConsentedAt),
+                OutgoingConsent(row, outStatus),
+                IncomingConsent(row, inStatus),
                 row.RequestReason,
                 row.IsStale ? "Blocked" : row.State,
                 row.Reason,
@@ -199,19 +183,40 @@ internal sealed partial class CoverageReplacementExceptionStore
                 approval);
     }
 
+    private static AdminCoverageExceptionConsentV1 OutgoingConsent(ExceptionDetailRow row, string status) =>
+        new(
+            CoverageReplacementExceptionsV1.OutgoingLeg,
+            row.OutgoingShopId,
+            row.OutgoingShopName,
+            status,
+            row.OutgoingConsentEvent,
+            row.OutgoingActorId,
+            row.OutgoingAuthorityVersion,
+            row.OutgoingActiveMembers,
+            row.OutgoingConsentedAt);
+
+    private static AdminCoverageExceptionConsentV1 IncomingConsent(ExceptionDetailRow row, string status) =>
+        new(
+            CoverageReplacementExceptionsV1.IncomingLeg,
+            row.IncomingShopId,
+            row.IncomingShopName,
+            status,
+            row.IncomingConsentEvent,
+            row.IncomingActorId,
+            row.IncomingAuthorityVersion,
+            row.IncomingActiveMembers,
+            row.IncomingConsentedAt);
+
     public async Task<ErrorOr<AdminCoverageExceptionApprovalV1>> RecordApprovalAndQueuePrepareAsync(
-        Guid account,
-        Guid exceptionId,
-        AdminSessionCaller caller,
-        DateTimeOffset mfaVerifiedAt,
-        DateTimeOffset authorizedAt,
-        DateTimeOffset decidedAt,
-        ApproveCoverageReplacementRequestV1 request,
-        string normalizedReason,
-        string payloadDigest,
+        (Guid Account, Guid ExceptionId) identity,
+        (AdminSessionCaller Caller, DateTimeOffset MfaVerifiedAt, DateTimeOffset AuthorizedAt, DateTimeOffset DecidedAt) authority,
+        (ApproveCoverageReplacementRequestV1 Request, string NormalizedReason, string PayloadDigest) submission,
         AdminCoverageExceptionPreviewV1 preview,
         CancellationToken ct)
     {
+        var (account, exceptionId) = identity;
+        var (caller, mfaVerifiedAt, authorizedAt, decidedAt) = authority;
+        var (request, normalizedReason, payloadDigest) = submission;
         var generation = await db.SelectScalar(
                 () => (((
             from persistedRow217 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageReplacementExceptionApprovalRecord>()
@@ -233,30 +238,7 @@ internal sealed partial class CoverageReplacementExceptionStore
             expiresAt = preview.NormalRenewalAt;
         }
 
-        var prepare = new CoverageExceptionCommandV1(
-                CoverageReplacementExceptionsV1.SchemaVersion,
-                prepareEventId,
-                CoverageReplacementExceptionsV1.PrepareKind,
-                exceptionId,
-                approvalId,
-                generation,
-                account,
-                preview.TermId,
-                preview.OutgoingShopId,
-                preview.OutgoingAffiliationId,
-                preview.IncomingShopId,
-                preview.IncomingAffiliationId,
-                preview.ProposalRevision,
-                preview.TermsDigest,
-                preview.RequestedEarlyStartAt,
-                preview.PaidCutoverAt,
-                preview.NormalRenewalAt,
-                preview.OverlapDisposition,
-                preview.MemberAllowance,
-                preview.OutgoingConsent.EventId!.Value,
-                preview.IncomingConsent.EventId!.Value,
-                preview.ObservedPermitDeadline,
-                expiresAt);
+        var prepare = CreatePrepareCommand(identity, approvalId, generation, prepareEventId, preview, expiresAt);
         var payload = JsonSerializer.SerializeToUtf8Bytes(prepare, EntitlementSnapshotsV1.Json);
         await new LeasedHttpOutbox(db).AppendAsync(
                 prepareEventId,
@@ -268,21 +250,12 @@ internal sealed partial class CoverageReplacementExceptionStore
                 EntitlementSnapshotsV1.Instant(deliveryClock),
                 ct);
         {
-            var statementRow = CreateCoverageReplacementExceptionApprovalRecordForRecordApprovalAndQueuePrepare(
-                    approvalId,
-                    exceptionId,
-                    account,
-                    preview,
-                    generation,
-                    caller,
-                    mfaVerifiedAt,
-                    authorizedAt,
-                    decidedAt,
-                    request,
-                    payloadDigest,
-                    normalizedReason,
-                    prepareEventId,
-                    expiresAt);
+            var statementRow = CreateApprovalRecord(
+                    (approvalId, exceptionId, account),
+                    (preview, generation),
+                    (caller, mfaVerifiedAt, authorizedAt, decidedAt),
+                    (request, payloadDigest, normalizedReason),
+                    (prepareEventId, expiresAt));
             await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
             {
                 statementWrite.Add(statementRow);
@@ -306,6 +279,41 @@ internal sealed partial class CoverageReplacementExceptionStore
         }
 
         return (await FindApprovalByKeyAsync(account, request.OperationKey, decidedAt, ct))!.View;
+    }
+
+    private static CoverageExceptionCommandV1 CreatePrepareCommand(
+        (Guid Account, Guid ExceptionId) identity,
+        Guid approvalId,
+        long generation,
+        Guid prepareEventId,
+        AdminCoverageExceptionPreviewV1 preview,
+        DateTimeOffset expiresAt)
+    {
+        var (account, exceptionId) = identity;
+        return new CoverageExceptionCommandV1(
+            CoverageReplacementExceptionsV1.SchemaVersion,
+            prepareEventId,
+            CoverageReplacementExceptionsV1.PrepareKind,
+            exceptionId,
+            approvalId,
+            generation,
+            account,
+            preview.TermId,
+            preview.OutgoingShopId,
+            preview.OutgoingAffiliationId,
+            preview.IncomingShopId,
+            preview.IncomingAffiliationId,
+            preview.ProposalRevision,
+            preview.TermsDigest,
+            preview.RequestedEarlyStartAt,
+            preview.PaidCutoverAt,
+            preview.NormalRenewalAt,
+            preview.OverlapDisposition,
+            preview.MemberAllowance,
+            preview.OutgoingConsent.EventId!.Value,
+            preview.IncomingConsent.EventId!.Value,
+            preview.ObservedPermitDeadline,
+            expiresAt);
     }
 
     private static string[] CollectBlockingReasons(ExceptionDetailRow row, AdminLiveContext live,

@@ -23,10 +23,8 @@ internal sealed partial class NotificationPlanStore
         var terms = await NotificationPlanSourceQueries.ReadEffectiveTermSourcesAsync(
             db,
             factsReader,
-            accountId,
-            decisionAt,
-            termPageSize: 100,
-            filterTermIds: sourceIds,
+            (accountId, decisionAt),
+            query: (100, sourceIds),
             ct);
         var commercial = new Dictionary<Guid, LiveCommercialCheck>();
         var operational = new Dictionary<(Guid TermId, Guid ShopId, Guid AffiliationId), LiveShopCheck>();
@@ -66,8 +64,7 @@ internal sealed partial class NotificationPlanStore
                 facts,
                 termSource.TrialExtensionRevision,
                 cancelVersion,
-                termSource.Term.PricePaise,
-                termSource.Term.Currency);
+                (termSource.Term.PricePaise, termSource.Term.Currency));
             commercial[termSource.Term.TermId] = new LiveCommercialCheck(
                 commRev,
                 restriction,
@@ -78,9 +75,7 @@ internal sealed partial class NotificationPlanStore
         CollectLiveShopChecks(
             isAccountSuspended,
             termSource,
-            facts,
-            sourceKind,
-            cancelVersion,
+            (facts, sourceKind, cancelVersion),
             activeShops,
             plannedAt,
             operational);
@@ -89,13 +84,12 @@ internal sealed partial class NotificationPlanStore
     private static void CollectLiveShopChecks(
         bool isAccountSuspended,
         TermPlanSource termSource,
-        SubscriptionAccessFacts facts,
-        string sourceKind,
-        long cancelVersion,
+        (SubscriptionAccessFacts Facts, string SourceKind, long CancelVersion) termState,
         ShopPlanSource[] activeShops,
         DateTimeOffset plannedAt,
         Dictionary<(Guid TermId, Guid ShopId, Guid AffiliationId), LiveShopCheck> operational)
     {
+        var (facts, sourceKind, cancelVersion) = termState;
         foreach (var shop in activeShops)
         {
             var shopFacts = NotificationSchedulePolicy.OperationalFacts(

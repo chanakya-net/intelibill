@@ -85,6 +85,7 @@ internal static class SalesExcelSummarySaxWriter
         writer.SetAutoFilter(plan.HeaderRow, plan.TotalColumnsEnd);
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public static async Task WriteFromSnapshotAsync(
         SaxSheetWriter writer,
         SalesExportMetadataDto metadata,
@@ -96,6 +97,7 @@ internal static class SalesExcelSummarySaxWriter
         Dictionary<string, SalesReturnInvoiceRollup> returnRollups,
         SalesPeriodTotals totals,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         SalesSaxMetadataWriter.WriteMetadata(writer, metadata);
         WriteHeaders(writer, gstRates, plan.HeaderRow);
@@ -105,7 +107,7 @@ internal static class SalesExcelSummarySaxWriter
         var sums = new Dictionary<int, decimal>();
 
         dataRow = await StreamSalesPagesAsync(
-            writer, snapshot, shopId, window, plan, returnRollups, totals, dataRow, sums, cancellationToken);
+            writer, snapshot, (shopId, window, plan), returnRollups, (totals, dataRow, sums), cancellationToken);
 
         if (SalesExcelSummarySaxRowWriter.WriteEarlierReturnsFromRollups(writer, returnRollups, plan, dataRow, sums))
         {
@@ -113,7 +115,7 @@ internal static class SalesExcelSummarySaxWriter
         }
 
         dataRow = await StreamCancellationRowsAsync(
-            writer, snapshot, shopId, window, plan, totals, dataRow, sums, cancellationToken);
+            writer, snapshot, (shopId, window), plan, (totals, dataRow, sums), cancellationToken);
 
         SalesExcelSummarySaxRowWriter.WriteTotalsRow(
             writer, dataRow - firstDataRow, totals.ToTaxBreakupList(), plan, firstDataRow, dataRow + 1, sums);
@@ -123,15 +125,13 @@ internal static class SalesExcelSummarySaxWriter
     private static async Task<int> StreamSalesPagesAsync(
         SaxSheetWriter writer,
         IExportReadSnapshot snapshot,
-        Guid shopId,
-        ExportWindow window,
-        SummaryColumnPlan plan,
+        (Guid ShopId, ExportWindow Window, SummaryColumnPlan Plan) report,
         Dictionary<string, SalesReturnInvoiceRollup> returnRollups,
-        SalesPeriodTotals totals,
-        int dataRow,
-        Dictionary<int, decimal> sums,
+        (SalesPeriodTotals Totals, int DataRow, Dictionary<int, decimal> Sums) progress,
         CancellationToken cancellationToken)
     {
+        var (shopId, window, plan) = report;
+        var (totals, dataRow, sums) = progress;
         ExportCursor? cursor = null;
         while (true)
         {
@@ -170,14 +170,13 @@ internal static class SalesExcelSummarySaxWriter
     private static async Task<int> StreamCancellationRowsAsync(
         SaxSheetWriter writer,
         IExportReadSnapshot snapshot,
-        Guid shopId,
-        ExportWindow window,
+        (Guid ShopId, ExportWindow Window) period,
         SummaryColumnPlan plan,
-        SalesPeriodTotals totals,
-        int dataRow,
-        Dictionary<int, decimal> sums,
+        (SalesPeriodTotals Totals, int DataRow, Dictionary<int, decimal> Sums) progress,
         CancellationToken cancellationToken)
     {
+        var (shopId, window) = period;
+        var (totals, dataRow, sums) = progress;
         var cursor = new ExportCursor(ExportSource.Cancellations);
         while (true)
         {

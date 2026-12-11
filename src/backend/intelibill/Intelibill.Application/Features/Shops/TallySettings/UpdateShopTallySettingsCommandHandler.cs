@@ -30,6 +30,7 @@ public sealed class UpdateShopTallySettingsCommandHandler(
     IShopTallySettingsRepository repository,
     TimeProvider timeProvider)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<ShopTallySettingsDto>> HandleAsync(
         UpdateShopTallySettingsCommand command,
@@ -48,6 +49,7 @@ public sealed class UpdateShopTallySettingsCommandHandler(
             (_, lease, token) => WriteAsync(command, lease, token),
             ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ShopTallySettingsDto>> WriteAsync(
         UpdateShopTallySettingsCommand command,

@@ -9,6 +9,7 @@ namespace Intelibill.Infrastructure.Services.Exports;
 
 internal static class TallySalesSource
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal static async Task<ErrorOr<TallySupplementalResult>> ReadAsync(
         ExportReadSnapshot snapshot,
         Guid shopId,
@@ -17,6 +18,7 @@ internal static class TallySalesSource
         IReadOnlyDictionary<Guid, string> banks,
         int remainingRows,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         var counts = await snapshot.CountAsync(shopId, window, SalesExportLevel.LineItems, ExportReadSnapshot.TallyBudgetFormat, ct);
         if (counts.SourceRows > remainingRows)

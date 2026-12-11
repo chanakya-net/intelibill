@@ -41,8 +41,13 @@ public interface IScheduledSubscriptionChangeStore
     /// transaction. False when a shop is no longer in the term's cancellation scope at that boundary; the caller must
     /// then commit nothing.
     /// </summary>
-    Task<bool> AppendAsync(VerifiedBillingDelegation proof, CancellationSource source, Guid change, long revision,
-        Guid operationKey, string payloadHash, DateTimeOffset at, CancellationToken ct);
+    Task<bool> AppendAsync(
+        VerifiedBillingDelegation proof,
+        CancellationSource source,
+        (Guid Change, long Revision) version,
+        (Guid OperationKey, string PayloadHash) operation,
+        DateTimeOffset at,
+        CancellationToken ct);
 
     /// <summary>
     /// Writes the withdrawal, copied from the scheduled change it directly follows, and its receipt in the caller's

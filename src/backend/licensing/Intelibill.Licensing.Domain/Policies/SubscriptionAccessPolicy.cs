@@ -10,6 +10,7 @@ public static class SubscriptionAccessPolicy
 {
     public const string Version = "subscription-access/1";
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     public static SubscriptionAccessEvaluation Evaluate(SubscriptionAccessFacts facts, DateTimeOffset at)
     {
         var cancelledAt = facts.Cancellation is { IsEffective: true } cancellation && cancellation.EffectiveAt < facts.EndsAt
@@ -48,6 +49,7 @@ public static class SubscriptionAccessPolicy
         return new SubscriptionAccessEvaluation(state, facts.StartsAt, paidThrough, grace, accessEnds,
             NextDeadline(facts, at, paidThrough, grace), decided is null && !handedOff ? NextPeriodEnd(facts, paidThrough) : null);
     }
+#pragma warning restore CA1062
 
     // A decided term is paid through its decided boundary and keeps access (as grace) only up to its decided end.
     private static (DateTimeOffset PaidThrough, DateTimeOffset? Grace) Apply(RefundAccessBoundary decided,

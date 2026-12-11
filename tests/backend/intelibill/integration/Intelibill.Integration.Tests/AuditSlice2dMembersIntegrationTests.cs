@@ -82,6 +82,28 @@ public sealed class AuditSlice2dMembersIntegrationTests(PostgreSqlTestFixture fi
         Assert.DoesNotContain(shopARows, row => IsAccessEvent(row.Payload));
         Assert.DoesNotContain(shopCRows, row => IsAccessEvent(row.Payload));
 
+        AssertCrossShopInvitations(shopB, actorId, inviteeId, firstInviteId, secondInviteId, shopBRows);
+
+        Assert.NotEmpty(shopDRows);
+        Assert.All(shopDRows, row => AssertActorAndShop(row, shopD, actorId, "Owner"));
+
+        // Change 6: zero personal data (email, name, token) anywhere in Shop B's outbox payloads.
+        Assert.All(shopBRows, row =>
+        {
+            Assert.DoesNotContain(inviteeEmail, row.Payload, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Verified", row.Payload, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(acceptedToken, row.Payload, StringComparison.Ordinal);
+        });
+    }
+
+    private static void AssertCrossShopInvitations(
+        Guid shopB,
+        Guid actorId,
+        Guid inviteeId,
+        Guid firstInviteId,
+        Guid secondInviteId,
+        List<AuditOutboxEntry> shopBRows)
+    {
         // Verify InviteShopMember, supersede revoke, explicit revoke, AcceptShopInvitation, and membership transitions in Shop B.
         var invitedRows = FilterByAction(shopBRows, AuditActions.MemberInvited);
         Assert.Equal(3, invitedRows.Count);
@@ -114,17 +136,6 @@ public sealed class AuditSlice2dMembersIntegrationTests(PostgreSqlTestFixture fi
 
         var shopUpdatedRow = Assert.Single(FilterByAction(shopBRows, AuditActions.ShopUpdated));
         AssertActorAndShop(shopUpdatedRow, shopB, actorId, "Owner");
-
-        Assert.NotEmpty(shopDRows);
-        Assert.All(shopDRows, row => AssertActorAndShop(row, shopD, actorId, "Owner"));
-
-        // Change 6: zero personal data (email, name, token) anywhere in Shop B's outbox payloads.
-        Assert.All(shopBRows, row =>
-        {
-            Assert.DoesNotContain(inviteeEmail, row.Payload, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("Verified", row.Payload, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain(acceptedToken, row.Payload, StringComparison.Ordinal);
-        });
     }
 
     [Fact]
@@ -315,6 +326,7 @@ public sealed class AuditSlice2dMembersIntegrationTests(PostgreSqlTestFixture fi
         return body.GetProperty("version").GetInt64();
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<long> UpdateMembershipAsync(
         HttpClient client,
         string bearerToken,
@@ -323,6 +335,7 @@ public sealed class AuditSlice2dMembersIntegrationTests(PostgreSqlTestFixture fi
         string role,
         string status,
         long expectedVersion)
+#pragma warning restore IB1004
     {
         using var request = new HttpRequestMessage(
             HttpMethod.Patch,

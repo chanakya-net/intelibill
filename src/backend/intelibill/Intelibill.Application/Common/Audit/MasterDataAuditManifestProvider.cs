@@ -4,7 +4,16 @@ namespace Intelibill.Application.Common.Audit;
 
 public sealed class MasterDataAuditManifestProvider : IAuditManifestProvider
 {
+#pragma warning disable CA1062 // An explicit null guard on builder would change exception behavior.
     public void Configure(AuditManifestBuilder builder)
+    {
+        ConfigureCatalogue(builder);
+        ConfigureParties(builder);
+        ConfigureExpenseCategoriesAndTills(builder);
+    }
+#pragma warning restore CA1062
+
+    private static void ConfigureCatalogue(AuditManifestBuilder builder)
     {
         builder.GenericCapture<Item>(
             entityTypeName: "Item",
@@ -49,7 +58,10 @@ public sealed class MasterDataAuditManifestProvider : IAuditManifestProvider
                 new(nameof(Service.SalesGstApprovedRevision)),
                 new(nameof(Service.IsActive)),
             ]);
+    }
 
+    private static void ConfigureParties(AuditManifestBuilder builder)
+    {
         builder.GenericCapture<Customer>(
             entityTypeName: "Customer",
             category: AuditCategory.Change,
@@ -95,7 +107,10 @@ public sealed class MasterDataAuditManifestProvider : IAuditManifestProvider
                 new(nameof(Supplier.IsActive)),
                 new(nameof(Supplier.IsPreferred)),
             ]);
+    }
 
+    private static void ConfigureExpenseCategoriesAndTills(AuditManifestBuilder builder)
+    {
         builder.GenericCapture<ExpenseCategory>(
             entityTypeName: "ExpenseCategory",
             category: AuditCategory.Change,

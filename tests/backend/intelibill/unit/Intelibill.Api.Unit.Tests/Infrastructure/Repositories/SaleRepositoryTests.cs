@@ -180,6 +180,27 @@ public sealed class SaleRepositoryTests
             0m,
             []);
 
+        await SeedSalesAcrossMonthBoundaryAsync(context, shopId, customerId, s1, s2);
+        await context.SaveChangesAsync();
+
+        var repository = new SaleRepository(context);
+
+        var metrics = await repository.GetCustomerSalesMetricsAsync(shopId, [customerId], new UtcDateWindow(monthStart, nextMonthStart));
+
+        Assert.True(metrics.ContainsKey(customerId));
+        var m = metrics[customerId];
+        Assert.Equal(4, m.PurchaseCount); // All 4 sales belong to the customer
+        Assert.Equal(700m, m.LifetimeRevenue); // Sum of all 4: 100 + 150 + 200 + 250 = 700
+        Assert.Equal(350m, m.CurrentMonthRevenue); // Only s2 and s3 are inside the boundary: 150 + 200 = 350
+    }
+
+    private static async Task SeedSalesAcrossMonthBoundaryAsync(
+        ApplicationDbContext context,
+        Guid shopId,
+        Guid customerId,
+        Sale s1,
+        Sale s2)
+    {
         // Sale exactly just before next month start (May 31, 23:59:59 UTC)
         var s3 = TestSales.Create(
             shopId,
@@ -211,16 +232,5 @@ public sealed class SaleRepositoryTests
             []);
 
         await context.Sales.AddRangeAsync(s1, s2, s3, s4);
-        await context.SaveChangesAsync();
-
-        var repository = new SaleRepository(context);
-
-        var metrics = await repository.GetCustomerSalesMetricsAsync(shopId, [customerId], new UtcDateWindow(monthStart, nextMonthStart));
-
-        Assert.True(metrics.ContainsKey(customerId));
-        var m = metrics[customerId];
-        Assert.Equal(4, m.PurchaseCount); // All 4 sales belong to the customer
-        Assert.Equal(700m, m.LifetimeRevenue); // Sum of all 4: 100 + 150 + 200 + 250 = 700
-        Assert.Equal(350m, m.CurrentMonthRevenue); // Only s2 and s3 are inside the boundary: 150 + 200 = 350
     }
 }

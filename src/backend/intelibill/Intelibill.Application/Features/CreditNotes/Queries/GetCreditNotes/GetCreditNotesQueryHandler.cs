@@ -16,6 +16,7 @@ public sealed class GetCreditNotesQueryHandler(
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 100;
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<PaginatedList<CreditNoteListItemDto>>> Handle(
         GetCreditNotesQuery query,
@@ -66,6 +67,7 @@ public sealed class GetCreditNotesQueryHandler(
 
         return new PaginatedList<CreditNoteListItemDto>(dtos, totalCount, pageNumber, pageSize);
     }
+#pragma warning restore CA1062
 
     private static CreditNoteStatus ComputeStatus(CreditNoteListRow row)
     {

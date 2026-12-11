@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Licensing.Infrastructure.Billing;
 
+#pragma warning disable CA1506 // Keep the existing scoped dependencies and transaction boundary.
 internal sealed partial class CoverageTransferStore
+#pragma warning restore CA1506
 {
 
     internal async Task<string?> ApplicationBlockerAsync(

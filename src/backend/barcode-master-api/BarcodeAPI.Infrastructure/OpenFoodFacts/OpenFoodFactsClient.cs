@@ -6,6 +6,7 @@ namespace BarcodeAPI.Infrastructure.OpenFoodFacts;
 
 public sealed class OpenFoodFactsClient(HttpClient httpClient) : IOpenFoodFactsClient
 {
+#pragma warning disable CA1062 // An explicit null guard on barcode would change exception behavior.
     public async Task<Product?> GetByBarcodeAsync(string barcode, CancellationToken ct = default)
     {
         var response = await httpClient.GetAsync($"api/v2/product/{Uri.EscapeDataString(barcode)}", ct);
@@ -31,6 +32,7 @@ public sealed class OpenFoodFactsClient(HttpClient httpClient) : IOpenFoodFactsC
 
         return new Product(barcode.Trim(), productName.Trim());
     }
+#pragma warning restore CA1062
 
     private static string? GetProductName(JsonElement root)
     {

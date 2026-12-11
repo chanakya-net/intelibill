@@ -72,6 +72,7 @@ public sealed class ExpiryPolicyService(
         return new ExpiryPolicyStateDto(defaults.Policy, item?.Policy, effective, state.CatalogVersion);
     }
 
+#pragma warning disable CA1062 // An explicit null guard on request would change exception behavior.
     public async Task<ErrorOr<ExpiryPolicyStateDto>> UpdateAsync(Guid shopId, Guid actor, Guid? itemId,
         ExpiryPolicyUpdateRequest request, SessionClaims? session, CancellationToken ct)
     {
@@ -147,6 +148,7 @@ public sealed class ExpiryPolicyService(
             }
         }
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ExpiryPolicyStateDto>> UpdateLockedAsync(Guid shopId, Guid actor, Guid? itemId,
         ExpiryPolicyUpdateRequest request, ShopLicenceLease lease, CancellationToken ct)

@@ -38,6 +38,7 @@ public static class DatabaseLockTimeouts
 {
     private static readonly DatabaseLockOptions Defaults = new();
 
+#pragma warning disable CA1062 // An explicit null guard on configuration would change exception behavior.
     public static IServiceCollection AddDatabaseLockTimeouts(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<DatabaseLockOptions>()
@@ -46,6 +47,7 @@ public static class DatabaseLockTimeouts
             .ValidateOnStart();
         return services;
     }
+#pragma warning restore CA1062
 
     /// <summary>
     /// The <c>lock_timeout</c> value for <paramref name="wait"/>, from the configuration of the

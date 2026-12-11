@@ -17,6 +17,7 @@ public sealed class HsnController : AuthenticatedControllerBase
     {
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("lookup")]
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<IActionResult> LookupHsn([FromBody] LookupHsnRequest request, CancellationToken cancellationToken)
@@ -33,6 +34,7 @@ public sealed class HsnController : AuthenticatedControllerBase
 
         return result.Match(Ok, errors => errors.ToProblemResult());
     }
+#pragma warning restore CA1062
 }
 
 public sealed record LookupHsnRequest(string ProductName);

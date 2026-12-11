@@ -17,13 +17,20 @@ public sealed class UploadBillingDocumentCommandHandler(IManualPaymentStore auth
     public Task<ErrorOr<BillingDocumentUpload>> Handle(UploadBillingDocumentCommand message, CancellationToken ct)
     {
         var (caller, account, order, command, partFileName, bytes) = message;
-        return authority.InManualScopeAsync<BillingDocumentUpload>(caller, account, order, true, true, (mfa, token) =>
-            SaveAsync(caller, account, order, command, partFileName, bytes, mfa, token), ct);
+        return authority.InManualScopeAsync<BillingDocumentUpload>(caller, (account, order), true, true, (mfa, token) =>
+            SaveAsync(caller, (account, order), command, (partFileName, bytes), mfa, token), ct);
     }
 
-    private async Task<ErrorOr<BillingDocumentUpload>> SaveAsync(AdminSessionCaller caller, Guid account, Guid order,
-        UploadBillingDocument command, string? partFileName, byte[] bytes, DateTimeOffset mfa, CancellationToken ct)
+    private async Task<ErrorOr<BillingDocumentUpload>> SaveAsync(
+        AdminSessionCaller caller,
+        (Guid Account, Guid Order) target,
+        UploadBillingDocument command,
+        (string? PartFileName, byte[] Bytes) upload,
+        DateTimeOffset mfa,
+        CancellationToken ct)
     {
+        var (account, order) = target;
+        var (partFileName, bytes) = upload;
         var now = clock.Time.GetUtcNow();
         if (BillingDocumentRules.MetadataRefusal(command, now) is { } refusal)
         {

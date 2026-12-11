@@ -81,20 +81,24 @@ public sealed class ProbeRecorder
 
 public sealed class FailingProbeHandler(ProbeRecorder recorder)
 {
+#pragma warning disable CA1062 // An explicit null guard on probe would change exception behavior.
     public Task<ErrorOr<string>> Handle(FailingProbe probe)
     {
         recorder.RecordFailingCall();
         throw new InvalidOperationException($"The store refused proof {probe.SignedProof}.");
     }
+#pragma warning restore CA1062
 }
 
 public sealed class SlowProbeHandler
 {
+#pragma warning disable CA1062 // An explicit null guard on probe would change exception behavior.
     public static async Task<ErrorOr<string>> Handle(SlowProbe probe, CancellationToken ct)
     {
         await Task.Delay(probe.Milliseconds, ct);
         return "finished";
     }
+#pragma warning restore CA1062
 }
 
 /// <summary>
@@ -103,6 +107,7 @@ public sealed class SlowProbeHandler
 /// </summary>
 public sealed class CommitProbeHandler(ProbeRecorder recorder)
 {
+#pragma warning disable CA1062 // An explicit null guard on probe would change exception behavior.
     public async Task<ErrorOr<string>> Handle(CommitProbe probe, CancellationToken ct)
     {
         var gate = recorder.For(probe.Id);
@@ -114,26 +119,33 @@ public sealed class CommitProbeHandler(ProbeRecorder recorder)
         gate.Completed.SetResult();
         return "committed";
     }
+#pragma warning restore CA1062
 }
 
 public sealed class EchoProbeHandler
 {
+#pragma warning disable CA1062 // An explicit null guard on probe would change exception behavior.
     public static ErrorOr<EchoAnswer> Handle(EchoProbe probe) => new EchoAnswer(probe.SignedProof);
+#pragma warning restore CA1062
 }
 
 public sealed class AbandonedProbeHandler(ProbeRecorder recorder)
 {
+#pragma warning disable CA1062 // An explicit null guard on probe would change exception behavior.
     public async Task<ErrorOr<string>> Handle(AbandonedProbe probe, CancellationToken ct)
     {
         recorder.For(probe.Id).Started.TrySetResult(ct.CanBeCanceled);
         await Task.Delay(Timeout.Infinite, ct);
         return "never";
     }
+#pragma warning restore CA1062
 }
 
 public sealed class ScopeProbeHandler(ScopedProbe scoped)
 {
+#pragma warning disable IDE0060 // Retain the parameter for caller and signature compatibility.
     public ErrorOr<Guid> Handle(ScopeProbe probe) => scoped.Id;
+#pragma warning restore IDE0060
 }
 
 /// <summary>Dispatches each probe the way a licensing controller dispatches a route.</summary>

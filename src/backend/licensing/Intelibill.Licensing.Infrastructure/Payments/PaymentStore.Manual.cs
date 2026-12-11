@@ -17,24 +17,29 @@ namespace Intelibill.Licensing.Infrastructure.Payments;
 internal sealed partial class PaymentStore
 {
 
+    private async Task<AdminIdentity?> LockManualAdminAsync(AdminSessionCaller caller, CancellationToken ct)
+    {
+        return (await db.Set<AdminIdentity>()
+            .Where(row => row.Id == caller.AdminId)
+            .ForShare()
+            .AsNoTracking()
+            .ToListAsync(ct)).SingleOrDefault();
+    }
+
     public async Task<ErrorOr<T>> InManualScopeAsync<T>(
         AdminSessionCaller caller,
-        Guid account,
-        Guid order,
+        (Guid Account, Guid Order) target,
         bool recentMfa,
         bool lockAccount,
         Func<DateTimeOffset, CancellationToken, Task<ErrorOr<T>>> operation,
         CancellationToken ct)
     {
+        var (account, order) = target;
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             await db.SetLockTimeoutAsync(LockWait.Brief, ct);
-            var actor = (await db.Set<AdminIdentity>()
-                .Where(row => row.Id == caller.AdminId)
-                .ForShare()
-                .AsNoTracking()
-                .ToListAsync(ct)).SingleOrDefault();
+            var actor = await LockManualAdminAsync(caller, ct);
             var session = await AdminAuthorityLocks.LockSessionAsync(db, caller, ct);
             if (ManualAuthority(caller, actor, session, recentMfa) is { } denied)
             {
@@ -80,7 +85,10 @@ internal sealed partial class PaymentStore
         {
             return Errors.Billing.PaymentStorageBusy;
         }
-        catch (Exception error) when (error is NpgsqlException or TimeoutException or CryptographicException or DbUpdateException { InnerException: NpgsqlException })
+        catch (Exception error) when (error is NpgsqlException
+            or TimeoutException
+            or CryptographicException
+            or DbUpdateException { InnerException: NpgsqlException })
         {
             ct.ThrowIfCancellationRequested();
             LogUnavailable(logger, SqlState(error) ?? error.GetType().Name);
@@ -213,15 +221,15 @@ internal sealed partial class PaymentStore
         db.SetLocalConfigAsync(LicensingSessionSetting.ManualReceiptId, receipt.ToString("D"), ct);
 
     public async Task SaveManualAsync(
-        Guid account,
-        Guid order,
+        (Guid Account, Guid Order) target,
         AdminSessionCaller caller,
         ConfirmManualPayment command,
         ManualPaymentReceipt receipt,
-        string digest,
-        string protectedPayload,
+        (string Digest, string ProtectedPayload) evidence,
         CancellationToken ct)
     {
+        var (account, order) = target;
+        var (digest, protectedPayload) = evidence;
         await UseManualReceiptAsync(receipt.ReceiptId, ct);
         await ReferenceInsert.RunAsync(
                 db,
@@ -230,8 +238,7 @@ internal sealed partial class PaymentStore
         {
             var statementRow = CreateManualPaymentReceiptRecordForSaveManual(
                 receipt,
-                account,
-                order,
+                (account, order),
                 caller,
                 protectedPayload,
                 digest,

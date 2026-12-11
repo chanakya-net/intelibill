@@ -42,74 +42,10 @@ public sealed class OfflineSaleTillSettler(
             || sale.TenderLines is not null || sale.TillBusinessDate is not null || sale.TillCashierId is not null;
         if (request.ReviewedTill is { } reviewed)
         {
-            if (!gate.Value)
+            var review = await ValidateReviewAsync(request, reviewed, gate.Value, hasContext, ct);
+            if (review.IsError)
             {
-                return Errors.Till.Disabled;
-            }
-
-            if (request.OfflineSubmissionId is null || reviewed.CaseId == Guid.Empty)
-            {
-                return Errors.Till.ReviewRequired;
-            }
-
-            var evidence = reviewed.Evidence;
-            if (evidence is null || evidence.TenderLines is null || evidence.TenderLines.Any(x => x is null) ||
-                string.IsNullOrWhiteSpace(
-                    evidence.Reason) || evidence.Reason.Trim().Length > 500 || !StorableText.IsStorable(evidence.Reason))
-            {
-                return Errors.Till.ReviewRequired;
-            }
-
-            if (evidence.TenderLines.Any(line => !StorableText.IsStorable(line.ExternalReference)))
-            {
-                return Errors.Sale.OfflineTextInvalid;
-            }
-
-            if (evidence.EvidenceStatus == "Unknown")
-            {
-                // Only a genuinely old envelope may remain unknown. Present new evidence must be validated.
-                if (hasContext || evidence.TenderLines.Count != 0)
-                {
-                    return Errors.Till.ReviewRequired;
-                }
-            }
-            else if (evidence.EvidenceStatus == "Recorded")
-            {
-                // Only wholly legacy Credit invoices with an external paid amount leave its
-                // method ambiguous. Their actual tender is separately reasoned evidence;
-                // every unambiguous method and every new-field invoice must conserve it.
-                var valid = !hasContext && sale.PaymentMethod == PaymentMethod.Credit && sale.PaidAmount > 0m
-                    ? TenderLine.ValidateLines(evidence.TenderLines, sale.PaidAmount)
-                    : SaleTenderPolicy.Validate(sale.PaymentMethod, sale.PaidAmount, evidence.TenderLines);
-                if (valid.IsError)
-                {
-                    return valid.Errors;
-                }
-
-                if (hasContext)
-                {
-                    var frozen = SaleTenderPolicy.Validate(sale.PaymentMethod, sale.PaidAmount, sale.TenderLines);
-                    if (frozen.IsError)
-                    {
-                        return frozen.Errors;
-                    }
-
-                    if (sale.TenderLines is null || !sale.TenderLines.SequenceEqual(evidence.TenderLines))
-                    {
-                        return Errors.Till.ReviewRequired;
-                    }
-                }
-                foreach (var line in evidence.TenderLines)
-                {
-                    if (line.BankAccountId is { } bank && (await banks.GetByIdAsync(bank, ct))?.ShopId != request.ShopId)
-                    {
-                        return Errors.Till.TenderReferenceInvalid;
-                    }
-                }
-            }
-            else
-            {
-                return Errors.Till.ReviewRequired;
+                return review.Errors;
             }
 
             TillSession? historical = null;
@@ -147,14 +83,7 @@ public sealed class OfflineSaleTillSettler(
         {
             return new TillPreparation(null, null, null);
         }
-        // Frozen issuer/cashier/date are evidence, not permission to override another drawer.
-        if (sale.Till is null || sale.TenderLines is null || sale.IssuedByUserId != request.AttributedUserId ||
-            sale.TillCashierId != request.AttributedUserId || sale.TillBusinessDate != businessDate)
-        {
-            return Errors.Till.ReviewRequired;
-        }
-
-        var tender = SaleTenderPolicy.Validate(sale.PaymentMethod, sale.PaidAmount, sale.TenderLines);
+        var tender = ValidateIssuerTender(request, businessDate);
         if (tender.IsError)
         {
             return tender.Errors;
@@ -172,6 +101,114 @@ public sealed class OfflineSaleTillSettler(
         }
 
         return new TillPreparation(session, null, null);
+    }
+
+    private static ErrorOr<Success> ValidateIssuerTender(OfflineSalePostingRequest request, DateOnly businessDate)
+    {
+        var sale = request.Sale;
+        // Frozen issuer/cashier/date are evidence, not permission to override another drawer.
+        if (sale.Till is null || sale.TenderLines is null || sale.IssuedByUserId != request.AttributedUserId ||
+            sale.TillCashierId != request.AttributedUserId || sale.TillBusinessDate != businessDate)
+        {
+            return Errors.Till.ReviewRequired;
+        }
+
+        return SaleTenderPolicy.Validate(sale.PaymentMethod, sale.PaidAmount, sale.TenderLines);
+    }
+
+    private async Task<ErrorOr<Success>> ValidateReviewAsync(
+        OfflineSalePostingRequest request,
+        ReviewedTillContext reviewed,
+        bool enabled,
+        bool hasContext,
+        CancellationToken ct)
+    {
+        if (!enabled)
+        {
+            return Errors.Till.Disabled;
+        }
+
+        if (request.OfflineSubmissionId is null || reviewed.CaseId == Guid.Empty)
+        {
+            return Errors.Till.ReviewRequired;
+        }
+
+        var evidence = reviewed.Evidence;
+        if (evidence is null || evidence.TenderLines is null || evidence.TenderLines.Any(x => x is null) ||
+            string.IsNullOrWhiteSpace(
+                evidence.Reason) || evidence.Reason.Trim().Length > 500 || !StorableText.IsStorable(evidence.Reason))
+        {
+            return Errors.Till.ReviewRequired;
+        }
+
+        if (evidence.TenderLines.Any(line => !StorableText.IsStorable(line.ExternalReference)))
+        {
+            return Errors.Sale.OfflineTextInvalid;
+        }
+
+        if (evidence.EvidenceStatus == "Unknown")
+        {
+            // Only a genuinely old envelope may remain unknown. Present new evidence must be validated.
+            if (hasContext || evidence.TenderLines.Count != 0)
+            {
+                return Errors.Till.ReviewRequired;
+            }
+        }
+        else if (evidence.EvidenceStatus == "Recorded")
+        {
+            var recorded = ValidateRecordedTender(request.Sale, evidence, hasContext);
+            if (recorded.IsError)
+            {
+                return recorded.Errors;
+            }
+
+            foreach (var line in evidence.TenderLines)
+            {
+                if (line.BankAccountId is { } bank && (await banks.GetByIdAsync(bank, ct))?.ShopId != request.ShopId)
+                {
+                    return Errors.Till.TenderReferenceInvalid;
+                }
+            }
+        }
+        else
+        {
+            return Errors.Till.ReviewRequired;
+        }
+
+        return Result.Success;
+    }
+
+    private static ErrorOr<Success> ValidateRecordedTender(
+        OfflineSaleSyncCommand sale,
+        TillReconciliationEvidence evidence,
+        bool hasContext)
+    {
+        // Only wholly legacy Credit invoices with an external paid amount leave its
+        // method ambiguous. Their actual tender is separately reasoned evidence;
+        // every unambiguous method and every new-field invoice must conserve it.
+        var valid = !hasContext && sale.PaymentMethod == PaymentMethod.Credit && sale.PaidAmount > 0m
+            ? TenderLine.ValidateLines(evidence.TenderLines, sale.PaidAmount)
+            : SaleTenderPolicy.Validate(sale.PaymentMethod, sale.PaidAmount, evidence.TenderLines);
+        if (valid.IsError)
+        {
+            return valid.Errors;
+        }
+
+        if (hasContext)
+        {
+            var frozen = SaleTenderPolicy.Validate(sale.PaymentMethod, sale.PaidAmount, sale.TenderLines);
+            if (frozen.IsError)
+            {
+                return frozen.Errors;
+            }
+
+            if (sale.TenderLines is null || !sale.TenderLines.SequenceEqual(evidence.TenderLines))
+            {
+                return Errors.Till.ReviewRequired;
+            }
+        }
+
+        return Result.Success;
     }
 
     private static bool MatchesHistorical(OfflineSalePostingRequest request, TillSession session, DateOnly businessDate) =>

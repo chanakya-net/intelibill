@@ -15,7 +15,7 @@ internal sealed partial class PaymentStore
 {
     public Task<ErrorOr<T>> InReviewScopeAsync<T>(AdminSessionCaller caller, Guid account, bool write,
         Func<DateTimeOffset, CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken ct) =>
-        InManualScopeAsync(caller, account, Guid.Empty, true, write, operation, ct);
+        InManualScopeAsync(caller, (account, Guid.Empty), true, write, operation, ct);
 
     public Task<UnmatchedPayment?> FindCaseAsync(Guid account, Guid id, CancellationToken ct) =>
         ReviewCases(account).SingleOrDefaultAsync(row => row.CaseId == id, ct);
@@ -48,15 +48,15 @@ internal sealed partial class PaymentStore
     }
 
     public async Task SaveDecisionAsync(
-        Guid account,
-        Guid order,
+        (Guid Account, Guid Order) target,
         AdminSessionCaller caller,
         PaymentReviewDecision decision,
         ReviewPaymentCommand command,
-        string? acceptedSourceHash,
-        string? recoveryPolicy,
+        (string? AcceptedSourceHash, string? RecoveryPolicy) recovery,
         CancellationToken ct)
     {
+        var (account, order) = target;
+        var (acceptedSourceHash, recoveryPolicy) = recovery;
         var protectedPayload = ReviewProtector(account, decision.CaseId, decision.OperationKey).Protect(Canonical(command));
         {
             var statementRow = new Intelibill.Licensing.Infrastructure.Data.Records.PaymentReviewDecisionRecord

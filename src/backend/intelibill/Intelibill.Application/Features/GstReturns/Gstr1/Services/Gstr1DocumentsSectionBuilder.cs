@@ -21,6 +21,7 @@ public static class Gstr1DocumentsSectionBuilder
     public const int CreditNoteDocNum = 5;
     public const string CreditNoteDocType = "Credit Note";
 
+#pragma warning disable CA1062 // An explicit null guard on documents and expiredLeases would change exception behavior.
     public static Gstr1DocumentsBuildResult Build(
         IReadOnlyList<ClassifiedGstr1Document> documents,
         IReadOnlyList<Gstr1ExpiredLeaseFact> expiredLeases)
@@ -63,6 +64,7 @@ public static class Gstr1DocumentsSectionBuilder
 
         return new Gstr1DocumentsBuildResult(results, totalGaps, gapSamples);
     }
+#pragma warning restore CA1062
 
     private static List<SeriesKey> CollectSeriesKeys(
         IReadOnlyList<ClassifiedGstr1Document> documents,

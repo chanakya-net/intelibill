@@ -15,10 +15,12 @@ public sealed partial class FulfilPaidOrderOperation(IPaymentStore store, ICheck
     IPaymentConfirmationStore confirmations, Changes.ApplyCapacityIncreaseOperation increases,
     Changes.IScheduledCapacityReductionStore reductions, TimeProvider lifecycle)
 {
+#pragma warning disable CA1062 // An explicit null guard on attempt would change exception behavior.
     public Task<ErrorOr<FulfilmentOutcome>> RunAsync(StoredPaymentAttempt attempt, PaymentObservation payment,
         CancellationToken ct) =>
         store.InAttemptScopeAsync<FulfilmentOutcome>(attempt.AccountId, attempt.AttemptId, true,
             token => ApplyAsync(attempt, payment, token), ct);
+#pragma warning restore CA1062
 
     internal async Task<ErrorOr<FulfilmentOutcome>> ApplyAsync(StoredPaymentAttempt attempt, PaymentObservation payment,
         CancellationToken ct)
@@ -54,8 +56,8 @@ public sealed partial class FulfilPaidOrderOperation(IPaymentStore store, ICheck
         // Give the account-fenced duplicate check the exact receipt identity before it counts competing funds.
         var verifiedAt = BillingAccountRules.StorageInstant(lifecycle.GetUtcNow());
         await store.RecordVerifiedAsync(attempt, payment, verifiedAt, ct);
-        var decision = await DecideAsync(quote, effective, ct, notBefore, upperBound: !proven, attempt: attempt.AttemptId,
-            verifiedAt: verifiedAt);
+        var decision = await DecideAsync(quote, effective,
+            new PaymentEvidence(notBefore, UpperBound: !proven, Attempt: attempt.AttemptId, VerifiedAt: verifiedAt), ct);
         if (decision.Increase is { } change)
         {
             await increases.FundAsync(change, attempt.AttemptId, null, ct);
@@ -75,8 +77,7 @@ public sealed partial class FulfilPaidOrderOperation(IPaymentStore store, ICheck
                 await store.RecordRestorationHoldAsync(
                     quote.AccountId,
                     quote.OrderId,
-                    attempt.AttemptId,
-                    null,
+                    (attempt.AttemptId, null),
                     proven ? effective : decision.At,
                     hold,
                     ct);
@@ -103,10 +104,24 @@ public sealed partial class FulfilPaidOrderOperation(IPaymentStore store, ICheck
     /// Decides under the account lock. A renewal is judged against its accepted quote and the payment's verified
     /// effective time: a stale or superseded source, or a period that no longer matches the quote, needs review.
     /// </summary>
-    internal async Task<PaidOrderDecision> DecideAsync(CheckoutQuoteV1 quote, DateTimeOffset effectiveAt, CancellationToken ct,
-        DateTimeOffset? notBefore = null, bool upperBound = false, PaymentRestorationHold? retry = null,
-        Guid? attempt = null, ReviewRecoverySource? recovery = null, DateTimeOffset? verifiedAt = null)
+    internal Task<PaidOrderDecision> DecideAsync(CheckoutQuoteV1 quote, DateTimeOffset effectiveAt, CancellationToken ct) =>
+        DecideAsync(quote, effectiveAt, default, ct);
+
+    private readonly record struct PaymentEvidence(
+        DateTimeOffset? NotBefore,
+        bool UpperBound = false,
+        PaymentRestorationHold? Retry = null,
+        Guid? Attempt = null,
+        ReviewRecoverySource? Recovery = null,
+        DateTimeOffset? VerifiedAt = null);
+
+    private async Task<PaidOrderDecision> DecideAsync(
+        CheckoutQuoteV1 quote,
+        DateTimeOffset effectiveAt,
+        PaymentEvidence evidence,
+        CancellationToken ct)
     {
+        var (notBefore, upperBound, retry, attempt, recovery, verifiedAt) = evidence;
         var now = verifiedAt ?? BillingAccountRules.StorageInstant(lifecycle.GetUtcNow());
         if (await store.HasFulfilmentAsync(quote.AccountId, quote.OrderId, ct) ||
             retry is null && (await store.FindRestorationHoldAsync(quote.AccountId, quote.OrderId, ct) is not null ||
@@ -135,26 +150,28 @@ public sealed partial class FulfilPaidOrderOperation(IPaymentStore store, ICheck
         }
         if (quote.Reduction is { } red)
         {
-            return await ReductionDecisionAsync(quote, red, source, effectiveAt, latestPossible, now, recovery is not null, ct);
+            return await ReductionDecisionAsync(quote, red, source, (effectiveAt, latestPossible, now), recovery is not null, ct);
         }
 
         if (CheckoutRenewalPolicy.IsRenewal(quote))
         {
-            return await RenewalDecisionAsync(quote, source, effectiveAt, latestPossible, now, ids, ct);
+            return await RenewalDecisionAsync(quote, source, (effectiveAt, latestPossible, now), ids, ct);
         }
 
         // Qualify the accepted quote using the earliest possible capture. Persist the same effective
         // instant as the verified payment so restoration retries retain the original evidence.
-        return await DecideFreshAsync(quote, source, ids, effectiveAt, latestPossible, now, retry, ct);
+        return await DecideFreshAsync(quote, source, ids, (effectiveAt, latestPossible, now), retry, ct);
     }
 
-    private async Task<PaidOrderDecision> DecideFreshAsync(CheckoutQuoteV1 quote, CheckoutSource source, Guid[] ids,
-        DateTimeOffset earliestCaptureAt,
-        DateTimeOffset effectiveAt,
-        DateTimeOffset now,
+    private async Task<PaidOrderDecision> DecideFreshAsync(
+        CheckoutQuoteV1 quote,
+        CheckoutSource source,
+        Guid[] ids,
+        (DateTimeOffset EarliestCaptureAt, DateTimeOffset EffectiveAt, DateTimeOffset Now) timing,
         PaymentRestorationHold? retry,
         CancellationToken ct)
     {
+        var (earliestCaptureAt, effectiveAt, now) = timing;
         if (CheckoutRenewalPolicy.FreshTerm(quote, source, earliestCaptureAt, now) is not { } fresh)
         {
             return new(null, [], now, "TermUnavailable");
@@ -180,6 +197,7 @@ public sealed partial class FulfilPaidOrderOperation(IPaymentStore store, ICheck
         return new(fresh.Term, ids, now, null, renewal, new(evidence, fresh.Kind, effectiveAt));
     }
 
+#pragma warning disable CA1062 // An explicit null guard on attempt would change exception behavior.
     public Task<ErrorOr<FulfilmentOutcome>> RetryAsync(StoredPaymentAttempt attempt, CancellationToken ct) =>
         store.InAttemptScopeAsync<FulfilmentOutcome>(attempt.AccountId, attempt.AttemptId, true, async token =>
         {
@@ -191,6 +209,7 @@ public sealed partial class FulfilPaidOrderOperation(IPaymentStore store, ICheck
 
             return retried.Value ? FulfilmentOutcome.Fulfilled : FulfilmentOutcome.AlreadyRecorded;
         }, ct);
+#pragma warning restore CA1062
 
     /// <summary>True when a held payment was fulfilled now; false when there is nothing it may fulfil yet.</summary>
     internal async Task<ErrorOr<bool>> RetryLockedAsync(Guid account, Guid order, StoredPaymentAttempt? attempt, Guid? receipt,
@@ -208,7 +227,7 @@ public sealed partial class FulfilPaidOrderOperation(IPaymentStore store, ICheck
             return false;
         }
 
-        var decision = await DecideAsync(quote, hold.EffectiveAt, ct, notBefore: attempt?.CreatedAt, retry: hold);
+        var decision = await DecideAsync(quote, hold.EffectiveAt, new PaymentEvidence(attempt?.CreatedAt, Retry: hold), ct);
         if (decision.Term is null)
         {
             return false;
@@ -223,9 +242,14 @@ public sealed partial class FulfilPaidOrderOperation(IPaymentStore store, ICheck
         return true;
     }
 
-    private async Task<PaidOrderDecision> RenewalDecisionAsync(CheckoutQuoteV1 quote, CheckoutSource source, DateTimeOffset effectiveAt,
-        DateTimeOffset latestPossible, DateTimeOffset now, Guid[] ids, CancellationToken ct)
+    private async Task<PaidOrderDecision> RenewalDecisionAsync(
+        CheckoutQuoteV1 quote,
+        CheckoutSource source,
+        (DateTimeOffset EffectiveAt, DateTimeOffset LatestPossible, DateTimeOffset Now) timing,
+        Guid[] ids,
+        CancellationToken ct)
     {
+        var (effectiveAt, latestPossible, now) = timing;
         if (!await CheckoutRenewalPolicy.ReplacementCurrentAsync(orders, quote, now, ct))
         {
             return new(null, [], now, "CoverageChanged");
@@ -251,10 +275,15 @@ public sealed partial class FulfilPaidOrderOperation(IPaymentStore store, ICheck
         return new(successor, ids, now, null, new(quote.TermId!.Value, latestPossible, grace));
     }
 
-    private async Task<PaidOrderDecision> ReductionDecisionAsync(CheckoutQuoteV1 quote, CapacityReductionOrderV1 red,
-        CheckoutSource source, DateTimeOffset effectiveAt, DateTimeOffset latestPossible, DateTimeOffset now,
-        bool isRecovery, CancellationToken ct)
+    private async Task<PaidOrderDecision> ReductionDecisionAsync(
+        CheckoutQuoteV1 quote,
+        CapacityReductionOrderV1 red,
+        CheckoutSource source,
+        (DateTimeOffset EffectiveAt, DateTimeOffset LatestPossible, DateTimeOffset Now) timing,
+        bool isRecovery,
+        CancellationToken ct)
     {
+        var (effectiveAt, latestPossible, now) = timing;
         if (isRecovery || source.Prior is not { } prior || !await orders.ReductionOrderCurrentAsync(quote, now, ct))
         {
             return new(null, [], now, "CoverageChanged");
@@ -289,6 +318,7 @@ public static class PaymentFulfilmentPolicy
 {
     public const string Version = "payment-fulfilment/1";
 
+#pragma warning disable CA1062 // An explicit null guard on attempt and payment would change exception behavior.
     /// <summary>
     /// Exactly the full captured amount, in the expected currency, on the pinned account and on the provider order the
     /// attempt's recorded session names. An attempt without a session has no provider order a capture could fund.
@@ -298,4 +328,5 @@ public static class PaymentFulfilmentPolicy
         payment.AmountPaise == attempt.AmountPaise && payment.Currency == attempt.Currency &&
         attempt.ProviderOrderReference is not null && payment.ProviderOrderReference == attempt.ProviderOrderReference &&
         payment.ProviderPaymentReference is { Length: > 0 and <= 120 } && (payment.CapturedAt ?? payment.CreatedAt) is not null;
+#pragma warning restore CA1062
 }

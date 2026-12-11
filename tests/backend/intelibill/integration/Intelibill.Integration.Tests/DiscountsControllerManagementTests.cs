@@ -197,8 +197,8 @@ public sealed class DiscountsControllerManagementTests(PostgreSqlTestFixture fix
         Assert.DoesNotContain(expired.Items, i => i.Id == disabledId);
 
         var search = await ListAsync(client, ownerToken, "/api/discounts?search=Alpha&sort=name_asc&page=1&pageSize=50");
-        Assert.Single(search.Items);
-        Assert.Equal(activeId, search.Items[0].Id);
+        var searchHit = Assert.Single(search.Items);
+        Assert.Equal(activeId, searchHit.Id);
 
         var sorted = await ListAsync(client, ownerToken, "/api/discounts?sort=name_asc&page=1&pageSize=50");
         var names = sorted.Items.Select(i => i.Name).ToList();

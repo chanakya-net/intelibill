@@ -293,6 +293,7 @@ public class SaleReturnCalculatorTests
         Assert.Equal(0m, line.TaxAmount);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static SaleReturnLineCalculationRequest Line(
         decimal quantity = 1m,
         decimal salesPrice = 100m,
@@ -301,6 +302,7 @@ public class SaleReturnCalculatorTests
         SaleReturnCondition condition = SaleReturnCondition.Restockable,
         decimal? approvedRefundAmount = null,
         string? notes = null)
+#pragma warning restore IB1004
     {
         var gross = decimal.Round(salesPrice * quantity, 2, MidpointRounding.AwayFromZero);
         var taxAmount = taxRatePercent <= 0m

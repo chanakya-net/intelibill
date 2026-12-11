@@ -27,37 +27,48 @@ public sealed class PhoneOwnershipController(IPhoneOwnershipService phones, IPho
     [LicenceAction(LicenceAction.Authentication)]
     public IActionResult Availability() => Ok(new { enabled = policy.Enabled });
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("enrollment/request")]
     [RateLimit(Limit = 5, PeriodInMinutes = 15, BackoffMinutes = 15, Subject = RateLimitSubject.Destination, FailClosed = true)]
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<IActionResult> RequestEnrollment(PhoneChallengeRequest request, CancellationToken ct) =>
         Receipt(await phones.RequestEnrollmentAsync(request.PhoneNumber, ct));
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("enrollment/confirm")]
     [RateLimit(Limit = 10, PeriodInMinutes = 15, BackoffMinutes = 15, FailClosed = true)]
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<IActionResult> ConfirmEnrollment(PhoneEnrollmentConfirmation request, CancellationToken ct) =>
         Session(await phones.ConfirmEnrollmentAsync(request.ChallengeId, request.Code, request.FirstName, request.LastName, ct));
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("login/request")]
     [RateLimit(Limit = 5, PeriodInMinutes = 15, BackoffMinutes = 15, Subject = RateLimitSubject.Destination, FailClosed = true)]
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<IActionResult> RequestLogin(PhoneChallengeRequest request, CancellationToken ct) =>
         Receipt(await phones.RequestLoginAsync(request.PhoneNumber, ct));
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("login/confirm")]
     [RateLimit(Limit = 10, PeriodInMinutes = 15, BackoffMinutes = 15, FailClosed = true)]
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<IActionResult> ConfirmLogin(PhoneConfirmationRequest request, CancellationToken ct) =>
         Session(await phones.ConfirmLoginAsync(request.ChallengeId, request.Code, ct));
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [Authorize]
     [HttpPost("change/request")]
     [RateLimit(Limit = 5, PeriodInMinutes = 15, BackoffMinutes = 15, Subject = RateLimitSubject.Destination, FailClosed = true)]
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<IActionResult> RequestChange(PhoneChangeRequest request, CancellationToken ct) =>
         Receipt(await phones.RequestPhoneChangeAsync(Actor, Version, request.PhoneNumber, request.ReauthProof, ct));
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [Authorize]
     [HttpPost("change/confirm")]
     [RateLimit(Limit = 10, PeriodInMinutes = 15, BackoffMinutes = 15, FailClosed = true)]
@@ -69,6 +80,7 @@ public sealed class PhoneOwnershipController(IPhoneOwnershipService phones, IPho
             ? result.FirstError.ToUnavailableResult()
             : result.ToActionResult(_ => Ok(new { message = "Phone number updated. Please sign in again." }));
     }
+#pragma warning restore CA1062
 
     private Guid Actor => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 

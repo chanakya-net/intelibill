@@ -10,6 +10,7 @@ public sealed class GetSaleByReturnNumberQueryHandler(
     IShopRepository shopRepository,
     ISaleReturnRepository saleReturnRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<Guid>> Handle(
         GetSaleByReturnNumberQuery query,
@@ -42,4 +43,5 @@ public sealed class GetSaleByReturnNumberQueryHandler(
             ? Error.NotFound("SaleReturn.NotFound", $"Sale return '{query.ReturnNumber}' was not found.")
             : saleReturn.SaleId;
     }
+#pragma warning restore CA1062
 }

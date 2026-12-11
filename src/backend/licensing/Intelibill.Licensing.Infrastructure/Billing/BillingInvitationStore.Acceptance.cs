@@ -54,7 +54,7 @@ internal sealed partial class BillingInvitationStore
             return Errors.Billing.InvitationUnavailable;
         }
 
-        return await GrantManagerAsync(invitationId, row, scope.ActorId, requestId, now, request.DisplayName, ct);
+        return await GrantManagerAsync(invitationId, row, (scope.ActorId, requestId, now), request.DisplayName, ct);
     }
 
     private async Task<PendingRow?> AuthorizeInviteeAsync(IBillingDelegationScope scope, Guid invitationId, CancellationToken ct)
@@ -119,12 +119,11 @@ internal sealed partial class BillingInvitationStore
     private async Task<ErrorOr<BillingAccountV1>> GrantManagerAsync(
         Guid invitationId,
         PendingRow row,
-        Guid actor,
-        Guid requestId,
-        DateTimeOffset now,
+        (Guid Actor, Guid RequestId, DateTimeOffset Now) acceptance,
         string? displayName,
         CancellationToken ct)
     {
+        var (actor, requestId, now) = acceptance;
         var member = Guid.CreateVersion7(now);
         var changed = await db.Set<BillingAccountInvitationRecord>()
             .Where(
@@ -164,7 +163,7 @@ internal sealed partial class BillingInvitationStore
             await SaveDisplayNameAsync(row.AccountId, member, displayName, ct);
         }
 
-        await AuditAsync(invitationId, row.AccountId, actor, requestId, now, "Accepted", 2, member, ct);
+        await AuditAsync((invitationId, row.AccountId), (actor, requestId, now), "Accepted", 2, member, ct);
         await BillingChangeVersions.AccountAsync(db, row.AccountId, ct);
         await BillingChangeVersions.ActorAsync(db, actor, ct);
         var account = await accounts.FindAsync(row.AccountId, actor, ct);

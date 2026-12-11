@@ -23,6 +23,7 @@ public sealed record SalePricingLineCalculationRequest(
     InstantDiscount ItemDiscount,
     bool IsSaleDiscountEligible)
 {
+#pragma warning disable IB1004 // Keep constructor binding and parameter order intact.
     public SalePricingLineCalculationRequest(
         Guid InventoryBatchId,
         decimal Quantity,
@@ -32,6 +33,7 @@ public sealed record SalePricingLineCalculationRequest(
         decimal TaxRatePercent,
         bool IsPriceIncludingTax,
         InstantDiscount ItemDiscount)
+#pragma warning restore IB1004
         : this(
             SaleLineType.Goods,
             InventoryBatchId,
@@ -88,6 +90,7 @@ public sealed record SalePricingLineCalculation(
     Guid? ConfiguredBatchRuleId,
     decimal? ConfiguredBatchRulePercentage)
 {
+#pragma warning disable IB1004 // Keep constructor binding and parameter order intact.
     public SalePricingLineCalculation(
         Guid InventoryBatchId,
         decimal Quantity,
@@ -105,6 +108,7 @@ public sealed record SalePricingLineCalculation(
         decimal MaxAllowedItemDiscountPercent,
         Guid? ConfiguredBatchRuleId,
         decimal? ConfiguredBatchRulePercentage)
+#pragma warning restore IB1004
         : this(
             SaleLineType.Goods,
             InventoryBatchId,

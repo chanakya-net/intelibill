@@ -164,12 +164,14 @@ public sealed partial class AccessTimelineTests
             purchase.PreviewEndsAt);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task AssertCapacityTimelineAsync(
         SubscriptionRenewalFixture fixture,
         Package package,
         SessionRefreshCookieBrowser billing,
         SessionRefreshCookieBrowser support, Guid term, Guid orderId, DateTimeOffset verifiedAt, DateTimeOffset effectiveAt,
         DateTimeOffset endsAt)
+#pragma warning restore IB1004
     {
         var target = (long)(await fixture.ScalarAsync($"SELECT target_revision FROM capacity_increases WHERE order_id='{orderId}'"))!;
         var consumeEvent = (Guid)(await fixture.ScalarAsync($"SELECT consume_event FROM capacity_increases WHERE order_id='{orderId}'"))!;
@@ -206,6 +208,7 @@ public sealed partial class AccessTimelineTests
         Assert.DoesNotContain(orderId.ToString("D"), JsonSerializer.Serialize(supportItems), StringComparison.OrdinalIgnoreCase);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     /// <summary>One microsecond before the switch the prediction names it; at and after it the new source is read.</summary>
     private static async Task AssertSourceSwitchAsync(
         SubscriptionRenewalFixture fixture,
@@ -213,6 +216,7 @@ public sealed partial class AccessTimelineTests
         Guid account,
         Guid shop,
         DateTimeOffset boundary, (string State, string Basis) before, (string State, string Basis) after)
+#pragma warning restore IB1004
     {
         fixture.At(boundary - Microsecond);
         var early = await ShopAccessAsync(admin, account, shop);

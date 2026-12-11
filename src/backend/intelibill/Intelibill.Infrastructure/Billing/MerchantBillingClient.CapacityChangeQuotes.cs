@@ -53,16 +53,20 @@ internal sealed partial class MerchantBillingClient : IMerchantCapacityChangeQuo
     internal static bool IsCapacityQuoteValid(CapacityChangeQuoteV1 q, Guid account, Guid term) =>
         q.SchemaVersion == 1 && q.AccountId == account && q.TermId == term && q.QuoteId != Guid.Empty &&
         CapacityChangeQuotesV1.Outcomes.Contains(q.Outcome) && q.Actions is { Length: <= 4 } &&
-        q.TargetPlanId != Guid.Empty && q.TargetPlanVersionId != Guid.Empty && q.TargetPlanVersion > 0 &&
-        q.TargetPlanName is { Length: > 0 and <= 80 } && q.Period is "Month" or "Year" &&
-        q.PriorCapacity is > 0 and <= CheckoutOrdersV1.MaxShops && q.TargetCapacity >= q.PriorCapacity &&
-        q.TargetCapacity <= CheckoutOrdersV1.MaxShops && q.ShopCount > 0 && q.ShopCount <= q.PriorCapacity &&
-        q.TargetMemberAllowance > 0 && q.TargetMemberAllowance >= q.PriorMemberAllowance && CheckoutOrdersV1.IsHash(q.ShopHash) &&
+        HasValidCapacityTarget(q) &&
+        CheckoutOrdersV1.IsHash(q.ShopHash) &&
         CheckoutOrdersV1.IsHash(q.SourceHash) && q.Currency == "INR" && q.TargetGrossPaise is > 0 and <= CheckoutOrdersV1.MaxPaise &&
         (q.Outcome == "Payable" ? q.AmountPaise is > 0 && q.AmountPaise <= q.DifferencePaise : q.AmountPaise is null) &&
         IsCapacityQuoteTimingValid(q) && q.PriceBasis == "TaxInclusiveFinal" &&
         q.BillingTimeZone == "Asia/Kolkata" && q.ProrationVersion == "proration/1" && q.CalendarVersion == "calendar-month-year/1" &&
         q.SnapshotHash == CapacityChangeQuotesV1.SnapshotHash(q);
+
+    private static bool HasValidCapacityTarget(CapacityChangeQuoteV1 q) =>
+        q.TargetPlanId != Guid.Empty && q.TargetPlanVersionId != Guid.Empty && q.TargetPlanVersion > 0 &&
+        q.TargetPlanName is { Length: > 0 and <= 80 } && q.Period is "Month" or "Year" &&
+        q.PriorCapacity is > 0 and <= CheckoutOrdersV1.MaxShops && q.TargetCapacity >= q.PriorCapacity &&
+        q.TargetCapacity <= CheckoutOrdersV1.MaxShops && q.ShopCount > 0 && q.ShopCount <= q.PriorCapacity &&
+        q.TargetMemberAllowance > 0 && q.TargetMemberAllowance >= q.PriorMemberAllowance;
 
     private static bool IsCapacityQuoteTimingValid(CapacityChangeQuoteV1 q) =>
         EntitlementSnapshotsV1.IsInstant(q.IntervalStartsAt) && EntitlementSnapshotsV1.IsInstant(q.PaidThrough) &&

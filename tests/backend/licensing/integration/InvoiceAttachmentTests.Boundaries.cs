@@ -68,7 +68,9 @@ public sealed partial class InvoiceAttachmentTests
 
         if (scenario == "extra")
         {
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
             form.Add(new StringContent("extra"), "extra");
+#pragma warning restore CA2000
         }
 
         if (scenario == "reordered")

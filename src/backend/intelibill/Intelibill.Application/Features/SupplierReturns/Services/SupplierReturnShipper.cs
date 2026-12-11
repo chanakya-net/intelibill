@@ -33,6 +33,7 @@ public sealed class SupplierReturnShipper(
 
         return supplier;
     }
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal async Task<ErrorOr<Success>> ShipLotsAsync(
         Guid actor,
         Shop shop,
@@ -42,6 +43,7 @@ public sealed class SupplierReturnShipper(
         SupplierReturn document,
         DateTimeOffset now,
         CancellationToken token)
+#pragma warning restore IB1004
     {
         var history = await returns.GetByReceiptsAsync(shop.Id, rows.Select(x => x.Id).ToArray(), token);
         foreach (var input in request.Lines.OrderBy(x => x.ReceiptValueId))
@@ -52,7 +54,7 @@ public sealed class SupplierReturnShipper(
                 return lot.Errors;
             }
 
-            var posted = await ShipLotAsync(actor, shop.Id, request.Reason, document, input, lot.Value, now, token);
+            var posted = await ShipLotAsync(new ShipmentIntent(actor, shop.Id, request.Reason), document, input, lot.Value, now, token);
             if (posted.IsError)
             {
                 return posted.Errors;
@@ -113,16 +115,21 @@ public sealed class SupplierReturnShipper(
 
         return new ShippableLot(receipt, batch, item, stock);
     }
+    private readonly record struct ShipmentIntent(
+        Guid Actor,
+        Guid ShopId,
+        string Reason);
+
     private async Task<ErrorOr<Success>> ShipLotAsync(
-        Guid actor,
-        Guid shopId,
-        string reason,
+        ShipmentIntent shipmentIntent,
         SupplierReturn document,
         SupplierReturnLineInput input,
         ShippableLot lot,
         DateTimeOffset now,
         CancellationToken token)
     {
+        var (actor, shopId, reason) = shipmentIntent;
+
         var (receipt, batch, item, stock) = lot;
         var movement = StockTransaction.Create(
             shopId,

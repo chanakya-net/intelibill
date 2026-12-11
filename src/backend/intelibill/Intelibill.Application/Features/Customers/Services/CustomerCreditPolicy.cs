@@ -8,8 +8,10 @@ namespace Intelibill.Application.Features.Customers.Services;
 /// <summary>The customer facts a credit decision is made on, read inside the decision's lock.</summary>
 public sealed record CustomerCreditState(bool IsActive, CreditPolicyMode Mode, decimal CreditLimit)
 {
+#pragma warning disable CA1062 // An explicit null guard on customer would change exception behavior.
     public static CustomerCreditState Of(Customer customer) =>
         new(customer.IsActive, customer.CreditPolicyMode, customer.CreditLimit);
+#pragma warning restore CA1062
 }
 
 /// <summary>An owner's or manager's approval to go over an enforced limit, with what they saw.</summary>
@@ -44,6 +46,7 @@ public static class CustomerCreditPolicy
 {
     public const int MaxOverrideReasonLength = 500;
 
+#pragma warning disable CA1062 // An explicit null guard on state would change exception behavior.
     /// <summary>New due the account can take now: none unless an active customer is on an enforced limit.</summary>
     public static decimal AvailableCredit(CustomerCreditState state, decimal currentExposure)
     {
@@ -54,7 +57,9 @@ public static class CustomerCreditPolicy
 
         return Math.Max(0m, state.CreditLimit - currentExposure);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on state would change exception behavior.
     public static ErrorOr<CreditDecision> Evaluate(
         CustomerCreditState state,
         decimal currentExposure,
@@ -111,4 +116,5 @@ public static class CustomerCreditPolicy
                 return Errors.CustomerCredit.NotExtended;
         }
     }
+#pragma warning restore CA1062
 }

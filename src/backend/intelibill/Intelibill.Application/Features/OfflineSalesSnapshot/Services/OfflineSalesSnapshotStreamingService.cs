@@ -55,16 +55,7 @@ public sealed class OfflineSalesSnapshotStreamingService(
             ?? throw new InvalidOperationException("Snapshot shop is unavailable.");
         var first = await CapturePageAsync(activeShopId, shop, snapshotId, null, null, cancellationToken);
         var catalogVersion = first.Version;
-        yield return new OfflineSalesSnapshotMetadataRecord(
-            new OfflineSalesSnapshotMetadata(
-                snapshotId,
-                activeShopId,
-                SchemaVersion: 4,
-                StartedAt: startedAt,
-                BusinessTimeZoneId: shop.BusinessTimeZoneId,
-                CatalogVersion: catalogVersion,
-                TaxProfileRevision: shop.TaxProfileRevision,
-                GstConversionRevision: shop.GstConversionRevision));
+        yield return MapMetadata(snapshotId, activeShopId, startedAt, shop, catalogVersion);
 
         var batchCount = 0;
         var page = first;
@@ -86,71 +77,28 @@ public sealed class OfflineSalesSnapshotStreamingService(
         var customerCount = 0;
         await foreach (var customer in customerRepository.StreamActiveByShopAsync(activeShopId, cancellationToken))
         {
-            yield return new OfflineSalesSnapshotCustomerRecord(
-                new OfflineCustomerLiteDto(
-                    customer.Id,
-                    customer.Name,
-                    customer.PhoneNumber,
-                    customer.Gstin,
-                    customer.StateCode,
-                    customer.Address));
+            yield return MapCustomer(customer);
             customerCount++;
         }
 
         var discountRuleCount = 0;
         await foreach (var rule in discountRuleRepository.StreamActiveByShopAsync(activeShopId, startedAt, cancellationToken))
         {
-            yield return new OfflineSalesSnapshotDiscountRuleRecord(
-                new OfflineDiscountRuleDto(
-                    RuleId: rule.Id,
-                    RuleType: rule.RuleType,
-                    Name: rule.Name,
-                    Description: rule.Description,
-                    InventoryBatchId: rule.InventoryBatchId,
-                    Percentage: rule.Percentage,
-                    ThresholdAmount: rule.ThresholdAmount,
-                    StartsAt: rule.StartsAt,
-                    EndsAt: rule.EndsAt,
-                    BelowCostConfirmed: rule.BelowCostConfirmed));
+            yield return MapDiscountRule(rule);
             discountRuleCount++;
         }
 
         var activeLeaseCount = 0;
         await foreach (var lease in invoiceLeaseRepository.StreamActiveByShopAsync(activeShopId, startedAt, cancellationToken))
         {
-            yield return new OfflineSalesSnapshotActiveLeaseRecord(
-                new OfflineActiveLeaseDto(
-                    LeaseId: lease.Id,
-                    InvoiceSequenceId: lease.InvoiceSequenceId,
-                    DeviceId: lease.DeviceId,
-                    FiscalYearStart: lease.FiscalYearStart,
-                    Prefix: lease.Prefix,
-                    RangeStart: lease.RangeStart,
-                    RangeEnd: lease.RangeEnd,
-                    NextNumber: lease.NextNumber,
-                    NumberPadding: lease.NumberPadding,
-                    ReservedAt: lease.ReservedAt,
-                    ExpiresAt: lease.ExpiresAt,
-                    SellerProfile: lease.SellerProfile,
-                    TaxProfileRevision: lease.TaxProfileRevision,
-                    GstConversionRevision: lease.GstConversionRevision));
+            yield return MapActiveLease(lease);
             activeLeaseCount++;
         }
 
         var serviceCount = 0;
         await foreach (var service in serviceRepository.StreamActiveByShopAsync(activeShopId, cancellationToken))
         {
-            yield return new OfflineSalesSnapshotServiceRecord(
-                new OfflineSellableServiceDto(
-                    ServiceId: service.Id,
-                    Code: service.Code,
-                    Name: service.Name,
-                    Price: service.Price,
-                    TaxRatePercent: service.TaxRatePercent,
-                    TaxIncluded: service.TaxIncluded,
-                    HsnCode: service.HsnCode,
-                    SupplyClass: service.SupplyClass,
-                    RequiresSalesGstReview: shop.RequiresSalesGstReviewFor(service.SalesGstApprovedRevision)));
+            yield return MapService(service, shop);
             serviceCount++;
         }
 
@@ -169,6 +117,62 @@ public sealed class OfflineSalesSnapshotStreamingService(
                 ActiveLeaseCount: activeLeaseCount,
                 ServiceCount: serviceCount));
     }
+
+    private static OfflineSalesSnapshotCustomerRecord MapCustomer(Customer customer) =>
+        new OfflineSalesSnapshotCustomerRecord(
+            new OfflineCustomerLiteDto(
+                customer.Id,
+                customer.Name,
+                customer.PhoneNumber,
+                customer.Gstin,
+                customer.StateCode,
+                customer.Address));
+
+    private static OfflineSalesSnapshotDiscountRuleRecord MapDiscountRule(DiscountRule rule) =>
+        new OfflineSalesSnapshotDiscountRuleRecord(
+            new OfflineDiscountRuleDto(
+                RuleId: rule.Id,
+                RuleType: rule.RuleType,
+                Name: rule.Name,
+                Description: rule.Description,
+                InventoryBatchId: rule.InventoryBatchId,
+                Percentage: rule.Percentage,
+                ThresholdAmount: rule.ThresholdAmount,
+                StartsAt: rule.StartsAt,
+                EndsAt: rule.EndsAt,
+                BelowCostConfirmed: rule.BelowCostConfirmed));
+
+    private static OfflineSalesSnapshotActiveLeaseRecord MapActiveLease(InvoiceLease lease) =>
+        new OfflineSalesSnapshotActiveLeaseRecord(
+            new OfflineActiveLeaseDto(
+                LeaseId: lease.Id,
+                InvoiceSequenceId: lease.InvoiceSequenceId,
+                DeviceId: lease.DeviceId,
+                FiscalYearStart: lease.FiscalYearStart,
+                Prefix: lease.Prefix,
+                RangeStart: lease.RangeStart,
+                RangeEnd: lease.RangeEnd,
+                NextNumber: lease.NextNumber,
+                NumberPadding: lease.NumberPadding,
+                ReservedAt: lease.ReservedAt,
+                ExpiresAt: lease.ExpiresAt,
+                SellerProfile: lease.SellerProfile,
+                TaxProfileRevision: lease.TaxProfileRevision,
+                GstConversionRevision: lease.GstConversionRevision));
+
+    private static OfflineSalesSnapshotServiceRecord MapService(Service service, Shop shop) =>
+        new OfflineSalesSnapshotServiceRecord(
+            new OfflineSellableServiceDto(
+                ServiceId: service.Id,
+                Code: service.Code,
+                Name: service.Name,
+                Price: service.Price,
+                TaxRatePercent: service.TaxRatePercent,
+                TaxIncluded: service.TaxIncluded,
+                HsnCode: service.HsnCode,
+                SupplyClass: service.SupplyClass,
+                RequiresSalesGstReview: shop.RequiresSalesGstReviewFor(service.SalesGstApprovedRevision)));
+
     private const int CapturePageSize = 100;
     private async Task<(long Version, IReadOnlyList<OfflineSellableBatchDto> Batches)> CapturePageAsync(
         Guid shopId, Shop shop, Guid snapshotId, Guid? after, long? expectedVersion, CancellationToken ct)
@@ -222,5 +226,21 @@ public sealed class OfflineSalesSnapshotStreamingService(
         }
     }
 
-}
 
+    private static OfflineSalesSnapshotMetadataRecord MapMetadata(
+        Guid snapshotId,
+        Guid activeShopId,
+        DateTimeOffset startedAt,
+        Shop shop,
+        long catalogVersion) =>
+        new OfflineSalesSnapshotMetadataRecord(
+            new OfflineSalesSnapshotMetadata(
+                snapshotId,
+                activeShopId,
+                SchemaVersion: 4,
+                StartedAt: startedAt,
+                BusinessTimeZoneId: shop.BusinessTimeZoneId,
+                CatalogVersion: catalogVersion,
+                TaxProfileRevision: shop.TaxProfileRevision,
+                GstConversionRevision: shop.GstConversionRevision));
+}

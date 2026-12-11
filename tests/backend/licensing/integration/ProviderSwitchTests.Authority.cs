@@ -7,7 +7,9 @@ using static Intelibill.Licensing.Integration.Tests.SimulatorPurchaseFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ProviderSwitchTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task SelectionAuthorizesIntendedCapabilityAndFreshMfaBeforeReplay()
@@ -69,8 +71,10 @@ public sealed partial class ProviderSwitchTests
         Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task CompetingSwitchesUseOneRevisionAndUnpreparedReplicaNeverUsesLegacyDefault()
+#pragma warning restore CA1506
     {
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new() { Now = WholeSecondStart }, Settings());
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();

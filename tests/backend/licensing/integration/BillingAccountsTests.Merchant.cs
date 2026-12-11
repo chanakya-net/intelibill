@@ -170,16 +170,22 @@ public sealed partial class BillingAccountsTests
 
     private async Task<MerchantHost> MerchantHostAsync()
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var fixture = await BillingDelegationFixture.CreateAsync(database);
+#pragma warning restore CA2000
         try
         {
             await database.PrepareMerchantAsync(fixture.Slot!);
             fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var licensing = BillingAccountsFixture.LicensingApi(fixture);
+#pragma warning restore CA2000
             var capture = new ConcurrentQueue<CapturedDelegation>();
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var merchant = fixture.MerchantApi(
                 handler: () => new CapturingHandler(capture) { InnerHandler = licensing.Server.CreateHandler() },
                 configure: services => services.AddSingleton<TimeProvider>(fixture.Clock));
+#pragma warning restore CA2000
             return new MerchantHost(fixture, licensing, merchant, capture);
         }
         catch

@@ -14,6 +14,7 @@ namespace Intelibill.Api.Extensions;
 
 public static class SerilogExtensions
 {
+#pragma warning disable CA1062 // An explicit null guard on builder would change exception behavior.
     /// <summary>
     /// Configures Serilog as the application's logging provider.
     /// Reads <see cref="ObservabilityOptions"/> from DI so appsettings.json changes
@@ -78,6 +79,7 @@ public static class SerilogExtensions
 
         return builder;
     }
+#pragma warning restore CA1062
 
     /// <summary>
     /// Pre-configured <see cref="RequestLoggingOptions"/> action for

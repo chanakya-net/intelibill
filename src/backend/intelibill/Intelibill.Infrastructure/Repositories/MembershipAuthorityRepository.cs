@@ -228,6 +228,7 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
             .OrderByDescending(x => x.CreatedAt)
             .ToListAsync(ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task RevokePendingInvitationsAsync(
         Guid shopId,
         string? email,
@@ -236,6 +237,7 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
         Guid? actorUserId = null,
         ShopRole? actorRole = null,
         string reason = "Revoked")
+#pragma warning restore IB1004
     {
         var normalized = email?.Trim().ToLowerInvariant();
 

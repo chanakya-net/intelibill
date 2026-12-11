@@ -67,7 +67,7 @@ public sealed class ExtendTrialCommandHandler(ITrialExtensionStore store, ISubsc
             return Errors.TrialExtension.VersionConflict;
         }
 
-        var preview = await TrialExtensionPreviews.ReadAsync(store, reader, clocks.Status, account, shop, version, facts, token);
+        var preview = await TrialExtensionPreviews.ReadAsync(store, reader, clocks.Status, (account, shop, version), facts, token);
         if (preview.IsError)
         {
             return preview.Errors;

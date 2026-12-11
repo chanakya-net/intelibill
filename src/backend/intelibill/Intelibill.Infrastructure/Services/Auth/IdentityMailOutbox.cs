@@ -20,7 +20,8 @@ internal sealed class IdentityMailOutbox(IEmailOwnershipRepository repository, I
         var link = $"{baseUrl}/auth/verify-email#challengeId={id}&token={Uri.EscapeDataString(token)}&purpose={purpose}";
         var subject = purpose == "email-change" ? "Confirm your new Intelibill email" : "Verify your Intelibill email";
         var body =
-            $"{subject}\n\n{link}\n\nThis single-use link expires at {expiresAt:O}. Choose your own password when confirming enrollment.\nIf you did not request this, ignore this email.";
+            $"{subject}\n\n{link}\n\nThis single-use link expires at {expiresAt:O}. Choose your own password "
+                + $"when confirming enrollment.\nIf you did not request this, ignore this email.";
         Queue(id, destination, subject, body, expiresAt);
     }
     public void QueueShopInvitation(
@@ -35,7 +36,10 @@ internal sealed class IdentityMailOutbox(IEmailOwnershipRepository repository, I
         var link = $"{baseUrl}/invitations/accept#invitationId={invitationId}&token={Uri.EscapeDataString(token)}&purpose=shop-invitation";
         var subject = $"You are invited to {shopName} on Intelibill";
         var body =
-            $"{subject}\n\n{link}\n\nYou have been invited as {role}. Open the single-use link above to set a first password for this email address, or sign in with your existing Intelibill account; it expires at {expiresAt:O}.\nAccepting adds this shop to your account. It does not give the shop control of your sign-in details.\nIf you did not expect this, ignore this email.";
+            $"{subject}\n\n{link}\n\nYou have been invited as {role}. Open the single-use link above to set a "
+                + $"first password for this email address, or sign in with your existing Intelibill account; it expires at {expiresAt:O}.\n"
+                + "Accepting adds this shop to your account. It does not give the shop control of "
+                + "your sign-in details.\nIf you did not expect this, ignore this email.";
         QueueInvitation(invitationId, destination, subject, body, expiresAt);
     }
 
@@ -49,7 +53,8 @@ internal sealed class IdentityMailOutbox(IEmailOwnershipRepository repository, I
 
     public void QueuePasswordChangedNotice(string destination) => Queue(null, destination, "Your Intelibill password was changed",
         "The password for your Intelibill account was just changed, and every device signed in to it has been signed out.\n\n" +
-        "If you made this change, no action is needed. If this was not you, reset your password from the sign-in page and contact support immediately.",
+        "If you made this change, no action is needed. If this was not you, reset your password from the "
+            + "sign-in page and contact support immediately.",
         DateTimeOffset.UtcNow.AddDays(1));
 
     internal static string BuildPasswordResetBody(string resetLink, DateTimeOffset expiresAt)
@@ -73,7 +78,8 @@ internal sealed class IdentityMailOutbox(IEmailOwnershipRepository repository, I
     }
 
     public void QueueSecurityNotice(string destination) => Queue(null, destination, "Your Intelibill email changed",
-        "Your Intelibill sign-in email was changed. Existing sessions have been signed out. If this was not you, contact support immediately.",
+        "Your Intelibill sign-in email was changed. Existing sessions have been signed out. If this was not "
+            + "you, contact support immediately.",
         DateTimeOffset.UtcNow.AddDays(1));
     private void QueueInvitation(Guid invitationId, string destination, string subject, string body, DateTimeOffset expiresAt) =>
         repository.AddMail(IdentityMail.CreateForInvitation(invitationId, destination, Encrypt(destination, subject, body), expiresAt));

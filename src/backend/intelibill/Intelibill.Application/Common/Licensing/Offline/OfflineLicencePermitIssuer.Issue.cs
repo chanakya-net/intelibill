@@ -20,21 +20,10 @@ public sealed partial class OfflineLicencePermitIssuer
 
         var (licence, head, auth) = admitted.Value;
         // Lock order: licence fence -> actor row (shared) -> shop profile (shared) -> expiry fence -> till -> evidence.
-        var shopLock = await actors.TryLockShopAsync(completion.ShopId, forShare: true, ct);
-        if (shopLock != RowLockOutcome.Acquired)
+        var tax = await LockShopAndReadProfileAsync(completion.ShopId, ct);
+        if (tax.IsError)
         {
-            return shopLock == RowLockOutcome.TimedOut ? PermitErrors.Busy : PermitErrors.ScopeMismatch;
-        }
-
-        var shopTax = await store.ReadShopTaxProfileAsync(completion.ShopId, ct);
-        if (shopTax is null)
-        {
-            return PermitErrors.ScopeMismatch;
-        }
-
-        if (shopTax.OfflineCutoverDrainStartedAt is not null)
-        {
-            return PermitErrors.TaxProfileCutoverDraining;
+            return tax.Errors;
         }
 
         var tillGate = await gates.EnterAsync(completion.ShopId, session.UserId, tillSessionId, Now(), ct);
@@ -50,7 +39,7 @@ public sealed partial class OfflineLicencePermitIssuer
         }
 
         var (grant, lease, snapshot) = loaded.Value;
-        if (CheckTaxProfileRevision(shopTax, lease, completion) is { } taxProfileError)
+        if (CheckTaxProfileRevision(tax.Value, lease, completion) is { } taxProfileError)
         {
             return taxProfileError;
         }
@@ -81,7 +70,7 @@ public sealed partial class OfflineLicencePermitIssuer
             return PermitErrors.CoverageCutoff;
         }
 
-        var stored = await SignAndStoreAsync(completion, tillGate.Value.TillSessionId, grant, head, caps, window.Value, ct);
+        var stored = await SignAndStoreAsync(completion, tillGate.Value.TillSessionId, grant, head, (caps, window.Value), ct);
         if (stored.IsError)
         {
             return stored.FirstError.Code == PermitErrors.SigningUnavailable.Code
@@ -213,10 +202,16 @@ public sealed partial class OfflineLicencePermitIssuer
             : evidence;
     }
 
-    private async Task<ErrorOr<OfflinePermitEvidence>> SignAndStoreAsync(OfflineSnapshotCompletion completion,
-        Guid? verifiedTillSessionId, OfflineLicenseGrant grant, VerifiedHead head, OfflinePermitCaps caps,
-        OfflinePermitWindow window, CancellationToken ct)
+    private async Task<ErrorOr<OfflinePermitEvidence>> SignAndStoreAsync(
+        OfflineSnapshotCompletion completion,
+        Guid? verifiedTillSessionId,
+        OfflineLicenseGrant grant,
+        VerifiedHead head,
+        (OfflinePermitCaps Caps, OfflinePermitWindow Window) validity,
+        CancellationToken ct)
     {
+        var (caps, window) = validity;
+
         var permit = new OfflineLicensePermitV1(OfflinePermitContractV1.Version, Guid.NewGuid(), grant.Id,
             OfflinePermitContractV1.Digest(grant.SignedGrant), grant.ShopId, grant.AccountId, grant.UserId, grant.SessionId,
             grant.DeviceId, grant.LeaseId, completion.SnapshotId, grant.AccountRevision, grant.ShopRevision,
@@ -331,4 +326,26 @@ public sealed partial class OfflineLicencePermitIssuer
         grant.AccountEvidenceId, grant.ShopEvidenceId, grant.AuthorityVerifiedAt, grant.AuthorityValidUntil, grant.UserId,
         grant.SessionId, grant.DeviceId, grant.LeaseId, grant.MembershipAuthorityVersion, grant.SessionScopeVersion,
         grant.DeviceVerifiedAt, grant.AuthDeadline, grant.CapturedAt);
+
+    private async Task<ErrorOr<OfflineShopTaxProfileFacts>> LockShopAndReadProfileAsync(Guid shopId, CancellationToken ct)
+    {
+        var shopLock = await actors.TryLockShopAsync(shopId, forShare: true, ct);
+        if (shopLock != RowLockOutcome.Acquired)
+        {
+            return shopLock == RowLockOutcome.TimedOut ? PermitErrors.Busy : PermitErrors.ScopeMismatch;
+        }
+
+        var shopTax = await store.ReadShopTaxProfileAsync(shopId, ct);
+        if (shopTax is null)
+        {
+            return PermitErrors.ScopeMismatch;
+        }
+
+        if (shopTax.OfflineCutoverDrainStartedAt is not null)
+        {
+            return PermitErrors.TaxProfileCutoverDraining;
+        }
+
+        return shopTax;
+    }
 }

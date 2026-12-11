@@ -17,6 +17,7 @@ public sealed record UnbilledLotPage(UnbilledReceiptLotDto[] Items, Guid? NextCu
 public sealed class GetUnbilledReceiptLotsQueryHandler(
     IShopRepository shops, ISupplierBillRepository bills, IBusinessClock clock, ISupplierRepository suppliers)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<UnbilledLotPage>> HandleAsync(GetUnbilledReceiptLotsQuery query, CancellationToken ct)
     {
@@ -62,4 +63,5 @@ public sealed class GetUnbilledReceiptLotsQueryHandler(
             lot.PurchaseOrderReceiptId)).ToArray();
         return new UnbilledLotPage(result, lots.Count > size ? result[^1].ReceiptValueId : null);
     }
+#pragma warning restore CA1062
 }

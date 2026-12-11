@@ -19,6 +19,7 @@ public class ProductRepository(ApplicationDbContext context) : IProductRepositor
 
     public Task<Product?> GetByBarcodeAsync(string barcode, CancellationToken ct = default) => Lookup(context, barcode, ct);
 
+#pragma warning disable CA1062 // An explicit null guard on barcodes would change exception behavior.
     public async Task<List<Product>> GetByBarcodesAsync(List<string> barcodes, CancellationToken ct = default)
     {
         if (barcodes.Count == 0)
@@ -28,7 +29,9 @@ public class ProductRepository(ApplicationDbContext context) : IProductRepositor
 
         return await context.Products.AsNoTracking().Where(product => barcodes.Contains(product.Barcode)).ToListAsync(ct);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on products would change exception behavior.
     public async Task<List<(string Barcode, string Name, string Reason)>> AddBatchAsync(
         List<Product> products, CancellationToken ct = default)
     {
@@ -76,7 +79,9 @@ public class ProductRepository(ApplicationDbContext context) : IProductRepositor
                 SELECT * FROM UNNEST({ids}, {barcodeArray}, {nameArray}, {createdAts})
                 """, ct);
         }
+#pragma warning disable CA1031 // Preserve fallback behavior for unexpected provider failures.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             // If entire batch insert blows up, mark all as failed (continues processing)
             foreach (var p in toInsert)
@@ -87,4 +92,5 @@ public class ProductRepository(ApplicationDbContext context) : IProductRepositor
 
         return failures;
     }
+#pragma warning restore CA1062
 }

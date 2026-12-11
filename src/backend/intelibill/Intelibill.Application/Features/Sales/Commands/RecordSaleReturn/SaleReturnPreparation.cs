@@ -29,6 +29,7 @@ public sealed class SaleReturnPreparation(
     ISaleReturnNumberGenerator saleReturnNumberGenerator,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An explicit null guard on command would change exception behavior.
     public async Task<ErrorOr<SaleReturnLockTarget>> ResolveSaleTargetAsync(
         RecordSaleReturnCommand command,
         bool ownsTransaction,
@@ -41,7 +42,9 @@ public sealed class SaleReturnPreparation(
 
         return Errors.Sale.NotFound(command.SaleId);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on command would change exception behavior.
     public async Task<ErrorOr<SaleReturnPrepared>> PrepareAsync(
         RecordSaleReturnCommand command,
         DateTimeOffset processedAt,
@@ -101,6 +104,7 @@ public sealed class SaleReturnPreparation(
             businessDay,
             returnNumber);
     }
+#pragma warning restore CA1062
 
     private static SaleReturnValidationRequest BuildValidationRequest(
         RecordSaleReturnCommand command,

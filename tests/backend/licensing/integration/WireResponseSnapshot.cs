@@ -16,19 +16,21 @@ namespace Intelibill.Licensing.Integration.Tests;
 internal sealed partial class WireResponseSnapshot
 {
     // Headers that vary by transport or run, not by contract.
-    private static readonly HashSet<string> IgnoredHeaders = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> IgnoredHeaders =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "Date", "Server", "Transfer-Encoding", "Content-Length", "traceparent", "tracestate", "Request-Context",
-    };
+    ];
 
     // Values that are fresh per run (CSRF proofs, setup secrets, tokens). Their presence and shape is the contract.
-    private static readonly HashSet<string> SecretProperties = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> SecretProperties =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "requestToken", "setupSecret", "otpauthUri", "token", "accessToken", "refreshToken", "proof", "csrf",
         "recoveryCode", "recoveryCodes", "invitationToken",
-    };
+    ];
 
-    private readonly Dictionary<string, string> _guids = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _guids = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>Applied to a JSON body before normalisation, to remove what a route itself leaves unordered or volatile.</summary>
     internal Action<JsonNode>? Stabilize { get; init; }

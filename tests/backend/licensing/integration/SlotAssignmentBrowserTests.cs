@@ -8,9 +8,11 @@ namespace Intelibill.Licensing.Integration.Tests;
 public sealed class SlotAssignmentBrowserTests(LicensingPostgreSqlFixture database, ITestOutputHelper output)
     : IClassFixture<LicensingPostgreSqlFixture>
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [SlotBrowserFact]
     [Trait("Category", "Browser")]
     public async Task OwnerAssignsUnusedSlotInChromium()
+#pragma warning restore CA1506
     {
         var directory = Environment.GetEnvironmentVariable("SLOT_ASSIGNMENT_EVIDENCE_DIR");
         Assert.False(string.IsNullOrWhiteSpace(directory));
@@ -119,7 +121,8 @@ public sealed class SlotAssignmentBrowserTests(LicensingPostgreSqlFixture databa
         Assert.Equal(1L, await f.CountAsync("checkout_orders"));
         Assert.Equal(1L, await f.CountAsync("verified_payments"));
         Assert.Equal(1L, await f.Checkout.Delivery.MerchantScalarAsync(
-            $"SELECT count(*) FROM shop_license_states WHERE shop_id='{shop}' AND term_id='{term}' AND starts_at='2028-02-14T04:30:00Z' AND next_boundary='2028-02-29T04:30:00Z'"));
+            $"SELECT count(*) FROM shop_license_states WHERE shop_id='{shop}' AND term_id='{term}' AND " +
+            $"starts_at='2028-02-14T04:30:00Z' AND next_boundary='2028-02-29T04:30:00Z'"));
         Assert.Equal(0L, await f.Checkout.Delivery.MerchantScalarAsync(
             $"SELECT count(*) FROM shop_memberships WHERE shop_id='{shop}' AND user_id='{p.Payer.UserId}'"));
 

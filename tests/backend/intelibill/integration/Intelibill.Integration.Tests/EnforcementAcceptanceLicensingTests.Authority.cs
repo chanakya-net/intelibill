@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class EnforcementAcceptanceLicensingTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData("discount-create")]

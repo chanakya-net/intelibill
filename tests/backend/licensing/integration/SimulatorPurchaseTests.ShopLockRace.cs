@@ -52,7 +52,9 @@ public sealed partial class SimulatorPurchaseTests
 
     private static async Task<TableFence> ShopLockFenceAsync(SimulatorPurchaseFixture fixture, Guid shop)
     {
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         var connection = new NpgsqlConnection(fixture.Hosts.LicensingOwner.ConnectionString);
+#pragma warning restore CA2000
         await connection.OpenAsync();
         var transaction = await connection.BeginTransactionAsync();
         await using var command = new NpgsqlCommand(

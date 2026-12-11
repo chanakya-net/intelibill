@@ -13,6 +13,7 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class OfflinePermitIssuanceLicensingTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     /// <summary>
     /// Exercises delayed key resolution, provider exceptions (resolution and signing), an unusable
     /// public-only local key and caller cancellation through the real OfflinePermitSigningKeys seam.
@@ -98,6 +99,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
             () => signer.SignAsync(OfflinePermitContractV1.PermitType, [1, 2, 3], cts.Token));
         Assert.Equal(new Evidence(1, 0, 1), await EvidenceAsync(actor.Shop));
     }
+#pragma warning restore CA1506
 
     private ApiWebApplicationFactory CreateSignerHost(IMerchantBillingSigningKeys testKeys, TimeSpan budget, string databaseName) =>
         CreateHost(configure: services =>

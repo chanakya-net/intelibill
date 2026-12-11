@@ -6,6 +6,7 @@ namespace Intelibill.Infrastructure.Data;
 public partial class ApplicationDbContext
 {
 
+#pragma warning disable IB1004 // Keep the database function signature and parameter order.
     [DbFunction("coverage_transfer_shop_inspect", "public")]
     internal IQueryable<CoverageTransferShopInspectResult> CoverageTransferShopInspect(
         Guid? argument0,
@@ -19,6 +20,7 @@ public partial class ApplicationDbContext
         long? argument8,
         string? argument9,
         DateTimeOffset? argument10) =>
+#pragma warning restore IB1004
         FromExpression(
             () => CoverageTransferShopInspect(
             argument0,

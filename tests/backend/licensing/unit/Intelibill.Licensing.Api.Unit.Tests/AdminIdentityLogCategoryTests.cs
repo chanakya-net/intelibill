@@ -14,7 +14,7 @@ public sealed class AdminIdentityLogCategoryTests
     [Fact]
     public void Invitation_and_recovery_controllers_write_under_their_historical_categories()
     {
-        var loggers = new RecordingLoggerFactory();
+        using var loggers = new RecordingLoggerFactory();
 
         // Only the logger factory is read while a controller is constructed; the other collaborators are never touched.
         _ = new AdminInvitationController(null!, null!, null!, null!, loggers);

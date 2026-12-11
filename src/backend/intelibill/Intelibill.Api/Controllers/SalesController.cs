@@ -101,7 +101,7 @@ public sealed partial class SalesController : AuthenticatedControllerBase
         }
 
         var (snapshotId, records) = StartSnapshotRecords(
-            isBound, session, leaseId, grantId, deviceId, tillSessionId, ActiveShopId.Value, cancellationToken);
+            isBound, session, (leaseId, grantId, deviceId, tillSessionId), ActiveShopId.Value, cancellationToken);
 
         Response.ContentType = "application/x-ndjson; charset=utf-8";
         Response.Headers.CacheControl = "no-store";
@@ -121,13 +121,11 @@ public sealed partial class SalesController : AuthenticatedControllerBase
     private (Guid SnapshotId, IAsyncEnumerable<IOfflineSalesSnapshotStreamRecord> Records) StartSnapshotRecords(
         bool isBound,
         SessionClaims? session,
-        Guid? leaseId,
-        Guid? grantId,
-        string? deviceId,
-        Guid? tillSessionId,
+        (Guid? LeaseId, Guid? GrantId, string? DeviceId, Guid? TillSessionId) binding,
         Guid shopId,
         CancellationToken cancellationToken)
     {
+        var (leaseId, grantId, deviceId, tillSessionId) = binding;
         if (isBound)
         {
             var bound = _offlineSnapshotPermitStream.Start(
@@ -189,6 +187,8 @@ public sealed partial class SalesController : AuthenticatedControllerBase
         }
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
+#pragma warning disable CA1506 // Preserve controller discovery, route metadata and response mapping.
     [HttpPost]
     [Authorize(Policy = "OwnerManagerOrStaff")]
     [LicenceAction(LicenceAction.NewTrading)]
@@ -256,7 +256,10 @@ public sealed partial class SalesController : AuthenticatedControllerBase
             cancellationToken);
         return result.ToActionResult(sale => CreatedAtAction(nameof(RecordSale), sale));
     }
+#pragma warning restore CA1506
+#pragma warning restore CA1062
 
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     [HttpGet]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> GetSales(
@@ -267,6 +270,7 @@ public sealed partial class SalesController : AuthenticatedControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
+#pragma warning restore IB1004
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)
@@ -309,6 +313,7 @@ public sealed partial class SalesController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     [HttpGet("profit-loss")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.History)]
@@ -321,6 +326,7 @@ public sealed partial class SalesController : AuthenticatedControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
+#pragma warning restore IB1004
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)

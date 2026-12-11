@@ -24,9 +24,11 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
     private const string Config = "playwright.complimentary-grant.config.ts";
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [ComplimentaryGrantBrowserFact]
     [Trait("Category", "Browser")]
     public async Task BothConsumersExplainComplimentaryAccessWithoutChangingCommerce()
+#pragma warning restore CA1506
     {
         var evidence = Environment.GetEnvironmentVariable("COMPLIMENTARY_GRANT_EVIDENCE_DIR");
         Assert.False(string.IsNullOrWhiteSpace(evidence), "Set COMPLIMENTARY_GRANT_EVIDENCE_DIR for the required browser observations.");

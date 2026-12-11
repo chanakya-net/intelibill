@@ -50,6 +50,7 @@ public sealed class CorrectReceiptCostCommandHandler(
 {
     private static readonly CorrectReceiptCostCommandValidator Validator = new();
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<ReceiptCostCorrectionResultDto>> HandleAsync(
         CorrectReceiptCostCommand command,
@@ -91,6 +92,7 @@ public sealed class CorrectReceiptCostCommandHandler(
             ct => CorrectAsync(command, ct),
             cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<Error?> CheckAuthorityAsync(CorrectReceiptCostCommand command, CancellationToken ct)
     {

@@ -46,7 +46,8 @@ public sealed partial class SessionRefreshTests(LicensingPostgreSqlFixture datab
         Assert.Equal(1L, await CountAsync(signed, "admin_refresh_credentials WHERE consumed_at IS NOT NULL"));
         Assert.Equal(1L, await CountAsync(signed, $"admin_refresh_credentials WHERE token_hash = {Digest(successor)}"));
         Assert.Equal(0L, await CountAsync(signed,
-            $"admin_refresh_credentials c WHERE strpos(row_to_json(c)::text, '{root}') > 0 OR strpos(row_to_json(c)::text, '{successor}') > 0"));
+            $"admin_refresh_credentials c WHERE strpos(row_to_json(c)::text, '{root}') > 0 OR " +
+            $"strpos(row_to_json(c)::text, '{successor}') > 0"));
     }
 
     [Fact]
@@ -74,10 +75,14 @@ public sealed partial class SessionRefreshTests(LicensingPostgreSqlFixture datab
         var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync();
         var clock = new OwnerBootstrapTests.TestClock();
         settings ??= Settings();
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         var api = new LicensingApiFactory(runtime, clock: clock, settings: settings);
+#pragma warning restore CA2000
         var (enrollment, password, seed) = await MfaEnrollmentTests.EnrollSignInOwnerAsync(api, clock);
         enrollment.Dispose();
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
         var browser = new SessionRefreshCookieBrowser(RawClient(api));
+#pragma warning restore CA2000
         var csrf = await ReadCsrfAsync(browser);
         using var response = await browser.SendAsync(HttpMethod.Post, SignIn, new
         {

@@ -47,9 +47,12 @@ using static Intelibill.Domain.Enums.MembershipStatus;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed partial class LicenceActionClassificationTests(PostgreSqlTestFixture fixture)
+#pragma warning restore CA1506
 {
+#pragma warning disable CA1062 // An explicit null guard on type would change exception behavior.
     [Theory]
     [InlineData(typeof(InventoryController), nameof(InventoryController.CorrectReceiptCost), LicenceAction.SourceCorrection)]
     [InlineData(typeof(CorrectReceiptCostCommandHandler), nameof(
@@ -67,7 +70,9 @@ public sealed partial class LicenceActionClassificationTests(PostgreSqlTestFixtu
         string methodName,
         LicenceAction action) =>
         Assert.Equal(action, type.GetMethod(methodName)?.GetCustomAttribute<LicenceActionAttribute>()?.Action);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on type would change exception behavior.
     [Theory]
     [InlineData(typeof(InventoryController), nameof(InventoryController.AddInventory))]
     [InlineData(typeof(InventoryController), nameof(InventoryController.AddInventoryBatch))]
@@ -75,7 +80,9 @@ public sealed partial class LicenceActionClassificationTests(PostgreSqlTestFixtu
     [InlineData(typeof(AddInventoryBatchCommandHandler), nameof(AddInventoryBatchCommandHandler.HandleAsync))]
     public void Intake_entry_points_require_new_trading_access(Type type, string methodName) =>
         Assert.Equal(LicenceAction.NewTrading, type.GetMethod(methodName)?.GetCustomAttribute<LicenceActionAttribute>()?.Action);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on type would change exception behavior.
     [Theory]
     [InlineData(typeof(PurchaseOrdersController), nameof(PurchaseOrdersController.CreatePurchaseOrderDraft), LicenceAction.NewTrading)]
     [InlineData(typeof(CreatePurchaseOrderDraftCommandHandler), nameof(
@@ -99,6 +106,7 @@ public sealed partial class LicenceActionClassificationTests(PostgreSqlTestFixtu
     public void Purchasing_routes_and_handlers_distinguish_new_work_from_history_and_corrections(
         Type type, string methodName, LicenceAction action) =>
         Assert.Equal(action, type.GetMethod(methodName)?.GetCustomAttribute<LicenceActionAttribute>()?.Action);
+#pragma warning restore CA1062
 
     [Fact]
     public void Keyed_receipt_endpoint_allows_recovery_to_reach_the_source_decision()
@@ -134,6 +142,7 @@ public sealed partial class LicenceActionClassificationTests(PostgreSqlTestFixtu
             $"{failures.Length} missing or ambiguous licence classifications:\n{string.Join("\n", failures)}");
     }
 
+#pragma warning disable CA1062 // An explicit null guard on type would change exception behavior.
     [Theory]
     [InlineData(typeof(ItemsController), nameof(ItemsController.AddItem), LicenceAction.OperationalCapacity)]
     [InlineData(typeof(ServicesController), nameof(ServicesController.AddService), LicenceAction.OperationalCapacity)]
@@ -150,7 +159,9 @@ public sealed partial class LicenceActionClassificationTests(PostgreSqlTestFixtu
     [InlineData(typeof(EditSupplierCommandHandler), nameof(EditSupplierCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
     public void Definition_routes_and_messages_keep_their_classifications(Type type, string methodName, LicenceAction action) =>
         Assert.Equal(action, type.GetMethod(methodName)?.GetCustomAttribute<LicenceActionAttribute>()?.Action);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on type would change exception behavior.
     [Theory]
     [InlineData(typeof(ShopsController), nameof(ShopsController.GetSetup), LicenceAction.History)]
     [InlineData(typeof(ShopsController), nameof(ShopsController.UpdateSetupPreferences), LicenceAction.BasicShopSetup)]
@@ -182,7 +193,9 @@ public sealed partial class LicenceActionClassificationTests(PostgreSqlTestFixtu
         DeleteBankAccountCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
     public void Shop_setup_and_operating_settings_have_distinct_classifications(Type type, string methodName, LicenceAction action) =>
         Assert.Equal(action, type.GetMethod(methodName)?.GetCustomAttribute<LicenceActionAttribute>()?.Action);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on type would change exception behavior.
     [Theory]
     [InlineData(typeof(SalesController), nameof(SalesController.PreviewSaleReturn), false)]
     [InlineData(typeof(SalesController), nameof(SalesController.RecordSaleReturn), true)]
@@ -197,6 +210,7 @@ public sealed partial class LicenceActionClassificationTests(PostgreSqlTestFixtu
         Assert.Equal(LicenceAction.SourceCorrection, method.GetCustomAttribute<LicenceActionAttribute>()?.Action);
         Assert.Equal(checksRecovery, method.GetCustomAttribute<SuspensionAtSourceAttribute>()?.CheckRecovery ?? false);
     }
+#pragma warning restore CA1062
 
     [Fact]
     public void Cancellation_routes_require_source_correction_with_recovery_on_the_keyed_write()

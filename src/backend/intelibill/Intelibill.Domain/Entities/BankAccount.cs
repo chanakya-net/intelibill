@@ -14,6 +14,7 @@ public sealed class BankAccount : BaseEntity
 
     private BankAccount() { }
 
+#pragma warning disable CA1062 // An explicit null guard on accountNumber and bankName would change exception behavior.
     public static BankAccount Create(
         Guid shopId,
         string bankName,
@@ -32,7 +33,9 @@ public sealed class BankAccount : BaseEntity
             AccountHolderName = accountHolderName?.Trim()
         };
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on accountNumber and bankName would change exception behavior.
     public void Update(
         string bankName,
         string accountNumber,
@@ -46,4 +49,5 @@ public sealed class BankAccount : BaseEntity
         IfscCode = ifscCode?.Trim();
         AccountHolderName = accountHolderName?.Trim();
     }
+#pragma warning restore CA1062
 }

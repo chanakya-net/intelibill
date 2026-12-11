@@ -33,8 +33,12 @@ public sealed partial class MfaEnrollmentTests
         Assert.True(stored.Length > 0);
         foreach (var value in values)
         {
+#pragma warning disable xUnit2022 // Keep the original assertion and its failure diagnostics.
             Assert.True(!stored.Contains(value, StringComparison.Ordinal), "Persisted data contained a plaintext credential.");
+#pragma warning restore xUnit2022
+#pragma warning disable xUnit2022 // Keep the original assertion and its failure diagnostics.
             Assert.True(
+#pragma warning restore xUnit2022
                 !logs.Events.Any(entry => entry.Contains(value, StringComparison.Ordinal)),
                 "Diagnostic output contained a plaintext credential.");
         }

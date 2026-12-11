@@ -143,7 +143,7 @@ public class MakeSupplierPaymentCommandHandlerTests
     [Fact]
     public async Task HandleAsync_ManagerRole_ReturnsSuccess()
     {
-        var (owner, shop, supplier) = BuildOwnerShopSupplier();
+        var (_, shop, supplier) = BuildOwnerShopSupplier();
         var manager = User.CreateWithEmail("manager@test.com", "hash", "Manager", "User");
         manager.AddShopMembership(ShopMembership.Create(shop.Id, manager.Id, ShopRole.Manager, false));
 
@@ -158,7 +158,7 @@ public class MakeSupplierPaymentCommandHandlerTests
     [Fact]
     public async Task HandleAsync_StaffRole_ReturnsForbidden()
     {
-        var (owner, shop, supplier) = BuildOwnerShopSupplier();
+        var (_, shop, supplier) = BuildOwnerShopSupplier();
         var staff = User.CreateWithEmail("staff@test.com", "hash", "Staff", "User");
         staff.AddShopMembership(ShopMembership.Create(shop.Id, staff.Id, ShopRole.Staff, false));
 

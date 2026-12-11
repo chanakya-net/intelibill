@@ -66,6 +66,40 @@ public sealed class Program
         builder.Services.AddSingleton<BillingChangeHintPublisher>();
         builder.Services.AddSingleton<IBillingChangeHintPublisher>(
             provider => provider.GetRequiredService<BillingChangeHintPublisher>());
+        ConfigureAdminAccess(builder);
+        // In-process dispatch only: controllers invoke the handlers Wolverine discovers in Licensing.Application.
+        builder.Services.AddLicensingMessaging(typeof(Program).Assembly, LicensingMessaging.HandlerAssembly);
+
+        var app = builder.Build();
+        ConfigurePipeline(app);
+        return app;
+    }
+
+    private static void ConfigurePipeline(WebApplication app)
+    {
+        // First, so every failure — probes included — answers the shared safe envelope.
+        app.UseMiddleware<ExceptionHandlingMiddleware>();
+        app.MapGet("/health/live", (HttpContext context) => Probe(context, "live")).AllowAnonymous();
+        app.MapGet("/health/ready", async (HttpContext context, LicensingDatabaseReadiness database) =>
+        {
+            var ready = await database.IsReadyAsync(context.RequestAborted);
+            return ready ? Probe(context, "ready") : Probe(context, "unavailable", StatusCodes.Status503ServiceUnavailable);
+        }).AllowAnonymous();
+        app.MapLicensingApiReference();
+
+        app.UseRouting();
+        app.UseMiddleware<AdminRequestBoundary>();
+        app.UseCustomerBillingNoStore();
+        app.MapHub<BillingChangeHintsHub>(BillingChangeHintV1.Path).AllowAnonymous();
+        app.MapShopRegistrations();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapControllers();
+        app.MapFinanceUpdates();
+    }
+
+    private static void ConfigureAdminAccess(WebApplicationBuilder builder)
+    {
         builder.Services.AddBootstrapAuthorization();
         builder.Services.AddScoped<BootstrapRequestGate>();
         builder.Services.AddProviderSessions(builder.Environment);
@@ -87,30 +121,6 @@ public sealed class Program
             options.Cookie.Path = BootstrapHttp.Path;
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         });
-        // In-process dispatch only: controllers invoke the handlers Wolverine discovers in Licensing.Application.
-        builder.Services.AddLicensingMessaging(typeof(Program).Assembly, LicensingMessaging.HandlerAssembly);
-
-        var app = builder.Build();
-        // First, so every failure — probes included — answers the shared safe envelope.
-        app.UseMiddleware<ExceptionHandlingMiddleware>();
-        app.MapGet("/health/live", (HttpContext context) => Probe(context, "live")).AllowAnonymous();
-        app.MapGet("/health/ready", async (HttpContext context, LicensingDatabaseReadiness database) =>
-        {
-            var ready = await database.IsReadyAsync(context.RequestAborted);
-            return ready ? Probe(context, "ready") : Probe(context, "unavailable", StatusCodes.Status503ServiceUnavailable);
-        }).AllowAnonymous();
-        app.MapLicensingApiReference();
-
-        app.UseRouting();
-        app.UseMiddleware<AdminRequestBoundary>();
-        app.UseCustomerBillingNoStore();
-        app.MapHub<BillingChangeHintsHub>(BillingChangeHintV1.Path).AllowAnonymous();
-        app.MapShopRegistrations();
-        app.UseAuthentication();
-        app.UseAuthorization();
-        app.MapControllers();
-        app.MapFinanceUpdates();
-        return app;
     }
 
     private static IResult Probe(HttpContext context, string status, int statusCode = StatusCodes.Status200OK)

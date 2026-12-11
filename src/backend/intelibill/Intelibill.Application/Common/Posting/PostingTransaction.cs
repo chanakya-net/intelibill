@@ -14,18 +14,22 @@ namespace Intelibill.Application.Common.Posting;
 /// </remarks>
 public static class PostingTransaction
 {
+#pragma warning disable CA1062 // An explicit null guard on action and unitOfWork would change exception behavior.
     public static Task<ErrorOr<T>> RunAsync<T>(
         IUnitOfWork unitOfWork,
         Func<CancellationToken, Task<ErrorOr<T>>> action,
         CancellationToken cancellationToken) =>
         RunAsync(unitOfWork, action, unitOfWork.CommitTransactionAsync, cancellationToken);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on action and unitOfWork would change exception behavior.
     /// <summary>Saves staged writes and commits before the unit of work publishes domain events.</summary>
     public static Task<ErrorOr<T>> RunAndSaveAsync<T>(
         IUnitOfWork unitOfWork,
         Func<CancellationToken, Task<ErrorOr<T>>> action,
         CancellationToken cancellationToken) =>
         RunAsync(unitOfWork, action, unitOfWork.SaveChangesAndCommitAsync, cancellationToken);
+#pragma warning restore CA1062
 
     private static async Task<ErrorOr<T>> RunAsync<T>(
         IUnitOfWork unitOfWork,

@@ -286,7 +286,8 @@ public sealed partial class CoverageTransferConsentTests
 
     private static (Outcome, string?) Result(CoverageTransferReviewCheck check) => (check.Outcome, check.Reason);
 
-    /// <summary>The production evaluator CoverageTransferApproval will call, resolved from the licensing host exactly as registered.</summary>
+    /// <summary>The production evaluator CoverageTransferApproval will call, resolved from the licensing host exactly as
+    /// registered.</summary>
     internal static async Task<CoverageTransferReviewCheck> CheckAsync(Scenario s, Guid id, long revision, string digest)
     {
         await using var scope = s.F.Hosts.Licensing.Services.CreateAsyncScope();

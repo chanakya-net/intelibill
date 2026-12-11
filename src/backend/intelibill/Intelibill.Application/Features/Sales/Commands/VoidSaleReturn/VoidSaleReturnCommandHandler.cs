@@ -29,6 +29,7 @@ public sealed class VoidSaleReturnCommandHandler(
     IFinancialOperationExecutor executor,
     Intelibill.Application.Features.Expiry.BatchDispositionService dispositions)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<Success>> HandleAsync(
         VoidSaleReturnCommand command,
@@ -71,6 +72,7 @@ public sealed class VoidSaleReturnCommandHandler(
                 token => ExecuteAsync(command, shop, false, token), cancellationToken);
         return result.IsError ? result.Errors : Result.Success;
     }
+#pragma warning restore CA1062
 
     private Task<ErrorOr<SaleReturnOperationOutcome>> ExecuteAsync(
         VoidSaleReturnCommand command,
@@ -128,16 +130,6 @@ public sealed class VoidSaleReturnCommandHandler(
 
         var (saleReturn, sale) = source.Value;
 
-        // Validate the source's immutable payout evidence before stock, credit or accounting changes.
-        if (command.SettlementEvidence is { } evidence)
-        {
-            var recorded = saleReturn.RecordVoidSettlementEvidence(evidence);
-            if (recorded.IsError)
-            {
-                return recorded.Errors;
-            }
-        }
-
         // Locked so a redemption cannot land between this check and the void.
         var creditNote = await creditNoteRepository.GetBySaleReturnIdForUpdateWithRedemptionsAsync(
             command.ShopId, command.SaleReturnId, cancellationToken);
@@ -172,19 +164,7 @@ public sealed class VoidSaleReturnCommandHandler(
             return stockReversals.Errors;
         }
 
-        CustomerLedgerEntry? returnCreditReversal = null;
-        if (saleReturn.DueReductionAmount > 0m && sale.CustomerId.HasValue)
-        {
-            var ledgerResult = CreateReturnCreditReversal(command, saleReturn, sale, voidDate);
-            if (ledgerResult.IsError)
-            {
-                return ledgerResult.Errors;
-            }
-
-            returnCreditReversal = ledgerResult.Value;
-        }
-
-        var voided = VoidSourceAndCreditNote(command, saleReturn, creditNote, processedAt, voidDate);
+        var voided = VoidWithLedgerReversal(command, saleReturn, sale, creditNote, processedAt, voidDate);
         if (voided.IsError)
         {
             return voided.Errors;
@@ -192,7 +172,7 @@ public sealed class VoidSaleReturnCommandHandler(
 
         await stockPoster.AddReversalsAsync(stockReversals.Value, cancellationToken);
 
-        if (returnCreditReversal is not null)
+        if (voided.Value is { } returnCreditReversal)
         {
             await customerLedgerEntryRepository.AddAsync(returnCreditReversal, cancellationToken);
         }
@@ -236,6 +216,16 @@ public sealed class VoidSaleReturnCommandHandler(
         if (SaleReturnSourcePolicy.Check(licence, sale, businessClock, saleReturn) is { } denied)
         {
             return denied;
+        }
+
+        // Validate the source's immutable payout evidence before stock, credit or accounting changes.
+        if (command.SettlementEvidence is { } evidence)
+        {
+            var recorded = saleReturn.RecordVoidSettlementEvidence(evidence);
+            if (recorded.IsError)
+            {
+                return recorded.Errors;
+            }
         }
 
         return (saleReturn, sale);
@@ -311,5 +301,34 @@ public sealed class VoidSaleReturnCommandHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return SaleReturnSourcePolicy.Check(licence, sale, businessClock, saleReturn) is { } saveDenied
             ? saveDenied : new SaleReturnOperationOutcome(saleReturn.Id, sale.Id);
+    }
+
+    private ErrorOr<CustomerLedgerEntry?> VoidWithLedgerReversal(
+        VoidSaleReturnCommand command,
+        SaleReturn saleReturn,
+        Sale sale,
+        CreditNote? creditNote,
+        DateTimeOffset processedAt,
+        DateOnly voidDate)
+    {
+        CustomerLedgerEntry? returnCreditReversal = null;
+        if (saleReturn.DueReductionAmount > 0m && sale.CustomerId.HasValue)
+        {
+            var ledgerResult = CreateReturnCreditReversal(command, saleReturn, sale, voidDate);
+            if (ledgerResult.IsError)
+            {
+                return ledgerResult.Errors;
+            }
+
+            returnCreditReversal = ledgerResult.Value;
+        }
+
+        var voided = VoidSourceAndCreditNote(command, saleReturn, creditNote, processedAt, voidDate);
+        if (voided.IsError)
+        {
+            return voided.Errors;
+        }
+
+        return returnCreditReversal;
     }
 }

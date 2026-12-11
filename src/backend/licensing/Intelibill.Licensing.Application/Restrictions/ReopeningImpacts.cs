@@ -9,9 +9,15 @@ namespace Intelibill.Licensing.Application.Restrictions;
 /// </summary>
 internal static class ReopeningImpacts
 {
-    internal static async Task<ReopeningImpact> ReadAsync(ISubscriptionStatusStore scope, ISubscriptionAccessFactsReader terms,
-        ISuspensionStore suspensions, TimeProvider lifecycleClock, Guid account, ReopeningTarget target, CancellationToken ct)
+    internal static async Task<ReopeningImpact> ReadAsync(
+        ISubscriptionStatusStore scope,
+        ISubscriptionAccessFactsReader terms,
+        ISuspensionStore suspensions,
+        TimeProvider lifecycleClock,
+        (Guid Account, ReopeningTarget Target) reopening,
+        CancellationToken ct)
     {
+        var (account, target) = reopening;
         var at = EntitlementSnapshotsV1.Instant(lifecycleClock);
         await scope.UseShopAsync(target.ShopId, ct);
         var coverage = SubscriptionStatusProjection.Choose(await terms.ReadShopAsync(target.ShopId, ct, at), at, commercial: false);

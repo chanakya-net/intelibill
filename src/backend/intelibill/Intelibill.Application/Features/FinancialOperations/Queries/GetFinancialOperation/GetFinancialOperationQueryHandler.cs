@@ -26,6 +26,7 @@ public sealed class GetFinancialOperationQueryHandler(
     IShopLicenceFence fence,
     ILiveSessionAuthority sessions)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.Recovery)]
     public async Task<ErrorOr<FinancialOperationDto>> Handle(
         GetFinancialOperationQuery query,
@@ -73,6 +74,7 @@ public sealed class GetFinancialOperationQueryHandler(
 
         return await ReadOutcomeAsync(query.ShopId, operationType.Value, key, cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<FinancialOperationDto>> RecoverUnderFenceAsync(GetFinancialOperationQuery query, FinancialOperationType type,
         string key, CancellationToken ct)

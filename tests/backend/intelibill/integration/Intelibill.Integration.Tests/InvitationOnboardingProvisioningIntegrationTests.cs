@@ -114,7 +114,7 @@ public sealed class InvitationOnboardingProvisioningIntegrationTests(PostgreSqlT
 
     private static async Task DeliverAllMailAsync(ApiWebApplicationFactory host)
     {
-        var worker = new IdentityMailWorker(
+        using var worker = new IdentityMailWorker(
             host.Services.GetRequiredService<IServiceScopeFactory>(),
             host.Services.GetRequiredService<ILogger<IdentityMailWorker>>());
 
@@ -215,32 +215,53 @@ public sealed class InvitationOnboardingProvisioningIntegrationTests(PostgreSqlT
             Assert.Equal(2, sharedInvites.Count);
             Assert.All(sharedInvites, invite => Assert.Equal(pendingShared.Id, invite.PendingUserId));
 
-            // Established account was not altered and received no pending row.
-            Assert.False(await db.Users.AnyAsync(u => u.PendingInvitationEmail == establishedEmail));
-            var establishedAfter = await db.Users.AsNoTracking().SingleAsync(u => u.Id == establishedId);
-            Assert.Equal(establishedBefore.Email, establishedAfter.Email);
-            Assert.Equal(establishedBefore.PasswordHash, establishedAfter.PasswordHash);
-            Assert.Equal(establishedBefore.IsLoginEnabled, establishedAfter.IsLoginEnabled);
-            Assert.Equal(establishedBefore.SecurityVersion, establishedAfter.SecurityVersion);
-
-            var existingInvite = await db.Set<ShopInvitation>().AsNoTracking()
-                .SingleAsync(i => i.ShopId == shop1 && i.Email == establishedEmail);
-            Assert.Null(existingInvite.PendingUserId);
-
-            // Verify every delivered invitation email pairs its recipient with the matching invitation hash.
-            var deliveredInvites = emailSink.Sent
-                .Where(m => m.Body.Contains("/invitations/accept#", StringComparison.Ordinal))
-                .ToList();
-            Assert.Equal(5, deliveredInvites.Count);
-            foreach (var delivered in deliveredInvites)
-            {
-                var (invitationId, token) = ParseInvitationLink(delivered.Body);
-                var row = await db.Set<ShopInvitation>().AsNoTracking().SingleAsync(i => i.Id == invitationId);
-                Assert.Equal(delivered.To, row.Email);
-                Assert.True(InvitationTokens.Matches(row.TokenHash, token));
-            }
+            await VerifySharedAddressInvitationsAsync(emailSink, shop1, establishedId, establishedEmail, establishedBefore, db);
         }
 
+        await VerifyInvitationReplacementAsync(host, client, shop1, owner1Token, addr1);
+    }
+
+    private static async Task VerifySharedAddressInvitationsAsync(
+        RecordingEmailService emailSink,
+        Guid shop1,
+        Guid establishedId,
+        string establishedEmail,
+        User establishedBefore,
+        ApplicationDbContext db)
+    {
+        // Established account was not altered and received no pending row.
+        Assert.False(await db.Users.AnyAsync(u => u.PendingInvitationEmail == establishedEmail));
+        var establishedAfter = await db.Users.AsNoTracking().SingleAsync(u => u.Id == establishedId);
+        Assert.Equal(establishedBefore.Email, establishedAfter.Email);
+        Assert.Equal(establishedBefore.PasswordHash, establishedAfter.PasswordHash);
+        Assert.Equal(establishedBefore.IsLoginEnabled, establishedAfter.IsLoginEnabled);
+        Assert.Equal(establishedBefore.SecurityVersion, establishedAfter.SecurityVersion);
+
+        var existingInvite = await db.Set<ShopInvitation>().AsNoTracking()
+            .SingleAsync(i => i.ShopId == shop1 && i.Email == establishedEmail);
+        Assert.Null(existingInvite.PendingUserId);
+
+        // Verify every delivered invitation email pairs its recipient with the matching invitation hash.
+        var deliveredInvites = emailSink.Sent
+            .Where(m => m.Body.Contains("/invitations/accept#", StringComparison.Ordinal))
+            .ToList();
+        Assert.Equal(5, deliveredInvites.Count);
+        foreach (var delivered in deliveredInvites)
+        {
+            var (invitationId, token) = ParseInvitationLink(delivered.Body);
+            var row = await db.Set<ShopInvitation>().AsNoTracking().SingleAsync(i => i.Id == invitationId);
+            Assert.Equal(delivered.To, row.Email);
+            Assert.True(InvitationTokens.Matches(row.TokenHash, token));
+        }
+    }
+
+    private static async Task VerifyInvitationReplacementAsync(
+        ApiWebApplicationFactory host,
+        HttpClient client,
+        Guid shop1,
+        string owner1Token,
+        string addr1)
+    {
         // Resending addr1 supersedes the prior offer and reuses the same pending user row.
         var resend = await InviteAsync(client, owner1Token, shop1, addr1, "Manager");
         Assert.Equal(HttpStatusCode.Created, resend.StatusCode);
@@ -289,8 +310,10 @@ public sealed class InvitationOnboardingProvisioningIntegrationTests(PostgreSqlT
         Assert.Equal("SignIn", body.GetProperty("action").GetString());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task AbandonedPendingUserCleanup_DeletesOnlyExpiredPlaceholdersPastRetentionAndPreservesHistory()
+#pragma warning restore CA1506
     {
         var now = DateTimeOffset.UtcNow;
         var cleanupClock = new TestClock(now);
@@ -331,7 +354,7 @@ public sealed class InvitationOnboardingProvisioningIntegrationTests(PostgreSqlT
                 $"UPDATE public.shop_invitations SET expires_at = {liveExpiry} WHERE id = {shop2InviteId}");
         }
 
-        var worker = new PendingInvitationUserCleanupWorker(
+        using var worker = new PendingInvitationUserCleanupWorker(
             host.Services.GetRequiredService<IServiceScopeFactory>(),
             host.Services.GetRequiredService<IOptions<InvitationOnboardingOptions>>(),
             cleanupClock,

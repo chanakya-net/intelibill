@@ -25,6 +25,7 @@ public static partial class Errors
         public static readonly Error DiscountRuleAlreadyDisabled =
             Error.Validation("DiscountRule.AlreadyDisabled", "Discount rule is already disabled.");
 
+#pragma warning disable CA1062 // An explicit null guard on previewErrors would change exception behavior.
         public static Error InvalidDiscountRule(IReadOnlyList<DiscountRulePreviewMessageDto> previewErrors)
         {
             var message = previewErrors.Count == 0
@@ -32,6 +33,7 @@ public static partial class Errors
                 : $"Discount rule is invalid: {previewErrors[0].Message}";
             return Error.Validation("DiscountRule.Invalid", message);
         }
+#pragma warning restore CA1062
 
         public static Error UnsupportedRuleType(DiscountRuleType ruleType) =>
             Error.Validation("Discount.UnsupportedRuleType", $"Discount rule type '{ruleType}' is not supported.");

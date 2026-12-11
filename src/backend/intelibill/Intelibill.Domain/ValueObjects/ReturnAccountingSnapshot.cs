@@ -52,6 +52,7 @@ public sealed class ReturnAccountingSnapshot
     public decimal FinancialAdjustment => Lines.Sum(l => l.Total);
     public decimal SettledAmount => Settlements.Sum(s => s.Amount);
 
+#pragma warning disable CA1062 // An explicit null guard on lines and settlements would change exception behavior.
     public static ErrorOr<ReturnAccountingSnapshot> Create(
         string policyVersion,
         IReadOnlyList<ReturnLineAccounting> lines,
@@ -99,6 +100,7 @@ public sealed class ReturnAccountingSnapshot
 
         return snapshot;
     }
+#pragma warning restore CA1062
 
     private static bool IsMoney(decimal value) =>
         value >= 0m && decimal.Round(value, 2) == value;

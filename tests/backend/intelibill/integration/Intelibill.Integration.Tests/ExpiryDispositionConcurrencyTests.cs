@@ -247,8 +247,12 @@ public sealed class ExpiryDispositionConcurrencyTests(PostgreSqlTestFixture fixt
 
         public static async Task<StockSession> OpenAsync(string connectionString)
         {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var session = new Npgsql.NpgsqlConnection(connectionString);
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var observer = new Npgsql.NpgsqlConnection(connectionString);
+#pragma warning restore CA2000
             await session.OpenAsync();
             await observer.OpenAsync();
             return new StockSession(session, observer, await session.BeginTransactionAsync());
@@ -268,7 +272,8 @@ public sealed class ExpiryDispositionConcurrencyTests(PostgreSqlTestFixture fixt
             while (true)
             {
                 await using var command = new Npgsql.NpgsqlCommand(
-                    "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND @blocker = ANY(pg_blocking_pids(pid))",
+                    "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type " +
+                    "= 'Lock' AND @blocker = ANY(pg_blocking_pids(pid))",
                     _observer);
                 command.Parameters.AddWithValue("blocker", _session.ProcessID);
                 if ((long)(await command.ExecuteScalarAsync(timeout.Token))! > 0)

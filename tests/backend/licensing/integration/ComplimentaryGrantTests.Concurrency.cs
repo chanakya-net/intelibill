@@ -77,7 +77,9 @@ public sealed partial class ComplimentaryGrantTests
     /// <summary>Holds the same account advisory fence trial activation and grants take, on its own connection.</summary>
     internal static async Task<Fence> HoldAccountFenceAsync(ComplimentaryGrantFixture fixture, Guid account)
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var connection = new NpgsqlConnection(fixture.Owner.ConnectionString);
+#pragma warning restore CA2000
         await connection.OpenAsync();
         var transaction = await connection.BeginTransactionAsync();
         await using var take = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", connection, transaction);

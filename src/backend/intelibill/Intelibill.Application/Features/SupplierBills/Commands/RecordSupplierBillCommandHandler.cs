@@ -27,6 +27,7 @@ public sealed class RecordSupplierBillCommandHandler(
     SupplierBillPoster poster,
     IUnitOfWork unitOfWork)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.NewTrading)]
     public async Task<ErrorOr<SupplierBillResultDto>> HandleAsync(RecordSupplierBillCommand command, CancellationToken ct)
     {
@@ -51,6 +52,7 @@ public sealed class RecordSupplierBillCommandHandler(
         return await transactions.RunAsync<SupplierBillResultDto>(
             scope, command.Actor, command.Request.SupplierId, hash, token => PostAsync(command, token), ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<SupplierBillResultDto>> PostAsync(RecordSupplierBillCommand command, CancellationToken ct)
     {
@@ -87,49 +89,26 @@ public sealed class RecordSupplierBillCommandHandler(
             return period.Errors;
         }
 
-        if (await locks.LockSupplierAsync(shop.Id, request.SupplierId, ct) == RowLockOutcome.NotFound)
+        var locked = await LockSupplierBillsAndLotsAsync(shop.Id, request, ct);
+        if (locked.IsError)
         {
-            return Errors.Supplier.SupplierNotFound;
+            return locked.Errors;
         }
 
-        if (request.OriginalBillId is { } original)
+        var recording = await RecordBillAsync(command, shop, now, bookingDate, period.Value, ct);
+        if (recording.IsError)
         {
-            await locks.LockBillsAsync(shop.Id, request.SupplierId, [original], ct);
+            return recording.Errors;
         }
 
-        await locks.LockLotsAsync(shop.Id, request.SupplierId, SupplierBillDraftLoader.ReceiptIds(request), ct);
+        var (booking, recorded) = recording.Value;
 
-        var loaded = await loader.LoadAsync(shop, request, bookingDate, ct);
-        if (loaded.IsError)
-        {
-            return loaded.Errors;
-        }
-
-        var booking = loaded.Value;
-        var month = period.Value.Inward.For(booking.Draft.Input.RecipientGstin);
-        if (month.IsError)
-        {
-            return month.Errors;
-        }
-
-        var recorded = SupplierBill.Record(
-            booking.Supplier,
-            booking.Draft.Input with { ReturnMonth = month.Value },
-            booking.Draft.Lines,
-            booking.Original,
-            command.Actor,
-            now);
-        if (recorded.IsError)
-        {
-            return recorded.Errors;
-        }
-
-        if (await locks.LockDocumentAndCheckExpenseAsync(recorded.Value, ct))
+        if (await locks.LockDocumentAndCheckExpenseAsync(recorded, ct))
         {
             return Errors.SupplierBill.DuplicateDocument;
         }
 
-        var staged = await poster.StageAsync(recorded.Value, booking.Lots, ct);
+        var staged = await poster.StageAsync(recorded, booking.Lots, ct);
         if (staged.IsError)
         {
             return staged.Errors;
@@ -149,10 +128,63 @@ public sealed class RecordSupplierBillCommandHandler(
             return Errors.SupplierBill.DuplicateDocument;
         }
 
-        return new SupplierBillResultDto(recorded.Value.Id);
+        return new SupplierBillResultDto(recorded.Id);
+    }
+
+    private async Task<ErrorOr<(SupplierBillBooking Booking, SupplierBill Recorded)>> RecordBillAsync(
+        RecordSupplierBillCommand command,
+        Shop shop,
+        DateTimeOffset now,
+        DateOnly bookingDate,
+        PostingPeriodLease period,
+        CancellationToken ct)
+    {
+        var loaded = await loader.LoadAsync(shop, command.Request, bookingDate, ct);
+        if (loaded.IsError)
+        {
+            return loaded.Errors;
+        }
+
+        var booking = loaded.Value;
+        var month = period.Inward.For(booking.Draft.Input.RecipientGstin);
+        if (month.IsError)
+        {
+            return month.Errors;
+        }
+
+        var recorded = SupplierBill.Record(
+            booking.Supplier,
+            booking.Draft.Input with { ReturnMonth = month.Value },
+            booking.Draft.Lines,
+            booking.Original,
+            command.Actor,
+            now);
+        if (recorded.IsError)
+        {
+            return recorded.Errors;
+        }
+
+        return (booking, recorded.Value);
     }
 
     private async Task<Error?> VerifyAsync(RecordSupplierBillCommand command, CancellationToken ct) =>
         await sessions.SessionDenialAsync(command.Session, command.Actor, command.Shop, ct)
         ?? await shops.VerifyAsync(command.Actor, command.Shop, ct);
+
+    private async Task<ErrorOr<Success>> LockSupplierBillsAndLotsAsync(Guid shopId, SupplierBillRequest request, CancellationToken ct)
+    {
+        if (await locks.LockSupplierAsync(shopId, request.SupplierId, ct) == RowLockOutcome.NotFound)
+        {
+            return Errors.Supplier.SupplierNotFound;
+        }
+
+        if (request.OriginalBillId is { } original)
+        {
+            await locks.LockBillsAsync(shopId, request.SupplierId, [original], ct);
+        }
+
+        await locks.LockLotsAsync(shopId, request.SupplierId, SupplierBillDraftLoader.ReceiptIds(request), ct);
+
+        return Result.Success;
+    }
 }

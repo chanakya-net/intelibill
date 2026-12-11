@@ -102,8 +102,13 @@ internal sealed class AdminRecoveryStore(LicensingDbContext context, AdminMfaSto
         var sessions = await AdminAuthorityLocks.LockOpenSessionsAsync(context, admin.Id, cancellationToken);
         foreach (var session in sessions)
         {
-            await AdminSessionRevocation.StageAsync(context, audit, session, now, BootstrapAuditAction.DeviceSessionRevoked,
-                AuditReason.RecoveryReset, cancellationToken, AuditActor.System);
+            await AdminSessionRevocation.StageAsync(
+                context,
+                audit,
+                (session, now),
+                (BootstrapAuditAction.DeviceSessionRevoked, AuditReason.RecoveryReset),
+                cancellationToken,
+                AuditActor.System);
         }
 
         (await mfa.ReadTotpAsync(admin.Id, cancellationToken))?.Retire(now);

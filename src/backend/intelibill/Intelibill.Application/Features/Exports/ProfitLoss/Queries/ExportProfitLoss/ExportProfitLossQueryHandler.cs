@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Sales.DTOs;
 using Intelibill.Application.Common.Licensing;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
@@ -18,6 +19,7 @@ public sealed class ExportProfitLossQueryHandler(
     IProfitLossExcelExportRenderer excelRenderer,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<ProfitLossExportResult>> Handle(
         ExportProfitLossQuery query,
@@ -85,19 +87,23 @@ public sealed class ExportProfitLossQueryHandler(
                 report.Summary.Economics,
                 report.Summary.CancellationAmount,
                 report.Summary.CancellationCount),
-            report.Items.Select(row => new ProfitLossExportRowDto(
-                row.ReferenceNumber,
-                row.OccurredAt,
-                row.RowType,
-                row.PartyName,
-                row.TotalCost,
-                row.WastageCost,
-                row.RevenueBeforeTax,
-                row.RevenueAfterTax,
-                row.ProfitBeforeTax,
-                row.ProfitAfterTax,
-                row.MarginPercent, row.Economics, row.IsReversal)).ToList());
+            report.Items.Select(ToExportRow).ToList());
 
         return await excelRenderer.RenderAsync(dataset, cancellationToken);
     }
+#pragma warning restore CA1062
+
+    private static ProfitLossExportRowDto ToExportRow(ProfitLossReportItemDto row) =>
+        new ProfitLossExportRowDto(
+            row.ReferenceNumber,
+            row.OccurredAt,
+            row.RowType,
+            row.PartyName,
+            row.TotalCost,
+            row.WastageCost,
+            row.RevenueBeforeTax,
+            row.RevenueAfterTax,
+            row.ProfitBeforeTax,
+            row.ProfitAfterTax,
+            row.MarginPercent, row.Economics, row.IsReversal);
 }

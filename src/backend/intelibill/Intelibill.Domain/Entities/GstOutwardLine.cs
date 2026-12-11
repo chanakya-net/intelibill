@@ -52,6 +52,7 @@ public sealed class GstOutwardLine : BaseEntity
 
     public GstReturnMonth GetReturnMonth() => new(ReturnPeriod);
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static GstOutwardLine Create(
         Guid shopId,
         string gstin,
@@ -90,6 +91,7 @@ public sealed class GstOutwardLine : BaseEntity
         bool isUnionTerritoryTax,
         decimal invoiceValue,
         int snapshotVersion) =>
+#pragma warning restore IB1004
         new()
         {
             ShopId = shopId,

@@ -13,6 +13,7 @@ public sealed class PreviewDiscountRuleQueryHandler(
     IShopRepository shopRepository,
     DiscountRuleValidationService validationService)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<DiscountRulePreviewDto>> Handle(
         PreviewDiscountRuleQuery query,
@@ -55,4 +56,5 @@ public sealed class PreviewDiscountRuleQueryHandler(
 
         return preview;
     }
+#pragma warning restore CA1062
 }

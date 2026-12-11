@@ -15,7 +15,8 @@ internal sealed class StockCountConfiguration : IEntityTypeConfiguration<StockCo
             tableBuilder.HasCheckConstraint("ck_stock_counts_reason_required", "length(btrim(reason)) > 0");
             tableBuilder.HasCheckConstraint(
                 "ck_stock_counts_movement_links",
-                "(delta = 0 AND inventory_adjustment_id IS NULL AND stock_transaction_id IS NULL) OR (delta <> 0 AND inventory_adjustment_id IS NOT NULL AND stock_transaction_id IS NOT NULL)");
+                "(delta = 0 AND inventory_adjustment_id IS NULL AND stock_transaction_id IS NULL) OR (delta <> 0 AND "
+                    + "inventory_adjustment_id IS NOT NULL AND stock_transaction_id IS NOT NULL)");
         });
 
         builder.HasKey(c => c.Id);

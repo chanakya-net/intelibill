@@ -20,7 +20,7 @@ public sealed class ApproveRefundCommandHandler(IManualPaymentStore admins, IRef
     public Task<ErrorOr<RefundApprovalOutcome>> Handle(ApproveRefundCommand message, CancellationToken ct)
     {
         var (caller, account, request, command) = message;
-        return admins.InManualScopeAsync<RefundApprovalOutcome>(caller, account, Guid.Empty, recentMfa: true,
+        return admins.InManualScopeAsync<RefundApprovalOutcome>(caller, (account, Guid.Empty), recentMfa: true,
             lockAccount: true, (mfa, token) => ApproveLockedAsync(caller, account, request, command, mfa, token), ct);
     }
 
@@ -64,7 +64,7 @@ public sealed class ApproveRefundCommandHandler(IManualPaymentStore admins, IRef
             return Errors.Refund.AlreadyDecided;
         }
 
-        var review = await reviews.ReviewAsync(source, command.AmountPaise, command.Treatment!, command.EffectiveAt, ct,
+        var review = await reviews.ReviewAsync(source, (command.AmountPaise, command.Treatment!, command.EffectiveAt), ct,
             command.ExpectedVersion, command.ImpactDigest);
         if (review.IsError)
         {

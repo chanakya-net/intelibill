@@ -100,6 +100,75 @@ internal sealed partial class EntitlementPublisher(LicensingDbContext db, ISubsc
 
         var nextVerification = Earlier(next, Earlier(accountHead.UpstreamVerifiedAt.AddHours(47), now.AddHours(47)));
         var revision = await NextShopRevisionAsync(account, shop, nextVerification, ct);
+        var (suspension, released) = await ReadShopRestrictionsAsync(account, shop, ct);
+        var closure = await ReadClosureAsync(account, shop, request, eventId, revision, ct);
+        var shopHead = BuildShopHead(
+            (revision, now, next),
+            (term, coverage),
+            (suspension, released),
+            closure,
+            replacement);
+        var snapshot = new EntitlementSnapshotV1(
+                1,
+                EntitlementSnapshotsV1.PolicyVersion,
+                eventId ?? Guid.NewGuid(),
+                account,
+                shop,
+                request,
+                accountHead,
+                shopHead);
+        await AppendAsync(snapshot, ct);
+        if (!reconcile)
+        {
+            await BillingChangeVersions.AccountAsync(db, account, ct);
+        }
+
+        return snapshot;
+    }
+
+    private static ShopEntitlementSnapshotV1 BuildShopHead(
+        (long Revision, DateTimeOffset Now, DateTimeOffset? Next) publication,
+        (SubscriptionTermStatusV1? Term, ShopCoverage Coverage) access,
+        (CustomerSuspensionV1? Suspension, long? Released) restrictions,
+        ClosureFacts closure,
+        ReplacementHead replacement)
+    {
+        var (revision, now, next) = publication;
+        var (term, coverage) = access;
+        var (suspension, released) = restrictions;
+        var state = closure.Closed ? ShopClosuresV1.Closed : term?.State ?? "PendingActivation";
+        var slotAssignmentId = !closure.Closed
+                && term is not null
+                && coverage.Term is { } baseline
+                && term.TermId == baseline.TermId ? baseline.SlotAssignmentId : null;
+        return new ShopEntitlementSnapshotV1(
+                revision,
+                now,
+                state,
+                term?.TermId,
+                term?.Basis,
+                term?.StartsAt,
+                term?.AccessEndsAt,
+                next,
+                term?.PurchasedCapacity,
+                term?.MemberAllowance,
+                suspension,
+                released,
+                closure.OpeningCutoff,
+                closure.Revision,
+                slotAssignmentId,
+                replacement.Incoming,
+                replacement.Released,
+                !closure.Closed ? replacement.ExceptionId : null,
+                !closure.Closed ? replacement.ExceptionLeg : null,
+                !closure.Closed ? replacement.ExceptionGeneration : null);
+    }
+
+    private async Task<(CustomerSuspensionV1? Suspension, long? Released)> ReadShopRestrictionsAsync(
+        Guid account,
+        Guid shop,
+        CancellationToken ct)
+    {
         var suspension = await (
             from persistedRow147 in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.ActiveOperationalRestrictionsView>()
             .AsNoTracking()
@@ -124,49 +193,7 @@ internal sealed partial class EntitlementPublisher(LicensingDbContext db, ISubsc
                 && r.ShopId == shop))
             select (long?)l.PriorRevision).Max())
             .SingleAsync(ct);
-        var closure = await ReadClosureAsync(account, shop, request, eventId, revision, ct);
-        var state = closure.Closed ? ShopClosuresV1.Closed : term?.State ?? "PendingActivation";
-        var slotAssignmentId = !closure.Closed
-                && term is not null
-                && coverage.Term is { } baseline
-                && term.TermId == baseline.TermId ? baseline.SlotAssignmentId : null;
-        var shopHead = new ShopEntitlementSnapshotV1(
-                revision,
-                now,
-                state,
-                term?.TermId,
-                term?.Basis,
-                term?.StartsAt,
-                term?.AccessEndsAt,
-                next,
-                term?.PurchasedCapacity,
-                term?.MemberAllowance,
-                suspension,
-                released,
-                closure.OpeningCutoff,
-                closure.Revision,
-                slotAssignmentId,
-                replacement.Incoming,
-                replacement.Released,
-                !closure.Closed ? replacement.ExceptionId : null,
-                !closure.Closed ? replacement.ExceptionLeg : null,
-                !closure.Closed ? replacement.ExceptionGeneration : null);
-        var snapshot = new EntitlementSnapshotV1(
-                1,
-                EntitlementSnapshotsV1.PolicyVersion,
-                eventId ?? Guid.NewGuid(),
-                account,
-                shop,
-                request,
-                accountHead,
-                shopHead);
-        await AppendAsync(snapshot, ct);
-        if (!reconcile)
-        {
-            await BillingChangeVersions.AccountAsync(db, account, ct);
-        }
-
-        return snapshot;
+        return (suspension, released);
     }
 
     private async Task<AccountRestrictionSnapshotV1> ReadAccountAsync(

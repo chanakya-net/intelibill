@@ -44,12 +44,22 @@ public interface IManualPaymentEvidence
 
 public interface IManualPaymentStore
 {
-    Task<ErrorOr<T>> InManualScopeAsync<T>(AdminSessionCaller caller, Guid account, Guid order, bool recentMfa,
-        bool lockAccount, Func<DateTimeOffset, CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken ct);
+    Task<ErrorOr<T>> InManualScopeAsync<T>(
+        AdminSessionCaller caller,
+        (Guid Account, Guid Order) target,
+        bool recentMfa,
+        bool lockAccount,
+        Func<DateTimeOffset, CancellationToken, Task<ErrorOr<T>>> operation,
+        CancellationToken ct);
     Task UseManualReceiptAsync(Guid receipt, CancellationToken ct);
     Task<bool> OnlineFundsNeedReviewAsync(Guid account, Guid order, CancellationToken ct);
     Task<StoredManualReceipt?> FindManualAsync(Guid account, Guid key, bool byOperation, CancellationToken ct);
     Task<IReadOnlyList<ManualPaymentReceipt>> ListManualAsync(Guid account, Guid order, CancellationToken ct);
-    Task SaveManualAsync(Guid account, Guid order, AdminSessionCaller caller, ConfirmManualPayment command,
-        ManualPaymentReceipt receipt, string digest, string protectedPayload, CancellationToken ct);
+    Task SaveManualAsync(
+        (Guid Account, Guid Order) target,
+        AdminSessionCaller caller,
+        ConfirmManualPayment command,
+        ManualPaymentReceipt receipt,
+        (string Digest, string ProtectedPayload) evidence,
+        CancellationToken ct);
 }

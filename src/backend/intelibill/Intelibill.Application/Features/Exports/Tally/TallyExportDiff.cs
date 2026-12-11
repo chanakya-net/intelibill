@@ -10,6 +10,7 @@ public sealed record TallyVoucherState(
 
 public static class TallyExportDiff
 {
+#pragma warning disable CA1062 // An explicit null guard on current and voided would change exception behavior.
     public static Dictionary<string, TallyExportAction> Build(
         IReadOnlyList<TallyVoucherState> current,
         IReadOnlyList<TallyVoucherState> previous,
@@ -40,4 +41,5 @@ public static class TallyExportDiff
 
         return actions;
     }
+#pragma warning restore CA1062
 }

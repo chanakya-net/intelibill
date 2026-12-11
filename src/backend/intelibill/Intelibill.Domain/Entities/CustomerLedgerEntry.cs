@@ -17,6 +17,7 @@ public sealed class CustomerLedgerEntry : BaseEntity
 
     private CustomerLedgerEntry() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<CustomerLedgerEntry> Create(
         Guid shopId,
         Guid customerId,
@@ -26,6 +27,7 @@ public sealed class CustomerLedgerEntry : BaseEntity
         DateOnly entryDate,
         string? notes,
         Guid createdBy)
+#pragma warning restore IB1004
     {
         var validation = Validate(entryType, saleId, amount);
         if (validation.IsError)

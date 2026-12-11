@@ -16,9 +16,11 @@ public sealed class BootstrapThrottlingTests
     public static TheoryData<Error> ErrorsFromCatalogue =>
         new(Errors.Admin.Throttled, Errors.Bootstrap.Throttled, Errors.Mfa.Throttled(Now.AddSeconds(2)));
 
+#pragma warning disable xUnit1044 // Preserve data provider shape and test discovery.
     [Theory]
     [MemberData(nameof(ErrorsFromCatalogue))]
     public async Task Throttling_uses_the_catalogue_code_and_title_and_rounds_retry_after_up(Error error)
+#pragma warning restore xUnit1044
     {
         await using var host = await ProbeHosts.StartAsync(map: app => app.MapGet("/throttled",
             (HttpContext context) => BootstrapHttp.Throttled(context, Now.AddMilliseconds(1500), Now, error)));

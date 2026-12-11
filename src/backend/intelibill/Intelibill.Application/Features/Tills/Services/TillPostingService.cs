@@ -95,6 +95,7 @@ public sealed class TillPostingService(ITillRepository tills, IShopRepository sh
         return session;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on session and source would change exception behavior.
     public async Task<ErrorOr<Success>> AppendAsync(
         TillSession session,
         TillSourcePosting source,
@@ -111,30 +112,9 @@ public sealed class TillPostingService(ITillRepository tills, IShopRepository sh
             return TillErrors.Closed;
         }
 
-        if (source.Lines is null || source.Lines.Count > 1)
+        if (ValidateSource(session, source) is { } sourceError)
         {
-            return TillErrors.MixedTenderUnsupported;
-        }
-
-        if (source.Lines.Any(line => line is null))
-        {
-            return TillErrors.TenderRequired;
-        }
-
-        if (source.Direction is not (1m or -1m) || !Enum.IsDefined(source.SourceType) || source.SourceId == Guid.Empty ||
-            string.IsNullOrWhiteSpace(source.Purpose) || source.Purpose.Length > 100 || string.IsNullOrWhiteSpace(source.OperationKey) ||
-            source.OperationKey.Length > 128
-                || source.Reason?.Length > 500 || source.OccurredAt < session.OpenedAt || source.OccurredAt > clock.UtcNow ||
-            !TillMoney.IsValid(
-                source.StoreCreditIssued) || !TillMoney.IsValid(source.StoreCreditRedeemed) || !TillMoney.IsValid(source.ReceivableChange))
-        {
-            return Errors.Till.SourceInvalid;
-        }
-
-        if (source.SourceType == TillMovementSource.ManualCash
-            && (source.Lines.Count != 1 || source.Lines[0].Method != ReceiptTenderMethod.Cash || string.IsNullOrWhiteSpace(source.Reason)))
-        {
-            return Errors.Till.ReasonRequired;
+            return sourceError;
         }
 
         foreach (var line in source.Lines)
@@ -181,6 +161,45 @@ public sealed class TillPostingService(ITillRepository tills, IShopRepository sh
         }
 
         return Result.Success;
+    }
+#pragma warning restore CA1062
+
+    private Error? ValidateSource(TillSession session, TillSourcePosting source)
+    {
+        if (source.Lines is null || source.Lines.Count > 1)
+        {
+            return TillErrors.MixedTenderUnsupported;
+        }
+
+        if (source.Lines.Any(line => line is null))
+        {
+            return TillErrors.TenderRequired;
+        }
+
+        if (source.Direction is not (1m or -1m)
+            || !Enum.IsDefined(source.SourceType)
+            || source.SourceId == Guid.Empty
+            || string.IsNullOrWhiteSpace(source.Purpose)
+            || source.Purpose.Length > 100
+            || string.IsNullOrWhiteSpace(source.OperationKey)
+            || source.OperationKey.Length > 128
+            || source.Reason?.Length > 500
+            || source.OccurredAt < session.OpenedAt
+            || source.OccurredAt > clock.UtcNow
+            || !TillMoney.IsValid(source.StoreCreditIssued)
+            || !TillMoney.IsValid(source.StoreCreditRedeemed)
+            || !TillMoney.IsValid(source.ReceivableChange))
+        {
+            return Errors.Till.SourceInvalid;
+        }
+
+        if (source.SourceType == TillMovementSource.ManualCash
+            && (source.Lines.Count != 1 || source.Lines[0].Method != ReceiptTenderMethod.Cash || string.IsNullOrWhiteSpace(source.Reason)))
+        {
+            return Errors.Till.ReasonRequired;
+        }
+
+        return null;
     }
 
     /// <summary>

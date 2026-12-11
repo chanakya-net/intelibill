@@ -14,8 +14,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
+#pragma warning restore CA1506
 {
     private MerchantDatabaseLease? _database;
 
@@ -192,8 +194,10 @@ public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture) : IAsync
         Assert.False(result.IsError);
         Assert.Equal(seed.Staff, result.Value.Single().ApprovedBy);
     }
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task DateHistory_UsesTenantRlsAndCompositeBatchForeignKey()
+#pragma warning restore CA1506
     {
         var seed = await Seed(ExpiryMode.Ignore, expiry: Date);
         var other = await Seed(ExpiryMode.Ignore, expiry: Date);
@@ -260,8 +264,10 @@ public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture) : IAsync
             return ValueTask.FromResult(result);
         }
     }
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task PolicyResolution_ReusesDistinctItemFactsForEvaluationAndEvidenceWithoutCrossOperationCache()
+#pragma warning restore CA1506
     {
         var seed = await Seed(ExpiryMode.Warn, overrides: true, expiry: Date.AddDays(-1));
         var batches = new List<Guid> { seed.Batch };
@@ -271,22 +277,7 @@ public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture) : IAsync
             var original = await seedDb.InventoryBatches.SingleAsync(x => x.Id == seed.Batch);
             for (var index = 0; index < 5; index++)
             {
-                var lot = InventoryBatch.Create(
-                    seed.Shop,
-                    original.ItemId,
-                    $"query-budget-{index}",
-                    10,
-                    1,
-                    2,
-                    2,
-                    0,
-                    false,
-                    index % 2 == 0 ? Date.AddDays(-1) : Date.AddDays(5),
-                    null,
-                    null,
-                    seed.Owner).Value;
-                seedDb.InventoryBatches.Add(lot);
-                batches.Add(lot.Id);
+                SeedPolicyLot(seed, batches, seedDb, original, index);
             }
             var item = Item.Create(seed.Shop, "Different inherited policy", null, "pcs", Guid.NewGuid().ToString(), true, seed.Owner);
             var overriddenLot = InventoryBatch.Create(
@@ -307,21 +298,7 @@ public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture) : IAsync
             seedDb.AddRange(item, overriddenLot);
             batches.Add(overriddenLot.Id);
             await seedDb.SaveChangesAsync();
-            var service = new ExpiryPolicyService(
-                new ExpiryPolicyRepository(seedDb),
-                new ShopRepository(seedDb),
-                new ExpiryPolicyFence(seedDb),
-                new UnitOfWork(seedDb),
-                new BusinessClock(TimeProvider.System),
-                ExpirySettingsFixture.Access(seedDb));
-            Assert.False(
-                (await service.UpdateAsync(
-                    seed.Shop,
-                    seed.Owner,
-                    item.Id,
-                    new(2, new(ExpiryMode.Ignore, false, true, 7, false), "different item policy"),
-                    ExpirySettingsFixture.Session(seed.Owner, seed.Shop),
-                    default)).IsError);
+            await ApplyItemExpiryPolicyAsync(seed, seedDb, item);
         }
         var counter = new PolicyReadCounter();
         await using var db = new ApplicationDbContext(
@@ -336,48 +313,12 @@ public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture) : IAsync
         var guard = Guard(db);
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
-            Assert.False((await new ExpiryPolicyFence(db).AcquireAsync(seed.Shop, false, default)).IsError);
-            counter.Reset();
-            var decisions = await guard.EvaluateAsync(seed.Shop, Date, lines, default);
-            Assert.Equal(7, decisions.Count);
-            Assert.Equal(4, decisions.Count(x => x.Decision.RequiresApproval));
-            Assert.InRange(counter.Reads, 1, 4);
-            var approvals = decisions.Where(
-                x => x.Decision.RequiresApproval).Select(
-                    x => new ExpiryApprovalRequest(
-                        x.InventoryBatchId,
-                        x.Quantity,
-                        x.BatchVersion,
-                        x.Decision.PolicyVersion,
-                        x.Decision.CatalogVersion,
-                        "inspection")).ToArray();
-            counter.Reset();
-            var authorized = await guard.AuthorizeAsync(seed.Shop, seed.Owner, Date, lines, approvals, default);
-            Assert.False(authorized.IsError);
-            Assert.Equal(7, authorized.Value.Count);
-            Assert.All(authorized.Value.Where(x => x.ItemId != overriddenItem), x => Assert.Equal(2, x.Policy.Version));
-            Assert.Equal(3, authorized.Value.Single(x => x.ItemId == overriddenItem).Policy.Version);
-            Assert.All(authorized.Value, x => Assert.Equal(3, x.CatalogVersion));
-            Assert.InRange(counter.Reads, 1, 4);
+            await VerifyBatchPolicyResolutionAsync(seed, overriddenItem, counter, db, lines, guard);
             await tx.CommitAsync();
         }
         await using (var editor = Db())
         {
-            var service = new ExpiryPolicyService(
-                new ExpiryPolicyRepository(editor),
-                new ShopRepository(editor),
-                new ExpiryPolicyFence(editor),
-                new UnitOfWork(editor),
-                new BusinessClock(TimeProvider.System),
-                ExpirySettingsFixture.Access(editor));
-            Assert.False(
-                (await service.UpdateAsync(
-                    seed.Shop,
-                    seed.Owner,
-                    null,
-                    new(3, new(ExpiryMode.Block, false, true, 7, false), "next operation"),
-                    ExpirySettingsFixture.Session(seed.Owner, seed.Shop),
-                    default)).IsError);
+            await EditExpiryPolicyAsync(seed, editor);
         }
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
@@ -388,5 +329,106 @@ public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture) : IAsync
             Assert.All(refreshed, x => Assert.Equal(4, x.Decision.CatalogVersion));
             Assert.InRange(counter.Reads, 1, 4);
         }
+    }
+
+    private static void SeedPolicyLot(
+        (Guid Shop, Guid Owner, Guid Staff, Guid Batch) seed,
+        List<Guid> batches,
+        ApplicationDbContext seedDb,
+        InventoryBatch original,
+        int index)
+    {
+        var lot = InventoryBatch.Create(
+            seed.Shop,
+            original.ItemId,
+            $"query-budget-{index}",
+            10,
+            1,
+            2,
+            2,
+            0,
+            false,
+            index % 2 == 0 ? Date.AddDays(-1) : Date.AddDays(5),
+            null,
+            null,
+            seed.Owner).Value;
+        seedDb.InventoryBatches.Add(lot);
+        batches.Add(lot.Id);
+    }
+
+    private static async Task ApplyItemExpiryPolicyAsync(
+        (Guid Shop, Guid Owner, Guid Staff, Guid Batch) seed,
+        ApplicationDbContext seedDb,
+        Item item)
+    {
+        var service = new ExpiryPolicyService(
+            new ExpiryPolicyRepository(seedDb),
+            new ShopRepository(seedDb),
+            new ExpiryPolicyFence(seedDb),
+            new UnitOfWork(seedDb),
+            new BusinessClock(TimeProvider.System),
+            ExpirySettingsFixture.Access(seedDb));
+        Assert.False(
+            (await service.UpdateAsync(
+                seed.Shop,
+                seed.Owner,
+                item.Id,
+                new(2, new(ExpiryMode.Ignore, false, true, 7, false), "different item policy"),
+                ExpirySettingsFixture.Session(seed.Owner, seed.Shop),
+                default)).IsError);
+    }
+
+    private static async Task VerifyBatchPolicyResolutionAsync(
+        (Guid Shop, Guid Owner, Guid Staff, Guid Batch) seed,
+        Guid overriddenItem,
+        PolicyReadCounter counter,
+        ApplicationDbContext db,
+        List<ValidatedSaleLine> lines,
+        SaleExpiryGuard guard)
+    {
+        Assert.False((await new ExpiryPolicyFence(db).AcquireAsync(seed.Shop, false, default)).IsError);
+        counter.Reset();
+        var decisions = await guard.EvaluateAsync(seed.Shop, Date, lines, default);
+        Assert.Equal(7, decisions.Count);
+        Assert.Equal(4, decisions.Count(x => x.Decision.RequiresApproval));
+        Assert.InRange(counter.Reads, 1, 4);
+        var approvals = decisions.Where(
+            x => x.Decision.RequiresApproval).Select(
+                x => new ExpiryApprovalRequest(
+                    x.InventoryBatchId,
+                    x.Quantity,
+                    x.BatchVersion,
+                    x.Decision.PolicyVersion,
+                    x.Decision.CatalogVersion,
+                    "inspection")).ToArray();
+        counter.Reset();
+        var authorized = await guard.AuthorizeAsync(seed.Shop, seed.Owner, Date, lines, approvals, default);
+        Assert.False(authorized.IsError);
+        Assert.Equal(7, authorized.Value.Count);
+        Assert.All(authorized.Value.Where(x => x.ItemId != overriddenItem), x => Assert.Equal(2, x.Policy.Version));
+        Assert.Equal(3, authorized.Value.Single(x => x.ItemId == overriddenItem).Policy.Version);
+        Assert.All(authorized.Value, x => Assert.Equal(3, x.CatalogVersion));
+        Assert.InRange(counter.Reads, 1, 4);
+    }
+
+    private static async Task EditExpiryPolicyAsync(
+        (Guid Shop, Guid Owner, Guid Staff, Guid Batch) seed,
+        ApplicationDbContext editor)
+    {
+        var service = new ExpiryPolicyService(
+            new ExpiryPolicyRepository(editor),
+            new ShopRepository(editor),
+            new ExpiryPolicyFence(editor),
+            new UnitOfWork(editor),
+            new BusinessClock(TimeProvider.System),
+            ExpirySettingsFixture.Access(editor));
+        Assert.False(
+            (await service.UpdateAsync(
+                seed.Shop,
+                seed.Owner,
+                null,
+                new(3, new(ExpiryMode.Block, false, true, 7, false), "next operation"),
+                ExpirySettingsFixture.Session(seed.Owner, seed.Shop),
+                default)).IsError);
     }
 }

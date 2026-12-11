@@ -61,7 +61,9 @@ public sealed class LicensingStartupArgumentsTests
         string path,
         CancellationToken ct)
     {
+#pragma warning disable CA2000 // The consumer reads the returned resource after this call.
         var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+#pragma warning restore CA2000
         try
         {
             await socket.ConnectAsync(new UnixDomainSocketEndPoint(path), ct);

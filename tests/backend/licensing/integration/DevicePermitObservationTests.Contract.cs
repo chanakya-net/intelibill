@@ -7,8 +7,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class DevicePermitObservationTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ObservationCarriesOnlyAllowListedFieldsAndAnOpaqueDeviceReference()
+#pragma warning restore CA1506
     {
         var contract = JsonElement.Parse(File.ReadAllText(Path.Combine(ProjectPaths.Root,
             "tests/contracts/licensing/offline-device-observation-v1.json")));

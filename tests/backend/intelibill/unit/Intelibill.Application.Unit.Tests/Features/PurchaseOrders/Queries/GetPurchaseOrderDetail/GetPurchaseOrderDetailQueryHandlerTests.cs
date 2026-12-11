@@ -74,8 +74,8 @@ public class GetPurchaseOrderDetailQueryHandlerTests
         Assert.Equal("PO-2026-000001", result.Value.PurchaseOrderNumber);
         Assert.Equal("SUP-1", result.Value.SupplierReferenceNumber);
         Assert.Equal("some notes", result.Value.Notes);
-        Assert.Single(result.Value.Lines);
-        Assert.Equal(itemId, result.Value.Lines[0].ItemId);
+        var returnLine = Assert.Single(result.Value.Lines);
+        Assert.Equal(itemId, returnLine.ItemId);
         Assert.Equal(150m, result.Value.ExpectedTotal);
 
         await _poRepository.Received(1).GetByShopAndIdAsync(

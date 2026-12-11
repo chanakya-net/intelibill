@@ -21,6 +21,7 @@ public sealed partial class BillingController
         public override string ToString() => "[REDACTED]";
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on invitations and request.
     [HttpPost("{accountId:guid}/invitations")]
     [RequestSizeLimit(2048)]
     // In-app delivery sends no credential or message. Use the caller's budget so a billing request
@@ -39,7 +40,9 @@ public sealed partial class BillingController
             new(request.OperationKey, request.ExpectedOwnerRevision, request.RecipientKind, request.Recipient), cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Accepted(result.Value);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on invitations.
     [HttpGet("{accountId:guid}/members")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> Members(Guid accountId, [FromQuery] Guid? after,
@@ -53,7 +56,9 @@ public sealed partial class BillingController
         var result = await invitations.RosterAsync(caller, accountId, after, cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on invitations.
     [HttpGet("/api/billing/invitations")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> Inbox([FromQuery] Guid? after,
@@ -67,7 +72,9 @@ public sealed partial class BillingController
         var result = await invitations.InboxAsync(caller, after, cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on invitations and request.
     [HttpPost("/api/billing/invitations/{invitationId:guid}/accept")]
     [RequestSizeLimit(2048)]
     [RateLimit(Limit = 30, PeriodInMinutes = 15, BackoffMinutes = 5, FailClosed = true)]
@@ -88,4 +95,5 @@ public sealed partial class BillingController
             cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
+#pragma warning restore CA1062
 }

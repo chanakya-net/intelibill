@@ -8,7 +8,9 @@ using Npgsql;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class InvoiceCorrectionTests(LicensingPostgreSqlFixture database) : IClassFixture<LicensingPostgreSqlFixture>
+#pragma warning restore CA1506
 {
     internal const string SecondReference = "FIXTURE-INV-114-CORR-1";
     internal const string ThirdReference = "FIXTURE-INV-114-CORR-2";
@@ -77,8 +79,10 @@ public sealed partial class InvoiceCorrectionTests(LicensingPostgreSqlFixture da
         Assert.Equal(fundingBefore, await FundingFactsAsync(fixture, purchase.Account, purchase.Quote.OrderId));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static void AssertSupersedePreview(JsonElement preview, SimulatorPurchaseFixture.Purchase purchase,
         Guid documentId, Guid predecessorId, int predecessorVersion, int nextVersion, string reason)
+#pragma warning restore IB1004
     {
         Assert.Equal(1, preview.GetProperty("schemaVersion").GetInt32());
         Assert.Equal(purchase.Account, preview.GetProperty("accountId").GetGuid());
@@ -91,9 +95,11 @@ public sealed partial class InvoiceCorrectionTests(LicensingPostgreSqlFixture da
         Assert.Equal(reason, preview.GetProperty("reason").GetString());
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static void AssertVersionReceipt(JsonElement receipt, SimulatorPurchaseFixture.Purchase purchase, Guid documentId,
         Guid predecessorId, int version, byte[] bytes, string issuer, string reference, string reason,
         DateTimeOffset uploadedAt)
+#pragma warning restore IB1004
     {
         Assert.Equal(purchase.Account, receipt.GetProperty("accountId").GetGuid());
         Assert.Equal(purchase.Quote.OrderId, receipt.GetProperty("orderId").GetGuid());
@@ -206,7 +212,8 @@ public sealed partial class InvoiceCorrectionTests(LicensingPostgreSqlFixture da
         (string)(await InvoiceAttachmentTests.ScalarAsync(fixture, $"""
             SELECT concat_ws('|',
                 (SELECT count(*) FROM public.verified_payments WHERE account_id = '{account:D}' AND order_id = '{order:D}'),
-                (SELECT coalesce(sum(amount_paise), 0) FROM public.verified_payments WHERE account_id = '{account:D}' AND order_id = '{order:D}'),
+                (SELECT coalesce(sum(amount_paise), 0) FROM public.verified_payments WHERE account_id = '{account:D}'
+                    AND order_id = '{order:D}'),
                 (SELECT count(*) FROM public.payment_fulfilments WHERE account_id = '{account:D}' AND order_id = '{order:D}'),
                 (SELECT count(*) FROM public.payment_confirmations WHERE account_id = '{account:D}' AND order_id = '{order:D}'))
             """))!;
@@ -252,13 +259,19 @@ public sealed partial class InvoiceCorrectionTests(LicensingPostgreSqlFixture da
         return await ReadAsync(response, HttpStatusCode.Created);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task<HttpResponseMessage> SendSupersedeAsync(SessionRefreshCookieBrowser billing, string adminPath,
         Guid predecessor, object command, byte[] bytes, string fileName = "fixture-invoice-v2.pdf",
         string mediaType = "application/pdf", string? proof = null, string origin = SessionRefreshCookieBrowser.Origin)
+#pragma warning restore IB1004
     {
         using var form = new MultipartFormDataContent();
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         form.Add(JsonContent.Create(command), "command");
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         var content = new ByteArrayContent(bytes);
+#pragma warning restore CA2000
         content.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
         form.Add(content, "content", fileName);
         return await billing.SendAsync(HttpMethod.Post, $"{adminPath}/{predecessor:D}/supersede", form,

@@ -18,13 +18,12 @@ internal sealed partial class CapacityChangeQuoteStore
 
     private static CapacityChangeQuoteRecord CreateCapacityChangeQuoteRecordForSave(
         CapacityChangeQuoteV1 q,
-        Guid actor,
-        Guid key,
-        String requestHash,
-        Guid replay,
+        (Guid Actor, Guid Key, String RequestHash, Guid Replay) operation,
         PaymentProviderPin? pin,
-        Int64? routingRevision) =>
-        new CapacityChangeQuoteRecord
+        Int64? routingRevision)
+    {
+        var (actor, key, requestHash, replay) = operation;
+        return new CapacityChangeQuoteRecord
         {
 
             AccountId = q.AccountId,
@@ -64,4 +63,5 @@ internal sealed partial class CapacityChangeQuoteStore
             SnapshotHash = q.SnapshotHash,
             Snapshot = JsonSerializer.Serialize(q, Json),
         };
+    }
 }

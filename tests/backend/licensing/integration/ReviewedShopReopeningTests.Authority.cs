@@ -6,7 +6,9 @@ using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ReviewedShopReopeningTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData(false)]
@@ -65,7 +67,9 @@ public sealed partial class ReviewedShopReopeningTests
         await AssertDeniedAsync(platform, route);
         foreach (var capability in new[] { "support", "billing", "security-administrator" })
         {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             using var other = await SignInAsync(fixture, capability, platform);
+#pragma warning restore CA2000
             await AssertDeniedAsync(other, route);
         }
 

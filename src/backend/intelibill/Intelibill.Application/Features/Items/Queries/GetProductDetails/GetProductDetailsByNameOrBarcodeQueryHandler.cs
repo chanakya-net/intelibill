@@ -20,6 +20,7 @@ public sealed class GetProductDetailsByNameOrBarcodeQueryHandler(
     ISuspensionAccessReader suspensionAccess,
     IUnitOfWork unitOfWork)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<ProductDetailsDto>> HandleAsync(
         GetProductDetailsByNameOrBarcodeQuery query,
@@ -57,6 +58,7 @@ public sealed class GetProductDetailsByNameOrBarcodeQueryHandler(
             ? Error.NotFound("product.not_found", "Product not found")
             : await BuildDetailsAsync(query.ActiveShopId, item, cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Item?>> FindOrImportAsync(
         GetProductDetailsByNameOrBarcodeQuery query, string barcode, CancellationToken ct)

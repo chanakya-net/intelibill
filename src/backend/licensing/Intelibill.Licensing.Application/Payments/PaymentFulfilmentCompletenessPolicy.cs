@@ -13,10 +13,13 @@ public static class PaymentFulfilmentCompletenessPolicy
     private const string RestoredAccess = "RestoredAccess";
     private static readonly TimeSpan RestoredAccessGap = TimeSpan.FromHours(168);
 
+#pragma warning disable CA1062 // An explicit null guard on e would change exception behavior.
     public static bool Complete(PaymentFulfilmentEvidence e) =>
         Price(e.Fulfilment) && Capacity(e.Fulfilment) && ShopCounts(e.Fulfilment) && PaymentEvidence(e) &&
         FreshStart(e) && ExtendsQuotedTerm(e.Fulfilment) && PredecessorContinuity(e) && CapacityCarried(e);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on f would change exception behavior.
     /// <summary>A switch freezes the new package price on the term and collects only the difference on its order.</summary>
     public static bool Price(FulfilledPaymentFacts f)
     {
@@ -34,11 +37,17 @@ public static class PaymentFulfilmentCompletenessPolicy
             && f.OrderCreditPaise is >= 0 && f.OrderCreditPaise < f.TermPricePaise
             && f.OrderAmountPaise == f.TermPricePaise - f.OrderCreditPaise;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on f would change exception behavior.
     public static bool Capacity(FulfilledPaymentFacts f) => f.TermCapacity == f.OrderCapacity;
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on f would change exception behavior.
     public static bool ShopCounts(FulfilledPaymentFacts f) => f.LinkedShops == f.OrderShopCount;
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on e would change exception behavior.
     /// <summary>
     /// An online payment records its OrderFulfilled event. A manual receipt names this term, or its review reason is
     /// resolved by this transaction: an applied reduction, a restoration hold, or a recovered coverage review. No
@@ -60,6 +69,7 @@ public static class PaymentFulfilmentCompletenessPolicy
 
         return !p.UnrecoveredCoverageCase && !p.RefusedRestorationCase;
     }
+#pragma warning restore CA1062
 
     private static bool ReceiptResolved(FulfilledPaymentFacts f, FulfilmentPaymentFacts p, bool reductionApplied) =>
         p.ReceiptFound && p.ReceiptReviewReason switch
@@ -71,6 +81,7 @@ public static class PaymentFulfilmentCompletenessPolicy
             _ => false,
         };
 
+#pragma warning disable CA1062 // An explicit null guard on e would change exception behavior.
     /// <summary>
     /// Without a recorded fresh start the order must be a plain renewal with no restoration hold. With one, the
     /// first period starts at the fresh start's ready time on its own anchor, any hold was released by it, and the
@@ -88,6 +99,7 @@ public static class PaymentFulfilmentCompletenessPolicy
             fresh.EffectiveAt == (f.CapturedAt ?? e.Payment.ReceiptReceivedAt) && HoldReleased(f, fresh, e.Hold) &&
             FirstPeriod(f, fresh) && FreshKindMatches(f, fresh) && (f.OrderTrialShopCount ?? 0) == e.TrialConversionsAtStart;
     }
+#pragma warning restore CA1062
 
     private static bool HoldReleased(FulfilledPaymentFacts f, FreshStartFacts fresh, RestorationHoldFacts? hold) =>
         hold is null || hold.AttemptId == f.AttemptId && hold.ManualReceiptId == f.ManualReceiptId &&
@@ -121,9 +133,12 @@ public static class PaymentFulfilmentCompletenessPolicy
             (f.OrderTrialShopCount ?? 0) == 0,
     };
 
+#pragma warning disable CA1062 // An explicit null guard on f would change exception behavior.
     /// <summary>A fulfilment extends exactly the term its order quoted, or none for a first purchase.</summary>
     public static bool ExtendsQuotedTerm(FulfilledPaymentFacts f) => f.OrderTermId == f.PredecessorTermId;
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on e would change exception behavior.
     /// <summary>
     /// A renewal continues a paid prior term on the same zone, period and calendar. A restored-access fresh start
     /// begins a new anchor no earlier than a week after the prior access ended (or its refund boundary), without
@@ -161,6 +176,7 @@ public static class PaymentFulfilmentCompletenessPolicy
         var boundary = prior.RefundAccessEndsAt ?? prior.EndsAt + RestoredAccessGap;
         return f.TermOrdinal == 0 && f.TermStartsAt >= boundary && f.PaymentEffectiveAt >= boundary && f.GraceDaysIncluded == 0;
     }
+#pragma warning restore CA1062
 
     private static bool SwitchesQuotedPeriod(FulfilledPaymentFacts f, PredecessorTermFacts prior, long? funded)
     {
@@ -176,6 +192,7 @@ public static class PaymentFulfilmentCompletenessPolicy
         return credit is not null && f.OrderCreditPaise == credit;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on e would change exception behavior.
     /// <summary>
     /// A renewal applying a scheduled reduction takes its target capacity, mode and member allowance and links
     /// exactly its retained shops. Any other renewal keeps the prior capacity (after its latest applied increase),
@@ -214,4 +231,5 @@ public static class PaymentFulfilmentCompletenessPolicy
             f.TermMode == (prior.IncreasedCapacity > 1 ? "Grouped" : prior.Mode) && !blocked &&
             f.LinkedShops == prior.AffiliatedShops + prior.LinkedShops;
     }
+#pragma warning restore CA1062
 }

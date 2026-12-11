@@ -19,6 +19,7 @@ public sealed class PrepareShopGstLookupHandler(
     IUserRepository users,
     GstLookupPreparation preparation)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<ShopGstLookupResult>> HandleAsync(PrepareShopGstLookup query, CancellationToken ct)
     {
@@ -58,4 +59,5 @@ public sealed class PrepareShopGstLookupHandler(
 
         return await preparation.LookupAsync(gstin, session, partyScope: null, ct);
     }
+#pragma warning restore CA1062
 }

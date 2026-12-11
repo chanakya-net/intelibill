@@ -51,6 +51,17 @@ public sealed partial class FinanceAttentionTests(LicensingPostgreSqlFixture dat
             Assert.Equal(candidate.Quote.OrderId, row.GetProperty("id").GetGuid());
         }
 
+        await VerifyUnknownCaptureRoutingAsync(fixture, open, awaiting, failed, claimed, claimedAttempt);
+    }
+
+    private static async Task VerifyUnknownCaptureRoutingAsync(
+        SubscriptionRenewalFixture fixture,
+        (Package Package, Shared.Contracts.V1.CheckoutQuoteV1 Quote) open,
+        (Package Package, Shared.Contracts.V1.CheckoutQuoteV1 Quote) awaiting,
+        (Package Package, Shared.Contracts.V1.CheckoutQuoteV1 Quote) failed,
+        (Package Package, Shared.Contracts.V1.CheckoutQuoteV1 Quote) claimed,
+        Guid claimedAttempt)
+    {
         var noSession = await AcceptedAsync(fixture, "No Session Branch");
         var noSessionAttempt = await StartPaymentAsync(noSession.Package, noSession.Quote);
         await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, $"""

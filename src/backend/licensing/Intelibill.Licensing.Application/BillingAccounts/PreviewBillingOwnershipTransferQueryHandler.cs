@@ -9,6 +9,8 @@ public sealed class PreviewBillingOwnershipTransferQueryHandler(
     IBillingDelegationAccess access,
     IBillingOwnershipTransferStore store)
 {
+#pragma warning disable CA1062 // An early guard on message would change handler failure order.
     public Task<ErrorOr<BillingOwnershipProposalV1>> Handle(PreviewBillingOwnershipTransferQuery message, CancellationToken ct) =>
         access.ExecuteAsync(message.Proof, (_, token) => store.PreviewAsync(message.Transfer, token), ct);
+#pragma warning restore CA1062
 }

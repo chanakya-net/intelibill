@@ -32,10 +32,7 @@ public sealed class OfflineSaleCustomerReviewer(
         }
 
         OfflineSaleSyncHelpers.AddCustomerVarianceWarnings(
-            request.ShopId,
-            request.RecordedByUserId,
-            request.ClientSaleId,
-            request.DeviceId,
+            request,
             sale,
             customerRes.Value,
             warnings,
@@ -57,13 +54,9 @@ public sealed class OfflineSaleCustomerReviewer(
         if (credit.IsError)
         {
             OfflineSaleSyncHelpers.AddCreditPolicyViolation(
-                shopId,
-                request.RecordedByUserId,
-                request.ClientSaleId,
-                request.DeviceId,
+                request,
                 customer,
                 exposure,
-                dueAmount,
                 credit.FirstError,
                 warnings,
                 pendingIssues);

@@ -26,6 +26,7 @@ public sealed class PreviewBulkGstApplyQueryHandler(
     IShopRepository shops,
     IGstCataloguePreparationRepository repository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public Task<ErrorOr<BulkGstApplyPreviewDto>> HandleAsync(
         PreviewBulkGstApplyQuery query,
@@ -62,6 +63,7 @@ public sealed class PreviewBulkGstApplyQueryHandler(
             },
             (preview, _) => preview,
             ct);
+#pragma warning restore CA1062
 
     internal static Error? ValidateProfileForApply(Shop shop, GstCatalogueScan scan, int activationRevision)
     {
@@ -93,7 +95,10 @@ public sealed class PreviewBulkGstApplyQueryHandler(
             .OrderBy(r => r.RowId)
             .Select(
                 r =>
-                    $"{r.RowId:N}:{r.ExpectedRowVersion}:{r.OverrideHsnCode ?? ""}:{r.OverrideSupplyClass}:{r.OverrideTaxRatePercent?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) ?? ""}");
+                    $"{r.RowId:N}:{r.ExpectedRowVersion}:{r.OverrideHsnCode ?? ""}:{r.OverrideSupplyClass}:"
+                    + $"{r.OverrideTaxRatePercent?.ToString(
+                        "0.00",
+                        System.Globalization.CultureInfo.InvariantCulture) ?? ""}");
         var payload = $"{scanId:N}|{activationRevision}|{policy}|{string.Join(";", canonical)}";
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
     }
@@ -175,7 +180,10 @@ public sealed class PreviewBulkGstApplyQueryHandler(
             resolvedRefs);
     }
 
-    private async Task<(List<(GstCatalogueScanRow Row, string? Hsn, GstSupplyClass SupplyClass, decimal Rate)> Rows, int StaleCount, Error? Error)>
+    private async Task<(
+        List<(GstCatalogueScanRow Row, string? Hsn, GstSupplyClass SupplyClass, decimal Rate)> Rows,
+        int StaleCount,
+        Error? Error)>
         ResolveSelectedRowsAsync(
             Guid shopId,
             Guid scanId,

@@ -8,6 +8,7 @@ namespace Intelibill.Application.Features.Shops.Queries.GetMyShops;
 
 public sealed class GetMyShopsQueryHandler(IUserRepository userRepository, IShopRepository directory)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<IReadOnlyList<UserShopDto>>> HandleAsync(GetMyShopsQuery query, CancellationToken cancellationToken)
     {
@@ -32,4 +33,5 @@ public sealed class GetMyShopsQueryHandler(IUserRepository userRepository, IShop
 
         return shops;
     }
+#pragma warning restore CA1062
 }

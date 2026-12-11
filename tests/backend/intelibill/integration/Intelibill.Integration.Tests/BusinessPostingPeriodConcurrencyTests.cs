@@ -82,22 +82,7 @@ public sealed class BusinessPostingPeriodConcurrencyTests(PostgreSqlTestFixture 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
-        Assert.Equal(1, await LedgerRowsAsync(shop, customerId));
-        Assert.Equal(postingDate, await ScalarAsync<DateOnly>(
-            "SELECT entry_date FROM customer_ledger_entries WHERE shop_id = @shop AND customer_id = @customer",
-            ("shop", shop.ShopId), ("customer", customerId)));
-        Assert.Equal(2, await ScalarAsync<int>(
-            "SELECT state FROM posting_periods WHERE shop_id = @shop AND start_date = @start", ("shop", shop.ShopId), ("start", month)));
-
-        // Schedule B: the close holds the period row; the posting waits, then is refused and writes nothing.
-        using (var reopened = await SendAsync(
-            shop,
-            HttpMethod.Post,
-            $"/api/posting-periods/{MonthKey(month)}/reopen",
-            Transition("one more", "race-reopen")))
-        {
-            Assert.Equal(HttpStatusCode.OK, reopened.StatusCode);
-        }
+        await VerifyCommittedPostingAsync(shop, customerId, month, postingDate);
 
         var receiptsBefore = await ScalarAsync<long>(
             "SELECT count(*) FROM operation_receipts WHERE shop_id = @shop",
@@ -135,6 +120,30 @@ public sealed class BusinessPostingPeriodConcurrencyTests(PostgreSqlTestFixture 
             await ScalarAsync<long>("SELECT count(*) FROM operation_receipts WHERE shop_id = @shop", ("shop", shop.ShopId)));
         Assert.Equal(3, await ScalarAsync<long>(
             "SELECT count(*) FROM posting_period_events WHERE shop_id = @shop", ("shop", shop.ShopId)));
+    }
+
+    private async Task VerifyCommittedPostingAsync(
+        Shop shop,
+        Guid customerId,
+        DateOnly month,
+        DateOnly postingDate)
+    {
+        Assert.Equal(1, await LedgerRowsAsync(shop, customerId));
+        Assert.Equal(postingDate, await ScalarAsync<DateOnly>(
+            "SELECT entry_date FROM customer_ledger_entries WHERE shop_id = @shop AND customer_id = @customer",
+            ("shop", shop.ShopId), ("customer", customerId)));
+        Assert.Equal(2, await ScalarAsync<int>(
+            "SELECT state FROM posting_periods WHERE shop_id = @shop AND start_date = @start", ("shop", shop.ShopId), ("start", month)));
+
+        // Schedule B: the close holds the period row; the posting waits, then is refused and writes nothing.
+        using (var reopened = await SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/posting-periods/{MonthKey(month)}/reopen",
+            Transition("one more", "race-reopen")))
+        {
+            Assert.Equal(HttpStatusCode.OK, reopened.StatusCode);
+        }
     }
 
     [Fact]

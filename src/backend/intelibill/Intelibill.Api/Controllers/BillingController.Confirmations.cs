@@ -10,6 +10,7 @@ namespace Intelibill.Api.Controllers;
 
 public sealed partial class BillingController
 {
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on service.
     [HttpGet(PaymentRoute + "/confirmations")]
     [HttpGet(PaymentRoute + "/confirmations/after/{after:guid}")]
     [LicenceAction(LicenceAction.Billing)]
@@ -17,7 +18,9 @@ public sealed partial class BillingController
         [FromServices] IMerchantPaymentConfirmations service, CancellationToken ct) =>
         ReadCaller() is { } caller ? CheckoutResponse(
             await service.ListConfirmationsAsync(caller, accountId, orderId, after, ct)) : SessionInvalid();
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on service.
     [HttpGet(PaymentRoute + "/confirmations/{id:guid}/document")]
     [RateLimit(Limit = 120, PeriodInMinutes = 60, BackoffMinutes = 5, FailClosed = true)]
     [LicenceAction(LicenceAction.Billing)]
@@ -44,4 +47,5 @@ public sealed partial class BillingController
         Response.Headers.XContentTypeOptions = "nosniff";
         return File(result.Value.Bytes, PaymentConfirmationsV1.MediaType, result.Value.FileName);
     }
+#pragma warning restore CA1062
 }

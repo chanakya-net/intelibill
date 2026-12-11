@@ -50,13 +50,23 @@ public sealed class LicensingLogSafetyTests(LicensingPostgreSqlFixture database,
         });
         using var client = api.CreateClient();
 
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var stored = await SendAsync(client, SignedWebhook(WebhookSecret));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var forged = await SendAsync(client, SignedWebhook(signature: Sentinel));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var delegated = await SendAsync(client, Post("/internal/licensing/v1/customer/accounts",
             ("Authorization", "Bearer " + Sentinel), ("X-Billing-Request-Id", Sentinel)));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var signed = await SendAsync(client, Post("/internal/licensing/v1/merchant-events/coverage-transfer-consent",
             ("Authorization", "Bearer " + Sentinel), ("X-Intelibill-Coverage-Transfer-Proof", Sentinel)));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var provider = await SendAsync(client, ProviderRead());
+#pragma warning restore CA2000
 
         Assert.Equal(HttpStatusCode.NoContent, stored.Status);
         Assert.Equal(HttpStatusCode.Unauthorized, forged.Status);
@@ -124,7 +134,9 @@ public sealed class LicensingLogSafetyTests(LicensingPostgreSqlFixture database,
         await using var api = capture.Host(unreachable, new());
         using var client = api.CreateClient();
 
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var read = await SendAsync(client, ProviderRead());
+#pragma warning restore CA2000
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, read.Status);
         await capture.Logs.WaitForAsync("StorageUnavailable");

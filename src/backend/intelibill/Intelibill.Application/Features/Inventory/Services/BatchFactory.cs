@@ -45,7 +45,7 @@ internal sealed class BatchFactory(
 
         var salesGstMode = SalesGstPolicy.From(shop.TaxRegime);
         var batchOrError = await AddBatchAsync(
-            shopId, itemId, normalizedBatchNumber, row, supplier, actorUserId, salesGstMode, cancellationToken);
+            new BatchIdentity(shopId, itemId, normalizedBatchNumber), row, supplier, actorUserId, salesGstMode, cancellationToken);
         if (batchOrError.IsError)
         {
             return batchOrError.Errors;
@@ -56,7 +56,7 @@ internal sealed class BatchFactory(
         var performedAt = (row.PerformedAt ?? businessClock.UtcNow).ToUniversalTime();
 
         var stockTransactionOrError = await AddStockTransactionAsync(
-            shopId, itemId, batch, row, performedAt, actorUserId, cancellationToken);
+            shopId, itemId, batch, row, (performedAt, actorUserId), cancellationToken);
         if (stockTransactionOrError.IsError)
         {
             return stockTransactionOrError.Errors;
@@ -67,7 +67,7 @@ internal sealed class BatchFactory(
         var ledgerAmount = decimal.Round(row.TotalPurchaseCost, 2, MidpointRounding.AwayFromZero);
 
         var receiptValueOrError = await AddReceiptValueAsync(
-            shop, itemId, batch, row, supplier, ledgerAmount, performedAt, actorUserId, cancellationToken);
+            shop, new ReceiptLine(itemId, batch, row), supplier, ledgerAmount, (performedAt, actorUserId), cancellationToken);
         if (receiptValueOrError.IsError)
         {
             return receiptValueOrError.Errors;
@@ -82,7 +82,12 @@ internal sealed class BatchFactory(
         }
 
         var ledgerEntryOrError = await AddSupplierLedgerEntryAsync(
-            shopId, supplier, batch, ledgerAmount, performedAt, shop.BusinessTimeZoneId, isSystemSupplier, actorUserId, cancellationToken);
+            new ReceiptPayable(shopId, supplier, batch, ledgerAmount),
+            performedAt,
+            shop.BusinessTimeZoneId,
+            isSystemSupplier,
+            actorUserId,
+            cancellationToken);
         if (ledgerEntryOrError.IsError)
         {
             return ledgerEntryOrError.Errors;
@@ -91,16 +96,21 @@ internal sealed class BatchFactory(
         return new BatchCreationResult(batch, stockTransaction, ledgerEntryOrError.Value, receiptValue, salesGstMode);
     }
 
+    private readonly record struct BatchIdentity(
+        Guid ShopId,
+        Guid ItemId,
+        string NormalizedBatchNumber);
+
     private async Task<ErrorOr<InventoryBatch>> AddBatchAsync(
-        Guid shopId,
-        Guid itemId,
-        string normalizedBatchNumber,
+        BatchIdentity batchIdentity,
         InboundInventoryLineInput row,
         Supplier supplier,
         Guid actorUserId,
         SalesGstMode salesGstMode,
         CancellationToken cancellationToken)
     {
+        var (shopId, itemId, normalizedBatchNumber) = batchIdentity;
+
         var batchResult = InventoryBatch.Create(
             shopId,
             itemId,
@@ -132,10 +142,11 @@ internal sealed class BatchFactory(
         Guid itemId,
         InventoryBatch batch,
         InboundInventoryLineInput row,
-        DateTimeOffset performedAt,
-        Guid actorUserId,
+        (DateTimeOffset PerformedAt, Guid ActorUserId) posting,
         CancellationToken cancellationToken)
     {
+        var (performedAt, actorUserId) = posting;
+
         var stockTransactionResult = StockTransaction.Create(
             shopId,
             itemId,
@@ -158,17 +169,22 @@ internal sealed class BatchFactory(
         return stockTransaction;
     }
 
+    private readonly record struct ReceiptLine(
+        Guid ItemId,
+        InventoryBatch Batch,
+        InboundInventoryLineInput Row);
+
     private async Task<ErrorOr<PurchaseReceiptValue>> AddReceiptValueAsync(
         Shop shop,
-        Guid itemId,
-        InventoryBatch batch,
-        InboundInventoryLineInput row,
+        ReceiptLine receiptLine,
         Supplier supplier,
         decimal ledgerAmount,
-        DateTimeOffset performedAt,
-        Guid actorUserId,
+        (DateTimeOffset PerformedAt, Guid ActorUserId) posting,
         CancellationToken cancellationToken)
     {
+        var (itemId, batch, row) = receiptLine;
+        var (performedAt, actorUserId) = posting;
+
         // The total is kept as entered (to the paisa), so later corrections and voids work from what
         // the payable was posted with rather than from the rounded unit cost.
         var receiptValueResult = PurchaseReceiptValue.Create(
@@ -193,17 +209,22 @@ internal sealed class BatchFactory(
         return receiptValue;
     }
 
+    private readonly record struct ReceiptPayable(
+        Guid ShopId,
+        Supplier Supplier,
+        InventoryBatch Batch,
+        decimal LedgerAmount);
+
     private async Task<ErrorOr<SupplierLedgerEntry>> AddSupplierLedgerEntryAsync(
-        Guid shopId,
-        Supplier supplier,
-        InventoryBatch batch,
-        decimal ledgerAmount,
+        ReceiptPayable receiptPayable,
         DateTimeOffset performedAt,
         string businessTimeZoneId,
         bool isSystemSupplier,
         Guid actorUserId,
         CancellationToken cancellationToken)
     {
+        var (shopId, supplier, batch, ledgerAmount) = receiptPayable;
+
         var ledgerResult = SupplierLedgerEntry.Create(
             shopId,
             supplier.Id,

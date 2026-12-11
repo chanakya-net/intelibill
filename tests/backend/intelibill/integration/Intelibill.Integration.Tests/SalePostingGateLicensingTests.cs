@@ -19,8 +19,10 @@ using Microsoft.Extensions.Hosting;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed partial class SalePostingGateLicensingTests(PostgreSqlTestFixture fixture, ITestOutputHelper output)
+#pragma warning restore CA1506
 {
     private readonly ITestOutputHelper _output = output;
     private readonly TestClock _clock = new(EntitlementSnapshotsV1.Instant(TimeProvider.System));
@@ -155,9 +157,11 @@ public sealed partial class SalePostingGateLicensingTests(PostgreSqlTestFixture 
             """, Ct));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task ApplyAsync(Binding binding, DateTimeOffset end, long revision = 1,
         string restriction = "Unrestricted", string state = "Active", DateTimeOffset? verified = null,
         ApplicationDbContext? connection = null, long? releasedRevision = null)
+#pragma warning restore IB1004
     {
         await using var owned = connection is null ? Open(RestrictedRuntimeRole.ConnectionStringFor(Migrator)) : null;
         var db = connection ?? owned!;

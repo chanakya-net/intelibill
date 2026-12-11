@@ -438,7 +438,7 @@ public sealed class BulkIntakeAtomicityTests : IAsyncLifetime, IDisposable
     /// </summary>
     private sealed class FailingBatchInterceptor : SaveChangesInterceptor
     {
-        private readonly HashSet<string> _pending = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _pending = [with(StringComparer.Ordinal)];
         private readonly Lock _gate = new();
 
         public void Arm(params string[] batchNumbers)

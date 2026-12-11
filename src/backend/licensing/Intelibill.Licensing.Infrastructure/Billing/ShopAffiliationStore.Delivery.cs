@@ -93,10 +93,10 @@ internal sealed partial class ShopAffiliationStore
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var inserted = await db.Database.ExecuteSqlAsync(
                 $"""
-                                    INSERT INTO public.shop_affiliation_inbox (event_id, account_id, shop_id, request_id, digest, status)
-                                    VALUES ({decision.EventId}, {decision.AccountId}, {decision.ShopId}, {decision.RequestId}, {digest}, {status})
-                                    ON CONFLICT DO NOTHING
-                                    """,
+                INSERT INTO public.shop_affiliation_inbox (event_id, account_id, shop_id, request_id, digest, status)
+                VALUES ({decision.EventId}, {decision.AccountId}, {decision.ShopId}, {decision.RequestId}, {digest}, {status})
+                ON CONFLICT DO NOTHING
+                """,
                 ct);
         if (inserted != 1)
         {

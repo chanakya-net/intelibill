@@ -77,11 +77,13 @@ public sealed partial class StockIntakeGateLicensingTests
     private Task<TillPostgresBarrier> PauseSecondRowAsync(Guid shop, string stage)
     {
         const string rowReceipt = "NEW.operation_type = 4 AND NEW.operation_key = '8:two-rows:B'";
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         return stage switch
         {
             "reserve-keyed" => TillPostgresBarrier.CreateAsync(Migrator, "operation_receipts", shop, rowReceipt, "BEFORE INSERT"),
             _ => TillPostgresBarrier.CreateAsync(Migrator, "operation_receipts", shop, rowReceipt, "AFTER UPDATE"),
         };
+#pragma warning restore CA2000
     }
 
     private async Task AssertRecoveryAsync(HttpClient client, Binding binding, IntakeRow[] rows, JsonElement original)

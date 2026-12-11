@@ -18,6 +18,7 @@ public sealed class UpdateServiceCommandHandler(
     IShopLicenceFence licenceFence,
     ILiveSessionAuthority authority)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<Success>> HandleAsync(UpdateServiceCommand command, CancellationToken cancellationToken)
     {
@@ -41,6 +42,7 @@ public sealed class UpdateServiceCommandHandler(
         return await PostingTransaction.RunAsync<Success>(unitOfWork,
             ct => EditAsync(command, ct), cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Success>> EditAsync(UpdateServiceCommand command, CancellationToken cancellationToken)
     {

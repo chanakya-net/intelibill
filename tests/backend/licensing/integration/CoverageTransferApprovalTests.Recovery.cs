@@ -7,10 +7,12 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class CoverageTransferApprovalTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task LostAndReorderedDeliveryRecoversOriginalOperation(bool loseActivationReceipt)
+#pragma warning restore CA1506
     {
         using var rsa = TestRsaKeys.Create(TestRsaKeyPurpose.General);
         await using var s = await StartAsync(database, rsa);

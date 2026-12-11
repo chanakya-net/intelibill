@@ -15,7 +15,8 @@ public sealed class BarcodeHostTests
     public async Task Host_DispatchesCreateProductCommand()
     {
         var repository = new FakeProductRepository();
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        await using var baseFactory = new WebApplicationFactory<Program>();
+        await using var factory = baseFactory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureServices(services =>
             {
@@ -35,7 +36,8 @@ public sealed class BarcodeHostTests
     [Fact]
     public async Task Development_OpenApiDescribesProductController()
     {
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        await using var baseFactory = new WebApplicationFactory<Program>();
+        await using var factory = baseFactory.WithWebHostBuilder(builder =>
             builder.UseEnvironment("Development"));
         using var client = factory.CreateClient();
 

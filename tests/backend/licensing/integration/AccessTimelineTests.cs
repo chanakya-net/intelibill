@@ -47,7 +47,9 @@ public sealed partial class AccessTimelineTests(LicensingPostgreSqlFixture datab
 
         foreach (var (role, partitions) in Expected)
         {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             using var admin = await SignInRoleAsync(fixture, platform, role, $"access-timeline-{role}@example.test");
+#pragma warning restore CA2000
             await AssertPartitionsAsync(admin, account, owner.ShopId, partitions);
             await AssertUnrelatedScopesAsync(admin, account, owner.ShopId);
         }

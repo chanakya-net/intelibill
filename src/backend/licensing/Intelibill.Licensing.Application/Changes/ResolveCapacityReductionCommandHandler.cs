@@ -70,8 +70,13 @@ public sealed class ResolveCapacityReductionCommandHandler(IBillingDelegationAcc
                 return drift;
             }
 
-            var queued = await store.ResolveAndQueueAsync(schedule, frozenShops, live.Value, proof.ActorId,
-                request.OperationKey, hash, proof.ReplayId, now, token);
+            var queued = await store.ResolveAndQueueAsync(
+                schedule,
+                frozenShops,
+                live.Value,
+                (proof.ActorId, request.OperationKey, hash, proof.ReplayId),
+                now,
+                token);
             if (!queued)
             {
                 return Errors.Billing.CapacityReductionSourceChanged;

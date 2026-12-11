@@ -81,7 +81,8 @@ public sealed class ShopGstLookupTests : IAsyncLifetime, IDisposable
         await using var count = new NpgsqlCommand("SELECT count(*) FROM shop_gst_lookup_snapshots", db);
         Assert.Equal(0L, await count.ExecuteScalarAsync());
 
-        using var created = await client.SendAsync(AuthedPost("/api/shops", token, CreateRequest(lookupId)));
+        using var createdRequest = AuthedPost("/api/shops", token, CreateRequest(lookupId));
+        using var created = await client.SendAsync(createdRequest);
         created.EnsureSuccessStatusCode();
         var shop = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("activeShopId").GetGuid();
 
@@ -111,11 +112,13 @@ public sealed class ShopGstLookupTests : IAsyncLifetime, IDisposable
         var second = await RegisterAsync(client);
         var lookupId = await LookupIdAsync(client, first);
 
-        using var rejected = await client.SendAsync(AuthedPost("/api/shops", second, CreateRequest(lookupId)));
+        using var rejectedRequest = AuthedPost("/api/shops", second, CreateRequest(lookupId));
+        using var rejected = await client.SendAsync(rejectedRequest);
         Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
         Assert.Contains("Shop.GstLookupExpired", await rejected.Content.ReadAsStringAsync());
 
-        using var manual = await client.SendAsync(AuthedPost("/api/shops", second, CreateRequest(null)));
+        using var manualRequest = AuthedPost("/api/shops", second, CreateRequest(null));
+        using var manual = await client.SendAsync(manualRequest);
         manual.EnsureSuccessStatusCode();
         await using var db = new NpgsqlConnection(_factory.MigratorConnectionString);
         await db.OpenAsync();
@@ -130,7 +133,8 @@ public sealed class ShopGstLookupTests : IAsyncLifetime, IDisposable
         var token = await RegisterAsync(client);
         var lookupId = await LookupIdAsync(client, token);
 
-        using var rejected = await client.SendAsync(AuthedPost("/api/shops", token, CreateRequest(lookupId, "29ABCDE1234F2ZV")));
+        using var rejectedRequest = AuthedPost("/api/shops", token, CreateRequest(lookupId, "29ABCDE1234F2ZV"));
+        using var rejected = await client.SendAsync(rejectedRequest);
 
         Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
         Assert.Contains("Shop.GstLookupExpired", await rejected.Content.ReadAsStringAsync());
@@ -142,7 +146,8 @@ public sealed class ShopGstLookupTests : IAsyncLifetime, IDisposable
         using var client = CreateClient(_factory);
         var token = await RegisterAsync(client);
 
-        using var response = await client.SendAsync(AuthedPost(LookupRoute, token, new { gstin = "29ABCDE1234F1Z5" }));
+        using var responseRequest = AuthedPost(LookupRoute, token, new { gstin = "29ABCDE1234F1Z5" });
+        using var response = await client.SendAsync(responseRequest);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(0, _upstream.CallCount);
@@ -161,7 +166,8 @@ public sealed class ShopGstLookupTests : IAsyncLifetime, IDisposable
         using var client = CreateClient(_factory);
         var token = await RegisterAsync(client);
 
-        using var response = await client.SendAsync(AuthedPost(LookupRoute, token, new { gstin = Gstin }));
+        using var responseRequest = AuthedPost(LookupRoute, token, new { gstin = Gstin });
+        using var response = await client.SendAsync(responseRequest);
 
         Assert.Equal(expected, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
@@ -180,7 +186,8 @@ public sealed class ShopGstLookupTests : IAsyncLifetime, IDisposable
         using var client = CreateClient(_factory);
         var token = await RegisterAsync(client);
 
-        using var response = await client.SendAsync(AuthedPost(LookupRoute, token, new { gstin = Gstin }));
+        using var responseRequest = AuthedPost(LookupRoute, token, new { gstin = Gstin });
+        using var response = await client.SendAsync(responseRequest);
 
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         Assert.Equal(TimeSpan.FromSeconds(45), response.Headers.RetryAfter?.Delta);
@@ -197,7 +204,8 @@ public sealed class ShopGstLookupTests : IAsyncLifetime, IDisposable
         using var client = CreateClient(_factory);
         var token = await RegisterAsync(client);
 
-        using var response = await client.SendAsync(AuthedPost(LookupRoute, token, new { gstin = Gstin }));
+        using var responseRequest = AuthedPost(LookupRoute, token, new { gstin = Gstin });
+        using var response = await client.SendAsync(responseRequest);
 
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         Assert.Equal(TimeSpan.FromSeconds(300), response.Headers.RetryAfter?.Delta);
@@ -212,7 +220,8 @@ public sealed class ShopGstLookupTests : IAsyncLifetime, IDisposable
         var shopToken = await CreateShopAsync(client, firstToken);
         var lookupId = await LookupIdAsync(client, shopToken);
 
-        using var created = await client.SendAsync(AuthedPost("/api/shops", shopToken, CreateRequest(lookupId)));
+        using var createdRequest = AuthedPost("/api/shops", shopToken, CreateRequest(lookupId));
+        using var created = await client.SendAsync(createdRequest);
         created.EnsureSuccessStatusCode();
         var secondShop = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("activeShopId").GetGuid();
 
@@ -244,7 +253,8 @@ public sealed class ShopGstLookupTests : IAsyncLifetime, IDisposable
         var firstLookupId = await LookupIdAsync(client, firstToken);
         var shopToken = await CreateShopAsync(client, firstToken);
 
-        using var rejected = await client.SendAsync(AuthedPost("/api/shops", shopToken, CreateRequest(firstLookupId)));
+        using var rejectedRequest = AuthedPost("/api/shops", shopToken, CreateRequest(firstLookupId));
+        using var rejected = await client.SendAsync(rejectedRequest);
 
         Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
         Assert.Contains("Shop.GstLookupExpired", await rejected.Content.ReadAsStringAsync());
@@ -252,7 +262,8 @@ public sealed class ShopGstLookupTests : IAsyncLifetime, IDisposable
 
     private static async Task<Guid> LookupIdAsync(HttpClient client, string token)
     {
-        using var response = await client.SendAsync(AuthedPost(LookupRoute, token, new { gstin = Gstin }));
+        using var responseRequest = AuthedPost(LookupRoute, token, new { gstin = Gstin });
+        using var response = await client.SendAsync(responseRequest);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("lookupId").GetGuid();
     }

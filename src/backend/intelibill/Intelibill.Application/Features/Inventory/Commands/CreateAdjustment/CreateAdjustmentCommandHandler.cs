@@ -27,6 +27,7 @@ public sealed class CreateAdjustmentCommandHandler(
 {
     private static readonly CreateAdjustmentCommandValidator Validator = new();
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.GeneralStock)]
     public async Task<ErrorOr<InventoryAdjustmentResultDto>> HandleAsync(
         CreateAdjustmentCommand command,
@@ -69,6 +70,7 @@ public sealed class CreateAdjustmentCommandHandler(
             ct => CreateAsync(command, shop, performedAt, ct),
             cancellationToken);
     }
+#pragma warning restore CA1062
 
     private Task<Error?> CheckAuthorityAsync(CreateAdjustmentCommand command, CancellationToken ct) =>
         access.CheckAuthorityAsync(command.ActorUserId, command.ActiveShopId, command.Session, ct);
@@ -142,8 +144,7 @@ public sealed class CreateAdjustmentCommandHandler(
             licence.Value,
             batch,
             inventory,
-            stockTransaction,
-            adjustment,
+            (stockTransaction, adjustment),
             cancellationToken);
         if (saveDenied is { } denied)
         {
@@ -196,10 +197,11 @@ public sealed class CreateAdjustmentCommandHandler(
         ShopLicenceLease licence,
         InventoryBatch batch,
         Intelibill.Domain.Entities.Inventory inventory,
-        StockTransaction stockTransaction,
-        InventoryAdjustment adjustment,
+        (StockTransaction StockTransaction, InventoryAdjustment Adjustment) posting,
         CancellationToken cancellationToken)
     {
+        var (stockTransaction, adjustment) = posting;
+
         await poster.StageAdjustmentAsync(batch, inventory, stockTransaction, adjustment, cancellationToken);
         if (await CheckAuthorityAsync(command, cancellationToken) is { } authorityDenied)
         {

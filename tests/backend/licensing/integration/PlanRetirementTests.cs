@@ -121,7 +121,8 @@ public sealed partial class PlanRetirementTests(LicensingPostgreSqlFixture datab
 
     private static Task<object?> FactsAsync(CatalogueAdminFixture fixture, Guid version) => fixture.ScalarAsync($"""
         SELECT jsonb_build_array(
-            (SELECT to_jsonb(v) - ARRAY['status', 'revision', 'updated_at', 'updated_by_admin_id'] FROM plan_versions v WHERE id = '{version}'),
+            (SELECT to_jsonb(v) - ARRAY['status', 'revision', 'updated_at', 'updated_by_admin_id'] FROM
+                plan_versions v WHERE id = '{version}'),
             (SELECT to_jsonb(p) FROM catalogue_preparations p JOIN catalogue_publications c USING (admin_id, operation_key)
                 WHERE c.version_id = '{version}'),
             (SELECT to_jsonb(c) FROM catalogue_publications c WHERE version_id = '{version}'),

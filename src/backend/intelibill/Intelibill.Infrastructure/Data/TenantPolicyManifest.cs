@@ -74,7 +74,9 @@ public static class TenantPolicyManifest
         Exempt(
             "cache_entries",
             TenantSecurityClassification.GlobalReferenceData,
-            "The distributed cache. It must stay exempt while it shares the process NpgsqlDataSource: cache connections are opened without the EF interceptor, so no session context is set on them and a policy would reject every read. Per-tenant cache keying is owned elsewhere."),
+            "The distributed cache. It must stay exempt while it shares the process NpgsqlDataSource: cache "
+                + "connections are opened without the EF interceptor, so no session context is set on them and a "
+                + "policy would reject every read. Per-tenant cache keying is owned elsewhere."),
         Exempt(
             "__EFMigrationsHistory",
             TenantSecurityClassification.GlobalReferenceData,
@@ -224,7 +226,8 @@ public static class TenantPolicyManifest
         Exempt(
             "users",
             TenantSecurityClassification.GlobalIdentityData,
-            "Enrolment, login, refresh and token validation all read and write the account row with no shop context; an account belongs to no shop and may hold memberships in several."),
+            "Enrolment, login, refresh and token validation all read and write the account row with no shop "
+                + "context; an account belongs to no shop and may hold memberships in several."),
         Exempt(
             "shops",
             TenantSecurityClassification.GlobalIdentityData,
@@ -232,15 +235,21 @@ public static class TenantPolicyManifest
         Exempt(
             "shop_memberships",
             TenantSecurityClassification.GlobalIdentityData,
-            "Carries shop_id and is exempt anyway, deliberately: switching writes the target shop's row while the request is still scoped to the previous one, the picker must read every row or no second shop can ever be chosen, and invitation acceptance must lock the inviter's row in a shop the actor has not joined. A self-referencing policy would also recurse. Guarded instead by the authority-lock order and the live per-request membership re-check."),
+            "Carries shop_id and is exempt anyway, deliberately: switching writes the target shop's row while "
+                + "the request is still scoped to the previous one, the picker must read every row or no second shop "
+                + "can ever be chosen, and invitation acceptance must lock the inviter's row in a shop the actor has "
+                + "not joined. A self-referencing policy would also recurse. Guarded instead by the authority-lock "
+                + "order and the live per-request membership re-check."),
         Exempt(
             "shop_invitations",
             TenantSecurityClassification.GlobalIdentityData,
-            "Carries shop_id and is exempt anyway, deliberately: the invited account is not a member of the shop yet, so no shop-scoped predicate can admit the row it has to read to accept."),
+            "Carries shop_id and is exempt anyway, deliberately: the invited account is not a member of the shop "
+                + "yet, so no shop-scoped predicate can admit the row it has to read to accept."),
         Exempt(
             "auth_sessions",
             TenantSecurityClassification.GlobalIdentityData,
-            "Read by LiveSessionValidator inside OnTokenValidated, before HttpContext.User is assigned, so the session context is empty on every authenticated request."),
+            "Read by LiveSessionValidator inside OnTokenValidated, before HttpContext.User is assigned, so the "
+                + "session context is empty on every authenticated request."),
         Exempt(
             "refresh_tokens",
             TenantSecurityClassification.GlobalIdentityData,
@@ -272,7 +281,14 @@ public static class TenantPolicyManifest
         Exempt(
             "realtime_connection_leases",
             TenantSecurityClassification.GlobalIdentityData,
-            "Carries shop_id and is exempt anyway, deliberately: neither reader has a shop context to be scoped by. Outbound dispatch runs on the Wolverine local queue and the revocation sweep runs on a background worker, so in both there is no HttpContext, app.active_shop_id is empty, and a shop-scoped predicate would hide the candidate rows from the dispatcher and the closable rows from the sweep — realtime would stop delivering anything at all. The row holds no credential and no merchant data: a connection id, the process holding it, and the session and version numbers a live authority check needs. Guarded instead by re-checking that live authority before every outbound payload, which is the control the group broadcast it replaced never had."),
+            "Carries shop_id and is exempt anyway, deliberately: neither reader has a shop context to be scoped "
+                + "by. Outbound dispatch runs on the Wolverine local queue and the revocation sweep runs on a "
+                + "background worker, so in both there is no HttpContext, app.active_shop_id is empty, and a "
+                + "shop-scoped predicate would hide the candidate rows from the dispatcher and the closable rows from "
+                + "the sweep — realtime would stop delivering anything at all. The row holds no credential and no "
+                + "merchant data: a connection id, the process holding it, and the session and version numbers a live "
+                + "authority check needs. Guarded instead by re-checking that live authority before every outbound "
+                + "payload, which is the control the group broadcast it replaced never had."),
 
         // ── Global reference data: exempt ────────────────────────────────────
         Exempt(

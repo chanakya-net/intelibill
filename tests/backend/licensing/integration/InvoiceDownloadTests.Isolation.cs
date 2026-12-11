@@ -202,8 +202,9 @@ public sealed partial class InvoiceDownloadTests
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         await CheckoutQuoteTests.RetirePlanAsync(fixture.Trial, purchase.Quote);
         await CheckoutQuoteTests.PublishPlanAsync(fixture.Trial, monthlyPricePaise: 99000);
-        await LicensingPostgreSqlFixture.ExecuteAsync(new NpgsqlConnectionStringBuilder(fixture.Delivery.MerchantDb.ConnectionString),
-            $"UPDATE public.shops SET name = 'Renamed after invoice' WHERE id = '{purchase.Payer.ShopId:D}'; UPDATE public.users SET first_name = 'Changed' WHERE id = '{purchase.Payer.UserId:D}'");
+        await LicensingPostgreSqlFixture.ExecuteAsync([with(fixture.Delivery.MerchantDb.ConnectionString)],
+            $"UPDATE public.shops SET name = 'Renamed after invoice' WHERE id = '{purchase.Payer.ShopId:D}'; " +
+            $"UPDATE public.users SET first_name = 'Changed' WHERE id = '{purchase.Payer.UserId:D}'");
         return named;
     }
 

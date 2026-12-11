@@ -355,6 +355,7 @@ public class InventoryServicesTests
         await repo.DidNotReceive().AddAsync(Arg.Any<Domain.Entities.Inventory>(), Arg.Any<CancellationToken>());
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static AddInventoryBatchRowCommand CreateBatchRow(
         string batchNumber,
         Guid? supplierId,
@@ -363,6 +364,7 @@ public class InventoryServicesTests
         decimal totalPurchaseCost = 800m,
         decimal salesPrice = 100m,
         decimal mrp = 120m) =>
+#pragma warning restore IB1004
         new(
             ClientRowId: "row-1",
             ItemName: "Rice",

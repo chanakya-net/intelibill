@@ -21,6 +21,7 @@ public sealed class AddCustomerCommandHandler(
     IUserRepository userRepository,
     PartyCounterpartCreation counterpart)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<CustomerDto>> HandleAsync(AddCustomerCommand command, CancellationToken cancellationToken)
     {
@@ -65,6 +66,7 @@ public sealed class AddCustomerCommandHandler(
             return Errors.Shop.GstLookupExpired;
         }
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<CustomerDto>> CreateAsync(
         AddCustomerCommand command, ShopLicenceLease lease, CancellationToken cancellationToken)

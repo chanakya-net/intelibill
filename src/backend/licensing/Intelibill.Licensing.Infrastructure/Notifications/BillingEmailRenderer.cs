@@ -22,9 +22,14 @@ internal static class BillingEmailRenderer
     }
 
     internal static MimeMessage? Reminder(
-        BillingEmailOptions options, EmailLease lease, ReminderEmail job, string email, string audience,
-        PlannedThreshold current, DateTimeOffset now)
+        BillingEmailOptions options,
+        EmailLease lease,
+        ReminderEmail job,
+        (string Email, string Audience) recipient,
+        PlannedThreshold current,
+        DateTimeOffset now)
     {
+        var (email, audience) = recipient;
         var content = Templates[LicenseNoticesV1.NormalizeLocale(job.Locale)];
         var guidanceKey = audience == LicenseNoticesV1.AudienceShopOwnerOperational ? "operationalGuidance" : "guidance";
         if (!MatchesTemplate(job) || !content.GetProperty("purposes").TryGetProperty(job.Purpose, out var subject)

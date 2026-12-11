@@ -98,7 +98,7 @@ public sealed partial class CoverageReplacementTests
             """);
         var store = scope.ServiceProvider.GetRequiredService<ICheckoutOrderStore>();
         Task<CoverageReplacementOrderV1?> Candidate(int capacity, int seats) =>
-            store.ReplacementAsync(p.Account, term, capacity, seats, February29, February14, CancellationToken.None);
+            store.ReplacementAsync(p.Account, term, (capacity, seats), February29, February14, CancellationToken.None);
         Assert.Equal(current.Replacement, await Candidate(current.Capacity, current.MembersPerShop));
         Assert.Null(await Candidate(current.Capacity + 1, current.MembersPerShop));
         Assert.Null(await Candidate(current.Capacity, current.MembersPerShop + 1));

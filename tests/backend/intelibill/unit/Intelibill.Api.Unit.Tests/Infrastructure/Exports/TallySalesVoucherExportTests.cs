@@ -11,7 +11,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Api.Unit.Tests.Infrastructure.Exports;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed class TallySalesVoucherExportTests
+#pragma warning restore CA1506
 {
     private static readonly Guid ShopId = Guid.Parse("60000000-0000-4000-8000-000000000001");
     private static readonly Guid BuyerId = Guid.Parse("A1230000-0000-4000-8000-000000000001");
@@ -43,8 +45,10 @@ public sealed class TallySalesVoucherExportTests
         Assert.Equal(("Duties & Taxes", false), masters["Output GST 18%"]);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Export_DefaultWalkInKeepsTheSignedPostingsFromTheEarlierTallyQaSample()
+#pragma warning restore CA1506
     {
         var ledgers = CreateLedgers();
         var sale = BuildSale(PaymentMethod.Cash, 118m, 0m, [Goods(100m, 18m)]);
@@ -100,8 +104,10 @@ public sealed class TallySalesVoucherExportTests
             TallyImportXml.ReadVoucherLines(voucher));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Export_PreservesTheIssuedTaxSplitAndBuyerBillReference()
+#pragma warning restore CA1506
     {
         var ledgers = CreateLedgers();
         var sale = BuildSale(PaymentMethod.Credit, 0m, 105m, [Goods(100m, 5m)], BuyerId, "Current buyer");

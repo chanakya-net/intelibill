@@ -38,6 +38,8 @@ public sealed class AuthSession : BaseEntity
 
     private AuthSession() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on device would change exception behavior.
     public static AuthSession Start(
         Guid userId,
         long securityVersion,
@@ -58,6 +60,8 @@ public sealed class AuthSession : BaseEntity
             LastSeenAt = now,
             ExpiresAt = expiresAt,
         };
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     public bool IsActive(DateTimeOffset now) => RevokedAt is null && now < ExpiresAt;
 

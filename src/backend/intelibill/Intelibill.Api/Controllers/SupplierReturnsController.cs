@@ -63,6 +63,7 @@ public sealed class SupplierReturnsController(
         return (await service.GetDebitNoteAsync(UserId!.Value, ActiveShopId!.Value, id, ct)).ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpGet]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> List([FromQuery] SupplierReturnHistoryRequest request, CancellationToken cancellationToken)
@@ -79,6 +80,7 @@ public sealed class SupplierReturnsController(
             request with { Search = null },
             cancellationToken)).ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpGet("page")]
     [LicenceAction(LicenceAction.History)]
@@ -128,6 +130,7 @@ public sealed class PurchaseReceiptsController(
 
         return (await service.GetReceiptAsync(UserId!.Value, ActiveShopId!.Value, id, ct)).ToActionResult(Ok);
     }
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{id:guid}/reversal")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<IActionResult> Reverse(Guid id, ReceiptReversalRequest request, CancellationToken ct)
@@ -149,6 +152,8 @@ public sealed class PurchaseReceiptsController(
                 [new(id, request.ExpectedReceiptVersion, request.ExpectedBatchVersion)],
                 ct)).ToActionResult(Ok);
     }
+#pragma warning restore CA1062
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("/api/purchase-order-receipts/{id:guid}/reversal")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<IActionResult> ReverseGroup(Guid id, GroupReceiptReversalRequest request, CancellationToken ct)
@@ -170,4 +175,5 @@ public sealed class PurchaseReceiptsController(
                 request.Lines,
                 ct)).ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 }

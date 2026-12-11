@@ -18,50 +18,18 @@ public sealed partial class CapacityReductionTests
     [InlineData(false)]
     public async Task AdmissionAndReductionConsumeSerializeAtTheFenceAndRecoverWithOriginalFunds(bool consumeFirst)
     {
-        // Seed a 1-month paid predecessor whose renewal boundary lands 45 seconds ahead of real wall time so
-        // affiliation setup finishes before paidThrough while JwtBearer (5m skew) and all clocks stay aligned.
-        var now = BillingAccountsFixture.WholeSecondNow();
-        var istEnd = now.AddSeconds(45).ToOffset(TimeSpan.FromHours(5.5));
-        var istStart = istEnd.AddMonths(-1);
-        var anchor = new BillingAnchor(DateTime.SpecifyKind(istStart.DateTime, DateTimeKind.Unspecified),
-            BillingCalendar.Zone, BillingPeriod.Month);
+        var (now, anchor) = CreateRenewalAnchor();
         var startsAt = BillingCalendar.TryBoundary(anchor, 0)!.Value;
         var paidThrough = BillingCalendar.TryBoundary(anchor, 1)!.Value;
         var scheduleAt = paidThrough.AddSeconds(-30);
 
         await using var fixture = await StartAsync(database, scheduleAt);
-        var payer = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Owner);
-        var shop1 = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Owner);
-        var shop2 = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Owner);
-        var account = await AccessStatusFixture.CreateAccountAsync(payer.Client);
-        var term = await AccessStatusFixture.SeedTermAsync(fixture.Hosts, account, new AccessStatusFixture.TermSeed(
-            startsAt, paidThrough, Grouped: true, Capacity: 3, MemberAllowance: 5, PricePaise: 12000L,
-            AnchorLocal: anchor.LocalStart.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)));
-        var shops = new[] { payer, shop1, shop2 };
-        foreach (var shop in shops)
-        {
-            await EntitlementDeliveryFixture.LinkAsync(account, payer, shop, term);
-        }
-
-        var package = new Package(payer, account, shops, Guid.Empty);
-
-        var delivery = fixture.Checkout.Delivery;
-        await delivery.ScanAsync(true);
-        await delivery.DrainAsync(true);
-        await delivery.DrainAsync(false);
+        var (term, package, delivery) = await DeliverPredecessorCoverageAsync(anchor, startsAt, paidThrough, fixture);
 
         // Retain Shops[0] (routing) and Shops[1] (non-routing!). Admit 1 active + 1 suspended staff on Shops[1]
         // so Shops[1] starts at 2 active members (fitting target allowance 2) with 1 ready to activate in the race.
         var nonRouting = package.Shops[1];
-        await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, nonRouting.ShopId);
-        var candidate = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, nonRouting.ShopId);
-        await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb,
-            $"UPDATE shop_memberships SET status = 'Suspended', authority_version = 1 WHERE shop_id = '{nonRouting.ShopId:D}' AND user_id = '{candidate.UserId:D}'");
-        var activatedAt = EntitlementSnapshotsV1.Instant(delivery.AuthClock);
-        await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb, $"""
-            UPDATE shop_license_states SET enforcement_activated_at = '{activatedAt:O}'::timestamptz
-            WHERE shop_id = '{nonRouting.ShopId:D}'
-            """);
+        var candidate = await SignInCandidateAsync(fixture, delivery, nonRouting);
 
         var targetPlan = await PublishReductionPlanAsync(fixture, "multi-shop", "Tight Dual", 2, 2, 8500L);
         var preview = await CreatePreviewAsync(package, term, targetPlan, 2, 3, 5, paidThrough);
@@ -69,16 +37,7 @@ public sealed partial class CapacityReductionTests
         var order = await AcceptAsync(package, await CreateReductionOrderAsync(package, term, schedule));
         await PayAsync(package, order);
 
-        // Reach the exact renewal boundary at real wall time (<= +2s from DateTime.UtcNow): all clocks align!
-        var boundaryAt = paidThrough > now ? paidThrough : BillingAccountsFixture.WholeSecondNow();
-        fixture.At(boundaryAt);
-        fixture.Hosts.Fixture.Clock.Now = boundaryAt;
-        delivery.Transport.LeaseClock.Now = boundaryAt;
-
-        await delivery.ScanAsync(true);
-        await delivery.DrainAsync(true);  // delivers fresh snapshots + Manifest + Reserve
-        await delivery.DrainAsync(false); // delivers Reserved receipt -> licensing queues ReductionConsume
-        Assert.Equal(1L, await fixture.CountAsync("entitlement_messages", "kind = 'ReductionConsume'"));
+        await ReachRenewalBoundaryAsync(now, paidThrough, fixture, delivery);
 
         // Hold the exact merchant account advisory fence so Consume and non-routing admission queue behind it in chosen order.
         await using var gate = new NpgsqlConnection(delivery.MerchantDb.ConnectionString);
@@ -120,6 +79,102 @@ public sealed partial class CapacityReductionTests
             return;
         }
 
+        var blocked = await VerifyBlockedReductionAsync(term, package, delivery, nonRouting, admitted);
+
+        // Resolving before reducing staff fails with MemberConflict.
+        using var premature = await PostResolveAsync(package, term, blocked);
+        Assert.Equal(HttpStatusCode.Conflict, premature.StatusCode);
+        Assert.Equal(CapacityReductionsV1.MemberConflict, await CatalogueAdminFixture.CodeAsync(premature));
+
+        // Owner suspends the extra staff member and resolves -> original funded order applies at generation 2 with NO second charge!
+        using var suspended = await UpdateMemberStatusAsync(nonRouting, candidate.UserId, "Suspended", expectedVersion: 2);
+        Assert.True(suspended.IsSuccessStatusCode, await suspended.Content.ReadAsStringAsync());
+        await ResolveReductionAsync(fixture, term, package, delivery, order, blocked);
+    }
+
+    private static (DateTimeOffset now, BillingAnchor anchor) CreateRenewalAnchor()
+    {
+        // Seed a 1-month paid predecessor whose renewal boundary lands 45 seconds ahead of real wall time so
+        // affiliation setup finishes before paidThrough while JwtBearer (5m skew) and all clocks stay aligned.
+        var now = BillingAccountsFixture.WholeSecondNow();
+        var istEnd = now.AddSeconds(45).ToOffset(TimeSpan.FromHours(5.5));
+        var istStart = istEnd.AddMonths(-1);
+        var anchor = new BillingAnchor(DateTime.SpecifyKind(istStart.DateTime, DateTimeKind.Unspecified),
+            BillingCalendar.Zone, BillingPeriod.Month);
+        return (now, anchor);
+    }
+
+    private static async Task<(Guid term, Package package, EntitlementDeliveryFixture delivery)> DeliverPredecessorCoverageAsync(
+        BillingAnchor anchor,
+        DateTimeOffset startsAt,
+        DateTimeOffset paidThrough,
+        SubscriptionRenewalFixture fixture)
+    {
+        var payer = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Owner);
+        var shop1 = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Owner);
+        var shop2 = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Owner);
+        var account = await AccessStatusFixture.CreateAccountAsync(payer.Client);
+        var term = await AccessStatusFixture.SeedTermAsync(fixture.Hosts, account, new AccessStatusFixture.TermSeed(
+            startsAt, paidThrough, Grouped: true, Capacity: 3, MemberAllowance: 5, PricePaise: 12000L,
+            AnchorLocal: anchor.LocalStart.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)));
+        var shops = new[] { payer, shop1, shop2 };
+        foreach (var shop in shops)
+        {
+            await EntitlementDeliveryFixture.LinkAsync(account, payer, shop, term);
+        }
+
+        var package = new Package(payer, account, shops, Guid.Empty);
+
+        var delivery = fixture.Checkout.Delivery;
+        await delivery.ScanAsync(true);
+        await delivery.DrainAsync(true);
+        await delivery.DrainAsync(false);
+        return (term, package, delivery);
+    }
+
+    private static async Task<AccessStatusFixture.Merchant> SignInCandidateAsync(
+        SubscriptionRenewalFixture fixture,
+        EntitlementDeliveryFixture delivery,
+        AccessStatusFixture.Merchant nonRouting)
+    {
+        await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, nonRouting.ShopId);
+        var candidate = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, nonRouting.ShopId);
+        await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb,
+            $"UPDATE shop_memberships SET status = 'Suspended', authority_version = 1 WHERE shop_id = " +
+            $"'{nonRouting.ShopId:D}' AND user_id = '{candidate.UserId:D}'");
+        var activatedAt = EntitlementSnapshotsV1.Instant(delivery.AuthClock);
+        await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb, $"""
+            UPDATE shop_license_states SET enforcement_activated_at = '{activatedAt:O}'::timestamptz
+            WHERE shop_id = '{nonRouting.ShopId:D}'
+            """);
+        return candidate;
+    }
+
+    private static async Task ReachRenewalBoundaryAsync(
+        DateTimeOffset now,
+        DateTimeOffset paidThrough,
+        SubscriptionRenewalFixture fixture,
+        EntitlementDeliveryFixture delivery)
+    {
+        // Reach the exact renewal boundary at real wall time (<= +2s from DateTime.UtcNow): all clocks align!
+        var boundaryAt = paidThrough > now ? paidThrough : BillingAccountsFixture.WholeSecondNow();
+        fixture.At(boundaryAt);
+        fixture.Hosts.Fixture.Clock.Now = boundaryAt;
+        delivery.Transport.LeaseClock.Now = boundaryAt;
+
+        await delivery.ScanAsync(true);
+        await delivery.DrainAsync(true);  // delivers fresh snapshots + Manifest + Reserve
+        await delivery.DrainAsync(false); // delivers Reserved receipt -> licensing queues ReductionConsume
+        Assert.Equal(1L, await fixture.CountAsync("entitlement_messages", "kind = 'ReductionConsume'"));
+    }
+
+    private static async Task<ScheduledCapacityReductionV1> VerifyBlockedReductionAsync(
+        Guid term,
+        Package package,
+        EntitlementDeliveryFixture delivery,
+        AccessStatusFixture.Merchant nonRouting,
+        HttpResponseMessage admitted)
+    {
         // Admission won: drift blocks application into NeedsResolution; nobody is silently removed or demoted!
         Assert.True(admitted.IsSuccessStatusCode, await admitted.Content.ReadAsStringAsync());
         var blocked = await ReadScheduleAsync(package, term);
@@ -132,15 +187,17 @@ public sealed partial class CapacityReductionTests
         Assert.Equal(2, conflict.TargetAllowance);
         Assert.Equal(3L, await delivery.MerchantScalarAsync(
             $"SELECT count(*) FROM shop_memberships WHERE shop_id = '{nonRouting.ShopId:D}' AND status = 'Active'"));
+        return blocked;
+    }
 
-        // Resolving before reducing staff fails with MemberConflict.
-        using var premature = await PostResolveAsync(package, term, blocked);
-        Assert.Equal(HttpStatusCode.Conflict, premature.StatusCode);
-        Assert.Equal(CapacityReductionsV1.MemberConflict, await CatalogueAdminFixture.CodeAsync(premature));
-
-        // Owner suspends the extra staff member and resolves -> original funded order applies at generation 2 with NO second charge!
-        using var suspended = await UpdateMemberStatusAsync(nonRouting, candidate.UserId, "Suspended", expectedVersion: 2);
-        Assert.True(suspended.IsSuccessStatusCode, await suspended.Content.ReadAsStringAsync());
+    private static async Task ResolveReductionAsync(
+        SubscriptionRenewalFixture fixture,
+        Guid term,
+        Package package,
+        EntitlementDeliveryFixture delivery,
+        CheckoutQuoteV1 order,
+        ScheduledCapacityReductionV1 blocked)
+    {
         var resolveKey = Guid.NewGuid();
         using var resolved = await PostResolveAsync(package, term, blocked, resolveKey);
         Assert.Equal(HttpStatusCode.OK, resolved.StatusCode);

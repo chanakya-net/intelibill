@@ -14,7 +14,7 @@ public sealed class ExternalProductLookupServiceTests
     [Fact]
     public async Task LookupByBarcodeAsync_WhenLookupSucceeds_ReturnsProductAndForwardsHeaders()
     {
-        var handler = new RecordingHttpMessageHandler((_, _) =>
+        using var handler = new RecordingHttpMessageHandler((_, _) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
@@ -45,7 +45,7 @@ public sealed class ExternalProductLookupServiceTests
     [Fact]
     public async Task LookupByBarcodeAsync_WhenBarcodeIsBlank_ReturnsNullWithoutCallingHttp()
     {
-        var handler = new RecordingHttpMessageHandler((_, _) =>
+        using var handler = new RecordingHttpMessageHandler((_, _) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent("{\"products\":[],\"notFound\":[]}", Encoding.UTF8, "application/json"),
@@ -63,7 +63,7 @@ public sealed class ExternalProductLookupServiceTests
     [Fact]
     public async Task LookupByBarcodeAsync_WhenApiReturnsBadRequest_ReturnsFailureError()
     {
-        var handler = new RecordingHttpMessageHandler((_, _) =>
+        using var handler = new RecordingHttpMessageHandler((_, _) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
             {
                 Content = new StringContent("{\"error\":\"invalid\"}", Encoding.UTF8, "application/json"),
@@ -80,7 +80,7 @@ public sealed class ExternalProductLookupServiceTests
     [Fact]
     public async Task LookupByBarcodeAsync_WhenResponsePayloadIsInvalid_ReturnsInvalidResponseError()
     {
-        var handler = new RecordingHttpMessageHandler((_, _) =>
+        using var handler = new RecordingHttpMessageHandler((_, _) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent("not-json", Encoding.UTF8, "application/json"),
@@ -97,7 +97,7 @@ public sealed class ExternalProductLookupServiceTests
     [Fact]
     public async Task LookupByBarcodeAsync_WhenApiReportsBarcodeInNotFound_ReturnsNull()
     {
-        var handler = new RecordingHttpMessageHandler((_, _) =>
+        using var handler = new RecordingHttpMessageHandler((_, _) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
@@ -122,7 +122,7 @@ public sealed class ExternalProductLookupServiceTests
     [Fact]
     public async Task LookupByBarcodeAsync_WhenHttpRequestFails_ReturnsRequestFailedError()
     {
-        var handler = new RecordingHttpMessageHandler((_, _) => throw new HttpRequestException("network down"));
+        using var handler = new RecordingHttpMessageHandler((_, _) => throw new HttpRequestException("network down"));
 
         var sut = CreateSut(handler);
 
@@ -135,7 +135,7 @@ public sealed class ExternalProductLookupServiceTests
     [Fact]
     public async Task LookupByBarcodeAsync_WhenAuthorizationHeaderIsNull_SendsApiKeyOnlyAndSucceeds()
     {
-        var handler = new RecordingHttpMessageHandler((_, _) =>
+        using var handler = new RecordingHttpMessageHandler((_, _) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
@@ -158,7 +158,7 @@ public sealed class ExternalProductLookupServiceTests
     [Fact]
     public async Task LookupByBarcodeAsync_WhenApiKeyIsRejected_ReturnsFailureError()
     {
-        var handler = new RecordingHttpMessageHandler((_, _) =>
+        using var handler = new RecordingHttpMessageHandler((_, _) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)));
 
         var sut = CreateSut(handler);
@@ -172,10 +172,12 @@ public sealed class ExternalProductLookupServiceTests
 
     private static ExternalProductLookupService CreateSut(HttpMessageHandler handler)
     {
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
         var client = new HttpClient(handler)
         {
             BaseAddress = new Uri("http://localhost:5209"),
         };
+#pragma warning restore CA2000
 
         var factory = new StubHttpClientFactory(client);
         var options = Microsoft.Extensions.Options.Options.Create(new ProductLookupOptions());

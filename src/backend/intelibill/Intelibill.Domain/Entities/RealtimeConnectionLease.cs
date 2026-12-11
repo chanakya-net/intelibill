@@ -43,6 +43,7 @@ public sealed class RealtimeConnectionLease : BaseEntity
 
     private RealtimeConnectionLease() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static RealtimeConnectionLease Open(
         string connectionId,
         string instanceId,
@@ -55,6 +56,7 @@ public sealed class RealtimeConnectionLease : BaseEntity
         long scopeVersion,
         DateTimeOffset connectedAt,
         DateTimeOffset expiresAt) =>
+#pragma warning restore IB1004
         new()
         {
             ConnectionId = connectionId,
@@ -72,6 +74,7 @@ public sealed class RealtimeConnectionLease : BaseEntity
 
     public bool IsExpired(DateTimeOffset now) => now >= ExpiresAt;
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     /// <summary>
     /// Re-points an existing row at a reconnect that reused the connection id. The authority is
     /// restated rather than merged: what was admitted last is what the dispatcher must check.
@@ -87,6 +90,7 @@ public sealed class RealtimeConnectionLease : BaseEntity
         long scopeVersion,
         DateTimeOffset connectedAt,
         DateTimeOffset expiresAt)
+#pragma warning restore IB1004
     {
         InstanceId = instanceId;
         HubName = hubName;

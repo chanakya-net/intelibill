@@ -12,6 +12,7 @@ public sealed class GetDiscountRuleDetailQueryHandler(
     IShopRepository shopRepository,
     IDiscountRuleRepository discountRuleRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<DiscountRuleDto>> Handle(
         GetDiscountRuleDetailQuery query,
@@ -43,6 +44,7 @@ public sealed class GetDiscountRuleDetailQueryHandler(
 
         return ToDto(rule);
     }
+#pragma warning restore CA1062
 
     private static DiscountRuleDto ToDto(DiscountRule rule) =>
         new(

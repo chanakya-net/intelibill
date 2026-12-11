@@ -27,6 +27,7 @@ internal sealed class PreviewSupplierBillQueryValidator : AbstractValidator<Prev
 public sealed class PreviewSupplierBillQueryHandler(
     IShopRepository shops, IBusinessClock clock, SupplierBillDraftLoader loader, IPostingPeriodPolicy periods)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.NewTrading)]
     public async Task<ErrorOr<SupplierBillDto>> HandleAsync(PreviewSupplierBillQuery query, CancellationToken ct)
     {
@@ -69,4 +70,5 @@ public sealed class PreviewSupplierBillQueryHandler(
             ? preview.Errors
             : new SupplierBillDto(preview.Value, draft.ComputedDocumentTotal == query.Request.DocumentTotal);
     }
+#pragma warning restore CA1062
 }

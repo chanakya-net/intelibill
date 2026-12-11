@@ -240,6 +240,13 @@ public class ReturnAdjustmentProjectorTests
                     18m,
                     null),
             ]).Value;
+        PostMultiRateReturn(fivePercent, eighteenPercent, saleReturn);
+
+        AssertProjectedRates(sale, saleReturn);
+    }
+
+    private static void PostMultiRateReturn(SaleItem fivePercent, SaleItem eighteenPercent, SaleReturn saleReturn)
+    {
         var snapshot = ReturnAccountingSnapshot.Create(
             "proportional-line-tax/1",
             [new ReturnLineAccounting(fivePercent.Id, 100m, 5m, 0m), new ReturnLineAccounting(eighteenPercent.Id, 100m, 18m, 0m)],
@@ -250,7 +257,10 @@ public class ReturnAdjustmentProjectorTests
             global::Intelibill.Domain.Common.BusinessCalendar.DateOf(new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero)),
             Guid.NewGuid(),
             "Entered twice");
+    }
 
+    private static void AssertProjectedRates(Domain.Entities.Sale sale, SaleReturn saleReturn)
+    {
         var june = Assert.Single(Project([saleReturn], sale, June1, June30));
         var july = Assert.Single(Project([saleReturn], sale, July1, July31));
 

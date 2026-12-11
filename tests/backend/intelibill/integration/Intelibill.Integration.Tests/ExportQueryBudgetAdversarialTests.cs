@@ -9,7 +9,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ExportQueryBudgetTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData(100, 26)]
@@ -50,7 +52,10 @@ public sealed partial class ExportQueryBudgetTests
         AssertMaterializedPages(observed);
         Assert.Empty(db.ChangeTracker.Entries());
         output.WriteLine(
-            $"export sales={count}, commands={observed.Reads.Count}/{commandBudget}, actualRows={observed.Reads.Sum(r => r.Rows)}, maxReaderRows={observed.Reads.Max(r => r.Rows)}, elapsedMs={watch.ElapsedMilliseconds}, allocatedBytes={GC.GetTotalAllocatedBytes() - before}, sampledPeakManagedBytes={memory.PeakManagedBytes}, sampledPeakResidentBytes={memory.PeakResidentBytes}");
+            $"export sales={count}, commands={observed.Reads.Count}/{commandBudget}, " +
+            $"actualRows={observed.Reads.Sum(r => r.Rows)}, maxReaderRows={observed.Reads.Max(r => r.Rows)}, " +
+            $"elapsedMs={watch.ElapsedMilliseconds}, allocatedBytes={GC.GetTotalAllocatedBytes() - before}, " +
+            $"sampledPeakManagedBytes={memory.PeakManagedBytes}, sampledPeakResidentBytes={memory.PeakResidentBytes}");
     }
 
     [Fact]
@@ -167,8 +172,10 @@ public sealed partial class ExportQueryBudgetTests
         AssertMaterializedPages(observed);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ConcurrentReturnVoidAndCancellation_StayInSnapshot()
+#pragma warning restore CA1506
     {
         var seed = await SeedSalesAsync(2, withReturns: true);
         var goods = await AddGoodsSaleAsync(seed);
@@ -227,8 +234,8 @@ public sealed partial class ExportQueryBudgetTests
         await using (var snapshot = await new ExportReadStore(db).OpenSnapshotAsync(CancellationToken.None))
         {
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => BuildAsync(snapshot, seed, cancellation.Token));
-            Assert.Single(observed.Reads);
-            Assert.Equal(1000, observed.Reads.Single().Rows);
+            var observedRead = Assert.Single(observed.Reads);
+            Assert.Equal(1000, observedRead.Rows);
         }
         Assert.Null(db.Database.CurrentTransaction);
     }
@@ -297,7 +304,12 @@ public sealed partial class ExportQueryBudgetTests
         var rendered = await new SalesExcelExportRenderer().RenderAsync(data, CancellationToken.None);
         Assert.NotEmpty(rendered.Content);
         output.WriteLine(
-            $"near-limit xlsx outputRows=49999 sourceRows=50000 commands={observed.Reads.Count} actualRows={observed.Reads.Sum(r => r.Rows)} maxReaderRows={observed.Reads.Max(r => r.Rows)} materializeMs={materializeMs} totalMs={watch.ElapsedMilliseconds} allocatedBytes={GC.GetTotalAllocatedBytes() - before} sampledPeakManagedBytes={memory.PeakManagedBytes}, sampledPeakResidentBytes={memory.PeakResidentBytes} fileBytes={rendered.Content.Length}");
+            $"near-limit xlsx outputRows=49999 sourceRows=50000 commands={observed.Reads.Count} " +
+            $"actualRows={observed.Reads.Sum(r => r.Rows)} maxReaderRows={observed.Reads.Max(r => r.Rows)} " +
+            $"materializeMs={materializeMs} totalMs={watch.ElapsedMilliseconds} " +
+            $"allocatedBytes={GC.GetTotalAllocatedBytes() - before} " +
+            $"sampledPeakManagedBytes={memory.PeakManagedBytes}, " +
+            $"sampledPeakResidentBytes={memory.PeakResidentBytes} fileBytes={rendered.Content.Length}");
     }
 
     private static void AssertMaterializedPages(ReadQueryProbe.Observation observed)

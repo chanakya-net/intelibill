@@ -7,7 +7,6 @@ namespace BarcodeAPI.Api.Tests;
 
 public sealed class RawSqlJustificationGuardTests
 {
-    private static SourceSqlGuard CreateSut() => new();
 
     [Fact]
     public void EveryRemainingSqlSite_IsJustifiedAndMatchesExactRatchet()
@@ -22,7 +21,7 @@ public sealed class RawSqlJustificationGuardTests
         var violations = new List<string>();
         foreach (var source in sources)
         {
-            foreach (var site in CreateSut().Scan(source.Text))
+            foreach (var site in SourceSqlGuard.Scan(source.Text))
             {
                 var key = source.Path + "::" + site.Member;
                 counts[key] = counts.GetValueOrDefault(key) + 1;
@@ -50,7 +49,7 @@ public sealed class RawSqlJustificationGuardTests
     [InlineData("await connection.ExecuteAsync(\"SELECT 1\");")]
     public void SqlForms_RequireJustification(string statement)
     {
-        var site = Assert.Single(CreateSut().Scan($"class C {{ async Task Run() {{ {statement} }} }}"));
+        var site = Assert.Single(SourceSqlGuard.Scan($"class C {{ async Task Run() {{ {statement} }} }}"));
 
         Assert.Contains("Missing Raw SQL reason with at least 20 explanation characters.", site.Violations);
     }
@@ -58,7 +57,7 @@ public sealed class RawSqlJustificationGuardTests
     [Fact]
     public void OrdinaryCommentsAndSqlLookingStrings_AreNotSqlSites()
     {
-        var sites = CreateSut().Scan("""
+        var sites = SourceSqlGuard.Scan("""
             class C
             {
                 void Run()
@@ -75,7 +74,7 @@ public sealed class RawSqlJustificationGuardTests
     [Fact]
     public void StatementAndMethodJustifications_AreAccepted()
     {
-        var sites = CreateSut().Scan("""
+        var sites = SourceSqlGuard.Scan("""
             class C
             {
                 // Raw SQL reason: PostgreSQL atomic batch import requires a single UNNEST statement.
@@ -101,7 +100,7 @@ public sealed class RawSqlJustificationGuardTests
     [InlineData("$\"SELECT {value}\"")]
     public void RawMethods_RefuseDynamicSqlDespiteOrdinaryJustification(string argument)
     {
-        var sites = CreateSut().Scan($$"""
+        var sites = SourceSqlGuard.Scan($$"""
             class C
             {
                 // Raw SQL reason: A PostgreSQL batch import needs a single atomic statement.
@@ -119,8 +118,8 @@ public sealed class RawSqlJustificationGuardTests
     {
         const string sql = "class C { void Run() { db.FromSqlRaw(\"SELECT 1\"); db.FromSqlRaw(\"SELECT 2\"); } }";
 
-        Assert.Equal(2, CreateSut().Scan(sql).Count);
-        Assert.Empty(CreateSut().Scan("class C { void Run() {} }"));
+        Assert.Equal(2, SourceSqlGuard.Scan(sql).Count);
+        Assert.Empty(SourceSqlGuard.Scan("class C { void Run() {} }"));
     }
 
     private static string FindRoot()
@@ -136,9 +135,9 @@ public sealed class RawSqlJustificationGuardTests
 
     private sealed record SqlSite(string Member, int Line, IReadOnlyList<string> Violations);
 
-    private sealed class SourceSqlGuard
+    private static class SourceSqlGuard
     {
-        internal List<SqlSite> Scan(string text)
+        internal static List<SqlSite> Scan(string text)
         {
             var sites = new List<SqlSite>();
             var root = CSharpSyntaxTree.ParseText(text).GetRoot();

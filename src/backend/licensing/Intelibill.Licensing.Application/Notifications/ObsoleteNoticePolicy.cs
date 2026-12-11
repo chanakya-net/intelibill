@@ -15,6 +15,7 @@ public sealed record NoticeRelevance(string? Reason, PlannedThreshold? Current =
 
 public static class ObsoleteNoticePolicy
 {
+#pragma warning disable CA1062 // An explicit null guard on queued and source would change exception behavior.
     public static NoticeRelevance Evaluate(
         QueuedNoticeThreshold queued,
         TermPlanSource source,
@@ -37,7 +38,7 @@ public static class ObsoleteNoticePolicy
         var cancellation = SubscriptionStatusProjection.ActiveCancellation(term)?.Version ?? 0;
         var revision = shop is null
             ? NotificationSchedulePolicy.BuildCommercialSourceRevision(
-                queued.SourceKind, term.TermId, facts, source.TrialExtensionRevision, cancellation, term.PricePaise, term.Currency)
+                queued.SourceKind, term.TermId, facts, source.TrialExtensionRevision, cancellation, (term.PricePaise, term.Currency))
             : NotificationSchedulePolicy.BuildOperationalSourceRevision(
                 queued.SourceKind, term.TermId, facts, source.TrialExtensionRevision, cancellation);
         if (revision != queued.SourceRevision)
@@ -61,4 +62,5 @@ public static class ObsoleteNoticePolicy
 
         return now < candidate.DueAt || now >= until ? new("WindowElapsed") : new(null, candidate, until);
     }
+#pragma warning restore CA1062
 }

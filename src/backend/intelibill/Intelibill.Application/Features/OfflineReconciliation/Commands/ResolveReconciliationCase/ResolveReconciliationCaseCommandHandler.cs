@@ -37,6 +37,7 @@ public sealed class ResolveReconciliationCaseCommandHandler(
 
     private static readonly ResolveReconciliationCaseCommandValidator Validator = new();
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.Recovery)]
     public async Task<ErrorOr<ReconciliationCaseDto>> HandleAsync(
         ResolveReconciliationCaseCommand command,
@@ -97,6 +98,7 @@ public sealed class ResolveReconciliationCaseCommandHandler(
             ct => ResolveAsync(request, lease => activeLicence = lease, ct),
             cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ReconciliationCaseDto>> ResolveAsync(
         ResolutionRequest request,
@@ -136,6 +138,80 @@ public sealed class ResolveReconciliationCaseCommandHandler(
 
         var fencedLicence = fence.Value.Lease;
 
+        var assessment = await AssessCaseAsync(request, command, liveRole, issue, fencedLicence, cancellationToken);
+        if (assessment.IsError)
+        {
+            return assessment.Errors;
+        }
+
+        var (submission, _, now, _) = assessment.Value;
+
+        var fromStatus = issue.Status;
+        var effect = await ApplyActionUnderLocksAsync(issue, request, assessment.Value, fencedLicence, cancellationToken);
+        if (effect.IsError)
+        {
+            return effect.Errors;
+        }
+
+        await caseEventRepository.AddAsync(
+            ReconciliationCaseEvent.Record(
+                command.ShopId, issue.Id, request.Action, fromStatus, issue.Status,
+                command.ActorUserId, request.Reason, effect.Value.LinkedOperationId, request.OperationKey, now),
+            cancellationToken);
+
+        var saved = await SaveAsync(cancellationToken);
+        if (saved.IsError)
+        {
+            return saved.Errors;
+        }
+
+        return await mapper.ToDetailAsync(issue, submission, liveRole, command.ActorUserId, cancellationToken, fencedLicence);
+    }
+
+    private async Task<ErrorOr<Effect>> ApplyActionUnderLocksAsync(
+        ReconciliationIssue issue,
+        ResolutionRequest request,
+        CaseAssessment assessment,
+        ShopLicenceLease? fencedLicence,
+        CancellationToken cancellationToken)
+    {
+        var (submission, _, now, isHistoryCase) = assessment;
+        return request.Action switch
+        {
+            ReconciliationAction.Escalate => Escalate(issue, request, now),
+            ReconciliationAction.AcknowledgeVariance => Close(issue, request, now, linkedOperationId: null, stockTransactionId: null),
+            ReconciliationAction.LinkStockCorrection => await stockCorrectionLinker.LinkStockCorrectionAsync(
+                issue,
+                request,
+                now,
+                cancellationToken),
+            ReconciliationAction.LinkExistingSale => await saleLinker.LinkExistingSaleAsync(
+                issue,
+                submission,
+                isHistoryCase,
+                request,
+                now,
+                cancellationToken),
+            ReconciliationAction.ReconcileTillSale or ReconciliationAction.RetryHistoricalLease =>
+                await saleLinker.RetryHistoricalLeaseUnderPostingLocksAsync(issue, assessment, fencedLicence, request, cancellationToken),
+            _ => Errors.Reconciliation.UnknownAction,
+        };
+    }
+
+    internal sealed record CaseAssessment(
+        OfflineSubmission? Submission,
+        InvoiceLease? Lease,
+        DateTimeOffset Now,
+        bool IsHistoryCase);
+
+    private async Task<ErrorOr<CaseAssessment>> AssessCaseAsync(
+        ResolutionRequest request,
+        ResolveReconciliationCaseCommand command,
+        ShopRole liveRole,
+        ReconciliationIssue issue,
+        ShopLicenceLease? fencedLicence,
+        CancellationToken cancellationToken)
+    {
         var submission = issue.OfflineSubmissionId is { } submissionId
             ? await submissionRepository.GetByIdAsync(submissionId, cancellationToken)
             : null;
@@ -170,61 +246,7 @@ public sealed class ResolveReconciliationCaseCommandHandler(
             return unavailable;
         }
 
-        var fromStatus = issue.Status;
-        ErrorOr<Effect> effect = request.Action switch
-        {
-            ReconciliationAction.Escalate => Escalate(issue, request, now),
-            ReconciliationAction.AcknowledgeVariance => Close(issue, request, now, linkedOperationId: null, stockTransactionId: null),
-            ReconciliationAction.LinkStockCorrection => await stockCorrectionLinker.LinkStockCorrectionAsync(
-                issue,
-                request,
-                now,
-                cancellationToken),
-            ReconciliationAction.LinkExistingSale => await saleLinker.LinkExistingSaleAsync(
-                issue,
-                submission,
-                isHistoryCase,
-                request,
-                now,
-                cancellationToken),
-            ReconciliationAction.ReconcileTillSale => await saleLinker.RetryHistoricalLeaseUnderPostingLocksAsync(
-                issue,
-                submission,
-                lease,
-                isHistoryCase,
-                fencedLicence,
-                request,
-                now,
-                cancellationToken),
-            ReconciliationAction.RetryHistoricalLease => await saleLinker.RetryHistoricalLeaseUnderPostingLocksAsync(
-                issue,
-                submission,
-                lease,
-                isHistoryCase,
-                fencedLicence,
-                request,
-                now,
-                cancellationToken),
-            _ => Errors.Reconciliation.UnknownAction,
-        };
-        if (effect.IsError)
-        {
-            return effect.Errors;
-        }
-
-        await caseEventRepository.AddAsync(
-            ReconciliationCaseEvent.Record(
-                command.ShopId, issue.Id, request.Action, fromStatus, issue.Status,
-                command.ActorUserId, request.Reason, effect.Value.LinkedOperationId, request.OperationKey, now),
-            cancellationToken);
-
-        var saved = await SaveAsync(cancellationToken);
-        if (saved.IsError)
-        {
-            return saved.Errors;
-        }
-
-        return await mapper.ToDetailAsync(issue, submission, liveRole, command.ActorUserId, cancellationToken, fencedLicence);
+        return new CaseAssessment(submission, lease, now, isHistoryCase);
     }
 
     private async Task<ErrorOr<Success>> LockDeviceAndCaseAsync(

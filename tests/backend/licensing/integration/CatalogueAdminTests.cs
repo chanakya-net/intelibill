@@ -84,7 +84,8 @@ public sealed partial class CatalogueAdminTests(LicensingPostgreSqlFixture datab
         Assert.Equal(
             1L,
             await fixture.ScalarAsync(
-                $"SELECT count(*) FROM catalogue_draft_changes WHERE target_id IN (SELECT id FROM plan_versions WHERE plan_id = '{planId}')"));
+                $"SELECT count(*) FROM catalogue_draft_changes WHERE target_id IN (SELECT id FROM plan_versions " +
+                $"WHERE plan_id = '{planId}')"));
     }
 
     [Fact]

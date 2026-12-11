@@ -126,7 +126,9 @@ internal sealed partial class AuditShipper(
         {
             throw;
         }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             metrics.RecordShipFailure("blob");
             LogBlobAppendFailed(logger, shopId, utcDay, ex.GetType().Name);
@@ -156,7 +158,9 @@ internal sealed partial class AuditShipper(
         {
             throw;
         }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             metrics.RecordShipFailure("table");
             metrics.RecordTableSkipped(dayItems.Count);
@@ -174,7 +178,9 @@ internal sealed partial class AuditShipper(
         {
             throw;
         }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             LogTableBootstrapFailed(logger, ex.GetType().Name);
         }
@@ -212,7 +218,9 @@ internal sealed partial class AuditShipper(
         {
             throw;
         }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             metrics.RecordShipFailure("db");
             LogDbStageFailed(logger, "read", shopId, ex.GetType().Name);
@@ -235,7 +243,9 @@ internal sealed partial class AuditShipper(
         {
             throw;
         }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             metrics.RecordShipFailure("db");
             LogDbStageFailed(logger, "delete", shopId, ex.GetType().Name);

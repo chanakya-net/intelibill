@@ -138,7 +138,8 @@ internal sealed partial class CoverageTransferStore
     private Task<Proposal?> ProposalAsync(Guid transfer, DateTimeOffset now, CancellationToken ct,
         CoverageTransferShopAuthorityV1? merchant = null) =>
         db.Database.SqlQuery<Proposal>($"""
-            SELECT p.transfer_id, p.proposal_revision, p.terms_digest, p.source_account_id, p.source_account_name::text AS source_account_name,
+            SELECT p.transfer_id, p.proposal_revision, p.terms_digest,
+                p.source_account_id, p.source_account_name::text AS source_account_name,
                 p.destination_account_id, p.source_term_id, p.shop_id, p.shop_name, p.source_affiliation_id, p.treatment,
                 p.cutover_at, p.source_paid_through_at, p.observed_permit_count, p.observed_permit_deadline,
                 p.created_at, p.expires_at, public.coverage_transfer_blocker(p.transfer_id, {now},
@@ -165,11 +166,12 @@ internal sealed partial class CoverageTransferStore
             (Guid?)c.OperationKey,
             c.RequestHash,
             c.RecordedAt,
-            ((c.Purpose == "ShopOwner") ? true : (bool)LicensingDbContext.CoverageTransferOwnerCurrentValue(
+            // Preserve the SQL CASE so shop owners bypass the account-scoped ownership check.
+            (c.Purpose == "ShopOwner" ? true : LicensingDbContext.CoverageTransferOwnerCurrentValue(
                 c.AccountId,
                 c.ActorId,
                 c.MemberId,
-                c.AuthorityRevision)!)))
+                c.AuthorityRevision))!.Value))
         .ToArrayAsync(ct);
 
     private sealed record Proposal(Guid TransferId, long ProposalRevision, string TermsDigest, Guid SourceAccountId,

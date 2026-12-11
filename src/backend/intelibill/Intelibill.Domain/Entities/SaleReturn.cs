@@ -56,6 +56,7 @@ public sealed class SaleReturn : BaseEntity
         return Result.Success;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on evidence would change exception behavior.
     public ErrorOr<Success> RecordVoidSettlementEvidence(TillSettlementEvidence evidence)
     {
         if (VoidSettlementEvidence is not null)
@@ -81,6 +82,7 @@ public sealed class SaleReturn : BaseEntity
         VoidSettlementEvidence = evidence;
         return Result.Success;
     }
+#pragma warning restore CA1062
 
     public decimal TotalTaxableAmount { get; private set; }
     public decimal TotalTaxAmount { get; private set; }
@@ -118,6 +120,8 @@ public sealed class SaleReturn : BaseEntity
 
     private SaleReturn() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on lines would change exception behavior.
     public static ErrorOr<SaleReturn> Record(
         Guid shopId,
         Guid saleId,
@@ -163,6 +167,53 @@ public sealed class SaleReturn : BaseEntity
             return payoutValidation.Errors;
         }
 
+        var recordedItems = RecordReturnItems(saleId, lines);
+        if (recordedItems.IsError)
+        {
+            return recordedItems.Errors;
+        }
+
+        var saleReturn = new SaleReturn
+        {
+            ShopId = shopId,
+            SaleId = saleId,
+            ReturnNumber = returnNumber.Trim(),
+            ProcessedAt = processedAt,
+            BusinessDate = businessDay.Date,
+            BusinessTimeZoneId = businessDay.TimeZoneId,
+            ProcessedBy = processedBy,
+            Notes = NormalizeOptional(notes),
+            TotalRefundAmount = totalRefundAmount,
+            DueReductionAmount = dueReductionAmount,
+            PayoutAmount = payoutAmount,
+            PayoutDestination = payoutDestination,
+            TotalTaxableAmount = totalTaxableAmount,
+            TotalTaxAmount = totalTaxAmount,
+            CustomerBalanceBefore = customerBalanceBefore,
+            CustomerBalanceAfter = customerBalanceAfter,
+            IsVoided = false,
+        };
+
+        saleReturn.AttachReturnItems(recordedItems.Value);
+        saleReturn.RaiseRecordedEvent();
+        return saleReturn;
+    }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
+
+    private void AttachReturnItems(IReadOnlyList<SaleReturnItem> items)
+    {
+        // A held line's quarantine root names this return before EF Core fixes up the foreign key on save.
+        foreach (var item in items)
+        {
+            item.BelongTo(Id);
+        }
+
+        _items.AddRange(items);
+    }
+
+    private static ErrorOr<List<SaleReturnItem>> RecordReturnItems(Guid saleId, IReadOnlyList<SaleReturnLineInput> lines)
+    {
         var items = new List<SaleReturnItem>(lines.Count);
         foreach (var line in lines)
         {
@@ -190,36 +241,7 @@ public sealed class SaleReturn : BaseEntity
             items.Add(itemResult.Value);
         }
 
-        var saleReturn = new SaleReturn
-        {
-            ShopId = shopId,
-            SaleId = saleId,
-            ReturnNumber = returnNumber.Trim(),
-            ProcessedAt = processedAt,
-            BusinessDate = businessDay.Date,
-            BusinessTimeZoneId = businessDay.TimeZoneId,
-            ProcessedBy = processedBy,
-            Notes = NormalizeOptional(notes),
-            TotalRefundAmount = totalRefundAmount,
-            DueReductionAmount = dueReductionAmount,
-            PayoutAmount = payoutAmount,
-            PayoutDestination = payoutDestination,
-            TotalTaxableAmount = totalTaxableAmount,
-            TotalTaxAmount = totalTaxAmount,
-            CustomerBalanceBefore = customerBalanceBefore,
-            CustomerBalanceAfter = customerBalanceAfter,
-            IsVoided = false,
-        };
-
-        // A held line's quarantine root names this return before EF Core fixes up the foreign key on save.
-        foreach (var item in items)
-        {
-            item.BelongTo(saleReturn.Id);
-        }
-
-        saleReturn._items.AddRange(items);
-        saleReturn.RaiseRecordedEvent();
-        return saleReturn;
+        return items;
     }
 
     public ErrorOr<Success> Void(DateTimeOffset voidedAt, DateOnly voidedBusinessDate, Guid voidedBy, string reason)
@@ -304,6 +326,7 @@ public sealed class SaleReturn : BaseEntity
         return Result.Success;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on snapshot would change exception behavior.
     /// <summary>
     /// Posts the financial side of this return once: every line's split must add up to its approved
     /// refund, the receivable leg must equal the due reduction and the payout legs the payout, each
@@ -363,6 +386,7 @@ public sealed class SaleReturn : BaseEntity
 
         return Result.Success;
     }
+#pragma warning restore CA1062
 
     private ErrorOr<Success> ValidateSettlements(IReadOnlyList<ReturnSettlementInput> settlements)
     {

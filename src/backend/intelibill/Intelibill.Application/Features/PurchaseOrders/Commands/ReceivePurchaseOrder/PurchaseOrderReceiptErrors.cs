@@ -6,7 +6,7 @@ public static class PurchaseOrderReceiptErrors
 {
     public static Error ForLine(Error error, Guid? clientLineId, int lineIndex, string field)
     {
-        var metadata = error.Metadata is null ? new Dictionary<string, object>() : new Dictionary<string, object>(error.Metadata);
+        Dictionary<string, object> metadata = error.Metadata is null ? [] : [with(error.Metadata)];
         if (clientLineId.HasValue)
         {
             metadata["clientLineId"] = clientLineId.Value;

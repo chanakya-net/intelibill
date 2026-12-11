@@ -15,9 +15,11 @@ public sealed class CatalogueAdminBrowserTests(LicensingPostgreSqlFixture databa
 {
     private const string OwnerEmail = "admin-recovery-owner@example.test";
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [CatalogueAdminBrowserFact]
     [Trait("Category", "Browser")]
     public async Task LicensingManagerDraftsCatalogueThroughAdminConsole()
+#pragma warning restore CA1506
     {
         var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync();
         var settings = MfaEnrollmentTests.SignInMfaSettings();

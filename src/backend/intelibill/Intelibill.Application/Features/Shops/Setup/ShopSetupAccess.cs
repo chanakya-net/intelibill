@@ -225,6 +225,7 @@ public sealed class ShopSetupAccess(
             operate && (!decision.Enforced || owner));
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     /// <summary>
     /// Runs a protected read inside the transaction that holds the shared licence fence, so a
     /// suspension either commits first and is refused here or waits until the read has finished.
@@ -235,6 +236,7 @@ public sealed class ShopSetupAccess(
     internal async Task<ErrorOr<T>> ReadAsync<TData, T>(SessionClaims? session, Guid actor, Guid shopId,
         Func<ShopRole, CancellationToken, Task<ErrorOr<TData>>> load,
         Func<TData, ShopSetupAccessDto, ErrorOr<T>> project, CancellationToken ct, bool activeShopOnly = false)
+#pragma warning restore IB1004
     {
         if (!await IsLiveAsync(session, actor, ct))
         {

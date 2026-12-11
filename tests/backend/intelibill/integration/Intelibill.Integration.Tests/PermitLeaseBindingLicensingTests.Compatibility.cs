@@ -25,7 +25,9 @@ public sealed partial class PermitLeaseBindingLicensingTests
             Assert.Equal(new Evidence(0, 0, 0), await EvidenceAsync(unlicensed.Shop));
 
             // 2) Session without a usable refresh credential is refused and rolls back its sequence range.
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
             var licensed = await OpenShopAsync(CreateClient(host), verified, verified.AddDays(30));
+#pragma warning restore CA2000
             using var expiredRefreshClient = await CreateSecondSessionClientAsync(host, licensed, verified.AddDays(30));
             var secondSessionId = ReadSessionId(expiredRefreshClient);
             _clock.Now = verified.AddHours(1);

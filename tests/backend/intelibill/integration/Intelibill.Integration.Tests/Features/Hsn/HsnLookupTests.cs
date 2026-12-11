@@ -71,7 +71,8 @@ public sealed class HsnLookupTests : IAsyncLifetime, IDisposable
         using var client = CreateClient();
         var token = await CreateShopAsync(client, await RegisterAsync(client));
 
-        using var response = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "Paracetamol" }));
+        using var responseRequest = AuthedPost("/api/hsn/lookup", token, new { productName = "Paracetamol" });
+        using var response = await client.SendAsync(responseRequest);
         response.EnsureSuccessStatusCode();
 
         using var scope = _factory.Services.CreateScope();
@@ -89,13 +90,15 @@ public sealed class HsnLookupTests : IAsyncLifetime, IDisposable
         using var client = CreateClient();
         var token = await CreateShopAsync(client, await RegisterAsync(client));
 
-        using var response1 = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "Paracetamol" }));
+        using var response1Request = AuthedPost("/api/hsn/lookup", token, new { productName = "Paracetamol" });
+        using var response1 = await client.SendAsync(response1Request);
         response1.EnsureSuccessStatusCode();
         Assert.Equal(1, _hsnState.CallCount);
 
         _hsnState.Responder = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError);
 
-        using var response2 = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "Paracetamol" }));
+        using var response2Request = AuthedPost("/api/hsn/lookup", token, new { productName = "Paracetamol" });
+        using var response2 = await client.SendAsync(response2Request);
         response2.EnsureSuccessStatusCode();
         Assert.Equal(1, _hsnState.CallCount);
     }
@@ -106,7 +109,8 @@ public sealed class HsnLookupTests : IAsyncLifetime, IDisposable
         using var client = CreateClient();
         var token = await CreateShopAsync(client, await RegisterAsync(client));
 
-        using var response = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "" }));
+        using var responseRequest = AuthedPost("/api/hsn/lookup", token, new { productName = "" });
+        using var response = await client.SendAsync(responseRequest);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(0, _hsnState.CallCount);

@@ -11,6 +11,7 @@ public sealed class GetSupplierDirectoryQueryHandler(
     ISupplierRepository suppliers,
     ISupplierLedgerEntryRepository ledger)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<SupplierDirectoryDto>> HandleAsync(GetSupplierDirectoryQuery query, CancellationToken cancellationToken)
     {
@@ -30,4 +31,5 @@ public sealed class GetSupplierDirectoryQueryHandler(
         var summary = await suppliers.GetDirectorySummaryAsync(query.ShopId, query.IncludeSystem, cancellationToken);
         return new SupplierDirectoryDto(items, page.TotalCount, page.PageNumber, page.PageSize, summary);
     }
+#pragma warning restore CA1062
 }

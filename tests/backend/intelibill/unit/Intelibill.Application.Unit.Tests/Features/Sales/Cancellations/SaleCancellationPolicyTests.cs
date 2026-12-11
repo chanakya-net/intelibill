@@ -71,6 +71,12 @@ public sealed class SaleCancellationPolicyTests
             0,
             now,
             BusinessDay.InDefaultZone(now)).Value;
+        AttachCancellationReceipt(sale);
+        return sale;
+    }
+
+    private void AttachCancellationReceipt(Sale sale)
+    {
         sale.AttachInvoiceDocument(
             new(
                 2,
@@ -107,7 +113,6 @@ public sealed class SaleCancellationPolicyTests
                         InvoiceSignatureMode.AuthorisedSignatory,
                         "component-split/1"),
             GstReturnMonth.Of(sale.BusinessDate));
-        return sale;
     }
     [Fact]
     public async Task ReversedPersistedCollectionOrder_MatchesFrozenLineFacts()

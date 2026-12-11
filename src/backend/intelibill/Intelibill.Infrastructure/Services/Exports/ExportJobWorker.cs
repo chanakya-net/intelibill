@@ -82,7 +82,9 @@ internal sealed partial class ExportJobWorker(
         {
             throw;
         }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             LogClaimFailure(logger, ex.GetType().Name);
             return null;
@@ -107,7 +109,9 @@ internal sealed partial class ExportJobWorker(
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
             }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception ex)
+#pragma warning restore CA1031
             {
                 LogWorkerJobFailure(logger, jobId, shopId, ex.GetType().Name);
             }

@@ -102,8 +102,9 @@ internal static class LicensingApiProcess
         ["LicensingMigrationDatabase__Password"] = migrator.Password!,
     };
 
-    private static readonly HashSet<string> RuntimeVariables = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> RuntimeVariables =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "PATH", "HOME", "TMPDIR", "TEMP", "TMP", "DOTNET_ROOT", "DOTNET_ROOT_ARM64", "DOTNET_ROOT_X64", "NUGET_PACKAGES",
-    };
+    ];
 }

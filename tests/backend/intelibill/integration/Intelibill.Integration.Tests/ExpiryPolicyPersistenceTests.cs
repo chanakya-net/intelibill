@@ -148,10 +148,16 @@ public sealed class ExpiryPolicyPersistenceTests(PostgreSqlTestFixture fixture) 
         // state records a default edit 2 whose full settings/effective event were lost.
         await db.Database.ExecuteSqlRawAsync("SET LOCAL session_replication_role = 'replica'");
         await db.Database.ExecuteSqlAsync(
-            $"UPDATE expiry_policy_revisions SET pre_feature_baseline = true, actor_user_id = NULL WHERE shop_id = {seed.Shop} AND catalog_version = 1");
+            $"""
+            UPDATE expiry_policy_revisions SET pre_feature_baseline = true, actor_user_id = NULL WHERE shop_id =
+            {seed.Shop} AND catalog_version = 1
+            """);
         await db.Database.ExecuteSqlRawAsync("SET LOCAL session_replication_role = 'origin'");
         await db.Database.ExecuteSqlAsync(
-            $"UPDATE shop_expiry_states SET pre_feature_baseline = true, catalog_version = 2, default_policy_version = 2 WHERE shop_id = {seed.Shop}");
+            $"""
+            UPDATE shop_expiry_states SET pre_feature_baseline = true, catalog_version = 2, default_policy_version = 2
+            WHERE shop_id = {seed.Shop}
+            """);
         var absentEventAt = DateTimeOffset.UtcNow.AddMinutes(1);
         var repo = new ExpiryPolicyRepository(db);
         foreach (var asOf in new DateTimeOffset?[] { null, absentEventAt.AddMinutes(1) })

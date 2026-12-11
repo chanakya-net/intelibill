@@ -201,6 +201,7 @@ public sealed class PurchaseOrderSplitQueryAndPreparedStatementTests(PostgreSqlT
         return (shopA.Id, userA.Id, po.Id, shopB.Id, userB.Id);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static void AddReceiptWithBatches(
         ApplicationDbContext db,
         Guid shopId,
@@ -211,6 +212,7 @@ public sealed class PurchaseOrderSplitQueryAndPreparedStatementTests(PostgreSqlT
         PurchaseOrderLine[] lines,
         int receiptIndex,
         DateTimeOffset now)
+#pragma warning restore IB1004
     {
         var receivedAt = now.AddMinutes(receiptIndex);
         var receipt = PurchaseOrderReceipt.Create(

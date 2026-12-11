@@ -21,9 +21,12 @@ public sealed record BillingMoneyReportCursor(int V, Guid Admin, Guid Session, G
 
     public MoneyFactKey Last => new(LastAt, LastKind, LastId);
 
+#pragma warning disable CA1062 // An explicit null guard on protector would change exception behavior.
     public string Encode(IReportingCursorProtector protector) =>
         protector.Protect(Kind, Account ?? Guid.Empty, JsonSerializer.SerializeToUtf8Bytes(this, Json));
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on caller and protector and selection would change exception behavior.
     /// <summary>Null when absent; an error when tampered, malformed or minted for another caller or selection.</summary>
     public static ErrorOr<BillingMoneyReportCursor?> Decode(IReportingCursorProtector protector, string? value,
         AdminSessionCaller caller, MoneyReportSelection selection)
@@ -51,6 +54,7 @@ public sealed record BillingMoneyReportCursor(int V, Guid Admin, Guid Session, G
             && cursor.Currency == selection.Currency && cursor.From == selection.From && cursor.To == selection.To
                 ? cursor : Errors.Reporting.InvalidPage;
     }
+#pragma warning restore CA1062
 }
 
 /// <summary>A validated, UTC, microsecond-normalised <c>[From, To)</c> selection for one currency.</summary>
@@ -60,6 +64,7 @@ public sealed partial record MoneyReportSelection(Guid? Account, string Currency
     public static readonly string[] Currencies = ["INR"];
     private static readonly TimeSpan MaxSpan = TimeSpan.FromDays(366);
 
+#pragma warning disable CA1062 // An explicit null guard on request would change exception behavior.
     public static ErrorOr<MoneyReportSelection> Parse(MoneyReportRequest request)
     {
         if (!Instant(request.From, out var from) || !Instant(request.To, out var to) || from >= to || to - from > MaxSpan
@@ -87,6 +92,7 @@ public sealed partial record MoneyReportSelection(Guid? Account, string Currency
 
         return new MoneyReportSelection(account, currency, from, to, limit);
     }
+#pragma warning restore CA1062
 
     /// <summary>Only an explicit <c>Z</c> or <c>±hh:mm</c> offset is accepted, never a local or unqualified time.</summary>
     private static bool Instant(string? text, out DateTimeOffset value)

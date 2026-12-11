@@ -86,8 +86,7 @@ public sealed class ReadShopLicenseNoticesQueryHandler(
             coverage.AccountId,
             shopId,
             scope.ActorId,
-            currentTerm.TermId,
-            sourceRevision,
+            (currentTerm.TermId, sourceRevision),
             now,
             ct);
         var items = page.Rows.Select(row => LicenseNoticeProjections.ProjectShopNotice(row, restriction)).ToArray();

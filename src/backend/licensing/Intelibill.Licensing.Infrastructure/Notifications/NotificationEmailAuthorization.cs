@@ -121,20 +121,31 @@ internal sealed class NotificationEmailAuthorization(
             await tx.CommitAsync(ct);
             return new(suppressed ? "Suppressed" : "LeaseLost");
         }
-        var message = BillingEmailRenderer.Reminder(options, lease, job, email, audience, current, sources.Now);
-        if (message is null)
+        MimeKit.MimeMessage? message = null;
+        try
         {
-            return new("Failed");
-        }
+            message = BillingEmailRenderer.Reminder(options, lease, job, (email, audience), current, sources.Now);
+            if (message is null)
+            {
+                return new("Failed");
+            }
 
-        var leaseStart = leaseClock.GetUtcNow();
-        if (!await store.BeginSendAsync(lease, ct))
-        {
-            message.Dispose();
-            return new("LeaseLost");
+            var leaseStart = leaseClock.GetUtcNow();
+            if (!await store.BeginSendAsync(lease, ct))
+            {
+                return new("LeaseLost");
+            }
+            await tx.CommitAsync(ct);
+            var decision = new EmailDecision(
+                "Sending", message, relevance.ValidUntil, leaseStart + NotificationEmailDeliveryPolicy.LeaseDuration);
+            // The dispatcher owns the message only after a successful handoff.
+            message = null;
+            return decision;
         }
-        await tx.CommitAsync(ct);
-        return new("Sending", message, relevance.ValidUntil, leaseStart + NotificationEmailDeliveryPolicy.LeaseDuration);
+        finally
+        {
+            message?.Dispose();
+        }
     }
 
     internal bool ReadyToSubmit(EmailDecision decision, RecipientObservation observation, DateTimeOffset due)

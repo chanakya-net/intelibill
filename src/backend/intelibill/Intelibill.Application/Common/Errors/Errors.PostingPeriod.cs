@@ -18,7 +18,9 @@ public static partial class Errors
         public static Error Closed(DateOnly periodStart) =>
             Error.Conflict(
                 ClosedCode,
-                $"{periodStart.ToString("MMMM yyyy", CultureInfo.InvariantCulture)} is closed. Ask an owner to reopen it before posting into it.");
+                $"{periodStart.ToString(
+                    "MMMM yyyy",
+                    CultureInfo.InvariantCulture)} is closed. Ask an owner to reopen it before posting into it.");
 
         public static Error Busy =>
             Error.Conflict("PostingPeriod.Busy", "The posting period is busy; try again.");

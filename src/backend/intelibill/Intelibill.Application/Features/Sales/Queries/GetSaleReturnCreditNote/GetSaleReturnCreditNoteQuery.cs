@@ -16,6 +16,7 @@ public sealed class GetSaleReturnCreditNoteQueryHandler(
     IShopRepository shopRepository,
     ISaleReturnRepository saleReturnRepository)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<GstCreditNoteDocumentDto>> Handle(
         GetSaleReturnCreditNoteQuery query,
@@ -61,4 +62,5 @@ public sealed class GetSaleReturnCreditNoteQueryHandler(
             saleReturn.VoidReason,
             saleReturn.CreditNoteDocument);
     }
+#pragma warning restore CA1062
 }

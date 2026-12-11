@@ -83,7 +83,9 @@ internal sealed class ProviderSwitchApiRelay : IAsyncDisposable
 }
 
 internal sealed class ProviderSwitchLicensingTransport(
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
     Uri origin) : DelegatingHandler(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+#pragma warning restore CA2000
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {

@@ -279,10 +279,10 @@ public sealed partial class ExpensesControllerTests(PostgreSqlTestFixture fixtur
 
         var listBody = await listResponse.Content.ReadFromJsonAsync<JsonElement>();
         var items = listBody.GetProperty("items").EnumerateArray().ToList();
-        Assert.Single(items);
-        Assert.Equal(expenseId, items[0].GetProperty("id").GetGuid());
-        Assert.Equal("Rent", items[0].GetProperty("categoryName").GetString());
-        Assert.Equal(5000m, items[0].GetProperty("amount").GetDecimal());
+        var reportedExpense = Assert.Single(items);
+        Assert.Equal(expenseId, reportedExpense.GetProperty("id").GetGuid());
+        Assert.Equal("Rent", reportedExpense.GetProperty("categoryName").GetString());
+        Assert.Equal(5000m, reportedExpense.GetProperty("amount").GetDecimal());
     }
 
     [Fact]
@@ -373,8 +373,8 @@ public sealed partial class ExpensesControllerTests(PostgreSqlTestFixture fixtur
 
         var categoriesBody = await categoriesResponse.Content.ReadFromJsonAsync<JsonElement>();
         var categories = categoriesBody.EnumerateArray().ToList();
-        Assert.Single(categories);
-        Assert.Equal("Rent", categories[0].GetProperty("name").GetString());
+        var category = Assert.Single(categories);
+        Assert.Equal("Rent", category.GetProperty("name").GetString());
     }
 
     [Fact]
@@ -424,7 +424,7 @@ public sealed partial class ExpensesControllerTests(PostgreSqlTestFixture fixtur
             confirmPassword = staffPassword,
             role = "Staff",
         });
-        var addUserResponse = await client.SeedVerifiedStaffAsync(addUserRequest);
+        using var addUserResponse = await client.SeedVerifiedStaffAsync(addUserRequest);
         addUserResponse.EnsureSuccessStatusCode();
 
         // Login as staff to get staff-scoped token

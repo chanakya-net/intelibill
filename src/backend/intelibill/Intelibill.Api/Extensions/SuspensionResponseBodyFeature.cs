@@ -18,7 +18,6 @@ internal sealed class SuspensionResponseBodyFeature(
     private const int ChunkSize = 64 * 1024;
     private readonly KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues>[] _initialHeaders =
         http.Response.Headers.ToArray();
-    private Stream? _stream;
     private PipeWriter? _writer;
     private ArrayBufferWriter<byte>? _json;
     private bool _dataFreeResult;
@@ -32,7 +31,7 @@ internal sealed class SuspensionResponseBodyFeature(
 
     public void ConfirmMemberRemoval() => _action = LicenceAction.MemberRemoval;
 
-    public Stream Stream => _stream ??= new GuardedStream(this);
+    public Stream Stream => field ??= new GuardedStream(this);
     public PipeWriter Writer => _writer ??= PipeWriter.Create(Stream, new StreamPipeWriterOptions(leaveOpen: true));
     public void DisableBuffering() => inner.DisableBuffering();
 

@@ -22,8 +22,10 @@ internal sealed partial class MerchantBillingClient
             result => result.RequestId != Guid.Empty && result.AccountId == account && result.ShopId == request.ShopId
                 && result.Term?.TermId == request.TermId, ct);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<ShopAffiliationConsentV1>> ConsentAsync(MerchantBillingCaller caller, Guid account, Guid shop,
         Guid request, ShopAffiliationConsentAction action, Guid operation, CancellationToken ct)
+#pragma warning restore IB1004
     {
         if (action != ShopAffiliationConsentAction.Read && operation == Guid.Empty)
         {

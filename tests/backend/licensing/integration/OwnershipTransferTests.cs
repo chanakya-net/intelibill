@@ -39,15 +39,21 @@ public sealed partial class OwnershipTransferTests(LicensingPostgreSqlFixture da
             await LicensingPostgreSqlFixture.ExecuteAsync(
                 database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, leasedSlot),
                 "TRUNCATE public.rate_limit_buckets");
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             fixture = await BillingDelegationFixture.CreateAsync(database, leasedSlot);
+#pragma warning restore CA2000
             fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
             keys = Directory.CreateTempSubdirectory("intelibill-ownership-transfer-keys-");
             var settings = fixture.LicensingSettings();
             settings["AdminBootstrap:DataProtectionKeyDirectory"] = keys.FullName;
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             var licensing = BillingAccountsFixture.LicensingApi(fixture,
                 configure: arrival is null ? null : arrival.Configure, settings: settings);
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
             var merchant = fixture.MerchantApi(handler: () => licensing.Server.CreateHandler(),
                 configure: services => services.AddSingleton<TimeProvider>(fixture.Clock));
+#pragma warning restore CA2000
             return new TransferHost(fixture, licensing, merchant, keys, settings, leasedSlot, ownsSlot);
         }
         catch

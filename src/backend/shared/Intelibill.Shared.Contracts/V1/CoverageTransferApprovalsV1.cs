@@ -24,13 +24,16 @@ public sealed record TransferCommandV1(int SchemaVersion, Guid EventId, string P
         ShopId != Guid.Empty && TermId != Guid.Empty && AffiliationId != Guid.Empty && ShopConsent != Guid.Empty &&
         ShopOwner != Guid.Empty && MembershipId != Guid.Empty && AuthorityRevision >= 0 && ProposalRevision > 0 &&
         EntitlementSnapshotsV1.IsDigest(TermsDigest) && EntitlementSnapshotsV1.IsDigest(PermitDigest) &&
-        EntitlementSnapshotsV1.IsInstant(CutoverAt) && EntitlementSnapshotsV1.IsInstant(PaidThroughAt) &&
-        EntitlementSnapshotsV1.IsInstant(PermitEvaluatedAt) && MemberAllowance > 0 &&
-        (Treatment == CoverageTransfersV1.ReviewedAllocation && CutoverAt < PaidThroughAt ||
-            Treatment == CoverageTransfersV1.RetainUntilPaidThrough && CutoverAt == PaidThroughAt) &&
+        HasValidTreatment() &&
         (Phase == CoverageTransferApprovalsV1.Prepare && PrepareDigest is null ||
             Phase is CoverageTransferApprovalsV1.Consume or CoverageTransferApprovalsV1.Abort
                 && EntitlementSnapshotsV1.IsDigest(PrepareDigest));
+
+    private bool HasValidTreatment() =>
+        EntitlementSnapshotsV1.IsInstant(CutoverAt) && EntitlementSnapshotsV1.IsInstant(PaidThroughAt) &&
+        EntitlementSnapshotsV1.IsInstant(PermitEvaluatedAt) && MemberAllowance > 0 &&
+        (Treatment == CoverageTransfersV1.ReviewedAllocation && CutoverAt < PaidThroughAt ||
+            Treatment == CoverageTransfersV1.RetainUntilPaidThrough && CutoverAt == PaidThroughAt);
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

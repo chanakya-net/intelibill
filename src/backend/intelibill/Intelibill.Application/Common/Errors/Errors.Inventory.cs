@@ -108,7 +108,8 @@ public static partial class Errors
         public static Error BatchConsumed =>
             Error.Conflict(
                 "Inventory.BatchConsumed",
-                "This receipt has already been sold from or adjusted, so it cannot be voided. Count the remaining stock to remove it, or record a supplier return.");
+                "This receipt has already been sold from or adjusted, so it cannot be voided. Count "
+                + "the remaining stock to remove it, or record a supplier return.");
 
         public static Error StockCountReasonRequired =>
             Error.Validation("Inventory.StockCountReasonRequired", "A reason is required for a stock count.");

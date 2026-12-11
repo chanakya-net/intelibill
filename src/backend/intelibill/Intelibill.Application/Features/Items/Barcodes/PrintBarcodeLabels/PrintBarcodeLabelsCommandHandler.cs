@@ -12,6 +12,7 @@ public sealed class PrintBarcodeLabelsCommandHandler(
     IBarcodeLabelRepository barcodeLabelRepository,
     IBarcodeLabelPdfRenderer barcodeLabelPdfRenderer)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<BarcodeLabelPrintResult>> HandleAsync(
         PrintBarcodeLabelsCommand command,
@@ -70,6 +71,7 @@ public sealed class PrintBarcodeLabelsCommandHandler(
         var dataset = new BarcodeLabelPrintDataset(expandedRows);
         return await barcodeLabelPdfRenderer.RenderAsync(dataset, cancellationToken);
     }
+#pragma warning restore CA1062
 
     private readonly record struct LabelRequestKey(Guid ItemId, Guid? InventoryBatchId);
 }

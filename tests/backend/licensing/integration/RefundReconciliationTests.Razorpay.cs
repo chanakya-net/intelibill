@@ -187,11 +187,20 @@ public sealed partial class RefundReconciliationTests
         Assert.Equal(2L, await fixture.CountAsync("refund_work", "state='Confirmed'"));
     }
 
-    private async Task<(SubscriptionRenewalFixture Fixture, FakeRazorpay Fake, Package Package, Guid Request, Guid Confirmation, Guid Order, string Payment)>
+    private async Task<(
+        SubscriptionRenewalFixture Fixture,
+        FakeRazorpay Fake,
+        Package Package,
+        Guid Request,
+        Guid Confirmation,
+        Guid Order,
+        string Payment)>
         StartRazorpayRefundAsync(long requestPaise = 6000, Dictionary<string, string?>? extraSettings = null,
             string? keyId = null, string? keySecret = null)
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var fake = new FakeRazorpay(keyId ?? FakeRazorpay.KeyId, keySecret ?? FakeRazorpay.KeySecret);
+#pragma warning restore CA2000
         var settings = FakeRazorpay.Settings();
         settings["Payments:Razorpay:WebhookSecret"] = PaymentWebhooksTests.Secret;
         settings["Payments:Razorpay:WebhookAccountId"] = PaymentWebhooksTests.Account;
@@ -203,7 +212,9 @@ public sealed partial class RefundReconciliationTests
             }
         }
 
+#pragma warning disable CA2000 // Keep the transport alive for its consuming client or fixture.
         var fixture = await RefundApprovalTests.StartAsync(database, Instant, settings, razorpayHandler: fake);
+#pragma warning restore CA2000
         fake.Clock = () => fixture.Checkout.CheckoutClock.Now;
         var package = await fixture.PackageAsync(1, ["Razorpay Refund Shop"]);
         var quote = await AcceptAsync(package, await FirstQuoteAsync(package, "Month"));

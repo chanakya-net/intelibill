@@ -26,9 +26,11 @@ public interface IGstr2bRepository
         Gstr2bPeriodKey key, IReadOnlyCollection<Guid> billIds, CancellationToken ct);
 
     Task ReplaceMatchesAsync(Gstr2bPeriodKey key, Guid importId, IReadOnlyList<Gstr2bMatch> matches, CancellationToken ct);
+#pragma warning disable IB1004 // Preserve interface and implementation signatures.
     Task<Gstr2bPage<Gstr2bMatch>> ListMatchesAsync(
         Gstr2bPeriodKey key, Guid importId, Gstr2bMatchOutcome? outcome, string? supplierGstin,
         int offset, int limit, CancellationToken ct);
+#pragma warning restore IB1004
 
     Task<IReadOnlyList<Gstr2bMatch>> ListMatchesForSubjectsAsync(
         Gstr2bPeriodKey key, Guid importId, Guid? lineId, Guid? billId, CancellationToken ct);
@@ -38,9 +40,11 @@ public interface IGstr2bRepository
     Task<Gstr2bPeriodKey?> GetCasePeriodAsync(Guid shopId, string recipientGstin, Guid caseId, CancellationToken ct);
     Task<Gstr2bMatchCase?> GetCaseForUpdateAsync(Gstr2bPeriodKey key, Guid caseId, CancellationToken ct);
     Task<Gstr2bMatchCase?> GetCaseAsync(Gstr2bPeriodKey key, Guid caseId, CancellationToken ct);
+#pragma warning disable IB1004 // Preserve interface and implementation signatures.
     Task<Gstr2bPage<Gstr2bMatchCase>> ListCasesAsync(
         Gstr2bPeriodKey key, Gstr2bCaseStatus? status, Gstr2bMatchOutcome? outcome, string? supplierGstin,
         int offset, int limit, CancellationToken ct);
+#pragma warning restore IB1004
 
     Task<IReadOnlyList<Gstr2bMatchCase>> ListCasesForReviewAsync(
         Gstr2bPeriodKey key, Gstr2bReviewSubjects subjects, CancellationToken ct);

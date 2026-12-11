@@ -12,6 +12,7 @@ namespace Intelibill.Application.Features.Auth.Commands.RevokeToken;
 /// </summary>
 public sealed class RevokeTokenCommandHandler(IAuthSessionService sessions)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<bool>> HandleAsync(
         RevokeTokenCommand command,
@@ -20,4 +21,5 @@ public sealed class RevokeTokenCommandHandler(IAuthSessionService sessions)
         var result = await sessions.SignOutAsync(command.RefreshToken, cancellationToken);
         return result.IsError ? result.Errors : true;
     }
+#pragma warning restore CA1062
 }

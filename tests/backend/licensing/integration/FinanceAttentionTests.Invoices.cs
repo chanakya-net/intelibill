@@ -78,6 +78,16 @@ public sealed partial class FinanceAttentionTests
         Assert.Equal("Due", SingleItem(atDueRows, onlineQuote.OrderId).GetProperty("status").GetString());
         Assert.Equal("WithinTarget", SingleItem(atDueRows, manualQuote.OrderId).GetProperty("status").GetString());
 
+        await VerifyUploadAndPreviewAsync(fixture, billing, onlineQuote, manualQuote, expectedDue);
+    }
+
+    private static async Task VerifyUploadAndPreviewAsync(
+        SubscriptionRenewalFixture fixture,
+        SessionRefreshCookieBrowser billing,
+        Shared.Contracts.V1.CheckoutQuoteV1 onlineQuote,
+        Shared.Contracts.V1.CheckoutQuoteV1 manualQuote,
+        DateTimeOffset expectedDue)
+    {
         // Preview leaves the missing-invoice item visible.
         var docPath = InvoiceAttachmentTests.Path(onlineQuote);
         var pdf1 = InvoiceAttachmentTests.Pdf();
@@ -195,8 +205,12 @@ public sealed partial class FinanceAttentionTests
         byte[] bytes)
     {
         using var form = new MultipartFormDataContent();
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         form.Add(JsonContent.Create(command), "command");
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         var content = new ByteArrayContent(bytes);
+#pragma warning restore CA2000
         content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
         form.Add(content, "content", "fixture-invoice.pdf");
         return await billing.SendAsync(HttpMethod.Post, path, form, await CatalogueAdminFixture.ProofAsync(billing));

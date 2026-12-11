@@ -37,10 +37,12 @@ public sealed partial class LicensingHostStartupFailureTests(LicensingHostStartu
         },
     };
 
+#pragma warning disable xUnit1045 // Preserve data provider shape and test discovery.
     [Theory]
     [MemberData(nameof(Failures))]
     public async Task A_host_that_cannot_start_exits_one_with_only_the_safe_line(string caseName,
         Dictionary<string, string> settings)
+#pragma warning restore xUnit1045
     {
         var environment = new Dictionary<string, string>(settings)
         {

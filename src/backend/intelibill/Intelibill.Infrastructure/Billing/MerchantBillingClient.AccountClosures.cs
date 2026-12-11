@@ -6,7 +6,9 @@ using Intelibill.Application.Common.Errors;
 
 namespace Intelibill.Infrastructure.Billing;
 
+#pragma warning disable CA1506 // Keep the typed operations on the registered billing client.
 internal sealed partial class MerchantBillingClient
+#pragma warning restore CA1506
 {
     public Task<ErrorOr<AccountClosureStateV1>> ReadAccountStateAsync(MerchantBillingCaller caller, Guid account, CancellationToken ct) =>
         ReadClosureAsync<AccountClosureStateV1>(caller, new(ShopClosuresV1.AccountRead, HttpMethod.Get,

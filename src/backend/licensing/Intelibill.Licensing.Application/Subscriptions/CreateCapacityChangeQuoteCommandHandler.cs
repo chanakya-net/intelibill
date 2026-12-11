@@ -56,7 +56,7 @@ public sealed class CreateCapacityChangeQuoteCommandHandler(IBillingDelegationAc
             }
 
             var (quote, pin, revision) = built.Value;
-            if (!await store.SaveAsync(quote, source!, pin, revision, proof.ActorId, request.OperationKey, hash, proof.ReplayId,
+            if (!await store.SaveAsync(quote, source!, pin, revision, (proof.ActorId, request.OperationKey, hash, proof.ReplayId),
                     token))
             {
                 return Errors.Billing.CapacityChangeSourceChanged;

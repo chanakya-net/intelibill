@@ -93,6 +93,11 @@ public sealed class SalesExcelStreamingTests
 
         AssertValidOpenXml(stream);
 
+        AssertSummaryStream(stream);
+    }
+
+    private static void AssertSummaryStream(MemoryStream stream)
+    {
         stream.Position = 0;
         using var workbook = new XLWorkbook(stream);
         Assert.Equal(
@@ -248,6 +253,11 @@ public sealed class SalesExcelStreamingTests
         using var stream = new MemoryStream();
         await CreateSut().WriteToStreamAsync(metadata, snapshot, shopId, window, stream, CancellationToken.None);
 
+        AssertPagedStream(stream);
+    }
+
+    private static void AssertPagedStream(MemoryStream stream)
+    {
         AssertValidOpenXml(stream);
 
         stream.Position = 0;

@@ -394,7 +394,10 @@ public sealed class AuditReadPathTests
     {
         var eventId = Guid.CreateVersion7(occurredAt);
         var payload =
-            $$"""{"v":1,"id":"{{eventId:D}}","shopId":"{{ShopId:D}}","occurredAt":"{{occurredAt:O}}","actor":{"kind":"User","userId":"{{OwnerId:D}}","role":"Owner","deviceId":null},"action":"{{action}}","category":"Fact","entity":{"type":"Sale","id":"{{entityId}}"},"traceId":null}""";
+            $"{{\"v\":1,\"id\":\"{eventId:D}\",\"shopId\":\"{ShopId:D}\",\"occurredAt\":\"{occurredAt:O}\"," +
+            $"\"actor\":{{\"kind\":\"User\",\"userId\":\"{OwnerId:D}\",\"role\":\"Owner\",\"deviceId\":null}}," +
+            $"\"action\":\"{action}\",\"category\":\"Fact\",\"entity\":{{\"type\":\"Sale\",\"id\":\"{entityId}\"}}," +
+            $"\"traceId\":null}}";
         return new AuditOutboxItem(id, eventId, ShopId, occurredAt, payload);
     }
 

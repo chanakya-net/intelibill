@@ -41,6 +41,7 @@ public sealed class AddInventoryBatchCommandHandler(
 
     private static readonly AddInventoryCommandValidator RowValidator = new();
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.NewTrading)]
     public async Task<ErrorOr<AddInventoryBatchResultDto>> HandleAsync(
         AddInventoryBatchCommand command,
@@ -85,6 +86,7 @@ public sealed class AddInventoryBatchCommandHandler(
 
         return await ReceiveRowsAsync(command, operationKey, rowHashes, cancellationToken);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<AddInventoryBatchResultDto>> ReceiveRowsAsync(
         AddInventoryBatchCommand command, string operationKey, string[] rowHashes, CancellationToken cancellationToken)

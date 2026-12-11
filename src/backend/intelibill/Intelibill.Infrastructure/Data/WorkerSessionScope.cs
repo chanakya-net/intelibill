@@ -18,13 +18,9 @@ internal interface IWorkerSessionScope
 
 internal sealed class WorkerSessionScope(IHttpContextAccessor httpContextAccessor) : IWorkerSessionScope
 {
-    private Guid? _userId;
-    private Guid? _activeShopId;
-    private bool _entered;
-
-    public Guid? UserId => _userId;
-    public Guid? ActiveShopId => _activeShopId;
-    public bool IsEntered => _entered;
+    public Guid? UserId { get; private set; }
+    public Guid? ActiveShopId { get; private set; }
+    public bool IsEntered { get; private set; }
 
     public void Enter(Guid userId, Guid shopId)
     {
@@ -44,14 +40,14 @@ internal sealed class WorkerSessionScope(IHttpContextAccessor httpContextAccesso
                 "Worker session scope cannot be entered while an HTTP request context is active.");
         }
 
-        if (_entered)
+        if (IsEntered)
         {
             throw new InvalidOperationException(
                 "Worker session scope is single-use per DI scope and has already been entered.");
         }
 
-        _userId = userId;
-        _activeShopId = shopId;
-        _entered = true;
+        UserId = userId;
+        ActiveShopId = shopId;
+        IsEntered = true;
     }
 }

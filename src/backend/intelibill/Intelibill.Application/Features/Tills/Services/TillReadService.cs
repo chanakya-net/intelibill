@@ -33,8 +33,10 @@ public sealed class TillReadService(ITillRepository tills, IShopRepository shops
 
         return (await tills.ListTillsAsync(shopId, ct)).Select(x => new TillDto(x.Id, x.Name)).ToArray();
     }
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<TillPage<TillSessionDto>>> SessionsAsync(Guid shopId, Guid actorId, TillSessionState? state,
         DateOnly? date, int page, int pageSize, CancellationToken ct)
+#pragma warning restore IB1004
     {
         if (!ValidPage(page, pageSize) || (state.HasValue && !Enum.IsDefined(state.Value)))
         {

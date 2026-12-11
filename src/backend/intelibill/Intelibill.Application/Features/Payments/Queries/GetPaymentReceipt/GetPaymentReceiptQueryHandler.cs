@@ -12,6 +12,7 @@ public sealed class GetPaymentReceiptQueryHandler(
     IPaymentReceiptRepository receiptRepository,
     PaymentReceiptDtoBuilder dtoBuilder)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<PaymentReceiptDto>> HandleAsync(GetPaymentReceiptQuery query, CancellationToken cancellationToken)
     {
@@ -30,4 +31,5 @@ public sealed class GetPaymentReceiptQueryHandler(
 
         return await dtoBuilder.BuildAsync(receipt, cancellationToken);
     }
+#pragma warning restore CA1062
 }

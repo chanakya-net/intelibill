@@ -11,6 +11,7 @@ namespace Intelibill.Licensing.Application.Status;
 /// </summary>
 public static class SubscriptionStatusProjection
 {
+#pragma warning disable CA1062 // An explicit null guard on row would change exception behavior.
     public static SubscriptionAccessFacts ToFacts(TermFactsRow row)
     {
         if (row.TransferAllocationId == row.TermId && row.Basis == "Paid" && row.PricePaise is null &&
@@ -19,11 +20,7 @@ public static class SubscriptionStatusProjection
             return new(row.StartsAt, row.EndsAt, TermEvidenceState.Complete, SubscriptionBasis.Paid, HandoffEndsAt: row.EndsAt);
         }
 
-        if (row.Cancellation is { } change && (row.Basis != nameof(SubscriptionBasis.Paid)
-            || change.EffectiveAt != row.EndsAt || change.PolicyVersion != SubscriptionCancellationsV1.Policy
-            || change.ChangeId == Guid.Empty || !ValidRevision(change) || change.ShopCount <= 0 || change.ShopCount > row.Capacity
-            || !SubscriptionCancellationsV1.IsDigest(change.ShopHash)
-            || row.Trial is not null || row.Complimentary is not null))
+        if (HasInvalidCancellation(row))
         {
             return new SubscriptionAccessFacts(row.StartsAt, row.EndsAt, TermEvidenceState.NeedsReview);
         }
@@ -49,6 +46,20 @@ public static class SubscriptionStatusProjection
                 complete ? TermEvidenceState.Complete : TermEvidenceState.NeedsReview, SubscriptionBasis.Trial);
         }
 
+        return EvaluateCalendar(row);
+    }
+#pragma warning restore CA1062
+
+    private static bool HasInvalidCancellation(TermFactsRow row) =>
+        row.Cancellation is { } change
+        && (row.Basis != nameof(SubscriptionBasis.Paid)
+            || change.EffectiveAt != row.EndsAt || change.PolicyVersion != SubscriptionCancellationsV1.Policy
+            || change.ChangeId == Guid.Empty || !ValidRevision(change) || change.ShopCount <= 0 || change.ShopCount > row.Capacity
+            || !SubscriptionCancellationsV1.IsDigest(change.ShopHash)
+            || row.Trial is not null || row.Complimentary is not null);
+
+    private static SubscriptionAccessFacts EvaluateCalendar(TermFactsRow row)
+    {
         if (row.Basis is null)
         {
             return new SubscriptionAccessFacts(row.StartsAt, row.EndsAt, TermEvidenceState.Incomplete);
@@ -82,9 +93,11 @@ public static class SubscriptionStatusProjection
         ? SubscriptionCancellationsV1.IsOpenVersion(change.Version) && change.Version > 0 && withdrawn < change.EffectiveAt
         : SubscriptionCancellationsV1.IsScheduledVersion(change.Version);
 
+#pragma warning disable CA1062 // An explicit null guard on row would change exception behavior.
     /// <summary>The term's cancellation that is still in force, if any; a withdrawn one is history only.</summary>
     public static ScheduledSubscriptionChange? ActiveCancellation(TermFactsRow row) =>
         row.Cancellation is { WithdrawnAt: null } saved ? saved : null;
+#pragma warning restore CA1062
 
     // A grant's frozen capacity, mode and dates must agree with its coverage term; nothing else is inferred.
     private static bool ComplimentaryComplete(TermFactsRow row, ComplimentaryTermProvenance grant) =>
@@ -110,11 +123,13 @@ public static class SubscriptionStatusProjection
             && BillingCalendar.TryBoundary(anchor, ordinal + 2L) is not null;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on row would change exception behavior.
     public static SubscriptionTermStatusV1 Project(TermFactsRow row, DateTimeOffset at, bool commercial)
     {
         var facts = ToFacts(row);
         return Project(row, facts, SubscriptionAccessPolicy.Evaluate(facts, at), commercial);
     }
+#pragma warning restore CA1062
 
     private static SubscriptionTermStatusV1 Project(TermFactsRow row, SubscriptionAccessFacts facts,
         SubscriptionAccessEvaluation result, bool commercial)
@@ -178,6 +193,7 @@ public static class SubscriptionStatusProjection
             sync?.State ?? SubscriptionStatusV1.NotAvailable, SubscriptionStatusV1.NotAvailable, sync);
     }
 
+#pragma warning disable CA1062 // An explicit null guard on rows would change exception behavior.
     public static AccountSubscriptionStatusV1 Account(Guid account, DateTimeOffset at, IReadOnlyList<AccountTermRow> rows,
         bool commercial, IReadOnlyDictionary<Guid, EntitlementSynchronizationV1> sync, bool accountEnforced = false)
     {
@@ -191,11 +207,14 @@ public static class SubscriptionStatusProjection
             rows.Count > page.Length ? page[^1].Term.TermId : null, ObserveOnly: !enforced,
             SubscriptionStatusV1.Summarize(items.SelectMany(item => item.CoveredShops)), SubscriptionStatusV1.NotAvailable);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on clock would change exception behavior.
     /// <summary>PostgreSQL keeps microseconds; one evaluation instant per response, truncated to match storage.</summary>
     public static DateTimeOffset EvaluationInstant(TimeProvider clock)
     {
         var now = clock.GetUtcNow();
         return new DateTimeOffset(now.UtcTicks - now.UtcTicks % 10, TimeSpan.Zero);
     }
+#pragma warning restore CA1062
 }

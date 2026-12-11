@@ -31,6 +31,7 @@ public sealed class PartyGstLookupSnapshot
         ResponseJson = responseJson;
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static PartyGstLookupSnapshot ForCustomer(
         Guid lookupId,
         Guid shopId,
@@ -39,8 +40,10 @@ public sealed class PartyGstLookupSnapshot
         string provider,
         DateTimeOffset retrievedAt,
         string responseJson) =>
+#pragma warning restore IB1004
         new(lookupId, shopId, gstin, provider, retrievedAt, responseJson) { CustomerId = customerId };
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static PartyGstLookupSnapshot ForSupplier(
         Guid lookupId,
         Guid shopId,
@@ -49,5 +52,6 @@ public sealed class PartyGstLookupSnapshot
         string provider,
         DateTimeOffset retrievedAt,
         string responseJson) =>
+#pragma warning restore IB1004
         new(lookupId, shopId, gstin, provider, retrievedAt, responseJson) { SupplierId = supplierId };
 }

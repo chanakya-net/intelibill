@@ -132,7 +132,8 @@ public sealed class PurchaseOrderDraftAndQueryTests(PostgreSqlTestFixture fixtur
 
         using var lineSearchRequest = new HttpRequestMessage(
             HttpMethod.Get,
-            $"/api/purchase-orders?search={Uri.EscapeDataString("Item A")}&order_date_from={orderDate:yyyy-MM-dd}&order_date_to={orderDate:yyyy-MM-dd}");
+            $"/api/purchase-orders?search={Uri.EscapeDataString("Item A")}&order_date_from={orderDate:yyyy-MM-dd}&" +
+            $"order_date_to={orderDate:yyyy-MM-dd}");
         lineSearchRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
         var lineSearchResponse = await client.SendAsync(lineSearchRequest);
         lineSearchResponse.EnsureSuccessStatusCode();
@@ -278,6 +279,16 @@ public sealed class PurchaseOrderDraftAndQueryTests(PostgreSqlTestFixture fixtur
         Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(receiveRequestB)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(closeRequest)).StatusCode);
 
+        await VerifyForeignOrderIsolationAsync(draftForDelete, placedForCancel, placedForReceive, partialForClose, updatePoId);
+    }
+
+    private async Task VerifyForeignOrderIsolationAsync(
+        JsonElement draftForDelete,
+        (Guid PurchaseOrderId, Guid LineId) placedForCancel,
+        (Guid PurchaseOrderId, Guid LineId) placedForReceive,
+        (Guid PurchaseOrderId, Guid LineId) partialForClose,
+        Guid updatePoId)
+    {
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(PurchaseOrderStatus.Draft, (await db.PurchaseOrders.SingleAsync(p => p.Id == updatePoId)).Status);

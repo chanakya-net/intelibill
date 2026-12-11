@@ -132,7 +132,7 @@ internal sealed partial class AuthSessionService(
             return Errors.Auth.InvalidRefreshToken;
         }
 
-        return Compose(user, session, accessToken, accessTokenExpiry, secret.Token, successor.ExpiresAt, activeShopId, shops);
+        return Compose((user, session), accessToken, accessTokenExpiry, secret.Token, successor.ExpiresAt, (activeShopId, shops));
     }
 
     public async Task<ErrorOr<Success>> SignOutAsync(string refreshToken, CancellationToken ct)
@@ -258,7 +258,7 @@ internal sealed partial class AuthSessionService(
         }
 
         await sessions.RevokeAsync(session, "user-revoked", now, ct);
-        StageSessionRevoked(userId, "AuthSession", session.Id, "single", "user-revoked");
+        StageSessionRevoked(userId, ("AuthSession", session.Id), "single", "user-revoked");
 
         return await sessions.CommitAsync(ct) ? Result.Success : Errors.Auth.SessionNotFound;
     }
@@ -274,7 +274,7 @@ internal sealed partial class AuthSessionService(
         }
 
         var revokedCount = await sessions.RevokeAllAsync(userId, exceptSessionId: null, "user-revoked-all", clock.GetUtcNow(), ct);
-        StageSessionRevoked(userId, "User", userId, "all", "user-revoked-all", revokedCount);
+        StageSessionRevoked(userId, ("User", userId), "all", "user-revoked-all", revokedCount);
 
         return await sessions.CommitAsync(ct) ? Result.Success : Errors.Auth.SessionNotFound;
     }
@@ -329,7 +329,7 @@ internal sealed partial class AuthSessionService(
         var (accessToken, accessTokenExpiry) = await tokens.GenerateAccessTokenAsync(user, session, activeShopRole, ct);
         StageSignedIn(user.Id, session.Id, credential, activeShopId, activeShopRole);
 
-        return Compose(user, session, accessToken, accessTokenExpiry, secret.Token, secret.ExpiresAt, activeShopId, shops);
+        return Compose((user, session), accessToken, accessTokenExpiry, secret.Token, secret.ExpiresAt, (activeShopId, shops));
     }
 
     /// <summary>
@@ -376,8 +376,7 @@ internal sealed partial class AuthSessionService(
         await sessions.RevokeAsync(presented.Session, RefreshReuse, presented.Now, CancellationToken.None);
         StageSessionRevoked(
             presented.Session.UserId,
-            "AuthSession",
-            presented.Session.Id,
+            ("AuthSession", presented.Session.Id),
             "single",
             RefreshReuse,
             actorOverride: new AuditActor(AuditActorKind.System, presented.Session.UserId, "AuthSessionService", null));
@@ -391,21 +390,23 @@ internal sealed partial class AuthSessionService(
     [LoggerMessage(
         Level = LogLevel.Warning,
         Message =
-            "Consumed refresh credential {CredentialId} presented again; session {SessionId} of user {UserId} ended (committed: {Committed}).")]
+            "Consumed refresh credential {CredentialId} presented again; session {SessionId} of "
+            + "user {UserId} ended (committed: {Committed}).")]
     private partial void LogRefreshReuse(Guid userId, Guid sessionId, Guid credentialId, bool committed);
 
     private sealed record PresentedCredential(UserAuthority? Authority, AuthSession Session, RefreshToken Credential, DateTimeOffset Now);
 
     private static AuthResult Compose(
-        User user,
-        AuthSession session,
+        (User User, AuthSession Session) identity,
         string accessToken,
         DateTimeOffset accessTokenExpiry,
         string refreshToken,
         DateTimeOffset refreshTokenExpiry,
-        Guid? activeShopId,
-        IReadOnlyList<UserShopDto> shops) =>
-        new(
+        (Guid? ActiveShopId, IReadOnlyList<UserShopDto> Shops) membership)
+    {
+        var (user, session) = identity;
+        var (activeShopId, shops) = membership;
+        return new(
             accessToken,
             refreshToken,
             accessTokenExpiry,
@@ -414,4 +415,5 @@ internal sealed partial class AuthSessionService(
             activeShopId,
             shops,
             session.Id);
+    }
 }

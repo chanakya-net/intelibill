@@ -21,6 +21,7 @@ public sealed class GetCustomerAccountQueryHandler(
     IShopRepository shopRepository,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<CustomerAccountDto>> HandleAsync(GetCustomerAccountQuery query, CancellationToken cancellationToken)
     {
@@ -56,6 +57,7 @@ public sealed class GetCustomerAccountQueryHandler(
 
         return BuildAccountDto(query, customer, data, ledger, saleDtos, asOf);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Success>> AuthorizeActorAsync(
         GetCustomerAccountQuery query,

@@ -137,24 +137,7 @@ internal sealed partial class MerchantCoverageExceptionReceiver(
             }
         }
 
-        var receipt = new CoverageExceptionReceiptV1(
-                CoverageReplacementExceptionsV1.SchemaVersion,
-                c.EventId,
-                c.Phase,
-                c.ExceptionId,
-                c.ApprovalId,
-                c.Generation,
-                c.AccountId,
-                c.TermId,
-                c.OutgoingShopId,
-                proof.Digest,
-                outcome,
-                reason,
-                inspect.OutgoingPermitCount,
-                inspect.MaxPermitValidUntil,
-                inspect.PermitDigest,
-                now);
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(receipt, EntitlementSnapshotsV1.Json);
+        var bytes = SerializeReceipt(c, proof, inspect, (outcome, reason), now);
         await new LeasedHttpOutbox(db).AppendAsync(
                 c.EventId,
                 c.AccountId,
@@ -167,26 +150,55 @@ internal sealed partial class MerchantCoverageExceptionReceiver(
         if (auditRecorder is not null)
         {
             using var auditScope = auditActorScope?.UseService("licensing");
-            auditRecorder.Stage(
-                    new StagedAuditEvent(
-                    c.OutgoingShopId,
-                    AuditActions.LicenceCoverageExceptionDecided,
-                    AuditCategory.Fact,
-                    new AuditEntityRef("CoverageException", c.ExceptionId.ToString("D")),
-                    Summary: new Dictionary<string, string?>(StringComparer.Ordinal)
-                    {
-                        ["eventId"] = c.EventId.ToString("D"),
-                        ["accountId"] = c.AccountId.ToString("D"),
-                        ["incomingShopId"] = c.IncomingShopId.ToString("D"),
-                        ["generation"] = c.Generation.ToString(CultureInfo.InvariantCulture),
-                        ["phase"] = c.Phase,
-                        ["outcome"] = outcome,
-                        ["reason"] = reason,
-                    }));
+            auditRecorder.Stage(DecisionAudit(c, outcome, reason));
             await db.SaveChangesAsync(ct);
         }
 
         return true;
+    }
+
+    private static StagedAuditEvent DecisionAudit(CoverageExceptionCommandV1 c, string outcome, string? reason) =>
+        new StagedAuditEvent(
+        c.OutgoingShopId,
+        AuditActions.LicenceCoverageExceptionDecided,
+        AuditCategory.Fact,
+        new AuditEntityRef("CoverageException", c.ExceptionId.ToString("D")),
+        Summary: new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["eventId"] = c.EventId.ToString("D"),
+            ["accountId"] = c.AccountId.ToString("D"),
+            ["incomingShopId"] = c.IncomingShopId.ToString("D"),
+            ["generation"] = c.Generation.ToString(CultureInfo.InvariantCulture),
+            ["phase"] = c.Phase,
+            ["outcome"] = outcome,
+            ["reason"] = reason,
+        });
+
+    private static byte[] SerializeReceipt(
+        CoverageExceptionCommandV1 c,
+        VerifiedServiceAssertion proof,
+        FenceInspection inspect,
+        (string Outcome, string? Reason) decision,
+        DateTimeOffset now)
+    {
+        var receipt = new CoverageExceptionReceiptV1(
+                CoverageReplacementExceptionsV1.SchemaVersion,
+                c.EventId,
+                c.Phase,
+                c.ExceptionId,
+                c.ApprovalId,
+                c.Generation,
+                c.AccountId,
+                c.TermId,
+                c.OutgoingShopId,
+                proof.Digest,
+                decision.Outcome,
+                decision.Reason,
+                inspect.OutgoingPermitCount,
+                inspect.MaxPermitValidUntil,
+                inspect.PermitDigest,
+                now);
+        return JsonSerializer.SerializeToUtf8Bytes(receipt, EntitlementSnapshotsV1.Json);
     }
 
     private async Task<(string Outcome, string? Reason)> EvaluateAsync(
@@ -223,40 +235,9 @@ internal sealed partial class MerchantCoverageExceptionReceiver(
             return ("Refused", "CommandExpired");
         }
 
-        if (!f.OutgoingBound
-                || !f.IncomingBound)
+        if (FenceRefusalReason(c, f) is { } reason)
         {
-            return ("Refused", "AffiliationChanged");
-        }
-
-        if (!f.OutgoingConsentValid)
-        {
-            return ("Refused", "OutgoingConsentInvalid");
-        }
-
-        if (!f.IncomingConsentValid)
-        {
-            return ("Refused", "IncomingConsentInvalid");
-        }
-
-        if (f.IncomingActiveMembers < 1
-                || f.IncomingActiveMembers > c.MemberAllowance)
-        {
-            return ("Refused", "MemberCapacityExceeded");
-        }
-
-        if (f.MaxPermitValidUntil is { } maxEnd)
-        {
-            if (maxEnd > c.PaidCutoverAt)
-            {
-                return ("Refused", "PermitExceedsCutover");
-            }
-
-            if (c.ExpectedObservedPermitDeadline is null
-                    || maxEnd > c.ExpectedObservedPermitDeadline)
-            {
-                return ("Refused", "UnseenPermitEvidence");
-            }
+            return ("Refused", reason);
         }
 
         if (c.Phase == CoverageReplacementExceptionsV1.PrepareKind)
@@ -298,6 +279,47 @@ internal sealed partial class MerchantCoverageExceptionReceiver(
             ExpectedMerchantPermitDigest = null,
         };
         return original == expected ? ("Consumed", null) : ("Refused", "PrepareMissingOrChanged");
+    }
+
+    private static string? FenceRefusalReason(CoverageExceptionCommandV1 c, FenceInspection f)
+    {
+        if (!f.OutgoingBound
+                || !f.IncomingBound)
+        {
+            return "AffiliationChanged";
+        }
+
+        if (!f.OutgoingConsentValid)
+        {
+            return "OutgoingConsentInvalid";
+        }
+
+        if (!f.IncomingConsentValid)
+        {
+            return "IncomingConsentInvalid";
+        }
+
+        if (f.IncomingActiveMembers < 1
+                || f.IncomingActiveMembers > c.MemberAllowance)
+        {
+            return "MemberCapacityExceeded";
+        }
+
+        if (f.MaxPermitValidUntil is { } maxEnd)
+        {
+            if (maxEnd > c.PaidCutoverAt)
+            {
+                return "PermitExceedsCutover";
+            }
+
+            if (c.ExpectedObservedPermitDeadline is null
+                    || maxEnd > c.ExpectedObservedPermitDeadline)
+            {
+                return "UnseenPermitEvidence";
+            }
+        }
+
+        return null;
     }
 
     // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.

@@ -127,8 +127,10 @@ public sealed class FileGstReturnCommandHandlerTests
         Assert.Equal("GstReturn.FiguresUnavailable", result.FirstError.Code);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task File_Gstr1_LocksPostingMonthsAscendingThenGstRow_AndClosesOpenMonths()
+#pragma warning restore CA1506
     {
         var calls = new List<string>();
         _filingProfiles.InForceOnAsync(_shop.Id, OctStart, Arg.Any<CancellationToken>())

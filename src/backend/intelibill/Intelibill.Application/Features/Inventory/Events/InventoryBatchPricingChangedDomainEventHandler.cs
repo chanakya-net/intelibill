@@ -6,6 +6,7 @@ namespace Intelibill.Application.Features.Inventory.Events;
 
 public sealed class InventoryBatchPricingChangedDomainHandler(IShopUpdatesNotifier notifier)
 {
+#pragma warning disable CA1062 // An early guard on event would change handler failure order.
     [LicenceAction(LicenceAction.InternalService)]
     public Task HandleAsync(InventoryBatchPricingChangedDomainEvent @event, CancellationToken cancellationToken)
     {
@@ -16,4 +17,5 @@ public sealed class InventoryBatchPricingChangedDomainHandler(IShopUpdatesNotifi
             @event.OccurredOn,
             cancellationToken);
     }
+#pragma warning restore CA1062
 }

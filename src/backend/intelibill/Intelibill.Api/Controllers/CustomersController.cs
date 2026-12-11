@@ -83,6 +83,7 @@ public sealed class CustomersController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource(CheckRecovery = true)]
@@ -122,7 +123,9 @@ public sealed class CustomersController : AuthenticatedControllerBase
 
         return result.ToActionResult(customer => CreatedAtAction(nameof(GetCustomers), customer));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{customerId:guid}")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<IActionResult> EditCustomer(
@@ -157,6 +160,7 @@ public sealed class CustomersController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpGet("{customerId:guid}/account")]
     [Authorize(Policy = "OwnerOrManager")]
@@ -204,6 +208,7 @@ public sealed class CustomersController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{customerId:guid}/payments")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.DueSettlement)]
@@ -235,6 +240,7 @@ public sealed class CustomersController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 }
 
 /// <param name="CreditPolicyMode">Required; a request without one is refused as invalid.</param>

@@ -34,6 +34,7 @@ public sealed partial class EntitlementProjectionStore(
         return receipt.IsError ? receipt.Errors : receipt.Value.Acknowledgement;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on proof and snapshot would change exception behavior.
     public async Task<ErrorOr<EntitlementProjectionReceipt>> ApplyWithChangeAsync(EntitlementSnapshotV1 snapshot, byte[] body,
         VerifiedServiceAssertion proof, CancellationToken ct)
     {
@@ -59,6 +60,7 @@ public sealed partial class EntitlementProjectionStore(
         await transaction.CommitAsync(ct);
         return result;
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<EntitlementProjectionReceipt>> ApplyOnceAsync(EntitlementSnapshotV1 snapshot, byte[] body,
         VerifiedServiceAssertion proof, DateTimeOffset received, CancellationToken ct)
@@ -84,7 +86,7 @@ public sealed partial class EntitlementProjectionStore(
         var nextAccount = plan.Reason is null && plan.NextAccountHead;
         var nextShop = plan.Reason is null && plan.NextShopHead;
         var receipt = JsonSerializer.SerializeToUtf8Bytes(
-            BuildAcknowledgement(snapshot, proof, plan, nextAccount, nextShop, appliedAt, enforcementActivatedAt),
+            BuildAcknowledgement(snapshot, proof, plan, (nextAccount, nextShop), appliedAt, enforcementActivatedAt),
             EntitlementSnapshotsV1.Json);
         if (!await ReserveInboxAsync(snapshot, proof.Digest, receipt, ct))
         {
@@ -274,13 +276,13 @@ public sealed partial class EntitlementProjectionStore(
     }
 
     private static EntitlementAcknowledgementV1 BuildAcknowledgement(EntitlementSnapshotV1 snapshot, VerifiedServiceAssertion proof,
-        ApplyPlan plan, bool nextAccount, bool nextShop, DateTimeOffset appliedAt, DateTimeOffset? enforcementActivatedAt) =>
+        ApplyPlan plan, (bool Account, bool Shop) applied, DateTimeOffset appliedAt, DateTimeOffset? enforcementActivatedAt) =>
         new(1, snapshot.EventId, proof.Digest, snapshot.AccountId, snapshot.ShopId,
             snapshot.AffiliationRequestId, snapshot.Account?.Revision, snapshot.Shop?.Revision,
-            nextAccount ? snapshot.Account!.Revision : plan.Bound ? plan.Account?.Revision : null,
-            nextShop ? snapshot.Shop!.Revision : plan.Bound ? plan.Shop?.Revision : null,
+            applied.Account ? snapshot.Account!.Revision : plan.Bound ? plan.Account?.Revision : null,
+            applied.Shop ? snapshot.Shop!.Revision : plan.Bound ? plan.Shop?.Revision : null,
             plan.Reason is null ? "Applied" : "NeedsReview",
-            plan.Reason ?? (nextAccount || nextShop ? "Applied" : "Superseded"),
+            plan.Reason ?? (applied.Account || applied.Shop ? "Applied" : "Superseded"),
             appliedAt, plan.ConfirmedReplacement, plan.ConfirmedException?.Id, plan.ConfirmedException?.Leg,
             plan.ConfirmedException?.Generation, enforcementActivatedAt);
 

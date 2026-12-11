@@ -88,8 +88,10 @@ public sealed class RefundRequestBrowserTests(LicensingPostgreSqlFixture databas
         }, cancellationToken: ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static ProcessStartInfo BrowserStart(string root, string adminOrigin, string merchantOrigin,
         string scratch, string evidence, Guid account, Guid order, Guid confirmation)
+#pragma warning restore IB1004
     {
         var start = new ProcessStartInfo("bun")
         {
@@ -120,8 +122,10 @@ public sealed class RefundRequestBrowserTests(LicensingPostgreSqlFixture databas
         return start;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task RecordAsync(SubscriptionRenewalFixture fixture, string evidence, string merchantRoot,
         string adminRoot, string before, string after, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var refundId = (await File.ReadAllTextAsync(Path.Combine(evidence, "refund-request-id.txt"), ct)).Trim();
         using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(
@@ -139,7 +143,8 @@ public sealed class RefundRequestBrowserTests(LicensingPostgreSqlFixture databas
             passed = 1,
             skipped = 0,
             boundary =
-                "Development simulator receipt fixture and shipping local merchant/admin builds only; no live payment provider verification.",
+                "Development simulator receipt fixture and shipping local merchant/admin builds only; no live " +
+                "payment provider verification.",
         }, Indented), ct);
     }
 }

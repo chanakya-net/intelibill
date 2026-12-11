@@ -78,6 +78,16 @@ public sealed partial class CoverageExceptionTests
         Assert.Equal("Acknowledged", approvalAtB.GetProperty("incomingActivation").GetString());
         Assert.Equal("TermEnded", approvalAtB.GetProperty("courtesyActivation").GetString());
 
+        await VerifySqlConservationAsync(f, p, term, originalHistory, cutover);
+    }
+
+    private static async Task VerifySqlConservationAsync(
+        SubscriptionRenewalFixture f,
+        Package p,
+        Guid term,
+        string originalHistory,
+        DateTimeOffset cutover)
+    {
         // Independent SQL interval conservation oracle: disjoint, adjacent, exact total paid duration, holders <= capacity (3).
         await AssertSlotConservationOracleAsync(f, p.Account, term, capacity: 3, expectedStart: January31, expectedEnd: February29);
 

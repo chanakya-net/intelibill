@@ -83,7 +83,9 @@ public sealed partial class RazorpayCheckoutTestsRecovery
 
         for (var report = 0; report < 2; report++)
         {
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
             using var content = new StringContent(body, Encoding.UTF8, "application/json");
+#pragma warning restore CA2000
             using var response = await rig.Payer.Client.PostAsync(VerifyPath(rig.Quote, attempt), content);
             var status = JsonElement.Parse(await response.Content.ReadAsStringAsync());
             Assert.True(response.IsSuccessStatusCode, status.GetRawText());

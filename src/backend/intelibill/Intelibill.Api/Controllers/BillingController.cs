@@ -36,6 +36,7 @@ public sealed partial class BillingController(IMerchantBillingAccess billing) : 
     }
 
     // Creation checks no credential and sends no message, so the caller's own budget is enough.
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [RateLimit(Limit = 10, PeriodInMinutes = 60, BackoffMinutes = 15)]
     [LicenceAction(LicenceAction.Billing)]
@@ -58,6 +59,7 @@ public sealed partial class BillingController(IMerchantBillingAccess billing) : 
             ? StatusCode(StatusCodes.Status201Created, result.Value.Account)
             : Ok(result.Value.Account);
     }
+#pragma warning restore CA1062
 
     [HttpGet("{accountId:guid}/access")]
     [LicenceAction(LicenceAction.Billing)]

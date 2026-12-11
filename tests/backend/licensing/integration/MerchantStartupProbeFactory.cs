@@ -62,6 +62,11 @@ internal sealed class MerchantStartupProbeFactory(
                 configuration.AddInMemoryCollection(settings);
             }
         });
+        ConfigureProbeServices(builder);
+    }
+
+    private void ConfigureProbeServices(IWebHostBuilder builder)
+    {
         builder.ConfigureServices(services =>
         {
             foreach (var name in ExporterNames)

@@ -105,6 +105,16 @@ public sealed class FractionalQuantityTests(PostgreSqlTestFixture fixture) : IAs
         Assert.Contains("Sale.QuantityPrecisionExceeded", await ErrorCodesAsync(fine));
         Assert.Equal(9.85m, await StockAsync(kgItemId));
 
+        await VerifySoldUnitIsFrozenAsync(client, token, kgBarcode, kgItemId, saleId);
+    }
+
+    private static async Task VerifySoldUnitIsFrozenAsync(
+        HttpClient client,
+        string token,
+        string kgBarcode,
+        Guid kgItemId,
+        Guid saleId)
+    {
         // Changing the unit after stock history is refused; the document still prints KGS.
         using var patch = Authorized(HttpMethod.Patch, $"/api/items/{kgItemId}", token);
         patch.Content = JsonContent.Create(new
@@ -228,10 +238,12 @@ public sealed class FractionalQuantityTests(PostgreSqlTestFixture fixture) : IAs
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private static Task<HttpResponseMessage> SellAsync(
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
+    private static async Task<HttpResponseMessage> SellAsync(
         HttpClient client, string token, string barcode, string batchNumber, Guid batchId, decimal quantity, decimal paid)
+#pragma warning restore IB1004
     {
-        var request = Authorized(HttpMethod.Post, "/api/sales", token);
+        using var request = Authorized(HttpMethod.Post, "/api/sales", token);
         request.Content = JsonContent.Create(new
         {
             idempotencyKey = $"sale-{Guid.NewGuid():N}",
@@ -258,6 +270,6 @@ public sealed class FractionalQuantityTests(PostgreSqlTestFixture fixture) : IAs
                 },
             },
         });
-        return client.SendAsync(request);
+        return await client.SendAsync(request);
     }
 }

@@ -21,6 +21,7 @@ public sealed class SaleReturnSettlement : BaseEntity
 
     private SaleReturnSettlement() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static SaleReturnSettlement Create(
         Guid shopId,
         Guid saleReturnId,
@@ -30,6 +31,7 @@ public sealed class SaleReturnSettlement : BaseEntity
         Guid? customerId,
         Guid? creditNoteId,
         Guid? customerLedgerEntryId) =>
+#pragma warning restore IB1004
         new()
         {
             ShopId = shopId,

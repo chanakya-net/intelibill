@@ -34,10 +34,13 @@ public static class CapacityChangeQuotesV1
         ? $"{Path(account, term)}/{quote:D}/shops/after/{cursor:D}" : $"{Path(account, term)}/{quote:D}/shops";
 
     // Canonical ordered JSON array: lower-case D UUIDs and UTC microsecond instants, like checkout quotes.
+#pragma warning disable CA1062 // An explicit null guard on value would change exception behavior.
     public static string CreateHash(Guid term, CreateCapacityChangeQuoteV1 value) => CheckoutOrdersV1.Digest(Policy, "create",
         term, value.TargetPlanVersionId, value.TargetCapacity, value.ObservedCapacity,
         CheckoutOrdersV1.Instant(value.ObservedPaidThrough));
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on q would change exception behavior.
     public static string SnapshotHash(CapacityChangeQuoteV1 q) => CheckoutOrdersV1.Digest(Policy, "snapshot",
         q.AccountId, q.QuoteId, q.TermId, q.Outcome, q.Reason, q.Actions, q.SourcePlanVersionId, q.TargetPlanId,
         q.TargetPlanVersionId, q.TargetPlanVersion, q.TargetPlanName, q.Period, q.PriorCapacity, q.TargetCapacity,
@@ -47,6 +50,7 @@ public static class CapacityChangeQuotesV1
         q.AnchorLocal, q.Ordinal, q.BillingTimeZone, q.ProrationVersion, q.CalendarVersion, q.SuspensionDisclosed,
         CheckoutOrdersV1.Instant(q.CreatedAt), CheckoutOrdersV1.Instant(q.ExpiresAt), CheckoutOrdersV1.Instant(q.ValidUntil),
         q.DevelopmentFixture);
+#pragma warning restore CA1062
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

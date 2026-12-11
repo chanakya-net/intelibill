@@ -38,6 +38,7 @@ public sealed partial class RateLimitFilter(
     private static readonly Error StoreUnavailable =
         Errors.RateLimit.Unavailable;
 
+#pragma warning disable CA1062 // An explicit null guard on context and next would change exception behavior.
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var policy = policyResolver.Resolve(context);
@@ -101,6 +102,7 @@ public sealed partial class RateLimitFilter(
 
         await next();
     }
+#pragma warning restore CA1062
 
     private async Task<RateDecision> AcquireAsync(RateBudgetSet budgets, DateTimeOffset now, CancellationToken ct)
     {

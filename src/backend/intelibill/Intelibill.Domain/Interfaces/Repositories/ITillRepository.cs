@@ -17,8 +17,10 @@ public interface ITillRepository
     Task<IReadOnlyList<Till>> ListTillsAsync(Guid shopId, CancellationToken ct = default);
     Task<TillSession?> GetSessionAsync(Guid shopId, Guid sessionId, CancellationToken ct = default);
     Task<TillSession?> GetOpenSessionAsync(Guid shopId, Guid tillId, CancellationToken ct = default);
+#pragma warning disable IB1004 // Preserve interface and implementation signatures.
     Task<(IReadOnlyList<TillSession> Items, int TotalCount)> ListSessionsAsync(Guid shopId, Guid? cashierId,
         TillSessionState? state, DateOnly? businessDate, int page, int pageSize, CancellationToken ct = default);
+#pragma warning restore IB1004
     /// <summary>Requires an open transaction; timeout aborts the transaction. Caller rolls back.</summary>
     Task<RowLockOutcome> LockCatalogAsync(Guid shopId, CancellationToken ct = default);
     Task<RowLockOutcome> LockTillAsync(Guid shopId, Guid tillId, CancellationToken ct = default);

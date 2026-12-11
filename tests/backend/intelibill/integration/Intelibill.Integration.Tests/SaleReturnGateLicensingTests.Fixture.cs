@@ -116,9 +116,11 @@ public sealed partial class SaleReturnGateLicensingTests(PostgreSqlTestFixture f
             """, Ct));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task ApplyAsync(Binding binding, DateTimeOffset end, long revision = 1,
         string restriction = "Unrestricted", string state = "Active", DateTimeOffset? verified = null,
         DateTimeOffset? takesEffectAt = null)
+#pragma warning restore IB1004
     {
         await using var db = Open(RestrictedRuntimeRole.ConnectionStringFor(Migrator));
         var now = _clock.Now;

@@ -16,6 +16,7 @@ public sealed class AcceptShopInvitationCommandHandler(
     IShopLicenceFence fence,
     ILiveSessionAuthority sessions)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<MembershipDto>> HandleAsync(
         AcceptShopInvitationCommand command,
@@ -45,33 +46,13 @@ public sealed class AcceptShopInvitationCommandHandler(
             return Errors.Shop.ShopNotFound;
         }
 
-        var actor = await authority.FindUserAsync(command.ActorUserId, cancellationToken);
-        if (actor is null || !actor.IsLoginEnabled)
+        var offerDetails = await LockAndValidateInvitationAsync(command, now, licence, cancellationToken);
+        if (offerDetails.IsError)
         {
-            return Errors.Auth.UserNotFound;
+            return offerDetails.Errors;
         }
 
-        var invitation = await authority.LockInvitationAsync(command.InvitationId, cancellationToken);
-        if (ValidateLockedInvitation(actor, invitation, command, now) is { } invitationError)
-        {
-            return invitationError;
-        }
-
-        var inviter = await authority.LockMembershipAsync(invitation!.ShopId, invitation.InvitedByUserId, cancellationToken);
-        if (!IsInviterAuthorityCurrent(inviter, invitation))
-        {
-            return Errors.Users.InvitationNotAcceptable;
-        }
-
-        if (licence.IsError)
-        {
-            return licence.Errors;
-        }
-
-        if (licence.Value.SuspensionDenial() is { } denied)
-        {
-            return denied;
-        }
+        var (actor, invitation) = offerDetails.Value;
 
         var membership = await authority.LockMembershipAsync(invitation.ShopId, command.ActorUserId, cancellationToken);
         if (!await IsLiveAsync(command, cancellationToken))
@@ -107,6 +88,44 @@ public sealed class AcceptShopInvitationCommandHandler(
         }
 
         return ToDto(actor, membership);
+    }
+#pragma warning restore CA1062
+
+    private async Task<ErrorOr<(User Actor, ShopInvitation Invitation)>> LockAndValidateInvitationAsync(
+        AcceptShopInvitationCommand command,
+        DateTimeOffset now,
+        ErrorOr<ShopLicenceLease> licence,
+        CancellationToken cancellationToken)
+    {
+        var actor = await authority.FindUserAsync(command.ActorUserId, cancellationToken);
+        if (actor is null || !actor.IsLoginEnabled)
+        {
+            return Errors.Auth.UserNotFound;
+        }
+
+        var invitation = await authority.LockInvitationAsync(command.InvitationId, cancellationToken);
+        if (ValidateLockedInvitation(actor, invitation, command, now) is { } invitationError)
+        {
+            return invitationError;
+        }
+
+        var inviter = await authority.LockMembershipAsync(invitation!.ShopId, invitation.InvitedByUserId, cancellationToken);
+        if (!IsInviterAuthorityCurrent(inviter, invitation))
+        {
+            return Errors.Users.InvitationNotAcceptable;
+        }
+
+        if (licence.IsError)
+        {
+            return licence.Errors;
+        }
+
+        if (licence.Value.SuspensionDenial() is { } denied)
+        {
+            return denied;
+        }
+
+        return (actor, invitation);
     }
 
     private static Error? ValidatePeekedOffer(ShopInvitation? offer, string token, DateTimeOffset now)

@@ -59,7 +59,7 @@ public sealed class ScheduleSubscriptionCancellationCommandHandler(IBillingDeleg
         }
 
         var change = Guid.NewGuid();
-        if (!await store.AppendAsync(proof, source, change, current + 1, request.OperationKey, digest, at, ct))
+        if (!await store.AppendAsync(proof, source, (change, current + 1), (request.OperationKey, digest), at, ct))
         {
             return Errors.Billing.CancellationConflict;
         }

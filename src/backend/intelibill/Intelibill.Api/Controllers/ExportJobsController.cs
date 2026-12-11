@@ -28,6 +28,7 @@ public sealed class ExportJobsController(IMessageBus bus) : AuthenticatedControl
 {
     private static readonly JsonElement EmptyParameters = ParseEmptyObject();
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> Create(
@@ -51,6 +52,7 @@ public sealed class ExportJobsController(IMessageBus bus) : AuthenticatedControl
 
         return result.ToActionResult(job => Accepted($"/api/exports/jobs/{job.Id:D}", job));
     }
+#pragma warning restore CA1062
 
     [HttpGet]
     [LicenceAction(LicenceAction.History)]

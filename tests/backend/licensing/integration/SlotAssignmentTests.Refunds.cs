@@ -27,9 +27,11 @@ public sealed partial class SlotAssignmentTests
         return (package, purchase.OrderId, term);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task ApproveRefundAsync(SubscriptionRenewalFixture fixture, Package package, Guid orderId,
         string treatment, DateTimeOffset? effectiveAt = null, long paise = 3000L, SessionRefreshCookieBrowser? billingOperator = null,
         bool confirm = true)
+#pragma warning restore IB1004
     {
         var confirmation = await RefundRequestTests.ConfirmationIdAsync(package.Payer.Client, package.Account, orderId);
         var refundRequest = await RefundApprovalTests.RequestRefundAsync(package, orderId, confirmation, paise);
@@ -119,6 +121,17 @@ public sealed partial class SlotAssignmentTests
         Assert.Equal(expectedPaid, row.GetProperty("coverageEndsAt").GetDateTimeOffset());
         Assert.True(row.GetProperty("expiresAt").GetDateTimeOffset() <= expectedPaid);
 
+        await VerifyRefundAssignmentAsync(fixture, p, term, expectedPaid, expectedAccess, row);
+    }
+
+    private static async Task VerifyRefundAssignmentAsync(
+        SubscriptionRenewalFixture fixture,
+        Package p,
+        Guid term,
+        DateTimeOffset expectedPaid,
+        DateTimeOffset expectedAccess,
+        JsonElement row)
+    {
         var id = row.GetProperty("assignmentId").GetGuid();
         var consentPath = Consent(p, p.Shops[2].ShopId, id);
         (await Decide(p.Shops[2].Client, consentPath, "grant")).EnsureSuccessStatusCode();

@@ -94,8 +94,10 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
         await File.WriteAllTextAsync(Path.Combine(scratch, "transfer-applied"), "applied", ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task WriteFixtureAsync(Scenario s, CoverageTransferApprovalTests.OriginalDocument doc, byte[] v1Pdf, byte[] v2Pdf,
         string financeSeed, string scratch, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows())
@@ -147,8 +149,10 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
     private sealed record StoredDocumentRow(
         int Version, Guid VersionId, Guid? Predecessor, string Hash, byte[] Bytes, string? Reason);
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task RecordDatabaseEvidenceAsync(Scenario s, CoverageTransferApprovalTests.OriginalDocument doc, byte[] v1Pdf,
         byte[] v2Pdf, string evidence, string adminRoot, string merchantRoot, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var v1Hash = InvoiceAttachmentTests.Hash(v1Pdf);
         var v2Hash = InvoiceAttachmentTests.Hash(v2Pdf);
@@ -203,9 +207,11 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
         Assert.False(string.IsNullOrWhiteSpace(rows[1].Reason));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task WriteBrowserPostgresEvidenceAsync(Guid sourceAccount, object activeAccount, Guid orderId,
         List<StoredDocumentRow> rows, int v1Length, string v1Hash, int v2Length, string v2Hash,
         string evidence, string adminRoot, string merchantRoot, CancellationToken ct)
+#pragma warning restore IB1004
     {
         using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(
             Path.Combine(merchantRoot, "dist/INVENTORY/browser/ngsw.json"), ct));
@@ -218,7 +224,8 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
         await File.WriteAllTextAsync(Path.Combine(evidence, "browser-postgres.json"), JsonSerializer.Serialize(new
         {
             boundary =
-                "Shipping admin and merchant web builds, real merchant and licensing APIs, real PostgreSQL, development simulator payment and local PDF fixtures only. No live provider verification.",
+                "Shipping admin and merchant web builds, real merchant and licensing APIs, real PostgreSQL, " +
+                "development simulator payment and local PDF fixtures only. No live provider verification.",
             sourceAccount,
             destinationAccount = activeAccount,
             orderId,

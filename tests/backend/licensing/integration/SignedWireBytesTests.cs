@@ -34,7 +34,7 @@ public sealed partial class SignedWireBytesTests(LicensingPostgreSqlFixture data
     private const string SourceKeyId = "fixture-snapshot";
     private const string MerchantKeyId = "fixture-merchant";
     private const string FixedBody = """{"schemaVersion":1}""";
-    private static readonly HashSet<string> TransportHeaders = new(StringComparer.OrdinalIgnoreCase) { "Date", "Server" };
+    private static readonly HashSet<string> TransportHeaders = [with(StringComparer.OrdinalIgnoreCase), "Date", "Server"];
 
     // Literal paths: these are the bytes on the wire, so a renamed constant must not move them.
     private static readonly string[] MerchantReceivers =

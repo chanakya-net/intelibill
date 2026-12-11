@@ -114,26 +114,28 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
 
     );
 
-    public Task<bool> HasOverlappingPaymentAsync(Guid account, Guid order, CancellationToken ct) =>
-        db.SelectScalar(
-            () => (((
-        from requested in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CheckoutOrderShopRecord>()
+    public Task<bool> HasOverlappingPaymentAsync(Guid account, Guid order, CancellationToken ct)
+    {
+        var attempts = OverlappingAttempts(account, order);
+        var receipts = OverlappingReceipts(account, order);
+        return db.SelectScalar(() => attempts.Any() || receipts.Any()).SingleAsync(ct);
+    }
+
+    private IQueryable<int> OverlappingAttempts(Guid account, Guid order) =>
+        from requested in db.Set<CheckoutOrderShopRecord>()
         .AsNoTracking()
-        from covered in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CheckoutOrderShopRecord>()
-        .AsNoTracking()
+        from covered in db.Set<CheckoutOrderShopRecord>().AsNoTracking()
         .Where(
             covered => (requested.AccountId == covered.AccountId)
             && (requested.ShopId == covered.ShopId))
-        from a in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.PaymentAttemptRecord>()
-        .AsNoTracking()
+        from a in db.Set<PaymentAttemptRecord>().AsNoTracking()
         .Where(a => ((a.AccountId == covered.AccountId)
             && (a.OrderId == covered.OrderId)))
         where (((((((requested.AccountId == account)
             && (requested.OrderId == order))
             && (a.OrderId != order))
             && !((
-            from i in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CapacityIncreaseRecord>()
-        .AsNoTracking()
+            from i in db.Set<CapacityIncreaseRecord>().AsNoTracking()
             where ((((i.AccountId == a.AccountId)
             && (i.OrderId == a.OrderId))
             && (i.AttemptId != null
@@ -141,8 +143,7 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
             && (i.State == "Applied"))
             select 1)).Any())
             && !((
-            from sr in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.ScheduledCapacityReductionRecord>()
-        .AsNoTracking()
+            from sr in db.Set<ScheduledCapacityReductionRecord>().AsNoTracking()
             where ((((sr.AccountId == a.AccountId)
             && (sr.OrderId != null
             && sr.OrderId == a.OrderId))
@@ -151,41 +152,36 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
             && (LicensingDbContext.ReductionReviewSettledValue(sr.AccountId, sr.ScheduleId) == true))
             select 1)).Any())
             && !((
-            from f in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.PaymentFulfilmentRecord>()
-        .AsNoTracking()
+            from f in db.Set<PaymentFulfilmentRecord>().AsNoTracking()
             where (f.AttemptId != null
             && f.AttemptId == a.AttemptId)
             select 1)).Any())
             && ((!((
-            from e in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.PaymentEventRecord>()
-        .AsNoTracking()
+            from e in db.Set<PaymentEventRecord>().AsNoTracking()
             where ((e.AttemptId == a.AttemptId)
             && (e.Kind == "CheckoutFailed"))
             select 1)).Any()
             || ((
-            from v in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.VerifiedPaymentRecord>()
-        .AsNoTracking()
+            from v in db.Set<VerifiedPaymentRecord>().AsNoTracking()
             where (v.AttemptId == a.AttemptId)
             select 1)).Any())))
-        select 1)).Any()
-            || ((
-        from requested in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CheckoutOrderShopRecord>()
+        select 1;
+
+    private IQueryable<int> OverlappingReceipts(Guid account, Guid order) =>
+        from requested in db.Set<CheckoutOrderShopRecord>()
         .AsNoTracking()
-        from covered in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CheckoutOrderShopRecord>()
-        .AsNoTracking()
+        from covered in db.Set<CheckoutOrderShopRecord>().AsNoTracking()
         .Where(
             covered => (requested.AccountId == covered.AccountId)
             && (requested.ShopId == covered.ShopId))
-        from h in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.ManualPaymentReceiptRecord>()
-        .AsNoTracking()
+        from h in db.Set<ManualPaymentReceiptRecord>().AsNoTracking()
         .Where(h => ((h.AccountId == covered.AccountId)
             && (h.OrderId == covered.OrderId)))
         where (((((((requested.AccountId == account)
             && (requested.OrderId == order))
             && (h.OrderId != order))
             && !((
-            from i in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CapacityIncreaseRecord>()
-        .AsNoTracking()
+            from i in db.Set<CapacityIncreaseRecord>().AsNoTracking()
             where ((((i.AccountId == h.AccountId)
             && (i.OrderId == h.OrderId))
             && (i.ReceiptId != null
@@ -193,8 +189,7 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
             && (i.State == "Applied"))
             select 1)).Any())
             && !((
-            from sr in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.ScheduledCapacityReductionRecord>()
-        .AsNoTracking()
+            from sr in db.Set<ScheduledCapacityReductionRecord>().AsNoTracking()
             where ((((sr.AccountId == h.AccountId)
             && (sr.OrderId != null
             && sr.OrderId == h.OrderId))
@@ -204,13 +199,11 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
             select 1)).Any())
             && (h.ReviewReason != null))
             && !((
-            from f in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.PaymentFulfilmentRecord>()
-        .AsNoTracking()
+            from f in db.Set<PaymentFulfilmentRecord>().AsNoTracking()
             where ((f.AccountId == h.AccountId)
             && (f.OrderId == h.OrderId))
             select 1)).Any())
-        select 1)).Any()))
-        .SingleAsync(ct);
+        select 1;
 
     /// <summary>
     /// The attempt and its pending reconciliation row are written together: an attempt without the row would never be

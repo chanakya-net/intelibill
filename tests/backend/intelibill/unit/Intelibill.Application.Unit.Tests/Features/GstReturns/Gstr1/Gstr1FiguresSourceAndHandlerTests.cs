@@ -30,7 +30,9 @@ public sealed class Gstr1FiguresSourceAndHandlerTests
         Assert.True(result.IsError);
         var error = Assert.Single(result.Errors);
         Assert.Equal("GstReturn.Gstr1BlockingIssues", error.Code);
+#pragma warning disable xUnit2032 // Keep the original assertion and its failure diagnostics.
         var codes = Assert.IsAssignableFrom<IReadOnlyList<string>>(error.Metadata!["codes"]);
+#pragma warning restore xUnit2032
         Assert.Contains(Gstr1ChecklistCodes.SnapshotlessSales, codes);
     }
 
@@ -120,16 +122,7 @@ public sealed class Gstr1FiguresSourceAndHandlerTests
         int snapshotlessCount,
         long outwardRowCount = 0)
     {
-        var shop = Shop.Create("Test Shop", "1 MG Road", "Bengaluru", "Karnataka", "560001", null, null, null);
-        shop.DeclareTaxProfile(
-            "Test Shop Legal",
-            "29",
-            TaxRegime.Regular,
-            SellerGstin,
-            "A",
-            EInvoiceStatus.BelowThreshold,
-            Guid.NewGuid(),
-            DateTimeOffset.UtcNow);
+        var shop = CreateTaxRegisteredShop();
 
         var shopRepo = Substitute.For<IShopRepository>();
         shopRepo.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
@@ -198,5 +191,20 @@ public sealed class Gstr1FiguresSourceAndHandlerTests
             new DateOnly(2026, 11, 30));
 
         return (loader, key);
+    }
+
+    private static Shop CreateTaxRegisteredShop()
+    {
+        var shop = Shop.Create("Test Shop", "1 MG Road", "Bengaluru", "Karnataka", "560001", null, null, null);
+        shop.DeclareTaxProfile(
+            "Test Shop Legal",
+            "29",
+            TaxRegime.Regular,
+            SellerGstin,
+            "A",
+            EInvoiceStatus.BelowThreshold,
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow);
+        return shop;
     }
 }

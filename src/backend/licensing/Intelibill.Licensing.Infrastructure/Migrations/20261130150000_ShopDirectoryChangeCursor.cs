@@ -8,6 +8,7 @@ namespace Intelibill.Licensing.Infrastructure.Migrations;
 [Migration("20261130150000_ShopDirectoryChangeCursor")]
 public sealed class ShopDirectoryChangeCursor : Migration
 {
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         CREATE TABLE public.shop_directory_cursor (
             singleton boolean PRIMARY KEY CHECK (singleton), revision bigint NOT NULL CHECK (revision >= 0)
@@ -25,7 +26,10 @@ public sealed class ShopDirectoryChangeCursor : Migration
                 AND (i.capabilities & 32)=32 AND i.deactivated_at IS NULL AND i.mfa_enrolled_at IS NOT NULL
                 AND s.revoked_at IS NULL));
         """);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Down(MigrationBuilder migrationBuilder) =>
         migrationBuilder.Sql("DROP TABLE public.shop_directory_cursor;");
+#pragma warning restore CA1062
 }

@@ -48,7 +48,7 @@ public sealed class SavePlanDraftCommandHandler(ICatalogueDraftStore store, Appl
                     return Errors.Catalogue.DraftVersionConflict;
                 }
 
-                return await CreateSuccessorAsync(plan, kind, facts, sourceId, request.SourceExpectedVersion, caller, ct);
+                return await CreateSuccessorAsync(plan, kind, facts, (sourceId, request.SourceExpectedVersion), caller, ct);
             }
             if (plan is null || draft is null)
             {
@@ -71,9 +71,15 @@ public sealed class SavePlanDraftCommandHandler(ICatalogueDraftStore store, Appl
         }, token);
     }
 
-    private async Task<ErrorOr<PlanDraftSaved>> CreateSuccessorAsync(Plan plan, PlanKind kind, PlanDraftFacts facts,
-        Guid sourceId, int? sourceExpectedVersion, AdminSessionCaller caller, CancellationToken token)
+    private async Task<ErrorOr<PlanDraftSaved>> CreateSuccessorAsync(
+        Plan plan,
+        PlanKind kind,
+        PlanDraftFacts facts,
+        (Guid SourceId, int? SourceExpectedVersion) predecessor,
+        AdminSessionCaller caller,
+        CancellationToken token)
     {
+        var (sourceId, sourceExpectedVersion) = predecessor;
         if (plan.Kind != kind)
         {
             return Errors.Catalogue.PlanKindFixed;

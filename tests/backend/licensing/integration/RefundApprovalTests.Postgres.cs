@@ -186,8 +186,10 @@ public sealed partial class RefundApprovalTests
             var adminId = (Guid)(await fixture.ScalarAsync($"SELECT admin_id {latest}"))!;
             var sessionId = (Guid)(await fixture.ScalarAsync($"SELECT id {latest}"))!;
             var mfa = (DateTime)(await fixture.ScalarAsync($"SELECT mfa_verified_at {latest}"))!;
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
             var connection = new NpgsqlConnection(fixture.Hosts.Database.Login(
                 fixture.Hosts.Fixture.Owner.Database!, "licensing_runtime").ConnectionString);
+#pragma warning restore CA2000
             await connection.OpenAsync();
             var transaction = await connection.BeginTransactionAsync();
             await using var scope = new NpgsqlCommand("""

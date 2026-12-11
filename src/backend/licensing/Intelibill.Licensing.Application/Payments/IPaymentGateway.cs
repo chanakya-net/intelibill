@@ -28,9 +28,11 @@ public interface IPaymentGateway
         string? paymentReference,
         CancellationToken ct) =>
         Task.FromResult(GatewayResult.Unsupported<IReadOnlyList<PaymentObservation>>());
+#pragma warning disable CA1062 // An explicit null guard on request would change exception behavior.
     bool SupportsRefund(RefundRequest request) => Capabilities.Refunds && request.Pin == Pin &&
         request.Payment is { } payment && request.AmountPaise > 0 && request.AmountPaise <= payment.AmountPaise &&
         request.Currency == payment.Currency && request.RefundId != Guid.Empty && request.ProviderOrderReference is not null;
+#pragma warning restore CA1062
     /// <summary>Read-only verification of the original captured payment before consuming the single refund send right.</summary>
     Task<GatewayOutcome> PreflightRefundAsync(RefundRequest request, CancellationToken ct) =>
         Task.FromResult(SupportsRefund(request) ? GatewayOutcome.Succeeded : GatewayOutcome.Unsupported);

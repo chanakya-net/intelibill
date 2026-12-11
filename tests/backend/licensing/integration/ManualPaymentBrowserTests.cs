@@ -30,7 +30,9 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         }
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task VerifyBrowserAsync(string evidence, string temporary)
+#pragma warning restore CA1506
     {
         var clock = new BillingDelegationClock { Now = SimulatorPurchaseFixture.WholeSecondStart };
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, clock, ManualPaymentTests.Settings, browser: true);

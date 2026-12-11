@@ -295,6 +295,7 @@ public sealed class VoidAdjustmentCommandHandlerTests
             BusinessTestDoubles.RealClock(),
             _unitOfWork, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static InventoryAdjustment CreateAdjustment(
         Guid shopId,
         Guid itemId,
@@ -303,6 +304,7 @@ public sealed class VoidAdjustmentCommandHandlerTests
         InventoryAdjustmentDirection direction,
         InventoryAdjustmentReason reason,
         decimal quantity)
+#pragma warning restore IB1004
     {
         const decimal quantityBefore = 7m;
         var quantityAfter = direction == InventoryAdjustmentDirection.Increase
@@ -329,8 +331,10 @@ public sealed class VoidAdjustmentCommandHandlerTests
             actorId).Value;
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ClosedOriginalMonth_RefusesVoid_AndLeavesTheAdjustmentActive()
+#pragma warning restore CA1506
     {
         var actor = User.CreateWithEmail("owner@test.com", "hash", "Owner", "User");
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);

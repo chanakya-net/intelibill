@@ -35,14 +35,19 @@ public sealed class ProductsController(
         }
 
         var loggedBarcode = LogText.SingleLine(normalizedBarcode);
-        logger.LogInformation("Local miss for barcode {Barcode}; attempting Open Food Facts fallback.", loggedBarcode);
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation("Local miss for barcode {Barcode}; attempting Open Food Facts fallback.", loggedBarcode);
+        }
 
         Product? externalProduct;
         try
         {
             externalProduct = await openFoodFactsClient.GetByBarcodeAsync(normalizedBarcode, ct);
         }
+#pragma warning disable CA1031 // Preserve fallback behavior for unexpected provider failures.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             logger.LogWarning(ex, "Open Food Facts lookup failed for barcode {Barcode}.", loggedBarcode);
             return NotFound(new { barcode, error = "Product not found." });
@@ -50,16 +55,30 @@ public sealed class ProductsController(
 
         if (externalProduct is null)
         {
-            logger.LogInformation("Open Food Facts returned no usable product for barcode {Barcode}.", loggedBarcode);
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation("Open Food Facts returned no usable product for barcode {Barcode}.", loggedBarcode);
+            }
             return NotFound(new { barcode, error = "Product not found." });
         }
 
+        return await SaveExternalProductAsync(externalProduct, normalizedBarcode, loggedBarcode, ct);
+    }
+
+    private async Task<ActionResult<ProductDto>> SaveExternalProductAsync(
+        Product externalProduct,
+        string normalizedBarcode,
+        string? loggedBarcode,
+        CancellationToken ct)
+    {
         try
         {
             await repository.AddAsync(externalProduct, ct);
             return Ok(ToDto(externalProduct));
         }
+#pragma warning disable CA1031 // Preserve fallback behavior for unexpected provider failures.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             logger.LogWarning(
                 ex,
@@ -71,13 +90,18 @@ public sealed class ProductsController(
                 var persisted = await repository.GetByBarcodeAsync(normalizedBarcode, ct);
                 if (persisted is not null)
                 {
-                    logger.LogInformation(
-                        "Concurrent save resolved for barcode {Barcode}; returning persisted product.",
-                        loggedBarcode);
+                    if (logger.IsEnabled(LogLevel.Information))
+                    {
+                        logger.LogInformation(
+                            "Concurrent save resolved for barcode {Barcode}; returning persisted product.",
+                            loggedBarcode);
+                    }
                     return Ok(ToDto(persisted));
                 }
             }
+#pragma warning disable CA1031 // Preserve fallback behavior for unexpected provider failures.
             catch (Exception lookupEx)
+#pragma warning restore CA1031
             {
                 logger.LogWarning(lookupEx, "Failed to re-read barcode {Barcode} after save failure.", loggedBarcode);
             }
@@ -87,6 +111,7 @@ public sealed class ProductsController(
         }
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("lookup", Name = "LookupProducts")]
     public async Task<ActionResult<ProductLookupResponse>> Lookup(
         ProductLookupRequest request,
@@ -117,7 +142,9 @@ public sealed class ProductsController(
 
         return Ok(response);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("batch", Name = "BatchCreateProducts")]
     public async Task<ActionResult<BatchProductResponse>> Batch(
         BatchProductRequest request,
@@ -164,6 +191,7 @@ public sealed class ProductsController(
 
         return Ok(response);
     }
+#pragma warning restore CA1062
 
     private static ProductDto ToDto(Product product)
         => new(product.Id, product.Barcode, product.Name, product.CreatedAt);

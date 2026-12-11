@@ -18,6 +18,7 @@ public sealed class SupplierLedgerEntry : BaseEntity
 
     private SupplierLedgerEntry() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<SupplierLedgerEntry> Create(
         Guid shopId,
         Guid supplierId,
@@ -27,6 +28,7 @@ public sealed class SupplierLedgerEntry : BaseEntity
         DateOnly entryDate,
         string? notes,
         Guid createdBy)
+#pragma warning restore IB1004
     {
         if (entryType is SupplierLedgerEntryType.BillRecorded or SupplierLedgerEntryType.BillVoided)
         {
@@ -54,6 +56,7 @@ public sealed class SupplierLedgerEntry : BaseEntity
         return entry;
     }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<SupplierLedgerEntry> CreateForBill(
         Guid shopId,
         Guid supplierId,
@@ -62,6 +65,7 @@ public sealed class SupplierLedgerEntry : BaseEntity
         decimal amount,
         DateOnly entryDate,
         Guid actorId)
+#pragma warning restore IB1004
     {
         if (billId == Guid.Empty || entryType is not (SupplierLedgerEntryType.BillRecorded or SupplierLedgerEntryType.BillVoided))
         {

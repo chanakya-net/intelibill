@@ -10,7 +10,7 @@ public sealed class ReadManualPaymentQueryHandler(IManualPaymentStore store, Man
     public Task<ErrorOr<ManualPaymentView>> Handle(ReadManualPaymentQuery message, CancellationToken ct)
     {
         var (caller, account, order, after) = message;
-        return store.InManualScopeAsync<ManualPaymentView>(caller, account, order, false, false, async (_, token) =>
+        return store.InManualScopeAsync<ManualPaymentView>(caller, (account, order), false, false, async (_, token) =>
         {
             if (await inputs.AcceptedOrderAsync(account, order, token) is not { } quote)
             {

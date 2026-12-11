@@ -44,7 +44,7 @@ public sealed class CorrectStockCountCommandHandlerTests
     {
         _numberGenerator.Generate(Arg.Any<DateOnly>()).Returns("ADJ-20261101-ABCDEF12");
         _itemRepository.GetByIdsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(ci => new List<Item> { Item.Create(ci.ArgAt<Guid>(0), "Rice", "d", "kg", "BC-0", true, Guid.NewGuid()) });
+            .Returns(ci => (List<Item>)[Item.Create(ci.ArgAt<Guid>(0), "Rice", "d", "kg", "BC-0", true, Guid.NewGuid())]);
         _batch = InventoryBatch.Create(_shop.Id, _itemId, "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, null, _actor.Id).Value;
         _inventory = DomainInventory.Create(_shop.Id, _itemId, 15m, 2m, 50m, _actor.Id).Value;
         _batchRepository.GetByIdAsync(_batch.Id, Arg.Any<CancellationToken>()).Returns(_batch);
@@ -131,7 +131,7 @@ public sealed class CorrectStockCountCommandHandlerTests
     {
         UseRole(ShopRole.Owner);
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .ThrowsAsync(new DbUpdateConcurrencyException("conflict", new List<IUpdateEntry>()));
+            .ThrowsAsync(new DbUpdateConcurrencyException("conflict", (List<IUpdateEntry>)[]));
 
         var result = await CreateHandler().HandleAsync(Command(8m), CancellationToken.None);
 
@@ -236,7 +236,7 @@ public sealed class CorrectStockCountCommandHandlerTests
     public async Task HandleAsync_WhenTheBatchItemIsMissing_RefusesWithoutPosting()
     {
         UseRole(ShopRole.Manager);
-        _itemRepository.GetByIdsAsync(_shop.Id, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(new List<Item>());
+        _itemRepository.GetByIdsAsync(_shop.Id, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns((List<Item>)[]);
 
         var result = await CreateHandler().HandleAsync(Command(2.5m), CancellationToken.None);
 

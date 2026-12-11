@@ -321,6 +321,7 @@ public class GetProductDetailsByNameOrBarcodeQueryHandlerTests
         string? authorizationHeader) =>
         new(new(userId, Guid.NewGuid(), 0, 0, shopId, "Owner"), productName, barcode, authorizationHeader);
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static InventoryBatch CreateBatch(
         Guid shopId,
         Guid itemId,
@@ -331,6 +332,7 @@ public class GetProductDetailsByNameOrBarcodeQueryHandlerTests
         decimal salesPrice,
         decimal taxRatePercent,
         bool taxIncluded)
+#pragma warning restore IB1004
     {
         var batchResult = InventoryBatch.Create(
             shopId,

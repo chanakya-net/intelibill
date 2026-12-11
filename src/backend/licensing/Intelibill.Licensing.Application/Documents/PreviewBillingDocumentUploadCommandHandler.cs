@@ -11,7 +11,7 @@ public sealed class PreviewBillingDocumentUploadCommandHandler(IManualPaymentSto
     public Task<ErrorOr<BillingDocumentPreview>> Handle(PreviewBillingDocumentUploadCommand message, CancellationToken ct)
     {
         var (caller, account, order, metadata) = message;
-        return authority.InManualScopeAsync<BillingDocumentPreview>(caller, account, order, false, false, async (_, token) =>
+        return authority.InManualScopeAsync<BillingDocumentPreview>(caller, (account, order), false, false, async (_, token) =>
         {
             if (metadata is null)
             {

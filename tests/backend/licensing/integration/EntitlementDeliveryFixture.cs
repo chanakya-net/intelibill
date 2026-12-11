@@ -27,14 +27,18 @@ internal sealed class EntitlementDeliveryFixture(ShopTrialFixture trial, Entitle
     internal TimeProvider AuthClock => Hosts.Fixture.Clock;
     internal NpgsqlConnectionStringBuilder MerchantDb => Hosts.MerchantDb;
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task<EntitlementDeliveryFixture> StartAsync(LicensingPostgreSqlFixture db, bool browser = false,
         IReadOnlyDictionary<string, string?>? licensingExtras = null, Action<IServiceCollection>? licensingServices = null,
         bool? prepareProvider = null, BillingDelegationClock? businessClock = null, bool observeDelegation = false,
         Action<IServiceCollection>? merchantServices = null, bool liveDelivery = false,
         bool countAllTraffic = false, IReadOnlyDictionary<string, string?>? merchantExtras = null,
         BillingDelegationClock? checkoutClock = null, HttpMessageHandler? razorpayHandler = null)
+#pragma warning restore IB1004
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var transport = new EntitlementDeliveryTransport();
+#pragma warning restore CA2000
         using var consent = TestRsaKeys.Create(TestRsaKeyPurpose.ShopAffiliation);
         var source = ShopAffiliationTests.MerchantSettings(consent);
         var destination = new Dictionary<string, string?>

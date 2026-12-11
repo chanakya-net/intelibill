@@ -9,7 +9,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class CustomerCreationGateLicensingTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task Checkout_cannot_create_customer_capacity()

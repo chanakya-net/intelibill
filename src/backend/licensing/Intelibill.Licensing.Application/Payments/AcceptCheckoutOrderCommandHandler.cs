@@ -75,7 +75,7 @@ public sealed class AcceptCheckoutOrderCommandHandler(IBillingDelegationAccess a
             }
 
             var acceptance = new CheckoutAcceptanceV1(request.OperationKey, quote.Revision, quote.SnapshotHash, now);
-            return await store.AcceptAsync(quote, acceptance, proof.ActorId, proof.RequestId, proof.ReplayId, hash, token) == 1
+            return await store.AcceptAsync(quote, acceptance, (proof.ActorId, proof.RequestId, proof.ReplayId), hash, token) == 1
                 ? quote with { Acceptance = acceptance } : Errors.Billing.AccountAccessDenied;
         }, ct);
     }

@@ -27,6 +27,7 @@ public static partial class CatalogueDraftRules
     public const int MaxNameLength = 80;
     public const int MaxReasonLength = 500;
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     public static CatalogueRuleViolation Check(PlanKind kind, PlanDraftFacts facts)
     {
         if (facts.Name.Trim().Length is < 1 or > MaxNameLength || facts.Name.Any(char.IsControl))
@@ -57,7 +58,9 @@ public static partial class CatalogueDraftRules
             _ => CheckCustom(facts),
         };
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     /// <summary>Trim validated text and fill facts implied by the plan kind.</summary>
     public static PlanDraftFacts Normalize(PlanKind kind, PlanDraftFacts facts)
     {
@@ -73,7 +76,9 @@ public static partial class CatalogueDraftRules
             _ => normalized,
         };
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     public static string[] Missing(PlanKind kind, PlanDraftFacts facts)
     {
         var missing = new List<string>();
@@ -123,7 +128,9 @@ public static partial class CatalogueDraftRules
 
         return [.. missing];
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     public static CatalogueRuleViolation Check(TrialPolicyFacts facts)
     {
         if (!Capacity(facts.ActiveMemberCap) || !Capacity(facts.MaxConcurrentTrialShops))
@@ -134,7 +141,9 @@ public static partial class CatalogueDraftRules
         return PolicyVersion(facts.TrialTermsVersion) ? CatalogueRuleViolation.None
             : CatalogueRuleViolation.PolicyVersionInvalid;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     public static string[] Missing(TrialPolicyFacts facts)
     {
         var missing = new List<string>();
@@ -155,6 +164,7 @@ public static partial class CatalogueDraftRules
 
         return [.. missing];
     }
+#pragma warning restore CA1062
 
     private static CatalogueRuleViolation CheckSingleShop(PlanDraftFacts facts)
     {

@@ -32,15 +32,21 @@ public sealed partial class DevicePermitObservationTests
             Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         }
         var body = JsonSerializer.SerializeToUtf8Bytes(forged, EntitlementSnapshotsV1.Json);
+#pragma warning disable CA2000 // The request payload must remain available until the send completes.
         using var unsigned = await run.Fixture.LicensingApi.SendAsync(
             EntitlementDeliveryTransport.Request(body, OfflineDeviceObservationsV1.Path, null));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         using var wrongPurpose = await run.Fixture.LicensingApi.SendAsync(await run.Fixture.Transport.SignedAsync(body,
             run.Fixture.AuthClock,
             merchant: true,
             path: OfflineDeviceObservationsV1.Path,
             purpose: SignedServiceAssertion.LicensingDelivery));
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         using var wrongKey = await run.Fixture.LicensingApi.SendAsync(await run.Fixture.Transport.SignedAsync(body,
             run.Fixture.AuthClock, merchant: false, path: OfflineDeviceObservationsV1.Path));
+#pragma warning restore CA2000
         Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized),
             (unsigned.StatusCode, wrongPurpose.StatusCode, wrongKey.StatusCode));
         Assert.Equal(2L, await run.SourceCountAsync("offline_device_observations"));
@@ -77,7 +83,9 @@ public sealed partial class DevicePermitObservationTests
         }
         foreach (var capability in new[] { "licensing-manager", "security-administrator" })
         {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             using var allowed = await ReviewedShopReopeningTests.SignInAsync(run.Fixture, capability, platform);
+#pragma warning restore CA2000
             Assert.Single((await ReadAsync(allowed, run.Account)).GetProperty("devices").EnumerateArray());
             if (capability == "security-administrator")
             {

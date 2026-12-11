@@ -267,8 +267,8 @@ public class InventoryControllerTests
         Assert.Equal(1, payload.SuccessCount);
         Assert.Equal(1, payload.FailedCount);
         Assert.Single(payload.Succeeded);
-        Assert.Single(payload.Failed);
-        Assert.Equal("row-2", payload.Failed[0].ClientRowId);
+        var failedRow = Assert.Single(payload.Failed);
+        Assert.Equal("row-2", failedRow.ClientRowId);
 
         await _bus.Received(1).InvokeAsync<ErrorOr<AddInventoryBatchResultDto>>(
             Arg.Any<AddInventoryBatchCommand>(),

@@ -22,6 +22,7 @@ public sealed class RematchGstr2bCommandHandler(
     IUnitOfWork unitOfWork,
     IBusinessClock clock)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<Gstr2bImportDto>> HandleAsync(RematchGstr2bCommand command, CancellationToken ct)
     {
@@ -55,6 +56,7 @@ public sealed class RematchGstr2bCommandHandler(
         return await executor.ExecuteAsync(scope, command.Actor.UserId, shop.Value.ShopId, payload,
             token => RematchAsync(command, shop.Value, now, active => lease = active, token), ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Gstr2bImportDto>> RematchAsync(
         RematchGstr2bCommand command, Gstr2bShop shop, DateTimeOffset now, Action<ShopLicenceLease> capture, CancellationToken ct)

@@ -46,7 +46,9 @@ internal sealed partial class GstCatalogueScanWorker(
                 {
                     await Task.WhenAll(running);
                 }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
                 catch
+#pragma warning restore CA1031
                 {
                     // Individual scan exceptions are already logged by RunClaimedAsync.
                 }
@@ -71,7 +73,9 @@ internal sealed partial class GstCatalogueScanWorker(
                 _slots.Release();
                 return;
             }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception ex)
+#pragma warning restore CA1031
             {
                 _slots.Release();
                 LogClaimFailure(logger, ex);
@@ -114,7 +118,9 @@ internal sealed partial class GstCatalogueScanWorker(
         {
             // Runner handles returning scan to queue.
         }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             LogExecutionFailure(logger, claimed.ScanId, ex);
         }

@@ -15,13 +15,17 @@ public sealed record CapacityReservationV1(int SchemaVersion, Guid EventId, stri
     public bool IsValid(string phase) => SchemaVersion == 1 && Phase == phase && EventId != Guid.Empty &&
         AccountId != Guid.Empty && OrderId != Guid.Empty && TermId != Guid.Empty && RoutingShopId != Guid.Empty &&
         SourceRevision is >= 0 and < long.MaxValue && TargetRevision == SourceRevision + 1 &&
-        ShopCount is > 0 && ShopCount <= PriorCapacity && Capacity >= PriorCapacity && Capacity <= CheckoutOrdersV1.MaxShops &&
-        PriorMembers > 0 && Members >= PriorMembers && Members <= CheckoutOrdersV1.MaxShops &&
-        (Capacity > PriorCapacity || Members > PriorMembers) && EntitlementSnapshotsV1.IsDigest(BindingHash) &&
+        HasValidCapacityIncrease() &&
+        EntitlementSnapshotsV1.IsDigest(BindingHash) &&
         EntitlementSnapshotsV1.IsDigest(SourceHash) && EntitlementSnapshotsV1.IsInstant(StartsAt) &&
         EntitlementSnapshotsV1.IsInstant(PaidThrough) && EntitlementSnapshotsV1.IsInstant(ExpiresAt) &&
         StartsAt < ExpiresAt && ExpiresAt <= PaidThrough &&
         (phase == Reserve ? ReservationDigest is null : phase == Consume && EntitlementSnapshotsV1.IsDigest(ReservationDigest));
+
+    private bool HasValidCapacityIncrease() =>
+        ShopCount is > 0 && ShopCount <= PriorCapacity && Capacity >= PriorCapacity && Capacity <= CheckoutOrdersV1.MaxShops &&
+        PriorMembers > 0 && Members >= PriorMembers && Members <= CheckoutOrdersV1.MaxShops &&
+        (Capacity > PriorCapacity || Members > PriorMembers);
 }
 
 public sealed record CapacityReceiptV1(int SchemaVersion, Guid EventId, Guid OrderId, Guid AccountId, Guid TermId,

@@ -83,6 +83,17 @@ public sealed partial class CapacityReductionTests
             }
         }
         Assert.Equal(1L, await fixture.CountAsync("scheduled_capacity_reductions", $"term_id = '{term:D}'"));
+        await VerifySavedScheduleAsync(fixture, package, term, originalTermRow, manager, fresh);
+    }
+
+    private static async Task VerifySavedScheduleAsync(
+        SubscriptionRenewalFixture fixture,
+        Package package,
+        Guid term,
+        string originalTermRow,
+        AccessStatusFixture.Merchant manager,
+        CapacityReductionPreviewV1 fresh)
+    {
         var saved = await ReadScheduleAsync(package, term);
         Assert.Equal("Scheduled", saved.State);
         Assert.Equal(1, saved.RetainedShopCount);

@@ -24,6 +24,8 @@ public static class OpenTelemetryServiceCollectionExtensions
     private const string OtlpMetricHttpClientName = "OtlpMetricExporter";
     public const string ApplicationMeterName = "InteliBill.Application";
 
+#pragma warning disable CA1062 // An explicit null guard on configuration would change exception behavior.
+#pragma warning disable CA1506 // Keep provider registration and exporter ordering intact.
     public static IServiceCollection AddInteliBillOpenTelemetry(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -48,29 +50,12 @@ public static class OpenTelemetryServiceCollectionExtensions
             ]));
         }
 
-        // The OTLP exporter resolves these built-in named clients on .NET 8+.
-        foreach (var clientName in new[] { OtlpTraceHttpClientName, OtlpMetricHttpClientName })
-        {
-            services
-                .AddHttpClient(clientName, client =>
-                    client.DefaultRequestHeaders.Add("api-key", newRelic.ApiKey))
-                .AddResilienceHandler("otlp-circuit-breaker", pipeline =>
-                    pipeline.AddCircuitBreaker(new CircuitBreakerStrategyOptions<HttpResponseMessage>
-                    {
-                        FailureRatio = cbOpts.FailureThreshold / 100.0,
-                        SamplingDuration = TimeSpan.FromSeconds(cbOpts.SamplingDurationSeconds),
-                        MinimumThroughput = cbOpts.MinimumThroughput,
-                        BreakDuration = TimeSpan.FromSeconds(cbOpts.BreakDurationSeconds),
-                        OnOpened = _ =>
-                        {
-                            Log.Warning("New Relic OTLP endpoint unavailable — circuit open. Telemetry dropped.");
-                            return ValueTask.CompletedTask;
-                        }
-                    }));
-        }
+        AddExporterClients(services, newRelic, cbOpts);
 
         // Custom application meter — injected by application code
+#pragma warning disable CA2000 // The registered meter has application lifetime.
         services.AddSingleton(new Meter(ApplicationMeterName));
+#pragma warning restore CA2000
         services.AddSingleton<RequestTelemetryMetrics>();
 
         services
@@ -119,6 +104,8 @@ public static class OpenTelemetryServiceCollectionExtensions
 
         return services;
     }
+#pragma warning restore CA1506
+#pragma warning restore CA1062
     internal static bool ContainsIdentitySecret(Uri? uri)
     {
         var query = uri?.Query ?? string.Empty;
@@ -128,4 +115,28 @@ public static class OpenTelemetryServiceCollectionExtensions
             query.Contains("code=", StringComparison.OrdinalIgnoreCase);
     }
 
+
+    private static void AddExporterClients(IServiceCollection services, NewRelicOptions newRelic, CircuitBreakerOptions cbOpts)
+    {
+        // The OTLP exporter resolves these built-in named clients on .NET 8+.
+        foreach (var clientName in new[] { OtlpTraceHttpClientName, OtlpMetricHttpClientName })
+        {
+            services
+                .AddHttpClient(clientName, client =>
+                    client.DefaultRequestHeaders.Add("api-key", newRelic.ApiKey))
+                .AddResilienceHandler("otlp-circuit-breaker", pipeline =>
+                    pipeline.AddCircuitBreaker(new CircuitBreakerStrategyOptions<HttpResponseMessage>
+                    {
+                        FailureRatio = cbOpts.FailureThreshold / 100.0,
+                        SamplingDuration = TimeSpan.FromSeconds(cbOpts.SamplingDurationSeconds),
+                        MinimumThroughput = cbOpts.MinimumThroughput,
+                        BreakDuration = TimeSpan.FromSeconds(cbOpts.BreakDurationSeconds),
+                        OnOpened = _ =>
+                        {
+                            Log.Warning("New Relic OTLP endpoint unavailable — circuit open. Telemetry dropped.");
+                            return ValueTask.CompletedTask;
+                        }
+                    }));
+        }
+    }
 }

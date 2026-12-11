@@ -11,7 +11,6 @@ using Intelibill.Application.Features.Sales.Services;
 using Intelibill.Application.Features.Sales.Services.Pricing;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
-using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Features.Sales.Queries.PreviewSale;
 
@@ -24,6 +23,7 @@ public sealed class PreviewSaleQueryHandler(
     IBusinessClock businessClock,
     IExpiryPolicyFence expiryFence, IUnitOfWork unitOfWork)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<SalePreviewDto>> Handle(
         PreviewSaleQuery query,
@@ -55,58 +55,69 @@ public sealed class PreviewSaleQueryHandler(
         var mode = SalesGstPolicy.From(shop.TaxRegime);
         var recordSaleItems = MapToRecordSaleItems(query);
 
-        return await PostingTransaction.RunAsync<SalePreviewDto>(unitOfWork, async ct =>
+        return await PostingTransaction.RunAsync<SalePreviewDto>(
+            unitOfWork,
+            ct => LockExpiryAndPriceAsync(query, shop, mode, recordSaleItems, ct),
+            cancellationToken);
+    }
+#pragma warning restore CA1062
+
+    private async Task<ErrorOr<SalePreviewDto>> LockExpiryAndPriceAsync(
+        PreviewSaleQuery query,
+        Domain.Entities.Shop shop,
+        SalesGstMode mode,
+        List<RecordSaleItemCommand> recordSaleItems,
+        CancellationToken ct)
+    {
+        var locked = await expiryFence.AcquireAsync(query.ShopId, false, ct);
+        if (locked.IsError)
         {
-            var locked = await expiryFence.AcquireAsync(query.ShopId, false, ct);
-            if (locked.IsError)
-            {
-                return locked.Errors;
-            }
+            return locked.Errors;
+        }
 
-            var evaluatedAt = businessClock.UtcNow;
-            var businessDate = businessClock.GetBusinessDate(evaluatedAt, shop.BusinessTimeZoneId);
-            var validationWarnings = new List<string>();
-            var validationOrError = await saleLineValidator.ValidateLinesAsync(
-                query.ShopId,
-                recordSaleItems,
-                validationWarnings,
-                ct,
-                mode: mode);
+        var evaluatedAt = businessClock.UtcNow;
+        var businessDate = businessClock.GetBusinessDate(evaluatedAt, shop.BusinessTimeZoneId);
+        var validationWarnings = new List<string>();
+        var validationOrError = await saleLineValidator.ValidateLinesAsync(
+            query.ShopId,
+            recordSaleItems,
+            validationWarnings,
+            ct,
+            mode: mode);
 
-            if (validationOrError.IsError)
-            {
-                return validationOrError.Errors;
-            }
+        if (validationOrError.IsError)
+        {
+            return validationOrError.Errors;
+        }
 
-            var validatedLines = validationOrError.Value.Lines;
-            var hsnCheck = SaleLineHsn.CheckClientAgrees(validatedLines, mode);
-            if (hsnCheck.IsError)
-            {
-                return hsnCheck.Errors;
-            }
+        var validatedLines = validationOrError.Value.Lines;
+        var hsnCheck = SaleLineHsn.CheckClientAgrees(validatedLines, mode);
+        if (hsnCheck.IsError)
+        {
+            return hsnCheck.Errors;
+        }
 
-            var pricingRequest = RecordSaleLineMapping.BuildPricingRequest(
-                query.ShopId, evaluatedAt, validatedLines, query.SaleDiscount, mode);
+        var pricingRequest = RecordSaleLineMapping.BuildPricingRequest(
+            query.ShopId, evaluatedAt, validatedLines, query.SaleDiscount, mode);
 
-            var pricingOrError = await pricingCalculator.CalculateAsync(pricingRequest, cancellationToken);
-            if (pricingOrError.IsError)
-            {
-                return pricingOrError.Errors;
-            }
+        var pricingOrError = await pricingCalculator.CalculateAsync(pricingRequest, ct);
+        if (pricingOrError.IsError)
+        {
+            return pricingOrError.Errors;
+        }
 
-            var pricing = pricingOrError.Value;
+        var pricing = pricingOrError.Value;
 
-            var warnings = BuildWarnings(validatedLines, validationWarnings, shop);
-            var lineDtos = BuildLineDtos(validatedLines, pricing, shop);
+        var warnings = BuildWarnings(validatedLines, validationWarnings, shop);
+        var lineDtos = BuildLineDtos(validatedLines, pricing, shop);
 
-            return BuildPreviewDto(
-                pricing,
-                lineDtos,
-                warnings,
-                await expiryGuard.EvaluateAsync(query.ShopId, businessDate, validatedLines, ct),
-                shop.TaxProfileRevision,
-                mode);
-        }, cancellationToken);
+        return BuildPreviewDto(
+            pricing,
+            lineDtos,
+            warnings,
+            await expiryGuard.EvaluateAsync(query.ShopId, businessDate, validatedLines, ct),
+            shop.TaxProfileRevision,
+            mode);
     }
 
     private static List<RecordSaleItemCommand> MapToRecordSaleItems(PreviewSaleQuery query)

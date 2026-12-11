@@ -193,7 +193,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         await RefusedAsync(actor.Shop, "OfflinePermit.SnapshotIncomplete", () => IssueAsync(host, actor, grant, copy));
     }
 
-    /// <summary>Other shops' captures begin and are abandoned, a few of this shop's complete and are dropped, then a full collection.</summary>
+    /// <summary>Other shops' captures begin and are abandoned, a few of this shop's complete and are dropped, then a full
+    /// collection.</summary>
     private static async Task ChurnCapturesAsync(ApiWebApplicationFactory host, Actor actor, Guid grant, Guid lease, int started,
         int completed)
     {

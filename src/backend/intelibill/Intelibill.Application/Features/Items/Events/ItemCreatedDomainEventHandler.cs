@@ -6,6 +6,7 @@ namespace Intelibill.Application.Features.Items.Events;
 
 public sealed class ItemCreatedDomainHandler(IProductHubNotifier hubNotifier)
 {
+#pragma warning disable CA1062 // An early guard on event would change handler failure order.
     [LicenceAction(LicenceAction.InternalService)]
     public async Task HandleAsync(ItemCreatedDomainEvent @event, CancellationToken cancellationToken)
     {
@@ -16,4 +17,5 @@ public sealed class ItemCreatedDomainHandler(IProductHubNotifier hubNotifier)
             @event.ShopId,
             cancellationToken);
     }
+#pragma warning restore CA1062
 }

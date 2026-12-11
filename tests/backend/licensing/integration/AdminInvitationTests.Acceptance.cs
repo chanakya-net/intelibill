@@ -124,7 +124,8 @@ public sealed partial class AdminInvitationTests
             1L,
             await ScalarAsync(
                 provider.Runtime,
-                "SELECT count(*) FROM bootstrap_enrollment_credentials WHERE revoked_at IS NULL AND owner_id <> (SELECT owner_id FROM initial_admin_bootstrap)"));
+                "SELECT count(*) FROM bootstrap_enrollment_credentials WHERE revoked_at IS NULL AND owner_id <> " +
+                "(SELECT owner_id FROM initial_admin_bootstrap)"));
     }
 
     [Fact]

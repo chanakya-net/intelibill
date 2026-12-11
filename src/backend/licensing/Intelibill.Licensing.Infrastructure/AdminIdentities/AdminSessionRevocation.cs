@@ -6,10 +6,16 @@ namespace Intelibill.Licensing.Infrastructure.AdminIdentities;
 
 internal static class AdminSessionRevocation
 {
-    internal static async Task StageAsync(LicensingDbContext context, AuditEvidenceFactory audit, AdminSession session,
-        DateTimeOffset now, BootstrapAuditAction action, AuditReason reason, CancellationToken token,
+    internal static async Task StageAsync(
+        LicensingDbContext context,
+        AuditEvidenceFactory audit,
+        (AdminSession Session, DateTimeOffset Now) revocation,
+        (BootstrapAuditAction Action, AuditReason Reason) evidence,
+        CancellationToken token,
         AuditActor actor = AuditActor.Administrator)
     {
+        var (session, now) = revocation;
+        var (action, reason) = evidence;
         if (session.RevokedAt is not null)
         {
             return;

@@ -31,7 +31,9 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
         finally { scratch.Delete(recursive: true); }
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task RunAsync(string evidence, string scratch)
+#pragma warning restore CA1506
     {
         using var key = TestRsaKeys.Create(TestRsaKeyPurpose.General);
         await using var f = await CoverageExceptionTests.StartPermitFixtureAsync(database, key, January31, browser: true);
@@ -66,16 +68,7 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
         await ManualPaymentBrowserTests.SetFixtureBrowserOriginAsync(f.Checkout, admin.Origin, ct);
 
         await WriteSecretsAsync(scratch, f, p, managerEmail, managerSeed, ct);
-        var start = new ProcessStartInfo("bun")
-        {
-            WorkingDirectory = adminRoot,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration })
-        {
-            start.ArgumentList.Add(arg);
-        }
+        var start = CreateAdminProcess(adminRoot);
 
         var env = new Dictionary<string, string>
         {
@@ -111,6 +104,21 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
         Assert.Equal(1L, await f.CountAsync("complimentary_grants", $"account_id='{p.Account}'"));
         Assert.Equal(1L, await f.CountAsync("coverage_replacement_exception_approvals", "state='Applied'"));
         await WriteEvidenceAsync(f, p, term, cutover, originalHistory, evidence, merchantRoot, adminRoot, ct);
+    }
+
+    private static ProcessStartInfo CreateAdminProcess(string adminRoot)
+    {
+        var start = new ProcessStartInfo("bun")
+        {
+            WorkingDirectory = adminRoot,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration })
+        {
+            start.ArgumentList.Add(arg);
+        }
+        return start;
     }
 
     private static async Task PumpAsync(Process process, SubscriptionRenewalFixture f, SubscriptionRenewalFixture.Package p,
@@ -189,12 +197,14 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
         }, cancellationToken: ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task WriteEvidenceAsync(
         SubscriptionRenewalFixture f,
         SubscriptionRenewalFixture.Package p,
         Guid term,
         DateTimeOffset cutover,
         string originalHistoryDigest, string evidence, string merchantRoot, string adminRoot, CancellationToken ct)
+#pragma warning restore IB1004
     {
         using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(
             Path.Combine(merchantRoot, "dist/INVENTORY/browser/ngsw.json"), ct));
@@ -224,7 +234,8 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
             passed = 1,
             skipped = 0,
             boundary =
-                "Shipping local merchant/admin builds on real PostgreSQL with local payment simulator only; no live payment provider verified.",
+                "Shipping local merchant/admin builds on real PostgreSQL with local payment simulator only; no " +
+                "live payment provider verified.",
         }, Indented), ct);
     }
 }

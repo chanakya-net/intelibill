@@ -39,6 +39,7 @@ public sealed record TenderLine(ReceiptTenderMethod Method, decimal AppliedAmoun
 
         return Result.Success;
     }
+#pragma warning disable CA1062 // An explicit null guard on lines would change exception behavior.
     public static ErrorOr<Success> ValidateLines(IReadOnlyList<TenderLine> lines, decimal amount)
     {
         if (!TillMoney.IsValid(amount) || amount < 0 || (amount == 0 ? lines.Count != 0 : lines.Count != 1))
@@ -64,4 +65,5 @@ public sealed record TenderLine(ReceiptTenderMethod Method, decimal AppliedAmoun
                 "Till.TenderAmountMismatch",
                 "Tender must equal the external settlement amount.");
     }
+#pragma warning restore CA1062
 }

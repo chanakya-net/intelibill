@@ -7,7 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Licensing.Infrastructure.Payments;
 
+#pragma warning disable CA1506 // Keep the existing scoped dependencies and transaction boundary.
 internal sealed partial class PaymentStore : IPaymentConfirmationStore
+#pragma warning restore CA1506
 {
     private static readonly JsonSerializerOptions ConfirmationJson = new(JsonSerializerDefaults.Web);
 

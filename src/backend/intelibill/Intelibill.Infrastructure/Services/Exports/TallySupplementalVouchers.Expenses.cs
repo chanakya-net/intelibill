@@ -125,7 +125,7 @@ public sealed partial class TallySupplementalVouchers
         }
 
         var narration = string.IsNullOrWhiteSpace(expense.Description) ? expense.PaidTo : $"{expense.PaidTo} — {expense.Description}";
-        return Voucher(expense.Id.ToString("D"), Number("EXP", expense.Id), "Payment", expense.ExpenseDate,
+        return Voucher((expense.Id.ToString("D"), Number("EXP", expense.Id), "Payment", expense.ExpenseDate),
             lines, narration, gst?.BillNumber, gst?.BillDate) with
         {
             Gst = gst is null ? null : new AccountingVoucherGst(
@@ -148,7 +148,7 @@ public sealed partial class TallySupplementalVouchers
         ExpenseGstDetail gst)
     {
         var eligible = gst.ItcEligibility == ItcEligibility.Eligible;
-        var components = TaxComponents(gst.RatePercent, gst.CessRatePercent, gst.Igst, gst.Cgst, gst.SgstUtgst, gst.Cess, gst.IsUtgst);
+        var components = TaxComponents((gst.RatePercent, gst.CessRatePercent), gst.Igst, gst.Cgst, gst.SgstUtgst, gst.Cess, gst.IsUtgst);
         var amount = eligible ? gst.TaxableValue : gst.TaxableValue + gst.Igst + gst.Cgst + gst.SgstUtgst + gst.Cess;
         if (amount > 0m)
         {

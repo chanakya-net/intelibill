@@ -9,6 +9,7 @@ namespace Intelibill.Application.Features.Exports.Tally;
 
 public static partial class TallySalesVoucherBuilder
 {
+#pragma warning disable CA1062 // An explicit null guard on ledgers and sale would change exception behavior.
     public static ErrorOr<IReadOnlyList<AccountingVoucher>> Sales(
         Sale sale,
         TallyLedgerResolver ledgers,
@@ -76,6 +77,7 @@ public static partial class TallySalesVoucherBuilder
         };
         return new[] { voucher, receipt };
     }
+#pragma warning restore CA1062
 
     private static List<AccountingVoucherLine> RevenueLines(Sale sale, TallyLedgerResolver ledgers)
     {
@@ -223,7 +225,9 @@ public static partial class TallySalesVoucherBuilder
 
     public static string WalkInReceiptId(Guid saleId) => $"{saleId:D}-walkin-payment";
 
+#pragma warning disable CA1062 // An explicit null guard on ledgers would change exception behavior.
     public static string Cash(TallyLedgerResolver ledgers) => ledgers.Ledger("Cash", "", "Cash", "Cash-in-Hand");
+#pragma warning restore CA1062
 
     private static string StoreCredit(TallyLedgerResolver ledgers) =>
         ledgers.Ledger("StoreCreditLiability", "", "Credit Note Liability", "Current Liabilities");

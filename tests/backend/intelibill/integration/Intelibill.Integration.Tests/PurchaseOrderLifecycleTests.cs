@@ -33,7 +33,9 @@ public sealed class PurchaseOrderLifecycleTests(PostgreSqlTestFixture fixture) :
         var body = await closeResponse.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Closed", body.GetProperty("status").GetString());
         Assert.Equal("Supplier short shipped", body.GetProperty("closeReason").GetString());
+#pragma warning disable xUnit2024 // Keep the original assertion and its failure diagnostics.
         Assert.True(body.GetProperty("closedAt").ValueKind == JsonValueKind.String);
+#pragma warning restore xUnit2024
 
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

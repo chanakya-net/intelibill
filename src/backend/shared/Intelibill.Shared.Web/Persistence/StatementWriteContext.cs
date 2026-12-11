@@ -19,6 +19,7 @@ public sealed class StatementWriteContext : DbContext
         Database.AutoSavepointsEnabled = false;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on owner would change exception behavior.
     public static async Task<StatementWriteContext> CreateAsync(
         DbContext owner,
         DbContextOptions<StatementWriteContext> options,
@@ -51,6 +52,7 @@ public sealed class StatementWriteContext : DbContext
             throw;
         }
     }
+#pragma warning restore CA1062
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {

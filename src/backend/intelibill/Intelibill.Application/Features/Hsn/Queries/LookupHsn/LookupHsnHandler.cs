@@ -13,6 +13,7 @@ public sealed class LookupHsnHandler(
     IExternalHsnLookupService externalHsnLookupService,
     IUnitOfWork unitOfWork)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<LookupHsnResult>> HandleAsync(LookupHsnQuery query, CancellationToken cancellationToken)
     {
@@ -52,6 +53,7 @@ public sealed class LookupHsnHandler(
 
         return Map(suggestions);
     }
+#pragma warning restore CA1062
 
     private static LookupHsnResult Map(IReadOnlyList<HsnSuggestion> suggestions)
     {

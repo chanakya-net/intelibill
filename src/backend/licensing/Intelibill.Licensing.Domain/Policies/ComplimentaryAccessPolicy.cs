@@ -31,6 +31,7 @@ public static class ComplimentaryAccessPolicy
     public static bool Overlaps(DateTimeOffset startsAt, DateTimeOffset endsAt, DateTimeOffset otherStarts, DateTimeOffset otherEnds) =>
         startsAt < otherEnds && otherStarts < endsAt;
 
+#pragma warning disable CA1062 // An explicit null guard on grants would change exception behavior.
     /// <summary>
     /// Chooses the source shown at <paramref name="at"/>: -1 for the baseline, a grant index, or null for none.
     /// 1. A baseline restriction or unclear evidence always stands. 2. Baseline Active/Grace access wins.
@@ -78,9 +79,12 @@ public static class ComplimentaryAccessPolicy
 
         return candidates.OrderByDescending(item => item.Facts.EndsAt).ThenBy(item => item.Index).First().Index;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     /// <summary>The access evaluation for one source with the account's suspension intervals applied.</summary>
     public static SubscriptionAccessEvaluation Evaluate(SubscriptionAccessFacts facts, DateTimeOffset at,
         IReadOnlyList<SuspensionInterval>? suspensions = null) =>
         SubscriptionAccessPolicy.Evaluate(suspensions is null ? facts : facts with { Suspensions = suspensions }, at);
+#pragma warning restore CA1062
 }

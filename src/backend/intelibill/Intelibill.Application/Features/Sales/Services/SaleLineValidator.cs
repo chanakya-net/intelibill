@@ -202,11 +202,9 @@ internal sealed class SaleLineValidator(
                 cmdItem,
                 item,
                 batch,
-                inventoryByItemId,
-                requestedQuantityByBatchId,
+                (inventoryByItemId, requestedQuantityByBatchId),
                 warnings,
-                allowInsufficientStock,
-                mode);
+                (allowInsufficientStock, mode));
             if (lineOrError.IsError)
             {
                 return lineOrError.Errors;
@@ -222,12 +220,15 @@ internal sealed class SaleLineValidator(
         RecordSaleItemCommand cmdItem,
         Item item,
         InventoryBatch batch,
-        Dictionary<Guid, Domain.Entities.Inventory> inventoryByItemId,
-        Dictionary<Guid, decimal> requestedQuantityByBatchId,
+        (
+            Dictionary<Guid, Domain.Entities.Inventory> InventoryByItemId,
+            Dictionary<Guid, decimal> RequestedQuantityByBatchId) stock,
         List<string> warnings,
-        bool allowInsufficientStock,
-        SalesGstMode mode)
+        (bool AllowInsufficientStock, SalesGstMode Mode) policy)
     {
+        var (inventoryByItemId, requestedQuantityByBatchId) = stock;
+        var (allowInsufficientStock, mode) = policy;
+
         if (mode != SalesGstMode.NoGst && !IsValidTaxRatePercent(cmdItem.TaxRatePercent))
         {
             return Errors.Sale.InvalidTaxRatePercent;

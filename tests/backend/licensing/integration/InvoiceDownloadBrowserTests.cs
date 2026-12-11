@@ -94,8 +94,10 @@ public sealed class InvoiceDownloadBrowserTests(LicensingPostgreSqlFixture datab
         }, cancellationToken: ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static ProcessStartInfo BrowserStart(string root, string merchantOrigin, string scratch, string evidence,
         Purchase purchase, Guid other, Guid versionId, string expectedSha256)
+#pragma warning restore IB1004
     {
         var start = new ProcessStartInfo("bun")
         {
@@ -127,8 +129,10 @@ public sealed class InvoiceDownloadBrowserTests(LicensingPostgreSqlFixture datab
         return start;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task RecordAsync(SimulatorPurchaseFixture fixture, string evidence, string merchantRoot, byte[] pdf,
         string expectedSha256, Guid versionId, CancellationToken ct)
+#pragma warning restore IB1004
     {
         Assert.Equal(1L, await fixture.CountAsync("billing_document_versions"));
         Assert.Equal(1L, await fixture.CountAsync("payment_confirmations"));
@@ -153,7 +157,8 @@ public sealed class InvoiceDownloadBrowserTests(LicensingPostgreSqlFixture datab
             passed = 1,
             skipped = 0,
             boundary =
-                "Current merchant web build, real merchant and licensing APIs, real PostgreSQL, development simulator payment and local PDF fixture only. No live provider verification.",
+                "Current merchant web build, real merchant and licensing APIs, real PostgreSQL, development " +
+                "simulator payment and local PDF fixture only. No live provider verification.",
         }, Indented), ct);
     }
 }

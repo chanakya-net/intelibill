@@ -97,9 +97,11 @@ public sealed partial class CapacityReductionTests(LicensingPostgreSqlFixture da
     internal static string ReductionsPath(Guid account, Guid term) =>
         $"/api/billing/accounts/{account:D}/subscriptions/{term:D}/capacity-reductions";
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task<CapacityReductionPreviewV1> CreatePreviewAsync(Package package, Guid term,
         Guid targetPlanVersionId, int targetCapacity, int observedCapacity, int observedMemberAllowance,
         DateTimeOffset observedPaidThrough, Guid? operationKey = null, HttpClient? caller = null)
+#pragma warning restore IB1004
     {
         using var response = await PostPreviewAsync(package, term, targetPlanVersionId, targetCapacity,
             observedCapacity, observedMemberAllowance, observedPaidThrough, operationKey, caller);
@@ -109,9 +111,11 @@ public sealed partial class CapacityReductionTests(LicensingPostgreSqlFixture da
         return JsonSerializer.Deserialize<CapacityReductionPreviewV1>(text, JsonSerializerOptions.Web)!;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static Task<HttpResponseMessage> PostPreviewAsync(Package package, Guid term, Guid targetPlanVersionId,
         int targetCapacity, int observedCapacity, int observedMemberAllowance, DateTimeOffset observedPaidThrough,
         Guid? operationKey = null, HttpClient? caller = null) =>
+#pragma warning restore IB1004
         (caller ?? package.Payer.Client).PostAsJsonAsync(ReductionsPath(package.Account, term) + "/previews",
             new CreateCapacityReductionPreviewV1(operationKey ?? Guid.NewGuid(), targetPlanVersionId, targetCapacity,
                 observedCapacity, observedMemberAllowance, observedPaidThrough));
@@ -127,9 +131,11 @@ public sealed partial class CapacityReductionTests(LicensingPostgreSqlFixture da
         return JsonSerializer.Deserialize<CapacityReductionShopPageV1>(text, JsonSerializerOptions.Web)!;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static Task<HttpResponseMessage> PostScheduleAsync(Package package, Guid term, CapacityReductionPreviewV1 preview,
         Guid[] retainedShopIds, Guid? operationKey = null, HttpClient? caller = null, string? snapshotHash = null,
         bool confirmed = true) =>
+#pragma warning restore IB1004
         (caller ?? package.Payer.Client).PostAsJsonAsync(ReductionsPath(package.Account, term),
             new ScheduleCapacityReductionV1(operationKey ?? Guid.NewGuid(), preview.PreviewId,
                 snapshotHash ?? preview.SnapshotHash, retainedShopIds, preview.CustomerTermsVersion,
@@ -186,9 +192,11 @@ public sealed partial class CapacityReductionTests(LicensingPostgreSqlFixture da
         shopOwner.Client.PatchAsJsonAsync($"/api/shops/{shopOwner.ShopId:D}/members/{userId:D}",
             new { role = "Staff", status, expectedVersion });
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task<Guid> PublishReductionPlanAsync(SubscriptionRenewalFixture fixture, string kind, string name,
         int includedShops, int membersPerShop, long monthlyPricePaise, bool extraShopsOffered = false,
         long? extraShopMonthlyPricePaise = null, long? annualPricePaise = null)
+#pragma warning restore IB1004
     {
         var manager = fixture.Checkout.Trial.CatalogueManager!;
         var plan = Guid.NewGuid();

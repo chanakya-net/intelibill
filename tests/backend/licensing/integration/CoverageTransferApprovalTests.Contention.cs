@@ -35,7 +35,8 @@ public sealed partial class CoverageTransferApprovalTests
         // Isolate this signed receipt from unrelated verification traffic at the same clock boundary.
         await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb, $"""
             UPDATE entitlement_outbox o SET next_attempt_at='2030-01-01' FROM entitlement_messages m
-            WHERE m.event_id=o.event_id AND m.kind='Acknowledgement' AND m.account_id IN ('{s.Source.Account}','{s.Destination.Account}') AND o.status='Pending'
+            WHERE m.event_id=o.event_id AND m.kind='Acknowledgement' AND m.account_id IN ('{s.Source.Account}',
+                '{s.Destination.Account}') AND o.status='Pending'
             """);
         await RaceFinalReceiptAsync(s, applyFirst);
         await DrainAsync(s);

@@ -9,13 +9,13 @@ internal sealed class NdjsonResponseBuffer(HttpResponse response)
     private const int MaxRecords = 50;
     private readonly StringBuilder _lines = new();
     private int _pending;
-    private bool _sent;
-    public bool HasFlushed => _sent;
+
+    public bool HasFlushed { get; private set; }
 
     public async Task WriteAsync(string record, CancellationToken ct)
     {
         _lines.Append(record).Append('\n');
-        if (!_sent || ++_pending == MaxRecords || _lines.Length >= MaxCharacters)
+        if (!HasFlushed || ++_pending == MaxRecords || _lines.Length >= MaxCharacters)
         {
             await FlushAsync(ct);
         }
@@ -29,7 +29,7 @@ internal sealed class NdjsonResponseBuffer(HttpResponse response)
         }
 
         await response.WriteAsync(_lines.ToString(), ct);
-        _sent = true;
+        HasFlushed = true;
         _pending = 0;
         _lines.Clear();
     }

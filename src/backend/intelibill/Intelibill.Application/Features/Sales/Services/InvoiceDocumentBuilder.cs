@@ -43,6 +43,7 @@ public static class InvoiceDocumentBuilder
     private static string GoodsUomOf(InvoiceIssueContext context, SaleItem line) =>
         line.ItemId is { } itemId && context.DocumentUnits?.TryGetValue(itemId, out var unit) == true ? unit : GoodsUom;
 
+#pragma warning disable CA1062 // An explicit null guard on context and sale would change exception behavior.
     /// <summary>
     /// Builds the document for a priced sale whose number is already allocated, or the reason the
     /// sale cannot be issued. Amounts are taken from the sale as priced, never recomputed.
@@ -123,6 +124,7 @@ public static class InvoiceDocumentBuilder
             InvoiceSignatureMode.AuthorisedSignatory,
             TaxCalculation);
     }
+#pragma warning restore CA1062
 
     /// <summary>Picks the document type and its mandatory declarations from the seller's tax regime.</summary>
     private static ErrorOr<DocumentClassification> ClassifyDocument(

@@ -19,7 +19,10 @@ internal sealed class TillSourceRecordConfiguration : IEntityTypeConfiguration<T
             t.HasCheckConstraint("ck_till_sources_times", "recorded_at >= occurred_at");
             t.HasCheckConstraint(
                 "ck_till_sources_settlement",
-                "abs(store_credit_issued) <= 9999999999999999.99 AND store_credit_issued = round(store_credit_issued,2) AND abs(store_credit_redeemed) <= 9999999999999999.99 AND store_credit_redeemed = round(store_credit_redeemed,2) AND abs(receivable_change) <= 9999999999999999.99 AND receivable_change = round(receivable_change,2)");
+                "abs(store_credit_issued) <= 9999999999999999.99 AND store_credit_issued = "
+                    + "round(store_credit_issued,2) AND abs(store_credit_redeemed) <= 9999999999999999.99 AND "
+                    + "store_credit_redeemed = round(store_credit_redeemed,2) AND abs(receivable_change) <= "
+                    + "9999999999999999.99 AND receivable_change = round(receivable_change,2)");
         });
         b.HasKey(x => x.Id);
         b.HasAlternateKey(x => new { x.Id, x.SessionId, x.ShopId });

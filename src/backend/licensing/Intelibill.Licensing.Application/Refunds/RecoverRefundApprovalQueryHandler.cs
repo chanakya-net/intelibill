@@ -10,7 +10,7 @@ public sealed class RecoverRefundApprovalQueryHandler(IManualPaymentStore admins
     public Task<ErrorOr<RefundApprovalReceipt>> Handle(RecoverRefundApprovalQuery message, CancellationToken ct)
     {
         var (caller, account, request, operationKey) = message;
-        return admins.InManualScopeAsync<RefundApprovalReceipt>(caller, account, Guid.Empty, recentMfa: true,
+        return admins.InManualScopeAsync<RefundApprovalReceipt>(caller, (account, Guid.Empty), recentMfa: true,
             lockAccount: false,
             async (_, token) =>
                 await store.FindAsync(account, operationKey, token) is { Receipt: var receipt }

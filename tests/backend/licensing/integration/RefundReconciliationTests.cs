@@ -96,8 +96,10 @@ public sealed partial class RefundReconciliationTests(LicensingPostgreSqlFixture
             """,
         })
         {
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
             await using var connection = new NpgsqlConnection(fixture.Hosts.Database.Login(
                 fixture.Hosts.Fixture.Owner.Database!, "licensing_runtime").ConnectionString);
+#pragma warning restore CA2000
             await connection.OpenAsync();
             await using var transaction = await connection.BeginTransactionAsync();
             var parameters = new (string, object)[] { ("account", account.ToString("D")), ("admin", admin.ToString("D")),

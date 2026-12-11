@@ -82,6 +82,7 @@ public sealed record ShopTaxProfileDto(
             null,
             null);
 
+#pragma warning disable CA1062 // An explicit null guard on shop would change exception behavior.
     public static ShopTaxProfileDto From(Shop shop) =>
         new(
             shop.LegalName,
@@ -94,6 +95,7 @@ public sealed record ShopTaxProfileDto(
             shop.TaxProfileRevision,
             shop.GstRegistrationDate,
             shop.TaxProfileActivatedAt);
+#pragma warning restore CA1062
 }
 
 

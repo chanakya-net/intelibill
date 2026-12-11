@@ -68,7 +68,7 @@ public class SalesServicesTests
             .Returns([inventory]);
 
         var validator = new SaleLineValidator(itemRepository, batchRepository, inventoryRepository);
-        var result = await validator.ValidateLinesAsync(shopId, [commandLine], new List<string>(), CancellationToken.None);
+        var result = await validator.ValidateLinesAsync(shopId, [commandLine], (List<string>)[], CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Sale.InvalidHsnCode.Code, result.FirstError.Code);
@@ -95,7 +95,7 @@ public class SalesServicesTests
             .Returns([inventory]);
 
         var validator = new SaleLineValidator(itemRepository, batchRepository, inventoryRepository);
-        var result = await validator.ValidateLinesAsync(shopId, [commandLine], new List<string>(), CancellationToken.None);
+        var result = await validator.ValidateLinesAsync(shopId, [commandLine], (List<string>)[], CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Sale.InvalidTaxRatePercent.Code, result.FirstError.Code);
@@ -122,7 +122,7 @@ public class SalesServicesTests
             .Returns([inventory]);
 
         var validator = new SaleLineValidator(itemRepository, batchRepository, inventoryRepository);
-        var result = await validator.ValidateLinesAsync(shopId, [commandLine], new List<string>(), CancellationToken.None);
+        var result = await validator.ValidateLinesAsync(shopId, [commandLine], (List<string>)[], CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Sale.InvalidTaxRatePercent.Code, result.FirstError.Code);
@@ -141,7 +141,7 @@ public class SalesServicesTests
             .Returns((InventoryBatch?)null);
 
         var validator = new SaleLineValidator(itemRepository, batchRepository, inventoryRepository);
-        var result = await validator.ValidateLinesAsync(shopId, [commandLine], new List<string>(), CancellationToken.None);
+        var result = await validator.ValidateLinesAsync(shopId, [commandLine], (List<string>)[], CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("Sale.BatchNotFound", result.FirstError.Code);
@@ -170,7 +170,7 @@ public class SalesServicesTests
             .Returns([inventory]);
 
         var validator = new SaleLineValidator(itemRepository, batchRepository, inventoryRepository);
-        var result = await validator.ValidateLinesAsync(shopId, [firstLine, secondLine], new List<string>(), CancellationToken.None);
+        var result = await validator.ValidateLinesAsync(shopId, [firstLine, secondLine], (List<string>)[], CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("Sale.InsufficientStock", result.FirstError.Code);
@@ -197,7 +197,7 @@ public class SalesServicesTests
             .Returns([inventory]);
 
         var validator = new SaleLineValidator(itemRepository, batchRepository, inventoryRepository);
-        var result = await validator.ValidateLinesAsync(shopId, [commandLine], new List<string>(), CancellationToken.None);
+        var result = await validator.ValidateLinesAsync(shopId, [commandLine], (List<string>)[], CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("Sale.ItemInactive", result.FirstError.Code);
@@ -224,7 +224,7 @@ public class SalesServicesTests
             LineType: (SaleLineType)999);
 
         var validator = new SaleLineValidator(itemRepository, batchRepository, inventoryRepository);
-        var result = await validator.ValidateLinesAsync(shopId, [commandLine], new List<string>(), CancellationToken.None);
+        var result = await validator.ValidateLinesAsync(shopId, [commandLine], (List<string>)[], CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Sale.InvalidLineType.Code, result.FirstError.Code);
@@ -308,6 +308,7 @@ public class SalesServicesTests
     private static Item MakeItem(Guid shopId, string barcode, string name) =>
         Item.Create(shopId, name, "desc", "kg", barcode, true, Guid.NewGuid());
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static InventoryBatch MakeBatch(
         Guid shopId,
         Guid itemId,
@@ -316,6 +317,7 @@ public class SalesServicesTests
         decimal salesPrice = 100m,
         decimal taxRatePercent = 18m,
         bool taxIncluded = false) =>
+#pragma warning restore IB1004
         InventoryBatch.Create(
             shopId,
             itemId,

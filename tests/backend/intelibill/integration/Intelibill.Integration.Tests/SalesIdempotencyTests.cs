@@ -92,6 +92,17 @@ public sealed class SalesIdempotencyTests(PostgreSqlTestFixture fixture) : Sales
             },
         });
 
+        await VerifyIdempotentSaleReplayAsync(client, itemId, batchId, idempotencyKey, saleId, replayRequest);
+    }
+
+    private async Task VerifyIdempotentSaleReplayAsync(
+        HttpClient client,
+        Guid itemId,
+        Guid batchId,
+        string idempotencyKey,
+        Guid saleId,
+        HttpRequestMessage replayRequest)
+    {
         var replayResponse = await client.SendAsync(replayRequest);
         Assert.Equal(HttpStatusCode.Created, replayResponse.StatusCode);
         var replayBody = await replayResponse.Content.ReadFromJsonAsync<JsonElement>();
@@ -319,6 +330,17 @@ public sealed class SalesIdempotencyTests(PostgreSqlTestFixture fixture) : Sales
             .ToList();
         Assert.NotEmpty(warnings);
 
+        await VerifyWarningReplayAsync(client, ownerToken, barcode, batchId, idempotencyKey, warnings);
+    }
+
+    private static async Task VerifyWarningReplayAsync(
+        HttpClient client,
+        string ownerToken,
+        string barcode,
+        Guid batchId,
+        string idempotencyKey,
+        List<string> warnings)
+    {
         using var replayRequest = new HttpRequestMessage(HttpMethod.Post, "/api/sales");
         replayRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
         replayRequest.Content = JsonContent.Create(new
@@ -366,6 +388,11 @@ public sealed class SalesIdempotencyTests(PostgreSqlTestFixture fixture) : Sales
         var token = await RegisterAsync(client);
         var ownerToken = await CreateShopAsync(client, token);
 
+        await VerifyConflictingIdempotencyKeyAsync(client, ownerToken);
+    }
+
+    private async Task VerifyConflictingIdempotencyKeyAsync(HttpClient client, string ownerToken)
+    {
         var barcode = UniqueBarcode();
         var inboundBody = await AddInventoryAsync(client, ownerToken, barcode, "B-001", 50m);
         var batchId = inboundBody.GetProperty("inventoryBatchId").GetGuid();

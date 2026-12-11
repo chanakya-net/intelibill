@@ -11,6 +11,7 @@ public sealed class DiscountRuleValidationService(
 {
     private const int SampleCap = 5;
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<DiscountRulePreviewDto> PreviewAsync(
         Guid shopId,
         DiscountRuleType ruleType,
@@ -22,6 +23,7 @@ public sealed class DiscountRuleValidationService(
         bool belowCostConfirmed,
         Guid? excludeRuleId,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         var errors = new List<DiscountRulePreviewMessageDto>();
         var infos = new List<DiscountRulePreviewMessageDto>();
@@ -45,43 +47,38 @@ public sealed class DiscountRuleValidationService(
                     shopId,
                     percentage,
                     inventoryBatchId,
-                    startsAt,
-                    endsAt,
-                    belowCostConfirmed,
-                    excludeRuleId,
-                    errors,
-                    infos,
+                    new PreviewOptions(startsAt, endsAt, belowCostConfirmed, excludeRuleId),
+                    (errors, infos),
                     cancellationToken),
             DiscountRuleType.SalePercentage or DiscountRuleType.SaleThresholdPercentage =>
                 await PreviewSaleLevelRuleAsync(
                     shopId,
-                    ruleType,
-                    percentage,
-                    thresholdAmount,
-                    startsAt,
-                    endsAt,
-                    belowCostConfirmed,
-                    excludeRuleId,
-                    errors,
-                    infos,
+                    new SaleRule(ruleType, percentage, thresholdAmount),
+                    new PreviewOptions(startsAt, endsAt, belowCostConfirmed, excludeRuleId),
+                    (errors, infos),
                     cancellationToken),
             _ => new DiscountRulePreviewDto(0, [], [], null,
                 [new("discount.error.unsupported_rule_type", $"Discount rule type '{ruleType}' is not supported.")], infos)
         };
     }
 
+    private readonly record struct PreviewOptions(
+        DateTimeOffset? StartsAt,
+        DateTimeOffset? EndsAt,
+        bool BelowCostConfirmed,
+        Guid? ExcludeRuleId);
+
     private async Task<DiscountRulePreviewDto> PreviewBatchRuleAsync(
         Guid shopId,
         decimal percentage,
         Guid? inventoryBatchId,
-        DateTimeOffset? startsAt,
-        DateTimeOffset? endsAt,
-        bool belowCostConfirmed,
-        Guid? excludeRuleId,
-        List<DiscountRulePreviewMessageDto> errors,
-        List<DiscountRulePreviewMessageDto> infos,
+        PreviewOptions previewOptions,
+        (List<DiscountRulePreviewMessageDto> Errors, List<DiscountRulePreviewMessageDto> Infos) messages,
         CancellationToken cancellationToken)
     {
+        var (startsAt, endsAt, belowCostConfirmed, excludeRuleId) = previewOptions;
+        var (errors, infos) = messages;
+
         if (!inventoryBatchId.HasValue)
         {
             errors.Add(new("discount.error.batch_required", "Batch ID is required for batch percentage rules."));
@@ -134,19 +131,22 @@ public sealed class DiscountRuleValidationService(
         return new DiscountRulePreviewDto(affectedCount, affectedSample, belowCostSample, safeMaxPct, errors, infos);
     }
 
+    private readonly record struct SaleRule(
+        DiscountRuleType RuleType,
+        decimal Percentage,
+        decimal? ThresholdAmount);
+
     private async Task<DiscountRulePreviewDto> PreviewSaleLevelRuleAsync(
         Guid shopId,
-        DiscountRuleType ruleType,
-        decimal percentage,
-        decimal? thresholdAmount,
-        DateTimeOffset? startsAt,
-        DateTimeOffset? endsAt,
-        bool belowCostConfirmed,
-        Guid? excludeRuleId,
-        List<DiscountRulePreviewMessageDto> errors,
-        List<DiscountRulePreviewMessageDto> infos,
+        SaleRule saleRule,
+        PreviewOptions previewOptions,
+        (List<DiscountRulePreviewMessageDto> Errors, List<DiscountRulePreviewMessageDto> Infos) messages,
         CancellationToken cancellationToken)
     {
+        var (ruleType, percentage, thresholdAmount) = saleRule;
+        var (startsAt, endsAt, belowCostConfirmed, excludeRuleId) = previewOptions;
+        var (errors, infos) = messages;
+
         if (ruleType == DiscountRuleType.SaleThresholdPercentage)
         {
             if (!thresholdAmount.HasValue || thresholdAmount.Value <= 0)
@@ -184,7 +184,8 @@ public sealed class DiscountRuleValidationService(
         if (belowCostDtos.Count > 0 && !belowCostConfirmed)
         {
             errors.Add(new("discount.error.below_cost_confirmation_required",
-                $"This discount would result in selling {belowCostDtos.Count} batch(es) below cost. Confirm with belowCostConfirmed=true to proceed."));
+                $"This discount would result in selling {belowCostDtos.Count} batch(es) below cost. "
+                + "Confirm with belowCostConfirmed=true to proceed."));
         }
 
         return new DiscountRulePreviewDto(

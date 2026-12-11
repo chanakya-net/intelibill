@@ -5,7 +5,9 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ShopAffiliationTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData(true)]

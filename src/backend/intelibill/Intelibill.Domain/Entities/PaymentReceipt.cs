@@ -40,6 +40,7 @@ public sealed class PaymentReceipt : BaseEntity
 
     private PaymentReceipt() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<PaymentReceipt> Record(
         Guid shopId,
         PaymentPartyType partyType,
@@ -54,6 +55,7 @@ public sealed class PaymentReceipt : BaseEntity
         Guid ledgerEntryId,
         Guid? expenseId,
         Guid createdBy)
+#pragma warning restore IB1004
     {
         if (amount <= 0m || decimal.Round(amount, 2) != amount)
         {

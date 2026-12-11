@@ -50,7 +50,13 @@ public sealed class ConfirmAccountClosureCommandHandler(IBillingDelegationAccess
             }
 
             var deadline = proposal.ExpiresAt < proof.ExpiresAt ? proposal.ExpiresAt : proof.ExpiresAt;
-            var validation = await merchantConsent.RequireConsentAsync(account, proposalId, proposal.Targets, null, false, deadline, token);
+            var validation = await merchantConsent.RequireConsentAsync(
+                (account, proposalId),
+                proposal.Targets,
+                null,
+                false,
+                deadline,
+                token);
             if (validation.IsError)
             {
                 return validation.Errors;

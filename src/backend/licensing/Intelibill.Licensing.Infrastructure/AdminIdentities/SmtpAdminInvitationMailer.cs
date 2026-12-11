@@ -29,7 +29,8 @@ internal sealed partial class SmtpAdminInvitationMailer(
 
         try
         {
-            await SendAsync(settings, Compose(settings, message), cancellationToken);
+            using var invitation = Compose(settings, message);
+            await SendAsync(settings, invitation, cancellationToken);
             return true;
         }
         catch (Exception exception) when (exception is IOException or SocketException or TimeoutException

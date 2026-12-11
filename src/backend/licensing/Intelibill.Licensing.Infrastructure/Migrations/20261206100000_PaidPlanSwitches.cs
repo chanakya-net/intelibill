@@ -8,6 +8,7 @@ namespace Intelibill.Licensing.Infrastructure.Migrations;
 [Migration("20261206100000_PaidPlanSwitches")]
 public sealed class PaidPlanSwitches : Migration
 {
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql("""
@@ -58,7 +59,9 @@ public sealed class PaidPlanSwitches : Migration
                 AND sw.plan_switch_at IS NOT NULL AND (at_time IS NULL OR sw.plan_switch_at <= at_time))
             """));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql(MoneyOrderProjection(SwitchOrderProjection, LegacyOrderProjection));
@@ -73,6 +76,7 @@ public sealed class PaidPlanSwitches : Migration
             ALTER TABLE public.payment_fulfilments DROP COLUMN plan_switch_at;
             """);
     }
+#pragma warning restore CA1062
 
     private const string LegacyOrderProjection = """
         WHEN o.snapshot->>'startRule' = 'CapacityIncrease' THEN 'CapacityIncrease' ELSE 'Renewal' END AS kind,
@@ -121,6 +125,7 @@ public sealed class PaidPlanSwitches : Migration
         $$;
         """;
 
+#pragma warning disable IB1003 // Preserve the SQL literal in this published migration.
     private static string CoverageReads(string cutoff, string linkReadyAt, string supersededFilter) => $$"""
         CREATE OR REPLACE FUNCTION public.term_effective_paid_through(scope_account uuid, scope_term uuid) RETURNS timestamp with time zone
             LANGUAGE sql STABLE
@@ -212,4 +217,5 @@ public sealed class PaidPlanSwitches : Migration
             LIMIT 1
         $$;
         """;
+#pragma warning restore IB1003
 }

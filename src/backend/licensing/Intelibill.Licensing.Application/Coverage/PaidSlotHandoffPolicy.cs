@@ -10,6 +10,7 @@ public sealed record PaidSlotHandoffFacts(Guid? SlotOriginShopId, DateTimeOffset
 
 public static class PaidSlotHandoffPolicy
 {
+#pragma warning disable CA1062 // An explicit null guard on slot would change exception behavior.
     /// <summary>
     /// The outgoing shop must still hold the slot, the handoff must end where the term's effective paid-through
     /// ends, and the incoming shop may hold no other paid coverage from the cutover to the term's access end.
@@ -17,4 +18,5 @@ public static class PaidSlotHandoffPolicy
     public static bool Admits(PaidSlotHandoffFacts slot, DateTimeOffset originalEndsAt) =>
         slot.SlotOriginShopId is not null && slot.PreviousStartsAt is not null &&
         slot.EffectivePaidThrough == originalEndsAt && !slot.IncomingHasPaidCoverage;
+#pragma warning restore CA1062
 }

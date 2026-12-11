@@ -28,6 +28,7 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
     private readonly LicensingSlotLease? _slot;
     private readonly bool _ownsSlot;
 
+#pragma warning disable IB1004 // Keep constructor binding and parameter order intact.
     private CatalogueAdminFixture(
         LicensingPostgreSqlFixture database,
         NpgsqlConnectionStringBuilder runtime,
@@ -41,6 +42,7 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
         Func<ValueTask>? onDispose = null,
         LicensingSlotLease? slot = null,
         bool ownsSlot = false)
+#pragma warning restore IB1004
     {
         Database = database;
         Runtime = runtime;
@@ -66,6 +68,7 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
     internal (string Password, string Seed) OwnerCredentials => (OwnerPassword, OwnerSeed);
     internal NpgsqlConnectionStringBuilder Superuser => Database.Bootstrap(Runtime.Database);
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task<CatalogueAdminFixture> StartAsync(
         LicensingPostgreSqlFixture database,
         IReadOnlyDictionary<string, string?>? overrides = null,
@@ -74,6 +77,7 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
         LicensingSlotLease? slot = null,
         TimeProvider? statusClock = null,
         bool publishEntitlements = true)
+#pragma warning restore IB1004
     {
         var ownsSlot = slot is null;
         var leasedSlot = slot ?? await database.AcquireSlotAsync();
@@ -135,11 +139,7 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
             pooledClock,
             pooledMailer,
             statusClock: statusClock,
-            checkoutClock: null,
-            useDelivery: false,
-            publishEntitlements: publishEntitlements,
-            transport: null,
-            traffic: null);
+            options: new LicensingHostOptions(publishEntitlements));
         return new(
             database,
             pooledRuntime,
@@ -155,6 +155,7 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
             ownsSlot: ownsSlot);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<CatalogueAdminFixture> StartUnpooledAsync(
         LicensingPostgreSqlFixture database,
         IReadOnlyDictionary<string, string?>? overrides,
@@ -164,6 +165,7 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
         bool ownsSlot,
         TimeProvider? statusClock,
         bool publishEntitlements)
+#pragma warning restore IB1004
     {
         var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync(leasedSlot);
         var clock = new OwnerBootstrapTests.TestClock();
@@ -220,14 +222,8 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
         LicensingSlotLease slot,
         Dictionary<string, string?> overrides,
         TimeProvider statusClock,
-        TimeProvider? checkoutClock,
-        bool useDelivery,
-        bool liveDelivery,
-        bool publishEntitlements,
-        EntitlementDeliveryTransport? transport,
-        EntitlementDeliveryTraffic? traffic,
-        Action<IServiceCollection>? customConfigure,
-        HttpMessageHandler? razorpayHandler = null)
+        LicensingHostOptions options,
+        Action<IServiceCollection>? customConfigure)
     {
         var name = "shop_trial_" + Guid.NewGuid().ToString("N");
         var (runtime, template) = await database.CreateTrialDatabaseAsync(name, slot);
@@ -235,21 +231,10 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
         var mailer = new AuditHistoryTests.FixtureMailer();
         var settings = BuildTemplateSettings(template, overrides);
 
-        if (slot.CanUseHostPool && customConfigure is null && !liveDelivery && !HasActiveBackgroundWorkers(overrides))
+        if (slot.CanUseHostPool && customConfigure is null && !options.LiveDelivery && !HasActiveBackgroundWorkers(overrides))
         {
             var hostPool = slot.HostPool;
-            var pooled = hostPool.AcquireCatalogueHost(
-                runtime,
-                settings,
-                clock,
-                mailer,
-                statusClock,
-                checkoutClock,
-                useDelivery,
-                publishEntitlements,
-                transport,
-                traffic,
-                razorpayHandler);
+            var pooled = hostPool.AcquireCatalogueHost(runtime, settings, clock, mailer, statusClock, options);
             var fixture = new CatalogueAdminFixture(
                 database,
                 runtime,
@@ -274,24 +259,25 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
             {
                 services.AddSingleton<IAdminInvitationMailer>(mailer);
                 services.AddKeyedSingleton<TimeProvider>(AccessStatusFixture.StatusClockKey, statusClock);
-                if (checkoutClock is not null)
+                if (options.CheckoutClock is not null)
                 {
-                    services.AddKeyedSingleton<TimeProvider>(CheckoutOrdersV1.Policy, checkoutClock);
-                    services.AddKeyedSingleton<TimeProvider>("pending-payment-lease", checkoutClock);
+                    services.AddKeyedSingleton<TimeProvider>(CheckoutOrdersV1.Policy, options.CheckoutClock);
+                    services.AddKeyedSingleton<TimeProvider>("pending-payment-lease", options.CheckoutClock);
                 }
-                if (!publishEntitlements)
+                if (!options.PublishEntitlements)
                 {
                     services.AddPreEntitlementPublisher();
                 }
 
-                if (useDelivery && transport is not null && traffic is not null)
+                if (options.UseDelivery && options.Transport is not null && options.Traffic is not null)
                 {
-                    EntitlementDeliveryFixture.Configure(services, transport, traffic, licensing: true, liveDelivery);
+                    EntitlementDeliveryFixture.Configure(
+                        services, options.Transport, options.Traffic, licensing: true, options.LiveDelivery);
                 }
 
-                if (razorpayHandler is not null)
+                if (options.RazorpayHandler is not null)
                 {
-                    services.AddHttpClient("razorpay-gateway").ConfigurePrimaryHttpMessageHandler(() => razorpayHandler);
+                    services.AddHttpClient("razorpay-gateway").ConfigurePrimaryHttpMessageHandler(() => options.RazorpayHandler);
                 }
 
                 customConfigure?.Invoke(services);

@@ -65,7 +65,9 @@ internal sealed partial class AuthorizedRealtimeDispatcher<THub>(
         {
             throw;
         }
+#pragma warning disable CA1031 // Narrowing this catch would propagate previously handled failures.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             LogRecipientsUnresolvable(logger, eventName, HubName, ex);
             return;
@@ -145,7 +147,8 @@ internal sealed partial class AuthorizedRealtimeDispatcher<THub>(
     [LoggerMessage(
         Level = LogLevel.Error,
         Message =
-            "Cut {EventName} on {HubName} short: the live authority store stopped answering after {ConfirmedRecipients} recipient(s) were confirmed. Only those were sent to.")]
+            "Cut {EventName} on {HubName} short: the live authority store stopped answering after "
+                + "{ConfirmedRecipients} recipient(s) were confirmed. Only those were sent to.")]
     private static partial void LogAuthorityUnavailable(
         ILogger logger,
         string eventName,

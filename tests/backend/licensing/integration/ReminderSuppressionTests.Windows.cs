@@ -4,6 +4,7 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class ReminderSuppressionTests
 {
+#pragma warning disable CA1062 // An explicit null guard on expected would change exception behavior.
     [Theory]
     [InlineData(-1, -10, "PaidMinus7Days")]
     [InlineData(-1, 0, "PaidMinus1Day")]
@@ -33,6 +34,7 @@ public sealed partial class ReminderSuppressionTests
             Assert.DoesNotContain("before paid term ends", body, StringComparison.Ordinal);
         }
     }
+#pragma warning restore CA1062
 
     [Fact]
     public async Task DeliversOnlyTheCurrentThresholdAndGuidanceForShortenedPaidTerm()

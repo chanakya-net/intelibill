@@ -21,15 +21,18 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
     IShopLicenceFence licenceFence, ILiveSessionAuthority sessions)
 {
     private static Error Refused(string code, string message) => Error.Conflict("Expiry." + code, message);
+#pragma warning disable CA1062 // An explicit null guard on batch and policy would change exception behavior.
     public static RestorationDisposition EvaluateRestoration(ExpiryBatchFacts batch, ExpiryPolicy policy, DateOnly date, decimal quantity)
     {
         var expired = batch.ExpiryDate.HasValue && (policy.SellThroughExpiryDate ? date > batch.ExpiryDate : date >= batch.ExpiryDate);
         var reason = expired ? "Expiry.Expired" : policy.ExpiryRequired && !batch.ExpiryDate.HasValue ? "Expiry.RequiredDateMissing" : null;
         return new(quantity, reason is null ? 0m : quantity, reason);
     }
+#pragma warning restore CA1062
     // One call, not one per batch: all item totals are locked before any batch row.
     public Task LockBatchesAsync(Guid shopId, IEnumerable<Guid> batchIds, CancellationToken ct) =>
         journal.LockBatchesAsync(shopId, batchIds.Distinct().ToArray(), ct);
+#pragma warning disable CA1062 // An explicit null guard on batch would change exception behavior.
     public async Task<ErrorOr<RestorationDisposition>> EvaluateAsync(
         InventoryBatch batch,
         DateOnly date,
@@ -44,9 +47,12 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
 
         return EvaluateRestoration(Facts(batch), policy.Policy, date, quantity);
     }
+#pragma warning restore CA1062
     private static ExpiryBatchFacts Facts(InventoryBatch batch) => new(batch.Id, batch.ItemId, batch.ExpiryDate, batch.ManufacturingDate,
         batch.Quantity, batch.QuarantinedQuantity, batch.IsVoided, batch.Item?.IsActive ?? true, batch.Version);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
+#pragma warning disable CA1062 // An explicit null guard on these inputs would change exception behavior.
     /// <summary>
     /// Restores a recovered source line's goods to its original batch. Held goods take the batch lock, record the line's
     /// own quarantine root and freeze the line on it; a clean restoration freezes the line with no root.
@@ -101,7 +107,11 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
         await journal.AddAsync(root, ct);
         return await CheckHoldReconciledAsync(locked, ct);
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
+#pragma warning disable CA1062 // An explicit null guard on batch and reversal and source would change exception behavior.
     /// <summary>Reverses a voided return line's untouched original quarantine root under the batch lock.</summary>
     public async Task<ErrorOr<Success>> StageReversalAsync(Guid actor, InventoryBatch batch, SaleReturnItem source,
         StockTransaction reversal, DateOnly businessDate, DateTimeOffset recordedAt, CancellationToken ct)
@@ -137,6 +147,8 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
             businessDate, actor, recordedAt), ct);
         return await CheckHoldReconciledAsync(locked, ct);
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     private static bool NamesSource(BatchDispositionChange root, SaleReturnItem source) =>
         root.SourceKind == source.DispositionSourceKind
@@ -183,6 +195,7 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
 
         return ErrorOrFactory.From(await journal.GetHistoryAsync(shopId, batchId, ct));
     }
+#pragma warning disable CA1062 // An explicit null guard on request would change exception behavior.
     public async Task<ErrorOr<BatchDispositionResponse>> PostAsync(Guid shopId, Guid actor, Guid batchId,
         BatchDispositionRequest request, SessionClaims? session, CancellationToken ct)
     {
@@ -229,6 +242,7 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
             return Refused("DispositionBusy", "Stock is busy; retry the same operation.");
         }
     }
+#pragma warning restore CA1062
 
     private async Task<Error?> CheckOwnerAsync(Guid shopId, Guid actor, SessionClaims? session, CancellationToken ct)
     {

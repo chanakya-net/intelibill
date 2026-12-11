@@ -112,8 +112,10 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
         await RunBrowserAsync(root, targets, phase, evidence, Configuration, "REFUND_APPROVAL_", output, ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task RunBrowserAsync(string root, Dictionary<string, string> targets, string phase, string evidence,
         string config, string prefix, ITestOutputHelper log, CancellationToken ct)
+#pragma warning restore IB1004
     {
         var start = new ProcessStartInfo("bun")
         {
@@ -144,8 +146,10 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
             && !report.Contains("skipped", StringComparison.OrdinalIgnoreCase), report);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task WriteSecretsAsync(string scratch, string name, SubscriptionRenewalFixture fixture, Package package,
         string seed, CancellationToken ct, string email = ManualPaymentTests.BillingEmail)
+#pragma warning restore IB1004
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows())
@@ -165,8 +169,10 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
         }, cancellationToken: ct);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task RecordAsync(SubscriptionRenewalFixture fixture, string evidence, string merchantRoot, string adminRoot,
         Guid request, bool accessUnchanged, CancellationToken ct)
+#pragma warning restore IB1004
     {
         using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(
             Path.Combine(merchantRoot, "dist/INVENTORY/browser/ngsw.json"), ct));
@@ -195,7 +201,8 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
             passed = 3,
             skipped = 0,
             boundary =
-                "Development simulator receipt fixture and shipping local merchant/admin builds only; no provider dispatch and no live payment provider verification.",
+                "Development simulator receipt fixture and shipping local merchant/admin builds only; no provider " +
+                "dispatch and no live payment provider verification.",
         }, Indented), ct);
     }
 }

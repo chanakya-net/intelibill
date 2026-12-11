@@ -34,6 +34,7 @@ public sealed class ExportGstr3bWorksheetQueryHandler(
     IExportFileNameBuilder fileNames,
     TimeProvider clock)
 {
+#pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<Gstr3bExportResult>> HandleAsync(ExportGstr3bWorksheetQuery query, CancellationToken ct)
     {
@@ -68,4 +69,5 @@ public sealed class ExportGstr3bWorksheetQueryHandler(
         var fileName = $"GSTR3B_{worksheet.Gstin}_{worksheet.Period}_{view}.{format}";
         return new Gstr3bExportResult(bytes, fileNames.GetContentType(format), fileName, figures.FiguresHash);
     }
+#pragma warning restore CA1062
 }

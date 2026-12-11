@@ -32,6 +32,7 @@ internal sealed class FinancialOperationExecutor(ApplicationDbContext context, I
 
     private static readonly JsonSerializerOptions ResponseSerializerOptions = new(JsonSerializerDefaults.Web);
 
+#pragma warning disable IB1003 // Keep audited SQL writes and transaction control in ExecuteAsync.
     public async Task<ErrorOr<T>> ExecuteAsync<T>(
         FinancialOperationScope scope,
         Guid actorUserId,
@@ -39,6 +40,7 @@ internal sealed class FinancialOperationExecutor(ApplicationDbContext context, I
         string requestHash,
         Func<CancellationToken, Task<ErrorOr<T>>> action,
         CancellationToken cancellationToken)
+#pragma warning restore IB1003
     {
         if (context.Database.CurrentTransaction is not null)
         {
@@ -109,19 +111,7 @@ internal sealed class FinancialOperationExecutor(ApplicationDbContext context, I
                 return result;
             }
 
-            if (scope.OperationType is FinancialOperationType.SupplierReturn or FinancialOperationType
-                .SupplierReturnCredit or FinancialOperationType.PurchaseReceiptReversal or FinancialOperationType
-                    .StockCount or FinancialOperationType.ReceiptCostCorrection or FinancialOperationType
-                        .BatchDisposition or FinancialOperationType.BulkIntakeManifest or FinancialOperationType
-                            .BulkIntakeRow or FinancialOperationType.PurchaseOrderReceipt or FinancialOperationType
-                                .PostingPeriodClose or FinancialOperationType.SupplierBillRecord or FinancialOperationType
-                                    .SupplierBillVoid or FinancialOperationType.InventoryCostBasisSwitch or FinancialOperationType
-                                        .SupplierPayableBasisSwitch or FinancialOperationType.Gstr2bImport or FinancialOperationType
-                                            .Gstr2bRematch or FinancialOperationType.Gstr2bCaseAction or FinancialOperationType
-                                                .Gstr3bAdjustment or FinancialOperationType
-                                                    .Gstr3bAdjustmentReversal or FinancialOperationType
-                                                        .PostingPeriodReopen or FinancialOperationType
-                                                            .ReconciliationResolution or FinancialOperationType.OfflineRecoverySubmission)
+            if (RequiresFencedReplay(scope.OperationType))
             {
                 var outcome = await ReplayUnderFenceAsync<T>(scope, requestHash, cancellationToken);
                 await transaction.RollbackAsync(cancellationToken);
@@ -136,6 +126,30 @@ internal sealed class FinancialOperationExecutor(ApplicationDbContext context, I
         context.ChangeTracker.Clear();
         return replayDenied is { } replayRefusal ? replayRefusal : await ReplayAsync<T>(scope, requestHash, cancellationToken);
     }
+
+    private static bool RequiresFencedReplay(FinancialOperationType type) =>
+        type is FinancialOperationType.SupplierReturn
+            or FinancialOperationType.SupplierReturnCredit
+            or FinancialOperationType.PurchaseReceiptReversal
+            or FinancialOperationType.StockCount
+            or FinancialOperationType.ReceiptCostCorrection
+            or FinancialOperationType.BatchDisposition
+            or FinancialOperationType.BulkIntakeManifest
+            or FinancialOperationType.BulkIntakeRow
+            or FinancialOperationType.PurchaseOrderReceipt
+            or FinancialOperationType.PostingPeriodClose
+            or FinancialOperationType.SupplierBillRecord
+            or FinancialOperationType.SupplierBillVoid
+            or FinancialOperationType.InventoryCostBasisSwitch
+            or FinancialOperationType.SupplierPayableBasisSwitch
+            or FinancialOperationType.Gstr2bImport
+            or FinancialOperationType.Gstr2bRematch
+            or FinancialOperationType.Gstr2bCaseAction
+            or FinancialOperationType.Gstr3bAdjustment
+            or FinancialOperationType.Gstr3bAdjustmentReversal
+            or FinancialOperationType.PostingPeriodReopen
+            or FinancialOperationType.ReconciliationResolution
+            or FinancialOperationType.OfflineRecoverySubmission;
 
     private Task<Error?> SuspensionDenialAsync(FinancialOperationScope scope, bool replay, CancellationToken ct) =>
         scope.SuspensionAction is { } action

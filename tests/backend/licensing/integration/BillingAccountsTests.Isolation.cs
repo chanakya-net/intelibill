@@ -161,7 +161,8 @@ public sealed partial class BillingAccountsTests
     private static async Task AssertPoolClearAsync(NpgsqlDataSource dataSource)
     {
         Assert.Equal(string.Empty, await ReadPoolAsync(dataSource,
-            "SELECT coalesce(current_setting('app.billing_account_id', true), '') || coalesce(current_setting('app.billing_actor_id', true), '')"));
+            "SELECT coalesce(current_setting('app.billing_account_id', true), '') || " +
+            "coalesce(current_setting('app.billing_actor_id', true), '')"));
         Assert.Equal(0L, await ReadPoolAsync(dataSource, AccountCount));
         Assert.Equal(0L, await ReadPoolAsync(dataSource, MemberCount));
     }

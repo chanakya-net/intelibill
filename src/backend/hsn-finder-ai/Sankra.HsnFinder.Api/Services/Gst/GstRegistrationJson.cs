@@ -30,7 +30,7 @@ internal static class GstRegistrationJson
         return value.ValueKind == JsonValueKind.String ? value.GetString() : null;
     }
 
-    private static IReadOnlyList<string>? ReadNatureOfBusiness(JsonElement value) =>
+    private static string[]? ReadNatureOfBusiness(JsonElement value) =>
         value.ValueKind switch
         {
             JsonValueKind.Array => value.EnumerateArray()

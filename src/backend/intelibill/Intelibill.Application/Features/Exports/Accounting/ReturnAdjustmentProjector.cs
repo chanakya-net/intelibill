@@ -14,6 +14,7 @@ namespace Intelibill.Application.Features.Exports.Accounting;
 /// </summary>
 public static class ReturnAdjustmentProjector
 {
+#pragma warning disable CA1062 // An explicit null guard on returns and salesById would change exception behavior.
     public static IReadOnlyList<ReturnAdjustmentEntry> Project(
         IEnumerable<SaleReturn> returns,
         IReadOnlyDictionary<Guid, Sale> salesById,
@@ -48,6 +49,7 @@ public static class ReturnAdjustmentProjector
             .ThenBy(e => e.SaleReturnId)
             .ToList();
     }
+#pragma warning restore CA1062
 
     private static ReturnAdjustmentEntry Entry(
         SaleReturn saleReturn,
@@ -77,6 +79,17 @@ public static class ReturnAdjustmentProjector
                 sign * item.AdjustmentNonTaxAmount!.Value))
             .ToList();
 
+        return BuildTaxEntry(saleReturn, sale, creditNoteCodesById, kind, sign, lines);
+    }
+
+    private static ReturnAdjustmentEntry BuildTaxEntry(
+        SaleReturn saleReturn,
+        Sale sale,
+        IReadOnlyDictionary<Guid, string> creditNoteCodesById,
+        ReturnAdjustmentEntryKind kind,
+        decimal sign,
+        List<ReturnAdjustmentLine> lines)
+    {
         var taxComponents = lines
             .GroupBy(l => l.TaxRatePercent)
             .OrderBy(g => g.Key)

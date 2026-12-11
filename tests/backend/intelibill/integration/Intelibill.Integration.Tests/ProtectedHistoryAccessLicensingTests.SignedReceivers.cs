@@ -116,12 +116,14 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         }
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     /// <summary>
     /// Licensing reads a changed closure review by its 409 status, problem+json content type and code. The writer goes
     /// around MVC's problem details service, which would send an empty body for a controller without [ApiController].
     /// </summary>
     [Fact]
     public async Task Closure_validation_answers_a_changed_review_with_the_problem_licensing_reads()
+#pragma warning restore CA1506
     {
         using var key = RSA.Create(2048);
         using var host = CreateHost(key, services =>

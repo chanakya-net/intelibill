@@ -20,7 +20,9 @@ using NSubstitute;
 
 namespace Intelibill.Application.Unit.Tests.Features.Sales.Commands.RecordSaleReturn;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed class RecordSaleReturnGstCreditNoteTests
+#pragma warning restore CA1506
 {
     private readonly IPaymentReceiptRepository _paymentReceiptRepository = Substitute.For<IPaymentReceiptRepository>();
     private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
@@ -51,8 +53,10 @@ public sealed class RecordSaleReturnGstCreditNoteTests
             .Returns("CN/2627/000001");
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task HandleAsync_RegularInvoiceReturn_AllocatesCreditNoteAfterSaleLockAndBeforeBatchLock()
+#pragma warning restore CA1506
     {
         _time.Now = new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero);
         var (user, shop, sale, saleItem, batch) = ArrangeDocumentedSale(
@@ -67,8 +71,8 @@ public sealed class RecordSaleReturnGstCreditNoteTests
         Assert.NotNull(saved);
         Assert.Equal("CN/2627/000001", saved!.CreditNoteNumber);
         Assert.Equal(GstCreditNoteStatus.Issued, saved.CreditNoteStatus);
-        Assert.Single(saved.GstOutwardLines);
-        Assert.Equal(-100m, saved.GstOutwardLines[0].TaxableValue);
+        var outwardLine = Assert.Single(saved.GstOutwardLines);
+        Assert.Equal(-100m, outwardLine.TaxableValue);
 
         Received.InOrder(() =>
         {
@@ -122,7 +126,9 @@ public sealed class RecordSaleReturnGstCreditNoteTests
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private RecordSaleReturnCommandHandler CreateHandler()
+#pragma warning restore CA1506
     {
         var clock = new BusinessClock(_time);
         var policies = Substitute.For<IExpiryPolicyRepository>();
@@ -206,9 +212,11 @@ public sealed class RecordSaleReturnGstCreditNoteTests
                 approvedRefund,
                 approvedRefund == 0m ? "Exchange only" : null)]);
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private (User User, Shop Shop, Sale Sale, SaleItem SaleItem, InventoryBatch Batch) ArrangeDocumentedSale(
         DateTimeOffset soldAt,
         TaxRegime taxRegime)
+#pragma warning restore CA1506
     {
         var user = User.CreateWithEmail("owner@example.com", "hash", "Owner", "User");
         var shop = Shop.Create("Main Shop", "42 MG Road", "Bengaluru", "Karnataka", "560001", null, null, null);

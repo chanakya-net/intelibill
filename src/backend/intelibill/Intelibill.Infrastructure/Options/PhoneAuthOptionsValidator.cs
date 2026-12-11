@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -8,7 +9,7 @@ namespace Intelibill.Infrastructure.Options;
 /// waiting for a code. Mirrors <see cref="EmailOptionsValidator"/>: nothing is required while the
 /// feature is off.
 /// </summary>
-internal sealed class PhoneAuthOptionsValidator(IHostEnvironment? environment = null) : IValidateOptions<PhoneAuthOptions>
+internal sealed partial class PhoneAuthOptionsValidator(IHostEnvironment? environment = null) : IValidateOptions<PhoneAuthOptions>
 {
     public ValidateOptionsResult Validate(string? name, PhoneAuthOptions options)
     {
@@ -44,7 +45,8 @@ internal sealed class PhoneAuthOptionsValidator(IHostEnvironment? environment = 
             if (string.IsNullOrWhiteSpace(options.DltEntityId) != string.IsNullOrWhiteSpace(options.DltTemplateId))
             {
                 errors.Add(
-                    "'PhoneAuth:DltEntityId' and 'PhoneAuth:DltTemplateId' must be set together, or both left empty to use the international gateway.");
+                    "'PhoneAuth:DltEntityId' and 'PhoneAuth:DltTemplateId' must be set together, or both left empty to "
+                        + "use the international gateway.");
             }
         }
 
@@ -76,7 +78,7 @@ internal sealed class PhoneAuthOptionsValidator(IHostEnvironment? environment = 
         }
 
         if (!string.IsNullOrWhiteSpace(options.DefaultCountryCode) &&
-            !System.Text.RegularExpressions.Regex.IsMatch(options.DefaultCountryCode.Trim(), @"^\+[1-9]\d{0,3}$"))
+            !CountryCodePattern().IsMatch(options.DefaultCountryCode.Trim()))
         {
             errors.Add("'PhoneAuth:DefaultCountryCode' must be a country code such as '+91', or empty.");
         }
@@ -91,4 +93,7 @@ internal sealed class PhoneAuthOptionsValidator(IHostEnvironment? environment = 
             errors.Add($"Configuration key '{key}' is required when phone delivery is enabled.");
         }
     }
+
+    [GeneratedRegex(@"^\+[1-9]\d{0,3}$")]
+    private static partial Regex CountryCodePattern();
 }

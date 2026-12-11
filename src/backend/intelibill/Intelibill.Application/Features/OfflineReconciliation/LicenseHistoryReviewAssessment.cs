@@ -38,6 +38,8 @@ public sealed class LicenseHistoryReviewAssessment(
     private const int DtoVersion = 1;
     private const string SupportedCode = "OfflineLicenceHistory.Supported";
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
+#pragma warning disable CA1062 // An explicit null guard on issue would change exception behavior.
     public async Task<LicenseHistoryCaseEvaluation> EvaluateAsync(
         ReconciliationIssue issue,
         OfflineSubmission? submission,
@@ -59,18 +61,11 @@ public sealed class LicenseHistoryReviewAssessment(
         var linkEligible = issue.Status != ReconciliationCaseStatus.Resolved && matchedSales.Count > 0;
 
         var payload = DeserializeValidatedPayload(issue.ShopId, submission, out var payloadCorrupted);
-        var (assess, denial) = await AssessAuthorityAsync(
-            issue,
-            submission,
-            lease,
-            payload,
-            payloadCorrupted,
-            now,
-            existingLicence,
-            cancellationToken);
+        var evidence = new ReviewEvidence(issue, submission, lease, payload, payloadCorrupted, observations);
+        var (assess, denial) = await AssessAuthorityAsync(evidence, now, existingLicence, cancellationToken);
         if (denial is not null)
         {
-            var deniedDto = await BuildDtoAsync(issue, submission, payload, observations, assess, denial, false, false, cancellationToken);
+            var deniedDto = await BuildDtoAsync(evidence, assess, denial, false, false, cancellationToken);
             return new(true, hasObservations, false, false, [], deniedDto, denial);
         }
 
@@ -83,10 +78,7 @@ public sealed class LicenseHistoryReviewAssessment(
             && assess?.Decision == OfflineLicenceHistoryDecision.Supported;
 
         var dto = await BuildDtoAsync(
-            issue,
-            submission,
-            payload,
-            observations,
+            evidence,
             assess,
             null,
             retryEligible,
@@ -94,6 +86,8 @@ public sealed class LicenseHistoryReviewAssessment(
             cancellationToken);
         return new(true, hasObservations, retryEligible, linkEligible, matchedSales, dto);
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     private async Task<IReadOnlyList<Sale>> FindExactLinkSalesAsync(
         ReconciliationIssue issue,
@@ -155,16 +149,21 @@ public sealed class LicenseHistoryReviewAssessment(
         return verified;
     }
 
+    private sealed record ReviewEvidence(
+        ReconciliationIssue Issue,
+        OfflineSubmission? Submission,
+        InvoiceLease? Lease,
+        OfflineSaleSyncCommand? Payload,
+        bool PayloadCorrupted,
+        IReadOnlyList<LicenseHistoryReviewObservation> Observations);
+
     private async Task<(OfflineLicenceHistoryResult? Result, Error? Denial)> AssessAuthorityAsync(
-        ReconciliationIssue issue,
-        OfflineSubmission? submission,
-        InvoiceLease? lease,
-        OfflineSaleSyncCommand? payload,
-        bool payloadCorrupted,
+        ReviewEvidence evidence,
         DateTimeOffset now,
         ShopLicenceLease? existingLicence,
         CancellationToken cancellationToken)
     {
+        var (issue, submission, lease, payload, payloadCorrupted, _) = evidence;
         var openedTransaction = false;
         try
         {
@@ -206,24 +205,7 @@ public sealed class LicenseHistoryReviewAssessment(
                     SourceCompletionCutoff: decision.SourceCompletionCutoff), null);
             }
 
-            var request = new OfflineSalePostingRequest(
-                issue.ShopId,
-                submission.DeviceId,
-                submission.ClientSaleId,
-                payload,
-                submission.PayloadHash,
-                AttributedUserId: submission.AttributableUserId ?? Guid.Empty,
-                RecordedByUserId: submission.SubmittedByUserId,
-                submission.Id,
-                now,
-                new Dictionary<Guid, DiscountRule>(),
-                lease,
-                FirstReceivedAt: submission.ReceivedAt,
-                ReceivedPermitId: submission.LicencePermitId,
-                ReceivedGrantId: submission.LicenceGrantId,
-                IsExistingHistoryReview: true,
-                ExistingLicence: licence);
-
+            var request = BuildReviewRequest(issue, submission, payload, lease, now, licence);
             var assessed = await licenceHistory.AssessAsync(licence, request, existingHistoryHold: true, cancellationToken);
             if (assessed is null)
             {
@@ -249,16 +231,14 @@ public sealed class LicenseHistoryReviewAssessment(
     }
 
     private async Task<LicenceHistoryReviewDto> BuildDtoAsync(
-        ReconciliationIssue issue,
-        OfflineSubmission? submission,
-        OfflineSaleSyncCommand? payload,
-        IReadOnlyList<LicenseHistoryReviewObservation> observations,
+        ReviewEvidence review,
         OfflineLicenceHistoryResult? assess,
         Error? denial,
         bool retryEligible,
         bool linkEligible,
         CancellationToken cancellationToken)
     {
+        var (issue, submission, _, payload, _, observations) = review;
         var retainedPermit = assess?.MatchedPermit;
         if (retainedPermit is null && submission?.LicencePermitId is { } permitId)
         {
@@ -266,18 +246,7 @@ public sealed class LicenseHistoryReviewAssessment(
         }
 
         var evidence = payload?.LicenceEvidence;
-        var currentCode = denial?.Code
-            ?? (assess?.Decision == OfflineLicenceHistoryDecision.Supported
-                ? SupportedCode
-                : assess?.Error?.Code ?? issue.Code);
-        var currentSubreason = denial is { } deniedError
-            ? (string.Equals(
-                deniedError.Code,
-                Errors.Licence.SecuritySuspended.Code,
-                StringComparison.Ordinal) ? "SecuritySuspended" : "LicenceDenied")
-            : (assess?.Decision == OfflineLicenceHistoryDecision.Supported
-                ? "Supported"
-                : assess?.Observation?.Subreason ?? "Unknown");
+        var (currentCode, currentSubreason) = ReviewReason(issue, denial, assess);
 
         return new LicenceHistoryReviewDto(
             DtoVersion,
@@ -331,5 +300,51 @@ public sealed class LicenseHistoryReviewAssessment(
         }
 
         return payload;
+    }
+
+    private static OfflineSalePostingRequest BuildReviewRequest(
+        ReconciliationIssue issue,
+        OfflineSubmission submission,
+        OfflineSaleSyncCommand payload,
+        InvoiceLease? lease,
+        DateTimeOffset now,
+        ShopLicenceLease licence) =>
+        new OfflineSalePostingRequest(
+            issue.ShopId,
+            submission.DeviceId,
+            submission.ClientSaleId,
+            payload,
+            submission.PayloadHash,
+            AttributedUserId: submission.AttributableUserId ?? Guid.Empty,
+            RecordedByUserId: submission.SubmittedByUserId,
+            submission.Id,
+            now,
+            new Dictionary<Guid, DiscountRule>(),
+            lease,
+            FirstReceivedAt: submission.ReceivedAt,
+            ReceivedPermitId: submission.LicencePermitId,
+            ReceivedGrantId: submission.LicenceGrantId,
+            IsExistingHistoryReview: true,
+            ExistingLicence: licence);
+
+    private static (string Code, string Subreason) ReviewReason(
+        ReconciliationIssue issue,
+        Error? denial,
+        OfflineLicenceHistoryResult? assess)
+    {
+        var currentCode = denial?.Code
+            ?? (assess?.Decision == OfflineLicenceHistoryDecision.Supported
+                ? SupportedCode
+                : assess?.Error?.Code ?? issue.Code);
+        var currentSubreason = denial is { } deniedError
+            ? (string.Equals(
+                deniedError.Code,
+                Errors.Licence.SecuritySuspended.Code,
+                StringComparison.Ordinal) ? "SecuritySuspended" : "LicenceDenied")
+            : (assess?.Decision == OfflineLicenceHistoryDecision.Supported
+                ? "Supported"
+                : assess?.Observation?.Subreason ?? "Unknown");
+
+        return (currentCode, currentSubreason);
     }
 }

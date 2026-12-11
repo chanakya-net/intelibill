@@ -15,6 +15,7 @@ public sealed class GetCreditNotePrintByCodeQueryHandler(
     ISaleReturnRepository saleReturnRepository,
     ISaleRepository saleRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<CreditNotePrintDto>> HandleAsync(
         GetCreditNotePrintByCodeQuery query,
@@ -82,4 +83,5 @@ public sealed class GetCreditNotePrintByCodeQueryHandler(
             creditNote.Reason,
             membership.Role is ShopRole.Owner or ShopRole.Manager ? creditNote.VoidReason : null);
     }
+#pragma warning restore CA1062
 }

@@ -14,6 +14,7 @@ public sealed class RequestTelemetryMetrics
     private readonly Histogram<double> _databaseDuration;
     private readonly Histogram<long> _databaseCommandCount;
 
+#pragma warning disable CA1062 // An explicit null guard on meter would change exception behavior.
     public RequestTelemetryMetrics(Meter meter)
     {
         _databaseDuration = meter.CreateHistogram<double>(
@@ -25,7 +26,9 @@ public sealed class RequestTelemetryMetrics
             unit: "{command}",
             description: "Number of EF Core database commands per inbound request.");
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on telemetry would change exception behavior.
     public void RecordDatabaseTelemetry(
         RequestDatabaseTelemetry telemetry,
         string requestMethod,
@@ -52,4 +55,5 @@ public sealed class RequestTelemetryMetrics
             "intelibill.request.database.command.count",
             commandCount);
     }
+#pragma warning restore CA1062
 }

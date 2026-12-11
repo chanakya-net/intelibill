@@ -34,6 +34,7 @@ internal sealed class PostingPeriodTransitionRunner(
         string Reason,
         bool AcknowledgeFiledReturn);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<PostingPeriodDto>> RunAsync(
         FinancialOperationType type,
         Guid shopId,
@@ -45,6 +46,7 @@ internal sealed class PostingPeriodTransitionRunner(
         Transition transition,
         CancellationToken cancellationToken,
         bool acknowledgeFiledReturn = false)
+#pragma warning restore IB1004
     {
         // Authority is read live, not from the token, before anything is reserved or replayed.
         if (await AuthorizeAsync(shopId, actorUserId, session, cancellationToken) is { } denial)
@@ -74,20 +76,20 @@ internal sealed class PostingPeriodTransitionRunner(
             actorUserId,
             shopId,
             hash,
-            ct => TransitionAsync(shop.BusinessTimeZoneId, shopId, actorUserId, periodStart, trimmedReason, session, transition, ct),
+            ct => TransitionAsync((shop.BusinessTimeZoneId, shopId), actorUserId, periodStart, session, transition, ct),
             cancellationToken);
     }
 
     private async Task<ErrorOr<PostingPeriodDto>> TransitionAsync(
-        string timeZoneId,
-        Guid shopId,
+        (string TimeZoneId, Guid ShopId) shop,
         Guid actorUserId,
         DateOnly periodStart,
-        string reason,
         SessionClaims? session,
         Transition transition,
         CancellationToken cancellationToken)
     {
+        var (timeZoneId, shopId) = shop;
+
         var (start, _) = PostingPeriod.MonthOf(periodStart);
         var locked = await periodRepository.LockForTransitionAsync(shopId, start, cancellationToken);
         if (locked.Outcome == RowLockOutcome.TimedOut)

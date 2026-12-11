@@ -120,7 +120,7 @@ public sealed partial class TallySupplementalVouchers
         var id = receipt.Id.ToString("D");
         if (window.Contains(receipt.BusinessDate))
         {
-            vouchers.Rows.Add(Voucher(id, number, type, receipt.BusinessDate,
+            vouchers.Rows.Add(Voucher((id, number, type, receipt.BusinessDate),
                 PaymentLines(receipt.Amount, tender.Value, party, !customer, allocations.Value),
                 receipt.Notes, receipt.ExternalReference, party: party));
         }
@@ -133,7 +133,7 @@ public sealed partial class TallySupplementalVouchers
                 return reversedBills.Errors;
             }
 
-            vouchers.Rows.Add(Voucher(id + "-rev", number + "-REV", customer ? "Payment" : "Receipt", reversal.BusinessDate,
+            vouchers.Rows.Add(Voucher((id + "-rev", number + "-REV", customer ? "Payment" : "Receipt", reversal.BusinessDate),
                 PaymentLines(reversal.Amount, tender.Value, party, customer, reversedBills.Value),
                 reversal.Reason, number, receipt.BusinessDate, party));
         }

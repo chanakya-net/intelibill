@@ -35,6 +35,7 @@ public sealed class BatchPriceRevision : BaseEntity
 
     private BatchPriceRevision() { }
 
+#pragma warning disable CA1062 // An explicit null guard on batch would change exception behavior.
     public static BatchPriceRevision FromBillCostUpdate(
         InventoryBatch batch,
         Guid supplierBillId,
@@ -59,7 +60,9 @@ public sealed class BatchPriceRevision : BaseEntity
             PerformedAt = at,
             PerformedBy = actor,
         };
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on batch and previous would change exception behavior.
     public static ErrorOr<BatchPriceRevision> Create(
         InventoryBatch batch,
         BatchPricing previous,
@@ -111,11 +114,14 @@ public sealed class BatchPriceRevision : BaseEntity
             revision.NewTaxIncluded));
         return revision;
     }
+#pragma warning restore CA1062
 }
 
 /// <summary>The retail pricing terms of a batch at one moment.</summary>
 public sealed record BatchPricing(decimal Mrp, decimal SalesPrice, decimal TaxRatePercent, bool TaxIncluded)
 {
+#pragma warning disable CA1062 // An explicit null guard on batch would change exception behavior.
     public static BatchPricing Of(InventoryBatch batch) =>
         new(batch.Mrp, batch.SalesPrice, batch.TaxRatePercent, batch.TaxIncluded);
+#pragma warning restore CA1062
 }

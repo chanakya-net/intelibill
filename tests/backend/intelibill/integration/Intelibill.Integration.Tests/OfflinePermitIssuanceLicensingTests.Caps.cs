@@ -8,7 +8,9 @@ using static Intelibill.Application.Common.Licensing.Offline.OfflineLicencePermi
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class OfflinePermitIssuanceLicensingTests
+#pragma warning restore CA1506
 {
     /// <summary>
     /// Each cap the stored server facts can make the earliest, on PostgreSQL. Device freshness, snapshot

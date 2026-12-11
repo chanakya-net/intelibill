@@ -17,6 +17,7 @@ public sealed class BillingChangeStampReader(LicensingDbContext db, ICataloguePu
 
     // This short-lived assertion can only observe two opaque stamps. Every request rechecks the live account authority.
     // No replay ledger row or commercial data read is required, and the database rejects writes in this transaction.
+#pragma warning disable CA1062 // An explicit null guard on proof would change exception behavior.
     public async Task<ErrorOr<BillingChangeStampsV1>> ReadAsync(VerifiedBillingDelegation proof, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
@@ -77,6 +78,7 @@ public sealed class BillingChangeStampReader(LicensingDbContext db, ICataloguePu
             return Errors.Billing.DelegationUnavailable;
         }
     }
+#pragma warning restore CA1062
 
     // Raw SQL reason: Pending EF conversion: preserve the ordered PostgreSQL evidence digest within the existing statement snapshot.
     private Task<Guid?> ReadAccountAsync(Guid account, Guid actor, CancellationToken ct) =>

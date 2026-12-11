@@ -17,10 +17,12 @@ public static class RefundApprovalRules
     public static bool HasDates(string? treatment, DateTimeOffset? effectiveAt) =>
         treatment is Preserve ? effectiveAt is null : treatment is EndAt or TermAdjustment && effectiveAt is not null;
 
+#pragma warning disable CA1062 // An explicit null guard on command would change exception behavior.
     /// <summary>Canonical command identity: amount, normalized reason, explicit treatment and dates, version, digest.</summary>
     public static string PayloadHash(Guid request, ApproveRefund command, string reason) =>
         CheckoutOrdersV1.Digest(Policy, "approve", request, command.AmountPaise, reason, command.Treatment,
             command.EffectiveAt is { } at ? CheckoutOrdersV1.Instant(at) : null, command.ExpectedVersion, command.ImpactDigest);
+#pragma warning restore CA1062
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

@@ -13,6 +13,7 @@ public sealed class SensitiveDataDestructuringPolicy : IDestructuringPolicy
 {
     private const string MaskedValue = "***MASKED***";
 
+#pragma warning disable CA1062 // An explicit null guard on value would change exception behavior.
     public bool TryDestructure(
         object value,
         ILogEventPropertyValueFactory propertyValueFactory,
@@ -53,4 +54,5 @@ public sealed class SensitiveDataDestructuringPolicy : IDestructuringPolicy
         result = new StructureValue(logProperties);
         return true;
     }
+#pragma warning restore CA1062
 }

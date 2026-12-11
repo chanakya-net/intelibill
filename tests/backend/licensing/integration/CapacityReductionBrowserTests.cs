@@ -13,11 +13,13 @@ public sealed class CapacityReductionBrowserTests(LicensingPostgreSqlFixture dat
 {
     private const string Configuration = "../../../tests/backend/licensing/browser/playwright.capacity-reduction.config.ts";
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [CapacityReductionBrowserTheory]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Category", "Browser")]
     public async Task OwnerSchedulesAndRecoversNamedReductionInChromium(bool drift)
+#pragma warning restore CA1506
     {
         var evidence = Environment.GetEnvironmentVariable("CAPACITY_REDUCTION_EVIDENCE_DIR");
         Assert.False(string.IsNullOrWhiteSpace(evidence), "Set CAPACITY_REDUCTION_EVIDENCE_DIR.");
@@ -67,7 +69,8 @@ public sealed class CapacityReductionBrowserTests(LicensingPostgreSqlFixture dat
 
         await RecordEvidenceAsync(run, originalOrder.OrderId, orderId, schedule.AppliedTermId!.Value, drift, timeout.Token);
         output.WriteLine(
-            $"Verified CapacityReduction browser run (drift={drift}). Order={orderId:D} Successor={schedule.AppliedTermId:D} Evidence={evidence}");
+            $"Verified CapacityReduction browser run (drift={drift}). Order={orderId:D} " +
+            $"Successor={schedule.AppliedTermId:D} Evidence={evidence}");
     }
 
     private async Task RunBrowserAsync(Run run, string origin, SubscriptionRenewalFixture fixture, Package package,
@@ -109,34 +112,7 @@ public sealed class CapacityReductionBrowserTests(LicensingPostgreSqlFixture dat
             var delivery = fixture.Checkout.Delivery;
             if (drift)
             {
-                // Admit 2 extra staff on retained shop -> 3 active (> allowance 2), forcing NeedsResolution at renewal!
-                var extra1 = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, package.Shops[0].ShopId);
-                await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, package.Shops[0].ShopId);
-                fixture.At(February29);
-                await CapacityReductionTests.DrainReductionAsync(delivery, rounds: 4);
-                Assert.Equal("NeedsResolution", (await CapacityReductionTests.ReadScheduleAsync(package, run.Term)).State);
-                await File.WriteAllTextAsync(Path.Combine(run.Evidence, "blocked.txt"), "1", ct);
-
-                var readyFile = Path.Combine(run.Evidence, "ready-to-resolve.txt");
-                while (!File.Exists(readyFile) && !browser.Process.HasExited)
-                {
-                    await Task.Delay(100, ct);
-                }
-
-                if (!browser.Process.HasExited)
-                {
-                    using var patch = await CapacityReductionTests.UpdateMemberStatusAsync(package.Shops[0], extra1.UserId, "Suspended", 0);
-                    Assert.True(patch.IsSuccessStatusCode, await patch.Content.ReadAsStringAsync(ct));
-                    await File.WriteAllTextAsync(Path.Combine(run.Evidence, "staff-resolved.txt"), "1", ct);
-
-                    var resolvedFile = Path.Combine(run.Evidence, "resolved.txt");
-                    while (!File.Exists(resolvedFile) && !browser.Process.HasExited)
-                    {
-                        await Task.Delay(100, ct);
-                    }
-
-                    await CapacityReductionTests.DrainReductionAsync(delivery, rounds: 4);
-                }
+                await VerifyAdditionalStaffAsync(run, fixture, package, browser, delivery, ct);
             }
             else
             {
@@ -158,6 +134,44 @@ public sealed class CapacityReductionBrowserTests(LicensingPostgreSqlFixture dat
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "capacity-reduction-playwright.log"), report, ct);
         Assert.True(browser.Process.ExitCode == 0 && report.Contains("1 passed", StringComparison.Ordinal)
             && !report.Contains("skipped", StringComparison.OrdinalIgnoreCase), report + await stderr);
+    }
+
+    private static async Task VerifyAdditionalStaffAsync(
+        Run run,
+        SubscriptionRenewalFixture fixture,
+        Package package,
+        OwnedProcess browser,
+        EntitlementDeliveryFixture delivery,
+        CancellationToken ct)
+    {
+        // Admit 2 extra staff on retained shop -> 3 active (> allowance 2), forcing NeedsResolution at renewal!
+        var extra1 = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, package.Shops[0].ShopId);
+        await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, package.Shops[0].ShopId);
+        fixture.At(February29);
+        await CapacityReductionTests.DrainReductionAsync(delivery, rounds: 4);
+        Assert.Equal("NeedsResolution", (await CapacityReductionTests.ReadScheduleAsync(package, run.Term)).State);
+        await File.WriteAllTextAsync(Path.Combine(run.Evidence, "blocked.txt"), "1", ct);
+
+        var readyFile = Path.Combine(run.Evidence, "ready-to-resolve.txt");
+        while (!File.Exists(readyFile) && !browser.Process.HasExited)
+        {
+            await Task.Delay(100, ct);
+        }
+
+        if (!browser.Process.HasExited)
+        {
+            using var patch = await CapacityReductionTests.UpdateMemberStatusAsync(package.Shops[0], extra1.UserId, "Suspended", 0);
+            Assert.True(patch.IsSuccessStatusCode, await patch.Content.ReadAsStringAsync(ct));
+            await File.WriteAllTextAsync(Path.Combine(run.Evidence, "staff-resolved.txt"), "1", ct);
+
+            var resolvedFile = Path.Combine(run.Evidence, "resolved.txt");
+            while (!File.Exists(resolvedFile) && !browser.Process.HasExited)
+            {
+                await Task.Delay(100, ct);
+            }
+
+            await CapacityReductionTests.DrainReductionAsync(delivery, rounds: 4);
+        }
     }
 
     private static async Task RecordEvidenceAsync(Run run, Guid originalOrder, Guid reductionOrder, Guid successorTerm,

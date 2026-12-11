@@ -28,14 +28,14 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
         LicensingDbContext db,
         TimeProvider clock,
         EntitlementPublisher publisher,
-        CapacityReservationAcknowledgements increases,
-        ReductionReservationAcknowledgements reductions,
-        CoverageSlotConsentAcknowledgements slots,
-        ReplacementConsentAcknowledgements replacements,
-        CoverageExceptionAcknowledgements coverageExceptions,
-        CoverageTransferStore transfers,
-        CoverageTransferAcknowledgements applications)
+        (CapacityReservationAcknowledgements Increases, ReductionReservationAcknowledgements Reductions) capacity,
+        (CoverageSlotConsentAcknowledgements Slots, ReplacementConsentAcknowledgements Replacements,
+            CoverageExceptionAcknowledgements Exceptions) coverage,
+        (CoverageTransferStore Store, CoverageTransferAcknowledgements Applications) transfer)
     {
+        var (increases, reductions) = capacity;
+        var (slots, replacements, coverageExceptions) = coverage;
+        var (transfers, applications) = transfer;
         this.applications = applications;
         this.transfers = transfers;
         this.slots = slots;
@@ -48,35 +48,44 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
         this.publisher = publisher;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on proof and r would change exception behavior.
     public Task<ErrorOr<Success>> TransferReceiptAsync(TransferReceiptV1 r, byte[] body, VerifiedServiceAssertion proof,
         CancellationToken ct) =>
         !r.IsValid()
             ? Task.FromResult<ErrorOr<Success>>(Errors.Coverage.TransferReceiptInvalid)
-            : InEventAsync(r.SourceAccountId, r.EventId, CoverageTransferApprovalsV1.Receipt, body, proof,
+            : InEventAsync((r.SourceAccountId, r.EventId, CoverageTransferApprovalsV1.Receipt), body, proof,
                 token => applications.ReceiveAsync(r, token), ct, r.DestinationAccountId);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on c and proof would change exception behavior.
     /// <summary>The named shop owner's transfer decision: evidence only, under the source account lock.</summary>
     public Task<ErrorOr<Success>> CoverageTransferConsentAsync(CoverageTransferShopConsentV1 c, byte[] body,
         VerifiedServiceAssertion proof, CancellationToken ct) =>
         !c.IsValid()
             ? Task.FromResult<ErrorOr<Success>>(Errors.Coverage.TransferEventInvalid)
-            : InEventAsync(c.AccountId, c.EventId, CoverageTransfersV1.ConsentKind, body, proof,
+            : InEventAsync((c.AccountId, c.EventId, CoverageTransfersV1.ConsentKind), body, proof,
                 token => transfers.ApplyShopConsentAsync(c, token), ct);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on c and proof would change exception behavior.
     public Task<ErrorOr<Success>> CoverageExceptionConsentAsync(CoverageReplacementExceptionConsentV1 c, byte[] body,
         VerifiedServiceAssertion proof, CancellationToken ct) =>
         !c.IsValid()
             ? Task.FromResult<ErrorOr<Success>>(Errors.Coverage.ExceptionEventInvalid)
-            : InEventAsync(c.AccountId, c.EventId, CoverageReplacementExceptionsV1.ConsentKind, body, proof,
+            : InEventAsync((c.AccountId, c.EventId, CoverageReplacementExceptionsV1.ConsentKind), body, proof,
                 token => coverageExceptions.ApplyConsentAsync(c, token), ct);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on ack and proof would change exception behavior.
     public Task<ErrorOr<Success>> CoverageExceptionReceiptAsync(CoverageExceptionReceiptV1 ack, byte[] body,
         VerifiedServiceAssertion proof, CancellationToken ct) =>
         !ack.IsValid()
             ? Task.FromResult<ErrorOr<Success>>(Errors.Coverage.ExceptionInvalidReceipt)
-            : InEventAsync(ack.AccountId, ack.EventId, CoverageReplacementExceptionsV1.ReceiptKind, body, proof,
+            : InEventAsync((ack.AccountId, ack.EventId, CoverageReplacementExceptionsV1.ReceiptKind), body, proof,
                 token => coverageExceptions.ApplyReceiptAsync(ack, token), ct);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on c and proof would change exception behavior.
     public Task<ErrorOr<Success>> ReplacementConsentAsync(ReplacementConsentV1 c, byte[] body, VerifiedServiceAssertion proof,
         CancellationToken ct)
     {
@@ -89,10 +98,12 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             return Task.FromResult<ErrorOr<Success>>(Errors.Coverage.ReplacementInvalid);
         }
 
-        return InEventAsync(c.AccountId, c.EventId, CoverageReplacementsV1.Kind, body, proof,
+        return InEventAsync((c.AccountId, c.EventId, CoverageReplacementsV1.Kind), body, proof,
             token => replacements.ApplyAsync(c, token), ct);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on c and proof would change exception behavior.
     public Task<ErrorOr<Success>> SlotConsentAsync(CoverageSlotConsentV1 c, byte[] body, VerifiedServiceAssertion proof,
         CancellationToken ct)
     {
@@ -104,9 +115,11 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             return Task.FromResult<ErrorOr<Success>>(Errors.Coverage.SlotInvalid);
         }
 
-        return InEventAsync(c.AccountId, c.EventId, CoverageSlotsV1.Kind, body, proof, token => slots.ApplyAsync(c, token), ct);
+        return InEventAsync((c.AccountId, c.EventId, CoverageSlotsV1.Kind), body, proof, token => slots.ApplyAsync(c, token), ct);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on ack and proof would change exception behavior.
     public Task<ErrorOr<Success>> ReductionAsync(ReductionReceiptV1 ack, byte[] body, VerifiedServiceAssertion proof,
         CancellationToken ct)
     {
@@ -128,10 +141,12 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             return Task.FromResult<ErrorOr<Success>>(Errors.Reduction.InvalidReceipt);
         }
 
-        return InEventAsync(ack.AccountId, ack.EventId, ReductionTransportV1.ReceiptKind, body, proof,
+        return InEventAsync((ack.AccountId, ack.EventId, ReductionTransportV1.ReceiptKind), body, proof,
             token => reductions.ApplyAsync(ack, token), ct);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on ack and proof would change exception behavior.
     public Task<ErrorOr<Success>> CapacityAsync(CapacityReceiptV1 ack, byte[] body, VerifiedServiceAssertion proof,
         CancellationToken ct)
     {
@@ -149,10 +164,12 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             return Task.FromResult<ErrorOr<Success>>(Errors.Capacity.InvalidReceipt);
         }
 
-        return InEventAsync(ack.AccountId, ack.EventId, CapacityReservationV1.Receipt, body, proof,
+        return InEventAsync((ack.AccountId, ack.EventId, CapacityReservationV1.Receipt), body, proof,
             token => increases.ApplyAsync(ack, token), ct);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on ack and proof would change exception behavior.
     public Task<ErrorOr<Success>> AcknowledgeAsync(EntitlementAcknowledgementV1 ack, byte[] body, VerifiedServiceAssertion proof,
         CancellationToken ct)
     {
@@ -161,10 +178,12 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             return Task.FromResult<ErrorOr<Success>>(Errors.Entitlement.InvalidMerchantEvent);
         }
 
-        return InEventAsync(ack.AccountId, ack.EventId, "Acknowledgement", body, proof,
+        return InEventAsync((ack.AccountId, ack.EventId, "Acknowledgement"), body, proof,
             token => SaveAcknowledgementAsync(ack, token), ct);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on proof and request would change exception behavior.
     public Task<ErrorOr<Success>> ReconcileAsync(EntitlementReconciliationV1 request, byte[] body, VerifiedServiceAssertion proof,
         CancellationToken ct)
     {
@@ -175,10 +194,12 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             return Task.FromResult<ErrorOr<Success>>(Errors.Entitlement.InvalidMerchantEvent);
         }
 
-        return InEventAsync(request.AccountId, request.EventId, "Reconciliation", body, proof,
+        return InEventAsync((request.AccountId, request.EventId, "Reconciliation"), body, proof,
             token => SaveReconciliationAsync(request, token), ct);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on proof and seen would change exception behavior.
     /// <summary>
     /// Retains one device observation. Its account, shop and affiliation must match the binding at observation time;
     /// a permit is kept once, so a second event naming the same permit conflicts and stores nothing.
@@ -191,9 +212,10 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             return Task.FromResult<ErrorOr<Success>>(Errors.Entitlement.InvalidMerchantEvent);
         }
 
-        return InEventAsync(seen.AccountId, seen.EventId, OfflineDeviceObservationsV1.Kind, body, proof,
+        return InEventAsync((seen.AccountId, seen.EventId, OfflineDeviceObservationsV1.Kind), body, proof,
             token => SaveObservationAsync(seen, token), ct);
     }
+#pragma warning restore CA1062
 
     private async Task<bool> SaveObservationAsync(OfflineDeviceObservationV1 seen, CancellationToken ct)
     {
@@ -218,15 +240,14 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
     }
 
     private async Task<ErrorOr<Success>> InEventAsync(
-        Guid account,
-        Guid id,
-        string kind,
+        (Guid Account, Guid Id, string Kind) envelope,
         byte[] body,
         VerifiedServiceAssertion proof,
         Func<CancellationToken, Task<bool>> apply,
         CancellationToken ct,
         Guid? counterparty = null)
     {
+        var (account, id, kind) = envelope;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (counterparty is { } other)
         {
@@ -269,19 +290,20 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
         // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         var matches = await db.Database.SqlQuery<bool>(
                 $"""
-                            SELECT EXISTS (SELECT FROM public.entitlement_snapshots s JOIN public.entitlement_messages m
-                                USING (event_id, account_id, shop_id) WHERE s.event_id = {ack.EventId} AND s.account_id = {ack.AccountId}
-                                AND s.shop_id = {ack.ShopId} AND s.affiliation_request_id = {ack.AffiliationRequestId}
-                                AND s.account_revision = {ack.AccountRevision} AND s.shop_revision = {ack.ShopRevision}
-                                AND m.digest = {ack.Digest} AND ({ack.ActivatedReplacementId}::uuid IS NULL OR (
-                                    {ack.Outcome}='Applied' AND {ack.Disposition}='Applied' AND {ack.AppliedShopRevision}=s.shop_revision
-                                    AND convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementId'={ack.ActivatedReplacementId}::text))
-                                AND ({ack.ActivatedExceptionId}::uuid IS NULL OR (
-                                    {ack.Outcome}='Applied' AND {ack.Disposition}='Applied' AND {ack.AppliedShopRevision}=s.shop_revision
-                                    AND convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementExceptionId'={ack.ActivatedExceptionId}::text
-                                    AND convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementExceptionLeg'={ack.ActivatedExceptionLeg}::text
-                                    AND (convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementExceptionGeneration')::bigint={ack.ActivatedExceptionGeneration}::bigint))) AS "Value"
-                            """)
+                SELECT EXISTS (SELECT FROM public.entitlement_snapshots s JOIN public.entitlement_messages m
+                    USING (event_id, account_id, shop_id) WHERE s.event_id = {ack.EventId} AND s.account_id = {ack.AccountId}
+                    AND s.shop_id = {ack.ShopId} AND s.affiliation_request_id = {ack.AffiliationRequestId}
+                    AND s.account_revision = {ack.AccountRevision} AND s.shop_revision = {ack.ShopRevision}
+                    AND m.digest = {ack.Digest} AND ({ack.ActivatedReplacementId}::uuid IS NULL OR (
+                        {ack.Outcome}='Applied' AND {ack.Disposition}='Applied' AND {ack.AppliedShopRevision}=s.shop_revision
+                        AND convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementId'={ack.ActivatedReplacementId}::text))
+                    AND ({ack.ActivatedExceptionId}::uuid IS NULL OR (
+                        {ack.Outcome}='Applied' AND {ack.Disposition}='Applied' AND {ack.AppliedShopRevision}=s.shop_revision
+                        AND convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementExceptionId'={ack.ActivatedExceptionId}::text
+                        AND convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementExceptionLeg'={ack.ActivatedExceptionLeg}::text
+                        AND (convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementExceptionGeneration')::bigint
+                            ={ack.ActivatedExceptionGeneration}::bigint))) AS "Value"
+                """)
             .SingleAsync(ct);
         if (!matches)
         {
@@ -360,12 +382,14 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             ON CONFLICT (event_id, kind) DO NOTHING
             """, ct) == 1;
 
+#pragma warning disable CA1062 // An explicit null guard on ack would change exception behavior.
     public static bool IsValidAcknowledgement(EntitlementAcknowledgementV1 ack, DateTimeOffset now) =>
         ack.SchemaVersion == 1 && ack.EventId != Guid.Empty && ack.AccountId != Guid.Empty && ack.ShopId != Guid.Empty &&
         ack.AffiliationRequestId != Guid.Empty && EntitlementSnapshotsV1.IsDigest(ack.Digest) &&
         ack.AccountRevision > 0 && ack.ShopRevision > 0 && ack.AppliedAccountRevision is not <= 0 &&
         ack.AppliedShopRevision is not <= 0 && EntitlementSnapshotsV1.IsInstant(ack.AppliedAt) && ack.AppliedAt <= now &&
         ValidEnforcementActivation(ack) && ValidExceptionAck(ack) && IsValidDisposition(ack);
+#pragma warning restore CA1062
 
     private bool ValidAck(EntitlementAcknowledgementV1 ack) =>
         IsValidAcknowledgement(ack, clock.GetUtcNow());

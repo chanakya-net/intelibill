@@ -20,7 +20,9 @@ using static Intelibill.Application.Common.Licensing.LicenceOutcome;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class VerifiedTradingAuthorityLicensingTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData(48, null, "Licence.Expired")]
@@ -285,7 +287,9 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
 
     private sealed class FixtureTransport
     {
+#pragma warning disable IDE0032 // Interlocked and Volatile require addressable backing storage.
         private int _calls;
+#pragma warning restore IDE0032
         public int Calls => _calls;
         public Func<HttpRequestMessage, Task<HttpResponseMessage>> Respond { get; set; } =
             _ => throw new HttpRequestException("Fixture authority unavailable.");

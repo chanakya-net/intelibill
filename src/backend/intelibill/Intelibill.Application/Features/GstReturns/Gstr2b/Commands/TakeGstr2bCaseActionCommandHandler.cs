@@ -27,6 +27,7 @@ public sealed class TakeGstr2bCaseActionCommandHandler(
     IUnitOfWork unitOfWork,
     IBusinessClock clock)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<Gstr2bCaseDto>> HandleAsync(TakeGstr2bCaseActionCommand command, CancellationToken ct)
     {
@@ -82,6 +83,7 @@ public sealed class TakeGstr2bCaseActionCommandHandler(
         return await executor.ExecuteAsync(scope, command.Actor.UserId, command.CaseId, payload,
             token => ApplyAsync(intent, active => lease = active, token), ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Gstr2bCaseDto>> ApplyAsync(CaseIntent intent, Action<ShopLicenceLease> capture, CancellationToken ct)
     {
@@ -94,40 +96,19 @@ public sealed class TakeGstr2bCaseActionCommandHandler(
 
         capture(lease.Value);
 
-        var filingKey = await access.FilingKeyAsync(shop, period.ReturnPeriod, ct);
-        var locked = await returns.LockForTransitionAsync(filingKey, ct);
-        if (locked.Outcome != RowLockOutcome.Acquired || locked.Period is null)
+        var filing = await LockFilingAndCheckSourceAsync(intent, lease.Value, ct);
+        if (filing.IsError)
         {
-            return Errors.GstReturn.Busy;
+            return filing.Errors;
         }
 
-        if (locked.Period.Status == GstReturnStatus.Filed)
+        var source = await LockImportAndCaseAsync(intent, ct);
+        if (source.IsError)
         {
-            return ReturnErrors.AlreadyFiled;
+            return source.Errors;
         }
 
-        if (writeScope.CheckSource(lease.Value, shop, period.ReturnPeriod, now) is { } denial)
-        {
-            return denial;
-        }
-
-        var current = await repository.GetCurrentForUpdateAsync(period, ct);
-        if (current is null)
-        {
-            return Errors.Gstr2b.NotImported;
-        }
-
-        var item = await repository.GetCaseForUpdateAsync(period, command.CaseId, ct);
-        if (item is null)
-        {
-            return Errors.Gstr2b.CaseNotFound;
-        }
-
-        if (item.Version != command.ExpectedVersion)
-        {
-            return Errors.Gstr2b.CaseVersionConflict;
-        }
-
+        var (current, item) = source.Value;
         var before = item.Status;
         var applied = await verifier.ApplyAsync(command, current, item, now, ct);
         if (applied.IsError)
@@ -161,4 +142,56 @@ public sealed class TakeGstr2bCaseActionCommandHandler(
 
     private sealed record CaseIntent(
         TakeGstr2bCaseActionCommand Command, Gstr2bPeriodKey Period, Gstr2bShop Shop, string OperationId, DateTimeOffset Now);
+
+    private async Task<ErrorOr<(Gstr2bImport Import, Gstr2bMatchCase Case)>> LockImportAndCaseAsync(
+        CaseIntent intent,
+        CancellationToken ct)
+    {
+        var command = intent.Command;
+        var period = intent.Period;
+        var current = await repository.GetCurrentForUpdateAsync(period, ct);
+        if (current is null)
+        {
+            return Errors.Gstr2b.NotImported;
+        }
+
+        var item = await repository.GetCaseForUpdateAsync(period, command.CaseId, ct);
+        if (item is null)
+        {
+            return Errors.Gstr2b.CaseNotFound;
+        }
+
+        if (item.Version != command.ExpectedVersion)
+        {
+            return Errors.Gstr2b.CaseVersionConflict;
+        }
+
+        return (current, item);
+    }
+
+    private async Task<ErrorOr<Success>> LockFilingAndCheckSourceAsync(
+        CaseIntent intent,
+        ShopLicenceLease lease,
+        CancellationToken ct)
+    {
+        var (_, period, shop, _, now) = intent;
+        var filingKey = await access.FilingKeyAsync(shop, period.ReturnPeriod, ct);
+        var locked = await returns.LockForTransitionAsync(filingKey, ct);
+        if (locked.Outcome != RowLockOutcome.Acquired || locked.Period is null)
+        {
+            return Errors.GstReturn.Busy;
+        }
+
+        if (locked.Period.Status == GstReturnStatus.Filed)
+        {
+            return ReturnErrors.AlreadyFiled;
+        }
+
+        if (writeScope.CheckSource(lease, shop, period.ReturnPeriod, now) is { } denial)
+        {
+            return denial;
+        }
+
+        return Result.Success;
+    }
 }

@@ -15,7 +15,8 @@ public sealed partial class CapacityReductionTests
         var package = await fixture.PackageAsync(2, ShopNames);
         var (_, term) = await PurchaseAsync(package, "Month");
         Assert.Equal(true, await fixture.ScalarAsync(
-            "SELECT relforcerowsecurity FROM pg_class WHERE relname = 'scheduled_capacity_reductions' AND relnamespace = 'public'::regnamespace"));
+            "SELECT relforcerowsecurity FROM pg_class WHERE relname = 'scheduled_capacity_reductions' AND " +
+            "relnamespace = 'public'::regnamespace"));
 
         var solo = await PublishReductionPlanAsync(fixture, "single-shop", "Solo Migration", 1, 3, 6000L);
         fixture.At(February14);

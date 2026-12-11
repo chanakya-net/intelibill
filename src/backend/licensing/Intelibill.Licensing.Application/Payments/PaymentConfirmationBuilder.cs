@@ -7,6 +7,7 @@ namespace Intelibill.Licensing.Application.Payments;
 /// <summary>Versioned renderer: no live party, catalogue, access or term lookups.</summary>
 public static class PaymentConfirmationBuilder
 {
+#pragma warning disable CA1062 // An explicit null guard on snapshot would change exception behavior.
     public static byte[] Render(PaymentConfirmationSnapshotV1 snapshot)
     {
         if (snapshot.Policy != PaymentConfirmationsV1.Policy)
@@ -42,6 +43,7 @@ public static class PaymentConfirmationBuilder
         Terms(lines, snapshot.Terms);
         return Encoding.UTF8.GetBytes(string.Join('\n', lines) + "\n");
     }
+#pragma warning restore CA1062
 
     private static void Terms(List<string> lines, PaymentConfirmationTermsV1 t)
     {
@@ -52,7 +54,8 @@ public static class PaymentConfirmationBuilder
         lines.Add($"Accepted: {Instant(t.AcceptedAt)}; quote revision: {t.QuoteRevision.ToString(CultureInfo.InvariantCulture)}");
         lines.Add($"Accepted snapshot: {t.SnapshotHash}");
         lines.Add(
-            $"Policies: terms {Text(t.CustomerTermsVersion)}; refund {Text(t.RefundPolicyVersion)}; calendar {Text(t.CalendarVersion)}; renewal {Text(t.RenewalPolicyVersion)}");
+            $"Policies: terms {Text(t.CustomerTermsVersion)}; refund {Text(t.RefundPolicyVersion)}; "
+            + $"calendar {Text(t.CalendarVersion)}; renewal {Text(t.RenewalPolicyVersion)}");
         lines.Add($"Billing time zone: {t.BillingTimeZone}");
         foreach (var shop in t.Shops)
         {

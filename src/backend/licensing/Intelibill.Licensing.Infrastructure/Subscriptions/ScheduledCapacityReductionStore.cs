@@ -124,12 +124,10 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
         CapacityReductionPreviewV1 p,
         CapacityChangeSource source,
         IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed,
-        Guid actor,
-        Guid key,
-        string requestHash,
-        Guid replay,
+        (Guid Actor, Guid Key, string RequestHash, Guid Replay) operation,
         CancellationToken ct)
     {
+        var (actor, key, requestHash, replay) = operation;
         // Children first, header last: the deferred key on (account_id, preview_id, replay_id) ties every shop row to
         // the header written with the same delegation use. A shop is written only while it is still affiliated under
         // the request and name the source read.
@@ -144,18 +142,12 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
                             SELECT a.account_id, {p.PreviewId}, a.shop_id, a.shop_name, a.request_id, s.active_members, s.seat_hash,
                                 s.exceeds, {replay}
                             FROM unnest(
-                                {shops
-            .Select(s => s.ShopId).ToArray()},
-                                {shops
-            .Select(s => s.Name).ToArray()},
-                                {shops
-            .Select(s => s.RequestId).ToArray()},
-                                {shops
-            .Select(s => observed[s.ShopId].ActiveMembers).ToArray()},
-                                {shops
-            .Select(s => observed[s.ShopId].SeatHash).ToArray()},
-                                {shops
-            .Select(s => observed[s.ShopId].ActiveMembers > p.TargetMemberAllowance).ToArray()})
+                                {shops.Select(s => s.ShopId).ToArray()},
+                                {shops.Select(s => s.Name).ToArray()},
+                                {shops.Select(s => s.RequestId).ToArray()},
+                                {shops.Select(s => observed[s.ShopId].ActiveMembers).ToArray()},
+                                {shops.Select(s => observed[s.ShopId].SeatHash).ToArray()},
+                                {shops.Select(s => observed[s.ShopId].ActiveMembers > p.TargetMemberAllowance).ToArray()})
                                 AS s(shop_id, shop_name, request_id, active_members, seat_hash, exceeds)
                             JOIN public.current_shop_affiliations a ON a.account_id = {p.AccountId} AND a.shop_id = s.shop_id
                                 AND a.request_id = s.request_id AND a.shop_name = s.shop_name
@@ -268,14 +260,12 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
         ScheduledCapacityReductionV1 s,
         CapacityChangeSource source,
         IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed,
-        HashSet<Guid> retained,
-        long expectedSourceRevision,
-        Guid actor,
-        Guid key,
-        string requestHash,
-        Guid replay,
+        (HashSet<Guid> Retained, long ExpectedSourceRevision) selection,
+        (Guid Actor, Guid Key, string RequestHash, Guid Replay) operation,
         CancellationToken ct)
     {
+        var (retained, expectedSourceRevision) = selection;
+        var (actor, key, requestHash, replay) = operation;
         var shops = source.Shops
             .OrderBy(item => item.ShopId).ToArray();
         try
@@ -318,25 +308,19 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
         CancellationToken ct) =>
         db.Database.ExecuteSqlAsync(
             $"""
-                            INSERT INTO public.scheduled_capacity_reduction_shops
-                                (account_id, schedule_id, shop_id, shop_name, affiliation_request_id, retained, active_members, seat_hash, replay_id)
-                            SELECT a.account_id, {s.ScheduleId}, a.shop_id, a.shop_name, a.request_id, x.kept, x.active_members, x.seat_hash, {replay}
-                            FROM unnest(
-                                {shops
-        .Select(x => x.ShopId).ToArray()},
-                                {shops
-        .Select(x => x.Name).ToArray()},
-                                {shops
-        .Select(x => x.RequestId).ToArray()},
-                                {shops
-        .Select(x => retained.Contains(x.ShopId)).ToArray()},
-                                {shops
-        .Select(x => observed[x.ShopId].ActiveMembers).ToArray()},
-                                {shops
-        .Select(x => observed[x.ShopId].SeatHash).ToArray()})
-                                AS x(shop_id, shop_name, request_id, kept, active_members, seat_hash)
-                            JOIN public.current_shop_affiliations a ON a.account_id = {s.AccountId} AND a.shop_id = x.shop_id
-                                AND a.request_id = x.request_id AND a.shop_name = x.shop_name
-                            """,
+            INSERT INTO public.scheduled_capacity_reduction_shops
+                (account_id, schedule_id, shop_id, shop_name, affiliation_request_id, retained, active_members, seat_hash, replay_id)
+            SELECT a.account_id, {s.ScheduleId}, a.shop_id, a.shop_name, a.request_id, x.kept, x.active_members, x.seat_hash, {replay}
+            FROM unnest(
+                {shops.Select(x => x.ShopId).ToArray()},
+                {shops.Select(x => x.Name).ToArray()},
+                {shops.Select(x => x.RequestId).ToArray()},
+                {shops.Select(x => retained.Contains(x.ShopId)).ToArray()},
+                {shops.Select(x => observed[x.ShopId].ActiveMembers).ToArray()},
+                {shops.Select(x => observed[x.ShopId].SeatHash).ToArray()})
+                AS x(shop_id, shop_name, request_id, kept, active_members, seat_hash)
+            JOIN public.current_shop_affiliations a ON a.account_id = {s.AccountId} AND a.shop_id = x.shop_id
+                AND a.request_id = x.request_id AND a.shop_name = x.shop_name
+            """,
             ct);
 }

@@ -8,9 +8,11 @@ namespace Intelibill.Application.Common.Licensing;
 
 public sealed class LicenceActionPolicy : ILicenceActionPolicy
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public LicenceDecision Decide(LicenceAction action, ShopLicenseState? shop, AccountLicenseRestriction? account,
         LicenseProofIssuance? proofs, DateTimeOffset now, bool activationPending = false,
         bool enforcementEnabled = false)
+#pragma warning restore IB1004
     {
         var phase = GetPhase(shop, account, proofs, now);
         // An otherwise operating head stays in the pending row until this shop's own seat check activates its slot.

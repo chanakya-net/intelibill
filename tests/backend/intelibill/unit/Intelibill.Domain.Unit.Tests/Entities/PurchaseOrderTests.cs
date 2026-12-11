@@ -71,8 +71,8 @@ public class PurchaseOrderTests
         var po = PurchaseOrder.CreateDraft(Guid.NewGuid(), "PO-2026-000001", null, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Free sample", 3, 0m);
 
-        Assert.Single(po.Lines);
-        Assert.Equal(0m, po.Lines[0].LineTotal);
+        var orderLine = Assert.Single(po.Lines);
+        Assert.Equal(0m, orderLine.LineTotal);
         Assert.Equal(0m, po.ExpectedTotal);
     }
 

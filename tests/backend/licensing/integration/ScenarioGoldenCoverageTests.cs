@@ -9,8 +9,10 @@ public sealed class ScenarioGoldenCoverageTests
     {
         Assert.SkipWhen(WireContractFiles.Updating, "Coverage assertions exercise replay mode, not recording.");
         var expected = new JsonObject { ["covered"] = new JsonObject(), ["missed"] = new JsonObject() };
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var goldens = new ScenarioGoldens("coverage-probe", expected: expected);
-        await goldens.MatchAsync("covered", new JsonObject());
+#pragma warning restore CA2000
+        await goldens.MatchAsync("covered", []);
 
         var error = await Record.ExceptionAsync(async () => await goldens.DisposeAsync());
 
@@ -25,7 +27,7 @@ public sealed class ScenarioGoldenCoverageTests
         var expected = new JsonObject { ["covered"] = new JsonObject() };
         var goldens = new ScenarioGoldens("coverage-probe", expected: expected);
 
-        await goldens.MatchAsync("covered", new JsonObject());
+        await goldens.MatchAsync("covered", []);
 
         await goldens.DisposeAsync();
     }

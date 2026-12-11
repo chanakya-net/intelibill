@@ -16,6 +16,7 @@ public sealed class UpdateMyProfileCommandHandler(
     IUserRepository userRepository,
     IUnitOfWork unitOfWork)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<UserDto>> HandleAsync(
         UpdateMyProfileCommand command,
@@ -64,4 +65,5 @@ public sealed class UpdateMyProfileCommandHandler(
 
         return new UserDto(user.Id, user.Email, user.PhoneNumber, user.FirstName, user.LastName, user.Language);
     }
+#pragma warning restore CA1062
 }

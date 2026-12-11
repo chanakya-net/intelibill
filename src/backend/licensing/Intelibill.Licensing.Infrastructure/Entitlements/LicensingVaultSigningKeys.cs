@@ -24,6 +24,7 @@ public sealed class LicensingVaultSigningKeys(TimeProvider clock, Func<Uri, stri
     {
     }
 
+#pragma warning disable CA1062 // An explicit null guard on acceptsPublicKey and reference would change exception behavior.
     /// <summary>Returns the signing client, or null while the vault key is disabled, the wrong size or not accepted.</summary>
     public async Task<CryptographyClient?> ResolveAsync(
         LicensingVaultKeyReference reference,
@@ -53,6 +54,7 @@ public sealed class LicensingVaultSigningKeys(TimeProvider clock, Func<Uri, stri
             _gate.Release();
         }
     }
+#pragma warning restore CA1062
 
     public void Dispose() => _gate.Dispose();
 

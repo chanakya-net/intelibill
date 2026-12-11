@@ -11,8 +11,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class ProviderSwitchTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task DefinitivelyFailedAttemptKeepsItsOutcomeWhenHistoricalProfileIsMissing()
+#pragma warning restore CA1506
     {
         var clock = new BillingDelegationClock { Now = WholeSecondStart };
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, clock, Settings());
@@ -44,6 +46,7 @@ public sealed partial class ProviderSwitchTests
         Assert.Equal(0L, await fixture.CountAsync("verified_payments"));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData("ProviderId", "not-loaded", "MissingProfile")]
     [InlineData("AccountId", "missing-a", "MissingProfile")]
@@ -51,6 +54,7 @@ public sealed partial class ProviderSwitchTests
     [InlineData("ConfigurationVersion", "a/not-loaded", "MissingProfile")]
     [InlineData("WebhookSecretReference", "Missing:Secret", "CredentialUnavailable")]
     public async Task MissingHistoricalConfigurationNeedsReviewAndRecoversOriginalAttempt(string field, string missing, string reason)
+#pragma warning restore CA1506
     {
         var clock = new BillingDelegationClock { Now = WholeSecondStart };
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, clock, WebhookSettings());

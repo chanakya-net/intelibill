@@ -2,12 +2,12 @@ using ClosedXML.Excel;
 using Intelibill.Application.Features.Exports.ProfitLoss;
 using Intelibill.Application.Features.Exports.ProfitLoss.DTOs;
 using Intelibill.Infrastructure.Services.Exports.Streaming;
-using System.Text.RegularExpressions;
 
 namespace Intelibill.Infrastructure.Services.Exports;
 
 public sealed class ProfitLossExcelExportRenderer : IProfitLossExcelExportRenderer
 {
+#pragma warning disable CA1062 // An explicit null guard on dataset would change exception behavior.
     public Task<ProfitLossExportResult> RenderAsync(ProfitLossExportDatasetDto dataset, CancellationToken cancellationToken)
     {
         using var workbook = new XLWorkbook();
@@ -39,6 +39,7 @@ public sealed class ProfitLossExcelExportRenderer : IProfitLossExcelExportRender
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             BuildFileName(dataset.Metadata)));
     }
+#pragma warning restore CA1062
 
     public Task WriteToStreamAsync(
         ProfitLossExportDatasetDto dataset,
@@ -256,17 +257,7 @@ public sealed class ProfitLossExcelExportRenderer : IProfitLossExcelExportRender
 
     internal static string BuildFileName(ProfitLossExportMetadataDto metadata)
     {
-        var sanitizedShop = SanitizeShopName(metadata.ShopName);
+        var sanitizedShop = ExportFileNameBuilder.SanitizeShopName(metadata.ShopName);
         return $"{sanitizedShop}-profit-loss-{metadata.From:yyyy-MM-dd}-to-{metadata.To:yyyy-MM-dd}.xlsx";
-    }
-
-    private static string SanitizeShopName(string shopName)
-    {
-        var lower = shopName.ToLowerInvariant();
-        var withHyphens = Regex.Replace(lower, @"\s+", "-");
-        var safe = Regex.Replace(withHyphens, @"[^a-z0-9\-]", string.Empty);
-        var collapsed = Regex.Replace(safe, "-{2,}", "-");
-        var trimmed = collapsed.Trim('-');
-        return string.IsNullOrEmpty(trimmed) ? "shop" : trimmed;
     }
 }

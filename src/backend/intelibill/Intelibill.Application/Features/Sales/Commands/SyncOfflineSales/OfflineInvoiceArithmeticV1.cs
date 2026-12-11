@@ -63,14 +63,7 @@ internal static class OfflineInvoiceArithmeticV1
             }
         }
 
-        var saleDiscount = SaleDiscount(sale, eligible);
-        var weights = new BigInteger[count];
-        for (var i = 0; i < count; i++)
-        {
-            weights[i] = sale.Items[i].IsServiceLine || beforeSale[i] <= 0 ? BigInteger.Zero : beforeSale[i];
-        }
-
-        var allocation = AllocateLargestRemainder(saleDiscount, weights);
+        var allocation = AllocateSaleDiscount(sale, eligible, beforeSale);
 
         var lines = new List<OfflineExpectedLine>(count);
         var subtotal = BigInteger.Zero;
@@ -259,4 +252,20 @@ internal static class OfflineInvoiceArithmeticV1
     private static BigInteger Scaled(decimal value, int scale) => new(value * PowersOfTen[scale]);
 
     private static decimal Money(BigInteger cents) => (decimal)cents / 100m;
+
+    private static BigInteger[] AllocateSaleDiscount(
+        OfflineSaleSyncCommand sale,
+        BigInteger eligible,
+        BigInteger[] beforeSale)
+    {
+        var count = beforeSale.Length;
+        var saleDiscount = SaleDiscount(sale, eligible);
+        var weights = new BigInteger[count];
+        for (var i = 0; i < count; i++)
+        {
+            weights[i] = sale.Items[i].IsServiceLine || beforeSale[i] <= 0 ? BigInteger.Zero : beforeSale[i];
+        }
+
+        return AllocateLargestRemainder(saleDiscount, weights);
+    }
 }

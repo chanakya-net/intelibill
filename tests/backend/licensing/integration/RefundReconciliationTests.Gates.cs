@@ -13,17 +13,19 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class RefundReconciliationTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData("Development")]
     [InlineData("Testing")]
     public async Task LivePinNeverDispatchesRefundPostOnLocalHostsWhileTestAndSimulatorDispatch(string hostEnvironment)
+#pragma warning restore CA1506
     {
         const string liveKey = "rzp_live_refund-reconciliation";
         const string liveSecret = "live-fixture-secret";
         const string testKey = "rzp_test_refund-reconciliation";
         const string testSecret = "test-fixture-secret";
-        var liveFake = new FakeRazorpay(liveKey, liveSecret, sequenceStart: 100);
-        var testFake = new FakeRazorpay(testKey, testSecret, sequenceStart: 500);
+        using var liveFake = new FakeRazorpay(liveKey, liveSecret, sequenceStart: 100);
+        using var testFake = new FakeRazorpay(testKey, testSecret, sequenceStart: 500);
         using var transport = new PinCountingTransport(liveFake, testFake, liveKey, liveSecret);
         var settings = MultiEnvironmentSettings(liveKey, liveSecret, testKey, testSecret);
 
@@ -99,7 +101,7 @@ public sealed partial class RefundReconciliationTests
     [Fact]
     public async Task BelowMinimumRefundIsDurablyHeldWithBoundedSchedulingWhileMinimumDispatches()
     {
-        var fake = new FakeRazorpay("rzp_test_min", "min-secret");
+        using var fake = new FakeRazorpay("rzp_test_min", "min-secret");
         var settings = RazorpayPlusSimulatorSettings("rzp_test_min", "min-secret");
         await using var fixture = await RefundApprovalTests.StartAsync(database, Instant, settings, razorpayHandler: fake);
         fake.Clock = () => fixture.Checkout.CheckoutClock.Now;
@@ -148,7 +150,7 @@ public sealed partial class RefundReconciliationTests
     [Fact]
     public async Task TemporarilyMissingRazorpayCredentialsStayRecoverableAfterRestoration()
     {
-        var fake = new FakeRazorpay("rzp_test_cred", "cred-secret");
+        using var fake = new FakeRazorpay("rzp_test_cred", "cred-secret");
         var settings = RazorpayPlusSimulatorSettings("rzp_test_cred", "cred-secret");
         await using var fixture = await RefundApprovalTests.StartAsync(database, Instant, settings, razorpayHandler: fake);
         fake.Clock = () => fixture.Checkout.CheckoutClock.Now;
@@ -240,8 +242,10 @@ public sealed partial class RefundReconciliationTests
         return settings;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static void AddRazorpayProfile(Dictionary<string, string?> settings, int index, string id, string account,
         string environment, string version, string reference, string keyId, string secret)
+#pragma warning restore IB1004
     {
         settings[$"Payments:Profiles:{index}:Id"] = id;
         settings[$"Payments:Profiles:{index}:ProviderId"] = "razorpay";

@@ -274,7 +274,7 @@ public sealed class RazorpayCheckoutTestsEvidence(LicensingPostgreSqlFixture dat
     [InlineData("Payments:Razorpay:KeyId", "rzp_test_otheraccount")]
     public async Task CredentialsThatTheProviderDoesNotRecogniseNeverProduceVerifiedFunds(string key, string value)
     {
-        var fake = new FakeRazorpay();
+        using var fake = new FakeRazorpay();
         var settings = FakeRazorpay.Settings();
         settings[key] = value;
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(

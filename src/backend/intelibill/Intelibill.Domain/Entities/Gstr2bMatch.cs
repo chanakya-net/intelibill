@@ -26,6 +26,8 @@ public sealed class Gstr2bMatch : BaseEntity
     public bool IsUserConfirmed { get; private set; }
     public Gstr2bAmounts Deltas => new(TaxableDifference, IgstDifference, CgstDifference, SgstDifference, CessDifference);
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on import would change exception behavior.
     public static Gstr2bMatch Create(
         Gstr2bImport import,
         string matchKey,
@@ -54,4 +56,6 @@ public sealed class Gstr2bMatch : BaseEntity
             IsUserConfirmed = isUserConfirmed,
             CreatedAt = import.ImportedAt,
         };
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 }

@@ -145,23 +145,21 @@ public sealed partial class BoundedOfflineAcceptanceTests
     private static async Task<string> AssertMissedSuspensionProviderViewAsync(
         EntitlementDeliveryFixture fixture,
         Guid account,
-        Guid shopId,
-        string invoiceNumber,
-        DateTimeOffset permitValidUntil,
+        HeldCase held,
         DateTimeOffset replayAt)
     {
         await DrainBothAsync(fixture);
         using var support = await ReviewedShopReopeningTests.SignInAsync(fixture, "support");
         fixture.Hosts.StatusClock.Now = replayAt.AddMinutes(1);
-        var provider = await ReadProviderDevicePermitsAsync(support, account, shopId);
+        var provider = await ReadProviderDevicePermitsAsync(support, account, held.ShopId);
         var deviceRow = Assert.Single(provider.GetProperty("devices").EnumerateArray());
         // The provider sees contact times only: the later replay is the device's last contact, not a new receipt.
-        Assert.Equal((permitValidUntil, replayAt, true, "Unknown"), (
+        Assert.Equal((held.Permit.ValidUntil, replayAt, true, "Unknown"), (
             deviceRow.GetProperty("knownPermitEnd").GetDateTimeOffset(),
             deviceRow.GetProperty("lastSynchronizedAt").GetDateTimeOffset(),
             deviceRow.GetProperty("outstanding").GetBoolean(),
             provider.GetProperty("disconnectedQueues").GetString()));
-        Assert.DoesNotContain(invoiceNumber, provider.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain(held.Sale.InvoiceNumber, provider.GetRawText(), StringComparison.Ordinal);
         return deviceRow.GetProperty("deviceRef").GetString()!;
     }
 
@@ -343,9 +341,11 @@ public sealed partial class BoundedOfflineAcceptanceTests
             var (otherShop, _, _) = await PreparePaidShopAsync(fixture, at);
             var manager = await SignInAsync(fixture.Hosts, ShopRole.Manager, existingShop: shop.ShopId);
             var staff = await SignInAsync(fixture.Hosts, ShopRole.Staff, existingShop: shop.ShopId);
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             return new(
                 shop.Client, await CreateSecondSessionClientAsync(fixture, shop.Email), otherShop.Client,
                 manager.Client, staff.Client, staff.UserId, await RestrictionPropagationTests.SignInSecurityAsync(fixture));
+#pragma warning restore CA2000
         }
 
         public void Dispose()

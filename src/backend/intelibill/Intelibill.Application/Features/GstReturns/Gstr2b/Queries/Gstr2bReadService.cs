@@ -84,7 +84,7 @@ public sealed class Gstr2bReadService(Gstr2bAccess access, IGstReturnPeriodRepos
         var filed = await IsFiledAsync(shop, month, ct);
         if (imported is null)
         {
-            return new Gstr2bReport(Summarize(shop, month, null, [], [], [], false, filed), [], [], []);
+            return new Gstr2bReport(Summarize(shop, month, null, new MatchingData([], [], []), false, filed), [], [], []);
         }
 
         var matches = await repository.ListMatchesAsync(key, imported.Id, null, null, 0, Gstr2bPeriodSynchronizer.MaxMatches, ct);
@@ -100,7 +100,7 @@ public sealed class Gstr2bReadService(Gstr2bAccess access, IGstReturnPeriodRepos
         var archive = allLines.Where(line => !matchedIds.Contains(line.Id)).Select(Gstr2bDocumentDto.From).ToArray();
         var changed = await repository.HasBookChangesAsync(key, imported.LastMatchedAt, ct);
         return new Gstr2bReport(
-            Summarize(shop, month, imported, rows, allLines, cases.Items, changed, filed),
+            Summarize(shop, month, imported, new MatchingData(rows, allLines, cases.Items), changed, filed),
             rows, cases.Items.Select(Gstr2bCaseDto.From).ToArray(), archive);
     }
 
@@ -181,16 +181,21 @@ public sealed class Gstr2bReadService(Gstr2bAccess access, IGstReturnPeriodRepos
     private static decimal DocumentDifference(Gstr2bLine? portal, Gstr2bBookCandidate? book) =>
         portal is not null && book is not null ? book.DocumentValue - portal.DocumentValue : 0m;
 
+    private readonly record struct MatchingData(
+        Gstr2bMatchDto[] Rows,
+        IReadOnlyList<Gstr2bLine> Portal,
+        IReadOnlyList<Gstr2bMatchCase> Cases);
+
     private static Gstr2bSummaryDto Summarize(
         Gstr2bShop shop,
         GstReturnMonth month,
         Gstr2bImportHeader? imported,
-        Gstr2bMatchDto[] rows,
-        IReadOnlyList<Gstr2bLine> portal,
-        IReadOnlyList<Gstr2bMatchCase> cases,
+        MatchingData matchingData,
         bool changed,
         bool filed)
     {
+        var (rows, portal, cases) = matchingData;
+
         var counts = rows.ToLookup(row => row.Outcome);
         var advice = rows.ToLookup(row => row.ImsAdvice);
         var portalTotal = imported?.Totals ?? default;

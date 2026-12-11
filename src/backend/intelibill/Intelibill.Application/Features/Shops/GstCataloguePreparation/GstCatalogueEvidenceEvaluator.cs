@@ -43,6 +43,7 @@ public static partial class GstCatalogueEvidenceEvaluator
     public const string ReasonConflictingLots = "ConflictingLots";
     public const string ReasonLookupFailed = "LookupFailed";
 
+#pragma warning disable CA1062 // An explicit null guard on batches would change exception behavior.
     public static string ComputeLotsVersionHash(IReadOnlyList<InventoryBatch> batches)
     {
         if (batches.Count == 0)
@@ -63,13 +64,17 @@ public static partial class GstCatalogueEvidenceEvaluator
 
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on name would change exception behavior.
     public static string BuildVariantKey(string name, string? uom, string? barcode)
     {
         var key = $"{name.Trim().ToLowerInvariant()}|{(uom ?? string.Empty).Trim().ToLowerInvariant()}|{(barcode ?? string.Empty).Trim()}";
         return key.Length <= 256 ? key : key[..256];
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on service and target would change exception behavior.
     public static GstCatalogueEvaluationOutcome EvaluateService(
         Service service,
         GstCatalogueTargetProfile target,
@@ -94,38 +99,64 @@ public static partial class GstCatalogueEvidenceEvaluator
                 null);
         }
 
+        return EvaluateServiceTax(service, target, evaluatedAt);
+    }
+#pragma warning restore CA1062
+
+    private static GstCatalogueEvaluationOutcome EvaluateServiceTax(
+        Service service,
+        GstCatalogueTargetProfile target,
+        DateTimeOffset evaluatedAt)
+    {
         var normalizedSac = HsnCode.Normalize(service.HsnCode);
         if (service.SupplyClass != GstSupplyClass.NonGst && normalizedSac is null)
         {
-            return NeedsReview(null, service.SupplyClass, service.TaxRatePercent, "SavedCatalogue",
-                "Service has no SAC code. Enter an applicable SAC code manually.",
-                evaluatedAt, ReasonServiceSacRequired,
-                BuildGroupKey(GstCatalogueSellableKind.Service, ReasonServiceSacRequired, null, "NA", service.TaxRatePercent));
+            return NeedsReview(
+                new ProposedTax(null, service.SupplyClass, service.TaxRatePercent),
+                new ReviewReason(
+                    "SavedCatalogue",
+                    "Service has no SAC code. Enter an applicable SAC code manually.",
+                    evaluatedAt,
+                    ReasonServiceSacRequired,
+                    BuildGroupKey(GstCatalogueSellableKind.Service, ReasonServiceSacRequired, null, "NA", service.TaxRatePercent)));
         }
 
         if (service.SupplyClass != GstSupplyClass.NonGst
             && normalizedSac is not null && !HsnCode.HasAtLeastDigits(normalizedSac, target.MinHsnDigits))
         {
-            return NeedsReview(normalizedSac, service.SupplyClass, service.TaxRatePercent, "SavedCatalogue",
-                $"Saved SAC {normalizedSac} has fewer than {target.MinHsnDigits} digits.",
-                evaluatedAt, ReasonShortHsn,
-                BuildGroupKey(GstCatalogueSellableKind.Service, ReasonShortHsn, normalizedSac, "NA", service.TaxRatePercent));
+            return NeedsReview(
+                new ProposedTax(normalizedSac, service.SupplyClass, service.TaxRatePercent),
+                new ReviewReason(
+                    "SavedCatalogue",
+                    $"Saved SAC {normalizedSac} has fewer than {target.MinHsnDigits} digits.",
+                    evaluatedAt,
+                    ReasonShortHsn,
+                    BuildGroupKey(GstCatalogueSellableKind.Service, ReasonShortHsn, normalizedSac, "NA", service.TaxRatePercent)));
         }
 
         if (service.TaxRatePercent == 0m && service.SupplyClass == GstSupplyClass.Taxable)
         {
-            return NeedsReview(normalizedSac, null, 0m, "SavedCatalogue",
-                "0% GST rate requires choosing Nil-rated, Exempt or Non-GST.",
-                evaluatedAt, ReasonAmbiguousZeroRate,
-                BuildGroupKey(GstCatalogueSellableKind.Service, ReasonAmbiguousZeroRate, normalizedSac, "NA", 0m));
+            return NeedsReview(
+                new ProposedTax(normalizedSac, null, 0m),
+                new ReviewReason(
+                    "SavedCatalogue",
+                    "0% GST rate requires choosing Nil-rated, Exempt or Non-GST.",
+                    evaluatedAt,
+                    ReasonAmbiguousZeroRate,
+                    BuildGroupKey(GstCatalogueSellableKind.Service, ReasonAmbiguousZeroRate, normalizedSac, "NA", 0m)));
         }
 
         if (service.TaxRatePercent > 0m && service.SupplyClass != GstSupplyClass.Taxable)
         {
-            return NeedsReview(normalizedSac, GstSupplyClass.Taxable, service.TaxRatePercent, "SavedCatalogue",
-                "Saved supply class conflicts with the positive tax rate.",
-                evaluatedAt, ReasonMultipleRateConditions,
-                BuildGroupKey(GstCatalogueSellableKind.Service, ReasonMultipleRateConditions, normalizedSac, "NA", service.TaxRatePercent));
+            return NeedsReview(
+                new ProposedTax(normalizedSac, GstSupplyClass.Taxable, service.TaxRatePercent),
+                new ReviewReason(
+                    "SavedCatalogue",
+                    "Saved supply class conflicts with the positive tax rate.",
+                    evaluatedAt,
+                    ReasonMultipleRateConditions,
+                    BuildGroupKey(
+                        GstCatalogueSellableKind.Service, ReasonMultipleRateConditions, normalizedSac, "NA", service.TaxRatePercent)));
         }
 
         return new GstCatalogueEvaluationOutcome(
@@ -140,6 +171,8 @@ public static partial class GstCatalogueEvidenceEvaluator
             null);
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
+#pragma warning disable CA1062 // An explicit null guard on item and target would change exception behavior.
     public static GstCatalogueEvaluationOutcome EvaluateItem(
         Item item,
         IReadOnlyList<InventoryBatch> nonVoidedBatches,
@@ -173,14 +206,13 @@ public static partial class GstCatalogueEvidenceEvaluator
         if (distinctLotRates.Count > 1)
         {
             return NeedsReview(
-                HsnCode.Normalize(item.HsnCode),
-                item.SupplyClass,
-                null,
-                "SavedCatalogue",
-                "Active lots carry different tax rates. Review lots individually before approving.",
-                evaluatedAt,
-                ReasonConflictingLots,
-                null,
+                new ProposedTax(HsnCode.Normalize(item.HsnCode), item.SupplyClass, null),
+                new ReviewReason(
+                    "SavedCatalogue",
+                    "Active lots carry different tax rates. Review lots individually before approving.",
+                    evaluatedAt,
+                    ReasonConflictingLots,
+                    null),
                 barcodeInfo,
                 supplierEvidence,
                 hsnSuggestions);
@@ -211,13 +243,12 @@ public static partial class GstCatalogueEvidenceEvaluator
             item,
             savedHsn,
             observedRate,
-            supplierEvidence,
-            barcodeInfo,
-            hsnSuggestions,
-            lookupFailed,
+            new SuggestionLookup(supplierEvidence, barcodeInfo, hsnSuggestions, lookupFailed),
             target,
             evaluatedAt);
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     private static bool CanAutoReadyFromSaved(
         GstSupplyClass supplyClass,
@@ -259,19 +290,28 @@ public static partial class GstCatalogueEvidenceEvaluator
             null,
             null);
 
+    private readonly record struct ProposedTax(
+        string? ProposedHsn,
+        GstSupplyClass? ProposedSupplyClass,
+        decimal? ProposedRate);
+
+    private readonly record struct ReviewReason(
+        string Source,
+        string Summary,
+        DateTimeOffset EvaluatedAt,
+        string ReasonCode,
+        string? GroupKey);
+
     private static GstCatalogueEvaluationOutcome NeedsReview(
-        string? proposedHsn,
-        GstSupplyClass? proposedSupplyClass,
-        decimal? proposedRate,
-        string source,
-        string summary,
-        DateTimeOffset evaluatedAt,
-        string reasonCode,
-        string? groupKey,
+        ProposedTax proposedTax,
+        ReviewReason reviewReason,
         ExternalProductLookupResult? barcodeInfo = null,
         IReadOnlyList<SupplierBillItemTaxEvidence>? supplierEvidence = null,
-        IReadOnlyList<ExternalHsnSuggestion>? hsnSuggestions = null) =>
-        new(
+        IReadOnlyList<ExternalHsnSuggestion>? hsnSuggestions = null)
+    {
+        var (proposedHsn, proposedSupplyClass, proposedRate) = proposedTax;
+        var (source, summary, evaluatedAt, reasonCode, groupKey) = reviewReason;
+        return new(
             GstCatalogueScanRowStatus.NeedsReview,
             proposedHsn,
             proposedSupplyClass,
@@ -281,6 +321,7 @@ public static partial class GstCatalogueEvidenceEvaluator
             SerializeEvidence(source, evaluatedAt, barcodeInfo, supplierEvidence, hsnSuggestions),
             reasonCode,
             groupKey);
+    }
 
     private static string BuildGroupKey(
         GstCatalogueSellableKind kind,

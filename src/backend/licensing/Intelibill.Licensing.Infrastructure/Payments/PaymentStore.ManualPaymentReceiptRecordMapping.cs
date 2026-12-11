@@ -29,13 +29,14 @@ internal sealed partial class PaymentStore
 
     private static ManualPaymentReceiptRecord CreateManualPaymentReceiptRecordForSaveManual(
         ManualPaymentReceipt receipt,
-        Guid account,
-        Guid order,
+        (Guid Account, Guid Order) target,
         AdminSessionCaller caller,
         String protectedPayload,
         String digest,
-        ConfirmManualPayment command) =>
-        new ManualPaymentReceiptRecord
+        ConfirmManualPayment command)
+    {
+        var (account, order) = target;
+        return new ManualPaymentReceiptRecord
         {
 
             ReceiptId = receipt.ReceiptId,
@@ -60,4 +61,5 @@ internal sealed partial class PaymentStore
             QuoteRevision = command.ExpectedRevision,
             SnapshotHash = command.SnapshotHash,
         };
+    }
 }

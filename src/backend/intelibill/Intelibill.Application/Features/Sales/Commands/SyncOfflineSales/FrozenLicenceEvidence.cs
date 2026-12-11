@@ -66,8 +66,10 @@ public sealed class FrozenLicenceEvidence(JsonElement value)
         public override FrozenLicenceEvidence Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
             new(JsonElement.ParseValue(ref reader));
 
+#pragma warning disable CA1062 // An explicit null guard on evidence would change exception behavior.
         public override void Write(Utf8JsonWriter writer, FrozenLicenceEvidence evidence, JsonSerializerOptions options) =>
             evidence.WriteTo(writer);
+#pragma warning restore CA1062
     }
 
     // jsonb may reorder properties. Stable ordering keeps replay and a device resend on the same hash.

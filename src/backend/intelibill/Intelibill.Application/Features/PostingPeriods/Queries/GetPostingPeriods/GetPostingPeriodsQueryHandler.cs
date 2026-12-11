@@ -16,6 +16,7 @@ public sealed class GetPostingPeriodsQueryHandler(
     IPostingPeriodRepository periodRepository,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<PostingPeriodListDto>> HandleAsync(
         GetPostingPeriodsQuery query,
@@ -62,4 +63,5 @@ public sealed class GetPostingPeriodsQueryHandler(
 
         return new PostingPeriodListDto(fiscalYear, months);
     }
+#pragma warning restore CA1062
 }

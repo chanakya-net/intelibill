@@ -234,6 +234,7 @@ public sealed class DiscountRulePersistenceTests(PostgreSqlTestFixture fixture) 
         return (batch.Id, item.Id);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static DiscountRule CreateRule(
         Guid shopId,
         DiscountRuleType ruleType,
@@ -243,6 +244,7 @@ public sealed class DiscountRulePersistenceTests(PostgreSqlTestFixture fixture) 
         DateTimeOffset? startsAt = null,
         DateTimeOffset? endsAt = null,
         decimal? thresholdAmount = null)
+#pragma warning restore IB1004
     {
         return DiscountRule.Create(
             shopId,

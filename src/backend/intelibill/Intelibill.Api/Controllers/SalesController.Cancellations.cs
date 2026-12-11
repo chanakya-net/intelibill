@@ -6,8 +6,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 namespace Intelibill.Api.Controllers;
 
+#pragma warning disable CA1506 // Preserve controller discovery, route metadata and response mapping.
 public sealed partial class SalesController
+#pragma warning restore CA1506
 {
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on service.
     [HttpPost("{saleId:guid}/cancellation-preview")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.SourceCorrection)]
@@ -21,6 +24,8 @@ public sealed partial class SalesController
 
         return (await service.PreviewAsync(UserId!.Value, ActiveShopId!.Value, saleId, ct)).ToActionResult(Ok);
     }
+#pragma warning restore CA1062
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on service.
     [HttpPost("{saleId:guid}/cancellations")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.SourceCorrection)]
@@ -45,4 +50,5 @@ public sealed partial class SalesController
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 }

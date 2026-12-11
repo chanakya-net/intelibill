@@ -41,13 +41,14 @@ internal sealed partial class MerchantBillingClient
 
         var digest = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
             new { accountId, request.OperationKey, request.ExpectedOwnerRevision, request.RecipientKind, recipient })));
-        return await SendInvitationAsync(caller, accountId, path, request, recipient, digest, cancellationToken);
+        return await SendInvitationAsync(caller, accountId, path, request, (recipient, digest), cancellationToken);
     }
 
     private async Task<ErrorOr<BillingInvitationAcknowledgementV1>> SendInvitationAsync(MerchantBillingCaller caller,
-        Guid accountId, string path, MerchantBillingInvitation request, string recipient, string digest,
+        Guid accountId, string path, MerchantBillingInvitation request, (string Recipient, string Digest) destination,
         CancellationToken cancellationToken)
     {
+        var (recipient, digest) = destination;
         var actor = await ResolveVerifiedRecipientAsync(request.RecipientKind, recipient, cancellationToken);
         if (actor.IsError)
         {

@@ -114,7 +114,7 @@ public sealed partial class AccessStatusTests
     [Fact]
     public async Task ShopStatusDiscardsTheReplyWhenMembershipChangesInFlight()
     {
-        var transport = new AfterSuccessfulRequestTransport();
+        using var transport = new AfterSuccessfulRequestTransport();
         await using var host = await StartAsync(database, Utc("2027-02-10T00:00:00Z"), inner =>
         {
             transport.InnerHandler = inner;
@@ -147,7 +147,7 @@ public sealed partial class AccessStatusTests
     [Fact]
     public async Task AccountSetupRecoversTheSameAccountWhenTheCreatedReplyIsLost()
     {
-        var transport = new AfterSuccessfulRequestTransport { Path = MerchantBillingDelegationV1.AccountsPath };
+        using var transport = new AfterSuccessfulRequestTransport { Path = MerchantBillingDelegationV1.AccountsPath };
         transport.AfterSuccess = () =>
         {
             transport.AfterSuccess = null;

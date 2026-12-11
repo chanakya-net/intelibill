@@ -80,6 +80,7 @@ public abstract class GstReturnTestBase(
         return JsonElement.Parse(content).Clone();
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private protected static async Task<JsonElement> FileReturnAsync(
         Shop shop,
         string slug,
@@ -88,6 +89,7 @@ public abstract class GstReturnTestBase(
         DateOnly filedOn,
         string arn = ValidArn,
         string? operationKey = null)
+#pragma warning restore IB1004
     {
         using var response = await SendAsync(shop, HttpMethod.Post, $"/api/gst-returns/{slug}/{period}/file", new
         {

@@ -39,6 +39,7 @@ public sealed class InventoryAdjustment : BaseEntity
     public void LinkDisposition(Guid changeId) => DispositionChangeId = changeId;
     private InventoryAdjustment() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<InventoryAdjustment> Create(
         Guid shopId,
         Guid itemId,
@@ -57,18 +58,19 @@ public sealed class InventoryAdjustment : BaseEntity
         Guid performedBy,
         string? notes,
         Guid createdBy)
+#pragma warning restore IB1004
     {
         var validation = ValidateAdjustment(
             adjustmentNumber,
             direction,
             reason,
-            quantity,
+            (quantity,
             unitCost,
-            costImpact,
-            batchQuantityBefore,
+            costImpact),
+            (batchQuantityBefore,
             batchQuantityAfter,
             inventoryQuantityBefore,
-            inventoryQuantityAfter,
+            inventoryQuantityAfter),
             notes);
         if (validation.IsError)
         {
@@ -168,15 +170,16 @@ public sealed class InventoryAdjustment : BaseEntity
         string adjustmentNumber,
         InventoryAdjustmentDirection direction,
         InventoryAdjustmentReason reason,
-        decimal quantity,
-        decimal unitCost,
-        decimal costImpact,
-        decimal batchQuantityBefore,
-        decimal batchQuantityAfter,
-        decimal inventoryQuantityBefore,
-        decimal inventoryQuantityAfter,
+        (decimal Quantity, decimal UnitCost, decimal CostImpact) movement,
+        (
+            decimal BatchQuantityBefore,
+            decimal BatchQuantityAfter,
+            decimal InventoryQuantityBefore,
+            decimal InventoryQuantityAfter) balances,
         string? notes)
     {
+        var (quantity, unitCost, costImpact) = movement;
+        var (batchQuantityBefore, batchQuantityAfter, inventoryQuantityBefore, inventoryQuantityAfter) = balances;
         if (string.IsNullOrWhiteSpace(adjustmentNumber))
         {
             return Error.Validation("InventoryAdjustment.AdjustmentNumberRequired", "Adjustment number is required.");

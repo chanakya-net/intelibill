@@ -80,6 +80,7 @@ public sealed class ReceiptStockAndPayablePoster(
         return stockTransaction;
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal async Task<ErrorOr<Success>> StageReceiptValueAsync(
         AddInventoryCommand command,
         Shop shop,
@@ -89,6 +90,7 @@ public sealed class ReceiptStockAndPayablePoster(
         decimal ledgerAmount,
         DateTimeOffset performedAt,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         // The receipt's total as posted, kept so a later correction or void works from it rather
         // than from the rounded unit cost.
@@ -114,6 +116,7 @@ public sealed class ReceiptStockAndPayablePoster(
         return Result.Success;
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal async Task<ErrorOr<Success>> StageSupplierLedgerEntryAsync(
         AddInventoryCommand command,
         Shop shop,
@@ -122,6 +125,7 @@ public sealed class ReceiptStockAndPayablePoster(
         decimal ledgerAmount,
         DateTimeOffset performedAt,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         var isSystemSupplier = command.SupplierId is null;
 

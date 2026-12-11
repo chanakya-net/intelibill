@@ -17,7 +17,11 @@ internal sealed class TillLatePostingConfiguration : IEntityTypeConfiguration<Ti
                 "evidence_reason IS NULL OR length(btrim(evidence_reason)) BETWEEN 1 AND 500");
             t.HasCheckConstraint(
                 "ck_till_late_postings_evidence",
-                "NOT included_in_count AND evidence_status IN ('Unknown','Recorded') AND length(btrim(manager_reason)) BETWEEN 1 AND 500 AND recorded_at >= occurred_at AND (close_id IS NULL OR session_id IS NOT NULL) AND jsonb_typeof(tender_lines) = 'array' AND jsonb_array_length(tender_lines) <= 1 AND (evidence_status <> 'Unknown' OR jsonb_array_length(tender_lines) = 0)");
+                "NOT included_in_count AND evidence_status IN ('Unknown','Recorded') AND "
+                    + "length(btrim(manager_reason)) BETWEEN 1 AND 500 AND recorded_at >= occurred_at AND (close_id IS "
+                    + "NULL OR session_id IS NOT NULL) AND jsonb_typeof(tender_lines) = 'array' AND "
+                    + "jsonb_array_length(tender_lines) <= 1 AND (evidence_status <> 'Unknown' OR "
+                    + "jsonb_array_length(tender_lines) = 0)");
         });
         b.HasKey(x => x.Id);
         b.HasIndex(x => new { x.ShopId, x.OfflineSubmissionId }).IsUnique();

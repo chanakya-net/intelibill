@@ -11,6 +11,7 @@ public static class AiChatOptionsFactory
     private const string UserLocationProperty = "UserLocation";
     private const string SearchContextSizeProperty = "SearchContextSize";
 
+#pragma warning disable CA1062 // An explicit null guard on settings would change exception behavior.
     public static ChatOptions Create(AiSettings settings)
     {
         var options = new ChatOptions();
@@ -34,6 +35,7 @@ public static class AiChatOptionsFactory
 
         return options;
     }
+#pragma warning restore CA1062
 
     internal static bool TryParseReasoningEffort(string? value, out ReasoningEffort effort)
     {

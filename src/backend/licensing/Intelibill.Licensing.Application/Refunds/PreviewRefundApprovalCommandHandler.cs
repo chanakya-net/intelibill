@@ -15,7 +15,7 @@ public sealed class PreviewRefundApprovalCommandHandler(IManualPaymentStore admi
     public Task<ErrorOr<RefundApprovalPreview>> Handle(PreviewRefundApprovalCommand message, CancellationToken ct)
     {
         var (caller, account, request, command) = message;
-        return admins.InManualScopeAsync<RefundApprovalPreview>(caller, account, Guid.Empty, recentMfa: true,
+        return admins.InManualScopeAsync<RefundApprovalPreview>(caller, (account, Guid.Empty), recentMfa: true,
             lockAccount: command?.Treatment is RefundApprovalRules.EndAt or RefundApprovalRules.TermAdjustment,
             async (_, token) =>
             {
@@ -35,7 +35,7 @@ public sealed class PreviewRefundApprovalCommandHandler(IManualPaymentStore admi
                     return Errors.Refund.AlreadyDecided;
                 }
 
-                return await reviews.ReviewAsync(source, command.AmountPaise, command.Treatment!, command.EffectiveAt, token);
+                return await reviews.ReviewAsync(source, (command.AmountPaise, command.Treatment!, command.EffectiveAt), token);
             }, ct);
     }
 }

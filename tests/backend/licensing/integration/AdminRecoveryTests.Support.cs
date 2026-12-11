@@ -45,12 +45,14 @@ public sealed partial class AdminRecoveryTests
         var settings = MfaEnrollmentTests.SignInMfaSettings();
         settings["AdminSessions:SigningKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
         var mailer = new AuditHistoryTests.FixtureMailer();
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         var api = new LicensingApiFactory(runtime, clock: clock, settings: settings,
             configure: services =>
             {
                 services.AddSingleton<IAdminInvitationMailer>(mailer);
                 configure?.Invoke(services);
             });
+#pragma warning restore CA2000
         var (password, seed, codes) = await MfaEnrollmentTests.EnrollOwnerWithCodesAsync(api, clock);
         return new(runtime, clock, api, mailer, password, seed, codes, settings);
     }

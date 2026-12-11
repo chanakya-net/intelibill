@@ -51,7 +51,8 @@ public sealed class PaidCapacityIncreaseBrowserTests(LicensingPostgreSqlFixture 
         Assert.Equal(CapacityIncreaseQuoteTests.February29, actual.GetProperty("paidThrough").GetDateTimeOffset());
         await RecordEvidenceAsync(run, originalOrder, order, actual, review, timeout.Token);
         output.WriteLine(
-            $"Verified one payment, attempt and confirmation. Capacity {actual.GetProperty("purchasedCapacity")}. Original deadline {CapacityIncreaseQuoteTests.February29:O}. Evidence {evidence}");
+            $"Verified one payment, attempt and confirmation. Capacity {actual.GetProperty("purchasedCapacity")}. " +
+            $"Original deadline {CapacityIncreaseQuoteTests.February29:O}. Evidence {evidence}");
     }
 
     private static async Task RecordEvidenceAsync(Run run, CheckoutQuoteV1 original, Guid order, JsonElement term,

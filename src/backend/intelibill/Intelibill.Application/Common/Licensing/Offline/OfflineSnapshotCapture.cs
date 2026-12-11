@@ -13,10 +13,12 @@ namespace Intelibill.Application.Common.Licensing.Offline;
 /// </summary>
 public sealed class OfflineSnapshotCompletion
 {
+#pragma warning disable IB1004 // Keep constructor binding and parameter order intact.
     internal OfflineSnapshotCompletion(
         Guid snapshotId, Guid grantId, Guid shopId, Guid userId, Guid sessionId, string deviceId, Guid leaseId,
         long catalogVersion, int batchCount, DateTimeOffset startedAt, DateTimeOffset completedAt,
         int? taxProfileRevision = null, int? gstConversionRevision = null)
+#pragma warning restore IB1004
     {
         SnapshotId = snapshotId;
         GrantId = grantId;
@@ -60,9 +62,11 @@ public sealed class OfflineSnapshotCapture
     private readonly bool _validScope;
     private int _started;
 
+#pragma warning disable IB1004 // Keep constructor binding and parameter order intact.
     internal OfflineSnapshotCapture(
         SessionClaims? session, Guid grantId, Guid leaseId, string deviceId,
         IOfflineSalesSnapshotStreamingService streaming, OfflineSnapshotCaptureRegistry registry, TimeProvider clock)
+#pragma warning restore IB1004
     {
         _streaming = streaming;
         _registry = registry;
@@ -214,7 +218,7 @@ public sealed class OfflineSnapshotCapture
 public sealed class OfflineSnapshotCaptureRegistry
 {
     private static readonly object Recorded = new();
-    private readonly ConditionalWeakTable<OfflineSnapshotCompletion, object> _completed = new();
+    private readonly ConditionalWeakTable<OfflineSnapshotCompletion, object> _completed = [];
 
     internal OfflineSnapshotCompletion Complete(OfflineSnapshotCapture capture, long catalogVersion, int batchCount,
         DateTimeOffset completedAt, int? taxProfileRevision = null, int? gstConversionRevision = null)

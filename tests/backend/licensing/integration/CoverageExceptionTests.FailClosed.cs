@@ -58,7 +58,8 @@ public sealed partial class CoverageExceptionTests
 
         await DrainAtAsync(f, EarlyStart, licensing: true); // Prepare reaches Merchant BEFORE revoke reaches Licensing
         Assert.Equal(1L, await f.Checkout.Delivery.MerchantScalarAsync(
-            $"SELECT count(*) FROM public.merchant_coverage_exception_decisions WHERE exception_id='{id2}' AND phase='CoverageExceptionPrepare' AND outcome='Refused' AND reason='OutgoingConsentInvalid'"));
+            $"SELECT count(*) FROM public.merchant_coverage_exception_decisions WHERE exception_id='{id2}' AND " +
+            $"phase='CoverageExceptionPrepare' AND outcome='Refused' AND reason='OutgoingConsentInvalid'"));
         await DrainExceptionProtocolAsync(f, EarlyStart);
         Assert.Equal(1L, await f.CountAsync("coverage_replacement_exception_approvals",
             $"exception_id='{id2}' AND state IN ('Refused','Aborted')"));
@@ -199,6 +200,11 @@ public sealed partial class CoverageExceptionTests
         Assert.Equal(1L, await f.CountAsync("coverage_replacement_exception_approvals", $"exception_id='{id}' AND state='Aborted'"));
         await AssertZeroExceptionEffectsAsync(f, p.Account);
 
+        await VerifyAbortedExceptionAsync(p, term);
+    }
+
+    private static async Task VerifyAbortedExceptionAsync(Package p, Guid term)
+    {
         // After definitive abort, all competing operations work again.
         using (var renewOk = await TryRenewalQuoteAsync(p, term, "Month"))
         {
@@ -218,9 +224,11 @@ public sealed partial class CoverageExceptionTests
         }
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task AssertOwnerDriftRefusesConsumeAsync(SubscriptionRenewalFixture f, Package p, Guid term,
         SessionRefreshCookieBrowser manager, Npgsql.NpgsqlConnectionStringBuilder merchantOwner, DateTimeOffset cutover,
         AccessStatusFixture.Merchant driftedShop, string expectedReason)
+#pragma warning restore IB1004
     {
         var id = await CreateConsentedExceptionAsync(f, p, term, EarlyStart, cutover, "CourtesyBridge", null);
         using (var approved = await AdminApproveAsync(manager, p.Account, id, Guid.NewGuid(),
@@ -241,7 +249,8 @@ public sealed partial class CoverageExceptionTests
         await DrainAtAsync(f, EarlyStart, licensing: true);  // Consume -> Merchant refuses with expectedReason
         await DrainAtAsync(f, EarlyStart, licensing: false); // Refused receipt -> Licensing
         Assert.Equal(1L, await f.Checkout.Delivery.MerchantScalarAsync(
-            $"SELECT count(*) FROM public.merchant_coverage_exception_decisions WHERE exception_id='{id}' AND phase='CoverageExceptionConsume' AND outcome='Refused' AND reason='{expectedReason}'"));
+            $"SELECT count(*) FROM public.merchant_coverage_exception_decisions WHERE exception_id='{id}' AND " +
+            $"phase='CoverageExceptionConsume' AND outcome='Refused' AND reason='{expectedReason}'"));
         Assert.Equal(1L, await f.CountAsync("coverage_replacement_exception_approvals",
             $"exception_id='{id}' AND state='Refused' AND outcome_reason='{expectedReason}'"));
         Assert.Equal(1L, await f.CountAsync("coverage_replacement_exceptions",

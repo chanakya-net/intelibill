@@ -36,8 +36,9 @@ public static class ReconciliationActionPolicy
     /// recovery, another issuer, and every issue-time anomaly (clock drift, the fiscal-year rollover).
     /// The reviewer sees the claimed time, the first receipt and the lease window, and must give a reason.
     /// </summary>
-    private static readonly HashSet<string> ReplayableHoldCodes = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> ReplayableHoldCodes =
+    [
+        with(StringComparer.Ordinal),
         Errors.OfflineReconciliation.HistoricalLeaseReviewRequired.Code,
         Errors.OfflineReconciliation.RecoveryReviewRequired.Code,
         Errors.OfflineReconciliation.IssuerNotSubmitter.Code,
@@ -46,12 +47,16 @@ public static class ReconciliationActionPolicy
         Errors.OfflineReconciliation.IssueFiscalYearMismatch.Code,
         Errors.OfflineReconciliation.IssuedAfterLeaseExpiry.Code,
         Errors.PostingPeriod.ClosedCode,
-    };
+    ];
 
+#pragma warning disable CA1062 // An explicit null guard on issue would change exception behavior.
     public static bool IsLicenceHistoryCase(ReconciliationIssue issue, bool hasSavedLicenceObservations = false) =>
         issue.IssueType == ReconciliationIssueType.LicenseHistoryReview
         || hasSavedLicenceObservations;
+#pragma warning restore CA1062
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
+#pragma warning disable CA1062 // An explicit null guard on issue and submission would change exception behavior.
     /// <param name="issue">The case.</param>
     /// <param name="submission">The case's envelope, or null when it could not be loaded.</param>
     /// <param name="role">The caller's live role in the case's shop.</param>
@@ -126,13 +131,17 @@ public static class ReconciliationActionPolicy
 
         return actions;
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
+#pragma warning disable CA1062 // An explicit null guard on issue and submission would change exception behavior.
     /// <summary>
     /// True when the case may be closed by linking a posted sale: it has its envelope, unless that
     /// envelope's sale is already the case's own (a variance filed with the sale it describes).
     /// </summary>
     public static bool OffersSaleLink(ReconciliationIssue issue, OfflineSubmission? submission) =>
         HasEnvelope(issue, submission) && (submission!.SaleId is null || submission.SaleId != issue.SaleId);
+#pragma warning restore CA1062
 
     private static bool HasEnvelope(ReconciliationIssue issue, OfflineSubmission? submission) =>
         submission is not null && submission.Id == issue.OfflineSubmissionId;

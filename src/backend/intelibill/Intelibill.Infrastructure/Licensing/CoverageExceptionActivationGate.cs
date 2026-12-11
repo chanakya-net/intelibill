@@ -25,6 +25,29 @@ internal static class CoverageExceptionActivationGate
             && persistedRow.ShopId == shopId))
         .AnyAsync(ct);
 
+    private static Task<bool> IsValidOutgoingAsync(
+        ApplicationDbContext db,
+        EntitlementSnapshotV1 snapshot,
+        Guid exceptionId,
+        long generation,
+        CancellationToken ct)
+    {
+        return db.SelectScalar(
+                () => ((
+            from c in db.Set<Intelibill.Infrastructure.Data.Records.MerchantCoverageExceptionCutoffRecord>()
+            .AsNoTracking()
+            where ((((((c.ExceptionId == exceptionId)
+                && (c.Generation == generation))
+                && (c.AccountId == snapshot.AccountId))
+                && (c.ShopId == snapshot.ShopId))
+                && (c.AffiliationRequestId == snapshot.AffiliationRequestId))
+                && (((snapshot.Shop!.AccessEndsAt == null)
+                || (snapshot.Shop.AccessEndsAt <= c.CutoffAt))))
+            select 1)).Any())
+            .SingleAsync(ct);
+    }
+
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal static async Task<string> CheckAsync(
         ApplicationDbContext db,
         EntitlementSnapshotV1 snapshot,
@@ -33,22 +56,11 @@ internal static class CoverageExceptionActivationGate
         long generation,
         DateTimeOffset now,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         if (leg == CoverageReplacementExceptionsV1.OutgoingLeg)
         {
-            var validOutgoing = await db.SelectScalar(
-                    () => ((
-                from c in db.Set<Intelibill.Infrastructure.Data.Records.MerchantCoverageExceptionCutoffRecord>()
-                .AsNoTracking()
-                where ((((((c.ExceptionId == exceptionId)
-                    && (c.Generation == generation))
-                    && (c.AccountId == snapshot.AccountId))
-                    && (c.ShopId == snapshot.ShopId))
-                    && (c.AffiliationRequestId == snapshot.AffiliationRequestId))
-                    && (((snapshot.Shop!.AccessEndsAt == null)
-                    || (snapshot.Shop.AccessEndsAt <= c.CutoffAt))))
-                select 1)).Any())
-                .SingleAsync(ct);
+            var validOutgoing = await IsValidOutgoingAsync(db, snapshot, exceptionId, generation, ct);
             if (!validOutgoing)
             {
                 return "Invalid";
@@ -70,7 +82,8 @@ internal static class CoverageExceptionActivationGate
                                 AND d.account_id = {snapshot.AccountId} AND d.incoming_shop_id = {snapshot.ShopId}
                                 AND d.incoming_affiliation_id = {snapshot.AffiliationRequestId}
                                 AND EXISTS (SELECT FROM public.coverage_exception_consent_events e
-                                    JOIN public.shop_memberships m ON m.shop_id = e.shop_id AND m.id = e.membership_id AND m.user_id = e.actor_id
+                                    JOIN public.shop_memberships m ON m.shop_id = e.shop_id AND m.id = e.membership_id
+                                        AND m.user_id = e.actor_id
                                     WHERE e.exception_id = {exceptionId} AND e.leg = 'Incoming' AND e.kind = 'Accepted'
                                         AND e.shop_id = {snapshot.ShopId} AND e.account_id = {snapshot.AccountId}
                                         AND e.affiliation_request_id = {snapshot.AffiliationRequestId}
@@ -78,7 +91,8 @@ internal static class CoverageExceptionActivationGate
                                         AND m.authority_version = e.authority_version AND m.role = 'Owner' AND m.status = 'Active'
                                         AND NOT EXISTS (SELECT FROM public.coverage_exception_consent_events v
                                             WHERE v.exception_id = e.exception_id AND v.leg = 'Incoming' AND v.kind = 'Revoked')
-                                        AND (SELECT count(*) FROM public.shop_memberships WHERE shop_id = e.shop_id AND status = 'Active') <= e.member_allowance)
+                                        AND (SELECT count(*) FROM public.shop_memberships WHERE shop_id = e.shop_id
+                                            AND status = 'Active') <= e.member_allowance)
                             """)
             .SingleOrDefaultAsync(ct);
         if (consentAndDecision is null)
@@ -115,8 +129,10 @@ internal static class CoverageExceptionActivationGate
     }
 
     // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal static Task<int> RecordAsync(ApplicationDbContext db, EntitlementSnapshotV1 snapshot,
         Guid exceptionId, string leg, long generation, DateTimeOffset now, CancellationToken ct) =>
+#pragma warning restore IB1004
         db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.merchant_coverage_exception_activations (
                 exception_id, leg, generation, shop_id, account_id, event_id, shop_revision, activated_at)

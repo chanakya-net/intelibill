@@ -59,6 +59,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
             Sha256Lower(wsControl.GetProperty("invoicesRawJson").GetString()!));
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task<Actor> OpenPinnedVectorShopAsync(
         ApiWebApplicationFactory host,
         HttpClient client,
@@ -72,6 +73,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         bool include7ff1Lease = false,
         bool seed7ff1Batch = true,
         bool seed671dBatch = true)
+#pragma warning restore IB1004
     {
         var scope = vectors.GetProperty("scope");
         var shopId = scope.GetProperty("shopId").GetGuid();
@@ -118,6 +120,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         return actor;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task SeedPinnedIdentityAndCatalogAsync(
         ApiWebApplicationFactory host,
         Guid shopId,
@@ -128,6 +131,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         DateTimeOffset evidenceAt,
         bool seed7ff1Batch,
         bool seed671dBatch)
+#pragma warning restore IB1004
     {
         using var diScope = host.Services.CreateScope();
         var hasher = diScope.ServiceProvider.GetRequiredService<IPasswordHasher>();
@@ -163,6 +167,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         }
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task SeedPinnedBatchAsync(
         Infrastructure.Data.ApplicationDbContext db,
         Guid shopId,
@@ -176,6 +181,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         decimal taxRate,
         Guid? expiryEvidenceId,
         DateTimeOffset capturedAt)
+#pragma warning restore IB1004
     {
         var item = Item.Create(shopId, itemName, null, "pcs", barcode, true, userId, hsn, taxRate, false);
         db.Entry(item).Property(x => x.Id).CurrentValue = itemId;
@@ -212,6 +218,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         finally { _clock.Now = saved; }
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task<Actor> OpenHistoricalShopWithCustomVerificationAsync(
         HttpClient client,
         DateTimeOffset applyAt,
@@ -220,6 +227,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         DateTimeOffset shopVerifiedAt,
         DateTimeOffset accountVerifiedAt,
         bool enforce = true)
+#pragma warning restore IB1004
     {
         var actor = await OpenShopAsync(client, applyAt, endsAt, licensed: false);
         _clock.Now = applyAt;
@@ -238,6 +246,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         return actor with { Binding = binding };
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task ApplyCustomSnapshotAsync(
         Binding binding,
         DateTimeOffset startsAt,
@@ -248,6 +257,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         long revision = 1,
         string restriction = "Unrestricted",
         string state = "Active")
+#pragma warning restore IB1004
     {
         await using var db = Open(RestrictedRuntimeRole.ConnectionStringFor(Migrator));
         var snapshot = new EntitlementSnapshotV1(
@@ -267,6 +277,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
             JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(result.Value, EntitlementSnapshotsV1.Json)?.Outcome);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task<InvoiceLease> SeedUnanchoredLeaseAsync(
         Actor actor,
         string deviceId,
@@ -276,6 +287,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         string prefix = "A/2627/",
         bool withReserver = true,
         InvoiceSellerProfile? sellerProfile = null)
+#pragma warning restore IB1004
     {
         await using var db = Open(Migrator);
         var year = FiscalYear.ForDate(reservedAt);
@@ -307,12 +319,13 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
                ",\"invoices\":" + rawInvoices + "}";
     }
 
-    private static Task<HttpResponseMessage> PostRawRecoveryBundleAsync(HttpClient client, string operationId, string rawBundleText)
+    private static async Task<HttpResponseMessage> PostRawRecoveryBundleAsync(HttpClient client, string operationId, string rawBundleText)
     {
         var body = "{\"operationId\":" + JsonSerializer.Serialize(operationId) + ",\"bundle\":" + rawBundleText + "}";
-        return client.PostAsync(
+        using var content = new StringContent(body, Encoding.UTF8, "application/json");
+        return await client.PostAsync(
             "/api/offline-reconciliation/recovery-submissions",
-            new StringContent(body, Encoding.UTF8, "application/json"),
+            content,
             Ct);
     }
 
@@ -322,6 +335,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         return await ReadSuccessAsync(response);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task<JsonElement> ResolveCaseAsync(
         HttpClient client,
         Guid caseId,
@@ -330,6 +344,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         string action,
         string reason,
         Guid? linkedOperationId = null)
+#pragma warning restore IB1004
     {
         using var response = await client.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
         {
@@ -344,7 +359,9 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
 
     private static async Task<T[]> RunBarrierRaceAsync<T>(Func<Task<T>> first, Func<Task<T>> second)
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var ready = new CountdownEvent(2);
+#pragma warning restore CA2000
         var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         async Task<T> RunAsync(Func<Task<T>> op)
         { ready.Signal(); await go.Task.WaitAsync(TimeSpan.FromSeconds(10)); return await op(); }

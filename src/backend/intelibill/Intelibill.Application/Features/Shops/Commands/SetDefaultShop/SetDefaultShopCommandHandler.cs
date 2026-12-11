@@ -14,6 +14,7 @@ public sealed class SetDefaultShopCommandHandler(
     IUnitOfWork unitOfWork,
     IIdentityAuditRecorder? identityAudit = null)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<ShopPreferenceResult>> HandleAsync(SetDefaultShopCommand command, CancellationToken cancellationToken)
     {
@@ -74,4 +75,5 @@ public sealed class SetDefaultShopCommandHandler(
             ? new ShopPreferenceResult(command.ActiveShopId, AuthShopSelection.Describe(user))
             : Errors.Auth.SessionInvalidated;
     }
+#pragma warning restore CA1062
 }

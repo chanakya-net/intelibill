@@ -4,7 +4,9 @@ using static Intelibill.Licensing.Integration.Tests.RefundApprovalTests;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class RefundReconciliationTests
+#pragma warning restore CA1506
 {
     private static async Task<(long Revision, DateTime AccessEndsAt)> ReadMerchantLicenseStateAsync(
         NpgsqlConnectionStringBuilder merchantDb, Guid shopId)

@@ -57,7 +57,7 @@ internal sealed partial class PaymentStore
 
     public Task<ErrorOr<IReadOnlyList<UnmatchedPayment>>> ListAsync(AdminSessionCaller caller, Guid account, Guid? order,
         Guid? after, CancellationToken ct) =>
-        InManualScopeAsync<IReadOnlyList<UnmatchedPayment>>(caller, account, Guid.Empty, true, false,
+        InManualScopeAsync<IReadOnlyList<UnmatchedPayment>>(caller, (account, Guid.Empty), true, false,
             async (_, token) => await ReviewCases(account, order, after).OrderBy(row => row.CaseId).Take(40).ToArrayAsync(token), ct);
 
     private IQueryable<UnmatchedPayment> ReviewCases(Guid account, Guid? order = null, Guid? after = null) =>

@@ -197,8 +197,10 @@ public sealed partial class BoundedOfflineAcceptanceTests
         }
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static OwnedProcess StartReleaseBrowser(
         string frontend, string evidence, string origin, string email, string barcode, string scenario, PinnedPermitMaterial pinned)
+#pragma warning restore IB1004
     {
         var start = new ProcessStartInfo("bun")
         {

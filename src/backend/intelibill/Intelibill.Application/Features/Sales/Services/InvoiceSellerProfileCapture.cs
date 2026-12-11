@@ -10,6 +10,7 @@ namespace Intelibill.Application.Features.Sales.Services;
 /// <summary>Captures a shop's seller identity and invoicing capability at the moment of issue or lease reservation.</summary>
 public static class InvoiceSellerProfileCapture
 {
+#pragma warning disable CA1062 // An explicit null guard on shop would change exception behavior.
     /// <summary>The shop's identity and capability as it stands now, or why it cannot issue documents.</summary>
     public static ErrorOr<InvoiceSellerProfile> Capture(Shop shop, AggregateTurnoverBand? turnoverBand = null)
     {
@@ -57,4 +58,5 @@ public static class InvoiceSellerProfileCapture
         var capturedBand = shop.TaxRegime == TaxRegime.Regular ? turnoverBand : null;
         return new InvoiceSellerProfile(seller, shop.EInvoiceStatus, shop.InvoiceSeriesCode, capturedBand);
     }
+#pragma warning restore CA1062
 }

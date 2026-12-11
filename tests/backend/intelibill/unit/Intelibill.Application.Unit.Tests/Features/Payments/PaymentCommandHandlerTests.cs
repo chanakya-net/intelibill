@@ -169,8 +169,10 @@ public class PaymentCommandHandlerTests
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Reverse_SupplierPaymentWhoseExpenseMonthIsClosed_ChangesNothing()
+#pragma warning restore CA1506
     {
         var owner = Member(ShopRole.Owner);
         var expense = Expense.Create(_shop.Id, Guid.NewGuid(), 100m, "Supplier", null, new DateOnly(2026, 6, 15), owner.Id);

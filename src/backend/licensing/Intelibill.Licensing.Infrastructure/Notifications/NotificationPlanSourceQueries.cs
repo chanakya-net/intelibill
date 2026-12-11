@@ -35,18 +35,18 @@ internal static class NotificationPlanSourceQueries
     internal static async Task<IReadOnlyList<TermPlanSource>> ReadEffectiveTermSourcesAsync(
         LicensingDbContext db,
         SubscriptionAccessFactsReader factsReader,
-        Guid accountId,
-        DateTimeOffset now,
-        int termPageSize,
-        Guid[]? filterTermIds,
+        (Guid AccountId, DateTimeOffset Now) snapshot,
+        (int TermPageSize, Guid[]? FilterTermIds) query,
         CancellationToken ct,
         Guid? displayActor = null)
     {
+        var (accountId, now) = snapshot;
+        var (termPageSize, filterTermIds) = query;
         var sources = new List<TermPlanSource>();
         Guid? after = null;
         while (true)
         {
-            var ids = await ReadCandidateTermsAsync(db, accountId, now, after, termPageSize, filterTermIds, displayActor, ct);
+            var ids = await ReadCandidateTermsAsync(db, accountId, now, (after, termPageSize), (filterTermIds, displayActor), ct);
             if (ids.Length == 0)
             {
                 break;
@@ -82,9 +82,16 @@ internal static class NotificationPlanSourceQueries
 
     // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private static Task<Guid[]> ReadCandidateTermsAsync(
-        LicensingDbContext db, Guid account, DateTimeOffset now, Guid? after, int take,
-        Guid[]? selected, Guid? displayActor, CancellationToken ct) =>
-        db.Database.SqlQuery<Guid>($"""
+        LicensingDbContext db,
+        Guid account,
+        DateTimeOffset now,
+        (Guid? After, int Take) page,
+        (Guid[]? Selected, Guid? DisplayActor) filter,
+        CancellationToken ct)
+    {
+        var (after, take) = page;
+        var (selected, displayActor) = filter;
+        return db.Database.SqlQuery<Guid>($"""
             SELECT t.term_id AS "Value"
             FROM public.subscription_coverage_terms t
             LEFT JOIN public.subscription_term_facts f USING (account_id, term_id)
@@ -111,6 +118,7 @@ internal static class NotificationPlanSourceQueries
             ORDER BY t.term_id
             LIMIT {take}
             """).ToArrayAsync(ct);
+    }
 
     internal static async Task<int> ReadTrialExtensionRevisionAsync(
         LicensingDbContext db,

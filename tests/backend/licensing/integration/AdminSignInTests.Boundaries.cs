@@ -154,7 +154,9 @@ public sealed partial class AdminSignInTests
         var interval = recentlySeen ? "12 hours" : "30 minutes";
         var activity = recentlySeen ? "last_seen_at" : $"last_seen_at - interval '{interval}' + interval '1 second'";
         await LicensingPostgreSqlFixture.ExecuteAsync(runtime,
-            $"UPDATE admin_sessions SET created_at = created_at - interval '{interval}' + interval '1 second', mfa_verified_at = mfa_verified_at - interval '{interval}' + interval '1 second', last_seen_at = {activity}");
+            $"UPDATE admin_sessions SET created_at = created_at - interval '{interval}' + interval '1 second', " +
+            $"mfa_verified_at = mfa_verified_at - interval '{interval}' + interval '1 second', last_seen_at = " +
+            $"{activity}");
         // At the pre-boundary instant the idle case must avoid a successful read that would restart its timer.
         if (recentlySeen)
         {

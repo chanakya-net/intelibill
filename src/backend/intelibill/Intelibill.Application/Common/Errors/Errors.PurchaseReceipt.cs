@@ -15,7 +15,8 @@ public static partial class Errors
         public static Error EvidenceMissing =>
             Error.Validation(
                 "PurchaseReceipt.EvidenceMissing",
-                "The original total of this receipt is not on record, so its cost cannot be corrected. Record the difference with the supplier as a separate adjustment.");
+                "The original total of this receipt is not on record, so its cost cannot be "
+                + "corrected. Record the difference with the supplier as a separate adjustment.");
 
         public static Error VersionConflict =>
             Error.Conflict(

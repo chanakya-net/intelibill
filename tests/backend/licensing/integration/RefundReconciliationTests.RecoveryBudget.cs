@@ -40,10 +40,12 @@ public sealed partial class RefundReconciliationTests
         Assert.Equal(1L, await fixture.CountAsync("refund_applications", "disposition='Applied'"));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task HintWhileOriginalCredentialsAreMissingSurvivesUntilAutomaticRead()
+#pragma warning restore CA1506
     {
-        var fake = new FakeRazorpay();
+        using var fake = new FakeRazorpay();
         var settings = RazorpayPlusSimulatorSettings(FakeRazorpay.KeyId, FakeRazorpay.KeySecret);
         AddRazorpayProfile(settings, 2, "rotated", "acc_min919", "Test", "min/2", "FixtureCredentials:Rotated",
             "rzp_test_rotated", "rotated-secret");

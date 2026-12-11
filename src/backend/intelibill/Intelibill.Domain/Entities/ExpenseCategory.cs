@@ -9,6 +9,7 @@ public sealed class ExpenseCategory : BaseEntity
 
     private ExpenseCategory() { }
 
+#pragma warning disable CA1062 // An explicit null guard on name would change exception behavior.
     public static ExpenseCategory Create(Guid shopId, string name, DateTimeOffset createdAt)
     {
         return new ExpenseCategory
@@ -19,4 +20,5 @@ public sealed class ExpenseCategory : BaseEntity
             CreatedAt = createdAt,
         };
     }
+#pragma warning restore CA1062
 }

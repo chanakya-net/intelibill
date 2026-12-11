@@ -31,6 +31,16 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
             await owner.PostAsJsonAsync("/api/sales/invoice-leases/reserve", new { deviceId = LegacyDevice }, Ct),
             HttpStatusCode.Forbidden, "Licence.Expired");
 
+        await VerifyLegacyRecoveryReplayAsync(literalBundle, pinnedHash, importAt, owner, actor);
+    }
+
+    private async Task VerifyLegacyRecoveryReplayAsync(
+        string literalBundle,
+        string pinnedHash,
+        DateTimeOffset importAt,
+        HttpClient owner,
+        Actor actor)
+    {
         var before = await ReadEconomicFactsAsync(actor.Shop);
         var (seqBefore, leaseCountBefore) = await ReadSequenceAndLeaseCountsAsync(actor.Shop);
 
@@ -378,6 +388,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         return (receipt.Id, receipt.PayloadJson);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task AssertPostedLiteralV1SaleAsync(
         Guid shopId,
         Guid firstReceiptId,
@@ -387,6 +398,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         ShopEconomicFacts before,
         int seqBefore,
         int leasesBefore)
+#pragma warning restore IB1004
     {
         await using var db = Open(Migrator);
         var posted = await db.Sales.SingleAsync(x => x.ShopId == shopId, Ct);

@@ -6,6 +6,7 @@ namespace Intelibill.Application.Features.Shops.GstLookup;
 
 public sealed class GstLookupPreparation(IExternalShopGstLookup provider, IShopGstLookupDrafts drafts, TimeProvider timeProvider)
 {
+#pragma warning disable CA1062 // An explicit null guard on session would change exception behavior.
     public async Task<ErrorOr<ShopGstLookupResult>> LookupAsync(
         string gstin, SessionClaims session, PartyGstLookupScope? partyScope, CancellationToken ct)
     {
@@ -41,4 +42,5 @@ public sealed class GstLookupPreparation(IExternalShopGstLookup provider, IShopG
 
         return found.Preview with { LookupId = lookupId };
     }
+#pragma warning restore CA1062
 }

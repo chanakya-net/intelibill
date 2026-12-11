@@ -20,32 +20,29 @@ internal sealed partial class CoverageTransferShopConsentStore
 
     private static CoverageTransferConsentEventRecord CreateCoverageTransferConsentEventRecordForSave(
         Guid id,
-        CoverageTransferV1 t,
         CoverageTransferOwnerTermsV1 terms,
         LiveOwner owner,
-        Guid key,
-        String hash,
-        Int32 generation,
-        String kind,
+        (Guid Key, string Hash) operation,
+        (string Kind, int Generation) decision,
         DateTimeOffset now) =>
         new CoverageTransferConsentEventRecord
         {
 
             Id = id,
-            ShopId = t.ShopId,
-            AccountId = t.SourceAccountId,
-            DestinationAccountId = t.DestinationAccountId,
-            TransferId = t.TransferId,
-            ProposalRevision = t.ProposalRevision,
-            TermsDigest = t.TermsDigest,
+            ShopId = terms.Transfer.ShopId,
+            AccountId = terms.Transfer.SourceAccountId,
+            DestinationAccountId = terms.Transfer.DestinationAccountId,
+            TransferId = terms.Transfer.TransferId,
+            ProposalRevision = terms.Transfer.ProposalRevision,
+            TermsDigest = terms.Transfer.TermsDigest,
             AffiliationRequestId = terms.SourceAffiliationId,
             ActorId = owner.ActorId,
             MembershipId = owner.MembershipId,
             AuthorityVersion = owner.Version,
-            OperationKey = key,
-            RequestHash = hash,
-            Generation = generation,
-            Kind = kind,
+            OperationKey = operation.Key,
+            RequestHash = operation.Hash,
+            Generation = decision.Generation,
+            Kind = decision.Kind,
             RecordedAt = now,
         };
 }

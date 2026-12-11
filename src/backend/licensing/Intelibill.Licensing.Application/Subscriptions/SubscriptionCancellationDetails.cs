@@ -27,7 +27,7 @@ public sealed class SubscriptionCancellationDetails(IScheduledSubscriptionChange
             && SubscriptionStatusProjection.ToFacts(row).Evidence == TermEvidenceState.Complete)
         {
             var frozen = await store.ReadFrozenShopsAsync(account, saved.ChangeId, after, ct);
-            return Detail(row, saved.Version, saved.ChangeId, commercial, null, saved.ShopHash, saved.ShopCount, frozen);
+            return Detail(row, saved.Version, saved.ChangeId, commercial, null, (saved.ShopHash, saved.ShopCount, frozen));
         }
 
         if (savedOnly)
@@ -44,9 +44,16 @@ public sealed class SubscriptionCancellationDetails(IScheduledSubscriptionChange
         var page = source.Shops.Where(shop => after is null || shop.ShopId.CompareTo(after.Value) > 0)
             .Take(SubscriptionCancellationsV1.PageSize + 1).Select(shop => new CancellationShopV1(shop.ShopId, shop.ShopName))
             .ToArray();
-        return Detail(row, row.Cancellation?.Version ?? 0, null, commercial, source.SourceHash, source.ShopHash, source.Shops.Length, page);
+        return Detail(
+            row,
+            row.Cancellation?.Version ?? 0,
+            null,
+            commercial,
+            source.SourceHash,
+            (source.ShopHash, source.Shops.Length, page));
     }
 
+#pragma warning disable CA1062 // An explicit null guard on row would change exception behavior.
     public async Task<CancellationSource?> ReadSourceAsync(TermFactsRow row, DateTimeOffset at, CancellationToken ct)
     {
         var facts = SubscriptionStatusProjection.ToFacts(row);
@@ -68,10 +75,17 @@ public sealed class SubscriptionCancellationDetails(IScheduledSubscriptionChange
         var shopHash = Hash(shops);
         return new(row, shops, shopHash, Hash(new { Term = row, Shops = shopHash, SubscriptionCancellationsV1.Policy }));
     }
+#pragma warning restore CA1062
 
-    private static SubscriptionCancellationDetailV1 Detail(TermFactsRow row, long version, Guid? change, bool commercial,
-        string? sourceHash, string shopHash, int count, CancellationShopV1[] rows)
+    private static SubscriptionCancellationDetailV1 Detail(
+        TermFactsRow row,
+        long version,
+        Guid? change,
+        bool commercial,
+        string? sourceHash,
+        (string ShopHash, int Count, CancellationShopV1[] Rows) shops)
     {
+        var (shopHash, count, rows) = shops;
         var page = rows.Take(SubscriptionCancellationsV1.PageSize).ToArray();
         return new(1, row.AccountId, row.TermId, version, change, row.EndsAt, SubscriptionCancellationsV1.Policy,
             "Asia/Kolkata", "Paid", commercial ? new(row.PricePaise, row.Currency, row.PlanVersionId) : null,

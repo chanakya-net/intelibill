@@ -28,6 +28,7 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
     IOfflineLicencePermitIssuer permitIssuer,
     IGstFilingProfileReader gstFilingProfileReader)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.NewTrading)]
     public async Task<ErrorOr<InvoiceLeaseDto>> HandleAsync(ReserveInvoiceLeaseCommand command, CancellationToken cancellationToken)
     {
@@ -67,6 +68,7 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
 
         return ToDto(reservation.Value);
     }
+#pragma warning restore CA1062
 
     private static LeaseTerms BuildLeaseTerms(Shop shop, InvoiceSellerProfile profile, int blockSize, DateTimeOffset reservedAt)
     {
@@ -186,6 +188,15 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
 
         var terms = BuildLeaseTerms(shop, profileOrError.Value, blockSize, reservedAt);
 
+        return await LockRangeAndStageLeaseAsync(command, shop, terms, cancellationToken);
+    }
+
+    private async Task<ErrorOr<LeaseReservation>> LockRangeAndStageLeaseAsync(
+        ReserveInvoiceLeaseCommand command,
+        Shop shop,
+        LeaseTerms terms,
+        CancellationToken cancellationToken)
+    {
         var range = await invoiceNumberAllocator.ReserveRangeAsync(terms.Series, terms.BlockSize, cancellationToken);
         if (range.IsError)
         {

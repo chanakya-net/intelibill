@@ -20,6 +20,16 @@ internal static class MerchantBillingRegistration
 
     internal static void AddMerchantBillingDelegation(this IServiceCollection services)
     {
+        AddBillingConsent(services);
+        AddRegistrationDelivery(services);
+        AddLicenceEnforcement(services);
+        AddOfflinePermits(services);
+        AddEntitlementDelivery(services);
+        AddBillingClient(services);
+    }
+
+    private static void AddBillingConsent(IServiceCollection services)
+    {
         services.AddOptions<MerchantBillingDelegationOptions>().BindConfiguration(MerchantBillingDelegationOptions.Section);
         services.AddSingleton<IMerchantBillingSigningKeys, MerchantBillingDelegationKeys>();
         services.AddScoped<MerchantBillingDelegationIssuer>();
@@ -32,6 +42,10 @@ internal static class MerchantBillingRegistration
         services.AddScoped<INoticeRecipientAuthorityReceiver, MerchantNoticeRecipientReader>();
         services.AddScoped<MerchantClosureConsentStore>();
         services.AddScoped<IMerchantClosureValidationReceiver>(provider => provider.GetRequiredService<MerchantClosureConsentStore>());
+    }
+
+    private static void AddRegistrationDelivery(IServiceCollection services)
+    {
         AddDeliveryKey(services, ShopAffiliationDeliveryV1.Section);
         AddDeliveryKey(services, ShopTrialsV1.DeliverySection);
         AddDeliveryKey(services, EntitlementSnapshotsV1.Section);
@@ -42,6 +56,10 @@ internal static class MerchantBillingRegistration
         services.AddOptions<BillingChangeHintOptions>().BindConfiguration(BillingChangeHintOptions.Section);
         services.AddSingleton<BillingChangeSignals>();
         services.AddHostedService<BillingChangeHintListener>();
+    }
+
+    private static void AddLicenceEnforcement(IServiceCollection services)
+    {
         services.AddOptions<LicensingEnforcementOptions>()
             .BindConfiguration(LicensingEnforcementOptions.Section)
             .ValidateOnStart();
@@ -56,6 +74,10 @@ internal static class MerchantBillingRegistration
         services.AddScoped<ICoverageExceptionReceiver, MerchantCoverageExceptionReceiver>();
         services.AddScoped<IShopTradingAuthorityReader, ShopTradingAuthorityReader>();
         services.AddScoped<ISuspensionAccessReader, SuspensionAccessReader>();
+    }
+
+    private static void AddOfflinePermits(IServiceCollection services)
+    {
         AddDeliveryKey(services, OfflinePermitContractV1.Section);
         services.AddOptions<OfflinePermitKeyOptions>().BindConfiguration(OfflinePermitContractV1.Section);
         services.AddSingleton<IOfflinePermitSigner>(provider => new OfflinePermitSigningKeys(
@@ -68,6 +90,10 @@ internal static class MerchantBillingRegistration
         services.AddSingleton<OfflineSnapshotCaptureRegistry>();
         services.AddScoped<IOfflineLicencePermitIssuer, OfflineLicencePermitIssuer>();
         services.AddScoped<OfflineSnapshotPermitStreamer>();
+    }
+
+    private static void AddEntitlementDelivery(IServiceCollection services)
+    {
         services.AddScoped(provider => new LeasedHttpOutbox(provider.GetRequiredService<ApplicationDbContext>()));
         services.AddScoped<EntitlementAcknowledgementMetrics>();
         services.AddScoped<ILeasedHttpDestination, MerchantEntitlementDelivery>();
@@ -83,6 +109,10 @@ internal static class MerchantBillingRegistration
         services.AddHostedService<TrialActivationDeliveryWorker>();
         services.AddScoped<ShopAffiliationDelivery>();
         services.AddHostedService<ShopAffiliationDeliveryWorker>();
+    }
+
+    private static void AddBillingClient(IServiceCollection services)
+    {
         services.AddHttpClient(ClientName)
             .AddTypedClient<IMerchantBillingChanges, MerchantBillingClient>()
             .AddTypedClient<IMerchantBillingAccess, MerchantBillingClient>()

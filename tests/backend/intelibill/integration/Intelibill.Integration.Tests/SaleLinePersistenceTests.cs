@@ -175,6 +175,17 @@ public sealed class SaleLinePersistenceTests(PostgreSqlTestFixture fixture) : IA
         db.Sales.Add(sale);
         await db.SaveChangesAsync();
 
+        await VerifyMixedServiceRefusalAsync(db, shopId, service, item, batch, sale);
+    }
+
+    private static async Task VerifyMixedServiceRefusalAsync(
+        ApplicationDbContext db,
+        Guid shopId,
+        Service service,
+        Item item,
+        InventoryBatch batch,
+        Sale sale)
+    {
         var invalidSaleItemId = Guid.NewGuid();
         var invalidSaleId = sale.Id;
 
@@ -182,9 +193,15 @@ public sealed class SaleLinePersistenceTests(PostgreSqlTestFixture fixture) : IA
         {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO sale_items
-                    (id, sale_id, shop_id, line_type, item_id, inventory_batch_id, service_id, line_name, line_code, quantity, cost_price, sales_price, mrp, tax_rate_percent, is_price_including_tax, has_price_mismatch, original_sales_price, final_sales_price, pre_tax_amount_before_discount, item_discount_amount, sale_discount_amount, taxable_amount, tax_amount, total_amount, item_discount_override_type, item_discount_override_value, created_at)
+                    (id, sale_id, shop_id, line_type, item_id, inventory_batch_id, service_id, line_name, line_code,
+                        quantity, cost_price, sales_price, mrp, tax_rate_percent, is_price_including_tax, has_price_mismatch,
+                        original_sales_price, final_sales_price, pre_tax_amount_before_discount, item_discount_amount,
+                        sale_discount_amount, taxable_amount, tax_amount, total_amount, item_discount_override_type,
+                        item_discount_override_value, created_at)
                 VALUES
-                    ({invalidSaleItemId}, {invalidSaleId}, {shopId}, {"SERVICE"}, {item.Id}, {batch.Id}, {service.Id}, {"Bad"}, {"BAD"}, {1m}, {0m}, {0m}, {0m}, {0m}, {false}, {false}, {0m}, {0m}, {0m}, {0m}, {0m}, {0m}, {0m}, {0m}, {(int)InstantDiscountType.None}, {0m}, {DateTimeOffset.UtcNow});
+                    ({invalidSaleItemId}, {invalidSaleId}, {shopId}, {"SERVICE"}, {item.Id}, {batch.Id}, {service.Id},
+                        {"Bad"}, {"BAD"}, {1m}, {0m}, {0m}, {0m}, {0m}, {false}, {false}, {0m}, {0m}, {0m}, {0m}, {0m}, {0m},
+                        {0m}, {0m}, {(int)InstantDiscountType.None}, {0m}, {DateTimeOffset.UtcNow});
                 """);
         });
 

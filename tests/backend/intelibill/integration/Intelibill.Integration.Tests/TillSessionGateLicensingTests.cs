@@ -9,7 +9,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class TillSessionGateLicensingTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData(23, 54, 59)]

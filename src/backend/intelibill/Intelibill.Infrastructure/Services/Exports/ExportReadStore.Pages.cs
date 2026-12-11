@@ -44,6 +44,7 @@ internal sealed partial class ExportReadSnapshot
         };
     }
 
+#pragma warning disable CA1506 // Preserve query order and the shared export snapshot.
     private async Task<ExportPage> ReadSalesAsync(
         Guid shopId,
         ExportWindow window,
@@ -51,6 +52,7 @@ internal sealed partial class ExportReadSnapshot
         ExportCursor? cursor,
         int size,
         CancellationToken ct)
+#pragma warning restore CA1506
     {
         var query = PeriodSales(shopId, window);
         if (cursor?.Timestamp is { } timestamp && cursor.DocumentId is { } id)
@@ -61,13 +63,7 @@ internal sealed partial class ExportReadSnapshot
         var sales = await query.OrderByDescending(s => s.SoldAt).ThenByDescending(s => s.Id).Take(size).ToListAsync(ct);
         var ids = sales.Select(s => s.Id).ToArray();
         await PopulateSaleItemsAsync(shopId, sales, ct);
-        if (RetainSalesCache)
-        {
-            foreach (var sale in sales)
-            {
-                _sales[sale.Id] = sale;
-            }
-        }
+        CacheSales(sales);
         var cancellationFacts = await db.SaleCancellations.AsNoTracking().Where(c => c.ShopId == shopId && ids.Contains(c.SaleId))
             .Select(c => new { c.SaleId, c.ReferenceNumber, c.BusinessDate }).Take(size).ToListAsync(ct);
         var cancellations = cancellationFacts.ToDictionary(c => c.SaleId);
@@ -93,22 +89,13 @@ internal sealed partial class ExportReadSnapshot
                                     grouped.Key.SaleItemId,
                                     grouped.Key.ReturnNumber,
                                     grouped.Key.ProcessedAt,
-                                    Quantity = grouped.Sum(
-                                    i => i.Quantity)
+                                    Quantity = grouped.Sum(i => i.Quantity)
                                 };
             var physical = await ReadRecordsAsync(physicalQuery, r => r.ReturnId, r => r.SaleItemId, ct);
-            var byItem = physical.GroupBy(
-                r => r.SaleItemId).ToDictionary(
-                    g => g.Key,
-                    g => g.OrderByDescending(r => r.ProcessedAt).ThenByDescending(r => r.ReturnId).ToList());
-            var fallbackIds = sales.SelectMany(
-                s => s.Items).Where(
-                    i => string.IsNullOrWhiteSpace(i.LineName) && i.ItemId.HasValue).Select(i => i.ItemId!.Value).Distinct().ToArray();
-            var items = await ReadChildrenAsync(
-                db.Items.AsNoTracking().Where(i => i.ShopId == shopId && fallbackIds.Contains(i.Id)),
-                i => i.Id,
-                ct);
-            var names = items.ToDictionary(i => i.Id, i => i.Name);
+            var byItem = physical.GroupBy(r => r.SaleItemId).ToDictionary(
+                g => g.Key,
+                g => g.OrderByDescending(r => r.ProcessedAt).ThenByDescending(r => r.ReturnId).ToList());
+            var names = await ReadFallbackNamesAsync(shopId, sales, ct);
             foreach (var sale in sales)
             {
                 ct.ThrowIfCancellationRequested();
@@ -129,14 +116,40 @@ internal sealed partial class ExportReadSnapshot
         var taxes = sales.SelectMany(s => s.Items).GroupBy(i => i.TaxRatePercent)
             .Select(g => new SalesExportTaxBreakupDto(g.Key, g.Sum(i => i.TaxableAmount), g.Sum(i => i.TaxAmount), 0, 0)).ToList();
         var last = sales.LastOrDefault();
-        var next = sales.Count == size ? new ExportCursor(
-            ExportSource.Sales,
-            last!.SoldAt,
-            last.Id) : new ExportCursor(ExportSource.Returns);
+        var next = sales.Count == size
+            ? new ExportCursor(ExportSource.Sales, last!.SoldAt, last.Id)
+            : new ExportCursor(ExportSource.Returns);
         return new(summaryRows, lines, taxes, [], [], next, false);
     }
 
+    private void CacheSales(List<Sale> sales)
+    {
+        if (RetainSalesCache)
+        {
+            foreach (var sale in sales)
+            {
+                _sales[sale.Id] = sale;
+            }
+        }
+    }
+
+    private async Task<Dictionary<Guid, string>> ReadFallbackNamesAsync(Guid shopId, List<Sale> sales, CancellationToken ct)
+    {
+        var fallbackIds = sales.SelectMany(s => s.Items)
+            .Where(i => string.IsNullOrWhiteSpace(i.LineName) && i.ItemId.HasValue)
+            .Select(i => i.ItemId!.Value)
+            .Distinct()
+            .ToArray();
+        var items = await ReadChildrenAsync(
+            db.Items.AsNoTracking().Where(i => i.ShopId == shopId && fallbackIds.Contains(i.Id)),
+            i => i.Id,
+            ct);
+        return items.ToDictionary(i => i.Id, i => i.Name);
+    }
+
+#pragma warning disable CA1506 // Preserve query order and the shared export snapshot.
     private async Task<ExportPage> ReadReturnsAsync(Guid shopId, ExportWindow window, ExportCursor? cursor, int size, CancellationToken ct)
+#pragma warning restore CA1506
     {
         var query = PeriodReturns(shopId, window);
         if (cursor?.Timestamp is { } timestamp && cursor.DocumentId is { } id)

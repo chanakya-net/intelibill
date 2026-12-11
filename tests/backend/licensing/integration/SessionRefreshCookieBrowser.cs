@@ -12,7 +12,7 @@ internal sealed class SessionRefreshCookieBrowser(
     string? totpSeed = null) : IDisposable
 {
     internal const string Origin = "https://localhost";
-    private readonly Dictionary<string, string> _jar = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _jar = [with(StringComparer.Ordinal)];
     private readonly OwnerBootstrapTests.TestClock? _clock = clock;
     private readonly string? _totpSeed = totpSeed;
 

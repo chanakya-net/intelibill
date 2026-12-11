@@ -6,6 +6,7 @@ namespace Intelibill.Application.Features.GstReturns.Gstr2b.Matching;
 
 public static class Gstr2bMatcher
 {
+#pragma warning disable CA1062 // An explicit null guard on options would change exception behavior.
     public static Gstr2bMatchPlan Match(
         IReadOnlyList<Gstr2bLine> lines,
         IReadOnlyList<Gstr2bBookDocument> books,
@@ -32,6 +33,7 @@ public static class Gstr2bMatcher
 
         return new(matches, superseded);
     }
+#pragma warning restore CA1062
 
     private static bool IsMatchable(Gstr2bLine line) =>
         line.MatchKey is not null
@@ -130,7 +132,7 @@ public static class Gstr2bMatcher
         var lineGroups = lines.Values.Where(line => !bookKeys.Contains(line.MatchKey!))
             .ToLookup(line => KeyWithoutGstin.From(
                 Gstr2bDocumentKey.Create(line.SupplierGstin!, line.DocumentKind, line.DocumentNumber, line.DocumentDate)));
-        var bookGroups = books.Values.Select(book => (Book: book, Key: book.Key))
+        var bookGroups = books.Values.Select(book => (Book: book, book.Key))
             .Where(entry => !duplicateKeys.Contains(entry.Key.ToString()) && !lineKeys.Contains(entry.Key.ToString()))
             .ToLookup(entry => KeyWithoutGstin.From(entry.Key), entry => entry.Book);
 

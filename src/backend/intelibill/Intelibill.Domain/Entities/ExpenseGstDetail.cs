@@ -49,6 +49,7 @@ public sealed class ExpenseGstDetail : BaseEntity
 
     private ExpenseGstDetail() { }
 
+#pragma warning disable CA1062 // An explicit null guard on expense and input would change exception behavior.
     public static ErrorOr<ExpenseGstDetail> Record(
         Expense expense,
         ExpenseGstInput input,
@@ -87,6 +88,7 @@ public sealed class ExpenseGstDetail : BaseEntity
 
         return Create(expense, input, supplier.Value, placeOfSupply, returnMonth, createdAt);
     }
+#pragma warning restore CA1062
 
     private static ExpenseGstDetail Create(
         Expense expense,

@@ -31,6 +31,7 @@ public sealed class StockCount : BaseEntity
 
     private StockCount() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<StockCount> Create(
         Guid shopId,
         Guid itemId,
@@ -43,6 +44,7 @@ public sealed class StockCount : BaseEntity
         Guid performedBy,
         Guid? inventoryAdjustmentId,
         Guid? stockTransactionId)
+#pragma warning restore IB1004
     {
         if (observedQuantity < 0 || countedQuantity < 0)
         {

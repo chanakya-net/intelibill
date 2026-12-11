@@ -12,6 +12,7 @@ using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
+using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Features.GstReturns.Gstr2b.Commands;
 
@@ -26,6 +27,7 @@ public sealed class ImportGstr2bCommandHandler(
     IUnitOfWork unitOfWork,
     IBusinessClock clock)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<Gstr2bImportDto>> HandleAsync(ImportGstr2bCommand command, CancellationToken ct)
     {
@@ -73,11 +75,12 @@ public sealed class ImportGstr2bCommandHandler(
         return await executor.ExecuteAsync(scope, command.Actor.UserId, shop.Value.ShopId, payload,
             token => ImportAsync(intent, active => lease = active, token), ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Gstr2bImportDto>> ImportAsync(
         ImportIntent intent, Action<ShopLicenceLease> capture, CancellationToken ct)
     {
-        var (command, statement, shop, hash, now) = intent;
+        var (command, _, shop, hash, now) = intent;
         var lease = await licence.EnterAsync(shop.ShopId, LicenceAction.SourceCorrection, ct);
         if (lease.IsError)
         {
@@ -117,12 +120,7 @@ public sealed class ImportGstr2bCommandHandler(
             await unitOfWork.SaveChangesAsync(ct);
         }
 
-        var totals = Gstr2bEvidence.Sum(statement.Documents.Select(document =>
-            Gstr2bEvidence.Signed(document.Amounts, document.DocumentKind == Gstr2bDocumentKind.CreditNote ? -1 : 1)));
-        var import = Gstr2bImport.Create(period, (current?.ImportVersion ?? 0) + 1, Gstr2bSourceFormat.Json,
-            statement.SchemaVersion, statement.GeneratedOn, hash, command.Json, statement.Documents.Count,
-            totals, command.Actor.UserId, now);
-        var lines = statement.Documents.Select(document => Gstr2bLine.Create(import, document)).ToArray();
+        var (import, lines) = BuildImport(intent, period, current);
         repository.AddImport(import, lines);
 
         var matched = await synchronizer.SynchronizeAsync(import, lines, command.Actor.UserId, now, ct);
@@ -137,4 +135,19 @@ public sealed class ImportGstr2bCommandHandler(
 
     private sealed record ImportIntent(
         ImportGstr2bCommand Command, Gstr2bStatement Statement, Gstr2bShop Shop, string Hash, DateTimeOffset Now);
+
+    private static (Gstr2bImport Import, Gstr2bLine[] Lines) BuildImport(
+        ImportIntent intent,
+        Gstr2bPeriodKey period,
+        Gstr2bImport? current)
+    {
+        var (command, statement, _, hash, now) = intent;
+        var totals = Gstr2bEvidence.Sum(statement.Documents.Select(document =>
+            Gstr2bEvidence.Signed(document.Amounts, document.DocumentKind == Gstr2bDocumentKind.CreditNote ? -1 : 1)));
+        var import = Gstr2bImport.Create(period, (current?.ImportVersion ?? 0) + 1, Gstr2bSourceFormat.Json,
+            statement.SchemaVersion, statement.GeneratedOn, hash, command.Json, statement.Documents.Count,
+            totals, command.Actor.UserId, now);
+        var lines = statement.Documents.Select(document => Gstr2bLine.Create(import, document)).ToArray();
+        return (import, lines);
+    }
 }

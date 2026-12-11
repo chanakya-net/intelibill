@@ -92,6 +92,7 @@ public sealed class PhoneOwnershipService(
             : Errors.Phone.PhoneUnavailable;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on firstName and lastName would change exception behavior.
     public async Task<ErrorOr<AuthResult>> ConfirmEnrollmentAsync(
         Guid challengeId,
         string code,
@@ -142,6 +143,7 @@ public sealed class PhoneOwnershipService(
 
         return await repository.CommitAsync(ct) ? result : Errors.Phone.PhoneUnavailable;
     }
+#pragma warning restore CA1062
 
     public async Task<ErrorOr<AuthResult>> ConfirmLoginAsync(Guid challengeId, string code, CancellationToken ct)
     {

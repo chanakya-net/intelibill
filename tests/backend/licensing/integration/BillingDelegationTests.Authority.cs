@@ -21,7 +21,7 @@ public sealed partial class BillingDelegationTests
         await using var fixture = await BillingDelegationFixture.CreateAsync(database);
         await database.PrepareMerchantAsync(fixture.Slot!);
         var merchantOwner = fixture.MerchantBootstrap;
-        var counter = new LocalTransport(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var counter = new LocalTransport(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var calls = 0;
         await using var merchant = fixture.MerchantApi(handler: () => counter, configure: services =>
             services.AddScoped<ILiveSessionAuthority>(provider =>
@@ -61,7 +61,7 @@ public sealed partial class BillingDelegationTests
         await using var fixture = await BillingDelegationFixture.CreateAsync(database);
         await database.PrepareMerchantAsync(fixture.Slot!);
         var owner = fixture.MerchantBootstrap;
-        var counter = new LocalTransport(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var counter = new LocalTransport(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var calls = 0;
         await using var merchant = fixture.MerchantApi(handler: () => counter, configure: services =>
             services.AddScoped<ILiveSessionAuthority>(provider =>

@@ -16,6 +16,7 @@ public sealed class PaymentCompletionPolicy(
     IShopRepository shops,
     IBusinessClock clock)
 {
+#pragma warning disable CA1062 // An explicit null guard on allocations and payment would change exception behavior.
     public async Task<ErrorOr<Success>> CheckSettlementAsync(ShopLicenceLease lease, PaymentReceipt payment,
         IReadOnlyList<PaymentAllocationRequest> allocations, CancellationToken ct)
     {
@@ -48,7 +49,9 @@ public sealed class PaymentCompletionPolicy(
 
         return payment.Amount <= capacity.Value.Amount ? Result.Success : Errors.Payment.SettlementLimitExceeded;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on receipt would change exception behavior.
     public async Task<ErrorOr<Success>> CheckReceiptAsync(ShopLicenceLease lease, PaymentReceipt receipt, CancellationToken ct)
     {
         var decision = lease.CurrentDecision();
@@ -72,6 +75,7 @@ public sealed class PaymentCompletionPolicy(
             && receipt.Amount > 0m && receipt.LedgerEntryId != Guid.Empty
             ? Result.Success : Errors.Payment.SettlementSourceIneligible;
     }
+#pragma warning restore CA1062
 
     internal async Task<PartyBalancesDto> ReadBalancesAsync(Guid shop, PaymentPartyType type, Guid party, CancellationToken ct)
     {

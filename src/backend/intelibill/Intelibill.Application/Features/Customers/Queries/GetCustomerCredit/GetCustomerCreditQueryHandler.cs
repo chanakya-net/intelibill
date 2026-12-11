@@ -16,6 +16,7 @@ public sealed class GetCustomerCreditQueryHandler(
     ICustomerRepository customerRepository,
     ICustomerLedgerEntryRepository customerLedgerEntryRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<CustomerCreditStatusDto>> HandleAsync(GetCustomerCreditQuery query, CancellationToken cancellationToken)
     {
@@ -37,4 +38,5 @@ public sealed class GetCustomerCreditQueryHandler(
             exposure,
             CustomerCreditPolicy.AvailableCredit(state, exposure));
     }
+#pragma warning restore CA1062
 }

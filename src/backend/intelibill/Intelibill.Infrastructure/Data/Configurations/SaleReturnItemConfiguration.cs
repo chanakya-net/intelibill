@@ -9,6 +9,13 @@ internal sealed class SaleReturnItemConfiguration : IEntityTypeConfiguration<Sal
 {
     public void Configure(EntityTypeBuilder<SaleReturnItem> builder)
     {
+        ConfigureDisposition(builder);
+        ConfigureAmounts(builder);
+        ConfigureIndexesAndRelationships(builder);
+    }
+
+    private static void ConfigureDisposition(EntityTypeBuilder<SaleReturnItem> builder)
+    {
         builder.ToTable("sale_return_items", tableBuilder =>
         {
             tableBuilder.HasCheckConstraint("ck_sale_return_items_quantity_positive", "quantity > 0");
@@ -17,13 +24,17 @@ internal sealed class SaleReturnItemConfiguration : IEntityTypeConfiguration<Sal
                 "original_tax_rate_percent >= 0 AND original_tax_rate_percent <= 100");
             tableBuilder.HasCheckConstraint(
                 "ck_sale_return_items_amounts_non_negative",
-                "original_cost_price >= 0 AND original_sales_price >= 0 AND max_refund_amount >= 0 AND approved_refund_amount >= 0 AND taxable_amount >= 0 AND tax_amount >= 0");
+                "original_cost_price >= 0 AND original_sales_price >= 0 AND max_refund_amount >= 0 AND "
+                    + "approved_refund_amount >= 0 AND taxable_amount >= 0 AND tax_amount >= 0");
             tableBuilder.HasCheckConstraint(
                 "ck_sale_return_items_refund_cap",
                 "approved_refund_amount <= max_refund_amount OR notes IS NOT NULL");
             tableBuilder.HasCheckConstraint(
                 "ck_sale_return_items_adjustment_split",
-                "(adjustment_taxable_amount IS NULL AND adjustment_tax_amount IS NULL AND adjustment_non_tax_amount IS NULL) OR (adjustment_taxable_amount >= 0 AND adjustment_tax_amount >= 0 AND adjustment_non_tax_amount >= 0 AND adjustment_taxable_amount + adjustment_tax_amount + adjustment_non_tax_amount = approved_refund_amount)");
+                "(adjustment_taxable_amount IS NULL AND adjustment_tax_amount IS NULL AND adjustment_non_tax_amount "
+                    + "IS NULL) OR (adjustment_taxable_amount >= 0 AND adjustment_tax_amount >= 0 AND "
+                    + "adjustment_non_tax_amount >= 0 AND adjustment_taxable_amount + adjustment_tax_amount + "
+                    + "adjustment_non_tax_amount = approved_refund_amount)");
         });
 
         builder.Property(x => x.QuarantinedQuantity).HasPrecision(18, 3).HasDefaultValue(0m);
@@ -51,7 +62,10 @@ internal sealed class SaleReturnItemConfiguration : IEntityTypeConfiguration<Sal
         builder.Property(i => i.Condition)
             .HasConversion(c => ToProviderValue(c), value => FromProviderValue(value))
             .HasMaxLength(20);
+    }
 
+    private static void ConfigureAmounts(EntityTypeBuilder<SaleReturnItem> builder)
+    {
         builder.Property(i => i.OriginalCostPrice)
             .HasPrecision(18, 2)
             .IsRequired();
@@ -94,7 +108,10 @@ internal sealed class SaleReturnItemConfiguration : IEntityTypeConfiguration<Sal
 
         builder.Property(i => i.AdjustmentNonTaxAmount)
             .HasPrecision(18, 2);
+    }
 
+    private static void ConfigureIndexesAndRelationships(EntityTypeBuilder<SaleReturnItem> builder)
+    {
         builder.HasIndex(i => new { i.ShopId, i.SaleItemId });
         builder.HasIndex(i => new { i.ShopId, i.SaleId });
         builder.HasIndex(i => new { i.ShopId, i.Condition });

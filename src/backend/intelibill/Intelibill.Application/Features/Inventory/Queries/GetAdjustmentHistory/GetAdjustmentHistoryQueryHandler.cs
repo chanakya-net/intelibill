@@ -15,6 +15,7 @@ public sealed class GetAdjustmentHistoryQueryHandler(
     private const int DefaultPageSize = 25;
     private const int MaxPageSize = 100;
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<PaginatedList<InventoryAdjustmentHistoryDto>>> Handle(
         GetAdjustmentHistoryQuery query,
@@ -58,6 +59,7 @@ public sealed class GetAdjustmentHistoryQueryHandler(
 
         return new PaginatedList<InventoryAdjustmentHistoryDto>(dtos, totalCount, pageNumber, pageSize);
     }
+#pragma warning restore CA1062
 
     private static int NormalizePageSize(int pageSize)
     {

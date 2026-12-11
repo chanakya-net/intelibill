@@ -18,8 +18,10 @@ public enum BillingAccountMemberStatus
 /// </summary>
 public sealed class BillingAccountMember
 {
+#pragma warning disable IB1004 // Keep constructor binding and parameter order intact.
     private BillingAccountMember(Guid id, Guid accountId, Guid merchantUserId, BillingAccountRole role,
         BillingAccountMemberStatus status, int revision, DateTimeOffset createdAt)
+#pragma warning restore IB1004
     {
         Id = id;
         AccountId = accountId;

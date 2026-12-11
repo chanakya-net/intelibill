@@ -39,6 +39,8 @@ public sealed class InvoiceLease : BaseEntity
 
     private InvoiceLease() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on deviceId and prefix would change exception behavior.
     public static InvoiceLease Create(
         Guid shopId,
         Guid invoiceSequenceId,
@@ -76,6 +78,8 @@ public sealed class InvoiceLease : BaseEntity
             GstConversionRevision = gstConversionRevision,
         };
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     public bool IsExpired(DateTimeOffset now) => now >= ExpiresAt;
 

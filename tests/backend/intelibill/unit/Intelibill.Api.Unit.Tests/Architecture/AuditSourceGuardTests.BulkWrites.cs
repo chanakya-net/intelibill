@@ -8,16 +8,18 @@ namespace Intelibill.Api.Unit.Tests.Architecture;
 
 public sealed partial class AuditSourceGuardTests
 {
-    private static readonly HashSet<string> BulkMutationMethods = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> BulkMutationMethods =
+    [
+        with(StringComparer.Ordinal),
         "ExecuteUpdate",
         "ExecuteUpdateAsync",
         "ExecuteDelete",
         "ExecuteDeleteAsync",
-    };
+    ];
 
-    private static readonly HashSet<string> RawSqlMethods = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> RawSqlMethods =
+    [
+        with(StringComparer.Ordinal),
         "ExecuteSql",
         "ExecuteSqlAsync",
         "ExecuteSqlRaw",
@@ -27,7 +29,7 @@ public sealed partial class AuditSourceGuardTests
         "FromSql",
         "FromSqlRaw",
         "FromSqlInterpolated",
-    };
+    ];
 
     private static readonly Dictionary<string, string> BulkWriteAllowlist = new(StringComparer.Ordinal)
     {

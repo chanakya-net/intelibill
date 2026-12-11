@@ -41,6 +41,8 @@ public sealed class Gstr2bMatchCase : BaseEntity
 
     public Gstr2bPeriodKey Key => new(ShopId, RecipientGstin, ReturnPeriod);
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on key would change exception behavior.
     public static Gstr2bMatchCase Open(
         Gstr2bPeriodKey key,
         string matchKey,
@@ -66,9 +68,11 @@ public sealed class Gstr2bMatchCase : BaseEntity
             OpenedBy = actor,
             CreatedAt = at,
         };
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 
     public ErrorOr<Success> LinkToBill(Guid lineId, Guid billId, string evidenceHash, string reason, Guid actor, DateTimeOffset at) =>
-        ConfirmPair(Gstr2bCaseAction.LinkToBill, lineId, billId, evidenceHash, reason, actor, at);
+        ConfirmPair(Gstr2bCaseAction.LinkToBill, (lineId, billId), evidenceHash, reason, actor, at);
 
     public ErrorOr<Success> RecordBookedBill(
         Guid lineId,
@@ -77,17 +81,17 @@ public sealed class Gstr2bMatchCase : BaseEntity
         string reason,
         Guid actor,
         DateTimeOffset at) =>
-        ConfirmPair(Gstr2bCaseAction.BookNewBill, lineId, billId, evidenceHash, reason, actor, at);
+        ConfirmPair(Gstr2bCaseAction.BookNewBill, (lineId, billId), evidenceHash, reason, actor, at);
 
     private ErrorOr<Success> ConfirmPair(
         Gstr2bCaseAction action,
-        Guid lineId,
-        Guid billId,
+        (Guid LineId, Guid BillId) pair,
         string evidenceHash,
         string reason,
         Guid actor,
         DateTimeOffset at)
     {
+        var (lineId, billId) = pair;
         var validation = ValidateOpenAction(reason);
         if (validation.IsError)
         {

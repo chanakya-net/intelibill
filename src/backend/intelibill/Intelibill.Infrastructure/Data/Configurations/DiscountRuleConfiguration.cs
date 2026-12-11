@@ -9,22 +9,7 @@ internal sealed class DiscountRuleConfiguration : IEntityTypeConfiguration<Disco
 {
     public void Configure(EntityTypeBuilder<DiscountRule> builder)
     {
-        builder.ToTable("discount_rules", tableBuilder =>
-        {
-            tableBuilder.HasCheckConstraint("ck_discount_rules_percentage_range", "percentage > 0 AND percentage <= 100");
-            tableBuilder.HasCheckConstraint(
-                "ck_discount_rules_threshold_amount_positive",
-                "threshold_amount IS NULL OR threshold_amount > 0");
-            tableBuilder.HasCheckConstraint(
-                "ck_discount_rules_ends_after_starts",
-                "starts_at IS NULL OR ends_at IS NULL OR ends_at > starts_at");
-            tableBuilder.HasCheckConstraint(
-                "ck_discount_rules_disabled_audit",
-                "(is_active = true AND disabled_at IS NULL) OR (is_active = false AND disabled_at IS NOT NULL)");
-            tableBuilder.HasCheckConstraint(
-                "ck_discount_rules_threshold_required",
-                "(rule_type != 'SaleThresholdPercentage') OR (threshold_amount IS NOT NULL)");
-        });
+        ConfigureTableConstraints(builder);
 
         builder.HasKey(r => r.Id);
 
@@ -95,6 +80,26 @@ internal sealed class DiscountRuleConfiguration : IEntityTypeConfiguration<Disco
             .WithMany()
             .HasForeignKey(r => r.InventoryBatchId)
             .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void ConfigureTableConstraints(EntityTypeBuilder<DiscountRule> builder)
+    {
+        builder.ToTable("discount_rules", tableBuilder =>
+        {
+            tableBuilder.HasCheckConstraint("ck_discount_rules_percentage_range", "percentage > 0 AND percentage <= 100");
+            tableBuilder.HasCheckConstraint(
+                "ck_discount_rules_threshold_amount_positive",
+                "threshold_amount IS NULL OR threshold_amount > 0");
+            tableBuilder.HasCheckConstraint(
+                "ck_discount_rules_ends_after_starts",
+                "starts_at IS NULL OR ends_at IS NULL OR ends_at > starts_at");
+            tableBuilder.HasCheckConstraint(
+                "ck_discount_rules_disabled_audit",
+                "(is_active = true AND disabled_at IS NULL) OR (is_active = false AND disabled_at IS NOT NULL)");
+            tableBuilder.HasCheckConstraint(
+                "ck_discount_rules_threshold_required",
+                "(rule_type != 'SaleThresholdPercentage') OR (threshold_amount IS NOT NULL)");
+        });
     }
 
     private static string RuleTypeToProvider(DiscountRuleType ruleType) =>

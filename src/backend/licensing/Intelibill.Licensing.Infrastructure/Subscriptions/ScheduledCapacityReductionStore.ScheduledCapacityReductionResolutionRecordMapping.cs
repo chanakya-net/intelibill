@@ -18,14 +18,13 @@ internal sealed partial class ScheduledCapacityReductionStore
 
     private static ScheduledCapacityReductionResolutionRecord CreateScheduledCapacityReductionResolutionRecordForResolveAndQueue(
         ScheduledCapacityReductionV1 s,
-        Guid actor,
-        Guid key,
-        String requestHash,
-        Guid replay,
+        (Guid Actor, Guid Key, String RequestHash, Guid Replay) operation,
         Int64 nextGen,
         String digest,
-        DateTimeOffset now) =>
-        new ScheduledCapacityReductionResolutionRecord
+        DateTimeOffset now)
+    {
+        var (actor, key, requestHash, replay) = operation;
+        return new ScheduledCapacityReductionResolutionRecord
         {
 
             AccountId = s.AccountId,
@@ -39,4 +38,5 @@ internal sealed partial class ScheduledCapacityReductionStore
             ObservationDigest = digest,
             RecordedAt = now,
         };
+    }
 }

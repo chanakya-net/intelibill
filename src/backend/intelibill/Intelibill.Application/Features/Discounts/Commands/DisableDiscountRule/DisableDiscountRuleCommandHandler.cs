@@ -19,6 +19,7 @@ public sealed class DisableDiscountRuleCommandHandler(
     IShopLicenceFence licenceFence,
     ILiveSessionAuthority authority)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<DiscountRuleDto>> Handle(
         DisableDiscountRuleCommand command,
@@ -51,6 +52,7 @@ public sealed class DisableDiscountRuleCommandHandler(
             ct => WriteAsync(command, ct), cancellationToken);
         return result.IsError ? result.Errors : ToDto(result.Value);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<DiscountRule>> WriteAsync(DisableDiscountRuleCommand command, CancellationToken cancellationToken)
     {

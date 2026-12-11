@@ -9,6 +9,7 @@ namespace Intelibill.Infrastructure.Services.Exports;
 
 public sealed class SalesExcelExportRenderer : ISalesExcelExportRenderer
 {
+#pragma warning disable CA1062 // An explicit null guard on dataset would change exception behavior.
     public Task<SalesExportResult> RenderAsync(SalesExportDatasetDto dataset, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -35,6 +36,7 @@ public sealed class SalesExcelExportRenderer : ISalesExcelExportRenderer
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "sales-export.xlsx"));
     }
+#pragma warning restore CA1062
 
     public Task WriteToStreamAsync(
         SalesExportDatasetDto dataset,

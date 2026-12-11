@@ -88,7 +88,9 @@ public interface ICoverageReplacementExceptionStore
         CancellationToken ct);
     Task<StoredExceptionApproval?> FindApprovalByKeyAsync(Guid account, Guid operationKey, DateTimeOffset now, CancellationToken ct);
     Task<ErrorOr<AdminCoverageExceptionApprovalV1>> RecordApprovalAndQueuePrepareAsync(
-        Guid account, Guid exceptionId, AdminSessionCaller caller, DateTimeOffset mfaVerifiedAt, DateTimeOffset authorizedAt,
-        DateTimeOffset decidedAt, ApproveCoverageReplacementRequestV1 request, string normalizedReason, string payloadDigest,
-        AdminCoverageExceptionPreviewV1 preview, CancellationToken ct);
+        (Guid Account, Guid ExceptionId) identity,
+        (AdminSessionCaller Caller, DateTimeOffset MfaVerifiedAt, DateTimeOffset AuthorizedAt, DateTimeOffset DecidedAt) authority,
+        (ApproveCoverageReplacementRequestV1 Request, string NormalizedReason, string PayloadDigest) submission,
+        AdminCoverageExceptionPreviewV1 preview,
+        CancellationToken ct);
 }

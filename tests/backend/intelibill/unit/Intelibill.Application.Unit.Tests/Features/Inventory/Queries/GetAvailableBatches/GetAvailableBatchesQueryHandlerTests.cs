@@ -129,14 +129,14 @@ public class GetAvailableBatchesQueryHandlerTests
         var result = await handler.Handle(new GetAvailableBatchesQuery(user.Id, shop.Id, searchTerm), CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Single(result.Value);
-        Assert.Equal(item.Barcode, result.Value[0].Barcode);
-        Assert.Equal(item.Name, result.Value[0].ItemName);
-        Assert.Equal(batch.BatchNumber, result.Value[0].BatchNumber);
-        Assert.Equal(expectedBatchId, result.Value[0].InventoryBatchId);
-        Assert.Equal(batch.Quantity, result.Value[0].Quantity);
-        Assert.Equal(batch.SalesPrice, result.Value[0].SalesPrice);
-        Assert.Equal((item.Uom, 3), (result.Value[0].Uom, result.Value[0].QuantityScale));
+        var matchedItem = Assert.Single(result.Value);
+        Assert.Equal(item.Barcode, matchedItem.Barcode);
+        Assert.Equal(item.Name, matchedItem.ItemName);
+        Assert.Equal(batch.BatchNumber, matchedItem.BatchNumber);
+        Assert.Equal(expectedBatchId, matchedItem.InventoryBatchId);
+        Assert.Equal(batch.Quantity, matchedItem.Quantity);
+        Assert.Equal(batch.SalesPrice, matchedItem.SalesPrice);
+        Assert.Equal((item.Uom, 3), (matchedItem.Uom, matchedItem.QuantityScale));
 
         await _batchRepository.Received(
             1).SearchAvailableByProductNameOrBatchNumberAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
@@ -164,13 +164,13 @@ public class GetAvailableBatchesQueryHandlerTests
         var result = await handler.Handle(new GetAvailableBatchesQuery(user.Id, shop.Id, searchTerm, true), CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Single(result.Value);
-        Assert.Equal(item.Barcode, result.Value[0].Barcode);
-        Assert.Equal(item.Name, result.Value[0].ItemName);
-        Assert.Equal(batch.BatchNumber, result.Value[0].BatchNumber);
-        Assert.Equal(expectedBatchId, result.Value[0].InventoryBatchId);
-        Assert.Equal(batch.Quantity, result.Value[0].Quantity);
-        Assert.Equal(batch.SalesPrice, result.Value[0].SalesPrice);
+        var matchedItem = Assert.Single(result.Value);
+        Assert.Equal(item.Barcode, matchedItem.Barcode);
+        Assert.Equal(item.Name, matchedItem.ItemName);
+        Assert.Equal(batch.BatchNumber, matchedItem.BatchNumber);
+        Assert.Equal(expectedBatchId, matchedItem.InventoryBatchId);
+        Assert.Equal(batch.Quantity, matchedItem.Quantity);
+        Assert.Equal(batch.SalesPrice, matchedItem.SalesPrice);
 
         await _batchRepository.Received(1).GetAvailableByBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
         await _batchRepository.DidNotReceive().SearchAvailableByProductNameOrBatchNumberAsync(

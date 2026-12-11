@@ -59,7 +59,8 @@ public sealed partial class FullPaymentAcceptanceTests
         var term = (await StatusAsync(purchase.Payer.Client, quote)).GetProperty("termId").GetGuid();
         Assert.Equal(1L, await fixture.CountAsync("payment_fulfilments", order));
         Assert.Equal(1L, await fixture.CountAsync("subscription_term_facts",
-            $"term_id = '{term:D}' AND basis = 'Paid' AND price_paise = {quote.AmountPaise} AND plan_version_id = '{quote.PlanVersionId:D}'"));
+            $"term_id = '{term:D}' AND basis = 'Paid' AND price_paise = {quote.AmountPaise} AND plan_version_id = " +
+            $"'{quote.PlanVersionId:D}'"));
         Assert.Equal((long)purchase.Shops.Length, await fixture.CountAsync("payment_fulfilment_shops", order));
         Assert.Equal((long)purchase.Shops.Length, await fixture.CountAsync("payment_fulfilment_deliveries", order));
         foreach (var shop in purchase.Shops)
@@ -145,7 +146,8 @@ public sealed partial class FullPaymentAcceptanceTests
         counts[
             "providerCaptures"] = await fixture.CountAsync(
                 "development_gateway_payments",
-                $"provider_order_reference IN (SELECT provider_order_reference FROM development_gateway_sessions WHERE attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order}))");
+                $"provider_order_reference IN (SELECT provider_order_reference FROM development_gateway_sessions " +
+                $"WHERE attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order}))");
         var confirmations = await ConfirmationsAsync(purchase);
         var receipts = new List<object>();
         foreach (var row in confirmations)
@@ -171,7 +173,8 @@ public sealed partial class FullPaymentAcceptanceTests
                 merchantRevision = await fixture.Delivery.MerchantScalarAsync(
                     $"SELECT revision FROM shop_license_states WHERE shop_id = '{snapshot.ShopId:D}'"),
                 signedAcknowledgement = await fixture.Delivery.SourceScalarAsync(
-                    $"SELECT convert_from(payload, 'UTF8') FROM entitlement_merchant_inbox WHERE event_id = '{snapshot.EventId:D}' AND kind = 'Acknowledgement'")
+                    $"SELECT convert_from(payload, 'UTF8') FROM entitlement_merchant_inbox WHERE event_id = " +
+                    $"'{snapshot.EventId:D}' AND kind = 'Acknowledgement'")
             });
         }
 

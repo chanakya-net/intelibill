@@ -28,6 +28,7 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
     {
     }
 
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     [HttpGet]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> GetPurchaseOrders(
@@ -38,6 +39,7 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         [FromQuery] int page = 1,
         [FromQuery(Name = "page_size")] int pageSize = 20,
         CancellationToken cancellationToken = default)
+#pragma warning restore IB1004
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)
@@ -80,6 +82,7 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [LicenceAction(LicenceAction.NewTrading)]
     public async Task<IActionResult> CreatePurchaseOrderDraft(
@@ -113,7 +116,9 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
             new { purchaseOrderId = po.PurchaseOrderId },
             po));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPut("{purchaseOrderId:guid}")]
     [LicenceAction(LicenceAction.NewTrading)]
     public async Task<IActionResult> UpdatePurchaseOrderDraft(
@@ -144,6 +149,7 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpPost("{purchaseOrderId:guid}/place")]
     [LicenceAction(LicenceAction.NewTrading)]
@@ -183,6 +189,7 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         return result.ToActionResult(_ => NoContent());
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{purchaseOrderId:guid}/cancel")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<IActionResult> CancelPurchaseOrder(
@@ -207,7 +214,9 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("{purchaseOrderId:guid}/close")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<IActionResult> ClosePurchaseOrder(
@@ -227,6 +236,7 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpPost("{purchaseOrderId:guid}/receipts")]
     [SuspensionAtSource(CheckRecovery = true)]

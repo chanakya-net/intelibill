@@ -118,21 +118,10 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
         {
             // Same order as a sale return: the party first, then its documents sorted by id. NO KEY
             // UPDATE, so inserts that only reference these rows do not queue behind the lock.
-            var party = partyType == PaymentPartyType.Customer
-                ? await Context
-                    .Set<Intelibill.Domain.Entities.Customer>()
-                    .Where(row => row.Id == partyId
-                    && row.ShopId == shopId)
-                    .ForNoKeyUpdate()
-                    .Select(row => row.Id)
-                    .ToListAsync(cancellationToken)
-                : await Context
-                    .Set<Intelibill.Domain.Entities.Supplier>()
-                    .Where(row => row.Id == partyId
-                    && row.ShopId == shopId)
-                    .ForNoKeyUpdate()
-                    .Select(row => row.Id)
-                    .ToListAsync(cancellationToken);
+            var partyQuery = partyType == PaymentPartyType.Customer
+                ? Context.Set<Customer>().Where(row => row.Id == partyId && row.ShopId == shopId).ForNoKeyUpdate().Select(row => row.Id)
+                : Context.Set<Supplier>().Where(row => row.Id == partyId && row.ShopId == shopId).ForNoKeyUpdate().Select(row => row.Id);
+            var party = await partyQuery.ToListAsync(cancellationToken);
             if (party.Count == 0)
             {
                 return RowLockOutcome.NotFound;
@@ -154,10 +143,8 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
                 // A missing target is not an error here: the planner reports it with its own code.
                 if (partyType == PaymentPartyType.Customer)
                 {
-                    _ = await Context
-                        .Set<Intelibill.Domain.Entities.Sale>()
-                        .Where(row => row.Id == targetId
-                        && row.ShopId == shopId)
+                    _ = await Context.Set<Sale>()
+                        .Where(row => row.Id == targetId && row.ShopId == shopId)
                         .ForNoKeyUpdate()
                         .Select(row => row.Id)
                         .ToListAsync(cancellationToken);

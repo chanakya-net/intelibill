@@ -57,6 +57,7 @@ public sealed class BatchVoidPoster(
         return stockTransactionResult.Value;
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal async Task<ErrorOr<LedgerReversal>> StageLedgerReversalAsync(
         VoidBatchCommand command,
         Shop shop,
@@ -65,6 +66,7 @@ public sealed class BatchVoidPoster(
         Guid? supplierId,
         DateTimeOffset now,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         Guid? reversalLedgerId = null;
         decimal? ledgerReversalAmount = null;
@@ -95,6 +97,7 @@ public sealed class BatchVoidPoster(
         return new LedgerReversal(reversalLedgerId, ledgerReversalAmount);
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal async Task<ErrorOr<Success>> StageReceiptReversalAsync(
         VoidBatchCommand command,
         Shop shop,
@@ -103,6 +106,7 @@ public sealed class BatchVoidPoster(
         Guid? reversalLedgerId,
         DateTimeOffset now,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         var exactAmount = receiptValue.EffectiveTotalCost;
         var fact = PurchaseReceiptReversal.Create(

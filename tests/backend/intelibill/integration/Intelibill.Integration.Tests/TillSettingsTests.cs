@@ -16,8 +16,10 @@ using static Intelibill.Integration.Tests.TillTestContext;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
+#pragma warning restore CA1506
 {
     private static ShopTillSettingsService Settings(TillTestContext app) => new(app.Tills, new ShopRepository(app.Db),
         new MembershipAuthorityRepository(app.Db, new UnitOfWork(app.Db)),

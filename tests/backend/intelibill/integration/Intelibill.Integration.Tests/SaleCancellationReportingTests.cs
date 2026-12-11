@@ -19,8 +19,10 @@ using Intelibill.Infrastructure.Options;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture) : IAsyncLifetime, IDisposable
+#pragma warning restore CA1506
 {
     private readonly ApiWebApplicationFactory factory = new(fixture, services =>
     {
@@ -46,28 +48,7 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
         decimal cost = 60m,
         decimal quantity = 2m)
     {
-        var client = factory.CreateClient(new() { BaseAddress = new("https://localhost") });
-        var registration = await client.EnrollAsync(
-            new
-            {
-                email = $"cancel-{Guid.NewGuid():N}@test.com",
-                password = "Pass123!Aa",
-                firstName = "Cancel",
-                lastName = "Owner",
-                phoneNumber = $"+91{Random.Shared.NextInt64(1000000000, 9999999999)}"
-            });
-        registration.EnsureSuccessStatusCode();
-        var token = (await registration.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
-        client.DefaultRequestHeaders.Authorization = new("Bearer", token);
-        var create = await client.PostAsJsonAsync(
-            "/api/shops",
-            new { name = "Cancellation shop", address = "Address", city = "City", state = "Karnataka", pincode = "560001" });
-        create.EnsureSuccessStatusCode();
-        token = (await create.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
-        client.DefaultRequestHeaders.Authorization = new("Bearer", token);
-        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
-        var actor = Guid.Parse(jwt.Subject);
-        var shop = Guid.Parse(jwt.Claims.Single(x => x.Type == "active_shop_id").Value);
+        var (client, actor, shop) = await EnrollCancellationOwnerAsync();
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var customer = Customer.Create(shop, "Buyer", Guid.NewGuid().ToString("N")[..10], null);
@@ -107,40 +88,7 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
             total - paid,
             now,
             BusinessDay.InDefaultZone(now)).Value;
-        sale.AttachInvoiceDocument(
-            new(2, InvoiceDocumentType.Receipt, now, sale.BusinessDate, 2026, "A", sale.InvoiceNumber,
-            new(
-                "Frozen seller",
-                "Shop",
-                "Address",
-                "29",
-                "Karnataka",
-                null,
-                TaxRegime.Unregistered), new("Frozen buyer", null, null, null, null, null), "29", "Karnataka", false, false,
-            sale.Items.Select(
-                (
-                    x,
-                    i) => new InvoiceDocumentLine(
-                        i + 1,
-                        "Frozen sugar",
-                        null,
-                        "KGS",
-                        x.Quantity,
-                        100m,
-                        0m,
-                        x.TotalAmount,
-                        0m,
-                        true,
-                        [],
-                        x.TotalAmount)).ToArray(),
-            new(
-                0m,
-                total,
-                [],
-                0m,
-                0m,
-                total), [InvoiceDeclaration.NotRegisteredUnderGst], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
-            GstReturnMonth.Of(sale.BusinessDate));
+        SaleCancellationTests.AttachFrozenReceipt(sale, now, total);
         db.AddRange(customer, item, batch, stock, sale);
         if (paid < total)
         {
@@ -161,6 +109,33 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
         rollout.Enabled = true;
         rollout.AllowedShopIds = [shop];
         return new(client, shop, actor, sale, batch.Id, customer.Id);
+    }
+
+    private async Task<(HttpClient client, Guid actor, Guid shop)> EnrollCancellationOwnerAsync()
+    {
+        var client = factory.CreateClient(new() { BaseAddress = new("https://localhost") });
+        var registration = await client.EnrollAsync(
+            new
+            {
+                email = $"cancel-{Guid.NewGuid():N}@test.com",
+                password = "Pass123!Aa",
+                firstName = "Cancel",
+                lastName = "Owner",
+                phoneNumber = $"+91{Random.Shared.NextInt64(1000000000, 9999999999)}"
+            });
+        registration.EnsureSuccessStatusCode();
+        var token = (await registration.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+        client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        var create = await client.PostAsJsonAsync(
+            "/api/shops",
+            new { name = "Cancellation shop", address = "Address", city = "City", state = "Karnataka", pincode = "560001" });
+        create.EnsureSuccessStatusCode();
+        token = (await create.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+        client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
+        var actor = Guid.Parse(jwt.Subject);
+        var shop = Guid.Parse(jwt.Claims.Single(x => x.Type == "active_shop_id").Value);
+        return (client, actor, shop);
     }
     private static object Request(
         Seed s,
@@ -242,11 +217,13 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
         await QuarantineReconciliation.AssertReconciledAsync(factory.MigratorConnectionString);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData(8, 8, 200, 1, 0)]
     [InlineData(9, 9, -200, 0, 1)]
     [InlineData(8, 9, 0, 1, 1)]
     public async Task Reports_DatedCancellationKeepsOriginalDocumentCount(int from, int to, decimal net, int invoices, int cancellations)
+#pragma warning restore CA1506
     {
         factory.Services.GetRequiredService<SettableClock>().Now = new(2026, 11, 8, 10, 0, 0, TimeSpan.Zero);
         var seed = await SeedAsync(80m);
@@ -318,6 +295,15 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
             Assert.Equal(200m, invoice.TotalAmount);
         }
         var dashboard = await seed.Client.GetAsync($"/api/dashboard?from={start:yyyy-MM-dd}&to={end:yyyy-MM-dd}");
+        await VerifyCancellationDashboardAsync(from, net, cancellations, dashboard);
+    }
+
+    private static async Task VerifyCancellationDashboardAsync(
+        int from,
+        decimal net,
+        int cancellations,
+        HttpResponseMessage dashboard)
+    {
         dashboard.EnsureSuccessStatusCode();
         var dash = await dashboard.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(cancellations, dash.GetProperty("cancellationCount").GetInt32());

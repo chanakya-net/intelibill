@@ -36,8 +36,10 @@ public sealed partial class ProviderSwitchTests
         Assert.Equal(0L, await fixture.CountAsync("gateway_inbox_events"));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ProviderSwitchContractPreservesWebhookAndRefundPins()
+#pragma warning restore CA1506
     {
         var clock = new BillingDelegationClock { Now = WholeSecondStart };
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, clock, WebhookSettings());
@@ -73,7 +75,9 @@ public sealed partial class ProviderSwitchTests
             await fixture.CountAsync("verified_payments", "provider_account_id = 'simulator-a' AND configuration_version = 'a/1'"));
         using var scope = fixture.Hosts.Licensing.Services.CreateScope();
         var resolver = scope.ServiceProvider.GetRequiredService<IPaymentGatewayResolver>();
+#pragma warning disable xUnit2032 // Keep the original assertion and its failure diagnostics.
         var original = Assert.IsAssignableFrom<IPaymentGateway>(resolver.ForPin(A));
+#pragma warning restore xUnit2032
         Assert.Equal(A, original.Pin);
         Assert.Equal(B, (await scope.ServiceProvider.GetRequiredService<IPaymentProviderSelection>().SelectedAsync(false, default)).Pin);
         Assert.True(original.Capabilities.Refunds);

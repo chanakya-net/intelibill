@@ -43,6 +43,7 @@ public static class ValidatedSaleLines
             .GroupBy(l => l.Item!.Id)
             .ToDictionary(g => g.Key, g => g.First().Item!.DocumentUnit);
 
+#pragma warning disable CA1062 // An explicit null guard on lines would change exception behavior.
     /// <summary>The GST supply class of each item or service sold, by item or service id.</summary>
     public static IReadOnlyDictionary<Guid, GstSupplyClass> SupplyClassesOf(IEnumerable<ValidatedSaleLine> lines)
     {
@@ -61,6 +62,7 @@ public static class ValidatedSaleLines
 
         return classes;
     }
+#pragma warning restore CA1062
 }
 
 public sealed record SaleLineValidationResult(

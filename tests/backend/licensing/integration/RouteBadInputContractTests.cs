@@ -235,7 +235,9 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
 
     private async Task<ContractHost> StartAsync()
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var delegationKey = TestRsaKeys.Create(TestRsaKeyPurpose.BillingDelegation);
+#pragma warning restore CA2000
         var settings = new Dictionary<string, string?>
         {
             [$"MerchantBillingVerification:PublicKeys:{BillingDelegationFixture.KeyId}"] =
@@ -256,7 +258,9 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
         }
 
         // The owner signs in last, so its session is the newest and neither is evicted by the other.
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var current = await fixture.SignInOwnerAsync();
+#pragma warning restore CA2000
         sessions[RouteBadInputCases.ProviderOwner] = await SessionAsync(current);
         var client = AuditHistoryTests.RawClient(fixture.Api);
         return new ContractHost(fixture, client, delegationKey, current,

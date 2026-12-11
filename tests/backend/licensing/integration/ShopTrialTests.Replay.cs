@@ -13,7 +13,7 @@ public sealed partial class ShopTrialTests
     [Fact]
     public async Task ReplayAndIdentityChangesKeepTheOriginalTrial()
     {
-        var transport = new LoseFirstDeliveryResponse();
+        using var transport = new LoseFirstDeliveryResponse();
         await using var fixture = await ShopTrialFixture.StartAsync(database, transport: inner =>
         {
             transport.InnerHandler = inner;

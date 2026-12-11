@@ -69,8 +69,10 @@ public sealed class TillSessionConcurrencyTests(PostgreSqlTestFixture fixture) :
         Assert.Equal(1, await setup.Db.TillCloses.CountAsync(x => x.ShopId == shop));
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task PostingHoldsSession_CloseWaitsReloadsAndRejectsOldVersion()
+#pragma warning restore CA1506
     {
         var (shop, owner, cashier, _) = await SeedAsync(_database!.MigratorConnectionString);
         await using var setup = new TillTestContext(_database!.MigratorConnectionString, shop);

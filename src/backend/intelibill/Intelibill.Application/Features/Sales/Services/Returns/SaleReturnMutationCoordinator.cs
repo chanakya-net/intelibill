@@ -102,7 +102,9 @@ internal sealed class SaleReturnMutationCoordinator(
                     // Not the request's token: an abandoned request must still give its locks back.
                     await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
                 }
+#pragma warning disable CA1031 // Narrowing this catch would propagate previously handled failures.
                 catch (Exception) when (failing)
+#pragma warning restore CA1031
                 {
                     // The exception already on its way out says what went wrong; a rollback that
                     // fails after it (broken connection) must not replace it.
@@ -136,38 +138,10 @@ internal sealed class SaleReturnMutationCoordinator(
             return target.Errors;
         }
 
-        var shop = await shopRepository.GetByIdAsync(shopId, ct);
-        if (shop is null)
+        var periods = await LockReturnPeriodsAsync(shopId, target.Value, ct);
+        if (periods.IsError)
         {
-            return Errors.Shop.ShopNotFound;
-        }
-
-        PostingInstant = businessClock.UtcNow;
-        var today = businessClock.GetBusinessDate(PostingInstant.Value, shop.BusinessTimeZoneId);
-        var periodError = await AuthorizePeriodsAsync(shopId, today, target.Value.ExtraPostingDates, ct);
-        if (target.Value.CreditNoteVoidFence is { } gstVoidFence)
-        {
-            var isClosedCreditNotePeriod = periodError is { Count: > 0 }
-                && (periodError[0].Code == Errors.GstCreditNote.OriginalPeriodClosedCode
-                    || (periodError[0].Code == Errors.PostingPeriod.ClosedCode
-                        && GstReturnMonth.Of(today).Value == gstVoidFence.ReturnPeriod));
-            if (periodError is null || isClosedCreditNotePeriod)
-            {
-                var gstCancel = await postingPeriodPolicy.AuthorizeGstCancellationAsync(
-                    shopId,
-                    gstVoidFence.ReturnPeriod,
-                    gstVoidFence.BuyerScope,
-                    ct);
-                if (gstCancel.IsError)
-                {
-                    return gstCancel.Errors;
-                }
-            }
-        }
-
-        if (periodError is { } closed)
-        {
-            return closed;
+            return periods.Errors;
         }
 
         var expiry = await expiryFence.AcquireAsync(shopId, false, ct);
@@ -201,6 +175,48 @@ internal sealed class SaleReturnMutationCoordinator(
         var result = await mutation(licence.Value, ct);
         return !result.IsError && SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } writeDenial
             ? writeDenial : result;
+    }
+
+    private async Task<ErrorOr<Success>> LockReturnPeriodsAsync(
+        Guid shopId,
+        SaleReturnLockTarget target,
+        CancellationToken ct)
+    {
+        var shop = await shopRepository.GetByIdAsync(shopId, ct);
+        if (shop is null)
+        {
+            return Errors.Shop.ShopNotFound;
+        }
+
+        PostingInstant = businessClock.UtcNow;
+        var today = businessClock.GetBusinessDate(PostingInstant.Value, shop.BusinessTimeZoneId);
+        var periodError = await AuthorizePeriodsAsync(shopId, today, target.ExtraPostingDates, ct);
+        if (target.CreditNoteVoidFence is { } gstVoidFence)
+        {
+            var isClosedCreditNotePeriod = periodError is { Count: > 0 }
+                && (periodError[0].Code == Errors.GstCreditNote.OriginalPeriodClosedCode
+                    || (periodError[0].Code == Errors.PostingPeriod.ClosedCode
+                        && GstReturnMonth.Of(today).Value == gstVoidFence.ReturnPeriod));
+            if (periodError is null || isClosedCreditNotePeriod)
+            {
+                var gstCancel = await postingPeriodPolicy.AuthorizeGstCancellationAsync(
+                    shopId,
+                    gstVoidFence.ReturnPeriod,
+                    gstVoidFence.BuyerScope,
+                    ct);
+                if (gstCancel.IsError)
+                {
+                    return gstCancel.Errors;
+                }
+            }
+        }
+
+        if (periodError is { } closed)
+        {
+            return closed;
+        }
+
+        return Result.Success;
     }
 
     private async Task<List<Error>?> AuthorizePeriodsAsync(

@@ -15,9 +15,11 @@ namespace Intelibill.Licensing.Integration.Tests;
 public sealed class CataloguePublicationBrowserTests(LicensingPostgreSqlFixture database, ITestOutputHelper output)
     : IClassFixture<LicensingPostgreSqlFixture>
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [CataloguePublicationBrowserFact]
     [Trait("Category", "Browser")]
     public async Task PublicationAndSuccessorAreVisibleWithoutChangingExistingTerms()
+#pragma warning restore CA1506
     {
         using var slot = await database.AcquireSlotAsync();
         await database.PrepareMerchantAsync(slot);
@@ -122,8 +124,10 @@ public sealed class CataloguePublicationBrowserTests(LicensingPostgreSqlFixture 
         return path;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static async Task RunBrowserAsync(string root, string admin, string merchant, string email, string evidence,
         string proof, string config, ITestOutputHelper output, CancellationToken token)
+#pragma warning restore IB1004
     {
         var start = new ProcessStartInfo("bun")
         {

@@ -191,10 +191,12 @@ public sealed class ProfitLossEconomicsTests
             null,
             TaxRegime.Unregistered), new("Original buyer", null, null, null, null, null), true, sale.PaidAmount > 0, lines)).Value;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Theory]
     [InlineData(SaleReturnCondition.Restockable)]
     [InlineData(SaleReturnCondition.Wastage)]
     public async Task FractionalReturnHistory_ConservesCostAcrossWindowsResidualAndExactVoid(SaleReturnCondition middleCondition)
+#pragma warning restore CA1506
     {
         var actor = Guid.NewGuid();
         var item = SaleItem.CreateGoods(

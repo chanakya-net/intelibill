@@ -12,6 +12,7 @@ public sealed class GetInvitationOnboardingContextQueryHandler(
 {
     private const int MaxTokenLength = 100;
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<InvitationOnboardingContextDto>> HandleAsync(
         GetInvitationOnboardingContextQuery query,
@@ -57,4 +58,5 @@ public sealed class GetInvitationOnboardingContextQueryHandler(
 
         return new InvitationOnboardingContextDto(InvitationOnboardingAction.SignIn);
     }
+#pragma warning restore CA1062
 }

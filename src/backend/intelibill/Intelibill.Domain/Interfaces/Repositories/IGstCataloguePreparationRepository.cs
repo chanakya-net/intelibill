@@ -30,6 +30,7 @@ public interface IGstCataloguePreparationRepository
 
     Task AddScanAsync(GstCatalogueScan scan, CancellationToken ct = default);
 
+#pragma warning disable IB1004 // Preserve interface and implementation signatures.
     Task<(IReadOnlyList<GstCatalogueScanRow> Rows, int TotalCount)> GetRowsPageAsync(
         Guid shopId,
         Guid scanId,
@@ -38,6 +39,7 @@ public interface IGstCataloguePreparationRepository
         int page,
         int pageSize,
         CancellationToken ct = default);
+#pragma warning restore IB1004
 
     Task<IReadOnlyList<GstCatalogueScanRow>> GetRowsByIdsAsync(
         Guid shopId,

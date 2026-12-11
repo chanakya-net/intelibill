@@ -123,6 +123,22 @@ public sealed class SaleRepositoryTests
             0m,
             [secondSaleItem]);
 
+        var activeReturn = CreateActiveTrendReturn(actorId, shop, firstSaleItem, firstSale);
+
+        var voidedReturn = CreateVoidedTrendReturn(actorId, shop, secondSaleItem, secondSale);
+
+        await context.AddRangeAsync(shop, firstSale, secondSale, activeReturn, voidedReturn);
+        await context.SaveChangesAsync();
+
+        await VerifyDailySalesTrendAsync(context, shop);
+    }
+
+    private static SaleReturn CreateActiveTrendReturn(
+        Guid actorId,
+        Shop shop,
+        SaleItem firstSaleItem,
+        Sale firstSale)
+    {
         var activeReturn = SaleReturn.Record(
             shop.Id,
             firstSale.Id,
@@ -155,7 +171,15 @@ public sealed class SaleRepositoryTests
                     0m,
                     null),
             ]).Value;
+        return activeReturn;
+    }
 
+    private static SaleReturn CreateVoidedTrendReturn(
+        Guid actorId,
+        Shop shop,
+        SaleItem secondSaleItem,
+        Sale secondSale)
+    {
         var voidedReturn = SaleReturn.Record(
             shop.Id,
             secondSale.Id,
@@ -193,10 +217,11 @@ public sealed class SaleRepositoryTests
             global::Intelibill.Domain.Common.BusinessCalendar.DateOf(new DateTimeOffset(2026, 5, 3, 13, 0, 0, TimeSpan.Zero)),
             actorId,
             "Cancelled").Value;
+        return voidedReturn;
+    }
 
-        await context.AddRangeAsync(shop, firstSale, secondSale, activeReturn, voidedReturn);
-        await context.SaveChangesAsync();
-
+    private static async Task VerifyDailySalesTrendAsync(ApplicationDbContext context, Shop shop)
+    {
         var repository = new SaleRepository(context);
 
         var result = await repository.GetDailySalesTrendAsync(

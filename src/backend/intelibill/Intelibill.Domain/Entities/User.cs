@@ -54,6 +54,7 @@ public sealed class User : BaseEntity
 
     private User() { }
 
+#pragma warning disable CA1062 // An explicit null guard on email would change exception behavior.
     public static User CreateWithEmail(
         string email,
         string passwordHash,
@@ -72,6 +73,7 @@ public sealed class User : BaseEntity
         user.AddDomainEvent(new UserRegisteredEvent(user.Id, user.Email));
         return user;
     }
+#pragma warning restore CA1062
 
     public static User CreateWithPhone(string phoneNumber, string firstName, string lastName)
     {
@@ -134,6 +136,7 @@ public sealed class User : BaseEntity
         AddDomainEvent(new UserRegisteredEvent(Id, Email));
     }
 
+#pragma warning disable CA1062 // An explicit null guard on email would change exception behavior.
     public void VerifyEmail(string email)
     {
         EnsureNotPendingInvitation();
@@ -141,6 +144,8 @@ public sealed class User : BaseEntity
         IsEmailVerified = true;
         SecurityVersion++;
     }
+#pragma warning restore CA1062
+#pragma warning disable CA1062 // An explicit null guard on phoneNumber would change exception behavior.
     /// <summary>
     /// Binds a proved number as a sign-in factor. Gaining a factor is a security transition, so
     /// every existing session is invalidated: whoever was signed in before did not hold this proof.
@@ -153,6 +158,7 @@ public sealed class User : BaseEntity
         PhoneVerifiedAt = verifiedAt;
         SecurityVersion++;
     }
+#pragma warning restore CA1062
 
     /// <summary>
     /// Drops the number and the proof together. Clearing one without the other would leave the
@@ -172,6 +178,7 @@ public sealed class User : BaseEntity
 
     public void InvalidateSessions() => SecurityVersion++;
 
+#pragma warning disable CA1062 // An explicit null guard on membership would change exception behavior.
     /// <summary>Every new membership is added through here, so it also records business history.</summary>
     public void AddShopMembership(ShopMembership membership)
     {
@@ -180,6 +187,7 @@ public sealed class User : BaseEntity
         membership.AttachUser(this);
         _shopMemberships.Add(membership);
     }
+#pragma warning restore CA1062
 
     public void UpdatePassword(string passwordHash)
     {
@@ -199,6 +207,8 @@ public sealed class User : BaseEntity
         IsLoginEnabled = isLoginEnabled;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on firstName and lastName would change exception behavior.
+#pragma warning disable IDE0060 // Retain the parameter for caller and signature compatibility.
     public void UpdateProfile(string email, string? phoneNumber, string firstName, string lastName, string? language)
     {
         EnsureNotPendingInvitation();
@@ -213,6 +223,8 @@ public sealed class User : BaseEntity
         LastName = lastName.Trim();
         SetLanguage(language);
     }
+#pragma warning restore IDE0060
+#pragma warning restore CA1062
 
     private void EnsureNotPendingInvitation()
     {

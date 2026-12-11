@@ -245,7 +245,9 @@ internal sealed partial class ExportJobRunner(
             await ReleaseClaimForShutdownAsync(job, lease);
             throw;
         }
+#pragma warning disable CA1031 // Preserve export failure handling for all provider exceptions.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             LogExecutionFailure(logger, job.Id, job.ShopId, job.Kind, ex.GetType().Name);
             await HandleUnexpectedFailureAsync(job, lease, cancellationToken);
@@ -278,7 +280,9 @@ internal sealed partial class ExportJobRunner(
             job.ReleaseClaim(clock.GetUtcNow());
             await db.SaveChangesAsync(budget.Token);
         }
+#pragma warning disable CA1031 // Preserve export failure handling for all provider exceptions.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             // The lease expires on its own; the next claim then retries the job.
             LogShutdownReleaseFailure(logger, job.Id, job.ShopId, ex.GetType().Name);

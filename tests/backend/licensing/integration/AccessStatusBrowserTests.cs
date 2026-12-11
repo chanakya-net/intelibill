@@ -23,6 +23,7 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
     private static readonly DateTimeOffset EvaluatedAt = Utc("2027-03-02T00:00:00Z");
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [AccessStatusBrowserFact]
     [Trait("Category", "Browser")]
     public async Task MerchantAndProviderExplainTheSameAccessWithoutBlockingCommerce()
@@ -33,11 +34,13 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
             "TRUNCATE public.rate_limit_buckets");
         var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync(slot);
         using var signing = new BillingDelegationFixture(database, runtime.Database!, slot);
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         var licensing = new LicensingApiFactory(
             runtime,
             settings: CataloguePublicationBrowserTests.Settings(signing),
             configure: services =>
             services.AddKeyedSingleton<TimeProvider>(StatusClockKey, new BillingDelegationClock { Now = EvaluatedAt }));
+#pragma warning restore CA2000
         var licensingStopped = false;
         try
         {
@@ -101,6 +104,7 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
             }
         }
     }
+#pragma warning restore CA1506
 
     internal sealed record Seeded(Guid Shop, Guid Account, string OwnerEmail, string StaffEmail, string PayerEmail, string Authority)
     {

@@ -117,6 +117,11 @@ public sealed class ServicesControllerTests(PostgreSqlTestFixture fixture) : IAs
         var updateResponse = await client.SendAsync(updateRequest);
         Assert.Equal(HttpStatusCode.NoContent, updateResponse.StatusCode);
 
+        await VerifyDeactivatedServiceAsync(client, ownerToken, serviceId);
+    }
+
+    private static async Task VerifyDeactivatedServiceAsync(HttpClient client, string ownerToken, Guid serviceId)
+    {
         using var deactivateRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/services/{serviceId}/deactivate");
         deactivateRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
         var deactivateResponse = await client.SendAsync(deactivateRequest);

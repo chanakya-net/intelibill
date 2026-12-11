@@ -33,7 +33,9 @@ internal sealed partial class BillingNotificationWorker(
                     continue;
                 }
             }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception) when (!stoppingToken.IsCancellationRequested)
+#pragma warning restore CA1031
             {
                 LogPassDeferred(logger);
             }

@@ -22,6 +22,7 @@ public sealed class GetSaleDetailQueryHandler(
     private const string PartiallyReturned = "PartiallyReturned";
     private const string FullyReturned = "FullyReturned";
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<SaleDto>> Handle(
         GetSaleDetailQuery query,
@@ -66,12 +67,11 @@ public sealed class GetSaleDetailQueryHandler(
         return BuildSaleDto(
             sale,
             itemLookups,
-            returnedQuantityBySaleItemId,
-            activeReturns,
-            creditNotesByReturnId,
+            new ReturnSummary(returnedQuantityBySaleItemId, activeReturns, creditNotesByReturnId),
             creditNoteRedemptions,
             cancellation);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Success>> AuthorizeAsync(
         GetSaleDetailQuery query,
@@ -115,15 +115,20 @@ public sealed class GetSaleDetailQueryHandler(
         return new ItemLookups(itemNameById, itemById);
     }
 
+    private readonly record struct ReturnSummary(
+        IReadOnlyDictionary<Guid, decimal> ReturnedQuantityBySaleItemId,
+        IReadOnlyList<SaleReturn> ActiveReturns,
+        IReadOnlyDictionary<Guid, SaleReturnCreditNoteSummaryDto?> CreditNotesByReturnId);
+
     private static SaleDto BuildSaleDto(
         Sale sale,
         ItemLookups itemLookups,
-        IReadOnlyDictionary<Guid, decimal> returnedQuantityBySaleItemId,
-        IReadOnlyList<SaleReturn> activeReturns,
-        IReadOnlyDictionary<Guid, SaleReturnCreditNoteSummaryDto?> creditNotesByReturnId,
+        ReturnSummary returnSummary,
         IReadOnlyList<CreditNoteRedemptionListRow> creditNoteRedemptions,
         SaleCancellation? cancellation)
     {
+        var (returnedQuantityBySaleItemId, activeReturns, creditNotesByReturnId) = returnSummary;
+
         return new SaleDto(
             sale.Id,
             sale.InvoiceNumber,

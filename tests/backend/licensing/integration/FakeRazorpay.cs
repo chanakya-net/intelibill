@@ -146,8 +146,10 @@ internal sealed partial class FakeRazorpay(
         }
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal string AddPayment(string orderId, string status, long? amount = null, string? currency = null, string? onOrder = null,
         string method = "upi", long? createdAt = null, bool withAmountCaptured = true)
+#pragma warning restore IB1004
     {
         lock (gate)
         {
@@ -219,7 +221,7 @@ internal sealed partial class FakeRazorpay(
         var expected = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{fixtureKeyId}:{fixtureKeySecret}"));
         if (request.Headers.Authorization is not { Scheme: "Basic", Parameter: { } given } || given != expected)
         {
-            return Json(HttpStatusCode.Unauthorized, new JsonObject());
+            return Json(HttpStatusCode.Unauthorized, []);
         }
 
         var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(ct);
@@ -239,7 +241,9 @@ internal sealed partial class FakeRazorpay(
                 return new HttpResponseMessage(HttpStatusCode.Redirect) { Headers = { Location = new Uri("https://attacker.example/") } };
             }
 
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             response = Route(request, body);
+#pragma warning restore CA2000
             if (TruncateWhen?.Invoke(call) == true)
             {
                 TruncateWhen = null;
@@ -322,10 +326,12 @@ internal sealed partial class FakeRazorpay(
         var path = request.RequestUri!.AbsolutePath.TrimEnd('/');
         var query = request.RequestUri.Query;
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         if (RefundRoute(request, parts, body) is { } refund)
         {
             return refund;
         }
+#pragma warning restore CA2000
 
         if (request.Method == HttpMethod.Post && path == "/v1/orders")
         {
@@ -334,7 +340,7 @@ internal sealed partial class FakeRazorpay(
 
         if (request.Method != HttpMethod.Get)
         {
-            return Json(HttpStatusCode.BadRequest, new JsonObject());
+            return Json(HttpStatusCode.BadRequest, []);
         }
 
         if (path == "/v1/orders")
@@ -352,7 +358,7 @@ internal sealed partial class FakeRazorpay(
                 FailPaymentRead(),
             ["v1", "payments", var id] when payments.SingleOrDefault(p => p["id"]!.GetValue<string>() == id) is { } payment =>
                 Json(HttpStatusCode.OK, Copy(payment)),
-            _ => Json(HttpStatusCode.NotFound, new JsonObject()),
+            _ => Json(HttpStatusCode.NotFound, []),
         };
     }
 
@@ -363,13 +369,13 @@ internal sealed partial class FakeRazorpay(
     private HttpResponseMessage FailOrderRead()
     {
         FailOrderReads--;
-        return Json(HttpStatusCode.ServiceUnavailable, new JsonObject());
+        return Json(HttpStatusCode.ServiceUnavailable, []);
     }
 
     private HttpResponseMessage FailPaymentRead()
     {
         FailPaymentReads--;
-        return Json(HttpStatusCode.ServiceUnavailable, new JsonObject());
+        return Json(HttpStatusCode.ServiceUnavailable, []);
     }
 
     private JsonObject Patched(JsonObject payment)

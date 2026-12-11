@@ -80,6 +80,15 @@ public sealed partial class CapacityReductionTests
             SimulatorPurchaseFixture.Start(accepted));
         Assert.Equal(HttpStatusCode.Forbidden, managerStart.StatusCode);
 
+        await VerifyPendingPaymentAsync(fixture, package, term, accepted);
+    }
+
+    private static async Task VerifyPendingPaymentAsync(
+        SubscriptionRenewalFixture fixture,
+        Package package,
+        Guid term,
+        CheckoutQuoteV1 accepted)
+    {
         // Browser-only unverified return creates no funding or successor.
         var attempt = await StartPaymentAsync(package, accepted);
         var unverified = await SimulatorPurchaseFixture.VerifyAsync(package.Payer.Client, accepted, attempt);
@@ -107,8 +116,10 @@ public sealed partial class CapacityReductionTests
         Assert.Equal(5, liveTerm.GetProperty("memberAllowance").GetInt32());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task EarlyManualReceiptFundsReductionAndStalePaidOrderGoesToFinanceReview()
+#pragma warning restore CA1506
     {
         await using var fixture = await StartAsync(database, January31, ManualPaymentTests.Settings);
         var package = await fixture.PackageAsync(2, ShopNames);

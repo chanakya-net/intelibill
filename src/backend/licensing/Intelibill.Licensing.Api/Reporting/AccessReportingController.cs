@@ -93,6 +93,7 @@ public sealed class AccessReportingController(IMessageBus bus) : ControllerBase
         return Respond(await bus.InvokeAsync<ErrorOr<FinanceAttentionV1>>(query, HttpContext.RequestAborted));
     }
 
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     /// <summary>Every filter arrives as text so malformed inputs are judged only after live provider authority.</summary>
     [HttpGet("attention/access")]
     public async Task<IResult> ReadAccessAttentionAsync(
@@ -104,6 +105,7 @@ public sealed class AccessReportingController(IMessageBus bus) : ControllerBase
         [FromQuery] string? ackAgeMinutes,
         [FromQuery] string? limit,
         [FromQuery] string? after)
+#pragma warning restore IB1004
     {
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)

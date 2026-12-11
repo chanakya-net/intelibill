@@ -32,6 +32,7 @@ public sealed class BackfillGstOutwardLinesCommandHandler(
 {
     private const int BatchSize = 1_000;
 
+#pragma warning disable CA1062 // An explicit null guard on command would change exception behavior.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<GstOutwardBackfillResult>> HandleAsync(
         BackfillGstOutwardLinesCommand command,
@@ -76,6 +77,7 @@ public sealed class BackfillGstOutwardLinesCommandHandler(
             }
         }
     }
+#pragma warning restore CA1062
 
     private Task<bool> IsLiveSessionAsync(
         BackfillGstOutwardLinesCommand command,

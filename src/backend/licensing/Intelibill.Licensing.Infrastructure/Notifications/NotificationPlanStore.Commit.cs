@@ -42,8 +42,7 @@ internal sealed partial class NotificationPlanStore
         var (inserted, duplicates, authorityChanged) = await CommitOrderedWritesAsync(
             decisionAt,
             writes,
-            validMembers,
-            validContacts,
+            (validMembers, validContacts),
             liveFacts,
             existing,
             ct);
@@ -55,12 +54,12 @@ internal sealed partial class NotificationPlanStore
     private async Task<(int Inserted, int Duplicates, int AuthorityChanged)> CommitOrderedWritesAsync(
         DateTimeOffset decisionAt,
         IReadOnlyList<PlannedNotificationWrite> writes,
-        Dictionary<Guid, int> validMembers,
-        Dictionary<Guid, int> validContacts,
+        (Dictionary<Guid, int> ValidMembers, Dictionary<Guid, int> ValidContacts) recipients,
         LiveCommitSnapshot liveFacts,
         ExistingJobSets existing,
         CancellationToken ct)
     {
+        var (validMembers, validContacts) = recipients;
         var inserted = 0;
         var duplicates = 0;
         var authorityChanged = 0;

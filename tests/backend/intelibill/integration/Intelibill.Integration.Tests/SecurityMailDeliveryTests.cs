@@ -112,8 +112,14 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
         await client.PostAsJsonAsync("/api/auth/password-reset/request", new { email });
         var latest = await IdentityTestMailbox.ReadPasswordResetLinkAsync(_factory, email);
 
-        await Worker().DeliverOneAsync(CancellationToken.None);
-        await Worker().DeliverOneAsync(CancellationToken.None);
+        using (var worker = Worker())
+        {
+            await worker.DeliverOneAsync(CancellationToken.None);
+        }
+        using (var worker = Worker())
+        {
+            await worker.DeliverOneAsync(CancellationToken.None);
+        }
 
         var sent = Assert.Single(Transport.Sent);
         Assert.Contains(latest!, sent.Body, StringComparison.Ordinal);
@@ -140,7 +146,10 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
 
         Transport.Fail = false;
         await SqlAsync("UPDATE identity_mail SET next_attempt_at = CURRENT_TIMESTAMP - interval '1 second'");
-        await Worker().DeliverOneAsync(CancellationToken.None);
+        using (var worker = Worker())
+        {
+            await worker.DeliverOneAsync(CancellationToken.None);
+        }
 
         var sent = Assert.Single(Transport.Sent);
         Assert.Equal(email, sent.To);
@@ -174,8 +183,14 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
                 new { email, token, newPassword = "RecoveredPassword!1" })).StatusCode);
 
         // Two queued messages now: the stale reset link and the password-changed notice.
-        await Worker().DeliverOneAsync(CancellationToken.None);
-        await Worker().DeliverOneAsync(CancellationToken.None);
+        using (var worker = Worker())
+        {
+            await worker.DeliverOneAsync(CancellationToken.None);
+        }
+        using (var worker = Worker())
+        {
+            await worker.DeliverOneAsync(CancellationToken.None);
+        }
 
         var sent = Assert.Single(Transport.Sent);
         Assert.Equal("Your Intelibill password was changed", sent.Subject);
@@ -198,7 +213,10 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
         var notice = await QueryAsync(db => db.Set<IdentityMail>().SingleAsync(x => x.CompletedAt == null));
         Assert.Equal(email, notice.Destination);
         Assert.Null(notice.PasswordResetTokenId);
-        await Worker().DeliverOneAsync(CancellationToken.None);
+        using (var worker = Worker())
+        {
+            await worker.DeliverOneAsync(CancellationToken.None);
+        }
         var sent = Assert.Single(Transport.Sent);
         Assert.Equal("Your Intelibill password was changed", sent.Subject);
         Assert.DoesNotContain("http", sent.Body, StringComparison.OrdinalIgnoreCase);

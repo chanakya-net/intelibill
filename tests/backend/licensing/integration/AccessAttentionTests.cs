@@ -41,37 +41,7 @@ public sealed partial class AccessAttentionTests(LicensingPostgreSqlFixture data
             "licensing-manager",
             "access-attention-stale-manager@example.test");
 
-        var startNow = run.Clock.Now;
-
-        // Shop 1 starts with a pending ordinary snapshot and zero device observations.
-        var initial = await ReadAttentionAsync(support, $"{Route}?accountId={run.Account:D}&kind=StaleAcknowledgement");
-        var ordinaryItem = Assert.Single(Items(initial, "StaleAcknowledgement"));
-        Assert.Equal("OrdinarySnapshotPending", ordinaryItem.GetProperty("subKind").GetString());
-        Assert.Equal(run.Owner.ShopId, ordinaryItem.GetProperty("shopId").GetGuid());
-        Assert.Equal("Unavailable", ordinaryItem.GetProperty("permit").GetProperty("observationState").GetString());
-        Assert.Equal(0, ordinaryItem.GetProperty("permit").GetProperty("outstandingPermits").GetInt32());
-        Assert.Equal("Unavailable", ordinaryItem.GetProperty("permit").GetProperty("disconnectedQueues").GetString());
-        AssertAction(
-            ordinaryItem,
-            "InspectShopTimeline",
-            accountId: run.Account,
-            shopId: run.Owner.ShopId);
-
-        // Retrying the outbox later must not reset the original ordinary snapshot age.
-        var originalSavedAt = ordinaryItem.GetProperty("sourceAt").GetDateTimeOffset();
-        await LicensingPostgreSqlFixture.ExecuteAsync(run.Fixture.Hosts.LicensingOwner, $"""
-            UPDATE public.entitlement_outbox
-            SET attempts = 3, last_failure = 'Unavailable', next_attempt_at = '{originalSavedAt:O}'::timestamptz
-            WHERE account_id = '{run.Account:D}' AND shop_id = '{run.Owner.ShopId:D}';
-            """);
-        var afterRetry = await ReadAttentionAsync(support, $"{Route}?accountId={run.Account:D}&kind=StaleAcknowledgement");
-        Assert.Equal(originalSavedAt, Assert.Single(Items(afterRetry, "StaleAcknowledgement")).GetProperty("sourceAt").GetDateTimeOffset());
-
-        // Deliver the initial snapshot and issue an offline device permit.
-        run.Clock.Now = startNow;
-        await run.DeliverAsync();
-        var clearedOrdinary = await ReadAttentionAsync(support, $"{Route}?accountId={run.Account:D}&kind=StaleAcknowledgement");
-        Assert.Empty(Items(clearedOrdinary, "StaleAcknowledgement"));
+        await VerifyPendingAcknowledgementAsync(run, support);
 
         var permit = await run.IssuePermitAsync(Till);
         run.MerchantClock.Now = run.Clock.Now = permit.NotBefore.AddMinutes(10);
@@ -124,6 +94,54 @@ public sealed partial class AccessAttentionTests(LicensingPostgreSqlFixture data
         Assert.Equal(permit.ValidUntil, permitMeta.GetProperty("knownPermitEnd").GetDateTimeOffset());
         Assert.Equal("Unknown", permitMeta.GetProperty("disconnectedQueues").GetString());
 
+        await VerifyPermitBoundaryAsync(run, security, manager, permit, restrictionId, restrictionAt);
+    }
+
+    private static async Task VerifyPendingAcknowledgementAsync(
+        DevicePermitObservationTests.Run run,
+        SessionRefreshCookieBrowser support)
+    {
+        var startNow = run.Clock.Now;
+
+        // Shop 1 starts with a pending ordinary snapshot and zero device observations.
+        var initial = await ReadAttentionAsync(support, $"{Route}?accountId={run.Account:D}&kind=StaleAcknowledgement");
+        var ordinaryItem = Assert.Single(Items(initial, "StaleAcknowledgement"));
+        Assert.Equal("OrdinarySnapshotPending", ordinaryItem.GetProperty("subKind").GetString());
+        Assert.Equal(run.Owner.ShopId, ordinaryItem.GetProperty("shopId").GetGuid());
+        Assert.Equal("Unavailable", ordinaryItem.GetProperty("permit").GetProperty("observationState").GetString());
+        Assert.Equal(0, ordinaryItem.GetProperty("permit").GetProperty("outstandingPermits").GetInt32());
+        Assert.Equal("Unavailable", ordinaryItem.GetProperty("permit").GetProperty("disconnectedQueues").GetString());
+        AssertAction(
+            ordinaryItem,
+            "InspectShopTimeline",
+            accountId: run.Account,
+            shopId: run.Owner.ShopId);
+
+        // Retrying the outbox later must not reset the original ordinary snapshot age.
+        var originalSavedAt = ordinaryItem.GetProperty("sourceAt").GetDateTimeOffset();
+        await LicensingPostgreSqlFixture.ExecuteAsync(run.Fixture.Hosts.LicensingOwner, $"""
+            UPDATE public.entitlement_outbox
+            SET attempts = 3, last_failure = 'Unavailable', next_attempt_at = '{originalSavedAt:O}'::timestamptz
+            WHERE account_id = '{run.Account:D}' AND shop_id = '{run.Owner.ShopId:D}';
+            """);
+        var afterRetry = await ReadAttentionAsync(support, $"{Route}?accountId={run.Account:D}&kind=StaleAcknowledgement");
+        Assert.Equal(originalSavedAt, Assert.Single(Items(afterRetry, "StaleAcknowledgement")).GetProperty("sourceAt").GetDateTimeOffset());
+
+        // Deliver the initial snapshot and issue an offline device permit.
+        run.Clock.Now = startNow;
+        await run.DeliverAsync();
+        var clearedOrdinary = await ReadAttentionAsync(support, $"{Route}?accountId={run.Account:D}&kind=StaleAcknowledgement");
+        Assert.Empty(Items(clearedOrdinary, "StaleAcknowledgement"));
+    }
+
+    private static async Task VerifyPermitBoundaryAsync(
+        DevicePermitObservationTests.Run run,
+        SessionRefreshCookieBrowser security,
+        SessionRefreshCookieBrowser manager,
+        DevicePermitObservationTests.Permit permit,
+        Guid restrictionId,
+        DateTimeOffset restrictionAt)
+    {
         // Exact permit end boundary: validUntil - 1 us is outstanding (1); validUntil is no longer outstanding (0).
         run.Clock.Now = permit.ValidUntil - Microsecond;
         var permitBeforeEnd = Assert.Single(Items(
@@ -187,6 +205,7 @@ public sealed partial class AccessAttentionTests(LicensingPostgreSqlFixture data
     {
         using var key = TestRsaKeys.Create(TestRsaKeyPurpose.General);
         var clock = new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() };
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var fixture = await EntitlementDeliveryFixture.StartAsync(
             database,
             businessClock: clock,
@@ -196,6 +215,7 @@ public sealed partial class AccessAttentionTests(LicensingPostgreSqlFixture data
                 ["OfflineLicensePermit:LocalKeyId"] = "access-attention-permit",
                 ["OfflineLicensePermit:LocalPrivateKeyPem"] = key.ExportPkcs8PrivateKeyPem(),
             });
+#pragma warning restore CA2000
         var (owner, account) = await DevicePermitObservationTests.Run.OpenShopAsync(fixture, clock.Now);
         AlignCredentialClock(fixture);
         return new(fixture, clock, owner, account);
@@ -232,6 +252,7 @@ public sealed partial class AccessAttentionTests(LicensingPostgreSqlFixture data
         [.. response.GetProperty("items").EnumerateArray()
             .Where(row => row.GetProperty("itemKind").GetString() == kind)];
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     internal static void AssertAction(
         JsonElement row,
         string kind,
@@ -243,6 +264,7 @@ public sealed partial class AccessAttentionTests(LicensingPostgreSqlFixture data
         Guid? caseId = null,
         Guid? recoveryId = null,
         string? focus = null)
+#pragma warning restore IB1004
     {
         var action = row.GetProperty("action");
         Assert.Equal(kind, action.GetProperty("kind").GetString());

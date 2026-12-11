@@ -10,6 +10,7 @@ public sealed class RegisteredShopDirectory : Migration
 {
     private const string Receiver = "current_setting('app.registration_receiver', true) = 'on'";
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql($"""
@@ -58,7 +59,9 @@ public sealed class RegisteredShopDirectory : Migration
                 FROM public.current_shop_affiliations a LEFT JOIN public.registered_shops d ON d.shop_id=a.shop_id;
             """);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         CREATE OR REPLACE VIEW public.billing_lookup_shop_labels WITH (security_invoker=true) AS
             SELECT a.account_id,a.shop_id,a.shop_name::text AS name,NULL::text AS reference,a.request_id
@@ -67,4 +70,5 @@ public sealed class RegisteredShopDirectory : Migration
         ALTER TABLE public.admin_identities DROP CONSTRAINT ck_admin_capabilities;
         ALTER TABLE public.admin_identities ADD CONSTRAINT ck_admin_capabilities CHECK (capabilities BETWEEN 0 AND 31);
         """);
+#pragma warning restore CA1062
 }

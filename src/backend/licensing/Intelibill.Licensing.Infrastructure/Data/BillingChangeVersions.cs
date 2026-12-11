@@ -22,7 +22,7 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
     private const int Shared = 2;
 
     internal static BillingChangeVersions Instance { get; } = new();
-    private readonly ConditionalWeakTable<DbTransaction, PendingChanges> pending = new();
+    private readonly ConditionalWeakTable<DbTransaction, PendingChanges> pending = [];
 
     internal static Task AccountAsync(LicensingDbContext db, Guid account, CancellationToken ct)
     {
@@ -95,13 +95,11 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
     public override async ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction,
         TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
     {
-        if (Command(transaction, eventData.TransactionId) is { } command)
+        await using var command = Command(transaction, eventData.TransactionId);
+        if (command is not null)
         {
-            await using (command)
-            {
-                // Raw SQL reason: Pre-commit version coalescing and pg_notify must flush on the existing transaction before its commit.
-                await command.ExecuteNonQueryAsync(cancellationToken);
-            }
+            // Raw SQL reason: Pre-commit version coalescing and pg_notify must flush on the existing transaction before its commit.
+            await command.ExecuteNonQueryAsync(cancellationToken);
         }
         return result;
     }

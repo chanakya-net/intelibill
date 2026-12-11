@@ -11,8 +11,10 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class LicenceActionClassificationTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task Inventory_pins_routes_handlers_writers_and_reconciliation_actions()
+#pragma warning restore CA1506
     {
         using var factory = new ApiWebApplicationFactory(fixture);
         await factory.InitializeAsync();

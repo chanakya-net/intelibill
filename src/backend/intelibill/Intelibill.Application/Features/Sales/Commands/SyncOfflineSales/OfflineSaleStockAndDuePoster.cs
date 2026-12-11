@@ -14,14 +14,10 @@ public sealed class OfflineSaleStockAndDuePoster(
 {
     internal async Task StageSaleStockAndDueAsync(
         OfflineSalePostingRequest request,
-        IReadOnlyList<ValidatedSaleLine> vLines,
-        List<OfflineStockConsumption> consumption,
-        string invoiceNumber,
-        Sale saleEntity,
-        List<ReconciliationIssue> pendingIssues,
-        CustomerLedgerEntry? dueEntry,
+        StagedInvoice invoice,
         CancellationToken cancellationToken)
     {
+        var (vLines, consumption, invoiceNumber, saleEntity, pendingIssues, dueEntry) = invoice;
         await DeductStockAsync(request, vLines, consumption, invoiceNumber, cancellationToken);
 
         await saleRepository.AddAsync(saleEntity, cancellationToken);
@@ -88,3 +84,11 @@ public sealed class OfflineSaleStockAndDuePoster(
         await varianceAnalyzer.PersistReviewIssuesAsync(saleEntity.Id, pendingIssues, cancellationToken);
     }
 }
+
+internal sealed record StagedInvoice(
+    IReadOnlyList<ValidatedSaleLine> Lines,
+    List<OfflineStockConsumption> Consumption,
+    string InvoiceNumber,
+    Sale Sale,
+    List<ReconciliationIssue> Issues,
+    CustomerLedgerEntry? DueEntry);

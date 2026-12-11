@@ -16,6 +16,7 @@ public sealed class OfflineSaleReceiptReader(
         auditActorScope is not null && !string.IsNullOrWhiteSpace(deviceId)
             ? auditActorScope.UseDevice(userId, role.ToString(), deviceId)
             : null;
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     /// <summary>Builds the envelope to record for the invoice, with the reserved range its number was found in.</summary>
     internal async Task<(OfflineSubmission Candidate, InvoiceLease? IncomingLease)> ReadCandidateAsync(
         SyncOfflineSalesCommand command,
@@ -25,6 +26,7 @@ public sealed class OfflineSaleReceiptReader(
         string invNum,
         DateTimeOffset now,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         var hash = OfflineSaleSyncIdempotencyHasher.ComputeHash(command.ShopId, deviceId, sale);
         var incomingLease = await invoiceLeaseRepository.FindReservedRangeAsync(command.ShopId, deviceId, invNum, cancellationToken);

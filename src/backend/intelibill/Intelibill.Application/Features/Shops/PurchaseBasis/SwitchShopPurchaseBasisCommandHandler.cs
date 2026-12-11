@@ -20,6 +20,7 @@ public sealed class SwitchShopPurchaseBasisCommandHandler(
     IBusinessClock clock,
     IUnitOfWork unitOfWork)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<ShopPurchaseBasisDto>> HandleAsync(SwitchShopPurchaseBasisCommand command, CancellationToken ct)
     {
@@ -49,6 +50,7 @@ public sealed class SwitchShopPurchaseBasisCommandHandler(
             token => SwitchAsync(command, token),
             ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ShopPurchaseBasisDto>> SwitchAsync(SwitchShopPurchaseBasisCommand command, CancellationToken ct)
     {

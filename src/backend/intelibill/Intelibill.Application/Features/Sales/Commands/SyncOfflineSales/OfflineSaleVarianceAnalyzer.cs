@@ -14,6 +14,7 @@ internal sealed class OfflineSaleVarianceAnalyzer(
 {
     // A resend of a held sale that fails the same way reuses the open case filed for its envelope
     // instead of filing another.
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<Guid> AddReviewIssueAsync(
         Guid shopId,
         Guid? saleId,
@@ -26,6 +27,7 @@ internal sealed class OfflineSaleVarianceAnalyzer(
         CancellationToken cancellationToken,
         string? invoiceNumber = null,
         Guid? offlineSubmissionId = null)
+#pragma warning restore IB1004
     {
         if (issueType == ReconciliationIssueType.LicenseHistoryReview && offlineSubmissionId is { } typedEnvelope)
         {
@@ -66,6 +68,7 @@ internal sealed class OfflineSaleVarianceAnalyzer(
         return issue.Id;
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ReconciliationIssue> OpenOrAttachLicenceHistoryAsync(
         Guid shopId,
         Guid? saleId,
@@ -78,6 +81,7 @@ internal sealed class OfflineSaleVarianceAnalyzer(
         OfflineLicenceObservationFact? observation,
         DateTimeOffset observedAt,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         var existing = await reconciliationIssueRepository.FindCanonicalHistoryCaseAsync(
                 shopId, offlineSubmissionId, includeResolvedTypedCase: true, cancellationToken)

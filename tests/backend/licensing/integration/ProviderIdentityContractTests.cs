@@ -54,7 +54,9 @@ public sealed partial class ProviderIdentityContractTests(
         var csrf = await TokenAsync(goldens, "context available", browser, BootstrapPath + "/context");
         await MatchAsync(goldens, "consume invalid proof", await PostAsync(browser, BootstrapPath, csrf,
             new { proofToken = "p1_not-a-proof", password = Password }));
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         await MatchAsync(goldens, "consume too large", await PostAsync(browser, BootstrapPath, csrf, Oversized(4097)));
+#pragma warning restore CA2000
         await MatchAsync(goldens, "consume", await PostAsync(browser, BootstrapPath, csrf,
             new { proofToken = proof, password = Password }));
         await MatchAsync(goldens, "consume replayed", await PostAsync(browser, BootstrapPath, csrf,
@@ -92,7 +94,9 @@ public sealed partial class ProviderIdentityContractTests(
 
         var wrong = MfaEnrollmentTests.SignInOtp(seed, clock.GetUtcNow().AddHours(-1));
         await MatchAsync(goldens, "mfa verify refused", await PostAsync(browser, MfaPath + "/verify", csrf, new { otp = wrong }));
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         await MatchAsync(goldens, "mfa verify too large", await PostAsync(browser, MfaPath + "/verify", csrf, Oversized(1025)));
+#pragma warning restore CA2000
         var rejected = await PostAsync(browser, MfaPath + "/verify", "not-the-token", new { otp = wrong });
         await MatchAsync(goldens, "mfa verify rejected", rejected);
         var otp = MfaEnrollmentTests.SignInOtp(seed, clock.GetUtcNow());
@@ -115,8 +119,10 @@ public sealed partial class ProviderIdentityContractTests(
         var clock = new OwnerBootstrapTests.TestClock();
         var mailer = new AuditHistoryTests.FixtureMailer();
         var settings = Settings(sessions);
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         var api = new LicensingApiFactory(runtime, clock: clock, settings: settings,
             configure: services => services.AddSingleton<IAdminInvitationMailer>(mailer));
+#pragma warning restore CA2000
         var (password, seed, codes) = await MfaEnrollmentTests.EnrollOwnerWithCodesAsync(api, clock);
         return new(runtime, clock, api, mailer, password, seed, codes, settings);
     }

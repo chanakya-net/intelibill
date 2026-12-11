@@ -16,8 +16,7 @@ public static class RefundAccessPolicy
     public static RefundAccessImpact? Impact(RefundAccessTarget? target, string treatment, DateTimeOffset? effectiveAt,
         DateTimeOffset now)
     {
-        var shops = target?.Shops.Select(shop => new RefundAccessShop(shop.ShopId, shop.ShopName, shop.Restricted,
-            shop.ScheduledRestrictionAt, shop.Closed, shop.CourtesyEndsAt)).ToArray() ?? [];
+        var shops = AffectedShops(target);
         var facts = target is null ? null : SubscriptionStatusProjection.ToFacts(target.Term);
         // Evaluated at the decision instant; the boundaries themselves do not depend on it.
         var current = facts is { Evidence: TermEvidenceState.Complete, Basis: SubscriptionBasis.Paid }
@@ -48,6 +47,11 @@ public static class RefundAccessPolicy
         return new(treatment, target.Term.TermId, shops, at, current.PaidThrough, accessEnds, paid, until);
     }
 
+    private static RefundAccessShop[] AffectedShops(RefundAccessTarget? target) =>
+        target?.Shops.Select(shop => new RefundAccessShop(shop.ShopId, shop.ShopName, shop.Restricted,
+            shop.ScheduledRestrictionAt, shop.Closed, shop.CourtesyEndsAt)).ToArray() ?? [];
+
+#pragma warning disable CA1062 // An explicit null guard on access and ledger and source would change exception behavior.
     /// <summary>Binds the reviewed preview: the payment pin, policy, treatment, instants and the live named scope.</summary>
     public static string Digest(RefundApprovalSource source, RefundAccessTarget? target, RefundAccessImpact access,
         long amount, RefundReceiptLedger ledger)
@@ -66,6 +70,7 @@ public static class RefundAccessPolicy
         return access.Treatment != RefundApprovalRules.Preserve && target is { CapacityRevision: > 0 }
             ? CheckoutOrdersV1.Digest("funded-capacity", digest, target.CapacityRevision) : digest;
     }
+#pragma warning restore CA1062
 
     private static string? Instant(DateTimeOffset? value) => value is { } at ? CheckoutOrdersV1.Instant(at) : null;
 }

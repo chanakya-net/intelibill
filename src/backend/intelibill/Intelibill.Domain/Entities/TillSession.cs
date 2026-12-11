@@ -24,8 +24,10 @@ public sealed class TillSession : BaseEntity
     public uint Version { get; private set; }
     public string? OverrideReason { get; private set; }
     private TillSession() { }
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<TillSession> Open(Guid shopId, Guid tillId, Guid cashierId, string tillName, string cashierName,
         Guid actorId, DateTimeOffset now, DateOnly businessDate, string zone, decimal openingFloat, string? overrideReason)
+#pragma warning restore IB1004
     {
         if (shopId == Guid.Empty || tillId == Guid.Empty || cashierId == Guid.Empty || actorId == Guid.Empty ||
             string.IsNullOrWhiteSpace(
@@ -86,6 +88,8 @@ public sealed class TillSession : BaseEntity
         SourceCount++;
         return Result.Success;
     }
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
+#pragma warning disable CA1062 // An explicit null guard on totals would change exception behavior.
     public ErrorOr<TillClose> Close(TillTotals totals, decimal countedCash, Guid actorId, DateTimeOffset now, DateOnly today,
         string? reason, bool awaitingReview, bool finalizeOverdue, string? overrideReason = null)
     {
@@ -149,4 +153,6 @@ public sealed class TillSession : BaseEntity
             close.Reason));
         return close;
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
 }

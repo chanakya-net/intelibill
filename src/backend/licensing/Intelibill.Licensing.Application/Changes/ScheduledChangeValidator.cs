@@ -23,11 +23,15 @@ public static class ScheduledChangeValidator
         targetCapacity <= priorCapacity && targetAllowance <= priorAllowance &&
         (targetCapacity < priorCapacity || targetAllowance < priorAllowance);
 
+#pragma warning disable CA1062 // An explicit null guard on source would change exception behavior.
     public static bool GraceEligible(CapacityChangeSource source) =>
         source.Basis == "Paid" && source.CancellationRevision % 2 == 0;
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on source would change exception behavior.
     public static DateTimeOffset RenewalWindowEnd(CapacityChangeSource source) =>
         GraceEligible(source) ? source.EndsAt + GracePolicy.EligiblePaidGrace : source.EndsAt;
+#pragma warning restore CA1062
 
     public static Error? ValidateSource(CapacityChangeSource? source, DateTimeOffset now,
         int? observedCapacity = null, int? observedAllowance = null, DateTimeOffset? observedPaidThrough = null)
@@ -78,6 +82,7 @@ public static class ScheduledChangeValidator
         return null;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on source would change exception behavior.
     public static ErrorOr<ReductionTargetTerms> ValidateTarget(CapacityChangeSource source, PublishedPlanTermsV1? offer, int targetCapacity)
     {
         if (offer is null || offer.Kind is not ("single-shop" or "multi-shop") || offer.Currency != "INR")
@@ -115,7 +120,9 @@ public static class ScheduledChangeValidator
         var mode = targetCapacity == 1 ? "Independent" : "Grouped";
         return new ReductionTargetTerms(offer, period, targetCapacity, mode, full.Amount, anchor, ordinal + 1, source.EndsAt, nextEnds);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on these inputs would change exception behavior.
     public static Error? ValidateSelection(CapacityReductionPreviewV1 preview, CapacityChangeSource source,
         IReadOnlyDictionary<Guid, ReductionObservedShopV1> previewShops,
         IReadOnlyDictionary<Guid, ReductionObservedShopV1> liveShops, Guid[] retainedIds)
@@ -170,9 +177,12 @@ public static class ScheduledChangeValidator
         }
         return null;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on anchor would change exception behavior.
     public static string AnchorText(BillingAnchor anchor) =>
         anchor.LocalStart.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
+#pragma warning restore CA1062
 
     /// <summary>
     /// The live merchant observation still matches the shops a schedule froze, under the same affiliations, and every

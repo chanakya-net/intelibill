@@ -11,6 +11,7 @@ namespace Intelibill.Application.Common.Behaviours;
 /// </summary>
 public sealed class ErrorOrResultMiddleware
 {
+#pragma warning disable CA1062 // An explicit null guard on result would change exception behavior.
     /// <summary>
     /// Wolverine calls this method after the handler completes when the handler
     /// return value is assignable to <see cref="IErrorOr"/>.
@@ -46,7 +47,8 @@ public sealed class ErrorOrResultMiddleware
         else
         {
             Log.Error(
-                "Handler returned error result. Type={ErrorType} TraceId={TraceId} SpanId={SpanId} Codes={Codes} Descriptions={Descriptions}",
+                "Handler returned error result. Type={ErrorType} TraceId={TraceId} SpanId={SpanId} "
+                + "Codes={Codes} Descriptions={Descriptions}",
                 firstErrorType,
                 traceId,
                 spanId,
@@ -54,4 +56,5 @@ public sealed class ErrorOrResultMiddleware
                 errors.Select(static e => e.Description).ToArray());
         }
     }
+#pragma warning restore CA1062
 }

@@ -24,19 +24,24 @@ internal sealed partial class MerchantBillingClient
 
     public Task<ErrorOr<SubscriptionCancellationOutcomeV1>> ScheduleCancellationAsync(MerchantBillingCaller caller, Guid account,
         Guid term, ScheduleSubscriptionCancellationV1 request, CancellationToken ct) =>
-        request.IsValid() ? CancellationOutcomeAsync(caller, account, term, request.OperationKey,
+        request.IsValid() ? CancellationOutcomeAsync(caller, (account, term, request.OperationKey),
             new(SubscriptionCancellationsV1.Schedule, HttpMethod.Post, SubscriptionCancellationsV1.Path(account, term),
                 account, JsonSerializer.SerializeToUtf8Bytes(request, Json)), request, ct)
             : Task.FromResult<ErrorOr<SubscriptionCancellationOutcomeV1>>(CancellationInvalid);
 
     public Task<ErrorOr<SubscriptionCancellationOutcomeV1>> RecoverCancellationAsync(MerchantBillingCaller caller, Guid account,
         Guid term, Guid operation, CancellationToken ct) =>
-        CancellationOutcomeAsync(caller, account, term, operation, new(SubscriptionCancellationsV1.Recover,
+        CancellationOutcomeAsync(caller, (account, term, operation), new(SubscriptionCancellationsV1.Recover,
             HttpMethod.Get, SubscriptionCancellationsV1.OperationPath(account, term, operation), account, []), null, ct);
 
-    private Task<ErrorOr<SubscriptionCancellationOutcomeV1>> CancellationOutcomeAsync(MerchantBillingCaller caller, Guid account,
-        Guid term, Guid key, BillingDelegationIntent intent, ScheduleSubscriptionCancellationV1? request, CancellationToken ct) =>
-        RunAsync<SubscriptionCancellationOutcomeV1>(caller, intent, MaximumResponseBytes, async (response, token) =>
+    private Task<ErrorOr<SubscriptionCancellationOutcomeV1>> CancellationOutcomeAsync(
+        MerchantBillingCaller caller,
+        (Guid Account, Guid Term, Guid Key) operation,
+        BillingDelegationIntent intent,
+        ScheduleSubscriptionCancellationV1? request, CancellationToken ct)
+    {
+        var (account, term, key) = operation;
+        return RunAsync<SubscriptionCancellationOutcomeV1>(caller, intent, MaximumResponseBytes, async (response, token) =>
         {
             var value = await ReadJsonAsync<SubscriptionCancellationOutcomeV1>(response, token);
             return value is { SchemaVersion: 1, AffectedShopCount: > 0, Cancellation: { } change }
@@ -46,23 +51,29 @@ internal sealed partial class MerchantBillingClient
                     || request.AcceptedEffectiveAt == change.EffectiveAt && request.AffectedShopCount == value.AffectedShopCount)
                 ? value : Unavailable("InvalidCancellationContract");
         }, ct);
+    }
 
     public Task<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>> WithdrawCancellationAsync(MerchantBillingCaller caller,
         Guid account, Guid term, WithdrawSubscriptionCancellationV1 request, CancellationToken ct) =>
-        request.IsValid() ? WithdrawalOutcomeAsync(caller, account, term, request.OperationKey,
+        request.IsValid() ? WithdrawalOutcomeAsync(caller, (account, term, request.OperationKey),
             new(SubscriptionCancellationsV1.Withdraw, HttpMethod.Post, SubscriptionCancellationsV1.WithdrawalPath(account, term),
                 account, JsonSerializer.SerializeToUtf8Bytes(request, Json)), request, ct)
             : Task.FromResult<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>>(CancellationInvalid);
 
     public Task<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>> RecoverCancellationWithdrawalAsync(
         MerchantBillingCaller caller, Guid account, Guid term, Guid operation, CancellationToken ct) =>
-        WithdrawalOutcomeAsync(caller, account, term, operation, new(SubscriptionCancellationsV1.WithdrawRecover,
+        WithdrawalOutcomeAsync(caller, (account, term, operation), new(SubscriptionCancellationsV1.WithdrawRecover,
             HttpMethod.Get, SubscriptionCancellationsV1.WithdrawalOperationPath(account, term, operation), account, []), null, ct);
 
-    private Task<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>> WithdrawalOutcomeAsync(MerchantBillingCaller caller,
-        Guid account, Guid term, Guid key, BillingDelegationIntent intent, WithdrawSubscriptionCancellationV1? request,
-        CancellationToken ct) =>
-        RunAsync<SubscriptionCancellationWithdrawalOutcomeV1>(caller, intent, MaximumResponseBytes, async (response, token) =>
+    private Task<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>> WithdrawalOutcomeAsync(
+        MerchantBillingCaller caller,
+        (Guid Account, Guid Term, Guid Key) operation,
+        BillingDelegationIntent intent,
+        WithdrawSubscriptionCancellationV1? request,
+        CancellationToken ct)
+    {
+        var (account, term, key) = operation;
+        return RunAsync<SubscriptionCancellationWithdrawalOutcomeV1>(caller, intent, MaximumResponseBytes, async (response, token) =>
         {
             var value = await ReadJsonAsync<SubscriptionCancellationWithdrawalOutcomeV1>(response, token);
             return value is not null && IsWithdrawalValid(value, account, term, key)
@@ -70,6 +81,7 @@ internal sealed partial class MerchantBillingClient
                     && request.AcceptedEffectiveAt == value.EffectiveAt)
                 ? value : Unavailable("InvalidCancellationContract");
         }, ct);
+    }
 
     // A withdrawal is the even revision after its schedule, recorded strictly before the unchanged boundary.
     private static bool IsWithdrawalValid(SubscriptionCancellationWithdrawalOutcomeV1 value, Guid account, Guid term, Guid key) =>

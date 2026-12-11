@@ -89,6 +89,7 @@ public sealed class Gstr2bCaseSync(IGstr2bRepository repository)
         return candidates.Length == 1 ? candidates[0] : null;
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal ErrorOr<Success> Apply(
         Gstr2bPeriodKey key,
         IReadOnlyList<Gstr2bMatchCase> cases,
@@ -98,6 +99,7 @@ public sealed class Gstr2bCaseSync(IGstr2bRepository repository)
         IReadOnlyList<Gstr2bRestoredPair> confirmed,
         Guid actor,
         DateTimeOffset now)
+#pragma warning restore IB1004
     {
         var byKey = cases.ToDictionary(item => item.MatchKey, StringComparer.Ordinal);
         var restored = confirmed.ToDictionary(pair => pair.Case.Id);

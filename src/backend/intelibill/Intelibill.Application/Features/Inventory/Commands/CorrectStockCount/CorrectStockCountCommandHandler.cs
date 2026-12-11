@@ -45,6 +45,7 @@ public sealed class CorrectStockCountCommandHandler(
 {
     private static readonly CorrectStockCountCommandValidator Validator = new();
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.GeneralStock)]
     public async Task<ErrorOr<StockCountResultDto>> HandleAsync(
         CorrectStockCountCommand command,
@@ -103,6 +104,7 @@ public sealed class CorrectStockCountCommandHandler(
             ct => CountAsync(command, lease => posting = lease, ct),
             cancellationToken);
     }
+#pragma warning restore CA1062
 
     private Task<Error?> CheckAuthorityAsync(CorrectStockCountCommand command, CancellationToken ct) =>
         access.CheckAuthorityAsync(command.ActorUserId, command.ActiveShopId, command.Session, ct);
@@ -123,17 +125,13 @@ public sealed class CorrectStockCountCommandHandler(
             return licence.Errors;
         }
 
-        var batch = await inventoryBatchRepository.GetByIdAsync(command.BatchId, cancellationToken);
-        if (batch is null || batch.ShopId != command.ActiveShopId)
+        var target = await LoadTargetAsync(command, cancellationToken);
+        if (target.IsError)
         {
-            return Errors.Inventory.BatchNotFound;
+            return target.Errors;
         }
 
-        var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
-        if (shop is null)
-        {
-            return Errors.Shop.ShopNotFound;
-        }
+        var (batch, shop) = target.Value;
 
         var fence = await postingPeriodPolicy.AuthorizeForWriteAsync(
             command.ActiveShopId,
@@ -149,6 +147,81 @@ public sealed class CorrectStockCountCommandHandler(
             return fence.Errors;
         }
 
+        var checkedInventory = await CheckInventoryAsync(command, batch, cancellationToken);
+        if (checkedInventory.IsError)
+        {
+            return checkedInventory.Errors;
+        }
+
+        var inventory = checkedInventory.Value;
+
+        var prepared = PrepareCount(command, batch, shop, inventory);
+        if (prepared.IsError)
+        {
+            return prepared.Errors;
+        }
+
+        var saveDenied = await SaveCountAsync(
+            command,
+            licence.Value,
+            batch,
+            inventory,
+            prepared.Value,
+            cancellationToken);
+        if (saveDenied is { } denied)
+        {
+            return denied;
+        }
+
+        return MapCount(command, batch, inventory, prepared.Value);
+    }
+
+    private static StockCountResultDto MapCount(
+        CorrectStockCountCommand command,
+        InventoryBatch batch,
+        Domain.Entities.Inventory inventory,
+        CountPosting posting)
+    {
+        var (performedAt, observedQuantity, delta, adjustment, movement, count) = posting;
+        return new StockCountResultDto(
+            count.Id,
+            batch.Id,
+            observedQuantity,
+            command.CountedQuantity,
+            delta,
+            adjustment?.Id,
+            adjustment?.AdjustmentNumber,
+            movement?.Id,
+            batch.Quantity,
+            inventory.Quantity,
+            batch.Version,
+            performedAt);
+    }
+
+    private async Task<ErrorOr<(InventoryBatch Batch, Shop Shop)>> LoadTargetAsync(
+        CorrectStockCountCommand command,
+        CancellationToken cancellationToken)
+    {
+        var batch = await inventoryBatchRepository.GetByIdAsync(command.BatchId, cancellationToken);
+        if (batch is null || batch.ShopId != command.ActiveShopId)
+        {
+            return Errors.Inventory.BatchNotFound;
+        }
+
+        var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
+        if (shop is null)
+        {
+            return Errors.Shop.ShopNotFound;
+        }
+
+        return (batch, shop);
+    }
+
+    private async Task<ErrorOr<Domain.Entities.Inventory>> CheckInventoryAsync(
+        CorrectStockCountCommand command,
+        InventoryBatch batch,
+        CancellationToken cancellationToken)
+    {
         if (CheckBatchCountable(command, batch) is { } batchDenied)
         {
             return batchDenied;
@@ -166,6 +239,23 @@ public sealed class CorrectStockCountCommandHandler(
             return Errors.Inventory.InventoryAggregateNotFound;
         }
 
+        return inventory;
+    }
+
+    private sealed record CountPosting(
+        DateTimeOffset PerformedAt,
+        decimal ObservedQuantity,
+        decimal Delta,
+        InventoryAdjustment? Adjustment,
+        StockTransaction? Movement,
+        StockCount Count);
+
+    private ErrorOr<CountPosting> PrepareCount(
+        CorrectStockCountCommand command,
+        InventoryBatch batch,
+        Shop shop,
+        Domain.Entities.Inventory inventory)
+    {
         var performedAt = businessClock.UtcNow;
         var businessDate = businessClock.GetBusinessDate(performedAt, shop.BusinessTimeZoneId);
         var observedQuantity = batch.Quantity;
@@ -202,33 +292,7 @@ public sealed class CorrectStockCountCommandHandler(
             return count.Errors;
         }
 
-        var saveDenied = await SaveCountAsync(
-            command,
-            licence.Value,
-            batch,
-            inventory,
-            adjustment,
-            movement,
-            count.Value,
-            cancellationToken);
-        if (saveDenied is { } denied)
-        {
-            return denied;
-        }
-
-        return new StockCountResultDto(
-            count.Value.Id,
-            batch.Id,
-            observedQuantity,
-            command.CountedQuantity,
-            delta,
-            adjustment?.Id,
-            adjustment?.AdjustmentNumber,
-            movement?.Id,
-            batch.Quantity,
-            inventory.Quantity,
-            batch.Version,
-            performedAt);
+        return new CountPosting(performedAt, observedQuantity, delta, adjustment, movement, count.Value);
     }
 
     private static Error? CheckBatchCountable(CorrectStockCountCommand command, InventoryBatch batch)
@@ -276,11 +340,10 @@ public sealed class CorrectStockCountCommandHandler(
         ShopLicenceLease licence,
         InventoryBatch batch,
         Domain.Entities.Inventory inventory,
-        InventoryAdjustment? adjustment,
-        StockTransaction? movement,
-        StockCount count,
+        CountPosting posting,
         CancellationToken cancellationToken)
     {
+        var (_, _, _, adjustment, movement, count) = posting;
         await poster.StageCountAsync(command, batch, inventory, adjustment, movement, count, cancellationToken);
 
         if (await CheckAuthorityAsync(command, cancellationToken) is { } authorityDenied)

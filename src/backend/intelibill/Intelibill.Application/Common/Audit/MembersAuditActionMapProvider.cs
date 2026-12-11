@@ -12,6 +12,7 @@ namespace Intelibill.Application.Common.Audit;
 /// </summary>
 public sealed class MembersAuditActionMapProvider : IAuditDomainEventMapProvider
 {
+#pragma warning disable CA1062 // An explicit null guard on builder would change exception behavior.
     public void Configure(AuditActionMapBuilder builder)
     {
         builder.Map<ShopMemberInvitedDomainEvent>(MapMemberInvited);
@@ -19,6 +20,7 @@ public sealed class MembersAuditActionMapProvider : IAuditDomainEventMapProvider
         builder.Map<ShopInvitationAcceptedDomainEvent>(MapInvitationAccepted);
         builder.MapMany<ShopMembershipAuthorityChangedDomainEvent>(MapMembershipAuthorityChanged);
     }
+#pragma warning restore CA1062
 
     private static AuditMappedEvent MapMemberInvited(ShopMemberInvitedDomainEvent domainEvent)
     {

@@ -13,7 +13,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ShopSetupGateLicensingTests
+#pragma warning restore CA1506
 {
     private const string Password = "Pass123!Aa";
 

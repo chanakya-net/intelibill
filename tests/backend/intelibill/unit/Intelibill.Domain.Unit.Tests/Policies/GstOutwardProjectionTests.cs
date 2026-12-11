@@ -387,12 +387,13 @@ public class GstOutwardProjectionTests
 
         sale.AttachInvoiceDocument(snapshot, ReturnPeriod);
 
-        Assert.Single(sale.GstOutwardLines);
-        Assert.Equal(sale.Id, sale.GstOutwardLines[0].SaleId);
+        var outwardLine = Assert.Single(sale.GstOutwardLines);
+        Assert.Equal(sale.Id, outwardLine.SaleId);
         Assert.Throws<InvalidOperationException>(() => sale.AttachInvoiceDocument(snapshot, ReturnPeriod));
         Assert.Single(sale.GstOutwardLines);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static IssuedInvoiceSnapshot CreateSnapshot(
         InvoiceSeller seller,
         InvoiceBuyer buyer,
@@ -404,6 +405,7 @@ public class GstOutwardProjectionTests
         string placeOfSupplyCode = "29",
         string placeOfSupplyName = "Karnataka",
         bool isInterstate = false) =>
+#pragma warning restore IB1004
         new(
             version,
             documentType,
@@ -424,6 +426,7 @@ public class GstOutwardProjectionTests
             InvoiceSignatureMode.AuthorisedSignatory,
             "component-split/1");
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static InvoiceDocumentLine CreateLine(
         int lineNumber,
         string description,
@@ -436,6 +439,7 @@ public class GstOutwardProjectionTests
         IReadOnlyList<InvoiceTaxComponent> components,
         decimal lineTotal,
         GstSupplyClass? supplyClass) =>
+#pragma warning restore IB1004
         new(
             lineNumber,
             description,

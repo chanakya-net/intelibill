@@ -20,9 +20,11 @@ public sealed class GetPurchaseOrderDetailQueryHandler(
     ISupplierReturnRepository? supplierReturns = null,
     IPurchaseReceiptReversalRepository? receiptReversals = null)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public Task<ErrorOr<PurchaseOrderDetailDto>> HandleAsync(GetPurchaseOrderDetailQuery query, CancellationToken cancellationToken) =>
         history.ReadAsync(query.ActorUserId, query.ActiveShopId, query.Session, ct => ReadAsync(query, ct), cancellationToken);
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<PurchaseOrderDetailDto>> ReadAsync(GetPurchaseOrderDetailQuery query, CancellationToken cancellationToken)
     {

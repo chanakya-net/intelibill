@@ -10,6 +10,7 @@ public sealed class DeleteBankAccountCommandHandler(
     IBankAccountRepository bankAccountRepository,
     ShopSetupAccess access)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public Task<ErrorOr<Deleted>> HandleAsync(DeleteBankAccountCommand command, CancellationToken ct)
     {
@@ -21,6 +22,7 @@ public sealed class DeleteBankAccountCommandHandler(
         return access.WriteAsync<Deleted>(session, session.UserId, command.ShopId, LicenceAction.OperationalCapacity,
             (_, lease, token) => WriteAsync(command, lease, token), ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Deleted>> WriteAsync(
         DeleteBankAccountCommand command,

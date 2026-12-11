@@ -6,6 +6,7 @@ namespace Intelibill.Domain.Entities;
 
 public sealed partial class Shop
 {
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     /// <summary>
     /// Declares the GST registration the shop issues documents under. The regime is what the owner
     /// states; the GSTIN only has to be consistent with it.
@@ -20,10 +21,11 @@ public sealed partial class Shop
         Guid actorUserId,
         DateTimeOffset now,
         string? creditNoteSeriesCode = null)
+#pragma warning restore IB1004
     {
         var validated = ValidateTaxProfileInputs(
-            legalName,
-            stateCode,
+            (legalName,
+            stateCode),
             taxRegime,
             gstNumber,
             invoiceSeriesCode,
@@ -139,14 +141,14 @@ public sealed partial class Shop
     }
 
     private ErrorOr<ValidatedTaxProfile> ValidateTaxProfileInputs(
-        string? legalName,
-        string? stateCode,
+        (string? LegalName, string? StateCode) identity,
         TaxRegime taxRegime,
         string? gstNumber,
         string? invoiceSeriesCode,
         EInvoiceStatus eInvoiceStatus,
         string? creditNoteSeriesCode)
     {
+        var (legalName, stateCode) = identity;
         if (!Enum.IsDefined(taxRegime) || taxRegime == TaxRegime.NotDeclared)
         {
             return Errors.TaxProfile.TaxRegimeRequired;

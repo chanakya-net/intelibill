@@ -30,11 +30,14 @@ using NSubstitute;
 
 namespace Intelibill.Application.Unit.Tests.Common.Audit;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed class AuditSlice2bSalesTests
+#pragma warning restore CA1506
 {
     private static readonly Guid ShopId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly DateTimeOffset Now = new(2026, 12, 8, 10, 0, 0, TimeSpan.Zero);
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task SyncOfflineSales_SetsDeviceAuditActorScopeDuringSyncAndRestoresAfterwards()
     {
@@ -113,6 +116,16 @@ public sealed class AuditSlice2bSalesTests
 
         var result = await handler.HandleAsync(command, CancellationToken.None);
 
+        VerifyDeviceAuditActor(actorScope, user, observedActor, result);
+    }
+#pragma warning restore CA1506
+
+    private static void VerifyDeviceAuditActor(
+        AuditActorScope actorScope,
+        User user,
+        AuditActor? observedActor,
+        ErrorOr<OfflineSalesSyncResponseDto> result)
+    {
         Assert.False(result.IsError);
         Assert.NotNull(observedActor);
         Assert.Equal(AuditActorKind.Device, observedActor.Kind);
@@ -122,8 +135,10 @@ public sealed class AuditSlice2bSalesTests
         Assert.Null(actorScope.CurrentActor);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task SubmitRecoveryBundle_SetsDeviceAuditActorScopeWithOperatorRoleAndRestoresAfterwards()
+#pragma warning restore CA1506
     {
         var actorScope = new AuditActorScope();
         var manager = User.CreateWithEmail("manager@test.com", "hash", "Shop", "Manager");
@@ -192,8 +207,10 @@ public sealed class AuditSlice2bSalesTests
         Assert.Null(actorScope.CurrentActor);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task ReversePayment_EmitsReceiptReversedAndAllocationReleasedDomainEvents()
+#pragma warning restore CA1506
     {
         var owner = User.CreateWithEmail("owner@test.com", "hash", "Shop", "Owner");
         owner.AddShopMembership(ShopMembership.Create(ShopId, owner.Id, ShopRole.Owner, true));
@@ -241,6 +258,28 @@ public sealed class AuditSlice2bSalesTests
         receiptRepo.AddReversalAsync(Arg.Do<PaymentReversal>(r => capturedReversal = r), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
 
+        var handler = CreatePaymentReversalHandler(userRepo, businessDate, receiptRepo);
+
+        var result = await handler.HandleAsync(
+            new ReversePaymentCommand(owner.Id, ShopId, receipt.Id, "Wrong customer credited", "rev-op-1"),
+            CancellationToken.None);
+
+        Assert.False(result.IsError);
+        Assert.NotNull(capturedReversal);
+        Assert.Single(capturedReversal.DomainEvents.OfType<PaymentReceiptReversedDomainEvent>());
+        var released = capturedReversal.DomainEvents.OfType<PaymentAllocationReleasedDomainEvent>().ToList();
+        Assert.Equal(2, released.Count);
+        Assert.Contains(released, e => e.AllocationId == allocA.Id && e.TargetId == saleA && e.Amount == 300m);
+        Assert.Contains(released, e => e.AllocationId == allocB.Id && e.TargetId == saleB && e.Amount == 200m);
+    }
+
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
+    private static ReversePaymentCommandHandler CreatePaymentReversalHandler(
+        IUserRepository userRepo,
+        DateOnly businessDate,
+        IPaymentReceiptRepository receiptRepo)
+#pragma warning restore CA1506
+    {
         var shopRepo = Substitute.For<IShopRepository>();
         shopRepo.GetByIdAsync(ShopId, Arg.Any<CancellationToken>())
             .Returns(Shop.Create("Shop", "1 Road", "Bengaluru", "KA", "560001", null, null, null));
@@ -299,18 +338,7 @@ public sealed class AuditSlice2bSalesTests
             licenceFence,
             new PaymentCompletionPolicy(balanceReader, customerLedgerRepo, supplierLedgerRepo, shopRepo, businessClock),
             new ReversalLedgerEntryPoster(customerLedgerRepo, supplierLedgerRepo, expenseRepo));
-
-        var result = await handler.HandleAsync(
-            new ReversePaymentCommand(owner.Id, ShopId, receipt.Id, "Wrong customer credited", "rev-op-1"),
-            CancellationToken.None);
-
-        Assert.False(result.IsError);
-        Assert.NotNull(capturedReversal);
-        Assert.Single(capturedReversal.DomainEvents.OfType<PaymentReceiptReversedDomainEvent>());
-        var released = capturedReversal.DomainEvents.OfType<PaymentAllocationReleasedDomainEvent>().ToList();
-        Assert.Equal(2, released.Count);
-        Assert.Contains(released, e => e.AllocationId == allocA.Id && e.TargetId == saleA && e.Amount == 300m);
-        Assert.Contains(released, e => e.AllocationId == allocB.Id && e.TargetId == saleB && e.Amount == 200m);
+        return handler;
     }
 
     [Fact]
@@ -358,6 +386,14 @@ public sealed class AuditSlice2bSalesTests
             day).Value;
         sale.ClearDomainEvents();
 
+        await VerifyFrozenCancellationRecordAsync(recorder, day, sale);
+    }
+
+    private static async Task VerifyFrozenCancellationRecordAsync(
+        SaleCancellationRecorder recorder,
+        BusinessDay day,
+        Sale sale)
+    {
         var seller = new InvoiceSeller("Shop", "Shop", "1 Road, Bengaluru", "29", "Karnataka", null, TaxRegime.Unregistered);
         var buyer = new InvoiceBuyer(null, null, null, null, null, null);
         var cancelLine = new SaleCancellationLineInput(

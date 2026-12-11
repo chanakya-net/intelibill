@@ -18,6 +18,7 @@ public interface IReconciliationIssueRepository : IRepository<ReconciliationIssu
         Guid shopId,
         CancellationToken cancellationToken = default);
 
+#pragma warning disable IB1004 // Preserve interface and implementation signatures.
     /// <summary>
     /// The oldest open case for the same hold. When <paramref name="offlineSubmissionId"/> is given, only a case
     /// filed for that envelope matches, so a changed resend never inherits another payload's case.
@@ -31,6 +32,7 @@ public interface IReconciliationIssueRepository : IRepository<ReconciliationIssu
         string message,
         Guid? offlineSubmissionId = null,
         CancellationToken cancellationToken = default);
+#pragma warning restore IB1004
 
     /// <summary>The oldest unresolved (open or escalated) case filed for the envelope, whatever its reason; untracked.</summary>
     Task<ReconciliationIssue?> FindUnresolvedByEnvelopeAsync(

@@ -5,7 +5,9 @@ using System.Text.Json;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class CoverageTransferConsentTests
+#pragma warning restore CA1506
 {
     private const string SourcePurpose = "source-billing-owner";
     private const string DestinationPurpose = "destination-billing-owner";

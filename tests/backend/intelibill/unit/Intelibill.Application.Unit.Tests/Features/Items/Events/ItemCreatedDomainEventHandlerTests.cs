@@ -31,7 +31,7 @@ public class ItemCreatedDomainHandlerTests
     [Fact]
     public async Task HandleAsync_ValidEvent_PassesCancellationToken()
     {
-        var cts = new CancellationTokenSource();
+        using var cts = new CancellationTokenSource();
         var @event = new ItemCreatedDomainEvent(Guid.NewGuid(), "BAR002", "Wheat", Guid.NewGuid());
 
         var handler = new ItemCreatedDomainHandler(_hubNotifier);
@@ -62,7 +62,7 @@ public class ItemCreatedDomainHandlerTests
     [Fact]
     public async Task HandleAsync_DoesNotCallHubNotifier_WhenCancelledBeforeCall()
     {
-        var cts = new CancellationTokenSource();
+        using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
         _hubNotifier

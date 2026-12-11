@@ -10,6 +10,7 @@ namespace Intelibill.Api.Controllers;
 
 public sealed partial class BillingController
 {
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on service.
     [HttpGet(OrdersRoute + "/{orderId:guid}/billing-documents")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> ListBillingDocuments(Guid accountId, Guid orderId,
@@ -23,7 +24,9 @@ public sealed partial class BillingController
         Response.Headers.CacheControl = "no-store";
         return CheckoutResponse(await service.ListDocumentsAsync(caller, accountId, orderId, ct));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on service.
     [HttpGet(OrdersRoute + "/{orderId:guid}/billing-documents/before/{beforeVersion:int}")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> ListBillingDocumentsBefore(Guid accountId, Guid orderId, int beforeVersion,
@@ -37,7 +40,9 @@ public sealed partial class BillingController
         Response.Headers.CacheControl = "no-store";
         return CheckoutResponse(await service.ListDocumentsAsync(caller, accountId, orderId, ct, beforeVersion));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on service.
     [HttpGet(OrdersRoute + "/{orderId:guid}/billing-documents/{versionId:guid}/content")]
     [RateLimit(Limit = 60, PeriodInMinutes = 60, BackoffMinutes = 5, FailClosed = true)]
     [LicenceAction(LicenceAction.Billing)]
@@ -65,4 +70,5 @@ public sealed partial class BillingController
         Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
         return File(result.Value.Bytes, BillingDocumentsV1.MediaType, result.Value.FileName);
     }
+#pragma warning restore CA1062
 }

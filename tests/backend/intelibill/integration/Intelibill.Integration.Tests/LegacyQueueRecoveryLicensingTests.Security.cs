@@ -71,7 +71,8 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         Assert.Equal(["Escalate"], held7ff1Detail.GetProperty("availableActions").EnumerateArray().Select(x => x.GetString()!).ToArray());
         Assert.Equal(beforeSync, await ReadEconomicFactsAsync(actor.Shop));
 
-        // 3. Synthetic post-reserver/pre-permit control: unanchored lease WITH ReservedByUserId allows first-sync fallback + exact LinkExistingSale.
+        // 3. Synthetic post-reserver/pre-permit control: unanchored lease WITH ReservedByUserId allows first-sync fallback + exact
+        // LinkExistingSale.
         await VerifySyntheticPostReserverSyncAndLinkAsync(owner, actor, v7SyncNode, verifiedAt);
     }
 

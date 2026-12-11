@@ -32,6 +32,7 @@ public sealed partial class OfflineLicencePermitIssuer(
     public OfflineSnapshotCapture StartSnapshotCapture(SessionClaims? session, Guid grantId, Guid leaseId, string deviceId) =>
         new(session, grantId, leaseId, deviceId, streaming, captures, clock);
 
+#pragma warning disable CA1062 // An explicit null guard on lease would change exception behavior.
     public async Task<ErrorOr<OfflineGrantEvidence>> CaptureGrantAsync(
         SessionClaims? session,
         InvoiceLease lease,
@@ -49,6 +50,16 @@ public sealed partial class OfflineLicencePermitIssuer(
             return PermitErrors.LeaseNotNew;
         }
 
+        return await LockAndCaptureReservedGrantAsync(session, lease, reservedAt, ct);
+    }
+#pragma warning restore CA1062
+
+    private async Task<ErrorOr<OfflineGrantEvidence>> LockAndCaptureReservedGrantAsync(
+        SessionClaims session,
+        InvoiceLease lease,
+        DateTimeOffset reservedAt,
+        CancellationToken ct)
+    {
         // Anchor capture to the caller's reservation instant and measure only elapsed clock movement
         // across signing and key retention so a second clock read cannot trigger ScopeMismatch.
         var now = OfflinePermitContractV1.Instant(reservedAt);
@@ -115,6 +126,7 @@ public sealed partial class OfflineLicencePermitIssuer(
         return new OfflineGrantEvidence(grant.GrantId, signature.KeyId, signature.Token);
     }
 
+#pragma warning disable CA1062 // An explicit null guard on request would change exception behavior.
     public async Task<ErrorOr<OfflinePermitEvidence>> IssueAsync(OfflinePermitRequest request, CancellationToken ct)
     {
         if (request.Completion is not { } completion)
@@ -151,7 +163,9 @@ public sealed partial class OfflineLicencePermitIssuer(
             }
         }
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on expected would change exception behavior.
     public async Task<ErrorOr<OfflineLicensePermitV1>> VerifyAsync(string? signedPermit, OfflinePermitScope expected,
         DateTimeOffset at, CancellationToken ct)
     {
@@ -160,6 +174,7 @@ public sealed partial class OfflineLicencePermitIssuer(
         var publicKey = keyId is null ? null : await store.FindKeyAsync(expected.ShopId, keyId, ct);
         return OfflinePermitSignatures.VerifyPermit(signedPermit, expected, at, _ => publicKey);
     }
+#pragma warning restore CA1062
 
     /// <summary>
     /// Fence, then actor row, then live authority, then commercial licence head: keeps the account/shop

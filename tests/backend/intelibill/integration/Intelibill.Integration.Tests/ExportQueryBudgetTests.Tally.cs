@@ -12,8 +12,10 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class ExportQueryBudgetTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task TallyPayments_ReversePriorPeriodReceiptAndKeepItsRecordedBillReferences()
+#pragma warning restore CA1506
     {
         var seed = await SeedAsync(1);
         var receipt = await AddReversedCustomerReceiptAsync(seed);

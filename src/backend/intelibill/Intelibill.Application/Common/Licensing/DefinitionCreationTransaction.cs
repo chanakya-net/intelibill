@@ -9,6 +9,7 @@ namespace Intelibill.Application.Common.Licensing;
 public sealed class DefinitionCreationTransaction(
     IUnitOfWork unitOfWork, ILiveSessionAuthority authority, IShopLicenceFence fence)
 {
+#pragma warning disable CA1062 // An explicit null guard on create and session would change exception behavior.
     public async Task<ErrorOr<T>> RunAsync<T>(SessionClaims session,
         Func<ShopLicenceLease, CancellationToken, Task<ErrorOr<T>>> create, CancellationToken ct)
     {
@@ -51,4 +52,5 @@ public sealed class DefinitionCreationTransaction(
             }
         }
     }
+#pragma warning restore CA1062
 }

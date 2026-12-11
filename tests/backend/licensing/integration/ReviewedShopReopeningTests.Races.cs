@@ -49,8 +49,10 @@ public sealed partial class ReviewedShopReopeningTests
         Assert.Equal(id, (await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid());
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task PaymentOnAClosedShopRequiresANewReviewEvenWhenItRacesConfirmation()
+#pragma warning restore CA1506
     {
         await using var checkout = await SubscriptionRenewalFixture.StartAsync(database, CheckoutAt, ManualPaymentTests.Settings);
         var package = await checkout.PackageAsync(1);

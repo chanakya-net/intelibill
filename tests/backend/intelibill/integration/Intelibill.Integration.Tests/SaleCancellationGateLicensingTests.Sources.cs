@@ -42,7 +42,8 @@ public sealed partial class SaleCancellationGateLicensingTests
         await AssertPostedExactlyOnceAsync(receipt);
         Assert.Equal(original, await ReadOriginalAsync(receipt));
         _output.WriteLine($"PostgreSQL: restricted at {Deadline:O} ({(tradingSuspension ? "trading suspension" : "expiry")}); " +
-            "eligible 100ns earlier and at the boundary, one cancellation, two full goods lines, ₹80 cash, ₹120 due; original sale business fields, issued JSON and lines identical.");
+            "eligible 100ns earlier and at the boundary, one cancellation, two full goods lines, ₹80 cash, ₹120 " +
+            "due; original sale business fields, issued JSON and lines identical.");
     }
 
     [Theory]

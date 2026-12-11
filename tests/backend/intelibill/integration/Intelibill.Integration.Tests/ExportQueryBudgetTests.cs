@@ -252,7 +252,10 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
         var db = new ApplicationDbContext(options.Options);
         await db.Database.OpenConnectionAsync();
         await db.Database.ExecuteSqlAsync(
-            $"SELECT set_config('app.active_shop_id', {shop.ToString()}, false), set_config('app.current_user_id', {user.ToString()}, false)");
+            $"""
+            SELECT set_config('app.active_shop_id', {shop.ToString()}, false), set_config('app.current_user_id',
+            {user.ToString()}, false)
+            """);
         return db;
     }
 

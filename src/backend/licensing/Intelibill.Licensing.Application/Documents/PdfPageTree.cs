@@ -43,13 +43,13 @@ internal static class PdfPageTree
             }
 
             if (!type.Slice(source).SequenceEqual("/Pages"u8)
-                || !TryReadBranch(content, objects, source, dictionary, MaxNodes - seen.Count, out var count, out var kids))
+                || !TryReadBranch(content, objects, source, dictionary, MaxNodes - seen.Count, out var branch))
             {
                 return false;
             }
 
-            pending.Push(new Visit(visit.Node, leaves + count));
-            foreach (var kid in kids)
+            pending.Push(new Visit(visit.Node, leaves + branch.Count));
+            foreach (var kid in branch.Kids)
             {
                 if (!seen.Add(kid.Number))
                 {
@@ -63,10 +63,9 @@ internal static class PdfPageTree
     }
 
     private static bool TryReadBranch(ReadOnlySpan<byte> content, PdfObjects objects, ReadOnlySpan<byte> source,
-        Dictionary<string, PdfRange> dictionary, int budget, out int count, out List<PdfRef> kids)
+        Dictionary<string, PdfRange> dictionary, int budget, out (int Count, List<PdfRef> Kids) branch)
     {
-        kids = [];
-        count = 0;
+        branch = default;
         if (!dictionary.TryGetValue("/Count", out var countRange)
             || !TryReadValue(content, objects, countRange.Slice(source), out var number))
         {
@@ -78,10 +77,10 @@ internal static class PdfPageTree
             number = number[1..];
         }
 
-        return PdfTokens.TryParseInt(number, out count) && count <= MaxNodes
+        return PdfTokens.TryParseInt(number, out branch.Count) && branch.Count <= MaxNodes
             && dictionary.TryGetValue("/Kids", out var kidsRange)
             && TryReadValue(content, objects, kidsRange.Slice(source), out var array)
-            && PdfTokens.TryParseIndirectRefArray(array, budget, out kids);
+            && PdfTokens.TryParseIndirectRefArray(array, budget, out branch.Kids);
     }
 
     private static bool TryReadValue(ReadOnlySpan<byte> content, PdfObjects objects, ReadOnlySpan<byte> entry,

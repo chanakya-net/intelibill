@@ -8,6 +8,7 @@ namespace Intelibill.Licensing.Infrastructure.Migrations;
 [Migration("20261202100000_NotificationPlanningSchedule")]
 public sealed class NotificationPlanningScheduleMigration : Migration
 {
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         CREATE TABLE public.notification_planning_schedule (
             account_id uuid PRIMARY KEY,
@@ -31,7 +32,10 @@ public sealed class NotificationPlanningScheduleMigration : Migration
             nullif(current_setting('app.billing_account_id',true),'') IS NULL AND
             nullif(current_setting('app.billing_actor_id',true),'') IS NULL);
         """);
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on migrationBuilder would change exception behavior.
     protected override void Down(MigrationBuilder migrationBuilder) =>
         migrationBuilder.Sql("DROP TABLE public.notification_planning_schedule;");
+#pragma warning restore CA1062
 }

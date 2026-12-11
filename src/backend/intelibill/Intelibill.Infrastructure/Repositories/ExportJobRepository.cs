@@ -35,6 +35,7 @@ internal sealed class ExportJobRepository(ApplicationDbContext db) : IExportJobR
                     && (job.State == ExportJobState.Queued || job.State == ExportJobState.Running),
                 cancellationToken);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<(IReadOnlyList<ExportJob> Items, bool HasMore)> ListForShopAsync(
         Guid shopId,
         ExportJobState? state,
@@ -43,6 +44,7 @@ internal sealed class ExportJobRepository(ApplicationDbContext db) : IExportJobR
         Guid? cursorId,
         int limit,
         CancellationToken cancellationToken = default)
+#pragma warning restore IB1004
     {
         var query = db.ExportJobs.AsNoTracking()
             .Where(job => job.ShopId == shopId);

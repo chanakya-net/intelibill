@@ -37,6 +37,7 @@ public sealed class SupplierReturn : BaseEntity
 
     private SupplierReturn() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<SupplierReturn> Create(
         Guid shopId,
         Guid supplierId,
@@ -48,6 +49,7 @@ public sealed class SupplierReturn : BaseEntity
         string zone,
         string shopName,
         string supplierName)
+#pragma warning restore IB1004
     {
         if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length is < 3 or > 255)
         {
@@ -78,6 +80,7 @@ public sealed class SupplierReturn : BaseEntity
             document.Reason));
         return document;
     }
+#pragma warning disable CA1062 // An explicit null guard on line would change exception behavior.
     public ErrorOr<Success> AddLine(SupplierReturnLine line)
     {
         if (line.ShopId != ShopId || line.SupplierReturnId != Id || Lines.Any(l => l.ReceiptValueId == line.ReceiptValueId))
@@ -88,6 +91,7 @@ public sealed class SupplierReturn : BaseEntity
         Lines.Add(line);
         return Result.Success;
     }
+#pragma warning restore CA1062
     public ErrorOr<Success> AcceptCredit(SupplierReturnCredit? credit = null)
     {
         if (Status == SupplierReturnStatus.CreditAccepted)

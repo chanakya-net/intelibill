@@ -49,7 +49,7 @@ internal sealed partial class InboundRowExecutor(
             return denied;
         }
 
-        ShopLicenceLease lease = default;
+        var attempt = new IntakeAttempt(services, access, (processor, unitOfWork), (actorUserId, shopId, session), row, logger);
 
         // Only a failure inside the action is reported as retryable: the executor has not yet
         // committed and rolls the row back. A failure while reserving, completing or committing the
@@ -60,15 +60,27 @@ internal sealed partial class InboundRowExecutor(
             new FinancialOperationScope(shopId, FinancialOperationType.BulkIntakeRow, operation.Key)
             {
                 RecheckReplayAuthority = ct => access.CheckAuthorityAsync(actorUserId, shopId, session, ct),
-                RecheckBeforeCommit = CheckWriteAsync,
+                RecheckBeforeCommit = attempt.CheckWriteAsync,
             },
             actorUserId,
             shopId,
             operation.RequestHash,
-            ReceiveRetryablyAsync,
+            attempt.ReceiveRetryablyAsync,
             cancellationToken);
+    }
 
-        async Task<ErrorOr<AddInventoryResultDto>> ReceiveRetryablyAsync(CancellationToken ct)
+    // One admission lease is shared by the row write and the executor's final authority check.
+    private sealed class IntakeAttempt(
+        IServiceProvider services,
+        StockIntakeAccess access,
+        (IInboundInventoryLineProcessor Processor, IUnitOfWork UnitOfWork) writer,
+        (Guid ActorUserId, Guid ShopId, SessionClaims? Session) caller,
+        InboundInventoryLineInput row,
+        ILogger<InboundRowExecutor> logger)
+    {
+        private ShopLicenceLease _lease;
+
+        public async Task<ErrorOr<AddInventoryResultDto>> ReceiveRetryablyAsync(CancellationToken ct)
         {
             try
             {
@@ -78,27 +90,27 @@ internal sealed partial class InboundRowExecutor(
             {
                 // The row ran inside the executor's open transaction, which never commits after an
                 // error result. The scope and its context are discarded with this row.
-                LogRowNotSaved(logger, shopId, exception.GetType().Name);
+                LogRowNotSaved(logger, caller.ShopId, exception.GetType().Name);
                 return Errors.Inventory.RowRetryable;
             }
         }
 
-        Task<Error?> CheckWriteAsync(CancellationToken ct) =>
-            access.CheckWriteAsync(actorUserId, shopId, session, lease, ct);
+        public Task<Error?> CheckWriteAsync(CancellationToken ct) =>
+            access.CheckWriteAsync(caller.ActorUserId, caller.ShopId, caller.Session, _lease, ct);
 
-        async Task<ErrorOr<AddInventoryResultDto>> ReceiveAsync(CancellationToken ct)
+        private async Task<ErrorOr<AddInventoryResultDto>> ReceiveAsync(CancellationToken ct)
         {
-            var admission = await access.EnterAsync(actorUserId, shopId, session, ct);
+            var admission = await access.EnterAsync(caller.ActorUserId, caller.ShopId, caller.Session, ct);
             if (admission.IsError)
             {
                 return admission.Errors;
             }
 
-            lease = admission.Value;
+            _lease = admission.Value;
 
             // The row's own transaction (the executor's) carries the fence, so each row is authorized
             // against its own business date, not once per manifest.
-            var shop = await services.GetRequiredService<IShopRepository>().GetByIdAsync(shopId, ct);
+            var shop = await services.GetRequiredService<IShopRepository>().GetByIdAsync(caller.ShopId, ct);
             if (shop is null)
             {
                 return Errors.Shop.ShopNotFound;
@@ -107,27 +119,27 @@ internal sealed partial class InboundRowExecutor(
             var clock = services.GetRequiredService<IBusinessClock>();
             var postedAt = (row.PerformedAt ?? clock.UtcNow).ToUniversalTime();
             var fence = await services.GetRequiredService<IPostingPeriodPolicy>().AuthorizeForWriteAsync(
-                shopId, clock.GetBusinessDate(postedAt, shop.BusinessTimeZoneId), ct);
+                caller.ShopId, clock.GetBusinessDate(postedAt, shop.BusinessTimeZoneId), ct);
             if (fence.IsError)
             {
                 return fence.Errors;
             }
 
-            var expiryLock = await services.GetRequiredService<IExpiryPolicyFence>().AcquireAsync(shopId, false, ct);
+            var expiryLock = await services.GetRequiredService<IExpiryPolicyFence>().AcquireAsync(caller.ShopId, false, ct);
             if (expiryLock.IsError)
             {
                 return expiryLock.Errors;
             }
 
-            if (lease.CurrentDecision().EnforcedDenial() is { } denied)
+            if (_lease.CurrentDecision().EnforcedDenial() is { } denied)
             {
                 return denied;
             }
 
-            var result = await processor.ProcessAsync(
-                shopId,
+            var result = await writer.Processor.ProcessAsync(
+                caller.ShopId,
                 row,
-                actorUserId,
+                caller.ActorUserId,
                 new ItemResolutionContext(),
                 new InventoryUpdateContext(),
                 ct);
@@ -142,7 +154,7 @@ internal sealed partial class InboundRowExecutor(
                 return beforeSave;
             }
 
-            await unitOfWork.SaveChangesAsync(ct);
+            await writer.UnitOfWork.SaveChangesAsync(ct);
             if (await CheckWriteAsync(ct) is { } beforeCommit)
             {
                 return beforeCommit;

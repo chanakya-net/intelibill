@@ -9,6 +9,7 @@ public sealed class SaleExpiryEvaluation(Guid shopId, DateOnly businessDate, IRe
 {
     public EffectiveExpiryPolicy PolicyFor(Guid itemId) => policies.GetValueOrDefault(itemId) ?? new(null, 0, false);
 
+#pragma warning disable CA1062 // An explicit null guard on batch would change exception behavior.
     public SellabilityDecision EvaluateBatch(InventoryBatch batch)
     {
         if (batch.ShopId != shopId)
@@ -39,6 +40,7 @@ public sealed class SaleExpiryEvaluation(Guid shopId, DateOnly businessDate, IRe
             batch.Item?.IsActive ?? true,
             batch.Version), policy.Policy, policy.CatalogVersion, businessDate);
     }
+#pragma warning restore CA1062
 
     public IReadOnlyList<SaleExpiryLineDecision> EvaluateLines(IReadOnlyList<ValidatedSaleLine> lines) =>
         lines.Where(x => x.Batch is not null).Select(x => new SaleExpiryLineDecision(x.Batch!.ItemId, x.Batch.Id,

@@ -38,22 +38,7 @@ internal sealed class CoverageSlotConsentStore(ApplicationDbContext db, ShopAffi
         }
 
         var now = EntitlementSnapshotsV1.Instant(businessClock);
-        var events = await db.Set<CoverageSlotConsentEventRecord>()
-            .AsNoTracking()
-            .Where(
-                persistedRow => (persistedRow.ShopId == row.ShopId
-                && ((persistedRow.AssignmentId == row.AssignmentId
-                || ((persistedRow.ActorId == owner.ActorId
-                && persistedRow.OperationKey == key))))))
-            .Select(
-                persistedRow => new ConsentEvent(
-                persistedRow.AssignmentId,
-                persistedRow.ActorId,
-                persistedRow.MembershipId,
-                (long)persistedRow.AuthorityVersion,
-                persistedRow.Kind,
-                persistedRow.OperationKey))
-            .ToArrayAsync(ct);
+        var events = await ReadConsentEventsAsync(row, owner, key, ct);
         var prior = events
             .Where(e => e.AssignmentId == row.AssignmentId).ToArray();
         var status = Status(prior, owner, row, now);
@@ -97,9 +82,33 @@ internal sealed class CoverageSlotConsentStore(ApplicationDbContext db, ShopAffi
             return Error.Conflict("Coverage.MemberCapacityExceeded");
         }
 
-        await SaveAsync(row, owner, kind, key, now, seats, ct);
+        await SaveAsync(row, owner, (kind, key, now), seats, ct);
         await tx.CommitAsync(ct);
         return new CoverageSlotOwnerV1(row, kind);
+    }
+
+    private Task<ConsentEvent[]> ReadConsentEventsAsync(
+        CoverageSlotAssignmentV1 row,
+        Owner owner,
+        Guid key,
+        CancellationToken ct)
+    {
+        return db.Set<CoverageSlotConsentEventRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => (persistedRow.ShopId == row.ShopId
+                && ((persistedRow.AssignmentId == row.AssignmentId
+                || ((persistedRow.ActorId == owner.ActorId
+                && persistedRow.OperationKey == key))))))
+            .Select(
+                persistedRow => new ConsentEvent(
+                persistedRow.AssignmentId,
+                persistedRow.ActorId,
+                persistedRow.MembershipId,
+                (long)persistedRow.AuthorityVersion,
+                persistedRow.Kind,
+                persistedRow.OperationKey))
+            .ToArrayAsync(ct);
     }
 
     private async Task<string> ReadStatusAsync(CoverageSlotAssignmentV1 row, string status, DateTimeOffset now, CancellationToken ct)
@@ -175,7 +184,8 @@ internal sealed class CoverageSlotConsentStore(ApplicationDbContext db, ShopAffi
                                         JOIN public.license_grant_evidence e ON e.event_id = i.event_id
                                         WHERE i.shop_id = {row.ShopId} AND i.account_id = {row.AccountId}
                                           AND convert_from(i.acknowledgement, 'UTF8')::jsonb->>'outcome' = 'NeedsReview'
-                                          AND (convert_from(e.payload, 'UTF8')::jsonb->'shop'->>'slotAssignmentId' = {row.AssignmentId.ToString("D")}
+                                          AND (convert_from(e.payload,
+                                              'UTF8')::jsonb->'shop'->>'slotAssignmentId' = {row.AssignmentId.ToString("D")}
                                                OR convert_from(e.payload, 'UTF8')::jsonb->'shop'->>'termId' = {row.TermId.ToString("D")})
                                     ) AS "Value"
                                     """)
@@ -197,12 +207,11 @@ internal sealed class CoverageSlotConsentStore(ApplicationDbContext db, ShopAffi
     private async Task SaveAsync(
         CoverageSlotAssignmentV1 row,
         Owner owner,
-        string kind,
-        Guid key,
-        DateTimeOffset now,
+        (string Kind, Guid Key, DateTimeOffset Now) decision,
         Seats seats,
         CancellationToken ct)
     {
+        var (kind, key, now) = decision;
         var id = Guid.NewGuid();
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync($"""

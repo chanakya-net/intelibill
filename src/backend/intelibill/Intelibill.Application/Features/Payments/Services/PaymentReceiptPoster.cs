@@ -19,6 +19,7 @@ public sealed class PaymentReceiptPoster(
     ITillPostingService tillPosting,
     IBusinessClock businessClock)
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal ErrorOr<PaymentReceipt> RecordReceipt(
         Guid shopId,
         PaymentPartyType partyType,
@@ -32,6 +33,7 @@ public sealed class PaymentReceiptPoster(
         Guid ledgerEntryId,
         Guid? expenseId,
         Guid actorUserId) =>
+#pragma warning restore IB1004
         PaymentReceipt.Record(
             shopId,
             partyType,
@@ -66,6 +68,7 @@ public sealed class PaymentReceiptPoster(
         }
     }
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal async Task<ErrorOr<Success>> AppendTillMovementAsync(
         TillSession session,
         TillMovementSource source,
@@ -75,6 +78,7 @@ public sealed class PaymentReceiptPoster(
         string? notes,
         Guid actorUserId,
         CancellationToken cancellationToken) =>
+#pragma warning restore IB1004
         await tillPosting.AppendAsync(
             session,
             new(

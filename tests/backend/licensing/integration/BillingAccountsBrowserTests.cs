@@ -18,9 +18,11 @@ namespace Intelibill.Licensing.Integration.Tests;
 public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture database, ITestOutputHelper output)
     : IClassFixture<LicensingPostgreSqlFixture>
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [BillingAccountsBrowserFact]
     [Trait("Category", "Browser")]
     public async Task MerchantWeb_CreatesAndListsBillingAccounts()
+#pragma warning restore CA1506
     {
         await using var fixture = await BillingDelegationFixture.CreateAsync(database);
         await database.PrepareMerchantAsync(fixture.Slot!);
@@ -73,12 +75,15 @@ public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture datab
         Assert.InRange(traffic.AccountRequests, minimum, observations.GetProperty("accountRequestsStarted").GetInt32());
         Assert.True(traffic.Observations > 0);
         output.WriteLine(
-            $"Local fixture verification: {traffic.AccountRequests} delegated licensing requests; four accounts owned by A; 101 by C, including a creation beyond page one retained after reload.");
+            $"Local fixture verification: {traffic.AccountRequests} delegated licensing requests; four accounts " +
+            $"owned by A; 101 by C, including a creation beyond page one retained after reload.");
         output.WriteLine($"Sanitized browser output directory {evidence}");
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task<JsonElement> RunPlaywrightAsync(string merchantWeb, Uri licensingOrigin, string emailA,
         string emailB, string emailC, Guid shopB, string evidence, CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         var adminRoot = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
         var playwright = new ProcessStartInfo(

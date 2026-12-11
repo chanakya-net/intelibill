@@ -51,9 +51,7 @@ internal sealed class SaleReturnValidator(
             var line = await ValidateLineAsync(
                 request,
                 item,
-                saleItemsById,
-                itemScaleById,
-                returnedBySaleItemId,
+                new SaleLookups(saleItemsById, itemScaleById, returnedBySaleItemId),
                 today,
                 cancellationToken);
             if (line.IsError)
@@ -153,21 +151,26 @@ internal sealed class SaleReturnValidator(
             .Distinct()
             .ToList();
         return itemIds.Count == 0
-            ? new Dictionary<Guid, int>()
+            ? []
             : (await itemRepository.GetByIdsAsync(shopId, itemIds, cancellationToken))
                 .ToDictionary(i => i.Id, i => i.QuantityScale);
     }
+
+    private readonly record struct SaleLookups(
+        Dictionary<Guid, SaleItem> SaleItemsById,
+        Dictionary<Guid, int> ItemScaleById,
+        Dictionary<Guid, ReturnedShare> ReturnedBySaleItemId);
 
     /// <summary>Checks one requested line; the first failing rule for the line is the error returned.</summary>
     private async Task<ErrorOr<ValidatedSaleReturnLine>> ValidateLineAsync(
         SaleReturnValidationRequest request,
         SaleReturnValidationLineRequest item,
-        Dictionary<Guid, SaleItem> saleItemsById,
-        Dictionary<Guid, int> itemScaleById,
-        Dictionary<Guid, ReturnedShare> returnedBySaleItemId,
+        SaleLookups saleLookups,
         DateOnly today,
         CancellationToken cancellationToken)
     {
+        var (saleItemsById, itemScaleById, returnedBySaleItemId) = saleLookups;
+
         if (!saleItemsById.TryGetValue(item.SaleItemId, out var saleItem))
         {
             return Errors.Sale.ReturnSaleItemNotFound(item.SaleItemId);
@@ -200,8 +203,7 @@ internal sealed class SaleReturnValidator(
             request,
             item,
             saleItem,
-            returnedQuantity,
-            returnableQuantity,
+            (returnedQuantity, returnableQuantity),
             today,
             cancellationToken);
     }
@@ -241,11 +243,12 @@ internal sealed class SaleReturnValidator(
         SaleReturnValidationRequest request,
         SaleReturnValidationLineRequest item,
         SaleItem saleItem,
-        decimal returnedQuantity,
-        decimal returnableQuantity,
+        (decimal ReturnedQuantity, decimal ReturnableQuantity) quantities,
         DateOnly today,
         CancellationToken cancellationToken)
     {
+        var (returnedQuantity, returnableQuantity) = quantities;
+
         if (!item.Condition.HasValue)
         {
             return Errors.Sale.ReturnGoodsConditionInvalid(item.SaleItemId);

@@ -9,6 +9,7 @@ namespace Intelibill.Application.Features.GstReturns.Gstr1.Services;
 /// </summary>
 public static class Gstr1HsnSectionBuilder
 {
+#pragma warning disable CA1062 // An explicit null guard on documents would change exception behavior.
     public static (IReadOnlyList<Gstr1HsnRow> B2b, IReadOnlyList<Gstr1HsnRow> B2c) Build(
         IReadOnlyList<ClassifiedGstr1Document> documents)
     {
@@ -28,6 +29,7 @@ public static class Gstr1HsnSectionBuilder
 
         return (Materialize(b2bBuckets), Materialize(b2cBuckets));
     }
+#pragma warning restore CA1062
 
     private static void AccumulateDocument(
         ClassifiedGstr1Document doc,

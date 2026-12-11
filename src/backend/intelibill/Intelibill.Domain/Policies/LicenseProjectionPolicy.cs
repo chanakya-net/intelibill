@@ -81,9 +81,12 @@ public static class LicenseProjectionPolicy
         return LicenseProjectionDecision.Incomplete;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on account and shop would change exception behavior.
     public static DateTimeOffset VerifiedAt(ShopLicenseState shop, AccountLicenseRestriction account) =>
         shop.UpstreamVerifiedAt < account.UpstreamVerifiedAt ? shop.UpstreamVerifiedAt : account.UpstreamVerifiedAt;
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on account and shop would change exception behavior.
     public static DateTimeOffset ValidUntil(ShopLicenseState shop, AccountLicenseRestriction account, TimeSpan freshness)
     {
         var deadline = VerifiedAt(shop, account) + freshness;
@@ -104,4 +107,5 @@ public static class LicenseProjectionPolicy
 
         return account.SuspensionEffectiveAt is { } accountSuspends && accountSuspends < deadline ? accountSuspends : deadline;
     }
+#pragma warning restore CA1062
 }

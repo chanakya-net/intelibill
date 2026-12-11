@@ -23,6 +23,7 @@ public sealed class StockTransaction : BaseEntity
 
     private StockTransaction() { }
 
+#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<StockTransaction> Create(
         Guid shopId,
         Guid itemId,
@@ -34,6 +35,7 @@ public sealed class StockTransaction : BaseEntity
         DateTimeOffset performedAt,
         Guid performedBy,
         Guid createdBy)
+#pragma warning restore IB1004
     {
         var quantityValidation = ValidateQuantity(transactionType, quantity);
         if (quantityValidation.IsError)

@@ -85,27 +85,13 @@ public partial class SupplierBills : Migration
             {
                 table.PrimaryKey("pk_supplier_bills", x => x.id);
                 table.UniqueConstraint("ak_supplier_bills_id_shop_id", x => new { x.id, x.shop_id });
-                table.CheckConstraint(
-                    "ck_supplier_bills_amounts",
-                    "taxable_total >= 0 AND igst_total >= 0 AND cgst_total >= 0 AND sgst_utgst_total >= 0 AND cess_total >= 0 AND round_off BETWEEN -1 AND 1 AND document_total >= 0 AND document_total = taxable_total + round_off + CASE WHEN reverse_charge THEN 0 ELSE igst_total + cgst_total + sgst_utgst_total + cess_total END AND payable_amount = CASE WHEN document_type = 'CREDIT_NOTE' THEN -document_total ELSE document_total END");
-                table.CheckConstraint(
-                    "ck_supplier_bills_document_period",
-                    "supplier_document_date <= booking_date AND return_period BETWEEN 201707 AND 999912 AND return_period % 100 BETWEEN 1 AND 12");
-                table.CheckConstraint(
-                    "ck_supplier_bills_external_self_invoice",
-                    "(reverse_charge OR num_nonnulls(external_self_invoice_number, external_self_invoice_date) = 0) AND (external_self_invoice_date IS NULL OR external_self_invoice_date <= booking_date)");
-                table.CheckConstraint(
-                    "ck_supplier_bills_original",
-                    "(original_bill_id IS NULL AND num_nonnulls(original_document_number, original_document_date) = 0) OR (original_bill_id IS NOT NULL AND document_type <> 'INVOICE' AND num_nonnulls(original_document_number, original_document_date) = 2)");
-                table.CheckConstraint(
-                    "ck_supplier_bills_source",
-                    "(source <> 'RECEIPT_LOTS' OR document_type = 'INVOICE') AND (source = 'SUPPLIER_RETURN_CREDIT') = (supplier_return_id IS NOT NULL) AND (source <> 'SUPPLIER_RETURN_CREDIT' OR (document_type = 'CREDIT_NOTE' AND original_bill_id IS NOT NULL AND payable_effect IN ('POSTED', 'CARRIED_BY_RETURN_CREDIT'))) AND (payable_effect <> 'CARRIED_BY_RETURN_CREDIT' OR source = 'SUPPLIER_RETURN_CREDIT')");
-                table.CheckConstraint(
-                    "ck_supplier_bills_types",
-                    "document_type IN ('INVOICE', 'DEBIT_NOTE', 'CREDIT_NOTE') AND source IN ('STANDALONE', 'RECEIPT_LOTS', 'SUPPLIER_RETURN_CREDIT') AND payable_effect IN ('NOT_POSTED', 'POSTED', 'CARRIED_BY_RETURN_CREDIT') AND supplier_registration_type IN ('REGULAR', 'COMPOSITION', 'UNREGISTERED') AND recipient_tax_regime IN ('NOT_DECLARED', 'REGULAR', 'COMPOSITION', 'UNREGISTERED')");
-                table.CheckConstraint(
-                    "ck_supplier_bills_void",
-                    "(status = 'RECORDED' AND num_nonnulls(voided_at, voided_by, void_reason) = 0) OR (status = 'VOIDED' AND num_nonnulls(voided_at, voided_by, void_reason) = 3 AND length(void_reason) >= 3)");
+                table.CheckConstraint("ck_supplier_bills_amounts", "taxable_total >= 0 AND igst_total >= 0 AND cgst_total >= 0 AND sgst_utgst_total >= 0 AND cess_total >= 0 AND round_off BETWEEN -1 AND 1 AND document_total >= 0 AND document_total = taxable_total + round_off + CASE WHEN reverse_charge THEN 0 ELSE igst_total + cgst_total + sgst_utgst_total + cess_total END AND payable_amount = CASE WHEN document_type = 'CREDIT_NOTE' THEN -document_total ELSE document_total END");
+                table.CheckConstraint("ck_supplier_bills_document_period", "supplier_document_date <= booking_date AND return_period BETWEEN 201707 AND 999912 AND return_period % 100 BETWEEN 1 AND 12");
+                table.CheckConstraint("ck_supplier_bills_external_self_invoice", "(reverse_charge OR num_nonnulls(external_self_invoice_number, external_self_invoice_date) = 0) AND (external_self_invoice_date IS NULL OR external_self_invoice_date <= booking_date)");
+                table.CheckConstraint("ck_supplier_bills_original", "(original_bill_id IS NULL AND num_nonnulls(original_document_number, original_document_date) = 0) OR (original_bill_id IS NOT NULL AND document_type <> 'INVOICE' AND num_nonnulls(original_document_number, original_document_date) = 2)");
+                table.CheckConstraint("ck_supplier_bills_source", "(source <> 'RECEIPT_LOTS' OR document_type = 'INVOICE') AND (source = 'SUPPLIER_RETURN_CREDIT') = (supplier_return_id IS NOT NULL) AND (source <> 'SUPPLIER_RETURN_CREDIT' OR (document_type = 'CREDIT_NOTE' AND original_bill_id IS NOT NULL AND payable_effect IN ('POSTED', 'CARRIED_BY_RETURN_CREDIT'))) AND (payable_effect <> 'CARRIED_BY_RETURN_CREDIT' OR source = 'SUPPLIER_RETURN_CREDIT')");
+                table.CheckConstraint("ck_supplier_bills_types", "document_type IN ('INVOICE', 'DEBIT_NOTE', 'CREDIT_NOTE') AND source IN ('STANDALONE', 'RECEIPT_LOTS', 'SUPPLIER_RETURN_CREDIT') AND payable_effect IN ('NOT_POSTED', 'POSTED', 'CARRIED_BY_RETURN_CREDIT') AND supplier_registration_type IN ('REGULAR', 'COMPOSITION', 'UNREGISTERED') AND recipient_tax_regime IN ('NOT_DECLARED', 'REGULAR', 'COMPOSITION', 'UNREGISTERED')");
+                table.CheckConstraint("ck_supplier_bills_void", "(status = 'RECORDED' AND num_nonnulls(voided_at, voided_by, void_reason) = 0) OR (status = 'VOIDED' AND num_nonnulls(voided_at, voided_by, void_reason) = 3 AND length(void_reason) >= 3)");
                 table.ForeignKey(
                     name: "fk_supplier_bills_shops_shop_id",
                     column: x => x.shop_id,
@@ -169,21 +155,11 @@ public partial class SupplierBills : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_supplier_bill_lines", x => x.id);
-                table.UniqueConstraint(
-                    "ak_supplier_bill_lines_id_supplier_bill_id_shop_id",
-                    x => new { x.id, x.supplier_bill_id, x.shop_id });
-                table.CheckConstraint(
-                    "ck_supplier_bill_lines_amounts",
-                    "line_number BETWEEN 1 AND 200 AND quantity > 0 AND rate_percent >= 0 AND cess_rate_percent >= 0 AND taxable_value >= 0 AND line_total >= 0 AND igst >= 0 AND cgst >= 0 AND sgst_utgst >= 0 AND cess >= 0");
-                table.CheckConstraint(
-                    "ck_supplier_bill_lines_enums",
-                    "supply_class IN ('TAXABLE', 'NIL_RATED', 'EXEMPT', 'NON_GST') AND itc_eligibility IN ('ELIGIBLE', 'INELIGIBLE_17_5', 'REVERSAL_RULE_42_43', 'INELIGIBLE_OTHER') AND itc_nature IN ('INPUTS', 'INPUT_SERVICES', 'CAPITAL_GOODS')");
-                table.CheckConstraint(
-                    "ck_supplier_bill_lines_itc",
-                    "(itc_eligibility = 'ELIGIBLE' AND itc_igst = igst AND itc_cgst = cgst AND itc_sgst_utgst = sgst_utgst AND itc_cess = cess) OR (itc_eligibility <> 'ELIGIBLE' AND itc_igst = 0 AND itc_cgst = 0 AND itc_sgst_utgst = 0 AND itc_cess = 0)");
-                table.CheckConstraint(
-                    "ck_supplier_bill_lines_item_or_service",
-                    "num_nonnulls(item_id, service_id) <= 1 AND (receipt_value_id IS NULL OR service_id IS NULL)");
+                table.UniqueConstraint("ak_supplier_bill_lines_id_supplier_bill_id_shop_id", x => new { x.id, x.supplier_bill_id, x.shop_id });
+                table.CheckConstraint("ck_supplier_bill_lines_amounts", "line_number BETWEEN 1 AND 200 AND quantity > 0 AND rate_percent >= 0 AND cess_rate_percent >= 0 AND taxable_value >= 0 AND line_total >= 0 AND igst >= 0 AND cgst >= 0 AND sgst_utgst >= 0 AND cess >= 0");
+                table.CheckConstraint("ck_supplier_bill_lines_enums", "supply_class IN ('TAXABLE', 'NIL_RATED', 'EXEMPT', 'NON_GST') AND itc_eligibility IN ('ELIGIBLE', 'INELIGIBLE_17_5', 'REVERSAL_RULE_42_43', 'INELIGIBLE_OTHER') AND itc_nature IN ('INPUTS', 'INPUT_SERVICES', 'CAPITAL_GOODS')");
+                table.CheckConstraint("ck_supplier_bill_lines_itc", "(itc_eligibility = 'ELIGIBLE' AND itc_igst = igst AND itc_cgst = cgst AND itc_sgst_utgst = sgst_utgst AND itc_cess = cess) OR (itc_eligibility <> 'ELIGIBLE' AND itc_igst = 0 AND itc_cgst = 0 AND itc_sgst_utgst = 0 AND itc_cess = 0)");
+                table.CheckConstraint("ck_supplier_bill_lines_item_or_service", "num_nonnulls(item_id, service_id) <= 1 AND (receipt_value_id IS NULL OR service_id IS NULL)");
                 table.ForeignKey(
                     name: "fk_supplier_bill_lines_items_item_id_shop_id",
                     columns: x => new { x.item_id, x.shop_id },
@@ -272,28 +248,14 @@ public partial class SupplierBills : Migration
             {
                 table.PrimaryKey("pk_gst_inward_lines", x => x.id);
                 table.UniqueConstraint("ak_gst_inward_lines_id_shop_id", x => new { x.id, x.shop_id });
-                table.CheckConstraint(
-                    "ck_gst_inward_lines_enums",
-                    "doc_kind BETWEEN 1 AND 3 AND entry_kind IN (1, 2) AND supply_class BETWEEN 1 AND 4 AND supplier_reg_type BETWEEN 1 AND 3 AND recipient_tax_regime BETWEEN 0 AND 3 AND import_type = 'NONE' AND itc_eligibility BETWEEN 1 AND 4 AND itc_nature BETWEEN 1 AND 3");
-                table.CheckConstraint(
-                    "ck_gst_inward_lines_external_self_invoice",
-                    "reverse_charge OR num_nonnulls(external_self_invoice_number, external_self_invoice_date) = 0");
-                table.CheckConstraint(
-                    "ck_gst_inward_lines_itc",
-                    "(itc_eligibility = 1 AND itc_igst = igst AND itc_cgst = cgst AND itc_sgst_utgst = sgst_utgst AND itc_cess = cess) OR (itc_eligibility <> 1 AND itc_igst = 0 AND itc_cgst = 0 AND itc_sgst_utgst = 0 AND itc_cess = 0)");
-                table.CheckConstraint(
-                    "ck_gst_inward_lines_month",
-                    "return_period BETWEEN 201707 AND 999912 AND return_period % 100 BETWEEN 1 AND 12");
+                table.CheckConstraint("ck_gst_inward_lines_enums", "doc_kind BETWEEN 1 AND 3 AND entry_kind IN (1, 2) AND supply_class BETWEEN 1 AND 4 AND supplier_reg_type BETWEEN 1 AND 3 AND recipient_tax_regime BETWEEN 0 AND 3 AND import_type = 'NONE' AND itc_eligibility BETWEEN 1 AND 4 AND itc_nature BETWEEN 1 AND 3");
+                table.CheckConstraint("ck_gst_inward_lines_external_self_invoice", "reverse_charge OR num_nonnulls(external_self_invoice_number, external_self_invoice_date) = 0");
+                table.CheckConstraint("ck_gst_inward_lines_itc", "(itc_eligibility = 1 AND itc_igst = igst AND itc_cgst = cgst AND itc_sgst_utgst = sgst_utgst AND itc_cess = cess) OR (itc_eligibility <> 1 AND itc_igst = 0 AND itc_cgst = 0 AND itc_sgst_utgst = 0 AND itc_cess = 0)");
+                table.CheckConstraint("ck_gst_inward_lines_month", "return_period BETWEEN 201707 AND 999912 AND return_period % 100 BETWEEN 1 AND 12");
                 table.CheckConstraint("ck_gst_inward_lines_reversal", "(entry_kind = 2) = (reverses_line_id IS NOT NULL)");
-                table.CheckConstraint(
-                    "ck_gst_inward_lines_sign",
-                    "(((doc_kind = 3) <> (entry_kind = 2)) AND COALESCE(quantity, 0) <= 0 AND taxable_value <= 0 AND igst <= 0 AND cgst <= 0 AND sgst_utgst <= 0 AND cess <= 0 AND document_value <= 0) OR (((doc_kind = 3) = (entry_kind = 2)) AND COALESCE(quantity, 0) >= 0 AND taxable_value >= 0 AND igst >= 0 AND cgst >= 0 AND sgst_utgst >= 0 AND cess >= 0 AND document_value >= 0)");
-                table.CheckConstraint(
-                    "ck_gst_inward_lines_source",
-                    "(doc_source = 1 AND supplier_bill_id IS NOT NULL AND supplier_bill_line_id IS NOT NULL AND expense_id IS NULL AND supplier_id IS NOT NULL AND quantity IS NOT NULL AND uqc IS NOT NULL) OR (doc_source = 2 AND supplier_bill_id IS NULL AND supplier_bill_line_id IS NULL AND expense_id IS NOT NULL AND doc_kind = 1 AND quantity IS NULL AND uqc IS NULL)");
-                table.CheckConstraint(
-                    "ck_gst_inward_lines_tax",
-                    "(is_interstate AND cgst = 0 AND sgst_utgst = 0 AND NOT is_utgst OR NOT is_interstate AND igst = 0) AND (supply_class = 1 OR (rate_percent = 0 AND cess_rate_percent = 0 AND igst = 0 AND cgst = 0 AND sgst_utgst = 0 AND cess = 0)) AND rate_percent >= 0 AND cess_rate_percent >= 0");
+                table.CheckConstraint("ck_gst_inward_lines_sign", "(((doc_kind = 3) <> (entry_kind = 2)) AND COALESCE(quantity, 0) <= 0 AND taxable_value <= 0 AND igst <= 0 AND cgst <= 0 AND sgst_utgst <= 0 AND cess <= 0 AND document_value <= 0) OR (((doc_kind = 3) = (entry_kind = 2)) AND COALESCE(quantity, 0) >= 0 AND taxable_value >= 0 AND igst >= 0 AND cgst >= 0 AND sgst_utgst >= 0 AND cess >= 0 AND document_value >= 0)");
+                table.CheckConstraint("ck_gst_inward_lines_source", "(doc_source = 1 AND supplier_bill_id IS NOT NULL AND supplier_bill_line_id IS NOT NULL AND expense_id IS NULL AND supplier_id IS NOT NULL AND quantity IS NOT NULL AND uqc IS NOT NULL) OR (doc_source = 2 AND supplier_bill_id IS NULL AND supplier_bill_line_id IS NULL AND expense_id IS NOT NULL AND doc_kind = 1 AND quantity IS NULL AND uqc IS NULL)");
+                table.CheckConstraint("ck_gst_inward_lines_tax", "(is_interstate AND cgst = 0 AND sgst_utgst = 0 AND NOT is_utgst OR NOT is_interstate AND igst = 0) AND (supply_class = 1 OR (rate_percent = 0 AND cess_rate_percent = 0 AND igst = 0 AND cgst = 0 AND sgst_utgst = 0 AND cess = 0)) AND rate_percent >= 0 AND cess_rate_percent >= 0");
                 table.ForeignKey(
                     name: "fk_gst_inward_lines_expenses_expense_id_shop_id",
                     columns: x => new { x.expense_id, x.shop_id },

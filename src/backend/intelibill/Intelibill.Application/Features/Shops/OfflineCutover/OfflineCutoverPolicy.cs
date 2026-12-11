@@ -9,6 +9,7 @@ namespace Intelibill.Application.Features.Shops.OfflineCutover;
 /// </summary>
 public static class OfflineCutoverPolicy
 {
+#pragma warning disable CA1062 // An explicit null guard on activeLeases and shop would change exception behavior.
     public static OfflineCutoverStatusDto EvaluateStatus(
         Shop shop,
         IReadOnlyList<InvoiceLease> activeLeases,
@@ -25,7 +26,9 @@ public static class OfflineCutoverPolicy
             TaxProfileRevision: shop.TaxProfileRevision,
             TaxProfileActivatedAt: shop.TaxProfileActivatedAt);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on activeLeases would change exception behavior.
     public static DateTimeOffset? FindEarliestActivationForTransition(
         IReadOnlyList<InvoiceLease> activeLeases,
         TaxRegime targetRegime,
@@ -53,6 +56,7 @@ public static class OfflineCutoverPolicy
 
         return latestExpiry;
     }
+#pragma warning restore CA1062
 
     private static List<InvoiceLease> FindBlockingLeasesForStatus(
         Shop shop,

@@ -4,8 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed partial class LegacyQueueRecoveryLicensingTests(PostgreSqlTestFixture fixture, ITestOutputHelper output)
+#pragma warning restore CA1506
     : OfflinePermitHttpFixture(fixture, output)
 {
     [Fact]
@@ -67,6 +69,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests(PostgreSqlTestFixt
         Assert.Equal(invoiceNumber, receipt.InvoiceNumber);
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private async Task AssertBoundaryCaseAsync(
         ApiWebApplicationFactory host,
         JsonElement vectors,
@@ -75,6 +78,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests(PostgreSqlTestFixt
         DateTimeOffset accountVerifiedAt,
         string label,
         bool expectTimely)
+#pragma warning restore IB1004
     {
         using var owner = CreateClient(host);
         var actor = await OpenHistoricalShopWithCustomVerificationAsync(

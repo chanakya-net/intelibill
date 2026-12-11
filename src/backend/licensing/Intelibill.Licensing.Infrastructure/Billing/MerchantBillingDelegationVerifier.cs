@@ -84,11 +84,7 @@ internal sealed partial class MerchantBillingDelegationVerifier(
 
         var accountScoped = data.TryGetProperty("account_id", out _);
         Guid account = Guid.Empty;
-        if (!HasExactFields(data, accountScoped ? PayloadNames : ActorPayloadNames) ||
-            ReadString(data, "iss") != MerchantBillingDelegationV1.Issuer ||
-            ReadString(data, "aud") != MerchantBillingDelegationV1.Audience ||
-            !ReadInteger(data, "v", out var version) || version != MerchantBillingDelegationV1.Version ||
-            data.GetProperty("verified_identity").ValueKind != JsonValueKind.True ||
+        if (HasInvalidHeader(data, accountScoped) ||
             !ReadGuid(data, "sub", out var actor) || (accountScoped && !ReadGuid(data, "account_id", out account)) ||
             !ReadGuid(data, "request_id", out var request) || !ReadGuid(data, "jti", out var replay) || request == replay ||
             !ReadInteger(data, "iat", out var issued) || !ReadInteger(data, "nbf", out var start) ||
@@ -112,6 +108,13 @@ internal sealed partial class MerchantBillingDelegationVerifier(
         return new VerifiedBillingDelegation(actor, accountScoped ? account : null, action, request, replay, keyId,
             DateTimeOffset.FromUnixTimeSeconds(issued), DateTimeOffset.FromUnixTimeSeconds(expiry), method, path, digest);
     }
+
+    private static bool HasInvalidHeader(JsonElement data, bool accountScoped) =>
+        !HasExactFields(data, accountScoped ? PayloadNames : ActorPayloadNames) ||
+        ReadString(data, "iss") != MerchantBillingDelegationV1.Issuer ||
+        ReadString(data, "aud") != MerchantBillingDelegationV1.Audience ||
+        !ReadInteger(data, "v", out var version) || version != MerchantBillingDelegationV1.Version ||
+        data.GetProperty("verified_identity").ValueKind != JsonValueKind.True;
 
     private static bool HasExactFields(JsonElement element, string[] names)
     {

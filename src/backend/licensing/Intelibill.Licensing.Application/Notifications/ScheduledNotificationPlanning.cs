@@ -19,6 +19,7 @@ public sealed class ScheduledNotificationPlanning(
     public Task<int> RequestLiveAccountsAsync(CancellationToken ct) =>
         schedule.RequestLiveAccountsAsync(SubscriptionStatusProjection.EvaluationInstant(statusClock), ct);
 
+#pragma warning disable CA1062 // An explicit null guard on settings would change exception behavior.
     public async Task<ScheduledPlanningPass> PlanDueAsync(ScheduledPlanningSettings settings, CancellationToken ct)
     {
         var now = SubscriptionStatusProjection.EvaluationInstant(statusClock);
@@ -40,6 +41,7 @@ public sealed class ScheduledNotificationPlanning(
 
         return new ScheduledPlanningPass(planned, due.Count - planned, inserted);
     }
+#pragma warning restore CA1062
 
     private async Task<ScheduledPlanResult?> PlanOneAsync(
         DueNotificationPlanning item,

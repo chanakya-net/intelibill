@@ -185,7 +185,8 @@ public sealed partial class ManualPaymentTests
         var second = manualWins ? Online() : Manual();
         var bothBlocked = await SimulatorPurchaseTests.WaitForBlockedChainAsync(fixture, fence.Pid, 2);
         output.WriteLine(
-            $"Manual first={manualWins}, fence PID {fence.Pid}, first blocked PID {Assert.Single(firstBlocked)}, chain PIDs {string.Join(", ", bothBlocked)}.");
+            $"Manual first={manualWins}, fence PID {fence.Pid}, first blocked PID {Assert.Single(firstBlocked)}, " +
+            $"chain PIDs {string.Join(", ", bothBlocked)}.");
         await fence.ReleaseAsync();
         using var manual = await (manualWins ? first : second);
         using var online = await (manualWins ? second : first);

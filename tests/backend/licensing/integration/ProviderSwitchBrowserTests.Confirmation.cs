@@ -6,7 +6,9 @@ using static Intelibill.Licensing.Integration.Tests.SimulatorPurchaseFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ProviderSwitchBrowserTests
+#pragma warning restore CA1506
 {
     private static async Task ReceiptCheckpointAsync(SimulatorPurchaseFixture fixture, Purchase purchase, string scratch,
         string phase, CancellationToken ct)
@@ -21,7 +23,8 @@ public sealed partial class ProviderSwitchBrowserTests
             ct);
         var snapshot = await fixture.Delivery.LatestSnapshotAsync(purchase.Payer.ShopId);
         var signedAck = await fixture.Delivery.SourceScalarAsync(
-            $"SELECT convert_from(payload, 'UTF8') FROM entitlement_merchant_inbox WHERE event_id = '{snapshot.EventId:D}' AND kind = 'Acknowledgement'");
+            $"SELECT convert_from(payload, 'UTF8') FROM entitlement_merchant_inbox WHERE event_id = " +
+            $"'{snapshot.EventId:D}' AND kind = 'Acknowledgement'");
         Assert.Equal(phase == "applied", signedAck is string);
         var json = (string)(await fixture.Delivery.SourceScalarAsync(
             $"SELECT facts::text FROM payment_confirmations WHERE confirmation_id = '{row.ConfirmationId:D}'"))!;

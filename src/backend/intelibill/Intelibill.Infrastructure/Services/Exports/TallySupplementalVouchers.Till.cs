@@ -99,7 +99,7 @@ public sealed partial class TallySupplementalVouchers
     {
         var amount = Math.Abs(movement.SignedAmount);
         var narration = movement.Reason is null ? till.Name : $"{movement.Reason} — {till.Name}";
-        return Voucher(movement.Id.ToString("D"), number, type, till.BusinessDate,
+        return Voucher((movement.Id.ToString("D"), number, type, till.BusinessDate),
             [new(debit, amount, true), new(credit, amount, false)], narration);
     }
 
@@ -110,7 +110,7 @@ public sealed partial class TallySupplementalVouchers
         var amount = Math.Abs(close.Amount);
         var cashDebit = close.Amount > 0m;
         var narration = close.Reason is null ? close.Name : $"{close.Reason} — {close.Name}";
-        return Voucher(close.Id.ToString("D"), Number("TILL-CLOSE", close.Id), "Journal", close.BusinessDate,
+        return Voucher((close.Id.ToString("D"), Number("TILL-CLOSE", close.Id), "Journal", close.BusinessDate),
             [new(cash, amount, cashDebit), new(shortExcess, amount, !cashDebit)], narration);
     }
 

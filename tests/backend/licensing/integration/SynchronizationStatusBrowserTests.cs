@@ -115,9 +115,11 @@ public sealed class SynchronizationStatusBrowserTests(LicensingPostgreSqlFixture
         return observed.RootElement.GetProperty("synchronization").Deserialize<EntitlementSynchronizationV1>()!;
     }
 
+#pragma warning disable IB1004 // Keep existing fixture arguments and test data bindings.
     private static async Task WriteEvidenceAsync(EntitlementDeliveryFixture fixture, EntitlementBrowserRun run, EntitlementSnapshotV1 trial,
         EntitlementSynchronizationV1 applied, EntitlementSynchronizationV1 unresolved, EntitlementSynchronizationV1 converged,
         CancellationToken ct)
+#pragma warning restore IB1004
     {
         var shop = trial.ShopId;
         var stock = await fixture.MerchantScalarAsync($"SELECT count(*) FROM inventory_batches WHERE shop_id = '{shop:D}'");

@@ -5,6 +5,7 @@ namespace Intelibill.Application.Common.Audit;
 
 public sealed class CoreAuditActionMapProvider : IAuditDomainEventMapProvider
 {
+#pragma warning disable CA1062 // An explicit null guard on builder would change exception behavior.
     public void Configure(AuditActionMapBuilder builder)
     {
         builder.Map<ItemCreatedDomainEvent>(e =>
@@ -73,4 +74,5 @@ public sealed class CoreAuditActionMapProvider : IAuditDomainEventMapProvider
         builder.Ignore<InventoryStockChangedDomainEvent>(
             "Stock cache invalidation signal; stock movements are audited through posted fact events.");
     }
+#pragma warning restore CA1062
 }

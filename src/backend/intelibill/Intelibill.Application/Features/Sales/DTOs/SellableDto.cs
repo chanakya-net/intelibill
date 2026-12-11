@@ -38,6 +38,7 @@ public sealed record SellableDto(
     Guid? ItemId = null,
     bool RequiresSalesGstReview = false)
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public static SellableDto FromInventoryBatch(
         Guid inventoryBatchId,
         string barcode,
@@ -54,6 +55,7 @@ public sealed record SellableDto(
         int? quantityScale = null,
         string? hsnCode = null,
         GstSupplyClass supplyClass = GstSupplyClass.Taxable) =>
+#pragma warning restore IB1004
         new(
             SellableKind.Goods,
             InventoryBatchId: inventoryBatchId,
@@ -72,6 +74,7 @@ public sealed record SellableDto(
             QuantityScale: quantityScale,
             SupplyClass: supplyClass);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public static SellableDto FromService(
         Guid serviceId,
         string code,
@@ -82,6 +85,7 @@ public sealed record SellableDto(
         decimal taxRatePercent,
         bool taxIncluded,
         GstSupplyClass supplyClass = GstSupplyClass.Taxable) =>
+#pragma warning restore IB1004
         new(
             SellableKind.Service,
             ServiceId: serviceId,

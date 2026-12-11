@@ -18,6 +18,7 @@ public sealed class GetGstReturnPeriodQueryHandler(
     IGstFilingProfileReader filingProfileReader,
     IGstReturnPeriodRepository gstReturnPeriodRepository)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<GstReturnPeriodDetailDto>> HandleAsync(
         GetGstReturnPeriodQuery query,
@@ -80,4 +81,5 @@ public sealed class GetGstReturnPeriodQueryHandler(
             cancellationToken);
         return GstReturnPeriodMapper.MapDetail(spec, gstin, period, events, carriedForward);
     }
+#pragma warning restore CA1062
 }

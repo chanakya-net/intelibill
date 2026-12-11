@@ -19,6 +19,7 @@ public sealed class GenerateItemBarcodeCommandHandler(
 {
     private const int MaxCollisionRetries = 10;
 
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<GenerateItemBarcodeResultDto>> HandleAsync(
         GenerateItemBarcodeCommand command,
@@ -52,6 +53,7 @@ public sealed class GenerateItemBarcodeCommandHandler(
             ? new GenerateItemBarcodeResultDto(code)
             : Errors.Item.BarcodeGenerationFailed;
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Allocation>> AllocateAsync(GenerateItemBarcodeCommand command, CancellationToken ct)
     {

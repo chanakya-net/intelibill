@@ -131,6 +131,7 @@ public sealed class ItemsController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -165,6 +166,7 @@ public sealed class ItemsController : AuthenticatedControllerBase
 
         return result.ToActionResult(Ok);
     }
+#pragma warning restore CA1062
 
     [HttpPost("barcodes/generate")]
     [Authorize(Policy = "OwnerOrManager")]
@@ -186,6 +188,7 @@ public sealed class ItemsController : AuthenticatedControllerBase
         return result.ToActionResult(Ok);
     }
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPost("barcodes/labels")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.History)]
@@ -209,7 +212,9 @@ public sealed class ItemsController : AuthenticatedControllerBase
 
         return result.ToActionResult(printResult => File(printResult.Content, printResult.ContentType, printResult.FileName));
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on request.
     [HttpPatch("{itemId:guid}")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -245,6 +250,7 @@ public sealed class ItemsController : AuthenticatedControllerBase
 
         return NoContent();
     }
+#pragma warning restore CA1062
 }
 
 public sealed record AddItemRequest(

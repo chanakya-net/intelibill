@@ -13,6 +13,7 @@ public sealed class LoginCommandHandler(
     IAuthSessionService sessions,
     TimeProvider clock)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<AuthResult>> HandleAsync(
         LoginCommand command,
@@ -43,4 +44,5 @@ public sealed class LoginCommandHandler(
             preferredShopId: null,
             cancellationToken);
     }
+#pragma warning restore CA1062
 }

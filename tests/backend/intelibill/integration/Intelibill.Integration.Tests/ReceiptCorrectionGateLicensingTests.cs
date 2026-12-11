@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class ReceiptCorrectionGateLicensingTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task Expired_correction_requires_a_receipt_effective_by_its_posting_instant()

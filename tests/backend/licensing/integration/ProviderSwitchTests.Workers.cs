@@ -8,8 +8,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class ProviderSwitchTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task BackgroundAndInboxRecoveryKeepMissingOriginalConfigurationVisible()
+#pragma warning restore CA1506
     {
         var clock = new BillingDelegationClock { Now = WholeSecondStart };
         var settings = WebhookSettings();

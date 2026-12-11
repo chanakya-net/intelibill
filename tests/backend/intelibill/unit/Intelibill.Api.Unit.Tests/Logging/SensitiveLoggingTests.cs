@@ -286,7 +286,7 @@ public sealed class SensitiveLoggingTests
     [Fact]
     public async Task ExporterPayload_CarriesNoSentinel()
     {
-        var handler = new CapturingHandler();
+        using var handler = new CapturingHandler();
         var logger = new LoggerConfiguration()
             .MinimumLevel.Verbose()
             .WriteTo.Redacted(new LogEventRedactor(maskPersonalData: true), redacted => redacted.OpenTelemetry(options =>

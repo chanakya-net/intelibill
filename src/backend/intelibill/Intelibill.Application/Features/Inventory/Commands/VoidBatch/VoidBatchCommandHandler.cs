@@ -38,6 +38,7 @@ public sealed class VoidBatchCommandHandler(
     BatchVoidSourceReader sourceReader,
     BatchVoidPoster poster)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<VoidBatchResultDto>> HandleAsync(VoidBatchCommand command, CancellationToken cancellationToken)
     {
@@ -82,6 +83,7 @@ public sealed class VoidBatchCommandHandler(
 
         return result.Value.Result;
     }
+#pragma warning restore CA1062
 
     private sealed record VoidOutcome(Guid ItemId, Guid BatchId, VoidBatchResultDto Result);
 
@@ -115,22 +117,14 @@ public sealed class VoidBatchCommandHandler(
             return fence.Errors;
         }
 
-        var batchResult = await sourceReader.LoadVoidableBatchAsync(command, cancellationToken);
-        if (batchResult.IsError)
+        var source = await LoadBatchAndLockReceiptPeriodAsync(command, shop, cancellationToken);
+        if (source.IsError)
         {
-            return batchResult.Errors;
+            return source.Errors;
         }
 
-        var batch = batchResult.Value;
-
-        var receiptResult = await LoadReversibleReceiptAsync(command, shop, batch, cancellationToken);
-        if (receiptResult.IsError)
-        {
-            return receiptResult.Errors;
-        }
-
-        var receiptValue = receiptResult.Value.ReceiptValue;
-        var inventory = receiptResult.Value.Inventory;
+        var (batch, receipt) = source.Value;
+        var receiptValue = receipt.ReceiptValue;
         var remainingQuantity = batch.Quantity;
         var originalQuantity = batch.OriginalQuantity;
         var supplierId = receiptValue.SupplierId;
@@ -155,50 +149,11 @@ public sealed class VoidBatchCommandHandler(
 
         poster.StageVoidedBatch(command, batch);
 
-        var now = businessClock.UtcNow;
-        var stockTransactionResult = await poster.StageReversalMovementAsync(
-            command,
-            batch,
-            originalQuantity,
-            now,
-            cancellationToken);
-        if (stockTransactionResult.IsError)
+        var quantities = new ReceiptQuantities(originalQuantity, remainingQuantity, supplierId);
+        var reversed = await ReverseReceiptAsync(command, shop, batch, receipt, quantities, cancellationToken);
+        if (reversed.IsError)
         {
-            return stockTransactionResult.Errors;
-        }
-
-        var ledgerReversalResult = await poster.StageLedgerReversalAsync(
-            command,
-            shop,
-            batch,
-            receiptValue,
-            supplierId,
-            now,
-            cancellationToken);
-        if (ledgerReversalResult.IsError)
-        {
-            return ledgerReversalResult.Errors;
-        }
-
-        var ledgerReversal = ledgerReversalResult.Value;
-
-        var reversalFact = await poster.StageReceiptReversalAsync(
-            command,
-            shop,
-            receiptValue,
-            stockTransactionResult.Value.Id,
-            ledgerReversal.LedgerEntryId,
-            now,
-            cancellationToken);
-        if (reversalFact.IsError)
-        {
-            return reversalFact.Errors;
-        }
-
-        var stockRemoval = poster.StageReceiptAndStockRemoval(command, receiptValue, inventory, remainingQuantity);
-        if (stockRemoval.IsError)
-        {
-            return stockRemoval.Errors;
+            return reversed.Errors;
         }
 
         var saved = await SaveVoidAsync(cancellationToken);
@@ -210,7 +165,7 @@ public sealed class VoidBatchCommandHandler(
         return new VoidOutcome(
             itemId,
             batch.Id,
-            new VoidBatchResultDto(batch.Id, originalQuantity, remainingQuantity, ledgerReversal.Amount));
+            new VoidBatchResultDto(batch.Id, originalQuantity, remainingQuantity, reversed.Value.Amount));
     }
 
     private async Task<ErrorOr<ReversibleReceipt>> LoadReversibleReceiptAsync(
@@ -259,5 +214,88 @@ public sealed class VoidBatchCommandHandler(
         }
 
         return Result.Success;
+    }
+
+    private sealed record ReceiptQuantities(decimal Original, decimal Remaining, Guid? SupplierId);
+
+    private async Task<ErrorOr<BatchVoidPoster.LedgerReversal>> ReverseReceiptAsync(
+        VoidBatchCommand command,
+        Shop shop,
+        InventoryBatch batch,
+        ReversibleReceipt source,
+        ReceiptQuantities quantities,
+        CancellationToken cancellationToken)
+    {
+        var (receiptValue, inventory) = source;
+        var (originalQuantity, remainingQuantity, supplierId) = quantities;
+        var now = businessClock.UtcNow;
+        var stockTransactionResult = await poster.StageReversalMovementAsync(
+            command,
+            batch,
+            originalQuantity,
+            now,
+            cancellationToken);
+        if (stockTransactionResult.IsError)
+        {
+            return stockTransactionResult.Errors;
+        }
+
+        var ledgerReversalResult = await poster.StageLedgerReversalAsync(
+            command,
+            shop,
+            batch,
+            receiptValue,
+            supplierId,
+            now,
+            cancellationToken);
+        if (ledgerReversalResult.IsError)
+        {
+            return ledgerReversalResult.Errors;
+        }
+
+        var ledgerReversal = ledgerReversalResult.Value;
+
+        var reversalFact = await poster.StageReceiptReversalAsync(
+            command,
+            shop,
+            receiptValue,
+            stockTransactionResult.Value.Id,
+            ledgerReversal.LedgerEntryId,
+            now,
+            cancellationToken);
+        if (reversalFact.IsError)
+        {
+            return reversalFact.Errors;
+        }
+
+        var stockRemoval = poster.StageReceiptAndStockRemoval(command, receiptValue, inventory, remainingQuantity);
+        if (stockRemoval.IsError)
+        {
+            return stockRemoval.Errors;
+        }
+
+        return ledgerReversal;
+    }
+
+    private async Task<ErrorOr<(InventoryBatch Batch, ReversibleReceipt Receipt)>> LoadBatchAndLockReceiptPeriodAsync(
+        VoidBatchCommand command,
+        Shop shop,
+        CancellationToken cancellationToken)
+    {
+        var batchResult = await sourceReader.LoadVoidableBatchAsync(command, cancellationToken);
+        if (batchResult.IsError)
+        {
+            return batchResult.Errors;
+        }
+
+        var batch = batchResult.Value;
+
+        var receiptResult = await LoadReversibleReceiptAsync(command, shop, batch, cancellationToken);
+        if (receiptResult.IsError)
+        {
+            return receiptResult.Errors;
+        }
+
+        return (batch, receiptResult.Value);
     }
 }

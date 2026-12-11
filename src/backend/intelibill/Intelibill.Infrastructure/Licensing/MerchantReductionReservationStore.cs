@@ -248,7 +248,8 @@ internal sealed partial class MerchantReductionReservationStore(
                                          expires_at, digest, payload, assertion, public_key)
                                     VALUES ({p.AccountId}, {p.ScheduleId}, {p.Generation}, {p.PageIndex}, {p.PageCount}, {p.EventId},
                                         {p.OrderId}, {p.TermId}, {p.TotalSourceShops}, {p.RetainedShopCount}, {p.SourceBindingDigest},
-                                        {p.RetainedBindingDigest}, {p.ExpiresAt}, {proof.Digest}, {body}, {proof.Assertion}, {proof.PublicKey})
+                                        {p.RetainedBindingDigest}, {p.ExpiresAt}, {proof.Digest}, {body}, {proof.Assertion},
+                                            {proof.PublicKey})
                                     ON CONFLICT DO NOTHING
                                     """,
                 ct);
@@ -281,19 +282,24 @@ internal sealed partial class MerchantReductionReservationStore(
         return true;
     }
 
-    private async Task<ErrorOr<Success>> DecideAsync(
-        ReductionReservationV1 c,
-        byte[] body,
-        VerifiedServiceAssertion proof,
-        CancellationToken ct)
+    private Task<int> CountManifestPagesAsync(ReductionReservationV1 c, CancellationToken ct)
     {
-        var pages = await db.Set<ReductionManifestPageRecord>()
+        return db.Set<ReductionManifestPageRecord>()
             .AsNoTracking()
             .Where(
                 persistedRow => ((persistedRow.AccountId == c.AccountId
                 && persistedRow.ScheduleId == c.ScheduleId)
                 && persistedRow.Generation == c.Generation))
             .CountAsync(ct);
+    }
+
+    private async Task<ErrorOr<Success>> DecideAsync(
+        ReductionReservationV1 c,
+        byte[] body,
+        VerifiedServiceAssertion proof,
+        CancellationToken ct)
+    {
+        var pages = await CountManifestPagesAsync(c, ct);
         if (pages < c.PageCount)
         {
             return LicenceErrors.Busy;
@@ -307,7 +313,7 @@ internal sealed partial class MerchantReductionReservationStore(
             .SingleAsync(ct);
         var fenceHash = ComputeSemanticFenceHash(live);
         var now = EntitlementSnapshotsV1.Instant(businessClock);
-        var (outcome, reason, conflicts) = await EvaluateAsync(c, manifest, live, sourceRevision, fenceHash, now, ct);
+        var (outcome, reason, conflicts) = await EvaluateAsync(c, manifest, live, (sourceRevision, fenceHash), now, ct);
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var inserted = await db.Database.ExecuteSqlAsync(
                 $"""
@@ -315,7 +321,8 @@ internal sealed partial class MerchantReductionReservationStore(
                                         (account_id, term_id, schedule_id, order_id, generation, event_id, phase, expires_at,
                                          digest, fence_hash, outcome, reason, command, assertion, public_key)
                                     VALUES ({c.AccountId}, {c.TermId}, {c.ScheduleId}, {c.OrderId}, {c.Generation}, {c.EventId}, {c.Phase},
-                                        {c.ExpiresAt}, {proof.Digest}, {fenceHash}, {outcome}, {reason}, {body}, {proof.Assertion}, {proof.PublicKey})
+                                        {c.ExpiresAt}, {proof.Digest}, {fenceHash}, {outcome}, {reason}, {body}, {proof.Assertion},
+                                            {proof.PublicKey})
                                     ON CONFLICT DO NOTHING
                                     """,
                 ct);
@@ -332,7 +339,8 @@ internal sealed partial class MerchantReductionReservationStore(
                                         INSERT INTO public.applied_shop_reductions
                                             (shop_id, account_id, predecessor_term_id, successor_term_id, affiliation_id, schedule_id,
                                              generation, applied_event, members, starts_at, paid_through)
-                                        SELECT shop_id, {c.AccountId}, {c.TermId}, {c.SuccessorTermId}, affiliation_request_id, {c.ScheduleId},
+                                        SELECT shop_id, {c.AccountId}, {c.TermId}, {c.SuccessorTermId}, affiliation_request_id,
+                                            {c.ScheduleId},
                                             {c.Generation}, {c.EventId}, {c.TargetMembers}, {c.PriorPaidThrough}, {c.SuccessorEndsAt}
                                         FROM public.reduction_manifest_shops
                                         WHERE account_id = {c.AccountId} AND schedule_id = {c.ScheduleId}
@@ -363,9 +371,10 @@ internal sealed partial class MerchantReductionReservationStore(
     }
 
     private async Task<(string Outcome, string? Reason, ReductionReceiptConflictV1[]? Conflicts)> EvaluateAsync(
-        ReductionReservationV1 c, ManifestShopRow[] manifest, FenceShopRow[] live, long sourceRevision,
-        string? fenceHash, DateTimeOffset now, CancellationToken ct)
+        ReductionReservationV1 c, ManifestShopRow[] manifest, FenceShopRow[] live,
+        (long SourceRevision, string? FenceHash) evidence, DateTimeOffset now, CancellationToken ct)
     {
+        var (sourceRevision, fenceHash) = evidence;
         if (now < c.PriorPaidThrough || now >= c.SuccessorEndsAt)
         {
             return ("NeedsReview", "ReservationExpired", null);

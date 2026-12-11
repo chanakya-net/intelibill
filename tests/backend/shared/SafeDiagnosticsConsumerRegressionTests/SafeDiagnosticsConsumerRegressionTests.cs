@@ -222,7 +222,8 @@ public sealed partial class SafeDiagnosticsConsumerRegressionTests(SharedPostgre
                 var traceId = JsonElement.Parse(body).GetProperty("traceId").GetString()!;
                 var span = await host.Spans.WaitForServerSpanAsync(traceId);
                 output.WriteLine(
-                    $"{host.Name} span: status {span.Status}, description '{span.StatusDescription}', tags {string.Join(',', span.Tags.Keys)}");
+                    $"{host.Name} span: status {span.Status}, description '{span.StatusDescription}', tags " +
+                    $"{string.Join(',', span.Tags.Keys)}");
 
                 Assert.Equal(ActivityStatusCode.Error, span.Status);
                 Assert.Null(span.StatusDescription);
@@ -235,8 +236,12 @@ public sealed partial class SafeDiagnosticsConsumerRegressionTests(SharedPostgre
 
     private IHostUnderTest[] Hosts(bool maskPii) =>
     [
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         new MerchantHost(database.MerchantRuntime, maskPii),
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The host must survive setup and remain available to the fixture.
         new LicensingHost(database.LicensingRuntime, maskPii),
+#pragma warning restore CA2000
     ];
 
     private static async Task<(HttpStatusCode Status, string? MediaType, string Body)> ThrowAsync(IHostUnderTest host)
@@ -257,7 +262,7 @@ public sealed partial class SafeDiagnosticsConsumerRegressionTests(SharedPostgre
             Request = new
             {
                 Headers = new Dictionary<string, string> { ["Authorization"] = Sentinels.NestedHeader },
-                Body = new { AccessToken = Sentinels.NestedToken, Password = Sentinels.Password },
+                Body = new { AccessToken = Sentinels.NestedToken, Sentinels.Password },
             },
             Form = new Dictionary<string, object> { ["refresh_token"] = Sentinels.NestedRefresh },
         };

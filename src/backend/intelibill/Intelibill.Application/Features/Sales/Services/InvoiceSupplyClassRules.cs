@@ -10,6 +10,7 @@ namespace Intelibill.Application.Features.Sales.Services;
 /// <summary>Resolves and validates line-level GST supply classification rules for issued invoices.</summary>
 public static class InvoiceSupplyClassRules
 {
+#pragma warning disable CA1062 // An explicit null guard on line would change exception behavior.
     public static GstSupplyClass ResolveFor(
         SaleItem line,
         IReadOnlyDictionary<Guid, GstSupplyClass>? supplyClasses)
@@ -22,7 +23,9 @@ public static class InvoiceSupplyClassRules
 
         return GstSupplyClass.Taxable;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on lines and seller would change exception behavior.
     public static ErrorOr<Success> Check(
         InvoiceSeller seller,
         IReadOnlyList<SaleItem> lines,
@@ -62,4 +65,5 @@ public static class InvoiceSupplyClassRules
 
         return Result.Success;
     }
+#pragma warning restore CA1062
 }

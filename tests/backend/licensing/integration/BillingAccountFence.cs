@@ -11,7 +11,9 @@ internal sealed class BillingAccountFence(NpgsqlConnectionStringBuilder owner, N
 {
     internal static async Task<BillingAccountFence> HoldAsync(AccessStatusFixture.Hosts hosts, Guid account)
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         var connection = new NpgsqlConnection(hosts.LicensingOwner.ConnectionString);
+#pragma warning restore CA2000
         await connection.OpenAsync();
         var transaction = await connection.BeginTransactionAsync();
         await using var take = new NpgsqlCommand("""

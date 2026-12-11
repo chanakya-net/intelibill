@@ -99,7 +99,8 @@ public sealed partial class ReviewedShopReopeningTests
                 SELECT event_id, '{account:D}'::uuid, shop_id, now() FROM fixture_targets
                 UNION ALL SELECT event_id, '{account:D}'::uuid, shop_id, now() FROM fixture_history WHERE revision >= 4184;
             INSERT INTO public.entitlement_snapshots
-                (event_id, account_id, shop_id, affiliation_request_id, account_revision, shop_revision, closure_revision, publisher_protocol)
+                (event_id, account_id, shop_id, affiliation_request_id, account_revision, shop_revision,
+                    closure_revision, publisher_protocol)
                 SELECT event_id, '{account:D}'::uuid, shop_id, request_id, 1, 4196, 4196, 2 FROM fixture_targets
                 UNION ALL
                 SELECT event_id, '{account:D}'::uuid, shop_id, request_id, 1, revision,
@@ -108,17 +109,20 @@ public sealed partial class ReviewedShopReopeningTests
             CREATE TEMP TABLE fixture_closures AS
                 SELECT gen_random_uuid() AS id, event_id, shop_id, request_id FROM fixture_history WHERE revision >= 4184;
             WITH account_close AS (
-                INSERT INTO public.operational_closures (id, account_id, actor_id, operation_key, request_digest, financial_treatment, recorded_at)
+                INSERT INTO public.operational_closures (id, account_id, actor_id, operation_key, request_digest,
+                    financial_treatment, recorded_at)
                 VALUES (gen_random_uuid(), '{account:D}', '{actor:D}', gen_random_uuid(), repeat('a', 64), 'NoFinancialChange', now())
                 RETURNING id
             )
             INSERT INTO fixture_closures SELECT id, event_id, shop_id, request_id FROM account_close CROSS JOIN fixture_targets;
-            INSERT INTO public.operational_closures (id, account_id, actor_id, shop_id, operation_key, request_digest, financial_treatment, recorded_at)
+            INSERT INTO public.operational_closures (id, account_id, actor_id, shop_id, operation_key,
+                request_digest, financial_treatment, recorded_at)
                 SELECT id, '{account:D}', shop_id, shop_id, gen_random_uuid(), repeat('a', 64), 'NoFinancialChange', now()
                 FROM fixture_closures GROUP BY id, shop_id HAVING id IN (SELECT id FROM fixture_closures GROUP BY id HAVING count(*) = 1);
             INSERT INTO public.operational_closure_targets
                 (closure_id, account_id, shop_id, affiliation_request_id, shop_name, consent_id, work_digest, event_id)
-                SELECT id, '{account:D}', shop_id, request_id, 'Scale shop', gen_random_uuid(), repeat('a', 64), event_id FROM fixture_closures;
+                SELECT id, '{account:D}', shop_id, request_id, 'Scale shop', gen_random_uuid(), repeat('a', 64),
+                    event_id FROM fixture_closures;
             ANALYZE public.entitlement_snapshots;
             COMMIT;
             """);

@@ -8,6 +8,7 @@ namespace Intelibill.Application.Features.Suppliers.Queries.GetSupplier;
 
 public sealed class GetSupplierQueryHandler(IUserRepository users, ISupplierRepository suppliers, ISupplierLedgerEntryRepository ledger)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<SupplierDto>> HandleAsync(GetSupplierQuery query, CancellationToken cancellationToken)
     {
@@ -32,4 +33,5 @@ public sealed class GetSupplierQueryHandler(IUserRepository users, ISupplierRepo
 
         return (await SupplierReadMapping.EnrichAsync(query.ShopId, [supplier], ledger, cancellationToken))[0];
     }
+#pragma warning restore CA1062
 }

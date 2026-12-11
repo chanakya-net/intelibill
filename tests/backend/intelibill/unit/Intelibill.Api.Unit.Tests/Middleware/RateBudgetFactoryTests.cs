@@ -105,8 +105,8 @@ public sealed class RateBudgetFactoryTests
         var bob = factory.Create(Context(user: "22222222-2222-2222-2222-222222222222"), AccountPolicy).Subject;
         var anonymous = factory.Create(Context(), AccountPolicy).Subject;
 
-        Assert.Single(alice);
-        Assert.NotEqual(alice[0].Key, bob[0].Key);
+        var aliceBudget = Assert.Single(alice);
+        Assert.NotEqual(aliceBudget.Key, bob[0].Key);
         Assert.Empty(anonymous);
     }
 

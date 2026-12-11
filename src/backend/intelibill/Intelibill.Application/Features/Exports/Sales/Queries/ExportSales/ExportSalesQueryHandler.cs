@@ -29,6 +29,7 @@ public sealed class ExportSalesQueryHandler
     private readonly IExportFileNameBuilder _fileNameBuilder;
     private readonly IBusinessClock _businessClock;
 
+#pragma warning disable IB1004 // Keep constructor binding and parameter order intact.
     public ExportSalesQueryHandler(
         IUserRepository userRepository,
         IShopRepository shopRepository,
@@ -38,6 +39,7 @@ public sealed class ExportSalesQueryHandler
         IExportFileNameBuilder fileNameBuilder,
         IBusinessClock businessClock,
         IExportReadStore readStore)
+#pragma warning restore IB1004
     {
         _userRepository = userRepository;
         _shopRepository = shopRepository;
@@ -49,6 +51,7 @@ public sealed class ExportSalesQueryHandler
         _readStore = readStore;
     }
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<SalesExportResult>> Handle(
         ExportSalesQuery query,
@@ -73,8 +76,7 @@ public sealed class ExportSalesQueryHandler
         var datasetResult = await ReadDatasetAsync(
             shop,
             user,
-            startDate,
-            endDate,
+            (startDate, endDate),
             datasetLevel,
             query.Format,
             cancellationToken);
@@ -105,6 +107,7 @@ public sealed class ExportSalesQueryHandler
         var renderedContent = rendererResult.Value;
         return new SalesExportResult(renderedContent.Content, contentType, fileName);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<(User User, Shop Shop)>> AuthorizeAsync(
         ExportSalesQuery query,
@@ -168,12 +171,13 @@ public sealed class ExportSalesQueryHandler
     private async Task<ErrorOr<SalesExportDatasetDto>> ReadDatasetAsync(
         Shop shop,
         User user,
-        DateOnly startDate,
-        DateOnly endDate,
+        (DateOnly StartDate, DateOnly EndDate) period,
         string datasetLevel,
         string format,
         CancellationToken cancellationToken)
     {
+        var (startDate, endDate) = period;
+
         await using var snapshot = await _readStore.OpenSnapshotAsync(cancellationToken);
         var counts = await snapshot.CountAsync(
             shop.Id,

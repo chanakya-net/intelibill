@@ -196,19 +196,19 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
         control?.CaptureAt is { } due && Now() >= due ? CaptureAsync(session, due.ToUniversalTime(), ct) : Task.CompletedTask;
 
     /// <summary>Records one full capture at the session amount. A repeat keeps the first capture.</summary>
-     // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
+    // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
     private Task<int> CaptureAsync(
         SessionRow session,
         DateTimeOffset capturedAt,
         CancellationToken ct) =>
         db.Database.ExecuteSqlAsync(
             $"""
-                            INSERT INTO public.development_gateway_payments (provider_payment_reference, provider_order_reference,
-                                amount_paise, currency, state, captured_at)
-                            VALUES ({"dev_pay_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12))}, {session.ProviderOrderReference},
-                                {session.AmountPaise}, {session.Currency}, 'Captured', {capturedAt})
-                            ON CONFLICT (provider_order_reference) DO NOTHING
-                            """,
+            INSERT INTO public.development_gateway_payments (provider_payment_reference, provider_order_reference,
+                amount_paise, currency, state, captured_at)
+            VALUES ({"dev_pay_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12))}, {session.ProviderOrderReference},
+                {session.AmountPaise}, {session.Currency}, 'Captured', {capturedAt})
+            ON CONFLICT (provider_order_reference) DO NOTHING
+            """,
             ct);
 
     // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.

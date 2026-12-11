@@ -57,7 +57,9 @@ internal sealed class ReadQueryProbe : DbCommandInterceptor
 
         var read = new Read(command.CommandText);
         observation.Reads.Enqueue(read);
+#pragma warning disable CA2000 // The consumer reads the returned resource after this call.
         return ValueTask.FromResult<DbDataReader>(new CountingReader(result, read, observation));
+#pragma warning restore CA2000
     }
 
     private static bool IsBusinessRead(string sql) => sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)

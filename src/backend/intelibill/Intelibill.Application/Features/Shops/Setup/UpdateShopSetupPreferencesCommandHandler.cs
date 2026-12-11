@@ -25,6 +25,7 @@ public sealed class UpdateShopSetupPreferencesCommandHandler(
     IShopSetupPreferencesRepository repository,
     TimeProvider timeProvider)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<ErrorOr<ShopSetupPreferencesDto>> HandleAsync(UpdateShopSetupPreferencesCommand command, CancellationToken ct)
     {
@@ -38,6 +39,7 @@ public sealed class UpdateShopSetupPreferencesCommandHandler(
         return result.IsError && result.FirstError.Code is "Shop.MembershipNotFound" or "Shop.UserIsNotOwner"
             ? ShopSetupErrors.OwnerRequired : result;
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<ShopSetupPreferencesDto>> WriteAsync(UpdateShopSetupPreferencesCommand command,
         ShopLicenceLease lease, CancellationToken ct)

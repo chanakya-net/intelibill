@@ -15,9 +15,9 @@ internal sealed partial class CapacityReservationAcknowledgements(LicensingDbCon
     [FromKeyedServices(CheckoutOrdersV1.Policy)] TimeProvider clock)
 {
 
-    internal async Task<bool> ApplyAsync(CapacityReceiptV1 ack, CancellationToken ct)
+    private Task<SourceCommand?> ReadSourceCommandAsync(CapacityReceiptV1 ack, CancellationToken ct)
     {
-        var row = await (
+        return (
             from i in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CapacityIncreaseRecord>()
             .AsNoTracking()
             from q in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CapacityChangeQuoteRecord>()
@@ -43,6 +43,11 @@ internal sealed partial class CapacityReservationAcknowledgements(LicensingDbCon
                 PostgresJsonFunctions.Text(q.Snapshot, "sourceHash")!,
                 (bool)PostgresJsonFunctions.Boolean((PostgresJsonFunctions.Text(q.Snapshot, "suspensionDisclosed")))!))
             .SingleOrDefaultAsync(ct);
+    }
+
+    internal async Task<bool> ApplyAsync(CapacityReceiptV1 ack, CancellationToken ct)
+    {
+        var row = await ReadSourceCommandAsync(ack, ct);
         if (row is null
                 || row.Digest != ack.CommandDigest)
         {

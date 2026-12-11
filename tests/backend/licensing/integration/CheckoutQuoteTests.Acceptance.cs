@@ -5,7 +5,9 @@ using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class CheckoutQuoteTests
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task ExpiredUnacceptedQuoteFailsButAcceptedReplayRetainsOriginalFacts()

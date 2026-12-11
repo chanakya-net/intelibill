@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 public sealed partial class PurchaseOrderGateLicensingTests
+#pragma warning restore CA1506
 {
     [Theory]
     [InlineData("reserve-keyed")]
@@ -120,9 +122,11 @@ public sealed partial class PurchaseOrderGateLicensingTests
             client.PostAsJsonAsync(path, Receipt(line, batch, 4, Guid.NewGuid(), _clock.Now), Ct);
         Task RestrictAsync() => ApplyAsync(binding, deadline, revision: 2, restriction: "Trading");
 
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         await using var barrier = projectionFirst
             ? await TillPostgresBarrier.CreateAsync(Migrator, "shop_license_states", shop, "NEW.revision = 2", "AFTER UPDATE")
             : await PauseReceiptAsync(shop, "complete-keyed");
+#pragma warning restore CA2000
         var projection = projectionFirst ? RestrictAsync() : null;
         var receipt = projectionFirst ? null : PostAsync("FIRST");
         var firstPid = await barrier.WaitForArrivalAsync();
@@ -167,11 +171,17 @@ public sealed partial class PurchaseOrderGateLicensingTests
 
     private Task<TillPostgresBarrier> PauseReceiptAsync(Guid shop, string stage) => stage switch
     {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         "reserve-keyed" => TillPostgresBarrier.CreateAsync(Migrator, "operation_receipts", shop,
+#pragma warning restore CA2000
             "NEW.operation_type = 13", "BEFORE INSERT"),
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         "complete-keyed" => TillPostgresBarrier.CreateAsync(Migrator, "operation_receipts", shop,
+#pragma warning restore CA2000
             "NEW.operation_type = 13", "AFTER UPDATE"),
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
         _ => TillPostgresBarrier.CreateAsync(Migrator, "purchase_order_receipts", shop),
+#pragma warning restore CA2000
     };
 
     private static async Task SignInAgainAsync(HttpClient original, HttpClient second)

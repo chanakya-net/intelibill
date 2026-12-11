@@ -43,6 +43,7 @@ public static class NotificationSchedulePolicy
             isSuspended ? NoticeRestrictionScope.Full : NoticeRestrictionScope.None,
             isClosed);
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     public static IReadOnlyList<PlannedThreshold> PlanThresholds(
         SubscriptionAccessFacts facts,
         DateTimeOffset now,
@@ -64,16 +65,18 @@ public static class NotificationSchedulePolicy
 
         return candidates.Count == 0 ? [] : DeduplicateAndFilter(candidates, now);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     public static string BuildCommercialSourceRevision(
         string sourceKind,
         Guid sourceId,
         SubscriptionAccessFacts facts,
         int trialExtensionRevision,
         long cancellationVersion,
-        long? pricePaise,
-        string? currency)
+        (long? PricePaise, string? Currency) price)
     {
+        var (pricePaise, currency) = price;
         var evaluated = SubscriptionAccessPolicy.Evaluate(facts, facts.StartsAt);
         var payload = string.Join(
             '|',
@@ -89,8 +92,10 @@ public static class NotificationSchedulePolicy
             currency ?? string.Empty);
         return $"{RevisionVersion}:{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(payload)))}";
     }
+#pragma warning restore CA1062
 
     // A reminder belongs to this term, even when access was continuous across earlier paid terms.
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     public static SubscriptionAccessFacts OperationalFacts(
         SubscriptionAccessFacts facts,
         DateTimeOffset termStart,
@@ -103,7 +108,9 @@ public static class NotificationSchedulePolicy
                 HandoffEndsAt = handoffEndsAt,
             }
             : facts;
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // An explicit null guard on facts would change exception behavior.
     public static string BuildOperationalSourceRevision(
         string sourceKind,
         Guid sourceId,
@@ -125,6 +132,7 @@ public static class NotificationSchedulePolicy
             (facts.HandoffEndsAt?.UtcTicks ?? -1L).ToString(CultureInfo.InvariantCulture));
         return $"{RevisionVersion}:{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(payload)))}";
     }
+#pragma warning restore CA1062
 
     /// <summary>
     /// Maps a base threshold guidance code to the live restriction-safe guidance and state without
@@ -167,6 +175,7 @@ public static class NotificationSchedulePolicy
         return (baseAccessState, partialGuidance, true);
     }
 
+#pragma warning disable CA1062 // An explicit null guard on storedKey would change exception behavior.
     public static string CurrentTemplateKey(string storedKey, string guidance) =>
         guidance == "SuspendedNoPaymentLift"
             ? storedKey switch
@@ -177,6 +186,7 @@ public static class NotificationSchedulePolicy
                 _ => storedKey,
             }
             : storedKey.Replace("notice.suspended.", "notice.", StringComparison.Ordinal);
+#pragma warning restore CA1062
 
     private static string StripPartialSuffix(string code) => code switch
     {

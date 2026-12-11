@@ -18,11 +18,14 @@ namespace Intelibill.Application.Unit.Tests.Features.Sales.Cancellations;
 
 public sealed class SaleCancellationHistoricalHashTests
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task AbsentTill_PinsOriginalHistoricalCancellationCanonicalHash()
+#pragma warning restore CA1506
     {
         // Canonical fixture from fad87708 SaleCancellationService.CancelAsync (before till fields):
-        // {"saleId":"11111111-2222-3333-4444-555555555555","expectedVersion":42,"reason":"Mistaken entry","goodsRecoveredConfirmed":true,"cashRefundConfirmed":true}
+        // {"saleId":"11111111-2222-3333-4444-555555555555","expectedVersion":42,"reason":"Mistaken
+        // entry","goodsRecoveredConfirmed":true,"cashRefundConfirmed":true}
         var saleId = Guid.Parse("11111111-2222-3333-4444-555555555555");
         var actor = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
         var shop = Shop.Create("Historical", "Address", "City", "State", "560001", null, null, null);

@@ -25,8 +25,10 @@ public sealed class SaleReturnPersistenceTests(PostgreSqlTestFixture fixture) : 
         GC.SuppressFinalize(this);
     }
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task PostedInRange_LoadsItemsAndSettlementsFromTheSameStatement()
+#pragma warning restore CA1506
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -175,6 +177,24 @@ public sealed class SaleReturnPersistenceTests(PostgreSqlTestFixture fixture) : 
             totalTaxAmount: 36m,
             [saleItem]);
 
+        var saleReturn = RecordRestockableReturn(actorId, shop, saleItem, sale);
+
+        db.Shops.Add(shop);
+        db.Items.Add(item);
+        db.InventoryBatches.Add(batch);
+        db.Sales.Add(sale);
+        db.SaleReturns.Add(saleReturn);
+        await db.SaveChangesAsync();
+
+        return (shop.Id, sale.Id, saleItem.Id);
+    }
+
+    private static SaleReturn RecordRestockableReturn(
+        Guid actorId,
+        Shop shop,
+        SaleItem saleItem,
+        Sale sale)
+    {
         var returnLine = SaleReturnItem.Create(
             shop.Id,
             sale.Id,
@@ -223,15 +243,7 @@ public sealed class SaleReturnPersistenceTests(PostgreSqlTestFixture fixture) : 
             customerBalanceBefore: null,
             customerBalanceAfter: null,
             [line]).Value;
-
-        db.Shops.Add(shop);
-        db.Items.Add(item);
-        db.InventoryBatches.Add(batch);
-        db.Sales.Add(sale);
-        db.SaleReturns.Add(saleReturn);
-        await db.SaveChangesAsync();
-
-        return (shop.Id, sale.Id, saleItem.Id);
+        return saleReturn;
     }
 
     private static async Task<(Guid ShopId, Guid SaleId, Guid SaleItemId)> SeedServiceReturnAsync(ApplicationDbContext db)
@@ -285,6 +297,23 @@ public sealed class SaleReturnPersistenceTests(PostgreSqlTestFixture fixture) : 
             totalTaxAmount: 0m,
             [serviceItem]);
 
+        var saleReturn = RecordServiceReturn(actorId, shop, serviceItem, sale);
+
+        db.Shops.Add(shop);
+        db.Services.Add(service);
+        db.Sales.Add(sale);
+        db.SaleReturns.Add(saleReturn);
+        await db.SaveChangesAsync();
+
+        return (shop.Id, sale.Id, serviceItem.Id);
+    }
+
+    private static SaleReturn RecordServiceReturn(
+        Guid actorId,
+        Shop shop,
+        SaleItem serviceItem,
+        Sale sale)
+    {
         var line = new SaleReturnLineInput(
             shop.Id,
             serviceItem.Id,
@@ -317,13 +346,6 @@ public sealed class SaleReturnPersistenceTests(PostgreSqlTestFixture fixture) : 
             customerBalanceBefore: null,
             customerBalanceAfter: null,
             [line]).Value;
-
-        db.Shops.Add(shop);
-        db.Services.Add(service);
-        db.Sales.Add(sale);
-        db.SaleReturns.Add(saleReturn);
-        await db.SaveChangesAsync();
-
-        return (shop.Id, sale.Id, serviceItem.Id);
+        return saleReturn;
     }
 }

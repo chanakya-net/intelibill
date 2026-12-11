@@ -28,7 +28,9 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) :
         StockTransaction Movement,
         CustomerLedgerEntry Ledger);
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     private async Task<Facts> SeedAsync(bool persistCancellation = true, Guid? existingShopId = null)
+#pragma warning restore CA1506
     {
         await using var db = Context();
         var actor = Guid.NewGuid();
@@ -284,7 +286,9 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) :
             await scope.ExecuteScalarAsync();
         }
         await using (var policy = new NpgsqlCommand(
-            "select c.relrowsecurity and c.relforcerowsecurity and exists(select 1 from pg_policies p where p.tablename=c.relname and p.qual is not null and p.with_check is not null) from pg_class c where c.relname=@table",
+            "select c.relrowsecurity and c.relforcerowsecurity and exists(select 1 from pg_policies p where " +
+            "p.tablename=c.relname and p.qual is not null and p.with_check is not null) from pg_class c where " +
+            "c.relname=@table",
             connection))
         {
             policy.Parameters.AddWithValue("table", table);

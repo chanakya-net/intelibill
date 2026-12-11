@@ -59,6 +59,7 @@ public sealed class GstCataloguePreparationController(IMessageBus bus) : Authent
         return result.ToActionResult(scan => scan is null ? NoContent() : Ok(scan));
     }
 
+#pragma warning disable IB1004 // Preserve action parameter names and binding sources.
     [HttpGet("scans/{scanId:guid}")]
     [LicenceAction(LicenceAction.BasicShopSetup)]
     public async Task<IActionResult> GetScan(
@@ -69,6 +70,7 @@ public sealed class GstCataloguePreparationController(IMessageBus bus) : Authent
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25,
         CancellationToken cancellationToken = default)
+#pragma warning restore IB1004
     {
         var auth = CheckAuth();
         if (auth is not null)

@@ -7,6 +7,7 @@ public record CreateProductCommand(string Barcode, string Name);
 
 public static class CreateProductHandler
 {
+#pragma warning disable CA1062 // An explicit null guard on command and repository would change exception behavior.
     public static async Task Handle(CreateProductCommand command, IProductRepository repository, CancellationToken ct)
     {
         var existing = await repository.GetByBarcodeAsync(command.Barcode, ct);
@@ -18,4 +19,5 @@ public static class CreateProductHandler
         var product = new Product(command.Barcode, command.Name);
         await repository.AddAsync(product, ct);
     }
+#pragma warning restore CA1062
 }

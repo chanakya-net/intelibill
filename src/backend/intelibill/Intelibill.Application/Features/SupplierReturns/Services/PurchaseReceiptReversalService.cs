@@ -10,7 +10,6 @@ using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
-using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Features.SupplierReturns.Services;
 
@@ -46,6 +45,8 @@ public sealed class PurchaseReceiptReversalService(
 
         return key.Trim();
     }
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
+#pragma warning disable CA1062 // An explicit null guard on reason would change exception behavior.
     public async Task<ErrorOr<PurchaseReceiptReversalResultDto>> ReverseAsync(
         Guid actor,
         Guid shopId,
@@ -80,101 +81,9 @@ public sealed class PurchaseReceiptReversalService(
             actor,
             targetId,
             hash,
-            async token =>
-            {
-                var lease = await licence.EnterAsync(shopId, LicenceAction.SourceCorrection, token);
-                if (lease.IsError)
-                {
-                    return lease.Errors;
-                }
-
-                var initial = await LoadReversalTargetAsync(shopId, targetId, group, token);
-                if (!MatchesRequestedLots(initial, lines))
-                {
-                    return Missing;
-                }
-
-                var source = ResolveSourceSupplier(initial);
-                if (source.IsError)
-                {
-                    return source.Errors;
-                }
-
-                var supplierId = source.Value;
-                // Both period fences precede every business row lock.
-                var fenced = await FenceReversalPeriodsAsync(shopId, auth.Value, initial, token);
-                if (fenced.IsError)
-                {
-                    return fenced.Errors;
-                }
-
-                if (
-                    await locks.LockAsync(
-                        shopId,
-                        supplierId,
-                        lines.Select(x => x.ReceiptValueId).ToArray(),
-                        token) != RowLockOutcome.Acquired)
-                {
-                    return Conflict("Busy", "Receipt lots are busy. Retry this operation.");
-                }
-
-                if (lease.Value.CurrentDecision().EnforcedDenial() is { } lockDenial)
-                {
-                    return lockDenial;
-                }
-
-                var rows = await returns.GetReceiptsAsync(shopId, lines.Select(x => x.ReceiptValueId).ToArray(), token);
-                if (rows.Count != lines.Count)
-                {
-                    return Missing;
-                }
-
-                if (rows.Any(x => x.SupplierId != supplierId))
-                {
-                    return VersionConflict;
-                }
-
-                var allocated = await payments.GetActiveAllocatedByTargetAsync(
-                    shopId,
-                    PaymentAllocationTargetType.SupplierReceipt,
-                    rows.Select(x => x.Id).ToArray(),
-                    token);
-                var results = new List<PurchaseReceiptReversalLotDto>();
-                var now = clock.UtcNow;
-                var context = new PurchaseReceiptLotReverser.ReversalContext(
-                    actor,
-                    shopId,
-                    supplierId,
-                    group ? targetId : null,
-                    reason,
-                    auth.Value,
-                    now);
-                foreach (var receipt in rows.OrderBy(x => x.Id))
-                {
-                    var lot = await reverser.LoadReversibleLotAsync(shopId, receipt, lines, allocated, token);
-                    if (lot.IsError)
-                    {
-                        return lot.Errors;
-                    }
-
-                    var reversal = await reverser.ReverseLotAsync(context, receipt, lot.Value, token);
-                    if (reversal.IsError)
-                    {
-                        return reversal.Errors;
-                    }
-
-                    results.Add(MapReversal(reversal.Value));
-                }
-                if (SupplierReturnPolicy.CheckCompletion(lease.Value, rows, supplierId, clock, now) is { } denied)
-                {
-                    return denied;
-                }
-
-                try
-                { await uow.SaveChangesAsync(token); }
-                catch (Exception ex) when (uow.IsConcurrencyConflict(ex)) { return VersionConflict; }
-                return new PurchaseReceiptReversalResultDto(results);
-            }, ct);
+            token => LockAndReverseAsync(
+                new ReversalRequest(actor, shopId, targetId, group, reason, lines), auth.Value, token),
+            ct);
         if (!outcome.IsError)
         {
             var committed = await returns.GetReceiptsAsync(shopId, outcome.Value.Lots.Select(lot => lot.ReceiptValueId).ToArray(), ct);
@@ -183,6 +92,141 @@ public sealed class PurchaseReceiptReversalService(
         }
         return outcome;
     }
+#pragma warning restore CA1062
+#pragma warning restore IB1004
+
+    private sealed record ReversalRequest(
+        Guid Actor,
+        Guid ShopId,
+        Guid TargetId,
+        bool Group,
+        string Reason,
+        IReadOnlyList<ReceiptReversalLineInput> Lines);
+
+    private async Task<ErrorOr<PurchaseReceiptReversalResultDto>> LockAndReverseAsync(
+        ReversalRequest request,
+        Shop shop,
+        CancellationToken token)
+    {
+        var (_, shopId, targetId, group, _, lines) = request;
+        var lease = await licence.EnterAsync(shopId, LicenceAction.SourceCorrection, token);
+        if (lease.IsError)
+        {
+            return lease.Errors;
+        }
+
+        var initial = await LoadReversalTargetAsync(shopId, targetId, group, token);
+        if (!MatchesRequestedLots(initial, lines))
+        {
+            return Missing;
+        }
+
+        var source = ResolveSourceSupplier(initial);
+        if (source.IsError)
+        {
+            return source.Errors;
+        }
+
+        var supplierId = source.Value;
+        // Both period fences precede every business row lock.
+        var fenced = await FenceReversalPeriodsAsync(shopId, shop, initial, token);
+        if (fenced.IsError)
+        {
+            return fenced.Errors;
+        }
+
+        if (
+            await locks.LockAsync(
+                shopId,
+                supplierId,
+                lines.Select(x => x.ReceiptValueId).ToArray(),
+                token) != RowLockOutcome.Acquired)
+        {
+            return Conflict("Busy", "Receipt lots are busy. Retry this operation.");
+        }
+
+        if (lease.Value.CurrentDecision().EnforcedDenial() is { } lockDenial)
+        {
+            return lockDenial;
+        }
+
+        var rows = await returns.GetReceiptsAsync(shopId, lines.Select(x => x.ReceiptValueId).ToArray(), token);
+        if (rows.Count != lines.Count)
+        {
+            return Missing;
+        }
+
+        if (rows.Any(x => x.SupplierId != supplierId))
+        {
+            return VersionConflict;
+        }
+
+        var staged = await ReverseLotsAsync(request, shop, supplierId, rows, token);
+        if (staged.IsError)
+        {
+            return staged.Errors;
+        }
+
+        var (results, now) = staged.Value;
+        if (SupplierReturnPolicy.CheckCompletion(lease.Value, rows, supplierId, clock, now) is { } denied)
+        {
+            return denied;
+        }
+
+        try
+        {
+            await uow.SaveChangesAsync(token);
+        }
+        catch (Exception ex) when (uow.IsConcurrencyConflict(ex))
+        {
+            return VersionConflict;
+        }
+        return new PurchaseReceiptReversalResultDto(results);
+    }
+
+    private async Task<ErrorOr<(List<PurchaseReceiptReversalLotDto> Results, DateTimeOffset Now)>> ReverseLotsAsync(
+        ReversalRequest request,
+        Shop shop,
+        Guid supplierId,
+        IReadOnlyList<PurchaseReceiptValue> rows,
+        CancellationToken token)
+    {
+        var (actor, shopId, targetId, group, reason, lines) = request;
+        var allocated = await payments.GetActiveAllocatedByTargetAsync(
+            shopId,
+            PaymentAllocationTargetType.SupplierReceipt,
+            rows.Select(x => x.Id).ToArray(),
+            token);
+        var results = new List<PurchaseReceiptReversalLotDto>();
+        var now = clock.UtcNow;
+        var context = new PurchaseReceiptLotReverser.ReversalContext(
+            actor,
+            shopId,
+            supplierId,
+            group ? targetId : null,
+            reason,
+            shop,
+            now);
+        foreach (var receipt in rows.OrderBy(x => x.Id))
+        {
+            var lot = await reverser.LoadReversibleLotAsync(shopId, receipt, lines, allocated, token);
+            if (lot.IsError)
+            {
+                return lot.Errors;
+            }
+
+            var reversal = await reverser.ReverseLotAsync(context, receipt, lot.Value, token);
+            if (reversal.IsError)
+            {
+                return reversal.Errors;
+            }
+
+            results.Add(MapReversal(reversal.Value));
+        }
+
+        return (results, now);
+    }
+
     private async Task<IReadOnlyList<PurchaseReceiptValue>> LoadReversalTargetAsync(
         Guid shopId,
         Guid targetId,

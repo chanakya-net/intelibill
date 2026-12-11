@@ -28,10 +28,15 @@ internal sealed partial class CoverageTransferStore
             row.Reason, row.CutoverAt, row.PaidThroughAt));
     }
 
-    public async Task<ErrorOr<StoredTransferApproval>> DecideAsync(AdminSessionCaller caller, TransferReview p,
-        CoverageTransferReviewObservation observation, TransferApprovalRequest request, string hash, DateTimeOffset mfa,
+    public async Task<ErrorOr<StoredTransferApproval>> DecideAsync(
+        AdminSessionCaller caller,
+        TransferReview p,
+        CoverageTransferReviewObservation observation,
+        (TransferApprovalRequest Request, string Hash) submission,
+        DateTimeOffset mfa,
         CancellationToken ct)
     {
+        var (request, hash) = submission;
         var locked = await EvaluateInTransactionAsync(p.TransferId, p.ProposalRevision, p.TermsDigest, observation.MerchantProof, ct);
         if (await LookupAsync(p.SourceAccountId, request.OperationKey, ct) is { } prior)
         {

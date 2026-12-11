@@ -36,8 +36,10 @@ internal static class SlotActivationGate
         .SingleOrDefaultAsync(ct);
 
     // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal static Task<int> RecordAsync(ApplicationDbContext db, Guid assignment, Guid shop, Guid account, Guid eventId,
         DateTimeOffset at, CancellationToken ct) =>
+#pragma warning restore IB1004
         db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.coverage_slot_activations (assignment_id, shop_id, account_id, event_id, activated_at)
             VALUES ({assignment}, {shop}, {account}, {eventId}, {at})

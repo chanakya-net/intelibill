@@ -36,22 +36,15 @@ public sealed class ScheduleCapacityReductionCommandHandler(IBillingDelegationAc
                 return Errors.Billing.CapacityReductionNotFound;
             }
 
-            if (preview.SnapshotHash != request.PreviewSnapshotHash ||
-                preview.CustomerTermsVersion != request.CustomerTermsVersion ||
-                preview.RefundPolicyVersion != request.RefundPolicyVersion)
+            if (!MatchesPreview(preview, request))
             {
                 return Errors.Billing.CapacityReductionSourceChanged;
             }
 
             var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
-            if (now < preview.CreatedAt)
+            if (CheckPreviewTime(preview, now) is { } refusal)
             {
-                return Errors.Billing.CapacityReductionSourceChanged;
-            }
-
-            if (now >= preview.ExpiresAt)
-            {
-                return Errors.Billing.CapacityReductionExpired;
+                return refusal;
             }
 
             var source = await quotes.SourceAsync(account, term, now, token);
@@ -87,14 +80,34 @@ public sealed class ScheduleCapacityReductionCommandHandler(IBillingDelegationAc
                 return Errors.Billing.CapacityReductionSourceChanged;
             }
 
-            return await store.SaveScheduleAsync(schedule, source, live.Value, retained, expectedRev,
-                proof.ActorId, request.OperationKey, hash, proof.ReplayId, token) switch
+            return await store.SaveScheduleAsync(schedule, source, live.Value, (retained, expectedRev),
+                (proof.ActorId, request.OperationKey, hash, proof.ReplayId), token) switch
             {
                 ReductionScheduleWrite.Saved => new ReductionScheduleCreation(schedule, true),
                 ReductionScheduleWrite.AlreadyScheduled => Errors.Billing.CapacityReductionAlreadyScheduled,
                 _ => Errors.Billing.CapacityReductionSourceChanged,
             };
         }, ct);
+    }
+
+    private static bool MatchesPreview(CapacityReductionPreviewV1 preview, ScheduleCapacityReductionV1 request) =>
+        preview.SnapshotHash == request.PreviewSnapshotHash
+        && preview.CustomerTermsVersion == request.CustomerTermsVersion
+        && preview.RefundPolicyVersion == request.RefundPolicyVersion;
+
+    private static Error? CheckPreviewTime(CapacityReductionPreviewV1 preview, DateTimeOffset now)
+    {
+        if (now < preview.CreatedAt)
+        {
+            return Errors.Billing.CapacityReductionSourceChanged;
+        }
+
+        if (now >= preview.ExpiresAt)
+        {
+            return Errors.Billing.CapacityReductionExpired;
+        }
+
+        return null;
     }
 
     private static ScheduledCapacityReductionV1 BuildSchedule(CapacityReductionPreviewV1 p,

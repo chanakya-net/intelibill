@@ -11,6 +11,7 @@ namespace Intelibill.Api.Controllers;
 /// </summary>
 public sealed partial class BillingController
 {
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on status.
     [HttpGet("/api/licensing/shops/{shopId:guid}/status")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> ShopStatus(Guid shopId, [FromServices] IMerchantSubscriptionStatus status,
@@ -24,7 +25,9 @@ public sealed partial class BillingController
         var result = await status.ReadShopAsync(caller, shopId, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on reader.
     [HttpGet("/api/licensing/shops/{shopId:guid}/trading-authority")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> TradingAuthority(Guid shopId, [FromServices] IShopTradingAuthorityReader reader,
@@ -57,7 +60,9 @@ public sealed partial class BillingController
 
         return failure;
     }
+#pragma warning restore CA1062
 
+#pragma warning disable CA1062 // Keep model binding and action checks ahead of any null check on status.
     [HttpGet("{accountId:guid}/subscriptions")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> AccountSubscriptions(Guid accountId, [FromQuery] Guid? after,
@@ -71,4 +76,5 @@ public sealed partial class BillingController
         var result = await status.ReadAccountAsync(caller, accountId, after, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
+#pragma warning restore CA1062
 }

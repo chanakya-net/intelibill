@@ -81,9 +81,11 @@ public sealed partial class RuntimeRoleGuard(
 
     [LoggerMessage(Level = LogLevel
         .Warning, Message =
-            "Could not reach the database to verify the runtime identity (attempt {Attempt} of {Attempts}): {FailureType}, SQLSTATE {SqlState}. Retrying.")]
+            "Could not reach the database to verify the runtime identity (attempt {Attempt} of "
+                + "{Attempts}): {FailureType}, SQLSTATE {SqlState}. Retrying.")]
     private static partial void LogConnectRetry(ILogger logger, int attempt, int attempts, string failureType, string? sqlState);
 
+#pragma warning disable CA1062 // An explicit null guard on connection would change exception behavior.
     /// <summary>
     /// Reads the connection's own role out of <c>pg_roles</c> and throws unless
     /// it is subject to row-level security.
@@ -124,4 +126,5 @@ public sealed partial class RuntimeRoleGuard(
                 "restricted application role, and never resolve this by granting BYPASSRLS.");
         }
     }
+#pragma warning restore CA1062
 }

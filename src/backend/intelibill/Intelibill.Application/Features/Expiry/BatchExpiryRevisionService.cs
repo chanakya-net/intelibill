@@ -38,6 +38,7 @@ public sealed class BatchExpiryRevisionService(
 
         return Result.Success;
     }
+#pragma warning disable CA1062 // An explicit null guard on batch would change exception behavior.
     public async Task<ErrorOr<Success>> ReviseAsync(
         InventoryBatch batch,
         DateOnly? expiryDate,
@@ -92,4 +93,5 @@ public sealed class BatchExpiryRevisionService(
             manufacturingDate,
             actor);
     }
+#pragma warning restore CA1062
 }

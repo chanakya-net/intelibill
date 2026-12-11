@@ -45,7 +45,8 @@ internal sealed class JwtOptionsValidator : IValidateOptions<JwtOptions>
                 if (!string.IsNullOrWhiteSpace(options.Secret))
                 {
                     errors.Add(
-                        "Configuration key 'Jwt:Secret' must not be set when 'Jwt:SigningMode' is KeyVault — it is ignored, and its presence usually means another environment's configuration was applied.");
+                        "Configuration key 'Jwt:Secret' must not be set when 'Jwt:SigningMode' is KeyVault — it is ignored, "
+                            + "and its presence usually means another environment's configuration was applied.");
                 }
 
                 break;

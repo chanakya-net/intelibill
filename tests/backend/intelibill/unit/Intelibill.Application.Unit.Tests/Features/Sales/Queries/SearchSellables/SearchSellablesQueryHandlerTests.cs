@@ -170,8 +170,7 @@ public sealed class SearchSellablesQueryHandlerTests
         var result = await CreateHandler().HandleAsync(new SearchSellablesQuery(user.Id, shop.Id, searchTerm), CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Single(result.Value);
-        var sellable = result.Value[0];
+        var sellable = Assert.Single(result.Value);
         Assert.Equal(SellableKind.Goods, sellable.Kind);
         Assert.Equal(item.Barcode, sellable.Barcode);
         Assert.Equal(batch.BatchNumber, sellable.BatchNumber);
@@ -207,8 +206,7 @@ public sealed class SearchSellablesQueryHandlerTests
         var result = await CreateHandler().HandleAsync(new SearchSellablesQuery(user.Id, shop.Id, searchTerm), CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Single(result.Value);
-        var sellable = result.Value[0];
+        var sellable = Assert.Single(result.Value);
         Assert.Equal(SellableKind.Service, sellable.Kind);
         Assert.Equal(service.Id, sellable.ServiceId);
         Assert.Equal(service.Code, sellable.Code);
@@ -245,9 +243,9 @@ public sealed class SearchSellablesQueryHandlerTests
             CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Single(result.Value);
-        Assert.Equal(SellableKind.Goods, result.Value[0].Kind);
-        Assert.Equal(batch.Id, result.Value[0].InventoryBatchId);
+        var sellable = Assert.Single(result.Value);
+        Assert.Equal(SellableKind.Goods, sellable.Kind);
+        Assert.Equal(batch.Id, sellable.InventoryBatchId);
 
         await _inventoryBatchRepository.Received(1).GetAvailableByBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
         await _inventoryBatchRepository.DidNotReceive().SearchAvailableByNameBatchNumberOrBarcodeAsync(

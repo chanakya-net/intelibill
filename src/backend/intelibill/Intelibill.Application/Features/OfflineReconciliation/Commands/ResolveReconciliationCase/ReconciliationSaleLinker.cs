@@ -7,7 +7,8 @@ using Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
-using static Intelibill.Application.Features.OfflineReconciliation.Commands.ResolveReconciliationCase.ResolveReconciliationCaseCommandHandler;
+using static Intelibill.Application.Features.OfflineReconciliation.Commands.ResolveReconciliationCase
+    .ResolveReconciliationCaseCommandHandler;
 
 namespace Intelibill.Application.Features.OfflineReconciliation.Commands.ResolveReconciliationCase;
 
@@ -90,14 +91,12 @@ public sealed class ReconciliationSaleLinker(
     /// </summary>
     internal async Task<ErrorOr<Effect>> RetryHistoricalLeaseUnderPostingLocksAsync(
         ReconciliationIssue issue,
-        OfflineSubmission? submission,
-        InvoiceLease? resolvedLease,
-        bool isHistoryCase,
+        CaseAssessment assessment,
         ShopLicenceLease? fencedLicence,
         ResolutionRequest request,
-        DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        var (submission, resolvedLease, now, isHistoryCase) = assessment;
         var command = request.Command;
         if (submission is null)
         {
@@ -119,37 +118,10 @@ public sealed class ReconciliationSaleLinker(
             return Errors.Sale.InvoiceLeaseNotFound;
         }
 
-        var existing = await saleRepository.GetByClientSaleIdAsync(
-            command.ShopId,
-            submission.DeviceId,
-            submission.ClientSaleId,
-            cancellationToken);
-        if (existing is not null)
+        var existing = await CheckExistingSaleAsync(issue, submission, assessment, request, cancellationToken);
+        if (existing.HasValue)
         {
-            if (isHistoryCase)
-            {
-                if (await ReconciliationLinkRules.CheckHistorySaleAsync(
-                    issue,
-                    submission,
-                    existing,
-                    submissionRepository,
-                    cancellationToken) is { } mismatch)
-                {
-                    return mismatch;
-                }
-            }
-            else if (!string.Equals(existing.RequestHash, submission.PayloadHash, StringComparison.Ordinal))
-            {
-                return Errors.Sale.IdempotencyConflict;
-            }
-
-            if (issue.IssueType == ReconciliationIssueType.ExpiryReview
-                && !await expiryAuthority.VerifiesPostedSaleAsync(submission, existing, cancellationToken))
-            {
-                return Errors.Reconciliation.ReplayRejected;
-            }
-
-            return LinkPostedSale(issue, submission, request, now, existing.Id);
+            return existing.Value;
         }
 
         if (await saleRepository.GetByInvoiceNumberAsync(command.ShopId, submission.InvoiceNumber, cancellationToken) is not null)
@@ -157,6 +129,32 @@ public sealed class ReconciliationSaleLinker(
             return Errors.Sale.InvoiceNumberAlreadyUsed;
         }
 
+        var validated = ValidateInvoice(issue, submission, isHistoryCase, request);
+        if (validated.IsError)
+        {
+            return validated.Errors;
+        }
+
+        var (payload, reviewedTill) = validated.Value;
+
+        var replay = new RetainedInvoice(submission, issuer, lease, payload, reviewedTill);
+        var outcome = await LockAndStageRetainedInvoiceAsync(issue, request, assessment, replay, fencedLicence, cancellationToken);
+        return outcome switch
+        {
+            OfflineSalePostingOutcome.Staged staged => LinkPostedSale(issue, submission, request, now, staged.Sale.Id),
+            OfflineSalePostingOutcome.Rejected rejected => new List<Error> { Errors.Reconciliation.ReplayRejected, rejected.Error },
+            OfflineSalePostingOutcome.Held held => new List<Error> { Errors.Reconciliation.ReplayRejected, held.Error },
+            _ => Errors.Reconciliation.ReplayRejected,
+        };
+    }
+
+    private static ErrorOr<(OfflineSaleSyncCommand Payload, ReviewedTillContext? ReviewedTill)> ValidateInvoice(
+        ReconciliationIssue issue,
+        OfflineSubmission submission,
+        bool isHistoryCase,
+        ResolutionRequest request)
+    {
+        var command = request.Command;
         // Every replay that creates a sale re-proves the stored command against the hash saved at first receipt.
         var payload = OfflineSubmissionPayload.TryReadValidated(command.ShopId, submission);
         if (payload is null)
@@ -183,8 +181,88 @@ public sealed class ReconciliationSaleLinker(
             reviewedTill = new ReviewedTillContext(issue.Id, request.Reason, evidence);
         }
 
+        return (payload, reviewedTill);
+    }
+
+    private static ErrorOr<Effect> LinkPostedSale(
+        ReconciliationIssue issue,
+        OfflineSubmission submission,
+        ResolutionRequest request,
+        DateTimeOffset now,
+        Guid saleId)
+    {
+        if (submission.LinkSale(saleId).IsError)
+        {
+            return Errors.Reconciliation.SaleIdentityMismatch;
+        }
+
+        issue.LinkSale(saleId);
+        return Close(issue, request, now, saleId, stockTransactionId: null);
+    }
+
+    private async Task<ErrorOr<Effect>?> CheckExistingSaleAsync(
+        ReconciliationIssue issue,
+        OfflineSubmission submission,
+        CaseAssessment assessment,
+        ResolutionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var existing = await saleRepository.GetByClientSaleIdAsync(
+            request.Command.ShopId,
+            submission.DeviceId,
+            submission.ClientSaleId,
+            cancellationToken);
+        if (existing is not null)
+        {
+            if (assessment.IsHistoryCase)
+            {
+                if (await ReconciliationLinkRules.CheckHistorySaleAsync(
+                    issue,
+                    submission,
+                    existing,
+                    submissionRepository,
+                    cancellationToken) is { } mismatch)
+                {
+                    return mismatch;
+                }
+            }
+            else if (!string.Equals(existing.RequestHash, submission.PayloadHash, StringComparison.Ordinal))
+            {
+                return Errors.Sale.IdempotencyConflict;
+            }
+
+            if (issue.IssueType == ReconciliationIssueType.ExpiryReview
+                && !await expiryAuthority.VerifiesPostedSaleAsync(submission, existing, cancellationToken))
+            {
+                return Errors.Reconciliation.ReplayRejected;
+            }
+
+            return LinkPostedSale(issue, submission, request, assessment.Now, existing.Id);
+        }
+
+        return null;
+    }
+
+    private sealed record RetainedInvoice(
+        OfflineSubmission Submission,
+        Guid Issuer,
+        InvoiceLease Lease,
+        OfflineSaleSyncCommand Payload,
+        ReviewedTillContext? ReviewedTill);
+
+    private async Task<OfflineSalePostingOutcome> LockAndStageRetainedInvoiceAsync(
+        ReconciliationIssue issue,
+        ResolutionRequest request,
+        CaseAssessment assessment,
+        RetainedInvoice replay,
+        ShopLicenceLease? fencedLicence,
+        CancellationToken cancellationToken)
+    {
+        var command = request.Command;
+        var (submission, issuer, lease, payload, reviewedTill) = replay;
+        var (_, _, now, isHistoryCase) = assessment;
         var activeRules = await discountRuleRepository.GetActiveByShopAsync(command.ShopId, now, cancellationToken);
-        var outcome = await salePoster.StageAsync(
+        return await salePoster.StageAsync(
             new OfflineSalePostingRequest(
                 command.ShopId,
                 submission.DeviceId,
@@ -207,29 +285,5 @@ public sealed class ReconciliationSaleLinker(
                 IsExistingHistoryReview: isHistoryCase,
                 ExistingLicence: fencedLicence),
             cancellationToken);
-
-        return outcome switch
-        {
-            OfflineSalePostingOutcome.Staged staged => LinkPostedSale(issue, submission, request, now, staged.Sale.Id),
-            OfflineSalePostingOutcome.Rejected rejected => new List<Error> { Errors.Reconciliation.ReplayRejected, rejected.Error },
-            OfflineSalePostingOutcome.Held held => new List<Error> { Errors.Reconciliation.ReplayRejected, held.Error },
-            _ => Errors.Reconciliation.ReplayRejected,
-        };
-    }
-
-    private static ErrorOr<Effect> LinkPostedSale(
-        ReconciliationIssue issue,
-        OfflineSubmission submission,
-        ResolutionRequest request,
-        DateTimeOffset now,
-        Guid saleId)
-    {
-        if (submission.LinkSale(saleId).IsError)
-        {
-            return Errors.Reconciliation.SaleIdentityMismatch;
-        }
-
-        issue.LinkSale(saleId);
-        return Close(issue, request, now, saleId, stockTransactionId: null);
     }
 }

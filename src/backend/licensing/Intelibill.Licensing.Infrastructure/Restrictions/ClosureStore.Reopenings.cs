@@ -73,7 +73,8 @@ internal sealed partial class ClosureStore
             INSERT INTO public.operational_closure_reopenings
                 (id, closure_id, account_id, shop_id, affiliation_request_id, version, prior_revision, opens_shop, term_id, basis,
                  starts_at, paid_through, access_ends_at, impact_digest, owner_consent_action, owner_consent_user_id, owner_consent_at,
-                 owner_consent_reference, owner_consent_evidence, reason, evaluated_at, reopened_at, reopened_by, session_id, mfa_verified_at,
+                 owner_consent_reference, owner_consent_evidence, reason, evaluated_at,
+                     reopened_at, reopened_by, session_id, mfa_verified_at,
                  operation_key, payload_digest, event_id)
             VALUES ({decision.Id}, {decision.ClosureId}, {reopening.AccountId}, {decision.ShopId}, {reopening.AffiliationRequestId},
                 {decision.Version}, (SELECT revision FROM public.entitlement_shop_heads
@@ -84,7 +85,8 @@ internal sealed partial class ClosureStore
                 {coverage.TermId}, {coverage.Basis}, {coverage.StartsAt}, {coverage.PaidThrough}, {coverage.AccessEndsAt},
                 {command.ImpactDigest}, 'ReopenShop', {command.OwnerConsentUserId}, {command.OwnerConsentAt},
                 {command.OwnerConsentReference!.Trim()}, {command.OwnerConsentEvidence!.Trim()}, {command.Reason!.Trim()},
-                {reopening.EvaluatedAt}, {decision.ReopenedAt}, {reopening.AdminId}, {reopening.SessionId}, {reopening.MfaAt}, {command.OperationKey},
+                {reopening.EvaluatedAt}, {decision.ReopenedAt}, {reopening.AdminId},
+                    {reopening.SessionId}, {reopening.MfaAt}, {command.OperationKey},
                 {reopening.PayloadDigest}, {publication})
             """, ct);
         await publisher.PublishReopeningAsync(reopening.AccountId, decision.ShopId, reopening.EvaluatedAt, publication, ct);

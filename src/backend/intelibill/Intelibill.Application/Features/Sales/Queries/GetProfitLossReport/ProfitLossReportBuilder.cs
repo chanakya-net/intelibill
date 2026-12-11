@@ -16,6 +16,7 @@ public sealed class ProfitLossReportBuilder(
     IExpenseRepository expenseRepository,
     SaleCancellationAdjustmentReader cancellationAdjustmentReader)
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public Task<ProfitLossReportBuildResult> BuildAsync(
         Guid shopId,
         string timeZoneId,
@@ -24,8 +25,10 @@ public sealed class ProfitLossReportBuilder(
         string? type,
         string? search,
         CancellationToken cancellationToken) =>
+#pragma warning restore IB1004
         BuildAsync(shopId, timeZoneId, from, to, type, search, null, cancellationToken);
 
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ProfitLossReportBuildResult> BuildAsync(
         Guid shopId,
         string timeZoneId,
@@ -35,6 +38,7 @@ public sealed class ProfitLossReportBuilder(
         string? search,
         DateOnly? costBasisSince,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         var normalizedType = NormalizeType(type);
 

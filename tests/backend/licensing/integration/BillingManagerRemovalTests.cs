@@ -126,7 +126,9 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
             await LicensingPostgreSqlFixture.ExecuteAsync(
                 database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, leasedSlot),
                 "TRUNCATE public.rate_limit_buckets");
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
             fixture = await BillingDelegationFixture.CreateAsync(database, leasedSlot);
+#pragma warning restore CA2000
             fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
             var settings = deliveryKey is null ? fixture.LicensingSettings() : ShopAffiliationTests.LicensingSettings(fixture, deliveryKey);
             settings["LicensingDatabase:MaxPoolSize"] = "4";
@@ -140,22 +142,16 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
                     settings,
                     fixture.Clock,
                     fixture.Clock,
-                    checkoutClock: null,
-                    useDelivery: false,
-                    publishEntitlements: true,
-                    transport: null,
-                    traffic: null);
+                    new LicensingHostOptions(PublishEntitlements: true));
                 var delegationHandler = capture?.Attach(pooledLicensing.Api.Server.CreateHandler())
                     ?? (HttpMessageHandler)pooledLicensing.Api.Server.CreateHandler();
                 var pooledMerchant = hostPool.AcquireMerchantHost(
                     fixture,
-                    new Dictionary<string, string?>(),
+                    [],
                     fixture.Clock,
                     fixture.Clock,
                     delegationHandler,
-                    useDelivery: false,
-                    transport: null,
-                    traffic: null);
+                    new MerchantHostDelivery());
                 scenario = new Scenario(
                     database,
                     fixture,
@@ -173,12 +169,16 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
             }
             else
             {
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
                 var licensing = BillingAccountsFixture.LicensingApi(fixture, settings: settings);
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
                 var merchant = fixture.MerchantApi(
                     handler: () => capture?.Attach(
                         licensing.Server.CreateHandler()) ?? (HttpMessageHandler)licensing.Server.CreateHandler(),
                     configure: services => services.AddSingleton<TimeProvider>(fixture.Clock),
                     settings: deliveryKey is null ? null : ShopAffiliationTests.MerchantSettings(deliveryKey));
+#pragma warning restore CA2000
                 scenario = new Scenario(database, fixture, licensing, merchant, leasedSlot, ownsSlot);
             }
 
@@ -187,23 +187,32 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
         }
         catch
         {
-            if (scenario is not null)
-            {
-                await scenario.DisposeAsync();
-            }
-            else
-            {
-                if (fixture is not null)
-                {
-                    await fixture.DisposeAsync();
-                }
-
-                if (ownsSlot)
-                {
-                    leasedSlot.Dispose();
-                }
-            }
+            await DisposeFailedStartupAsync(ownsSlot, leasedSlot, fixture, scenario);
             throw;
+        }
+    }
+
+    private static async Task DisposeFailedStartupAsync(
+        bool ownsSlot,
+        LicensingSlotLease leasedSlot,
+        BillingDelegationFixture? fixture,
+        Scenario? scenario)
+    {
+        if (scenario is not null)
+        {
+            await scenario.DisposeAsync();
+        }
+        else
+        {
+            if (fixture is not null)
+            {
+                await fixture.DisposeAsync();
+            }
+
+            if (ownsSlot)
+            {
+                leasedSlot.Dispose();
+            }
         }
     }
 
@@ -222,7 +231,8 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
     internal static async Task<string> ShopAuthoritiesAsync(LicensingPostgreSqlFixture database, LicensingSlotLease slot) =>
         (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot),
             """
-            SELECT string_agg(id || ':' || shop_id || ':' || user_id || ':' || role || ':' || status || ':' || authority_version, ',' ORDER BY id)
+            SELECT string_agg(id || ':' || shop_id || ':' || user_id || ':' || role || ':' || status || ':' ||
+                authority_version, ',' ORDER BY id)
             FROM public.shop_memberships
             """))!;
 

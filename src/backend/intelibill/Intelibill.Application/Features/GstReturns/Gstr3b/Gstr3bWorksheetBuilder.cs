@@ -12,6 +12,7 @@ public sealed class Gstr3bOptions
 
 public sealed class Gstr3bWorksheetBuilder(IOptions<Gstr3bOptions> options)
 {
+#pragma warning disable CA1062 // An explicit null guard on source would change exception behavior.
     public Gstr3bFiguresDto Build(Gstr3bSources source)
     {
         var rows = new List<Gstr3bRowDto>();
@@ -48,6 +49,7 @@ public sealed class Gstr3bWorksheetBuilder(IOptions<Gstr3bOptions> options)
             source.Cases.RcmReferences, options.Value.DifferenceThreshold, source.RcmDocuments ?? [],
             source.InwardComparison.HeldItc, source.InwardComparison.ClaimedCredits ?? []);
     }
+#pragma warning restore CA1062
 
     private void AddItcRows(Gstr3bSources source, Gstr3bRcmCredit rcm, List<Gstr3bRowDto> rows)
     {

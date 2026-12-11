@@ -22,6 +22,7 @@ namespace Intelibill.Licensing.Infrastructure;
 
 public static class DependencyInjection
 {
+#pragma warning disable CA1062 // An explicit null guard on configuration would change exception behavior.
     public static IServiceCollection AddLicensingInfrastructure(
         this IServiceCollection services, IConfiguration configuration)
     {
@@ -64,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<ICataloguePublicationApproval, CataloguePublicationApproval>();
         return services.AddBootstrapPersistence();
     }
+#pragma warning restore CA1062
 
     public static IServiceCollection AddBootstrapPersistence(this IServiceCollection services)
     {

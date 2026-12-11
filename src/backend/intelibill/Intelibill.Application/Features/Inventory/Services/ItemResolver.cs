@@ -8,6 +8,7 @@ namespace Intelibill.Application.Features.Inventory.Services;
 internal sealed class ItemResolver(
     IItemRepository itemRepository) : IItemResolver
 {
+#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<Item>> ResolveAsync(
         Guid shopId,
         string name,
@@ -17,6 +18,7 @@ internal sealed class ItemResolver(
         Guid actorUserId,
         ItemResolutionContext context,
         CancellationToken cancellationToken)
+#pragma warning restore IB1004
     {
         var normalizedName = name.Trim();
         var normalizedBarcode = barcode.Trim();

@@ -16,6 +16,7 @@ public interface IGstr2bWorkbookRenderer
 public sealed class ExportGstr2bQueryHandler(
     Gstr2bReadService reader, IGstReturnReadStore snapshots, IGstr2bWorkbookRenderer workbooks)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<Gstr2bExportDto>> HandleAsync(ExportGstr2bQuery query, CancellationToken ct)
     {
@@ -37,6 +38,7 @@ public sealed class ExportGstr2bQueryHandler(
 
         return workbooks.Render(report.Value, query.Kind, ct);
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<Gstr2bReport>> ReadSnapshotAsync(ExportGstr2bQuery query, CancellationToken ct)
     {

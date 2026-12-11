@@ -35,7 +35,7 @@ public sealed class PreviewTrialExtensionCommandHandler(ITrialExtensionStore sto
             }
 
             var version = await store.ReadVersionAsync(account, shop, token);
-            return await TrialExtensionPreviews.ReadAsync(store, reader, clocks.Status, account, shop, version, facts, token);
+            return await TrialExtensionPreviews.ReadAsync(store, reader, clocks.Status, (account, shop, version), facts, token);
         }, ct);
     }
 }

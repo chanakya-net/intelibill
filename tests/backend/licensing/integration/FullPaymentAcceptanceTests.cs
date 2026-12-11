@@ -5,8 +5,10 @@ using static Intelibill.Licensing.Integration.Tests.SimulatorPurchaseFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 /// <summary>Composed acceptance over real PostgreSQL and signed delivery. Simulator funds, never live-provider proof.</summary>
 public sealed partial class FullPaymentAcceptanceTests(LicensingPostgreSqlFixture database) : IClassFixture<LicensingPostgreSqlFixture>
+#pragma warning restore CA1506
 {
     [Fact]
     public async Task InterruptedFullPaymentRetriesOneCompletePackageBeforeAcknowledgement()

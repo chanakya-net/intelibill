@@ -35,13 +35,11 @@ internal sealed partial class ScheduledCapacityReductionStore
         ScheduledCapacityReductionV1 s,
         StoredReductionShop[] shops,
         IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed,
-        Guid actor,
-        Guid key,
-        string requestHash,
-        Guid replay,
+        (Guid Actor, Guid Key, string RequestHash, Guid Replay) operation,
         DateTimeOffset now,
         CancellationToken ct)
     {
+        var (actor, key, requestHash, replay) = operation;
         var nextGen = s.ResolutionGeneration + 1;
         var digest = ReductionTransportV1.ObservationDigest(
                 shops
@@ -50,10 +48,7 @@ internal sealed partial class ScheduledCapacityReductionStore
         {
             var statementRow = CreateScheduledCapacityReductionResolutionRecordForResolveAndQueue(
                 s,
-                actor,
-                key,
-                requestHash,
-                replay,
+                (actor, key, requestHash, replay),
                 nextGen,
                 digest,
                 now);
@@ -133,9 +128,15 @@ internal sealed partial class ScheduledCapacityReductionStore
                 ct);
     }
 
-    internal Task AppendMessageAsync<T>(Guid eventId, Guid account, Guid routingShop, string kind, T payload,
-        DateTimeOffset nextAttemptAt, CancellationToken ct)
+    internal Task AppendMessageAsync<T>(
+        Guid eventId,
+        (Guid Account, Guid RoutingShop) route,
+        string kind,
+        T payload,
+        DateTimeOffset nextAttemptAt,
+        CancellationToken ct)
     {
+        var (account, routingShop) = route;
         var bytes = JsonSerializer.SerializeToUtf8Bytes(payload, EntitlementSnapshotsV1.Json);
         return new LeasedHttpOutbox(db).AppendAsync(eventId, account, routingShop, kind, bytes,
             SignedServiceAssertion.Digest(bytes), nextAttemptAt, ct);
@@ -168,56 +169,17 @@ internal sealed partial class ScheduledCapacityReductionStore
         var expiresAt = now.AddMinutes(5) < s.RenewalEndsAt ? now.AddMinutes(5) : s.RenewalEndsAt;
         var pageCount = (ordered.Length + ReductionTransportV1.ManifestPageSize - 1) / ReductionTransportV1.ManifestPageSize;
         var deliveryNow = EntitlementSnapshotsV1.Instant(clock);
-        for (var i = 0; i < pageCount; i++)
-        {
-            var slice = ordered.Skip(i * ReductionTransportV1.ManifestPageSize)
-                .Take(ReductionTransportV1.ManifestPageSize).ToArray();
-            var pageId = Guid.NewGuid();
-            var page = CreateManifestPage(
-                    pageId,
-                    s,
-                    orderId,
-                    routingShop,
-                    generation,
-                    i,
-                    pageCount,
-                    ordered.Length,
-                    retained.Length,
-                    sourceDigest,
-                    retainedDigest,
-                    expiresAt,
-                    slice);
-            await AppendMessageAsync(
-                    page.EventId,
-                    s.AccountId,
-                    routingShop,
-                    ReductionTransportV1.ManifestKind,
-                    page,
-                    deliveryNow.AddTicks(-10L * (pageCount - i)),
-                    ct);
-        }
+        var manifest = new ReductionManifest(
+            orderId, routingShop, generation, pageCount, ordered.Length, retained.Length, sourceDigest, retainedDigest, expiresAt);
+        await AppendManifestPagesAsync(s, manifest, ordered, deliveryNow, ct);
 
         var reserveId = Guid.NewGuid();
         var successorTermId = Guid.NewGuid();
-        var reserve = CreateReservation(
-                reserveId,
-                s,
-                orderId,
-                routingShop,
-                generation,
-                pageCount,
-                ordered.Length,
-                retained.Length,
-                sourceDigest,
-                retainedDigest,
-                expiresAt,
-                stored.ExpectedSourceRevision,
-                successorTermId);
+        var reserve = CreateReservation(reserveId, s, manifest, stored.ExpectedSourceRevision, successorTermId);
         // Manifest pages are stamped slightly earlier so outbox claims deliver manifests before Reserve immediately.
         await AppendMessageAsync(
                 reserveId,
-                s.AccountId,
-                routingShop,
+                (s.AccountId, routingShop),
                 ReductionTransportV1.ReserveKind,
                 reserve,
                 deliveryNow,
@@ -241,6 +203,29 @@ internal sealed partial class ScheduledCapacityReductionStore
             .SetProperty(persistedRow => persistedRow.ReserveExpiresAt, expiresAt)
             .SetProperty(persistedRow => persistedRow.SuccessorTermId, successorTermId),
                 ct) == 1;
+    }
+
+    private async Task AppendManifestPagesAsync(
+        ScheduledCapacityReductionV1 s,
+        ReductionManifest manifest,
+        ReductionManifestShopV1[] ordered,
+        DateTimeOffset deliveryNow,
+        CancellationToken ct)
+    {
+        for (var i = 0; i < manifest.PageCount; i++)
+        {
+            var slice = ordered.Skip(i * ReductionTransportV1.ManifestPageSize)
+                .Take(ReductionTransportV1.ManifestPageSize).ToArray();
+            var pageId = Guid.NewGuid();
+            var page = CreateManifestPage(pageId, s, manifest, i, slice);
+            await AppendMessageAsync(
+                    page.EventId,
+                    (s.AccountId, manifest.RoutingShop),
+                    ReductionTransportV1.ManifestKind,
+                    page,
+                    deliveryNow.AddTicks(-10L * (manifest.PageCount - i)),
+                    ct);
+        }
     }
 
     private async Task MarkDueReviewAsync(

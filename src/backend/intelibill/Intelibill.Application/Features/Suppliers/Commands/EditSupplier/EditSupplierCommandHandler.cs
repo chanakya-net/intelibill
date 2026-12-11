@@ -20,6 +20,7 @@ public sealed class EditSupplierCommandHandler(
     ILiveSessionAuthority authority,
     IUnitOfWork unitOfWork)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<SupplierDto>> HandleAsync(EditSupplierCommand command, CancellationToken cancellationToken)
     {
@@ -50,6 +51,7 @@ public sealed class EditSupplierCommandHandler(
             return Errors.Supplier.GstinAlreadyUsed;
         }
     }
+#pragma warning restore CA1062
 
     private async Task<ErrorOr<SupplierDto>> EditAsync(EditSupplierCommand command, ShopLicenceLease lease, CancellationToken ct)
     {

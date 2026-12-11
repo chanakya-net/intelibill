@@ -14,12 +14,14 @@ public sealed class GetCustomersQueryHandler(
     IShopRepository shopRepository,
     IBusinessClock businessClock)
 {
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<IReadOnlyList<CustomerDto>>> HandleAsync(GetCustomersQuery query, CancellationToken cancellationToken)
     {
         var customers = await customerRepository.GetByShopIdAsync(query.ShopId, cancellationToken);
         return await EnrichAsync(query.ShopId, customers, cancellationToken);
     }
+#pragma warning restore CA1062
 
     internal async Task<ErrorOr<IReadOnlyList<CustomerDto>>> EnrichAsync(
         Guid shopId,

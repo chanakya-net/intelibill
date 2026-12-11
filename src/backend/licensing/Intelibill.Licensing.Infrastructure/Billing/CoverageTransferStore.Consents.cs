@@ -16,11 +16,11 @@ internal sealed partial class CoverageTransferStore
         Guid account,
         Guid actor,
         Guid transfer,
-        string purpose,
-        string kind,
+        (string Purpose, string Kind) consent,
         CoverageTransferDecisionV1 d,
         CancellationToken ct)
     {
+        var (purpose, kind) = consent;
         var now = EntitlementSnapshotsV1.Instant(clock);
         if (await ProposalAsync(transfer, now, ct) is not { } p)
         {
@@ -66,14 +66,14 @@ internal sealed partial class CoverageTransferStore
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var inserted = await db.Database.ExecuteSqlAsync(
                 $"""
-                                    INSERT INTO public.coverage_transfer_consents (event_id, transfer_id, source_account_id, destination_account_id,
-                                        purpose, generation, kind, account_id, account_name, actor_id, member_id, authority_revision,
-                                        proposal_revision, terms_digest, operation_key, request_hash, recorded_at)
-                                    VALUES ({Guid.NewGuid()}, {transfer}, {p.SourceAccountId}, {p.DestinationAccountId}, {purpose},
-                                        {generation.Value}, {kind}, {account}, {name}, {actor}, {owner.Id}, {owner.Revision},
-                                        {p.ProposalRevision}, {p.TermsDigest}, {d.OperationKey}, {hash}, {now})
-                                    ON CONFLICT DO NOTHING
-                                    """,
+                INSERT INTO public.coverage_transfer_consents (event_id, transfer_id, source_account_id, destination_account_id,
+                    purpose, generation, kind, account_id, account_name, actor_id, member_id, authority_revision,
+                    proposal_revision, terms_digest, operation_key, request_hash, recorded_at)
+                VALUES ({Guid.NewGuid()}, {transfer}, {p.SourceAccountId}, {p.DestinationAccountId}, {purpose},
+                    {generation.Value}, {kind}, {account}, {name}, {actor}, {owner.Id}, {owner.Revision},
+                    {p.ProposalRevision}, {p.TermsDigest}, {d.OperationKey}, {hash}, {now})
+                ON CONFLICT DO NOTHING
+                """,
                 ct);
         return inserted == 1 ? await ViewAsync(transfer, account, actor, now, ct) : Errors.Coverage.TransferConsentInvalid;
     }

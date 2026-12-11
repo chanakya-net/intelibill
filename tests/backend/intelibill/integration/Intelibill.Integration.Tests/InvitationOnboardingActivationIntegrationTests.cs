@@ -20,8 +20,10 @@ using Microsoft.Extensions.Hosting;
 
 namespace Intelibill.Integration.Tests;
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
 [Collection("Integration Tests")]
 public sealed partial class InvitationOnboardingActivationIntegrationTests(PostgreSqlTestFixture fixture)
+#pragma warning restore CA1506
 {
     private const string SharedPassword = "Pass123!Aa";
     private const string NewMemberPassword = "NewMember123!Aa";

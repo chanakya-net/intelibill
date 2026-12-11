@@ -23,8 +23,8 @@ public sealed partial class ProviderSwitchTests
         var clock = new BillingDelegationClock { Now = WholeSecondStart };
         const string keyA = "rzp_test_a0310";
         var keyB = environmentB == "Test" ? "rzp_test_b0310" : "rzp_live_b0310";
-        var first = new FakeRazorpay(keyA, SecretA + "-api") { Clock = () => clock.Now, LoseCreateResponse = true };
-        var second = new FakeRazorpay(keyB, SecretB, sequenceStart: 1000) { Clock = () => clock.Now };
+        using var first = new FakeRazorpay(keyA, SecretA + "-api") { Clock = () => clock.Now, LoseCreateResponse = true };
+        using var second = new FakeRazorpay(keyB, SecretB, sequenceStart: 1000) { Clock = () => clock.Now };
         using var transport = new IdentityTransport(first, second, keyA, SecretA + "-api");
         var settings = RazorpayProfiles(accountB, environmentB, versionB, keyA, keyB);
         if (accountB == "acc_a0310" && environmentB == "Test")
@@ -137,11 +137,11 @@ public sealed partial class ProviderSwitchTests
     {
         var clock = new BillingDelegationClock { Now = WholeSecondStart };
         const string keyA = "rzp_test_a0310";
-        var first = new FakeRazorpay(
+        using var first = new FakeRazorpay(
             keyA,
             SecretA + "-api")
         { Clock = () => clock.Now, HoldWhen = c => c.StartsWith("POST ", StringComparison.Ordinal) };
-        var second = new FakeRazorpay("rzp_test_b0310", SecretB, sequenceStart: 1000) { Clock = () => clock.Now };
+        using var second = new FakeRazorpay("rzp_test_b0310", SecretB, sequenceStart: 1000) { Clock = () => clock.Now };
         using var transport = new IdentityTransport(first, second, keyA, SecretA + "-api");
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, clock,
             RazorpayProfiles("acc_b0310", "Test", "b/1", keyA, "rzp_test_b0310"), services =>

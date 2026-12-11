@@ -11,7 +11,9 @@ namespace Intelibill.Integration.Tests;
 /// physical movement is zero; the original fixture's physical quantity and policy stay intact.</summary>
 internal static class QuarantineFixture
 {
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     public static async Task SeedAsync(ApplicationDbContext db, Guid batchId, decimal quantity)
+#pragma warning restore CA1506
     {
         await using var tx = await db.Database.BeginTransactionAsync();
         var batch = await db.InventoryBatches.SingleAsync(x => x.Id == batchId);

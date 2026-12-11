@@ -12,8 +12,10 @@ public sealed partial class BillingAccountsTests(LicensingPostgreSqlFixture data
 {
     private static readonly Uri MerchantAccounts = new("/api/billing/accounts", UriKind.Relative);
 
+#pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     [Fact]
     public async Task MerchantOrigin_CreatesAndListsThroughDelegation()
+#pragma warning restore CA1506
     {
         await using var fixture = await BillingDelegationFixture.CreateAsync(database);
         await database.PrepareMerchantAsync(fixture.Slot!);

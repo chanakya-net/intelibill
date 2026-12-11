@@ -33,7 +33,8 @@ public sealed partial class AdminInvitationTests(LicensingPostgreSqlFixture data
     private const string SessionCookie = "Intelibill.Admin.FixtureSession";
     private const string EnrollmentCookie = "Intelibill.Admin.BootstrapEnrollment";
     private const string Capability = "admin.invitations.manage";
-    private static readonly Regex Link = new(@"https://localhost/auth/invitation#token=(i1_[A-Za-z0-9_-]{86})(?![A-Za-z0-9_-])");
+    [GeneratedRegex(@"https://localhost/auth/invitation#token=(i1_[A-Za-z0-9_-]{86})(?![A-Za-z0-9_-])")]
+    private static partial Regex LinkPattern();
 
     private sealed record Provider(
         NpgsqlConnectionStringBuilder Runtime,
@@ -137,7 +138,7 @@ public sealed partial class AdminInvitationTests(LicensingPostgreSqlFixture data
         Assert.Equal(expectedMessages, bodies.Length);
         return [.. bodies.Select(body =>
         {
-            var link = Link.Match(body);
+            var link = LinkPattern().Match(body);
             Assert.True(link.Success);
             return link.Groups[1].Value;
         })];

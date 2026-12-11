@@ -26,6 +26,7 @@ public static class AuditTableFormat
         return string.Create(CultureInfo.InvariantCulture, $"{invertedTicks:D19}_{eventId:N}");
     }
 
+#pragma warning disable CA1062 // An explicit null guard on item would change exception behavior.
     public static TableEntity ToTableEntity(AuditOutboxItem item)
     {
         var entity = new TableEntity(
@@ -39,6 +40,7 @@ public static class AuditTableFormat
         PopulateIndexedFields(entity, item.Payload);
         return entity;
     }
+#pragma warning restore CA1062
 
     public static IReadOnlyList<IReadOnlyList<TableEntity>> PartitionBatches(
         IReadOnlyList<TableEntity> entities,
@@ -64,7 +66,7 @@ public static class AuditTableFormat
             if (current.Count > 0 && (current.Count >= maxCount || currentBytes + entityBytes > maxBytes))
             {
                 batches.Add(current);
-                current = new List<TableEntity>(maxCount);
+                current = [with(maxCount)];
                 currentBytes = 0;
             }
 
@@ -80,6 +82,7 @@ public static class AuditTableFormat
         return batches;
     }
 
+#pragma warning disable CA1062 // An explicit null guard on entity would change exception behavior.
     public static int EstimateEntityBodyBytes(TableEntity entity)
     {
         var total = PerEntityFramingOverheadBytes;
@@ -99,6 +102,7 @@ public static class AuditTableFormat
 
         return total;
     }
+#pragma warning restore CA1062
 
     private static int EstimateJsonEscapedUtf8Bytes(string text)
     {

@@ -17,6 +17,7 @@ public sealed class GetSalesQueryHandler(
     private const int MaxPageSize = 100;
     private const int DefaultLookbackDays = 30;
 
+#pragma warning disable CA1062 // An early guard on query would change handler failure order.
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<SalesHistoryResultDto>> Handle(
         GetSalesQuery query,
@@ -64,7 +65,22 @@ public sealed class GetSalesQueryHandler(
         var (rows, totalCount) = await saleRepository.GetHistoryAsync(filter, cancellationToken);
         var summary = await saleRepository.GetHistorySummaryAsync(query.ShopId, startDate, endDate, cancellationToken);
 
-        var items = rows.Select(s => new SaleListItemDto(
+        var items = rows.Select(ToListItem).ToList();
+
+        return new SalesHistoryResultDto(
+            Items: items,
+            TotalCount: totalCount,
+            PageNumber: pageNumber,
+            PageSize: pageSize,
+            Summary: new SalesHistorySummaryDto(
+                summary.PeriodSales,
+                summary.InvoiceCount,
+                summary.RefundAmount, summary.CancellationAmount, summary.CancellationCount));
+    }
+#pragma warning restore CA1062
+
+    private static SaleListItemDto ToListItem(SaleHistoryReadModel s) =>
+        new SaleListItemDto(
             s.SaleId,
             s.InvoiceNumber,
             s.CustomerId,
@@ -87,16 +103,5 @@ public sealed class GetSalesQueryHandler(
         {
             CancellationReference = s.CancellationReference,
             CancelledAt = s.CancelledAt,
-        }).ToList();
-
-        return new SalesHistoryResultDto(
-            Items: items,
-            TotalCount: totalCount,
-            PageNumber: pageNumber,
-            PageSize: pageSize,
-            Summary: new SalesHistorySummaryDto(
-                summary.PeriodSales,
-                summary.InvoiceCount,
-                summary.RefundAmount, summary.CancellationAmount, summary.CancellationCount));
-    }
+        };
 }

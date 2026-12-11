@@ -20,7 +20,9 @@ internal sealed partial class IdentityMailWorker(IServiceScopeFactory scopes, IL
             try
             { await DeliverOneAsync(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+#pragma warning disable CA1031 // A failed pass must not stop subsequent work.
             catch (Exception) { LogDeliveryFailure(logger); } // Never log exceptions carrying URLs, payloads or SMTP secrets.
+#pragma warning restore CA1031
         }
     }
     internal async Task DeliverOneAsync(CancellationToken ct)

@@ -75,8 +75,9 @@ public sealed partial class PaymentConfirmationTests
         await TransferOwnershipAsync(fixture, purchase);
         await CheckoutQuoteTests.RetirePlanAsync(fixture.Trial, purchase.Quote);
         await CheckoutQuoteTests.PublishPlanAsync(fixture.Trial, monthlyPricePaise: 99000);
-        await LicensingPostgreSqlFixture.ExecuteAsync(new NpgsqlConnectionStringBuilder(fixture.Delivery.MerchantDb.ConnectionString),
-            $"UPDATE public.shops SET name = 'Renamed after issuance' WHERE id = '{purchase.Payer.ShopId:D}'; UPDATE public.users SET first_name = 'Changed profile' WHERE id = '{purchase.Payer.UserId:D}'");
+        await LicensingPostgreSqlFixture.ExecuteAsync([with(fixture.Delivery.MerchantDb.ConnectionString)],
+            $"UPDATE public.shops SET name = 'Renamed after issuance' WHERE id = '{purchase.Payer.ShopId:D}'; " +
+            $"UPDATE public.users SET first_name = 'Changed profile' WHERE id = '{purchase.Payer.UserId:D}'");
         await fixture.Delivery.DrainAsync(source: true);
         await fixture.Delivery.DrainAsync(source: false);
     }

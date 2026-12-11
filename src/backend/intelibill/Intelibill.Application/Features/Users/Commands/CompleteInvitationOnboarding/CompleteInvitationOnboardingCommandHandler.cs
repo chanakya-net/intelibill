@@ -17,6 +17,7 @@ public sealed class CompleteInvitationOnboardingCommandHandler(
     IAuthSessionService sessions,
     TimeProvider clock)
 {
+#pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<AuthResult>> HandleAsync(
         CompleteInvitationOnboardingCommand command,
@@ -47,17 +48,13 @@ public sealed class CompleteInvitationOnboardingCommandHandler(
             return Errors.Users.InvitationOnboardingUnavailable;
         }
 
-        var invitation = await authority.LockInvitationAsync(command.InvitationId, cancellationToken);
-        if (invitation is null || !invitation.IsPending(now) || !InvitationTokens.Matches(invitation.TokenHash, command.Token))
+        var locked = await LockInvitationAndCheckInviterAsync(command, now, cancellationToken);
+        if (locked.IsError)
         {
-            return Errors.Users.InvitationOnboardingUnavailable;
+            return locked.Errors;
         }
 
-        var inviter = await authority.LockMembershipAsync(invitation.ShopId, invitation.InvitedByUserId, cancellationToken);
-        if (!IsInviterAuthorityCurrent(inviter, invitation))
-        {
-            return Errors.Users.InvitationOnboardingUnavailable;
-        }
+        var invitation = locked.Value;
 
         var resolution = await ResolvePendingAccountAsync(invitation, cancellationToken);
         if (resolution.IsError)
@@ -97,9 +94,30 @@ public sealed class CompleteInvitationOnboardingCommandHandler(
         }
 
         var auth = await ActivateAndIssueSessionAsync(
-            pendingUser, shop, invitation, existingMembership, command.Password, decidedAt, cancellationToken);
+            pendingUser, shop, (invitation, existingMembership), command.Password, decidedAt, cancellationToken);
 
         return await authority.CommitAsync(cancellationToken) ? auth : Errors.Users.InvitationRequiresSignIn;
+    }
+#pragma warning restore CA1062
+
+    private async Task<ErrorOr<ShopInvitation>> LockInvitationAndCheckInviterAsync(
+        CompleteInvitationOnboardingCommand command,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var invitation = await authority.LockInvitationAsync(command.InvitationId, cancellationToken);
+        if (invitation is null || !invitation.IsPending(now) || !InvitationTokens.Matches(invitation.TokenHash, command.Token))
+        {
+            return Errors.Users.InvitationOnboardingUnavailable;
+        }
+
+        var inviter = await authority.LockMembershipAsync(invitation.ShopId, invitation.InvitedByUserId, cancellationToken);
+        if (!IsInviterAuthorityCurrent(inviter, invitation))
+        {
+            return Errors.Users.InvitationOnboardingUnavailable;
+        }
+
+        return invitation;
     }
 
     private async Task<ErrorOr<User>> ResolvePendingAccountAsync(ShopInvitation invitation, CancellationToken ct)
@@ -128,12 +146,13 @@ public sealed class CompleteInvitationOnboardingCommandHandler(
     private async Task<AuthResult> ActivateAndIssueSessionAsync(
         User pendingUser,
         Shop shop,
-        ShopInvitation invitation,
-        ShopMembership? existingMembership,
+        (ShopInvitation Invitation, ShopMembership? ExistingMembership) access,
         string password,
         DateTimeOffset decidedAt,
         CancellationToken ct)
     {
+        var (invitation, existingMembership) = access;
+
         pendingUser.ActivateFromInvitation(invitation.Email, passwordHasher.Hash(password));
 
         var wasInactive = existingMembership is { IsActive: false };
