@@ -254,3 +254,12 @@ PostgreSQL's null, formatting or cast-error semantics.
 or recover savepoints. A timestamp-valued local session setting preserves the server's timestamp-to-text conversion.
 Native void functions are projected as `function(...) IS NULL` over the single inline row: their result is never
 materialized as CLR text, and the function call must not be pruned by replacing its projection with a constant.
+
+Row-lock validation walks the outer EF query-source chain before translation. Only supported single-base-table
+queries may carry lock tags; existence/aggregate terminals, joins, includes, grouping, distinct/set operations
+and nested tag scopes fail before a command is sent. Command validation refuses reserved line-comment tags
+that occur after SQL, accounting for PostgreSQL quoted strings, identifiers, dollar-quoted bodies and nested
+block comments. This makes interceptor misordering an error, not an unlocked query.
+
+Register the stateless `RowLockCommandInterceptor.Instance` consistently: query-compilation interceptors are
+EF singleton services, so creating a new instance for each context defeats EF's internal provider cache.

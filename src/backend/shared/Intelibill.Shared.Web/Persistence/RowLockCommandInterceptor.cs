@@ -7,8 +7,10 @@ namespace Intelibill.Shared.Web.Persistence;
 /// Applies the PostgreSQL lock clause to the final SELECT, after EF has composed limits and projections (including xmin).
 /// Tagged queries must not use split queries or include unrelated tables: the clause locks all selected tables.
 /// </summary>
-public sealed class RowLockCommandInterceptor : DbCommandInterceptor
+public sealed partial class RowLockCommandInterceptor : DbCommandInterceptor, IQueryExpressionInterceptor
 {
+    public static RowLockCommandInterceptor Instance { get; } = new();
+
     public override InterceptionResult<DbDataReader> ReaderExecuting(
         DbCommand command,
         CommandEventData eventData,
@@ -74,7 +76,7 @@ public sealed class RowLockCommandInterceptor : DbCommandInterceptor
         {
             var end = statement.IndexOf('\n');
             var comment = (end < 0 ? statement : statement[..end]).TrimEnd();
-            var candidate = LockClause(comment);
+            var candidate = RowLockSqlTags.Clause(comment);
             if (candidate is not null)
             {
                 if (clause is not null && clause != candidate)
@@ -85,6 +87,9 @@ public sealed class RowLockCommandInterceptor : DbCommandInterceptor
             statement = end < 0 ? [] : statement[(end + 1)..].TrimStart();
         }
 
+        if (RowLockSqlTags.ContainsLockTag(statement))
+            throw new InvalidOperationException(
+                "Row-lock tags must precede all SQL; register the lock interceptor before SQL-prepending interceptors.");
         if (clause is null)
             return;
         if (!statement.StartsWith("SELECT ", StringComparison.OrdinalIgnoreCase)
@@ -102,12 +107,4 @@ public sealed class RowLockCommandInterceptor : DbCommandInterceptor
         command.CommandText = $"{command.CommandText.TrimEnd().TrimEnd(';')}\n{clause}";
     }
 
-    private static string? LockClause(ReadOnlySpan<char> comment) => comment switch
-    {
-        "-- " + RowLockQueryableExtensions.UpdateTag => "FOR UPDATE",
-        "-- " + RowLockQueryableExtensions.NoKeyUpdateTag => "FOR NO KEY UPDATE",
-        "-- " + RowLockQueryableExtensions.ShareTag => "FOR SHARE",
-        "-- " + RowLockQueryableExtensions.SkipLockedTag => "FOR UPDATE SKIP LOCKED",
-        _ => null,
-    };
 }

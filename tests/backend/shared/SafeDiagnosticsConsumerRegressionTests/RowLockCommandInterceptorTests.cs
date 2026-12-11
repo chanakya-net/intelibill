@@ -9,7 +9,7 @@ namespace Intelibill.SafeDiagnosticsConsumerRegressionTests;
 
 public sealed class RowLockCommandInterceptorTests
 {
-    private static RowLockCommandInterceptor CreateSut() => new();
+    private static RowLockCommandInterceptor CreateSut() => RowLockCommandInterceptor.Instance;
 
     [Theory]
     [InlineData("for-update")]
@@ -52,6 +52,42 @@ public sealed class RowLockCommandInterceptorTests
         var sut = CreateSut();
         using var db = CreateDb();
         const string sql = "SELECT '-- intelibill:lock:for-update'";
+        using var command = new NpgsqlCommand(sql);
+
+        sut.ReaderExecuting(command, Event(db, command), default);
+
+        Assert.Equal(sql, command.CommandText);
+    }
+
+    [Theory]
+    [InlineData("SET LOCAL statement_timeout = '1s';\n-- intelibill:lock:for-update\nSELECT 1")]
+    [InlineData("SELECT set_config('app.scope', 'value', true);\n-- intelibill:lock:for-share\nSELECT 1")]
+    public async Task SqlBeforeTheLockTagFailsInsteadOfSilentlyDroppingTheLock(string sql)
+    {
+        var sut = CreateSut();
+        await using var db = CreateDb();
+        await using var command = new NpgsqlCommand(sql);
+        var eventData = Event(db, command);
+
+        var sync = Assert.Throws<InvalidOperationException>(() => sut.ReaderExecuting(command, eventData, default));
+        var asyncError = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await sut.ReaderExecutingAsync(command, eventData, default));
+
+        Assert.Contains("must precede all SQL", sync.Message, StringComparison.Ordinal);
+        Assert.Equal(sync.Message, asyncError.Message);
+        Assert.Equal(sql, command.CommandText);
+    }
+
+    [Theory]
+    [InlineData("SELECT 'text\n-- intelibill:lock:for-update\nmore text'")]
+    [InlineData("SELECT E'text\\\'quoted\n-- intelibill:lock:for-update\nmore text'")]
+    [InlineData("SELECT $$text\n-- intelibill:lock:for-update\nmore text$$")]
+    [InlineData("SELECT $body$text\n-- intelibill:lock:for-update\nmore text$body$")]
+    [InlineData("/* outer /* nested */\n-- intelibill:lock:for-update\n*/ SELECT 1")]
+    public void ReservedTagTextInsideQuotedValuesOrBlockCommentsDoesNotRequestALock(string sql)
+    {
+        var sut = CreateSut();
+        using var db = CreateDb();
         using var command = new NpgsqlCommand(sql);
 
         sut.ReaderExecuting(command, Event(db, command), default);

@@ -7,7 +7,7 @@ namespace Intelibill.SafeDiagnosticsConsumerRegressionTests;
 public sealed class PostgresRowLockTests(PostgresPersistenceFixture database) : IClassFixture<PostgresPersistenceFixture>
 {
     private PersistenceTestDb CreateSut(params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors) =>
-        new(database.ConnectionString, [new RowLockCommandInterceptor(), .. interceptors]);
+        new(database.ConnectionString, [RowLockCommandInterceptor.Instance, .. interceptors]);
 
     [Theory]
     [InlineData("FOR UPDATE")]
@@ -140,6 +140,39 @@ public sealed class PostgresRowLockTests(PostgresPersistenceFixture database) : 
         var available = await second.Rows.OrderBy(row => row.Id).ForUpdateSkipLocked().ToListAsync();
 
         Assert.Equal([2, 3], available.Select(row => row.Id));
+    }
+
+    [Theory]
+    [InlineData("Any")]
+    [InlineData("Count")]
+    [InlineData("Join")]
+    [InlineData("SelectMany")]
+    [InlineData("Distinct")]
+    [InlineData("GroupBy")]
+    [InlineData("Include")]
+    [InlineData("NestedTag")]
+    public async Task UnsafeLockQueryShapesAreRejectedBeforeSendingSql(string shape)
+    {
+        var capture = new PersistenceCommandCapture();
+        await using var db = CreateSut(capture);
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var query = db.Rows.ForUpdate();
+        Func<Task> execute = shape switch
+        {
+            "Any" => () => query.AnyAsync(),
+            "Count" => () => query.CountAsync(),
+            "Join" => () => query.Join(db.Rows, row => row.Id, row => row.Id, (row, other) => row).ToListAsync(),
+            "SelectMany" => () => query.SelectMany(row => db.Rows).ToListAsync(),
+            "Distinct" => () => query.Distinct().ToListAsync(),
+            "GroupBy" => () => query.GroupBy(row => row.Value).Select(group => group.Count()).ToListAsync(),
+            "Include" => () => query.Include("Unmapped").ToListAsync(),
+            _ => () => db.Rows.Where(row => db.Rows.ForShare().Any(other => other.Id == row.Id)).ToListAsync(),
+        };
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(execute);
+
+        Assert.Contains("Row-lock tags", error.Message, StringComparison.Ordinal);
+        Assert.Empty(capture.Commands);
     }
 
     [Fact]

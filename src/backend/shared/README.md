@@ -104,3 +104,10 @@ checks. Timestamp session settings use PostgreSQL's original `timestamptz::text`
 are explicitly cast to JSONB, and root serialization remains PostgreSQL's JSONB-to-text conversion. SQL NULL,
 JSON null and missing keys retain their different meanings. Typed `ToJson()` entities remain the preferred mapping
 for domain-owned JSON documents.
+
+The row-lock interceptor also validates query compilation: aggregates/existence checks, joins, includes, grouping,
+set operations and nested lock tags are refused rather than appearing to lock the intended row. Lock tags found
+after prepended SQL fail loudly; quoted values and block comments cannot impersonate a reserved query tag.
+
+Register the stateless `RowLockCommandInterceptor.Instance` consistently: query-compilation interceptors are
+EF singleton services, so creating a new instance for each context defeats EF's internal provider cache.

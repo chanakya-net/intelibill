@@ -124,7 +124,7 @@ public partial class ApplicationDbContext(
     {
         var interceptors = optionsBuilder.Options.FindExtension<CoreOptionsExtension>()?.Interceptors;
         if (interceptors?.OfType<RowLockCommandInterceptor>().Any() != true)
-            optionsBuilder.AddInterceptors(new RowLockCommandInterceptor());
+            optionsBuilder.AddInterceptors(RowLockCommandInterceptor.Instance);
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

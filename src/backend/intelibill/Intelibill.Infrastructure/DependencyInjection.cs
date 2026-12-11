@@ -100,7 +100,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Features.GstReturns.Gstr2b.Queries.IGstr2bWorkbookRenderer,
             Services.Exports.Gstr2bWorkbookRenderer>();
         // Validate locking queries before tenant context is prepended to autocommit commands.
-        services.AddSingleton<IInterceptor, RowLockCommandInterceptor>();
+        services.AddSingleton<IInterceptor>(RowLockCommandInterceptor.Instance);
         services.AddScoped<IInterceptor, TenantContextCommandInterceptor>();
         services.AddScoped<IInterceptor, TenantContextTransactionInterceptor>();
         services.AddSingleton<RequestDatabaseTelemetryAccessor>();
