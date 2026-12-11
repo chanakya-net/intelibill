@@ -1,3 +1,5 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
+using Intelibill.Shared.Web.Persistence;
 using System.Security.Cryptography;
 using System.Text;
 using ErrorOr;
@@ -60,52 +62,48 @@ internal sealed partial class BillingContactStore(
             ct);
     }
 
-    public async Task<ErrorOr<BillingContactsPageV1>> ListAsync(
-        Guid accountId,
-        Guid? after,
-        int take,
-        CancellationToken ct)
+    public async Task<ErrorOr<BillingContactsPageV1>> ListAsync(Guid accountId, Guid? after, int take, CancellationToken ct)
     {
         DateTimeOffset? cursorApprovedAt = null;
         if (after is { } cursorId)
         {
-            var found = await db.Database.SqlQuery<DateTimeOffset>($"""
-                SELECT approved_at AS "Value"
-                FROM public.billing_notice_contacts
-                WHERE account_id = {accountId} AND id = {cursorId}
-                """).ToListAsync(ct);
+            var found = await db.Set<Intelibill.Licensing.Domain.Entities.BillingNoticeContact>()
+                .AsNoTracking()
+                .Where(
+                    persistedRow => (persistedRow.AccountId == accountId
+                    && persistedRow.Id == cursorId))
+                .Select(persistedRow => persistedRow.ApprovedAt)
+                .ToListAsync(ct);
             if (found is not [var value])
                 return Errors.Notifications.InvalidCursor;
             cursorApprovedAt = value;
         }
 
-        var totalCount = await db.Database.SqlQuery<int>($"""
-            SELECT count(*)::int AS "Value"
-            FROM public.billing_notice_contacts
-            WHERE account_id = {accountId}
-            """).SingleAsync(ct);
-
+        var totalCount = await db.Set<Intelibill.Licensing.Domain.Entities.BillingNoticeContact>()
+            .AsNoTracking()
+            .Where(persistedRow => persistedRow.AccountId == accountId)
+            .CountAsync(ct);
         var clamped = Math.Clamp(take, 1, LicenseNoticesV1.ContactPageSize);
-        var rows = await db.Database.SqlQuery<ContactRow>($"""
-            SELECT id, account_id, merchant_user_id, destination_hash, destination_hint, locale,
-                approved_at, verification_token_hash, verification_expires_at, verified_at,
-                opted_in_at, revoked_at, revision
-            FROM public.billing_notice_contacts
-            WHERE account_id = {accountId}
-              AND ({after}::uuid IS NULL OR (approved_at, id) > ({cursorApprovedAt}, {after}::uuid))
-            ORDER BY approved_at ASC, id ASC
-            LIMIT {clamped + 1}
-            """).ToListAsync(ct);
-
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
+        var rows = await db.Database.SqlQuery<ContactRow>(
+                $"""
+                                    SELECT id, account_id, merchant_user_id, destination_hash, destination_hint, locale,
+                                        approved_at, verification_token_hash, verification_expires_at, verified_at,
+                                        opted_in_at, revoked_at, revision
+                                    FROM public.billing_notice_contacts
+                                    WHERE account_id = {accountId}
+                                      AND ({after}::uuid IS NULL OR (approved_at, id) > ({cursorApprovedAt}, {after}::uuid))
+                                    ORDER BY approved_at ASC, id ASC
+                                    LIMIT {clamped + 1}
+                                    """)
+            .ToListAsync(ct);
         var hasMore = rows.Count > clamped;
-        var items = rows.Take(clamped).Select(ToContract).ToArray();
-        var nextCursor = hasMore && items.Length > 0 ? items[^1].ContactId : (Guid?)null;
-        return new BillingContactsPageV1(
-            LicenseNoticesV1.SchemaVersion,
-            accountId,
-            totalCount,
-            items,
-            nextCursor);
+        var items = rows
+            .Take(clamped)
+            .Select(ToContract).ToArray();
+        var nextCursor = hasMore
+                && items.Length > 0 ? items[^1].ContactId : (Guid?)null;
+        return new BillingContactsPageV1(LicenseNoticesV1.SchemaVersion, accountId, totalCount, items, nextCursor);
     }
 
     private async Task<ErrorOr<BillingContactV1>?> CheckExistingApproveAsync(
@@ -136,15 +134,18 @@ internal sealed partial class BillingContactStore(
         byte[] destinationHash,
         Guid? merchantUserId,
         CancellationToken ct) =>
-        db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (
-                SELECT FROM public.billing_notice_contacts
-                WHERE account_id = {accountId}
-                  AND revoked_at IS NULL
-                  AND (destination_hash = {destinationHash}
-                       OR ({merchantUserId}::uuid IS NOT NULL AND merchant_user_id = {merchantUserId}::uuid))
-            ) AS "Value"
-            """).SingleAsync(ct);
+        db.SelectScalar(
+            () => ((
+        from persistedRow179 in db.Set<Intelibill.Licensing.Domain.Entities.BillingNoticeContact>()
+        .AsNoTracking()
+        where (((persistedRow179.AccountId == accountId)
+            && (persistedRow179.RevokedAt == null))
+            && (((persistedRow179.DestinationHash == destinationHash)
+            || (((merchantUserId != null)
+            && (persistedRow179.MerchantUserId != null
+            && persistedRow179.MerchantUserId == merchantUserId))))))
+        select 1)).Any())
+        .SingleAsync(ct);
 
     private async Task<BillingContactV1> InsertApprovedContactAsync(
         Guid accountId,
@@ -166,7 +167,7 @@ internal sealed partial class BillingContactStore(
             request.MerchantUserId,
             destinationHash,
             now);
-
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_notice_contacts (
                 id, account_id, merchant_user_id, destination_hash, protected_destination,
@@ -208,6 +209,7 @@ internal sealed partial class BillingContactStore(
     {
         var id = Guid.NewGuid();
         var ciphertext = protector.ProtectProof(accountId, contactId, id, token);
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         return db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.notification_email_deliveries
                 (id, account_id, proof_contact_id, protected_proof, due_at, state, attempts, next_attempt_at)
@@ -215,38 +217,79 @@ internal sealed partial class BillingContactStore(
             """, ct);
     }
 
-    private Task<ContactRow?> ReadContactForAccountAsync(Guid accountId, Guid contactId, CancellationToken ct) =>
-        db.Database.SqlQuery<ContactRow>($"""
-            SELECT id, account_id, merchant_user_id, destination_hash, destination_hint, locale,
-                approved_at, verification_token_hash, verification_expires_at, verified_at,
-                opted_in_at, revoked_at, revision
-            FROM public.billing_notice_contacts
-            WHERE account_id = {accountId} AND id = {contactId}
-            """).SingleOrDefaultAsync(ct);
+    private Task<ContactRow?> ReadContactForAccountAsync(
+        Guid accountId,
+        Guid contactId,
+        CancellationToken ct) =>
+        db.Set<Intelibill.Licensing.Domain.Entities.BillingNoticeContact>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => (persistedRow.AccountId == accountId
+            && persistedRow.Id == contactId))
+        .Select(
+            persistedRow => new ContactRow(
+            persistedRow.Id,
+            persistedRow.AccountId,
+            (Guid?)persistedRow.MerchantUserId,
+            persistedRow.DestinationHash,
+            persistedRow.DestinationHint,
+            persistedRow.Locale,
+            persistedRow.ApprovedAt,
+            persistedRow.VerificationTokenHash,
+            (DateTimeOffset?)persistedRow.VerificationExpiresAt,
+            (DateTimeOffset?)persistedRow.VerifiedAt,
+            (DateTimeOffset?)persistedRow.OptedInAt,
+            (DateTimeOffset?)persistedRow.RevokedAt,
+            (int)persistedRow.Revision))
+        .SingleOrDefaultAsync(ct);
 
-    private Task<ContactRow?> LockContactForAccountAsync(Guid accountId, Guid contactId, CancellationToken ct) =>
-        db.Database.SqlQuery<ContactRow>($"""
-            SELECT id, account_id, merchant_user_id, destination_hash, destination_hint, locale,
-                approved_at, verification_token_hash, verification_expires_at, verified_at,
-                opted_in_at, revoked_at, revision
-            FROM public.billing_notice_contacts
-            WHERE account_id = {accountId} AND id = {contactId}
-            FOR UPDATE
-            """).SingleOrDefaultAsync(ct);
+    private Task<ContactRow?> LockContactForAccountAsync(
+        Guid accountId,
+        Guid contactId,
+        CancellationToken ct) =>
+        db.Set<Intelibill.Licensing.Domain.Entities.BillingNoticeContact>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => (persistedRow.AccountId == accountId
+            && persistedRow.Id == contactId))
+        .ForUpdate()
+        .Select(
+            persistedRow => new ContactRow(
+            persistedRow.Id,
+            persistedRow.AccountId,
+            (Guid?)persistedRow.MerchantUserId,
+            persistedRow.DestinationHash,
+            persistedRow.DestinationHint,
+            persistedRow.Locale,
+            persistedRow.ApprovedAt,
+            persistedRow.VerificationTokenHash,
+            (DateTimeOffset?)persistedRow.VerificationExpiresAt,
+            (DateTimeOffset?)persistedRow.VerifiedAt,
+            (DateTimeOffset?)persistedRow.OptedInAt,
+            (DateTimeOffset?)persistedRow.RevokedAt,
+            (int)persistedRow.Revision))
+        .SingleOrDefaultAsync(ct);
 
     private Task<OperationRow?> ReadOperationAsync(
         Guid accountId,
         string action,
         Guid operationKey,
         CancellationToken ct) =>
-        db.Database.SqlQuery<OperationRow>($"""
-            SELECT contact_id, actor_id, payload_hash, resulting_revision
-            FROM public.billing_notice_contact_operations
-            WHERE account_id = {accountId}
-              AND action = {action}
-              AND operation_key = {operationKey}
-            """).SingleOrDefaultAsync(ct);
+        db.Set<Intelibill.Licensing.Domain.Entities.BillingNoticeContactOperation>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => ((persistedRow.AccountId == accountId
+            && persistedRow.Action == action)
+            && persistedRow.OperationKey == operationKey))
+        .Select(
+            persistedRow => new OperationRow(
+            persistedRow.ContactId,
+            (Guid?)persistedRow.ActorId,
+            persistedRow.PayloadHash,
+            (int)persistedRow.ResultingRevision))
+        .SingleOrDefaultAsync(ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
     private Task<int> RecordOperationAsync(
         Guid accountId,
         string action,
@@ -265,6 +308,7 @@ internal sealed partial class BillingContactStore(
                 {payloadHash}, {resultingRevision}, {recordedAt})
             """, ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
     private Task<int> AppendEventAsync(
         Guid contactId,
         Guid accountId,

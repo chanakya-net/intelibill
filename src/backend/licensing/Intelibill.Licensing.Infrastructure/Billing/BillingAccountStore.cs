@@ -1,3 +1,5 @@
+using Intelibill.Shared.Web.Persistence;
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -14,6 +16,7 @@ internal sealed class BillingAccountStore(LicensingDbContext db) : IBillingAccou
     public async Task<bool> TryCreateAsync(BillingAccount account, BillingAccountMember owner,
         CancellationToken cancellationToken)
     {
+        // Raw SQL reason: Account bootstrap lacks SELECT authority until its owner exists; INSERT must not add a RETURNING read.
         var inserted = await ReferenceInsert.RunAsync(db, "billing_accounts", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_accounts
                 (id, name, created_by_merchant_user_id, creation_key, creation_request_hash, created_at)
@@ -23,6 +26,7 @@ internal sealed class BillingAccountStore(LicensingDbContext db) : IBillingAccou
         if (inserted != 1)
             return false;
 
+        // Raw SQL reason: Account bootstrap lacks SELECT authority until its owner exists; INSERT must not add a RETURNING read.
         await ReferenceInsert.RunAsync(db, "billing_account_members", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_account_members
                 (id, account_id, merchant_user_id, role, status, revision, created_at)
@@ -36,29 +40,50 @@ internal sealed class BillingAccountStore(LicensingDbContext db) : IBillingAccou
 
     public async Task<StoredBillingAccount?> FindAsync(Guid accountId, Guid actorId, CancellationToken cancellationToken)
     {
-        var rows = await db.Database.SqlQuery<AccountRow>($"""
-            SELECT a.id, a.name, a.business_reference, a.created_by_merchant_user_id, a.creation_request_hash, a.created_at, m.role
-            FROM public.billing_accounts a
-            JOIN public.billing_account_members m ON m.account_id = a.id
-            WHERE a.id = {accountId} AND m.merchant_user_id = {actorId}
-              AND m.status = {(int)BillingAccountMemberStatus.Active}
-            """).ToListAsync(cancellationToken);
-        return rows is [var row]
-            ? new StoredBillingAccount(row.Id, row.Name, row.CreatedByMerchantUserId, row.CreationRequestHash,
-                row.CreatedAt, (BillingAccountRole)row.Role, row.BusinessReference)
-            : null;
+        var rows = await (
+            from a in db.Set<Intelibill.Licensing.Domain.Entities.BillingAccount>()
+            .AsNoTracking()
+            from m in db.Set<Intelibill.Licensing.Domain.Entities.BillingAccountMember>()
+            .AsNoTracking()
+            .Where(m => (m.AccountId == a.Id))
+            where (((a.Id == accountId)
+                && (m.MerchantUserId == actorId))
+                && (m.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus.Active)))
+            select new AccountRow(
+                a.Id,
+                a.Name,
+                a.CreatedByMerchantUserId,
+                a.CreationRequestHash,
+                a.CreatedAt,
+                (int)m.Role,
+                EF
+            .Property<System.String>(a, "BusinessReference")))
+            .ToListAsync(cancellationToken);
+        return rows is [var row] ? new StoredBillingAccount(
+                row.Id,
+                row.Name,
+                row.CreatedByMerchantUserId,
+                row.CreationRequestHash,
+                row.CreatedAt,
+                (BillingAccountRole)row.Role,
+                row.BusinessReference) : null;
     }
 
-    public async Task<IReadOnlyList<Guid>> ListActorAccountIdsAsync(Guid actorId, Guid? after, int limit,
+    public async Task<IReadOnlyList<Guid>> ListActorAccountIdsAsync(
+        Guid actorId,
+        Guid? after,
+        int limit,
         CancellationToken cancellationToken) =>
-        await db.Database.SqlQuery<Guid>($"""
-            SELECT account_id AS "Value"
-            FROM public.billing_account_members
-            WHERE merchant_user_id = {actorId} AND status = {(int)BillingAccountMemberStatus.Active}
-            AND account_id > {after ?? Guid.Empty}
-            ORDER BY account_id
-            LIMIT {limit}
-            """).ToListAsync(cancellationToken);
+        await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccountMember>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => ((persistedRow.MerchantUserId == actorId
+            && persistedRow.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus.Active))
+            && persistedRow.AccountId.CompareTo(after ?? Guid.Empty) > 0))
+        .OrderBy(persistedRow => persistedRow.AccountId)
+        .Take(limit)
+        .Select(persistedRow => persistedRow.AccountId)
+        .ToListAsync(cancellationToken);
 
     private sealed record AccountRow(Guid Id, string Name, Guid CreatedByMerchantUserId, byte[] CreationRequestHash,
         DateTimeOffset CreatedAt, int Role, string BusinessReference);

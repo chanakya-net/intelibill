@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Data;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
@@ -25,19 +26,21 @@ public sealed class TallyExports(
     ITenantFileStore fileStore,
     TimeProvider clock) : ITallyExports
 {
+
     public async Task<ErrorOr<TallyExportFile>> ExportAsync(TallyExportRequest request, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         string? writtenStorageKey = null;
-
         try
         {
             ShopTallySettings? settings;
             if (request.BatchId is null)
             {
-                await db.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", ct);
-                settings = await db.ShopTallySettings.AsNoTracking().SingleOrDefaultAsync(row => row.ShopId == request.ShopId, ct);
+                await db.SetReadOnlyAsync(ct);
+                settings = await db.ShopTallySettings
+                    .AsNoTracking()
+                    .SingleOrDefaultAsync(row => row.ShopId == request.ShopId, ct);
             }
             else
             {
@@ -50,7 +53,8 @@ public sealed class TallyExports(
                 settings = await tracking.LockProfileAsync(request.ShopId, ct);
             }
 
-            if (!TallyProfileRules.IsName(settings?.CompanyName) || settings is null)
+            if (!TallyProfileRules.IsName(settings?.CompanyName)
+                    || settings is null)
             {
                 return Errors.TallyExport.ProfileMissing;
             }
@@ -77,7 +81,8 @@ public sealed class TallyExports(
         catch (Exception exception)
         {
             await DeleteBatchArchiveBestEffortAsync(request.ShopId, writtenStorageKey);
-            if (request.BatchId is not null && IsConcurrent(exception))
+            if (request.BatchId is not null
+                    && IsConcurrent(exception))
             {
                 return Errors.TallyExport.ConcurrentExport;
             }

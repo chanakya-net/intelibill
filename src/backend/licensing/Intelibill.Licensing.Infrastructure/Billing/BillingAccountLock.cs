@@ -10,14 +10,13 @@ internal static class BillingAccountLock
     internal static async Task TakeAsync(LicensingDbContext db, Guid account, CancellationToken ct)
     {
         await db.SetLockTimeoutAsync(LockWait.Brief, ct);
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT pg_advisory_xact_lock(hashtextextended({Key(account)}, 0))
-            """, ct);
+        await db.AcquireHashedAdvisoryXactLockAsync(Key(account), ct);
     }
 
     internal static async Task TakeSharedAsync(LicensingDbContext db, Guid account, CancellationToken ct)
     {
         await db.SetLockTimeoutAsync(LockWait.Brief, ct);
+        // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
         await db.Database.ExecuteSqlAsync($"""
             SELECT pg_advisory_xact_lock_shared(hashtextextended({Key(account)}, 0))
             """, ct);
@@ -29,6 +28,7 @@ internal static class BillingAccountLock
         await db.Database.OpenConnectionAsync(ct);
         try
         {
+            // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
             var taken = await db.Database.SqlQuery<bool>($"""
                 SELECT pg_try_advisory_lock_shared(hashtextextended({Key(account)}, 0)) AS "Value"
                 """).SingleAsync(ct);
@@ -58,6 +58,7 @@ internal static class BillingAccountLock
             try
             {
                 using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
                 await db.Database.SqlQuery<bool>($"""
                     SELECT pg_advisory_unlock_shared(hashtextextended({Key(account)}, 0)) AS "Value"
                     """).SingleAsync(cleanup.Token);

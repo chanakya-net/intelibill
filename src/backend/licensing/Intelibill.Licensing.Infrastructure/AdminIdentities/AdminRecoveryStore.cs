@@ -31,19 +31,20 @@ internal sealed class AdminRecoveryStore(LicensingDbContext context, AdminMfaSto
     public async Task<AdminIdentity?> LockByEmailAsync(string? normalizedEmail, CancellationToken cancellationToken)
     {
         if (normalizedEmail is null) return null;
-        var rows = await context.Set<AdminIdentity>().FromSql($"""
-            SELECT *, xmin FROM public.admin_identities WHERE email = {normalizedEmail} FOR UPDATE
-            """).ToListAsync(cancellationToken);
+        var rows = await context.Set<AdminIdentity>().Where(row => row.Email == normalizedEmail).ForUpdate().ToListAsync(cancellationToken);
         return rows.SingleOrDefault();
     }
 
     public async Task<(AdminIdentity? Reviewer, AdminIdentity? Target)> LockReviewAsync(Guid reviewerId,
         string normalizedEmail, CancellationToken cancellationToken)
     {
-        var rows = await context.Set<AdminIdentity>().FromSql($"""
-            SELECT *, xmin FROM public.admin_identities
-            WHERE id = {reviewerId} OR email = {normalizedEmail} ORDER BY id FOR UPDATE
-            """).ToListAsync(cancellationToken);
+        var rows = await context
+            .Set<AdminIdentity>()
+            .Where(row => row.Id == reviewerId
+            || row.Email == normalizedEmail)
+            .OrderBy(row => row.Id)
+            .ForUpdate()
+            .ToListAsync(cancellationToken);
         return (rows.SingleOrDefault(row => row.Id == reviewerId),
             rows.SingleOrDefault(row => string.Equals(row.Email, normalizedEmail, StringComparison.Ordinal)));
     }
@@ -67,10 +68,12 @@ internal sealed class AdminRecoveryStore(LicensingDbContext context, AdminMfaSto
 
     public async Task<AdminRecovery?> LockResetAsync(Guid adminId, string grantDigest, CancellationToken cancellationToken)
     {
-        var rows = await context.Set<AdminRecovery>().FromSql($"""
-            SELECT *, xmin FROM public.admin_recoveries
-            WHERE admin_id = {adminId} AND grant_digest = {grantDigest} FOR UPDATE
-            """).ToListAsync(cancellationToken);
+        var rows = await context
+            .Set<AdminRecovery>()
+            .Where(row => row.AdminId == adminId
+            && row.GrantDigest == grantDigest)
+            .ForUpdate()
+            .ToListAsync(cancellationToken);
         return rows.SingleOrDefault();
     }
 

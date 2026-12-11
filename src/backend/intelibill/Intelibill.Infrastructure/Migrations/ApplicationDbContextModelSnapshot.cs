@@ -10825,6 +10825,1958 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Functions.AuditOutboxPendingShopsResult", b =>
+            {
+                b.Property<DateTimeOffset?>("OldestOccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("oldest_occurred_at");
+
+                b.Property<Guid?>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.ToTable((string)null);
+
+                b.ToFunction("audit_outbox_pending_shops");
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Functions.ClaimableExportJobShopsResult", b =>
+            {
+                b.Property<Guid?>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.ToTable((string)null);
+
+                b.ToFunction("claimable_export_job_shops");
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Functions.CoverageTransferShopInspectResult", b =>
+            {
+                b.Property<DateTimeOffset?>("MaxPermitValidUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("max_permit_valid_until");
+
+                b.Property<int?>("PermitCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("permit_count");
+
+                b.Property<string>("PermitDigest")
+                    .HasColumnType("text")
+                    .HasColumnName("permit_digest");
+
+                b.Property<string>("Reason")
+                    .HasColumnType("text")
+                    .HasColumnName("reason");
+
+                b.ToTable((string)null);
+
+                b.ToFunction("coverage_transfer_shop_inspect");
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Functions.DueMerchantEntitlementReconciliationResult", b =>
+            {
+                b.Property<Guid?>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid?>("AffiliationRequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("affiliation_request_id");
+
+                b.Property<Guid?>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.ToTable((string)null);
+
+                b.ToFunction("due_merchant_entitlement_reconciliation");
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Functions.ExceptionFenceInspectResult", b =>
+            {
+                b.Property<string>("FenceHash")
+                    .HasColumnType("text")
+                    .HasColumnName("fence_hash");
+
+                b.Property<int?>("IncomingActiveMembers")
+                    .HasColumnType("integer")
+                    .HasColumnName("incoming_active_members");
+
+                b.Property<bool?>("IncomingBound")
+                    .HasColumnType("boolean")
+                    .HasColumnName("incoming_bound");
+
+                b.Property<bool?>("IncomingConsentValid")
+                    .HasColumnType("boolean")
+                    .HasColumnName("incoming_consent_valid");
+
+                b.Property<DateTimeOffset?>("MaxPermitValidUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("max_permit_valid_until");
+
+                b.Property<bool?>("OutgoingBound")
+                    .HasColumnType("boolean")
+                    .HasColumnName("outgoing_bound");
+
+                b.Property<bool?>("OutgoingConsentValid")
+                    .HasColumnType("boolean")
+                    .HasColumnName("outgoing_consent_valid");
+
+                b.Property<int?>("OutgoingPermitCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("outgoing_permit_count");
+
+                b.Property<string>("PermitDigest")
+                    .HasColumnType("text")
+                    .HasColumnName("permit_digest");
+
+                b.ToTable((string)null);
+
+                b.ToFunction("exception_fence_inspect");
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Functions.ExpiredExportJobShopsResult", b =>
+            {
+                b.Property<Guid?>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.ToTable((string)null);
+
+                b.ToFunction("expired_export_job_shops");
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Functions.MerchantLicenceProofIssuanceResult", b =>
+            {
+                b.Property<DateTimeOffset?>("AccountIssuedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("account_issued_at");
+
+                b.Property<DateTimeOffset?>("ShopIssuedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("shop_issued_at");
+
+                b.ToTable((string)null);
+
+                b.ToFunction("merchant_licence_proof_issuance");
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Functions.PendingShopAffiliationDecisionsResult", b =>
+            {
+                b.Property<DateTimeOffset?>("AcceptedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("accepted_at");
+
+                b.Property<Guid?>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid?>("ActorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_id");
+
+                b.Property<long?>("AuthorityVersion")
+                    .HasColumnType("bigint")
+                    .HasColumnName("authority_version");
+
+                b.Property<Guid?>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<Guid?>("MembershipId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("membership_id");
+
+                b.Property<string>("OwnerName")
+                    .HasColumnType("text")
+                    .HasColumnName("owner_name");
+
+                b.Property<Guid?>("RequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("request_id");
+
+                b.Property<Guid?>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("ShopName")
+                    .HasColumnType("text")
+                    .HasColumnName("shop_name");
+
+                b.Property<Guid?>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.ToTable((string)null);
+
+                b.ToFunction("pending_shop_affiliation_decisions");
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Functions.PendingShopEnforcementActivationsResult", b =>
+            {
+                b.Property<Guid?>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid?>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.ToTable((string)null);
+
+                b.ToFunction("pending_shop_enforcement_activations");
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Functions.PendingShopTrialConsentsResult", b =>
+            {
+                b.Property<Guid?>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<string>("Payload")
+                    .HasColumnType("text")
+                    .HasColumnName("payload");
+
+                b.ToTable((string)null);
+
+                b.ToFunction("pending_shop_trial_consents");
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Functions.ReductionFenceShopsResult", b =>
+            {
+                b.Property<DateTimeOffset?>("AccessEndsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("access_ends_at");
+
+                b.Property<string>("AccountRestriction")
+                    .HasColumnType("text")
+                    .HasColumnName("account_restriction");
+
+                b.Property<int?>("ActiveMembers")
+                    .HasColumnType("integer")
+                    .HasColumnName("active_members");
+
+                b.Property<Guid?>("AffiliationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("affiliation_id");
+
+                b.Property<int?>("Capacity")
+                    .HasColumnType("integer")
+                    .HasColumnName("capacity");
+
+                b.Property<bool?>("Closed")
+                    .HasColumnType("boolean")
+                    .HasColumnName("closed");
+
+                b.Property<int?>("Members")
+                    .HasColumnType("integer")
+                    .HasColumnName("members");
+
+                b.Property<string>("SeatHash")
+                    .HasColumnType("text")
+                    .HasColumnName("seat_hash");
+
+                b.Property<Guid?>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<DateTimeOffset?>("StartsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("starts_at");
+
+                b.Property<string>("State")
+                    .HasColumnType("text")
+                    .HasColumnName("state");
+
+                b.Property<string>("SuspensionMode")
+                    .HasColumnType("text")
+                    .HasColumnName("suspension_mode");
+
+                b.ToTable((string)null);
+
+                b.ToFunction("reduction_fence_shops");
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Functions.ReductionObserveShopsResult", b =>
+            {
+                b.Property<int?>("ActiveMembers")
+                    .HasColumnType("integer")
+                    .HasColumnName("active_members");
+
+                b.Property<Guid?>("AffiliationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("affiliation_id");
+
+                b.Property<bool?>("HasPendingAffiliation")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_pending_affiliation");
+
+                b.Property<string>("SeatHash")
+                    .HasColumnType("text")
+                    .HasColumnName("seat_hash");
+
+                b.Property<Guid?>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.ToTable((string)null);
+
+                b.ToFunction("reduction_observe_shops");
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.AppliedShopCapacityRecord", b =>
+            {
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("revision");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid>("AffiliationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("affiliation_id");
+
+                b.Property<Guid>("AppliedEvent")
+                    .HasColumnType("uuid")
+                    .HasColumnName("applied_event");
+
+                b.Property<int>("Members")
+                    .HasColumnType("integer")
+                    .HasColumnName("members");
+
+                b.Property<DateTimeOffset>("PaidThrough")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("paid_through");
+
+                b.HasKey("ShopId", "TermId", "Revision")
+                    .HasName("pk_applied_shop_capacity");
+
+                b.ToTable("applied_shop_capacity", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.AppliedShopReductionRecord", b =>
+            {
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<Guid>("PredecessorTermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("predecessor_term_id");
+
+                b.Property<Guid>("SuccessorTermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("successor_term_id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid>("AffiliationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("affiliation_id");
+
+                b.Property<Guid>("AppliedEvent")
+                    .HasColumnType("uuid")
+                    .HasColumnName("applied_event");
+
+                b.Property<long>("Generation")
+                    .HasColumnType("bigint")
+                    .HasColumnName("generation");
+
+                b.Property<int>("Members")
+                    .HasColumnType("integer")
+                    .HasColumnName("members");
+
+                b.Property<DateTimeOffset>("PaidThrough")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("paid_through");
+
+                b.Property<Guid>("ScheduleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("schedule_id");
+
+                b.Property<DateTimeOffset>("StartsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("starts_at");
+
+                b.HasKey("ShopId", "PredecessorTermId", "SuccessorTermId")
+                    .HasName("pk_applied_shop_reductions");
+
+                b.ToTable("applied_shop_reductions", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.CapacityReservationReceiptRecord", b =>
+            {
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<string>("Assertion")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("assertion");
+
+                b.Property<byte[]>("Command")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("command");
+
+                b.Property<string>("Digest")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("digest");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("FenceHash")
+                    .HasColumnType("text")
+                    .HasColumnName("fence_hash");
+
+                b.Property<Guid>("OrderId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("order_id");
+
+                b.Property<string>("Outcome")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("outcome");
+
+                b.Property<string>("Phase")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("phase");
+
+                b.Property<string>("PublicKey")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("public_key");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("revision");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.HasKey("EventId")
+                    .HasName("pk_capacity_reservation_receipts");
+
+                b.ToTable("capacity_reservation_receipts", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.CoverageExceptionConsentEventRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<int?>("ActiveMembers")
+                    .HasColumnType("integer")
+                    .HasColumnName("active_members");
+
+                b.Property<Guid>("ActorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_id");
+
+                b.Property<Guid>("AffiliationRequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("affiliation_request_id");
+
+                b.Property<long>("AuthorityVersion")
+                    .HasColumnType("bigint")
+                    .HasColumnName("authority_version");
+
+                b.Property<Guid>("ExceptionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("exception_id");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Leg")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("leg");
+
+                b.Property<int>("MemberAllowance")
+                    .HasColumnType("integer")
+                    .HasColumnName("member_allowance");
+
+                b.Property<Guid>("MembershipId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("membership_id");
+
+                b.Property<DateTimeOffset>("NormalRenewalAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("normal_renewal_at");
+
+                b.Property<Guid>("OperationKey")
+                    .HasColumnType("uuid")
+                    .HasColumnName("operation_key");
+
+                b.Property<string>("OverlapDisposition")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("overlap_disposition");
+
+                b.Property<DateTimeOffset>("PaidCutoverAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("paid_cutover_at");
+
+                b.Property<long>("ProposalRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("proposal_revision");
+
+                b.Property<DateTimeOffset>("RecordedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recorded_at");
+
+                b.Property<DateTimeOffset>("RequestedEarlyStartAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("requested_early_start_at");
+
+                b.Property<string>("SeatHash")
+                    .HasColumnType("text")
+                    .HasColumnName("seat_hash");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.Property<string>("TermsDigest")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("terms_digest");
+
+                b.HasKey("Id")
+                    .HasName("pk_coverage_exception_consent_events");
+
+                b.ToTable("coverage_exception_consent_events", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.CoverageReplacementActivationRecord", b =>
+            {
+                b.Property<Guid>("ReplacementId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("replacement_id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<DateTimeOffset>("ActivatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("activated_at");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.HasKey("ReplacementId")
+                    .HasName("pk_coverage_replacement_activations");
+
+                b.ToTable("coverage_replacement_activations", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.CoverageReplacementConsentEventRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<int?>("ActiveMembers")
+                    .HasColumnType("integer")
+                    .HasColumnName("active_members");
+
+                b.Property<Guid>("ActorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_id");
+
+                b.Property<Guid>("AffiliationRequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("affiliation_request_id");
+
+                b.Property<long>("AuthorityVersion")
+                    .HasColumnType("bigint")
+                    .HasColumnName("authority_version");
+
+                b.Property<DateTimeOffset>("EffectiveAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("effective_at");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("kind");
+
+                b.Property<int>("MemberAllowance")
+                    .HasColumnType("integer")
+                    .HasColumnName("member_allowance");
+
+                b.Property<Guid>("MembershipId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("membership_id");
+
+                b.Property<Guid>("OperationKey")
+                    .HasColumnType("uuid")
+                    .HasColumnName("operation_key");
+
+                b.Property<Guid>("OutgoingShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("outgoing_shop_id");
+
+                b.Property<DateTimeOffset>("RecordedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recorded_at");
+
+                b.Property<Guid>("ReplacementId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("replacement_id");
+
+                b.Property<string>("SeatHash")
+                    .HasColumnType("text")
+                    .HasColumnName("seat_hash");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_coverage_replacement_consent_events");
+
+                b.ToTable("coverage_replacement_consent_events", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.CoverageSlotActivationRecord", b =>
+            {
+                b.Property<Guid>("AssignmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("assignment_id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<DateTimeOffset>("ActivatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("activated_at");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.HasKey("AssignmentId")
+                    .HasName("pk_coverage_slot_activations");
+
+                b.ToTable("coverage_slot_activations", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.CoverageSlotConsentEventRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<int?>("ActiveMembers")
+                    .HasColumnType("integer")
+                    .HasColumnName("active_members");
+
+                b.Property<Guid>("ActorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_id");
+
+                b.Property<Guid>("AffiliationRequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("affiliation_request_id");
+
+                b.Property<Guid>("AssignmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("assignment_id");
+
+                b.Property<long>("AuthorityVersion")
+                    .HasColumnType("bigint")
+                    .HasColumnName("authority_version");
+
+                b.Property<DateTimeOffset>("CoverageEndsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("coverage_ends_at");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("kind");
+
+                b.Property<int>("MemberAllowance")
+                    .HasColumnType("integer")
+                    .HasColumnName("member_allowance");
+
+                b.Property<Guid>("MembershipId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("membership_id");
+
+                b.Property<Guid>("OperationKey")
+                    .HasColumnType("uuid")
+                    .HasColumnName("operation_key");
+
+                b.Property<DateTimeOffset>("RecordedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recorded_at");
+
+                b.Property<string>("SeatHash")
+                    .HasColumnType("text")
+                    .HasColumnName("seat_hash");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_coverage_slot_consent_events");
+
+                b.ToTable("coverage_slot_consent_events", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.CoverageTransferConsentEventRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid>("ActorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_id");
+
+                b.Property<Guid>("AffiliationRequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("affiliation_request_id");
+
+                b.Property<long>("AuthorityVersion")
+                    .HasColumnType("bigint")
+                    .HasColumnName("authority_version");
+
+                b.Property<Guid>("DestinationAccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("destination_account_id");
+
+                b.Property<int>("Generation")
+                    .HasColumnType("integer")
+                    .HasColumnName("generation");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("kind");
+
+                b.Property<Guid>("MembershipId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("membership_id");
+
+                b.Property<Guid>("OperationKey")
+                    .HasColumnType("uuid")
+                    .HasColumnName("operation_key");
+
+                b.Property<long>("ProposalRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("proposal_revision");
+
+                b.Property<DateTimeOffset>("RecordedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recorded_at");
+
+                b.Property<string>("RequestHash")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("request_hash");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("TermsDigest")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("terms_digest");
+
+                b.Property<Guid>("TransferId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("transfer_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_coverage_transfer_consent_events");
+
+                b.ToTable("coverage_transfer_consent_events", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.EntitlementMessageRecord", b =>
+            {
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<string>("Digest")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("digest");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("kind");
+
+                b.Property<byte[]>("Payload")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("payload");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.HasKey("EventId")
+                    .HasName("pk_entitlement_messages");
+
+                b.ToTable("entitlement_messages", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.EntitlementOutboxRecord", b =>
+            {
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<DateTimeOffset?>("AckConfirmedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ack_confirmed_at");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts")
+                    .HasDefaultValueSql("0");
+
+                b.Property<string>("LastFailure")
+                    .HasColumnType("text")
+                    .HasColumnName("last_failure");
+
+                b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("lease_expires_at");
+
+                b.Property<Guid?>("LeaseToken")
+                    .HasColumnType("uuid")
+                    .HasColumnName("lease_token");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_at");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("status")
+                    .HasDefaultValueSql("'Pending'::text");
+
+                b.HasKey("EventId")
+                    .HasName("pk_entitlement_outbox");
+
+                b.ToTable("entitlement_outbox", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.EntitlementReconciliationRequestRecord", b =>
+            {
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<DateTimeOffset>("LastQueuedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_queued_at");
+
+                b.Property<DateTimeOffset>("NextCheckAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_check_at");
+
+                b.HasKey("ShopId")
+                    .HasName("pk_entitlement_reconciliation_requests");
+
+                b.ToTable("entitlement_reconciliation_requests", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.EntitlementRequestUseRecord", b =>
+            {
+                b.Property<Guid>("ReplayId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("replay_id");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.HasKey("ReplayId")
+                    .HasName("pk_entitlement_request_uses");
+
+                b.ToTable("entitlement_request_uses", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.EntitlementSnapshotInboxRecord", b =>
+            {
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<byte[]>("Acknowledgement")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("acknowledgement");
+
+                b.Property<string>("Digest")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("digest");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.HasKey("EventId")
+                    .HasName("pk_entitlement_snapshot_inbox");
+
+                b.ToTable("entitlement_snapshot_inbox", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.MerchantCoverageExceptionActivationRecord", b =>
+            {
+                b.Property<Guid>("ExceptionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("exception_id");
+
+                b.Property<string>("Leg")
+                    .HasColumnType("text")
+                    .HasColumnName("leg");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<DateTimeOffset>("ActivatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("activated_at");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<long>("Generation")
+                    .HasColumnType("bigint")
+                    .HasColumnName("generation");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<long>("ShopRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("shop_revision");
+
+                b.HasKey("ExceptionId", "Leg")
+                    .HasName("pk_merchant_coverage_exception_activations");
+
+                b.ToTable("merchant_coverage_exception_activations", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.MerchantCoverageExceptionCutoffRecord", b =>
+            {
+                b.Property<Guid>("ExceptionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("exception_id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid>("AffiliationRequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("affiliation_request_id");
+
+                b.Property<DateTimeOffset>("CutoffAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("cutoff_at");
+
+                b.Property<Guid>("DecisionEventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("decision_event_id");
+
+                b.Property<long>("Generation")
+                    .HasColumnType("bigint")
+                    .HasColumnName("generation");
+
+                b.Property<DateTimeOffset>("RecordedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recorded_at");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.HasKey("ExceptionId")
+                    .HasName("pk_merchant_coverage_exception_cutoffs");
+
+                b.ToTable("merchant_coverage_exception_cutoffs", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.MerchantCoverageExceptionDecisionRecord", b =>
+            {
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid>("ApprovalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("approval_id");
+
+                b.Property<string>("Assertion")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("assertion");
+
+                b.Property<byte[]>("Command")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("command");
+
+                b.Property<string>("Digest")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("digest");
+
+                b.Property<Guid>("ExceptionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("exception_id");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("FenceHash")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("fence_hash");
+
+                b.Property<long>("Generation")
+                    .HasColumnType("bigint")
+                    .HasColumnName("generation");
+
+                b.Property<Guid>("IncomingAffiliationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("incoming_affiliation_id");
+
+                b.Property<Guid>("IncomingShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("incoming_shop_id");
+
+                b.Property<DateTimeOffset?>("MaxPermitValidUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("max_permit_valid_until");
+
+                b.Property<int>("MemberAllowance")
+                    .HasColumnType("integer")
+                    .HasColumnName("member_allowance");
+
+                b.Property<DateTimeOffset>("NormalRenewalAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("normal_renewal_at");
+
+                b.Property<string>("Outcome")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("outcome");
+
+                b.Property<Guid>("OutgoingAffiliationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("outgoing_affiliation_id");
+
+                b.Property<Guid>("OutgoingShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("outgoing_shop_id");
+
+                b.Property<string>("OverlapDisposition")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("overlap_disposition");
+
+                b.Property<DateTimeOffset>("PaidCutoverAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("paid_cutover_at");
+
+                b.Property<int>("PermitCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("permit_count");
+
+                b.Property<string>("PermitDigest")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("permit_digest");
+
+                b.Property<string>("Phase")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("phase");
+
+                b.Property<string>("PublicKey")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("public_key");
+
+                b.Property<string>("Reason")
+                    .HasColumnType("text")
+                    .HasColumnName("reason");
+
+                b.Property<DateTimeOffset>("RecordedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recorded_at");
+
+                b.Property<DateTimeOffset>("RequestedEarlyStartAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("requested_early_start_at");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.HasKey("EventId")
+                    .HasName("pk_merchant_coverage_exception_decisions");
+
+                b.ToTable("merchant_coverage_exception_decisions", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.MerchantTransferDecisionRecord", b =>
+            {
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<Guid>("AffiliationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("affiliation_id");
+
+                b.Property<byte[]>("Command")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("command");
+
+                b.Property<DateTimeOffset>("CutoverAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("cutover_at");
+
+                b.Property<Guid>("DestinationAccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("destination_account_id");
+
+                b.Property<string>("Digest")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("digest");
+
+                b.Property<string>("Outcome")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("outcome");
+
+                b.Property<DateTimeOffset>("PaidThroughAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("paid_through_at");
+
+                b.Property<string>("Phase")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("phase");
+
+                b.Property<DateTimeOffset>("RecordedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recorded_at");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<Guid>("SourceAccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("source_account_id");
+
+                b.Property<Guid>("TransferId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("transfer_id");
+
+                b.HasKey("EventId")
+                    .HasName("pk_merchant_transfer_decisions");
+
+                b.ToTable("merchant_transfer_decisions", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.RateLimitBucketRecord", b =>
+            {
+                b.Property<string>("PolicyId")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("policy_id");
+
+                b.Property<string>("BucketKey")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("bucket_key");
+
+                b.Property<DateTimeOffset?>("BlockedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("blocked_until");
+
+                b.Property<int>("Count")
+                    .HasColumnType("integer")
+                    .HasColumnName("count");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<int>("WindowSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("window_seconds");
+
+                b.Property<DateTimeOffset>("WindowStart")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("window_start");
+
+                b.HasKey("PolicyId", "BucketKey")
+                    .HasName("pk_rate_limit_buckets");
+
+                b.ToTable("rate_limit_buckets", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.ReductionManifestPageRecord", b =>
+            {
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid>("ScheduleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("schedule_id");
+
+                b.Property<long>("Generation")
+                    .HasColumnType("bigint")
+                    .HasColumnName("generation");
+
+                b.Property<int>("PageIndex")
+                    .HasColumnType("integer")
+                    .HasColumnName("page_index");
+
+                b.Property<string>("Assertion")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("assertion");
+
+                b.Property<string>("Digest")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("digest");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<Guid>("OrderId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("order_id");
+
+                b.Property<int>("PageCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("page_count");
+
+                b.Property<byte[]>("Payload")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("payload");
+
+                b.Property<string>("PublicKey")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("public_key");
+
+                b.Property<string>("RetainedBindingDigest")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("retained_binding_digest");
+
+                b.Property<int>("RetainedShopCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("retained_shop_count");
+
+                b.Property<string>("SourceBindingDigest")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("source_binding_digest");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.Property<int>("TotalSourceShops")
+                    .HasColumnType("integer")
+                    .HasColumnName("total_source_shops");
+
+                b.HasKey("AccountId", "ScheduleId", "Generation", "PageIndex")
+                    .HasName("pk_reduction_manifest_pages");
+
+                b.ToTable("reduction_manifest_pages", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.ReductionManifestShopRecord", b =>
+            {
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid>("ScheduleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("schedule_id");
+
+                b.Property<long>("Generation")
+                    .HasColumnType("bigint")
+                    .HasColumnName("generation");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<Guid>("AffiliationRequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("affiliation_request_id");
+
+                b.Property<int>("ExpectedActiveMembers")
+                    .HasColumnType("integer")
+                    .HasColumnName("expected_active_members");
+
+                b.Property<string>("ExpectedSeatHash")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("expected_seat_hash");
+
+                b.Property<int>("PageIndex")
+                    .HasColumnType("integer")
+                    .HasColumnName("page_index");
+
+                b.Property<bool>("Retained")
+                    .HasColumnType("boolean")
+                    .HasColumnName("retained");
+
+                b.HasKey("AccountId", "ScheduleId", "Generation", "ShopId")
+                    .HasName("pk_reduction_manifest_shops");
+
+                b.ToTable("reduction_manifest_shops", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.ReductionReservationReceiptRecord", b =>
+            {
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<string>("Assertion")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("assertion");
+
+                b.Property<byte[]>("Command")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("command");
+
+                b.Property<string>("Digest")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("digest");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("FenceHash")
+                    .HasColumnType("text")
+                    .HasColumnName("fence_hash");
+
+                b.Property<long>("Generation")
+                    .HasColumnType("bigint")
+                    .HasColumnName("generation");
+
+                b.Property<Guid>("OrderId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("order_id");
+
+                b.Property<string>("Outcome")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("outcome");
+
+                b.Property<string>("Phase")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("phase");
+
+                b.Property<string>("PublicKey")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("public_key");
+
+                b.Property<string>("Reason")
+                    .HasColumnType("text")
+                    .HasColumnName("reason");
+
+                b.Property<Guid>("ScheduleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("schedule_id");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.HasKey("EventId")
+                    .HasName("pk_reduction_reservation_receipts");
+
+                b.ToTable("reduction_reservation_receipts", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.ShopAffiliationConsentEventRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid>("ActorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_id");
+
+                b.Property<long>("AuthorityVersion")
+                    .HasColumnType("bigint")
+                    .HasColumnName("authority_version");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("kind");
+
+                b.Property<Guid>("MembershipId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("membership_id");
+
+                b.Property<Guid>("OperationKey")
+                    .HasColumnType("uuid")
+                    .HasColumnName("operation_key");
+
+                b.Property<string>("OwnerName")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("owner_name");
+
+                b.Property<DateTimeOffset>("RecordedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recorded_at");
+
+                b.Property<DateTimeOffset>("RequestExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("request_expires_at");
+
+                b.Property<Guid>("RequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("request_id");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("ShopName")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("shop_name");
+
+                b.Property<Guid?>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_shop_affiliation_consent_events");
+
+                b.ToTable("shop_affiliation_consent_events", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.ShopAffiliationDeliveryReceiptRecord", b =>
+            {
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("status");
+
+                b.HasKey("EventId")
+                    .HasName("pk_shop_affiliation_delivery_receipts");
+
+                b.ToTable("shop_affiliation_delivery_receipts", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.ShopClosureConsentRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid>("ActorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_id");
+
+                b.Property<Guid>("AffiliationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("affiliation_id");
+
+                b.Property<long>("ClosureVersion")
+                    .HasColumnType("bigint")
+                    .HasColumnName("closure_version");
+
+                b.Property<string>("Evidence")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("evidence");
+
+                b.Property<bool>("IsAccountClosure")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_account_closure");
+
+                b.Property<Guid>("MembershipId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("membership_id");
+
+                b.Property<Guid>("OperationKey")
+                    .HasColumnType("uuid")
+                    .HasColumnName("operation_key");
+
+                b.Property<long>("OwnerVersion")
+                    .HasColumnType("bigint")
+                    .HasColumnName("owner_version");
+
+                b.Property<Guid>("ProposalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("proposal_id");
+
+                b.Property<DateTimeOffset>("RecordedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recorded_at");
+
+                b.Property<string>("ScopeDigest")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("scope_digest");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("WorkDigest")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("work_digest");
+
+                b.HasKey("Id")
+                    .HasName("pk_shop_closure_consents");
+
+                b.ToTable("shop_closure_consents", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.ShopRegistrationOutboxRecord", b =>
+            {
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts")
+                    .HasDefaultValueSql("0");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("clock_timestamp()");
+
+                b.Property<string>("Digest")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("digest");
+
+                b.Property<DateTimeOffset>("DueAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("due_at")
+                    .HasDefaultValueSql("clock_timestamp()");
+
+                b.Property<Guid?>("Lease")
+                    .HasColumnType("uuid")
+                    .HasColumnName("lease");
+
+                b.Property<byte[]>("Payload")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("payload");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("revision");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("state")
+                    .HasDefaultValueSql("'Pending'::text");
+
+                b.HasKey("EventId")
+                    .HasName("pk_shop_registration_outbox");
+
+                b.ToTable("shop_registration_outbox", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.ShopRegistrationRecord", b =>
+            {
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<long>("AckRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("ack_revision")
+                    .HasDefaultValueSql("0");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("revision");
+
+                b.Property<string>("ShopReference")
+                    .IsRequired()
+                    .HasMaxLength(13)
+                    .HasColumnType("character varying(13)")
+                    .HasColumnName("shop_reference");
+
+                b.HasKey("ShopId")
+                    .HasName("pk_shop_registrations");
+
+                b.ToTable("shop_registrations", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.ShopTrialConsentRecord", b =>
+            {
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<DateTimeOffset>("AcceptedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("accepted_at");
+
+                b.Property<int>("ActiveMembers")
+                    .HasColumnType("integer")
+                    .HasColumnName("active_members");
+
+                b.Property<Guid>("ActorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_id");
+
+                b.Property<long>("AuthorityVersion")
+                    .HasColumnType("bigint")
+                    .HasColumnName("authority_version");
+
+                b.Property<Guid>("MembershipId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("membership_id");
+
+                b.Property<Guid>("OperationKey")
+                    .HasColumnType("uuid")
+                    .HasColumnName("operation_key");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("payload");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.HasKey("EventId")
+                    .HasName("pk_shop_trial_consents");
+
+                b.ToTable("shop_trial_consents", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Records.ShopTrialReceiptRecord", b =>
+            {
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("reason");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("status");
+
+                b.HasKey("EventId")
+                    .HasName("pk_shop_trial_receipts");
+
+                b.ToTable("shop_trial_receipts", t =>
+                    {
+                        t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Views.MerchantEntitlementBindingsView", b =>
+            {
+                b.Property<Guid?>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid?>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Kind")
+                    .HasColumnType("text")
+                    .HasColumnName("kind");
+
+                b.Property<Guid?>("RequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("request_id");
+
+                b.Property<Guid?>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.ToTable((string)null);
+
+                b.ToView("merchant_entitlement_bindings", "public");
+            });
+
         modelBuilder.Entity("Intelibill.Domain.Entities.AccountLicenseRestriction", b =>
             {
                 b.HasOne("Intelibill.Domain.Entities.LicenseGrantEvidence", null)

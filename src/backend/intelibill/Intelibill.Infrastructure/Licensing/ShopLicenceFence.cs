@@ -1,3 +1,4 @@
+using Intelibill.Infrastructure.Data.Records;
 using Intelibill.Shared.Web.Persistence;
 using System.Data;
 using ErrorOr;
@@ -57,6 +58,7 @@ public sealed class ShopLicenceFence(
 
     private async Task<ErrorOr<ShopLicenceLease>> ReadUnderFenceAsync(Guid shopId, LicenceAction action, CancellationToken ct)
     {
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var scope = await db.Database.SqlQuery<Guid?>(
             $"SELECT nullif(current_setting('app.active_shop_id', true), '')::uuid AS \"Value\"").SingleAsync(ct);
         if (scope != shopId)
@@ -113,6 +115,7 @@ public sealed class ShopLicenceFence(
 
     private async Task ApplyExceptionCutoffAsync(ShopLicenseState shop, Guid termId, CancellationToken ct)
     {
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var cutoff = await db.Database.SqlQuery<DateTimeOffset?>($"""
             SELECT least(public.transfer_source_cutoff({shop.ShopId},{shop.AffiliationRequestId}),min(cutoff_at)) AS "Value"
             FROM public.merchant_coverage_exception_cutoffs
@@ -129,35 +132,61 @@ public sealed class ShopLicenceFence(
 
     private async Task<int?> AppliedAllowanceAsync(ShopLicenseState shop, Guid term, DateTimeOffset now, CancellationToken ct)
     {
-        var reduced = await db.Database.SqlQuery<int?>($"""
-            SELECT members AS "Value" FROM public.applied_shop_reductions
-            WHERE shop_id = {shop.ShopId} AND account_id = {shop.AccountId}
-                AND predecessor_term_id = {term} AND affiliation_id = {shop.AffiliationRequestId}
-                AND starts_at <= {now} AND paid_through > {now}
-            ORDER BY generation DESC LIMIT 1
-            """).SingleOrDefaultAsync(ct);
-        if (reduced is not null) return reduced;
-
-        var increased = await db.Database.SqlQuery<int?>($"""
-            SELECT members AS "Value" FROM public.applied_shop_capacity WHERE shop_id = {shop.ShopId}
-                AND account_id = {shop.AccountId} AND term_id = {term} AND affiliation_id = {shop.AffiliationRequestId}
-                AND paid_through > {now} ORDER BY revision DESC LIMIT 1
-            """).SingleOrDefaultAsync(ct);
-        if (increased is not null) return increased;
-
-        return await db.Database.SqlQuery<int?>($"""
-            SELECT members AS "Value" FROM public.applied_shop_reductions
-            WHERE shop_id = {shop.ShopId} AND account_id = {shop.AccountId}
-                AND successor_term_id = {term} AND affiliation_id = {shop.AffiliationRequestId}
-                AND starts_at <= {now} AND paid_through > {now}
-            ORDER BY generation DESC LIMIT 1
-            """).SingleOrDefaultAsync(ct);
+        var reduced = await db.Set<AppliedShopReductionRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => (((((persistedRow.ShopId == shop.ShopId
+                && persistedRow.AccountId == shop.AccountId)
+                && persistedRow.PredecessorTermId == term)
+                && persistedRow.AffiliationId == shop.AffiliationRequestId)
+                && persistedRow.StartsAt <= now)
+                && persistedRow.PaidThrough > now))
+            .OrderByDescending(persistedRow => persistedRow.Generation)
+            .Take(1)
+            .Select(persistedRow => (int?)persistedRow.Members)
+            .SingleOrDefaultAsync(ct);
+        if (reduced is not null)
+            return reduced;
+        var increased = await db.Set<AppliedShopCapacityRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => ((((persistedRow.ShopId == shop.ShopId
+                && persistedRow.AccountId == shop.AccountId)
+                && persistedRow.TermId == term)
+                && persistedRow.AffiliationId == shop.AffiliationRequestId)
+                && persistedRow.PaidThrough > now))
+            .OrderByDescending(persistedRow => persistedRow.Revision)
+            .Take(1)
+            .Select(persistedRow => (int?)persistedRow.Members)
+            .SingleOrDefaultAsync(ct);
+        if (increased is not null)
+            return increased;
+        return await db.Set<AppliedShopReductionRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => (((((persistedRow.ShopId == shop.ShopId
+                && persistedRow.AccountId == shop.AccountId)
+                && persistedRow.SuccessorTermId == term)
+                && persistedRow.AffiliationId == shop.AffiliationRequestId)
+                && persistedRow.StartsAt <= now)
+                && persistedRow.PaidThrough > now))
+            .OrderByDescending(persistedRow => persistedRow.Generation)
+            .Take(1)
+            .Select(persistedRow => (int?)persistedRow.Members)
+            .SingleOrDefaultAsync(ct);
     }
 
     // The account head may rest on a sibling shop's evidence, which row security rightly hides from this shop.
-    internal async Task<LicenseProofIssuance?> ReadProofIssuanceAsync(Guid shopId, CancellationToken ct) =>
-        (await db.Database.SqlQuery<LicenseProofIssuance>(
-            $"SELECT * FROM public.merchant_licence_proof_issuance({shopId})").ToListAsync(ct)).SingleOrDefault();
+    internal async Task<LicenseProofIssuance?> ReadProofIssuanceAsync(
+        Guid shopId,
+        CancellationToken ct) =>
+        (await db.MerchantLicenceProofIssuance(shopId)
+        .AsNoTracking()
+        .Select(
+            persistedRow => new LicenseProofIssuance(
+            (DateTimeOffset?)persistedRow.ShopIssuedAt,
+            (DateTimeOffset?)persistedRow.AccountIssuedAt))
+        .ToListAsync(ct)).SingleOrDefault();
 
     private async Task<ErrorOr<T>> WithinBudgetAsync<T>(Func<Task<ErrorOr<T>>> acquire, CancellationToken ct)
     {
@@ -166,8 +195,7 @@ public sealed class ShopLicenceFence(
         ErrorOr<T> result;
         try
         {
-            var previous = await db.Database.SqlQuery<string>(
-                $"SELECT current_setting('lock_timeout') AS \"Value\"").SingleAsync(ct);
+            var previous = await db.ReadLockTimeoutAsync(ct);
             await SetTimeoutAsync(DatabaseLockTimeouts.Value(db, LockWait.Brief), ct);
             result = await acquire();
             if (!result.IsError)
@@ -195,11 +223,15 @@ public sealed class ShopLicenceFence(
     private IDbContextTransaction Transaction => db.Database.CurrentTransaction
         ?? throw new InvalidOperationException("The shop licence fence requires an open transaction.");
 
-    private Task<int> LockAsync(Guid? accountId, Guid shopId, bool shared, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"SELECT public.take_merchant_licence_fence({accountId}::uuid, {shopId}, {shared})", ct);
+    private Task<bool> LockAsync(
+        Guid? accountId,
+        Guid shopId,
+        bool shared,
+        CancellationToken ct) => db.TakeMerchantLicenceFence(accountId, shopId, shared)
+        .SingleAsync(ct);
 
     private Task<int> SetTimeoutAsync(string timeout, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {timeout}, true)", ct);
+        db.SetLocalConfigAsync("lock_timeout", timeout, ct);
 
     private static async Task UndoAsync(IDbContextTransaction transaction)
     {

@@ -40,10 +40,10 @@ internal sealed class MerchantCoverageTransferAuthority(
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             await db.SetLockTimeoutAsync(LockWait.Brief, ct);
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT set_config('app.active_shop_id', {c.ShopId.ToString("D")}, true),
-                    set_config('app.entitlement_account_id', {c.AccountId.ToString("D")}, true)
-                """, ct);
+            await db.SetLocalConfigsAsync(
+            [("app.active_shop_id", c.ShopId.ToString("D")),
+                ("app.entitlement_account_id", c.AccountId.ToString("D"))],
+            ct);
             if ((await fence.EnterProjectionAsync(c.AccountId, c.ShopId, ct)).IsError) return Unavailable;
             if (!await projection.ConsumeAsync(proof, ct)) return Error.Unauthorized();
 
@@ -65,13 +65,30 @@ internal sealed class MerchantCoverageTransferAuthority(
         }
     }
 
-    private Task<Inspection?> InspectAsync(CoverageTransferShopAuthorityCheckV1 c, DateTimeOffset now, CancellationToken ct) =>
-        db.Database.SqlQuery<Inspection>($"""
-            SELECT reason, permit_count, max_permit_valid_until, permit_digest FROM public.coverage_transfer_shop_inspect(
-                {c.AccountId}, {c.ShopId}, {c.AffiliationRequestId}, {c.TransferId}, {c.ExpectedConsentEventId},
-                {c.ExpectedActorId}, {c.ExpectedMembershipId}, {c.ExpectedAuthorityVersion}, {c.ProposalRevision},
-                {c.TermsDigest}, {now})
-            """).SingleOrDefaultAsync(ct);
+    private Task<Inspection?> InspectAsync(
+        CoverageTransferShopAuthorityCheckV1 c,
+        DateTimeOffset now,
+        CancellationToken ct) =>
+        db.CoverageTransferShopInspect(
+            c.AccountId,
+            c.ShopId,
+            c.AffiliationRequestId,
+            c.TransferId,
+            c.ExpectedConsentEventId,
+            c.ExpectedActorId,
+            c.ExpectedMembershipId,
+            c.ExpectedAuthorityVersion,
+            c.ProposalRevision,
+            c.TermsDigest,
+            now)
+        .AsNoTracking()
+        .Select(
+            persistedRow => new Inspection(
+            persistedRow.Reason,
+            (int)persistedRow.PermitCount!,
+            (DateTimeOffset?)persistedRow.MaxPermitValidUntil,
+            persistedRow.PermitDigest!))
+        .SingleOrDefaultAsync(ct);
 
     private sealed record Inspection(string? Reason, int PermitCount, DateTimeOffset? MaxPermitValidUntil, string PermitDigest);
 }

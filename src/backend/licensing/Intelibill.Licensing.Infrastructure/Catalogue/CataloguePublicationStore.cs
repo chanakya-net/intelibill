@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Catalogue;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -24,17 +25,22 @@ internal sealed class CataloguePublicationStore(LicensingDbContext context) : IC
     public async Task<TrialPolicyVersion?> LockPublishedTrialAsync(CancellationToken token)
     {
         await CatalogueDraftStore.LockFenceAsync(context, "catalogue:trial", token);
-        var versions = await context.Set<TrialPolicyVersion>().FromSqlRaw("""
-            SELECT * FROM public.trial_policy_versions WHERE status = 2 FOR UPDATE
-            """).ToListAsync(token);
+        var versions = await context
+            .Set<TrialPolicyVersion>()
+            .Where(row => row.Status == (CatalogueVersionStatus)2)
+            .ForUpdate()
+            .ToListAsync(token);
         return versions.SingleOrDefault();
     }
 
     public async Task<PlanVersion?> LockPublishedPlanAsync(Guid planId, CancellationToken token)
     {
-        var versions = await context.Set<PlanVersion>().FromSql($"""
-            SELECT * FROM public.plan_versions WHERE plan_id = {planId} AND status = 2 FOR UPDATE
-            """).ToListAsync(token);
+        var versions = await context
+            .Set<PlanVersion>()
+            .Where(row => row.PlanId == planId
+            && row.Status == (CatalogueVersionStatus)2)
+            .ForUpdate()
+            .ToListAsync(token);
         return versions.SingleOrDefault();
     }
 
@@ -42,9 +48,10 @@ internal sealed class CataloguePublicationStore(LicensingDbContext context) : IC
     {
         if (context.Database.CurrentTransaction is not null)
             BillingChangeVersions.CatalogueChanged(context);
-        return context.Database.ExecuteSqlAsync($"""
-            UPDATE public.billing_catalogue_change_versions SET stamp=gen_random_uuid() WHERE development_fixture={developmentFixture}
-            """, ct);
+        return context.Set<Intelibill.Licensing.Infrastructure.Data.Records.BillingCatalogueChangeVersionRecord>()
+            .Where(row => row.DevelopmentFixture == developmentFixture)
+            .ExecuteUpdateAsync(setters => setters
+            .SetProperty(row => row.Stamp, row => Guid.NewGuid()), ct);
     }
 
     public Task FlushAsync(CancellationToken token) => context.SaveChangesAsync(token);

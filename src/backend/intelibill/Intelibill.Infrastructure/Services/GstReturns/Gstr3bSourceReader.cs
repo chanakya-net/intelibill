@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Data;
 using Intelibill.Application.Common.Time;
 using Intelibill.Application.Features.GstReturns.Gstr1.Services;
@@ -14,6 +15,7 @@ namespace Intelibill.Infrastructure.Services.GstReturns;
 internal sealed partial class Gstr3bSourceReader(
     ApplicationDbContext db, Gstr1ReportLoader gstr1, IGstr2bItcReadModel gstr2b, IBusinessClock clock) : IGstr3bSourceReader
 {
+
     public async Task<Gstr3bSources> ReadAsync(GstReturnPeriodKey key, CancellationToken ct)
     {
         if (db.Database.CurrentTransaction is not null)
@@ -21,12 +23,13 @@ internal sealed partial class Gstr3bSourceReader(
             // A second prepare for this GSTIN must see credits already frozen by the first one.
             const long seed = 41874693;
             var registration = $"{key.ShopId:N}/{key.Gstin}";
+            // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
             await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({registration}, {seed}))", ct);
             return await ReadSnapshotAsync(key, ct);
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-        await db.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", ct);
+        await db.SetReadOnlyAsync(ct);
         return await ReadSnapshotAsync(key, ct);
     }
 
@@ -97,9 +100,13 @@ internal sealed partial class Gstr3bSourceReader(
 
     private static async Task<IReadOnlyList<Gstr3bInward>> ReadInwardAsync(IQueryable<GstInwardLine> lines, CancellationToken ct) =>
         await lines.GroupBy(line => new
-            {
-                line.SupplyClass, line.SupplierRegType, line.IsInterstate, line.ReverseCharge, line.ItcEligibility,
-            })
+        {
+            line.SupplyClass,
+            line.SupplierRegType,
+            line.IsInterstate,
+            line.ReverseCharge,
+            line.ItcEligibility,
+        })
             .Select(group => new Gstr3bInward(group.Key.SupplyClass, group.Key.SupplierRegType, group.Key.IsInterstate,
                 group.Key.ReverseCharge, group.Key.ItcEligibility,
                 new Gstr3bAmounts(group.Sum(line => line.TaxableValue), group.Sum(line => line.Igst),

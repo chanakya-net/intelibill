@@ -17,11 +17,14 @@ internal sealed class PaymentProviderBindings(LicensingDbContext db, TimeProvide
 
     private BindingRow? Find(PaymentProviderPin identity)
     {
-        if (loaded.TryGetValue(identity, out var prior)) return prior;
+        if (loaded.TryGetValue(identity, out var prior))
+            return prior;
         var pin = JsonSerializer.Serialize(identity);
-        prior = db.Database.SqlQuery<BindingRow>($"""
-            SELECT profile_id, credential_reference, webhook_reference FROM public.payment_provider_bindings WHERE pin = {pin}::jsonb
-            """).SingleOrDefault();
+        prior = db.Set<Intelibill.Licensing.Infrastructure.Data.Records.PaymentProviderBindingRecord>()
+            .AsNoTracking()
+            .Where(row => row.Pin == pin)
+            .Select(
+                row => new BindingRow(row.ProfileId, row.CredentialReference, row.WebhookReference)).SingleOrDefault();
         loaded[identity] = prior;
         return prior;
     }
@@ -30,14 +33,20 @@ internal sealed class PaymentProviderBindings(LicensingDbContext db, TimeProvide
     {
         var pin = JsonSerializer.Serialize(profile.Pin);
         var provenance = bootstrap ? "DeploymentConfiguration" : "PlatformOwner";
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.payment_provider_bindings (pin, profile_id, credential_reference, webhook_reference, registered_at, provenance)
-            VALUES ({pin}::jsonb, {profile.Id}, {profile.CredentialReference}, {profile.WebhookSecretReference}, {clock.GetUtcNow()}, {provenance})
-            ON CONFLICT (pin) DO NOTHING
-            """, ct);
-        var row = await db.Database.SqlQuery<BindingRow>($"""
-            SELECT profile_id, credential_reference, webhook_reference FROM public.payment_provider_bindings WHERE pin = {pin}::jsonb
-            """).SingleAsync(ct);
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
+        await db.Database.ExecuteSqlAsync(
+                $"""
+                        INSERT INTO public.payment_provider_bindings (pin, profile_id, credential_reference, webhook_reference, registered_at, provenance)
+                        VALUES ({pin}::jsonb, {profile.Id}, {profile.CredentialReference}, {profile.WebhookSecretReference}, {clock.GetUtcNow()}, {provenance})
+                        ON CONFLICT (pin) DO NOTHING
+                        """,
+                ct);
+        var row = await db.Set<Intelibill.Licensing.Infrastructure.Data.Records.PaymentProviderBindingRecord>()
+            .AsNoTracking()
+            .Where(row => row.Pin == pin)
+            .Select(
+                row => new BindingRow(row.ProfileId, row.CredentialReference, row.WebhookReference))
+            .SingleAsync(ct);
         loaded[profile.Pin] = row;
         return Same(row, profile);
     }

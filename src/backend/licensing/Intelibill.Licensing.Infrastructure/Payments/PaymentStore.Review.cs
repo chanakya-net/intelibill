@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Payments;
@@ -7,6 +8,7 @@ namespace Intelibill.Licensing.Infrastructure.Payments;
 
 internal sealed partial class PaymentStore
 {
+    // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
     public Task RecordCaptureAsync(StoredPaymentAttempt attempt, PaymentObservation payment, string classification,
         DateTimeOffset observedAt, Guid? inboxId, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
         INSERT INTO public.unmatched_payments (case_id, account_id, order_id, attempt_id, inbox_id, classification,
@@ -20,6 +22,7 @@ internal sealed partial class PaymentStore
         ON CONFLICT DO NOTHING
         """, ct);
 
+    // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
     public Task RecordManualAsync(Guid account, Guid order, ManualPaymentReceipt receipt, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.unmatched_payments (case_id, account_id, order_id, manual_receipt_id, classification,
@@ -31,6 +34,7 @@ internal sealed partial class PaymentStore
             ON CONFLICT DO NOTHING
             """, ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     public Task<bool> HasCompetingFundsAsync(Guid account, Guid order, Guid? attempt, Guid? receipt, Guid? review, CancellationToken ct) =>
         db.Database.SqlQuery<bool>($"""
             SELECT (EXISTS (SELECT FROM public.verified_payments WHERE account_id = {account} AND order_id = {order}
@@ -57,12 +61,59 @@ internal sealed partial class PaymentStore
             async (_, token) => await ReviewCases(account, order, after).OrderBy(row => row.CaseId).Take(40).ToArrayAsync(token), ct);
 
     private IQueryable<UnmatchedPayment> ReviewCases(Guid account, Guid? order = null, Guid? after = null) =>
-        db.Database.SqlQuery<UnmatchedPayment>($"""
-            SELECT c.case_id, c.order_id, c.attempt_id, c.manual_receipt_id, c.classification, c.expected_amount_paise,
-                c.expected_currency, c.observed_amount_paise, c.observed_currency, c.provider_id, c.receiving_account_id,
-                c.environment, c.configuration_version, c.observed_at, c.captured_at, c.created_at, c.inbox_id, d.disposition
-            FROM public.unmatched_payments c LEFT JOIN public.payment_review_decisions d USING (account_id, case_id)
-            WHERE c.account_id = {account} AND ({order}::uuid IS NULL OR c.order_id = {order})
-                AND ({after}::uuid IS NULL OR c.case_id > {after})
-            """);
+        (
+        from c in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.UnmatchedPaymentRecord>()
+        .AsNoTracking()
+        from d in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.PaymentReviewDecisionRecord>()
+        .AsNoTracking()
+        .Where(d => (c.AccountId == d.AccountId)
+            && (c.CaseId == d.CaseId)).DefaultIfEmpty()
+        where (((c.AccountId == account)
+            && (((order == null)
+            || (c.OrderId == order))))
+            && (((after == null)
+            || (c.CaseId.CompareTo(after.GetValueOrDefault()) > 0))))
+        select new UnmatchedPayment(
+            default!,
+            default!,
+            default!,
+            default!,
+            default!,
+            default!,
+            default!,
+            default!,
+            default!,
+            default!,
+            default!,
+            default!,
+            default!,
+            default!,
+            default!,
+            default!,
+            default!,
+            default!)
+        {
+
+            CaseId = c.CaseId,
+            OrderId = c.OrderId,
+            AttemptId = (Guid?)c.AttemptId,
+            ManualReceiptId = (Guid?)c.ManualReceiptId,
+            Classification = c.Classification,
+            ExpectedAmountPaise = (long)c.ExpectedAmountPaise,
+            ExpectedCurrency = c.ExpectedCurrency,
+            ObservedAmountPaise = (long)c.ObservedAmountPaise,
+            ObservedCurrency = c.ObservedCurrency,
+            ProviderId = c.ProviderId,
+            ReceivingAccountId = c.ReceivingAccountId,
+            Environment = c.Environment,
+            ConfigurationVersion = c.ConfigurationVersion,
+            ObservedAt = c.ObservedAt,
+            CapturedAt = (DateTimeOffset?)c.CapturedAt,
+            CreatedAt = (DateTimeOffset?)c.CreatedAt,
+            InboxId = (Guid?)c.InboxId,
+            Disposition = d.Disposition
+
+        }
+
+    );
 }

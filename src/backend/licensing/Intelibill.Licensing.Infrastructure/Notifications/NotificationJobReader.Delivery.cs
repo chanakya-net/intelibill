@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Infrastructure.AdminIdentities;
 using Intelibill.Shared.Contracts.V1;
@@ -25,22 +26,46 @@ internal sealed partial class NotificationJobReader
 
     private async Task<NotificationReadPage> WithDeliveryAsync(Guid account, NotificationReadPage page, CancellationToken ct)
     {
-        var ids = page.Rows.Select(row => row.Id).ToArray();
-        var deliveries = await db.Database.SqlQuery<EmailDetail>($"""
-            SELECT d.id, d.job_id, d.state, d.attempts, d.last_attempt_at,
-                CASE WHEN d.state = 'RetryPending' THEN d.next_attempt_at END AS next_attempt_at, d.outcome_at, e.reason
-            FROM public.notification_email_deliveries d
-            LEFT JOIN public.notification_email_events e ON d.state = 'Suppressed' AND e.state = d.state
-                AND e.account_id = d.account_id AND e.delivery_id = d.id AND e.attempt = d.attempts
-            WHERE d.account_id = {account} AND d.job_id = ANY({ids})
-            """).ToDictionaryAsync(row => row.JobId, ct);
+        var ids = page.Rows
+            .Select(row => row.Id).ToArray();
+        var deliveries = await (
+            from d in db.Set<Intelibill.Licensing.Domain.Entities.NotificationEmailDelivery>()
+            .AsNoTracking()
+            from e in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.NotificationEmailEventRecord>()
+            .AsNoTracking()
+            .Where(
+                e => (((((d.State == "Suppressed")
+                && (e.State == d.State))
+                && (e.AccountId == d.AccountId))
+                && (e.DeliveryId == d.Id))
+                && (e.Attempt == d.Attempts))).DefaultIfEmpty()
+            where ((d.AccountId == account)
+                && (d.JobId != null
+                && (ids).Contains((System.Guid)d.JobId!)))
+            select new EmailDetail(
+                d.Id,
+                (Guid)d.JobId!,
+                d.State,
+                (int)d.Attempts,
+                (DateTimeOffset?)d.LastAttemptAt,
+                (DateTimeOffset?)((d.State == "RetryPending") ? d.NextAttemptAt : null),
+                (DateTimeOffset?)d.OutcomeAt,
+                e.Reason)).ToDictionaryAsync(row => row.JobId, ct);
         return page with
         {
-            Rows = page.Rows.Select(job => deliveries.TryGetValue(job.Id, out var d)
-                ? job with { EmailDelivery = new ProviderEmailDeliveryV1(d.State, d.Attempts, d.LastAttemptAt,
-                    d.NextAttemptAt, d.OutcomeAt, links.For(d.Id, d.State),
-                    LicenseNoticesV1.SuppressionReasons.Contains(d.Reason) ? d.Reason : null) }
-                : job).ToArray(),
+            Rows = page.Rows
+            .Select(
+                job => deliveries.TryGetValue(job.Id, out var d) ? job with
+                {
+                    EmailDelivery = new ProviderEmailDeliveryV1(
+                d.State,
+                d.Attempts,
+                d.LastAttemptAt,
+                d.NextAttemptAt,
+                d.OutcomeAt,
+                links.For(d.Id, d.State),
+                LicenseNoticesV1.SuppressionReasons.Contains(d.Reason) ? d.Reason : null)
+                } : job).ToArray(),
         };
     }
 }

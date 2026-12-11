@@ -22,8 +22,8 @@ The API is controller-based. Do not add new Minimal API endpoints in `Program.cs
 1. `Program.cs` registers services and middleware.
 2. ASP.NET Core authentication runs before authorization.
 3. Controllers handle HTTP requests and validate request shape.
-4. Controllers depend on `IProductRepository` and `IOpenFoodFactsClient`, not directly on EF Core, Dapper, or `HttpClient`.
-5. `ProductRepository` uses EF Core for tracked writes and Dapper/raw SQL for fast lookup queries.
+4. Controllers depend on `IProductRepository` and `IOpenFoodFactsClient`, not directly on EF Core or `HttpClient`.
+5. `ProductRepository` uses EF Core for tracked writes and no-tracking lookups, with raw SQL only for batch UNNEST inserts.
 6. API responses are built from DTOs in `src/backend/barcode-master-api/BarcodeAPI.Api/Contracts`.
 
 ## Authentication And Authorization
@@ -54,8 +54,8 @@ Only the single-barcode `GET` uses the Open Food Facts fallback (`IOpenFoodFacts
 `ProductRepository` behavior:
 
 - `AddAsync`: EF Core insert plus `SaveChangesAsync`.
-- `GetByBarcodeAsync`: Dapper query using the EF Core connection.
-- `GetByBarcodesAsync`: Dapper batch query using PostgreSQL `ANY`.
+- `GetByBarcodeAsync`: compiled, no-tracking EF query.
+- `GetByBarcodesAsync`: no-tracking EF batch query using PostgreSQL `ANY`.
 - `AddBatchAsync`: checks existing barcodes, inserts via PostgreSQL `UNNEST`, and reports per-record failures.
 
 ## Testing
@@ -69,7 +69,11 @@ The current test project uses xUnit. Add focused controller or behavior tests th
 dotnet test src/backend/barcode-master-api/BarcodeAPI.sln
 ```
 
-The tests use in-memory fakes; they need neither Docker nor a database.
+Controller tests use in-memory fakes. Repository tests start an isolated PostgreSQL Docker container and require Docker.
+
+The Roslyn SQL guard requires a `// Raw SQL reason:` comment (at least 20 explanation characters) on every
+remaining SQL call or its single-purpose method. Its exact-site/count ratchet currently permits only the
+single UNNEST batch insert. Update it deliberately when removing a site; never add unparameterized SQL.
 
 ## Change Guidance
 

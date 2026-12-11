@@ -1,3 +1,6 @@
+using Intelibill.Licensing.Domain.Entities;
+using Intelibill.Licensing.Infrastructure.Data.Records;
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Licensing.Domain.ValueObjects;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -15,7 +18,7 @@ internal sealed record EmailClaim(bool Found, EmailLease? Lease);
 /// this store locks the row under its account's scope, writes the change only while the row still matches what the
 /// policy read, and records its history event in the same transaction.
 /// </summary>
-internal sealed class NotificationEmailDeliveryStore(
+internal sealed partial class NotificationEmailDeliveryStore(
     LicensingDbContext db,
     [FromKeyedServices(SubscriptionStatusRegistration.ClockKey)] TimeProvider businessClock,
     [FromKeyedServices(BillingNotificationWorker.LeaseClock)] TimeProvider leaseClock)
@@ -63,11 +66,15 @@ internal sealed class NotificationEmailDeliveryStore(
         return new(false, null);
     }
 
-    internal Task<int> EnterAsync(Guid? account, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.notification_planner','on',true), set_config('app.notice_email_worker','on',true),
-                set_config('app.billing_account_id',{account?.ToString("D") ?? ""},true)
-            """, ct);
+    internal Task<int> EnterAsync(
+        Guid? account,
+        CancellationToken ct) =>
+        db.SetLocalConfigsAsync(
+            [
+            (LicensingSessionSetting.NotificationPlanner, "on"),
+            (LicensingSessionSetting.NoticeEmailWorker, "on"),
+            (LicensingSessionSetting.BillingAccountId, account?.ToString("D") ?? "")],
+            ct);
 
     internal Task<bool> SuppressAsync(EmailLease lease, string reason, CancellationToken ct) =>
         AdvanceAsync(lease, NotificationEmailStates.Leased, NotificationEmailStates.Suppressed, leaseClock.GetUtcNow(), reason, ct);
@@ -106,40 +113,88 @@ internal sealed class NotificationEmailDeliveryStore(
     /// Keys of the next due deliveries across accounts: expired leases, due retries and due pending deliveries,
     /// earliest first. The read-only entry point answers only the email worker scope and returns no other column.
     /// </summary>
-    private Task<List<Candidate>> ReadCandidatesAsync(DateTimeOffset due, DateTimeOffset now, CancellationToken ct) =>
-        db.Database.SqlQuery<Candidate>($"""
-            SELECT id, account_id FROM public.due_notice_email_candidates({due}, {now}, {CandidateBatch})
-            """).ToListAsync(ct);
+    private Task<List<Candidate>> ReadCandidatesAsync(
+        DateTimeOffset due,
+        DateTimeOffset now,
+        CancellationToken ct) =>
+        db.DueNoticeEmailCandidates(due, now, CandidateBatch)
+        .AsNoTracking()
+        .Select(
+            persistedRow => new Candidate((Guid)persistedRow.Id!, (Guid)persistedRow.AccountId!))
+        .ToListAsync(ct);
 
-    private Task<List<DeliveryRow>> LockIfDueAsync(Candidate candidate, DateTimeOffset due, DateTimeOffset now, CancellationToken ct) =>
-        db.Database.SqlQuery<DeliveryRow>($"""
-            SELECT d.id, d.account_id, d.job_id IS NOT NULL AS reminder, d.state, d.attempts, d.lease_token,
-                d.lease_expires_at, d.next_attempt_at, d.last_attempt_at, d.outcome_at
-            FROM public.notification_email_deliveries d
-            WHERE d.id = {candidate.Id} AND d.account_id = {candidate.AccountId}
-                AND ((d.state IN ('Sending','Leased') AND d.lease_expires_at <= {now})
-                    OR (d.state = 'RetryPending' AND d.next_attempt_at <= {now} AND d.due_at <= {due})
-                    OR (d.state = 'Pending' AND d.due_at <= {due}))
-            FOR UPDATE SKIP LOCKED
-            """).ToListAsync(ct);
+    private Task<List<DeliveryRow>> LockIfDueAsync(
+        Candidate candidate,
+        DateTimeOffset due,
+        DateTimeOffset now,
+        CancellationToken ct) =>
+        (
+        from d in db.Set<Intelibill.Licensing.Domain.Entities.NotificationEmailDelivery>()
+        .AsNoTracking()
+        where (((d.Id == candidate.Id)
+            && (d.AccountId == candidate.AccountId))
+            && ((((((d.State == "Sending"
+            || d.State == "Leased")
+            && (d.LeaseExpiresAt <= now)))
+            || ((((d.State == "RetryPending")
+            && (d.NextAttemptAt <= now))
+            && (d.DueAt <= due))))
+            || (((d.State == "Pending")
+            && (d.DueAt <= due))))))
+        select new DeliveryRow(
+            d.Id,
+            d.AccountId,
+            (d.JobId != null),
+            d.State,
+            (int)d.Attempts,
+            (Guid?)d.LeaseToken,
+            (DateTimeOffset?)d.LeaseExpiresAt,
+            (DateTimeOffset?)d.NextAttemptAt,
+            (DateTimeOffset?)d.LastAttemptAt,
+            (DateTimeOffset?)d.OutcomeAt))
+        .ForUpdateSkipLocked()
+        .ToListAsync(ct);
 
     private Task<List<DeliveryRow>> LockAsync(EmailLease lease, CancellationToken ct) =>
-        db.Database.SqlQuery<DeliveryRow>($"""
-            SELECT d.id, d.account_id, d.job_id IS NOT NULL AS reminder, d.state, d.attempts, d.lease_token,
-                d.lease_expires_at, d.next_attempt_at, d.last_attempt_at, d.outcome_at
-            FROM public.notification_email_deliveries d
-            WHERE d.id = {lease.Id} AND d.account_id = {lease.AccountId}
-            FOR UPDATE
-            """).ToListAsync(ct);
+        (
+        from d in db.Set<Intelibill.Licensing.Domain.Entities.NotificationEmailDelivery>()
+        .AsNoTracking()
+        where ((d.Id == lease.Id)
+            && (d.AccountId == lease.AccountId))
+        select new DeliveryRow(
+            d.Id,
+            d.AccountId,
+            (d.JobId != null),
+            d.State,
+            (int)d.Attempts,
+            (Guid?)d.LeaseToken,
+            (DateTimeOffset?)d.LeaseExpiresAt,
+            (DateTimeOffset?)d.NextAttemptAt,
+            (DateTimeOffset?)d.LastAttemptAt,
+            (DateTimeOffset?)d.OutcomeAt))
+        .ForUpdate()
+        .ToListAsync(ct);
 
-    private async Task<bool> WriteClaimAsync(DeliveryRow due, NotificationEmailDeliveryState next, CancellationToken ct) =>
-        await db.Database.ExecuteSqlAsync($"""
-            UPDATE public.notification_email_deliveries
-            SET state = {next.State}, attempts = {next.Attempts}, lease_token = {next.LeaseToken},
-                lease_expires_at = {next.LeaseExpiresAt}, next_attempt_at = {next.NextAttemptAt},
-                last_attempt_at = {next.LastAttemptAt}, outcome_at = {next.OutcomeAt}
-            WHERE id = {due.Id} AND account_id = {due.AccountId} AND state = {due.State} AND attempts = {due.Attempts}
-            """, ct) == 1;
+    private async Task<bool> WriteClaimAsync(
+        DeliveryRow due,
+        NotificationEmailDeliveryState next,
+        CancellationToken ct) =>
+        await db.Set<NotificationEmailDelivery>()
+        .Where(
+            persistedRow => (((persistedRow.Id == due.Id
+            && persistedRow.AccountId == due.AccountId)
+            && persistedRow.State == due.State)
+            && persistedRow.Attempts == due.Attempts))
+        .ExecuteUpdateAsync(
+            setters => setters
+        .SetProperty(persistedRow => persistedRow.State, next.State)
+        .SetProperty(persistedRow => persistedRow.Attempts, next.Attempts)
+        .SetProperty(persistedRow => persistedRow.LeaseToken, next.LeaseToken)
+        .SetProperty(persistedRow => persistedRow.LeaseExpiresAt, next.LeaseExpiresAt)
+        .SetProperty(persistedRow => persistedRow.NextAttemptAt, next.NextAttemptAt)
+        .SetProperty(persistedRow => persistedRow.LastAttemptAt, next.LastAttemptAt)
+        .SetProperty(persistedRow => persistedRow.OutcomeAt, next.OutcomeAt),
+            ct) == 1;
 
     private async Task<bool> WriteAdvanceAsync(
         EmailLease lease,
@@ -147,18 +202,28 @@ internal sealed class NotificationEmailDeliveryStore(
         NotificationEmailDeliveryState next,
         DateTimeOffset now,
         CancellationToken ct) =>
-        await db.Database.ExecuteSqlAsync($"""
-            UPDATE public.notification_email_deliveries
-            SET state = {next.State}, lease_token = {next.LeaseToken}, lease_expires_at = {next.LeaseExpiresAt},
-                next_attempt_at = {next.NextAttemptAt}, outcome_at = {next.OutcomeAt}
-            WHERE id = {lease.Id} AND account_id = {lease.AccountId} AND lease_token = {lease.Token}
-                AND state = {from} AND lease_expires_at > {now}
-            """, ct) == 1;
+        await db.Set<NotificationEmailDelivery>()
+        .Where(
+            persistedRow => ((((persistedRow.Id == lease.Id
+            && persistedRow.AccountId == lease.AccountId)
+            && (persistedRow.LeaseToken != null
+            && persistedRow.LeaseToken == lease.Token))
+            && persistedRow.State == from)
+            && persistedRow.LeaseExpiresAt > now))
+        .ExecuteUpdateAsync(
+            setters => setters
+        .SetProperty(persistedRow => persistedRow.State, next.State)
+        .SetProperty(persistedRow => persistedRow.LeaseToken, next.LeaseToken)
+        .SetProperty(persistedRow => persistedRow.LeaseExpiresAt, next.LeaseExpiresAt)
+        .SetProperty(persistedRow => persistedRow.NextAttemptAt, next.NextAttemptAt)
+        .SetProperty(persistedRow => persistedRow.OutcomeAt, next.OutcomeAt),
+            ct) == 1;
 
-    private Task<int> RecordAsync(DeliveryRow delivery, NotificationEmailEvent change, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.notification_email_events (id, delivery_id, account_id, attempt, state, reason, recorded_at)
-            VALUES ({Guid.NewGuid()}, {delivery.Id}, {delivery.AccountId}, {change.Attempt}, {change.State}, {change.Reason},
-                {change.RecordedAt})
-            """, ct);
+    private async Task<int> RecordAsync(DeliveryRow delivery, NotificationEmailEvent change, CancellationToken ct)
+    {
+        var statementRow = CreateNotificationEmailEventRecordForRecord(delivery, change);
+        await using var statementWrite = await db.CreateStatementWriteAsync(ct);
+        statementWrite.Add(statementRow);
+        return await statementWrite.SaveChangesAsync(ct);
+    }
 }

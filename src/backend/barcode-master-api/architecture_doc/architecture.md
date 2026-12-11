@@ -44,7 +44,7 @@ Besides `ProductsController`, the project still contains the template `WeatherFo
 - `IProductRepository` defines the persistence operations used by the API and application layers.
 - `IOpenFoodFactsClient` defines the external product lookup used as a fallback.
 
-The domain project should not depend on ASP.NET Core, EF Core, Dapper, or PostgreSQL-specific implementation details.
+The domain project should not depend on ASP.NET Core, EF Core, or PostgreSQL-specific implementation details.
 
 ### BarcodeAPI.Infrastructure
 
@@ -59,10 +59,11 @@ The domain project should not depend on ASP.NET Core, EF Core, Dapper, or Postgr
 The repository uses a mixed persistence strategy:
 
 - EF Core for tracked inserts in `AddAsync`.
-- Dapper for fast read queries in `GetByBarcodeAsync` and `GetByBarcodesAsync`.
+- Compiled, no-tracking EF Core for `GetByBarcodeAsync` and no-tracking LINQ for batch lookups.
 - PostgreSQL-specific SQL for batch insert with `UNNEST` in `AddBatchAsync`.
 
-The Dapper queries run on the EF Core connection and use quoted PascalCase identifiers (`"Products"`, `"Barcode"`), matching the migration. Read queries select `Id`, `Barcode`, `Name` and `CreatedAt` only.
+EF queries use the mapped PascalCase identifiers (`"Products"`, `"Barcode"`), matching the migration. Batch inserts
+use `Database.ExecuteSqlAsync` with parameter arrays; the retained UNNEST statement has a raw-SQL justification.
 
 ### BarcodeAPI.Application
 
@@ -190,7 +191,13 @@ Current coverage:
 - `ProductsControllerTests` drives the controller directly with in-memory fakes for `IProductRepository` and `IOpenFoodFactsClient`. It covers the single-lookup paths (local hit, Open Food Facts hit and persist, external miss, external failure, save failure, concurrent-save race, save and re-read failure) and batch lookup normalization.
 - `OpenFoodFactsClientTests` covers blank and missing product names using a stub `HttpMessageHandler`.
 
-There are no tests for the batch import endpoint, `ProductRepository` SQL, authentication, or the HTTP pipeline, and no test uses a database.
+`ProductRepositoryTests` uses an isolated PostgreSQL Docker container to cover compiled single lookup, no-tracking
+batch lookup, stored duplicate filtering, atomic batch failure, empty input and cancellation. It adds no NuGet
+package dependencies. `RawSqlJustificationGuardTests` scans non-migration service source with Roslyn, requires
+leading justification comments, rejects dynamic `*Raw*` SQL without an explicit dynamic-SQL reason, and pins
+both the exact remaining member and its invocation count. Added and removed SQL sites both fail the ratchet
+until reviewed. Scanner tests cover EF raw calls, ADO commands and Dapper invocation forms. Authentication
+and the full HTTP pipeline have no dedicated tests.
 
 When adding behavior:
 

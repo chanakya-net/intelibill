@@ -1,3 +1,4 @@
+using Intelibill.Infrastructure.Data.Records;
 using Intelibill.Shared.Web.Persistence;
 using System.Text.Json;
 using ErrorOr;
@@ -24,19 +25,31 @@ internal sealed class MerchantCoverageTransferReceiver(
     IAuditRecorder? auditRecorder = null,
     IAuditActorScope? auditActorScope = null) : ICoverageTransferReceiver
 {
-    public async Task<ErrorOr<Success>> ReceiveAsync(TransferCommandV1 c, byte[] body, VerifiedServiceAssertion proof,
+
+    public async Task<ErrorOr<Success>> ReceiveAsync(
+        TransferCommandV1 c,
+        byte[] body,
+        VerifiedServiceAssertion proof,
         CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('lock_timeout',{DatabaseLockTimeouts.Value(db, LockWait.Brief)},true),
-                set_config('app.active_shop_id',{c.ShopId.ToString("D")},true),
-                set_config('app.entitlement_account_id',{c.SourceAccountId.ToString("D")},true)
-            """, ct);
-        foreach (var id in new[] { c.SourceAccountId, c.DestinationAccountId }.Order())
-            await db.Database.ExecuteSqlAsync($"SELECT public.take_merchant_licence_fence({id},NULL,false)", ct);
-        await db.Database.ExecuteSqlAsync($"SELECT public.take_merchant_licence_fence(NULL,{c.ShopId},false)", ct);
-        if (!await projection.ConsumeAsync(proof, ct)) return Error.Unauthorized();
+        await db.SetLocalConfigsAsync(
+                [
+                ("lock_timeout", DatabaseLockTimeouts.Value(db, LockWait.Brief)),
+                ("app.active_shop_id", c.ShopId.ToString("D")),
+                ("app.entitlement_account_id", c.SourceAccountId.ToString("D"))],
+                ct);
+        foreach (var id in new[]
+        {
+            c.SourceAccountId,
+            c.DestinationAccountId
+        }.Order())
+            await db.TakeMerchantLicenceFence(id, null, false)
+                .SingleAsync(ct);
+        await db.TakeMerchantLicenceFence(null, c.ShopId, false)
+            .SingleAsync(ct);
+        if (!await projection.ConsumeAsync(proof, ct))
+            return Error.Unauthorized();
         var prior = await PriorAsync(c.TransferId, c.Phase, ct);
         if (prior is null)
         {
@@ -45,13 +58,23 @@ internal sealed class MerchantCoverageTransferReceiver(
         }
         else
         {
-            if (prior.Digest != proof.Digest) return Error.Conflict("Coverage.TransferCommandMismatch");
-            await db.Database.ExecuteSqlAsync($"""
-                UPDATE public.entitlement_outbox SET status='Pending', attempts=0, last_failure=NULL, next_attempt_at={transportClock.GetUtcNow()}
-                WHERE event_id={c.EventId} AND status='DeadLetter'
-                """, ct);
+            if (prior.Digest != proof.Digest)
+                return Error.Conflict("Coverage.TransferCommandMismatch");
+            var statementAt = transportClock.GetUtcNow();
+            await db.Set<Intelibill.Infrastructure.Data.Records.EntitlementOutboxRecord>()
+                .Where(row => row.EventId == c.EventId
+                    && row.Status == "DeadLetter")
+                .ExecuteUpdateAsync(
+                    setters => setters
+                .SetProperty(row => row.Status, "Pending")
+                .SetProperty(row => row.Attempts, 0)
+                .SetProperty(row => row.LastFailure, (System.String?)null)
+                .SetProperty(row => row.NextAttemptAt, statementAt),
+                    ct);
         }
-        if (transportClock.GetUtcNow() >= proof.ExpiresAt) return Error.Unauthorized();
+
+        if (transportClock.GetUtcNow() >= proof.ExpiresAt)
+            return Error.Unauthorized();
         await tx.CommitAsync(ct);
         return Result.Success;
     }
@@ -61,31 +84,65 @@ internal sealed class MerchantCoverageTransferReceiver(
         var prepared = await PriorAsync(c.TransferId, Prepare, ct);
         if (c.Phase != Prepare)
         {
-            if (prepared?.Outcome != "Prepared" || c.PrepareDigest != prepared.Digest) return "PrepareChanged";
-            var original = JsonSerializer.Deserialize<TransferCommandV1>(prepared.Command, EntitlementSnapshotsV1.Json);
-            if (c with { Phase = Prepare, EventId = original!.EventId, PrepareDigest = null } != original)
+            if (prepared?.Outcome != "Prepared"
+                    || c.PrepareDigest != prepared.Digest)
                 return "PrepareChanged";
-            if (c.Phase == Abort) return await db.Database.SqlQuery<bool>($"""
-                SELECT EXISTS(SELECT FROM public.shop_license_states WHERE shop_id={c.ShopId}
-                    AND affiliation_request_id={c.TransferId}) AS "Value"
-                """).SingleAsync(ct) ? "AlreadyActivated" : null;
-            if (await PriorAsync(c.TransferId, Abort, ct) is not null) return "AlreadyAborted";
+            var original = JsonSerializer.Deserialize<TransferCommandV1>(prepared.Command, EntitlementSnapshotsV1.Json);
+            if (c with
+            {
+                Phase = Prepare,
+                EventId = original!.EventId,
+                PrepareDigest = null
+            }
+
+            != original)
+                return "PrepareChanged";
+            if (c.Phase == Abort)
+                return await db.Set<Intelibill.Domain.Entities.ShopLicenseState>()
+                    .AsNoTracking()
+                    .Where(
+                        persistedRow => (persistedRow.ShopId == c.ShopId
+                        && persistedRow.AffiliationRequestId == c.TransferId))
+                    .AnyAsync(ct) ? "AlreadyActivated" : null;
+            if (await PriorAsync(c.TransferId, Abort, ct) is not null)
+                return "AlreadyAborted";
         }
+
         await sessions.LockUserAuthorityAsync(c.ShopOwner, ct);
         await memberships.LockShopAsync(c.ShopId, ct);
         await memberships.LockMembershipAsync(c.ShopId, c.ShopOwner, ct);
         var now = EntitlementSnapshotsV1.Instant(clock);
-        if (c.Phase == Prepare && now >= c.CutoverAt || c.Phase == Consume && (now < c.CutoverAt ||
-            c.Treatment == CoverageTransfersV1.ReviewedAllocation && now >= c.PaidThroughAt)) return "CutoverElapsed";
-        var observed = await db.Database.SqlQuery<Inspection>($"""
-            SELECT reason,permit_digest FROM public.coverage_transfer_shop_inspect({c.SourceAccountId},{c.ShopId},{c.AffiliationId},
-                {c.TransferId},{c.ShopConsent},{c.ShopOwner},{c.MembershipId},{c.AuthorityRevision},{c.ProposalRevision},{c.TermsDigest},{c.PermitEvaluatedAt})
-            """).SingleAsync(ct);
-        if (observed.Reason is not null) return observed.Reason;
-        if (observed.PermitDigest != c.PermitDigest) return "PermitEvidenceChanged";
+        if (c.Phase == Prepare
+                && now >= c.CutoverAt
+                || c.Phase == Consume
+                && (now < c.CutoverAt
+                || c.Treatment == CoverageTransfersV1.ReviewedAllocation
+                && now >= c.PaidThroughAt))
+            return "CutoverElapsed";
+        var observed = await db.CoverageTransferShopInspect(
+                c.SourceAccountId,
+                c.ShopId,
+                c.AffiliationId,
+                c.TransferId,
+                c.ShopConsent,
+                c.ShopOwner,
+                c.MembershipId,
+                c.AuthorityRevision,
+                c.ProposalRevision,
+                c.TermsDigest,
+                c.PermitEvaluatedAt)
+            .AsNoTracking()
+            .Select(
+                persistedRow => new Inspection(persistedRow.Reason, persistedRow.PermitDigest!))
+            .SingleAsync(ct);
+        if (observed.Reason is not null)
+            return observed.Reason;
+        if (observed.PermitDigest != c.PermitDigest)
+            return "PermitEvidenceChanged";
         return await CheckCapacityAsync(c, ct);
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private Task<string?> CheckCapacityAsync(TransferCommandV1 c, CancellationToken ct) =>
         db.Database.SqlQuery<string?>($"""
             SELECT CASE WHEN NOT EXISTS (SELECT FROM public.shop_license_states s WHERE s.shop_id={c.ShopId}
@@ -102,14 +159,24 @@ internal sealed class MerchantCoverageTransferReceiver(
                 THEN 'TransferBusy' END AS "Value"
             """).SingleAsync(ct);
 
-    private Task<Prior?> PriorAsync(Guid transfer, string phase, CancellationToken ct) => db.Database.SqlQuery<Prior>($"""
-        SELECT digest,outcome,command FROM public.merchant_transfer_decisions WHERE transfer_id={transfer} AND phase={phase}
-        """).SingleOrDefaultAsync(ct);
+    private Task<Prior?> PriorAsync(
+        Guid transfer,
+        string phase,
+        CancellationToken ct) =>
+        db.Set<MerchantTransferDecisionRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => (persistedRow.TransferId == transfer
+            && persistedRow.Phase == phase))
+        .Select(
+            persistedRow => new Prior(persistedRow.Digest, persistedRow.Outcome, persistedRow.Command))
+        .SingleOrDefaultAsync(ct);
 
     private async Task RecordAsync(TransferCommandV1 c, byte[] body, string digest, string? reason, CancellationToken ct)
     {
         var now = EntitlementSnapshotsV1.Instant(clock);
         var outcome = reason is not null ? "Refused" : c.Phase switch { Prepare => "Prepared", Consume => "Consumed", _ => "Aborted" };
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.merchant_transfer_decisions(event_id,transfer_id,shop_id,source_account_id,destination_account_id,
                 affiliation_id,cutover_at,paid_through_at,phase,outcome,digest,command,recorded_at)

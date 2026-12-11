@@ -10,6 +10,7 @@ internal sealed record CoverageActivationEvidence(
     Guid? SlotAssignment, Guid? Replacement, Guid? ReleasedReplacement,
     Guid? ReplacementException, string? ReplacementExceptionLeg, long? ReplacementExceptionGeneration)
 {
+    // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
     internal static Task<CoverageActivationEvidence?> ReadAsync(ApplicationDbContext db, Guid evidence, CancellationToken ct) =>
         db.Database.SqlQuery<CoverageActivationEvidence>($"""
             SELECT (s->>'slotAssignmentId')::uuid AS slot_assignment, (s->>'replacementId')::uuid AS replacement,

@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Domain.Common;
@@ -37,6 +38,7 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
         // A commercial purchase series is per shop. Its internal code stays outside the editable invoice series space.
         var code = series.Nature == DocumentNature.DebitNote ? "PDN" : series.SeriesCode;
         var prefix = InvoiceNumberFormat.Prefix(code, series.FiscalYear);
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         await context.Database.ExecuteSqlRawAsync(
             """
             INSERT INTO invoice_sequences
@@ -56,11 +58,10 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
             cancellationToken);
 
         var sequence = await context.InvoiceSequences
-            .FromSqlRaw(
-                "SELECT * FROM invoice_sequences WHERE shop_id = {0} AND fiscal_year_start = {1} AND series_code = {2} FOR UPDATE",
-                series.ShopId,
-                series.FiscalYear.StartYear,
-                series.SeriesCode)
+            .Where(row => row.ShopId == series.ShopId
+            && row.FiscalYearStart == series.FiscalYear.StartYear
+            && row.SeriesCode == series.SeriesCode)
+            .ForUpdate()
             .SingleOrDefaultAsync(cancellationToken);
 
         if (sequence is null)

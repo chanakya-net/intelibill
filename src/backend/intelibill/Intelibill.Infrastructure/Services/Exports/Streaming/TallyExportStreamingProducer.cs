@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Data;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
@@ -37,16 +38,13 @@ internal sealed class TallyExportStreamingProducer(
 
         var parameters = parsed.Value;
         var now = clock.GetUtcNow();
-
-        await using var transaction = await db.Database.BeginTransactionAsync(
-            IsolationLevel.RepeatableRead,
-            cancellationToken);
-        await db.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", cancellationToken);
-
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        await db.SetReadOnlyAsync(cancellationToken);
         var settings = await db.ShopTallySettings
             .AsNoTracking()
             .SingleOrDefaultAsync(row => row.ShopId == context.ShopId, cancellationToken);
-        if (settings is null || !TallyProfileRules.IsName(settings.CompanyName))
+        if (settings is null
+                || !TallyProfileRules.IsName(settings.CompanyName))
         {
             return Errors.TallyExport.ProfileMissing;
         }
@@ -59,14 +57,7 @@ internal sealed class TallyExportStreamingProducer(
             return Errors.Shop.ShopNotFound;
         }
 
-        return await RenderUntrackedAsync(
-            shop,
-            settings,
-            parameters,
-            now,
-            transaction,
-            destination,
-            cancellationToken);
+        return await RenderUntrackedAsync(shop, settings, parameters, now, transaction, destination, cancellationToken);
     }
 
     private async Task<ErrorOr<ExportJobProducedArtifact>> RenderUntrackedAsync(

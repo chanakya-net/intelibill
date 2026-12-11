@@ -106,6 +106,7 @@ internal sealed class SaleReturnRepository(ApplicationDbContext context)
     {
         // The two branches load items and settlements side by side in one PostgreSQL snapshot.
         // Each row carries at most one child, so result size grows with their sum.
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var branches = _context.Database.SqlQuery<bool>($"""SELECT * FROM (VALUES (true), (false)) AS branches("Value")""");
         var rows = await (
             from posted in DbSet

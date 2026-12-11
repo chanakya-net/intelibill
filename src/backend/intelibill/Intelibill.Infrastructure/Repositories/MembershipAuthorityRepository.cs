@@ -19,21 +19,21 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
         await db.Database.BeginTransactionAsync(ct);
 
     public Task AcquireIdentityLockAsync(CancellationToken ct) =>
-        db.Database.ExecuteSqlRawAsync($"SELECT pg_advisory_xact_lock({SharedIdentityLockKey})", ct);
+        db.AcquireAdvisoryXactLockAsync(SharedIdentityLockKey, ct);
 
     public async Task LockUsersAsync(IReadOnlyList<Guid> userIds, CancellationToken ct)
     {
         // Ascending id order, de-duplicated: the first leg of the authority-lock protocol.
         foreach (var userId in userIds.Distinct().OrderBy(id => id))
         {
-            _ = await db.Database
-                .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM users WHERE id = {userId} FOR UPDATE")
+            _ = await db.Set<Intelibill.Domain.Entities.User>().Where(row => row.Id == userId).ForUpdate().Select(row => row.Id)
                 .ToListAsync(ct);
         }
     }
 
     public async Task<bool> LockShopAsync(Guid shopId, CancellationToken ct)
     {
+        // Raw SQL reason: Preserve the admission root-lock statement observed by existing deterministic lock-wait probes.
         var locked = await db.Database
             .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM shops WHERE id = {shopId} FOR UPDATE")
             .ToListAsync(ct);
@@ -42,9 +42,12 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
 
     public async Task<ShopMembership?> LockMembershipAsync(Guid shopId, Guid userId, CancellationToken ct)
     {
-        _ = await db.Database
-            .SqlQuery<Guid>(
-                $"SELECT id AS \"Value\" FROM shop_memberships WHERE shop_id = {shopId} AND user_id = {userId} FOR UPDATE")
+        _ = await db
+            .Set<Intelibill.Domain.Entities.ShopMembership>()
+            .Where(row => row.ShopId == shopId
+            && row.UserId == userId)
+            .ForUpdate()
+            .Select(row => row.Id)
             .ToListAsync(ct);
 
         return await db.ShopMemberships
@@ -52,29 +55,55 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
             .FirstOrDefaultAsync(sm => sm.ShopId == shopId && sm.UserId == userId, ct);
     }
 
-    public Task<RowLockOutcome> TryLockUserAsync(Guid userId, bool forShare, CancellationToken ct) =>
-        forShare
-            ? WithinBudgetAsync($"SELECT id AS \"Value\" FROM users WHERE id = {userId} FOR SHARE", ct)
-            : WithinBudgetAsync($"SELECT id AS \"Value\" FROM users WHERE id = {userId} FOR UPDATE", ct);
+    public Task<RowLockOutcome> TryLockUserAsync(
+        Guid userId,
+        bool forShare,
+        CancellationToken ct) =>
+        forShare ? WithinBudgetAsync(
+            db.Users
+        .Where(user => user.Id == userId)
+        .ForShare()
+        .Select(user => user.Id),
+            ct) : WithinBudgetAsync(
+            db.Users
+        .Where(user => user.Id == userId)
+        .ForUpdate()
+        .Select(user => user.Id),
+            ct);
 
-    public Task<RowLockOutcome> TryLockShopAsync(Guid shopId, CancellationToken ct) =>
-        WithinBudgetAsync($"SELECT id AS \"Value\" FROM shops WHERE id = {shopId} FOR UPDATE", ct);
-
-    public Task<RowLockOutcome> TryLockMembershipAsync(Guid shopId, Guid userId, CancellationToken ct) =>
+    public Task<RowLockOutcome> TryLockShopAsync(
+        Guid shopId,
+        CancellationToken ct) =>
         WithinBudgetAsync(
-            $"SELECT id AS \"Value\" FROM shop_memberships WHERE shop_id = {shopId} AND user_id = {userId} FOR UPDATE", ct);
+            db.Shops
+        .Where(shop => shop.Id == shopId)
+        .ForUpdate()
+        .Select(shop => shop.Id),
+            ct);
 
-    private async Task<RowLockOutcome> WithinBudgetAsync(FormattableString lockQuery, CancellationToken ct)
+    public Task<RowLockOutcome> TryLockMembershipAsync(
+        Guid shopId,
+        Guid userId,
+        CancellationToken ct) =>
+        WithinBudgetAsync(
+            db.ShopMemberships
+        .Where(member => member.ShopId == shopId
+            && member.UserId == userId)
+        .ForUpdate()
+        .Select(member => member.Id),
+            ct);
+
+    private async Task<RowLockOutcome> WithinBudgetAsync(IQueryable<Guid> lockQuery, CancellationToken ct)
     {
-        var transaction = db.Database.CurrentTransaction
-            ?? throw new InvalidOperationException("Authority row locks require an open transaction.");
-        var previous = await db.Database.SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"").SingleAsync(ct);
+        var transaction = db.Database.CurrentTransaction ?? throw new InvalidOperationException("Authority row locks require an open transaction.");
+        var previous = await db.ReadLockTimeoutAsync(ct);
         await transaction.CreateSavepointAsync(LockSavepoint, ct);
         try
         {
             await db.SetLockTimeoutAsync(LockWait.Brief, ct);
-            var rows = await db.Database.SqlQuery<Guid>(lockQuery).ToListAsync(ct);
-            await db.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {previous}, true)", ct);
+            var rows = await lockQuery
+                .ToListAsync(ct);
+            await db.SetLocalConfigAsync("lock_timeout", previous, ct);
             await transaction.ReleaseSavepointAsync(LockSavepoint, ct);
             return rows.Count == 0 ? RowLockOutcome.NotFound : RowLockOutcome.Acquired;
         }
@@ -168,8 +197,7 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
 
     public async Task<ShopInvitation?> LockInvitationAsync(Guid invitationId, CancellationToken ct)
     {
-        _ = await db.Database
-            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM shop_invitations WHERE id = {invitationId} FOR UPDATE")
+        _ = await db.Set<Intelibill.Domain.Entities.ShopInvitation>().Where(row => row.Id == invitationId).ForUpdate().Select(row => row.Id)
             .ToListAsync(ct);
 
         return await db.Set<ShopInvitation>().FirstOrDefaultAsync(x => x.Id == invitationId, ct);

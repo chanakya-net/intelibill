@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Data;
 using Intelibill.Application.Features.Exports.Sales.Services;
 using Intelibill.Application.Features.GstReturns.Gstr1.Services;
@@ -14,20 +15,19 @@ namespace Intelibill.Infrastructure.Services.GstReturns;
 /// </summary>
 public sealed class GstReturnReadStore(ApplicationDbContext context) : IGstReturnReadStore
 {
+
     public async Task<IGstReturnReadSnapshot> OpenSnapshotAsync(CancellationToken cancellationToken)
     {
-        if (context.Database.CurrentTransaction is not null || System.Transactions.Transaction.Current is not null)
+        if (context.Database.CurrentTransaction is not null
+                || System.Transactions.Transaction.Current is not null)
         {
-            throw new InvalidOperationException(
-                "GSTR-1 exports require their own read-only repeatable-read transaction.");
+            throw new InvalidOperationException("GSTR-1 exports require their own read-only repeatable-read transaction.");
         }
 
-        var transaction = await context.Database.BeginTransactionAsync(
-            IsolationLevel.RepeatableRead,
-            cancellationToken);
+        var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         try
         {
-            await context.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", cancellationToken);
+            await context.SetReadOnlyAsync(cancellationToken);
             return new GstReturnReadSnapshot(context, transaction);
         }
         catch

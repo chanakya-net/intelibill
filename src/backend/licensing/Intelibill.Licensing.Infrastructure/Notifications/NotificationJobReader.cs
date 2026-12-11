@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Notifications;
@@ -55,39 +56,48 @@ internal sealed partial class NotificationJobReader(
         CancellationToken ct)
     {
         // Select only the latest due InApp notice for this shop's current effective term revision.
-        var rows = await db.Database.SqlQuery<JobRow>($"""
-            SELECT id, account_id, scope_kind, scope_id, recipient_key, recipient_user_id, contact_id,
-                audience, purpose, source_kind, source_id, source_revision, threshold,
-                due_at, effective_deadline_at, time_zone, locale, allowed_channels,
-                status, template_key, template_arguments::text AS template_arguments,
-                destination_hint, planned_at
-            FROM public.effective_notification_jobs
-            WHERE account_id = {accountId}
-              AND scope_kind = {LicenseNoticesV1.ScopeShop}
-              AND scope_id = {shopId}
-              AND recipient_user_id = {actorId}
-              AND {LicenseNoticesV1.ChannelInApp} = ANY(allowed_channels)
-              AND source_id = {sourceId}
-              AND source_revision = {sourceRevision}
-              AND due_at <= {now}
-              AND (effective_deadline_at > {now} OR threshold = {LicenseNoticesV1.ThresholdGraceExpiry})
-            ORDER BY due_at DESC, id DESC
-            LIMIT 1
-            """).ToListAsync(ct);
-
-        var nextDue = await db.Database.SqlQuery<DateTimeOffset?>($"""
-            SELECT MIN(CASE WHEN due_at > {now} THEN due_at ELSE effective_deadline_at END) AS "Value"
-            FROM public.effective_notification_jobs
-            WHERE account_id = {accountId}
-              AND scope_kind = {LicenseNoticesV1.ScopeShop}
-              AND scope_id = {shopId}
-              AND recipient_user_id = {actorId}
-              AND {LicenseNoticesV1.ChannelInApp} = ANY(allowed_channels)
-              AND source_id = {sourceId}
-              AND source_revision = {sourceRevision}
-              AND effective_deadline_at > {now}
-            """).SingleAsync(ct);
-
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
+        var rows = await db.Database.SqlQuery<JobRow>(
+                $"""
+                            SELECT id, account_id, scope_kind, scope_id, recipient_key, recipient_user_id, contact_id,
+                                audience, purpose, source_kind, source_id, source_revision, threshold,
+                                due_at, effective_deadline_at, time_zone, locale, allowed_channels,
+                                status, template_key, template_arguments::text AS template_arguments,
+                                destination_hint, planned_at
+                            FROM public.effective_notification_jobs
+                            WHERE account_id = {accountId}
+                              AND scope_kind = {LicenseNoticesV1.ScopeShop}
+                              AND scope_id = {shopId}
+                              AND recipient_user_id = {actorId}
+                              AND {LicenseNoticesV1.ChannelInApp} = ANY(allowed_channels)
+                              AND source_id = {sourceId}
+                              AND source_revision = {sourceRevision}
+                              AND due_at <= {now}
+                              AND (effective_deadline_at > {now} OR threshold = {LicenseNoticesV1.ThresholdGraceExpiry})
+                            ORDER BY due_at DESC, id DESC
+                            LIMIT 1
+                            """)
+            .ToListAsync(ct);
+        var nextDue = await db.SelectScalar(
+                () => (
+            from persistedRow181 in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.EffectiveNotificationJobsView>()
+            .AsNoTracking()
+            where ((((((((persistedRow181.AccountId != null
+                && persistedRow181.AccountId == accountId)
+                && (persistedRow181.ScopeKind != null
+                && persistedRow181.ScopeKind == LicenseNoticesV1.ScopeShop))
+                && (persistedRow181.ScopeId != null
+                && persistedRow181.ScopeId == shopId))
+                && (persistedRow181.RecipientUserId != null
+                && persistedRow181.RecipientUserId == actorId))
+                && (persistedRow181.AllowedChannels).Contains(LicenseNoticesV1.ChannelInApp))
+                && (persistedRow181.SourceId != null
+                && persistedRow181.SourceId == sourceId))
+                && (persistedRow181.SourceRevision != null
+                && persistedRow181.SourceRevision == sourceRevision))
+                && (persistedRow181.EffectiveDeadlineAt > now))
+            select (DateTimeOffset?)((persistedRow181.DueAt > now) ? persistedRow181.DueAt : persistedRow181.EffectiveDeadlineAt)).Min())
+            .SingleAsync(ct);
         return ToPage(rows, take: 1, nextDue);
     }
 
@@ -105,6 +115,7 @@ internal sealed partial class NotificationJobReader(
 
         var sourceIds = activeSources.Select(item => item.SourceId).ToArray();
         var revisions = activeSources.Select(item => item.SourceRevision).ToArray();
+        // Raw SQL reason: Multi-array UNNEST binds corresponding rows in one atomic statement without widening the existing snapshot.
         var rows = await db.Database.SqlQuery<JobRow>($"""
             WITH active_sources AS (
                 SELECT s.source_id, s.source_revision
@@ -143,6 +154,7 @@ internal sealed partial class NotificationJobReader(
             hasMore);
     }
 
+    // Raw SQL reason: Multi-array UNNEST binds corresponding rows in one atomic statement without widening the existing snapshot.
     private Task<DateTimeOffset?> ReadNextDueAccountNoticeAsync(
         Guid accountId,
         Guid actorId,
@@ -178,29 +190,35 @@ internal sealed partial class NotificationJobReader(
         DateTimeOffset? cursorDue = null;
         if (after is { } cursorId)
         {
-            var found = await db.Database.SqlQuery<DateTimeOffset>($"""
-                SELECT due_at AS "Value"
-                FROM public.effective_notification_jobs
-                WHERE account_id = {accountId} AND id = {cursorId}
-                """).ToListAsync(ct);
+            var found = await (
+                from persistedRow183 in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.EffectiveNotificationJobsView>()
+                .AsNoTracking()
+                where ((persistedRow183.AccountId != null
+                    && persistedRow183.AccountId == accountId)
+                    && (persistedRow183.Id != null
+                    && persistedRow183.Id == cursorId))
+                select (DateTimeOffset)persistedRow183.DueAt!)
+                .ToListAsync(ct);
             if (found is not [var value])
                 return Errors.Notifications.InvalidCursor;
             cursorDue = value;
         }
 
-        var rows = await db.Database.SqlQuery<JobRow>($"""
-            SELECT id, account_id, scope_kind, scope_id, recipient_key, recipient_user_id, contact_id,
-                audience, purpose, source_kind, source_id, source_revision, threshold,
-                due_at, effective_deadline_at, time_zone, locale, allowed_channels,
-                status, template_key, template_arguments::text AS template_arguments,
-                destination_hint, planned_at
-            FROM public.effective_notification_jobs
-            WHERE account_id = {accountId}
-              AND ({after}::uuid IS NULL OR (due_at, id) > ({cursorDue}, {after}::uuid))
-            ORDER BY due_at ASC, id ASC
-            LIMIT {take + 1}
-            """).ToListAsync(ct);
-
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
+        var rows = await db.Database.SqlQuery<JobRow>(
+                $"""
+                            SELECT id, account_id, scope_kind, scope_id, recipient_key, recipient_user_id, contact_id,
+                                audience, purpose, source_kind, source_id, source_revision, threshold,
+                                due_at, effective_deadline_at, time_zone, locale, allowed_channels,
+                                status, template_key, template_arguments::text AS template_arguments,
+                                destination_hint, planned_at
+                            FROM public.effective_notification_jobs
+                            WHERE account_id = {accountId}
+                              AND ({after}::uuid IS NULL OR (due_at, id) > ({cursorDue}, {after}::uuid))
+                            ORDER BY due_at ASC, id ASC
+                            LIMIT {take + 1}
+                            """)
+            .ToListAsync(ct);
         var page = ToPage(rows, take, nextDue: null);
         return commercialAllowed ? await WithDeliveryAsync(accountId, page, ct) : page;
     }

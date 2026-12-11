@@ -7,6 +7,8 @@ internal sealed partial class ClosureStore
 {
     public async Task<ProviderClosureV1[]> ReadProviderClosuresAsync(Guid account, CancellationToken ct)
     {
+        // Raw SQL reason: Dynamic SQL: fixed internal statement text preserves the existing PostgreSQL protocol; no request SQL
+        // is accepted.
         var rows = await db.Database.SqlQueryRaw<ProviderClosureRow>(ProviderClosureHistorySql, account).ToArrayAsync(ct);
         return rows.GroupBy(row => (row.ClosureId, row.Scope, row.SavedAt, row.FinancialTreatment)).Select(group =>
             new ProviderClosureV1(group.Key.ClosureId, group.Key.Scope, group.Key.SavedAt, group.Key.FinancialTreatment,

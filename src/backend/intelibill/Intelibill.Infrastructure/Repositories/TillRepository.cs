@@ -75,21 +75,30 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
 
     private async Task<RowLockOutcome> LockAsync(string table, Guid shopId, Guid id, CancellationToken ct)
     {
-        if (!context.Database.IsNpgsql() || context.Database.CurrentTransaction is null)
+        if (!context.Database.IsNpgsql()
+                || context.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Till row locks require a PostgreSQL transaction.");
-        var previous = (await context.Database.SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"").ToListAsync(ct)).Single();
+        var previous = await context.ReadLockTimeoutAsync(ct);
         await context.SetLockTimeoutAsync(LockWait.Standard, ct);
         try
         {
             // table is a private server-owned constant, never a client-provided identifier.
             FormattableString sql;
-            if (table == "actor") sql = $"SELECT id AS \"Value\" FROM users WHERE id = {id} FOR SHARE";
-            else if (table == "shop_gate") sql = $"SELECT id AS \"Value\" FROM shops WHERE id = {shopId} FOR SHARE";
-            else if (table == "shops") sql = $"SELECT id AS \"Value\" FROM shops WHERE id = {shopId} FOR NO KEY UPDATE";
-            else if (table == "tills") sql = $"SELECT id AS \"Value\" FROM tills WHERE shop_id = {shopId} AND id = {id} FOR NO KEY UPDATE";
-            else sql = $"SELECT id AS \"Value\" FROM till_sessions WHERE shop_id = {shopId} AND id = {id} FOR NO KEY UPDATE";
-            var rows = await context.Database.SqlQuery<Guid>(sql).ToListAsync(ct);
-            await context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {previous}, true)", ct);
+            if (table == "actor")
+                sql = $"SELECT id AS \"Value\" FROM users WHERE id = {id} FOR SHARE";
+            else if (table == "shop_gate")
+                sql = $"SELECT id AS \"Value\" FROM shops WHERE id = {shopId} FOR SHARE";
+            else if (table == "shops")
+                sql = $"SELECT id AS \"Value\" FROM shops WHERE id = {shopId} FOR NO KEY UPDATE";
+            else if (table == "tills")
+                sql = $"SELECT id AS \"Value\" FROM tills WHERE shop_id = {shopId} AND id = {id} FOR NO KEY UPDATE";
+            else
+                sql = $"SELECT id AS \"Value\" FROM till_sessions WHERE shop_id = {shopId} AND id = {id} FOR NO KEY UPDATE";
+            // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics
+            // until converted.
+            var rows = await context.Database.SqlQuery<Guid>(sql)
+                .ToListAsync(ct);
+            await context.SetLocalConfigAsync("lock_timeout", previous, ct);
             return rows.Count == 0 ? RowLockOutcome.NotFound : RowLockOutcome.Acquired;
         }
         catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)

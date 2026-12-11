@@ -1,3 +1,5 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +18,7 @@ internal sealed class NotificationPlanningSchedule(LicensingDbContext db) : INot
         {
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             await EnterPlannerAsync(ct);
+            // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
             var accounts = await db.Database.SqlQuery<Guid>($"""
                 INSERT INTO public.notification_planning_schedule AS s (account_id, change_pending)
                 SELECT d.account_id, true FROM public.due_notification_planning({now}, {after}, {RequestPageSize}) d
@@ -35,39 +38,52 @@ internal sealed class NotificationPlanningSchedule(LicensingDbContext db) : INot
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await EnterPlannerAsync(ct);
-        var rows = await db.Database.SqlQuery<DueRow>($"""
-            SELECT account_id, revision FROM public.notification_planning_schedule
-            WHERE change_pending OR plan_at <= {now}
-            ORDER BY account_id LIMIT {take}
-            """).ToListAsync(ct);
+        var rows = await db.Set<NotificationPlanningScheduleRecord>()
+            .AsNoTracking()
+            .Where(persistedRow => (persistedRow.ChangePending
+                || persistedRow.PlanAt <= now))
+            .OrderBy(persistedRow => persistedRow.AccountId)
+            .Take(take)
+            .Select(
+                persistedRow => new DueRow(persistedRow.AccountId, (long)persistedRow.Revision))
+            .ToListAsync(ct);
         await tx.CommitAsync(ct);
-        return [.. rows.Select(row => new DueNotificationPlanning(row.AccountId, row.Revision))];
+        return [..rows
+            .Select(row => new DueNotificationPlanning(row.AccountId, row.Revision))];
     }
 
-    public async Task CompleteAsync(DueNotificationPlanning planned, DateTimeOffset? nextPlanAt, CancellationToken ct)
+    public async Task CompleteAsync(
+        DueNotificationPlanning planned,
+        DateTimeOffset? nextPlanAt,
+        CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await EnterPlannerAsync(ct);
         if (nextPlanAt is { } planAt)
         {
-            await db.Database.ExecuteSqlAsync($"""
-                UPDATE public.notification_planning_schedule SET change_pending = false, plan_at = {planAt}
-                WHERE account_id = {planned.AccountId} AND revision = {planned.Revision}
-                """, ct);
+            await db.Set<NotificationPlanningScheduleRecord>()
+                .Where(
+                    persistedRow => (persistedRow.AccountId == planned.AccountId
+                    && persistedRow.Revision == planned.Revision))
+                .ExecuteUpdateAsync(
+                    setters => setters
+                .SetProperty(persistedRow => persistedRow.ChangePending, false)
+                .SetProperty(persistedRow => persistedRow.PlanAt, planAt),
+                    ct);
         }
         else
         {
-            await db.Database.ExecuteSqlAsync($"""
-                DELETE FROM public.notification_planning_schedule
-                WHERE account_id = {planned.AccountId} AND revision = {planned.Revision}
-                """, ct);
+            await db.Set<Intelibill.Licensing.Infrastructure.Data.Records.NotificationPlanningScheduleRecord>()
+                .Where(row => row.AccountId == planned.AccountId
+                    && row.Revision == planned.Revision)
+                .ExecuteDeleteAsync(ct);
         }
 
         await tx.CommitAsync(ct);
     }
 
-    private Task<int> EnterPlannerAsync(CancellationToken ct) =>
-        db.Database.ExecuteSqlRawAsync("SELECT set_config('app.notification_planner', 'on', true)", ct);
+    private Task<int> EnterPlannerAsync(
+        CancellationToken ct) => db.SetLocalConfigAsync(LicensingSessionSetting.NotificationPlanner, "on", ct);
 
     private sealed record DueRow(Guid AccountId, long Revision);
 }

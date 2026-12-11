@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Payments;
 using Microsoft.EntityFrameworkCore;
 
@@ -5,16 +6,31 @@ namespace Intelibill.Licensing.Infrastructure.Payments.Development;
 
 internal sealed partial class DevelopmentPaymentGateway
 {
+
     public async Task<GatewayOutcome> PreflightRefundAsync(RefundRequest request, CancellationToken ct)
     {
-        if (!((IPaymentGateway)this).SupportsRefund(request)) return GatewayOutcome.Unsupported;
-        var captured = await InGatewayAsync(token => db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS(SELECT FROM public.development_gateway_payments p
-                JOIN public.development_gateway_sessions s USING(provider_order_reference)
-                WHERE p.provider_payment_reference={request.ProviderPaymentReference} AND p.provider_order_reference={request.ProviderOrderReference}
-                    AND s.account_id={request.Payment!.AccountId} AND s.attempt_id={request.Payment.AttemptId} AND s.order_id={request.Payment.OrderId}
-                    AND p.state='Captured' AND p.currency={request.Currency} AND p.amount_paise={request.Payment.AmountPaise}) AS "Value"
-            """).SingleAsync(token), ct);
+        if (!((IPaymentGateway)this).SupportsRefund(request))
+            return GatewayOutcome.Unsupported;
+        var captured = await InGatewayAsync(
+                token => db.SelectScalar(
+                () => ((
+            from p in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.DevelopmentGatewayPaymentRecord>()
+            .AsNoTracking()
+            from s in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.DevelopmentGatewaySessionRecord>()
+            .AsNoTracking()
+            .Where(s => (p.ProviderOrderReference == s.ProviderOrderReference))
+            where ((((((((p.ProviderPaymentReference == request.ProviderPaymentReference)
+                && (p.ProviderOrderReference == request.ProviderOrderReference))
+                && (s.AccountId == request.Payment!.AccountId))
+                && (s.AttemptId == request.Payment.AttemptId))
+                && (s.OrderId != null
+                && s.OrderId == request.Payment.OrderId))
+                && (p.State == "Captured"))
+                && (p.Currency == request.Currency))
+                && (p.AmountPaise == request.Payment.AmountPaise))
+            select 1)).Any())
+            .SingleAsync(token),
+                ct);
         return captured ? GatewayOutcome.Succeeded : GatewayOutcome.Rejected;
     }
 
@@ -22,6 +38,7 @@ internal sealed partial class DevelopmentPaymentGateway
     {
         if (!((IPaymentGateway)this).SupportsRefund(request)) return GatewayResult.Unsupported<RefundObservation>();
         var id = "dev_refund_" + Guid.NewGuid().ToString("N");
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         var inserted = await InGatewayAsync(token => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.development_gateway_refunds
                 (reference,receipt,payment_reference,amount_paise,currency,provider_account_id,environment,configuration_version)
@@ -43,20 +60,44 @@ internal sealed partial class DevelopmentPaymentGateway
         return ObserveRefund(request, await ReadRefundAsync(request, reference, ct));
     }
 
-    private Task<RefundRow?> ReadRefundAsync(RefundRequest request, string? reference, CancellationToken ct) =>
-        InGatewayAsync(token => db.Database.SqlQuery<RefundRow>($"""
-            SELECT r.reference,r.receipt,r.payment_reference,r.amount_paise,r.currency,
-                coalesce(c.outcome,'Processed') AS control,c.available_at
-            FROM public.development_gateway_refunds r
-            JOIN public.development_gateway_payments p ON p.provider_payment_reference=r.payment_reference
-            JOIN public.development_gateway_sessions s USING(provider_order_reference)
-            LEFT JOIN public.development_refund_controls c ON c.receipt=r.receipt
-            WHERE r.receipt={request.Receipt} AND r.payment_reference={request.ProviderPaymentReference}
-                AND s.provider_order_reference={request.ProviderOrderReference} AND s.attempt_id={request.Payment!.AttemptId}
-                AND s.order_id={request.Payment.OrderId} AND s.account_id={request.Payment.AccountId}
-                AND p.amount_paise={request.Payment.AmountPaise} AND p.currency={request.Currency}
-                AND ({reference}::text IS NULL OR r.reference={reference})
-            """).SingleOrDefaultAsync(token), ct);
+    private Task<RefundRow?> ReadRefundAsync(
+        RefundRequest request,
+        string? reference,
+        CancellationToken ct) =>
+        InGatewayAsync(
+            token => (
+        from r in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.DevelopmentGatewayRefundRecord>()
+        .AsNoTracking()
+        from p in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.DevelopmentGatewayPaymentRecord>()
+        .AsNoTracking()
+        .Where(p => (p.ProviderPaymentReference == r.PaymentReference))
+        from s in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.DevelopmentGatewaySessionRecord>()
+        .AsNoTracking()
+        .Where(s => (p.ProviderOrderReference == s.ProviderOrderReference))
+        from c in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.DevelopmentRefundControlRecord>()
+        .AsNoTracking()
+        .Where(c => (c.Receipt == r.Receipt)).DefaultIfEmpty()
+        where (((((((((r.Receipt == request.Receipt)
+            && (r.PaymentReference == request.ProviderPaymentReference))
+            && (s.ProviderOrderReference == request.ProviderOrderReference))
+            && (s.AttemptId == request.Payment!.AttemptId))
+            && (s.OrderId != null
+            && s.OrderId == request.Payment.OrderId))
+            && (s.AccountId == request.Payment.AccountId))
+            && (p.AmountPaise == request.Payment.AmountPaise))
+            && (p.Currency == request.Currency))
+            && (((reference == null)
+            || (r.Reference == reference))))
+        select new RefundRow(
+            r.Reference,
+            r.Receipt,
+            r.PaymentReference,
+            (long)r.AmountPaise,
+            r.Currency,
+            (c.Outcome ?? "Processed"),
+            (DateTimeOffset?)c.AvailableAt))
+        .SingleOrDefaultAsync(token),
+            ct);
 
     private GatewayResult<RefundObservation> ObserveRefund(RefundRequest request, RefundRow? row)
     {

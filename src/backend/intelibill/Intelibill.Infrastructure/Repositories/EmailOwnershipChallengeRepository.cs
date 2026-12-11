@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -13,7 +14,7 @@ internal sealed class EmailOwnershipChallengeRepository(ApplicationDbContext db,
         var transaction = await db.Database.BeginTransactionAsync(ct);
         // Cross-replica serialization for identity transitions and durable destination budgets.
         // Deliberately coarse until identity traffic warrants partitioned lock ordering.
-        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7463218941)", ct);
+        await db.AcquireAdvisoryXactLockAsync(7463218941L, ct);
         return transaction;
     }
     public Task<EmailOwnershipChallenge?> FindAsync(Guid id, CancellationToken ct) => db.Set<EmailOwnershipChallenge>().FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -36,7 +37,7 @@ internal sealed class EmailOwnershipChallengeRepository(ApplicationDbContext db,
     {
         // Keep the row lock until proof issuance/redemption commits. Password changes
         // outside the identity advisory lock must serialize on this row too.
-        var current = await db.Users.FromSql($"SELECT * FROM users WHERE id = {userId} FOR UPDATE").AsNoTracking().SingleOrDefaultAsync(ct);
+        var current = await db.Users.Where(row => row.Id == userId).ForUpdate().AsNoTracking().SingleOrDefaultAsync(ct);
         return current is { IsEmailVerified: true, IsLoginEnabled: true, PasswordHash: not null }
             && current.SecurityVersion == version && string.Equals(current.Email, destination, StringComparison.OrdinalIgnoreCase);
     }
@@ -44,7 +45,7 @@ internal sealed class EmailOwnershipChallengeRepository(ApplicationDbContext db,
     {
         // Serialize the eligibility decision with the durable membership-insert marker.
         // AsNoTracking avoids an earlier identity lookup hiding a concurrently committed marker.
-        var user = await db.Users.FromSql($"SELECT * FROM users WHERE id = {userId} FOR UPDATE").AsNoTracking().SingleAsync(ct);
+        var user = await db.Users.Where(row => row.Id == userId).ForUpdate().AsNoTracking().SingleAsync(ct);
         return user.RequiresOperatorRecovery;
     }
     public async Task InvalidateCredentialsAsync(Guid userId, CancellationToken ct)
@@ -54,10 +55,20 @@ internal sealed class EmailOwnershipChallengeRepository(ApplicationDbContext db,
         // users -> auth_sessions -> refresh_tokens, and a renewal running concurrently holds the
         // account row while it touches the session; acquiring these the other way round here would
         // make the two deadlock. Callers that already hold this lock simply re-acquire it.
-        _ = await db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM users WHERE id = {userId} FOR UPDATE").ToListAsync(ct);
+        _ = await db
+            .Set<Intelibill.Domain.Entities.User>()
+            .Where(row => row.Id == userId)
+            .ForUpdate()
+            .Select(row => row.Id)
+            .ToListAsync(ct);
         // Sessions as well as refresh families: devices signed in before the credential change
         // must not survive it.
-        await db.AuthSessions.Where(x => x.UserId == userId && x.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.RevocationReason, "credentials-invalidated"), ct);
+        await db.AuthSessions
+            .Where(x => x.UserId == userId
+            && x.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.RevokedAt, now)
+            .SetProperty(x => x.RevocationReason, "credentials-invalidated"), ct);
         await db.RefreshTokens.Where(x => x.UserId == userId).RevokeAsync("credentials-invalidated", now, ct);
         await db.PasswordResetTokens.Where(x => x.UserId == userId).ExecuteDeleteAsync(ct);
     }

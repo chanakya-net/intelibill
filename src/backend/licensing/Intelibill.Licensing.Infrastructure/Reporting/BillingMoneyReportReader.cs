@@ -18,6 +18,8 @@ internal sealed class BillingMoneyReportReader(LicensingDbContext db) : IBilling
     public Task<ErrorOr<MoneySelectionRead>> ReadSelectionAsync(MoneyReportFilter filter, CancellationToken ct) =>
         GuardAsync(async () =>
         {
+            // Raw SQL reason: Pending EF conversion: preserve the ordered PostgreSQL evidence digest within the existing
+            // statement snapshot.
             var rows = await db.Database.SqlQuery<SelectionRow>($"""
                 WITH f AS MATERIALIZED (
                     SELECT * FROM public.billing_money_facts({filter.Admin}, {filter.Session}, {filter.Account}::uuid,
@@ -35,6 +37,7 @@ internal sealed class BillingMoneyReportReader(LicensingDbContext db) : IBilling
             return new MoneySelectionRead(rows[0].Fence, totals);
         });
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     public Task<ErrorOr<IReadOnlyList<MoneyFactRow>>> ReadPageAsync(MoneyReportFilter filter, MoneyFactKey? after, int take,
         CancellationToken ct) =>
         GuardAsync<IReadOnlyList<MoneyFactRow>>(async () => await db.Database.SqlQuery<MoneyFactRow>($"""

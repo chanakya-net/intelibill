@@ -1,3 +1,6 @@
+using Intelibill.Licensing.Infrastructure.Data;
+using Intelibill.Licensing.Domain.Entities;
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using System.Data;
 using System.Security.Cryptography;
 using ErrorOr;
@@ -212,39 +215,54 @@ internal sealed partial class BillingContactStore
         DateTimeOffset now,
         CancellationToken ct)
     {
-        var locale = string.IsNullOrWhiteSpace(requestedLocale)
-            ? row.Locale
-            : LicenseNoticesV1.NormalizeLocale(requestedLocale);
+        var locale = string.IsNullOrWhiteSpace(requestedLocale) ? row.Locale : LicenseNoticesV1.NormalizeLocale(requestedLocale);
         var verifiedAt = row.VerifiedAt ?? now;
         DateTimeOffset? optedInAt = optedIn ? row.OptedInAt ?? now : null;
         var changed = row.VerifiedAt != verifiedAt
-            || row.OptedInAt != optedInAt
-            || !string.Equals(row.Locale, locale, StringComparison.Ordinal)
-            || row.VerificationTokenHash is not null;
+                || row.OptedInAt != optedInAt
+                || !string.Equals(row.Locale, locale, StringComparison.Ordinal)
+                || row.VerificationTokenHash is not null;
         var nextRevision = changed ? row.Revision + 1 : row.Revision;
-
         if (changed)
         {
-            await db.Database.ExecuteSqlAsync($"""
-                UPDATE public.billing_notice_contacts
-                SET verified_at = {verifiedAt},
-                    opted_in_at = {optedInAt},
-                    verification_token_hash = NULL,
-                    verification_expires_at = NULL,
-                    locale = {locale},
-                    revision = {nextRevision}
-                WHERE id = {row.Id} AND account_id = {row.AccountId}
-                """, ct);
+            await db.Set<BillingNoticeContact>()
+                .Where(
+                    persistedRow => (persistedRow.Id == row.Id
+                    && persistedRow.AccountId == row.AccountId))
+                .ExecuteUpdateAsync(
+                    setters => setters
+                .SetProperty(persistedRow => persistedRow.VerifiedAt, verifiedAt)
+                .SetProperty(persistedRow => persistedRow.OptedInAt, optedInAt)
+                .SetProperty(persistedRow => persistedRow.VerificationTokenHash, (byte[]?)null)
+                .SetProperty(persistedRow => persistedRow.VerificationExpiresAt, (DateTimeOffset?)null)
+                .SetProperty(persistedRow => persistedRow.Locale, locale)
+                .SetProperty(persistedRow => persistedRow.Revision, nextRevision),
+                    ct);
         }
 
         await AppendConsentEventsAsync(row, actorId, optedIn, nextRevision, now, ct);
         await RecordOperationAsync(
-            row.AccountId, action, operationKey, row.Id, actorId, payloadHash, nextRevision, now, ct);
-
+                row.AccountId,
+                action,
+                operationKey,
+                row.Id,
+                actorId,
+                payloadHash,
+                nextRevision,
+                now,
+                ct);
         return new BillingContactV1(
-            row.Id, row.AccountId, row.MerchantUserId, row.DestinationHint, locale,
-            row.ApprovedAt.ToUniversalTime(), verifiedAt.ToUniversalTime(), optedInAt?.ToUniversalTime(),
-            null, nextRevision, optedInAt is not null);
+                row.Id,
+                row.AccountId,
+                row.MerchantUserId,
+                row.DestinationHint,
+                locale,
+                row.ApprovedAt.ToUniversalTime(),
+                verifiedAt.ToUniversalTime(),
+                optedInAt?.ToUniversalTime(),
+                null,
+                nextRevision,
+                optedInAt is not null);
     }
 
     private async Task AppendConsentEventsAsync(
@@ -272,71 +290,90 @@ internal sealed partial class BillingContactStore
         CancellationToken ct)
     {
         var payloadHash = HashOperationPayload(
-            action,
-            actorId,
-            row.AccountId,
-            row.Id,
-            row.MerchantUserId,
-            normalizedEmail: null,
-            optedIn: null,
-            normalizedLocaleToken: null,
-            proofDigestHex: null);
+                action,
+                actorId,
+                row.AccountId,
+                row.Id,
+                row.MerchantUserId,
+                normalizedEmail: null,
+                optedIn: null,
+                normalizedLocaleToken: null,
+                proofDigestHex: null);
         var existingOp = await ReadOperationAsync(row.AccountId, action, operationKey, ct);
         if (existingOp is not null)
         {
-            return MatchesOperation(existingOp, row.Id, actorId, payloadHash)
-                ? ToContract(row)
-                : Errors.Notifications.ContactOperationMismatch;
+            return MatchesOperation(existingOp, row.Id, actorId, payloadHash) ? ToContract(row) : Errors.Notifications.ContactOperationMismatch;
         }
 
         if (row.RevokedAt is not null)
         {
-            await RecordOperationAsync(row.AccountId, action, operationKey, row.Id, actorId, payloadHash, row.Revision, now, ct);
+            await RecordOperationAsync(
+                    row.AccountId,
+                    action,
+                    operationKey,
+                    row.Id,
+                    actorId,
+                    payloadHash,
+                    row.Revision,
+                    now,
+                    ct);
             return ToContract(row);
         }
 
         var nextRevision = row.Revision + 1;
-        await db.Database.ExecuteSqlAsync($"""
-            UPDATE public.billing_notice_contacts
-            SET revoked_at = {now},
-                revoked_by_actor_id = {actorId},
-                verification_token_hash = NULL,
-                verification_expires_at = NULL,
-                revision = {nextRevision}
-            WHERE id = {row.Id} AND account_id = {row.AccountId}
-            """, ct);
-
+        await db.Set<BillingNoticeContact>()
+            .Where(
+                persistedRow => (persistedRow.Id == row.Id
+                && persistedRow.AccountId == row.AccountId))
+            .ExecuteUpdateAsync(
+                setters => setters
+            .SetProperty(persistedRow => persistedRow.RevokedAt, now)
+            .SetProperty(persistedRow => persistedRow.RevokedByActorId, actorId)
+            .SetProperty(persistedRow => persistedRow.VerificationTokenHash, (byte[]?)null)
+            .SetProperty(persistedRow => persistedRow.VerificationExpiresAt, (DateTimeOffset?)null)
+            .SetProperty(persistedRow => persistedRow.Revision, nextRevision),
+                ct);
         await AppendEventAsync(row.Id, row.AccountId, "Revoked", actorId, nextRevision, now, ct);
-        await RecordOperationAsync(row.AccountId, action, operationKey, row.Id, actorId, payloadHash, nextRevision, now, ct);
+        await RecordOperationAsync(
+                row.AccountId,
+                action,
+                operationKey,
+                row.Id,
+                actorId,
+                payloadHash,
+                nextRevision,
+                now,
+                ct);
         return new BillingContactV1(
-            row.Id,
-            row.AccountId,
-            row.MerchantUserId,
-            row.DestinationHint,
-            row.Locale,
-            row.ApprovedAt.ToUniversalTime(),
-            row.VerifiedAt?.ToUniversalTime(),
-            row.OptedInAt?.ToUniversalTime(),
-            now,
-            nextRevision,
-            Eligible: false);
+                row.Id,
+                row.AccountId,
+                row.MerchantUserId,
+                row.DestinationHint,
+                row.Locale,
+                row.ApprovedAt.ToUniversalTime(),
+                row.VerifiedAt?.ToUniversalTime(),
+                row.OptedInAt?.ToUniversalTime(),
+                now,
+                nextRevision,
+                Eligible: false);
     }
 
     private async Task<Guid?> ResolveHolderAccountAsync(Guid actorId, Guid contactId, CancellationToken ct)
     {
-        var found = await db.Database.SqlQuery<Guid>($"""
-            SELECT account_id AS "Value"
-            FROM public.billing_notice_contacts
-            WHERE id = {contactId} AND merchant_user_id = {actorId}
-            """).ToListAsync(ct);
+        var found = await db.Set<Intelibill.Licensing.Domain.Entities.BillingNoticeContact>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => (persistedRow.Id == contactId
+                && (persistedRow.MerchantUserId != null
+                && persistedRow.MerchantUserId == actorId)))
+            .Select(persistedRow => persistedRow.AccountId)
+            .ToListAsync(ct);
         return found is [var accountId] ? accountId : null;
     }
 
     private async Task EnterAccountLockAsync(Guid accountId, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync(
-            $"SELECT set_config('app.billing_account_id', {accountId.ToString("D")}, true)",
-            ct);
+        await db.SetLocalConfigAsync(LicensingSessionSetting.BillingAccountId, accountId.ToString("D"), ct);
         await BillingAccountLock.TakeAsync(db, accountId, ct);
     }
 

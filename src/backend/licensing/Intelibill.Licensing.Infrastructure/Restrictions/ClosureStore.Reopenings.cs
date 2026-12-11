@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using Intelibill.Licensing.Application.Restrictions;
 using Microsoft.EntityFrameworkCore;
 
@@ -5,6 +6,7 @@ namespace Intelibill.Licensing.Infrastructure.Restrictions;
 
 internal sealed partial class ClosureStore
 {
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     public Task<ReopeningTarget?> ReadReopeningTargetAsync(Guid account, Guid closure, Guid shop, CancellationToken ct) =>
         db.Database.SqlQuery<ReopeningTarget>($"""
             SELECT t.closure_id, t.shop_id, t.affiliation_request_id, t.shop_name,
@@ -27,17 +29,38 @@ internal sealed partial class ClosureStore
             WHERE t.account_id = {account} AND t.closure_id = {closure} AND t.shop_id = {shop}
             """).SingleOrDefaultAsync(ct);
 
-    public Task<ReopeningOperation?> ReadReopeningOperationAsync(Guid account, Guid operation, CancellationToken ct) =>
-        db.Database.SqlQuery<ReopeningOperation>($"""
-            SELECT id, closure_id, shop_id, version, reopened_at, reopened_by, payload_digest
-            FROM public.operational_closure_reopenings WHERE account_id = {account} AND operation_key = {operation}
-            """).SingleOrDefaultAsync(ct);
+    public Task<ReopeningOperation?> ReadReopeningOperationAsync(
+        Guid account,
+        Guid operation,
+        CancellationToken ct) =>
+        db.Set<OperationalClosureReopeningRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => (persistedRow.AccountId == account
+            && persistedRow.OperationKey == operation))
+        .Select(
+            persistedRow => new ReopeningOperation(
+            persistedRow.Id,
+            persistedRow.ClosureId,
+            persistedRow.ShopId,
+            (long)persistedRow.Version,
+            persistedRow.ReopenedAt,
+            persistedRow.ReopenedBy,
+            persistedRow.PayloadDigest))
+        .SingleOrDefaultAsync(ct);
 
-    public Task<bool> UsedReopeningConsentAsync(Guid account, Guid shop, string reference, CancellationToken ct) =>
-        db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.operational_closure_reopenings WHERE account_id = {account}
-                AND shop_id = {shop} AND owner_consent_reference = {reference}) AS "Value"
-            """).SingleAsync(ct);
+    public Task<bool> UsedReopeningConsentAsync(
+        Guid account,
+        Guid shop,
+        string reference,
+        CancellationToken ct) =>
+        db.Set<OperationalClosureReopeningRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => ((persistedRow.AccountId == account
+            && persistedRow.ShopId == shop)
+            && persistedRow.OwnerConsentReference == reference))
+        .AnyAsync(ct);
 
     public async Task SaveReopeningAsync(NewReopening reopening, CancellationToken ct)
     {
@@ -45,6 +68,7 @@ internal sealed partial class ClosureStore
         var command = reopening.Command;
         var coverage = reopening.Coverage;
         var publication = Guid.NewGuid();
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.operational_closure_reopenings
                 (id, closure_id, account_id, shop_id, affiliation_request_id, version, prior_revision, opens_shop, term_id, basis,

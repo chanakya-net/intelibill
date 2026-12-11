@@ -17,8 +17,13 @@ internal sealed class SupplierBillLock(ApplicationDbContext db, ISupplierGstDocu
             throw new InvalidOperationException("Supplier bill locks require a transaction.");
 
         await db.SetLockTimeoutAsync(LockWait.Standard, ct);
-        var supplier = await db.Database.SqlQuery<Guid>(
-            $"SELECT id AS \"Value\" FROM suppliers WHERE id = {supplierId} AND shop_id = {shopId} FOR NO KEY UPDATE").ToListAsync(ct);
+        var supplier = await db
+            .Set<Intelibill.Domain.Entities.Supplier>()
+            .Where(row => row.Id == supplierId
+            && row.ShopId == shopId)
+            .ForNoKeyUpdate()
+            .Select(row => row.Id)
+            .ToListAsync(ct);
         return supplier.Count == 0 ? RowLockOutcome.NotFound : RowLockOutcome.Acquired;
     }
 
@@ -28,6 +33,7 @@ internal sealed class SupplierBillLock(ApplicationDbContext db, ISupplierGstDocu
             return;
 
         // Move xmin as well as taking the row lock. Limit the locks to this supplier before checking the requested ids.
+        // Raw SQL reason: The ordered no-op update intentionally advances xmin as well as acquiring the existing row lock.
         await db.Database.ExecuteSqlAsync($"""
             UPDATE supplier_bills SET document_total = document_total
             WHERE id IN (
@@ -52,6 +58,7 @@ internal sealed class SupplierBillLock(ApplicationDbContext db, ISupplierGstDocu
         if (lotIds.Count == 0)
             return;
 
+        // Raw SQL reason: The ordered no-op update intentionally advances xmin as well as acquiring the existing row lock.
         await db.Database.ExecuteSqlAsync($"""
             UPDATE purchase_receipt_values SET received_quantity = received_quantity
             WHERE id IN (

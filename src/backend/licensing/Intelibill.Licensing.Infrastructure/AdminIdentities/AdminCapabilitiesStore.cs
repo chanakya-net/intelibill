@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Audit;
@@ -28,12 +29,17 @@ internal sealed class AdminCapabilitiesStore(LicensingDbContext context, IAdminR
 
     public Task LockOwnerFenceAsync(CancellationToken token) => AdminAuthorityLocks.LockOwnerFenceAsync(context, token);
 
-    public async Task<(AdminIdentity? Actor, AdminIdentity? Target)> LockIdentitiesAsync(Guid actorId, Guid targetId,
+    public async Task<(AdminIdentity? Actor, AdminIdentity? Target)> LockIdentitiesAsync(
+        Guid actorId,
+        Guid targetId,
         CancellationToken token)
     {
-        var rows = await context.Set<AdminIdentity>().FromSql($"""
-            SELECT *, xmin FROM public.admin_identities WHERE id IN ({actorId}, {targetId}) ORDER BY id FOR UPDATE
-            """).ToListAsync(token);
+        var rows = await context.Set<AdminIdentity>()
+            .Where(row => row.Id == actorId
+                || row.Id == targetId)
+            .OrderBy(row => row.Id)
+            .ForUpdate()
+            .ToListAsync(token);
         return (rows.SingleOrDefault(row => row.Id == actorId), rows.SingleOrDefault(row => row.Id == targetId));
     }
 

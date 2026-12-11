@@ -36,6 +36,14 @@ How code in the merchant API is written. Repository-wide rules are in [`AGENTS.m
 - `ApplicationDbContext` sets `UpdatedAt` on save. Domain events are published after the save, outside the
   transaction: use them for secondary work only, never for anything that must commit with the write.
 
+### PostgreSQL lock queries
+
+Use `.ForUpdate()`, `.ForNoKeyUpdate()`, `.ForShare()` or `.ForUpdateSkipLocked()` on simple mapped-table
+queries, in the existing operation's explicit transaction. The context registers `RowLockCommandInterceptor`;
+the host orders it before tenant-context SQL injection. Keep existing tracked-row reloads and acquisition order.
+Do not compose includes onto these tags: they apply to the final SELECT and would widen a subquery-only lock.
+Unchanged-value updates that fence stale `xmin` writers remain writes, not read locks.
+
 ## Append-only projections
 
 For outward GST documents, attach projection rows through the aggregate. The pure domain projector builds
@@ -90,3 +98,23 @@ It validates the entire supported statement before any write. Use a digest of th
 for version comparison and hash the period, registration and digest for financial-operation recovery.
 The archive keeps original text. Public reads project import metadata and computed figures so neither
 operation replay nor ordinary report logging carries the upload body.
+
+
+### Mapping an existing SQL-only table
+
+Use an infrastructure persistence record with explicit column names, store types, nullability and its
+existing key. Mark its table `ExcludeFromMigrations()`; do not recreate or simplify its PostgreSQL
+constraints. Update the model snapshot without a migration and run the catalogue-parity test to prove
+there is neither DDL nor a pending model change. Classify the entity in both audit and tenant manifests.
+Signed licensing and billing channels keep their operation-specific forced-RLS policies and grants;
+map their classification as `SignedServiceData` rather than exempting them from tenant protection.
+
+Apply filters, ordering and pagination before projecting positional DTO constructors. When a projection
+must remain composable, use property member bindings or a terminal expression projection so EF can bind
+subsequent predicates server-side. Preserve nullable scalar projections: a missing row must not become
+`Guid.Empty` or `0` when the original read returned `null`.
+
+For SQL-only record inserts, keep `Add` and `SaveChangesAsync` visible in the operation using its
+`CreateStatementWriteAsync` scope. Never save through the owner context merely to replace raw SQL: that would
+flush unrelated pending entities and audits. Do not introduce a savepoint or read generated defaults when the
+original single statement did neither. Row-initializer partials only map data and never save or lock.

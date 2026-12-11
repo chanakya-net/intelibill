@@ -31,6 +31,7 @@ internal sealed class NotificationEmailAuthorization(
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await store.EnterAsync(lease.AccountId, ct);
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         var rows = await db.Database.SqlQuery<ReminderEmail>($"""
             SELECT j.account_id, j.id AS job_id, j.scope_id, j.recipient_user_id, j.recipient_key, d.affiliation_request_id,
                 j.protected_destination, j.destination_hash, j.locale, j.purpose, j.threshold,
@@ -137,30 +138,51 @@ internal sealed class NotificationEmailAuthorization(
     {
         if (job.RecipientUserId is not { } user)
             return false;
-        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.billing_actor_id',{user.ToString("D")},true)", ct);
-        var rows = await db.Database.SqlQuery<Guid>($"""
-            SELECT merchant_user_id AS "Value" FROM public.billing_account_members
-            WHERE account_id = {job.AccountId} AND merchant_user_id = {user} AND role IN (1,2) AND status = 1 FOR SHARE
-            """).ToListAsync(ct);
-        await db.Database.ExecuteSqlRawAsync("SELECT set_config('app.billing_actor_id','',true)", ct);
+        await db.SetLocalConfigAsync(LicensingSessionSetting.BillingActorId, user.ToString("D"), ct);
+        var rows = await (
+            from persistedRow193 in db.Set<Intelibill.Licensing.Domain.Entities.BillingAccountMember>()
+            .AsNoTracking()
+            where ((((persistedRow193.AccountId == job.AccountId)
+                && (persistedRow193.MerchantUserId == user))
+                && (persistedRow193.Role == (Intelibill.Licensing.Domain.Entities.BillingAccountRole)(1)
+                || persistedRow193.Role == (Intelibill.Licensing.Domain.Entities.BillingAccountRole)(2)))
+                && (persistedRow193.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)(1)))
+            select persistedRow193.MerchantUserId)
+            .ForShare()
+            .ToListAsync(ct);
+        await db.SetLocalConfigAsync(LicensingSessionSetting.BillingActorId, "", ct);
         return rows.Count == 1;
     }
 
     private async Task<bool> LockContactAsync(ReminderEmail job, RecipientObservation observation, CancellationToken ct)
     {
-        var rows = await db.Database.SqlQuery<Guid>($"""
-            SELECT id AS "Value" FROM public.billing_notice_contacts
-            WHERE account_id = {job.AccountId} AND destination_hash = {job.DestinationHash}
-                AND verified_at IS NOT NULL AND opted_in_at IS NOT NULL AND revoked_at IS NULL
-                AND (merchant_user_id IS NULL OR (merchant_user_id = {job.RecipientUserId} AND {observation.SameMailbox}))
-            FOR SHARE
-            """).ToListAsync(ct);
+        var rows = await db
+            .Set<Intelibill.Licensing.Domain.Entities.BillingNoticeContact>()
+            .Where(row => row.AccountId == job.AccountId
+            && row.DestinationHash == job.DestinationHash
+            && row.VerifiedAt != null
+            && row.OptedInAt != null
+            && row.RevokedAt == null
+            && (row.MerchantUserId == null
+            || (row.MerchantUserId == job.RecipientUserId
+            && observation.SameMailbox)))
+            .ForShare()
+            .Select(row => row.Id)
+            .ToListAsync(ct);
         return rows.Count == 1;
     }
 
     private Task<bool> HasAffiliationAsync(ReminderEmail job, CancellationToken ct) =>
-        db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.current_shop_affiliations WHERE account_id = {job.AccountId}
-                AND shop_id = {job.ScopeId} AND request_id = {job.AffiliationRequestId}) AS "Value"
-            """).SingleAsync(ct);
+        db.SelectScalar(
+            () => ((
+        from persistedRow194 in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.CurrentShopAffiliationsView>()
+        .AsNoTracking()
+        where (((persistedRow194.AccountId != null
+            && persistedRow194.AccountId == job.AccountId)
+            && (persistedRow194.ShopId != null
+            && persistedRow194.ShopId == job.ScopeId))
+            && (persistedRow194.RequestId != null
+            && persistedRow194.RequestId == job.AffiliationRequestId))
+        select 1)).Any())
+        .SingleAsync(ct);
 }

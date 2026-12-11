@@ -50,6 +50,7 @@ internal sealed partial class GstReturnReadSnapshot
         DateOnly toDate,
         CancellationToken ct)
     {
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         var count = await db.Database.SqlQuery<int>($"""
             SELECT count(*)::int AS "Value"
             FROM public.sales s
@@ -80,6 +81,7 @@ internal sealed partial class GstReturnReadSnapshot
             return (0, []);
         }
 
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         var samples = await db.Database.SqlQuery<string>($"""
             SELECT s.invoice_number AS "Value"
             FROM public.sales s
@@ -116,6 +118,7 @@ internal sealed partial class GstReturnReadSnapshot
         DateOnly toDate,
         CancellationToken ct)
     {
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         var count = await db.Database.SqlQuery<int>($"""
             SELECT count(*)::int AS "Value"
             FROM public.sales s
@@ -139,6 +142,7 @@ internal sealed partial class GstReturnReadSnapshot
             return (0, []);
         }
 
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         var samples = await db.Database.SqlQuery<string>($"""
             SELECT s.invoice_number AS "Value"
             FROM public.sales s

@@ -16,6 +16,7 @@ internal sealed class EntitlementSynchronizationReader(LicensingDbContext db, Li
         if (shops.Length == 0 || transport.Origin is null)
             return new Dictionary<Guid, EntitlementSynchronizationV1>();
 
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         var rows = await db.Database.SqlQuery<DeliveryRow>($"""
             SELECT a.shop_id, saved.account_revision, saved.shop_revision, m.payload AS snapshot,
                 o.status, o.last_failure, ack.payload AS acknowledgement, confirmed.payload AS confirmation,
@@ -63,6 +64,7 @@ internal sealed class EntitlementSynchronizationReader(LicensingDbContext db, Li
         if (transport.Origin is null)
             return false;
 
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         var payloads = await db.Database.SqlQuery<byte[]>($"""
             SELECT i.payload AS "Value"
             FROM public.current_shop_affiliations a
@@ -117,8 +119,11 @@ internal sealed class EntitlementSynchronizationReader(LicensingDbContext db, Li
     }
 
     private static EntitlementAcknowledgementV1? ValidConfirmed(EntitlementAcknowledgementV1? ack) =>
-        ack is { Outcome: "Applied", Disposition: "Applied" or "Superseded",
-            AccountRevision: > 0, ShopRevision: > 0, AppliedAccountRevision: > 0, AppliedShopRevision: > 0 } &&
+        ack is
+        {
+            Outcome: "Applied", Disposition: "Applied" or "Superseded",
+            AccountRevision: > 0, ShopRevision: > 0, AppliedAccountRevision: > 0, AppliedShopRevision: > 0
+        } &&
         EntitlementSnapshotsV1.IsInstant(ack.AppliedAt) &&
         ack.AppliedAccountRevision >= ack.AccountRevision &&
         ack.AppliedShopRevision >= ack.ShopRevision &&

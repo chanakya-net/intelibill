@@ -1,3 +1,4 @@
+using Intelibill.Infrastructure.Data.Records;
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Application.Features.Billing;
@@ -12,40 +13,57 @@ using Owner = Intelibill.Infrastructure.Billing.ShopAffiliationConsentStore.Live
 
 namespace Intelibill.Infrastructure.Billing;
 
-internal sealed class CoverageExceptionConsentStore(
+internal sealed partial class CoverageExceptionConsentStore(
     ApplicationDbContext db,
     ShopAffiliationConsentStore authority,
     ShopLicenceFence fence,
     TimeProvider transportClock,
     [FromKeyedServices(ShopTrialsV1.DeliverySection)] TimeProvider businessClock)
 {
-    internal async Task<ErrorOr<CoverageReplacementExceptionOwnerV1>> RunAsync(
-        MerchantBillingCaller caller, CoverageReplacementExceptionV1 row, Guid shopId,
-        ShopAffiliationConsentAction action, Guid key, CancellationToken ct)
-    {
-        var leg = shopId == row.OutgoingShopId ? CoverageReplacementExceptionsV1.OutgoingLeg
-            : shopId == row.IncomingShopId ? CoverageReplacementExceptionsV1.IncomingLeg : null;
-        if (leg is null) return ShopAffiliationConsentErrors.OwnerRequired;
 
+    internal async Task<ErrorOr<CoverageReplacementExceptionOwnerV1>> RunAsync(
+        MerchantBillingCaller caller,
+        CoverageReplacementExceptionV1 row,
+        Guid shopId,
+        ShopAffiliationConsentAction action,
+        Guid key,
+        CancellationToken ct)
+    {
+        var leg = shopId == row.OutgoingShopId ? CoverageReplacementExceptionsV1.OutgoingLeg : shopId == row.IncomingShopId ? CoverageReplacementExceptionsV1.IncomingLeg : null;
+        if (leg is null)
+            return ShopAffiliationConsentErrors.OwnerRequired;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var entered = await fence.EnterProjectionAsync(row.AccountId, shopId, ct);
-        if (entered.IsError) return entered.Errors;
+        if (entered.IsError)
+            return entered.Errors;
         if (await authority.LockOwnerAsync(caller, shopId, ct) is not { } owner)
             return ShopAffiliationConsentErrors.OwnerRequired;
-
         var now = EntitlementSnapshotsV1.Instant(businessClock);
-        var events = await db.Database.SqlQuery<ConsentEvent>($"""
-            SELECT exception_id, leg, proposal_revision, terms_digest, actor_id, membership_id,
-                authority_version, kind, operation_key
-            FROM public.coverage_exception_consent_events
-            WHERE shop_id = {shopId} AND (exception_id = {row.ExceptionId} OR (actor_id = {owner.ActorId} AND operation_key = {key}))
-            """).ToArrayAsync(ct);
-
-        var prior = events.Where(e => e.ExceptionId == row.ExceptionId && e.Leg == leg).ToArray();
+        var events = await db.Set<CoverageExceptionConsentEventRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => (persistedRow.ShopId == shopId
+                && ((persistedRow.ExceptionId == row.ExceptionId
+                || ((persistedRow.ActorId == owner.ActorId
+                && persistedRow.OperationKey == key))))))
+            .Select(
+                persistedRow => new ConsentEvent(
+                persistedRow.ExceptionId,
+                persistedRow.Leg,
+                (long)persistedRow.ProposalRevision,
+                persistedRow.TermsDigest,
+                persistedRow.ActorId,
+                persistedRow.MembershipId,
+                (long)persistedRow.AuthorityVersion,
+                persistedRow.Kind,
+                persistedRow.OperationKey))
+            .ToArrayAsync(ct);
+        var prior = events
+            .Where(e => e.ExceptionId == row.ExceptionId
+                && e.Leg == leg).ToArray();
         var status = Status(prior, owner, row, now);
         if (action == ShopAffiliationConsentAction.Read)
             return View(row, leg, shopId, status);
-
         var kind = action switch
         {
             ShopAffiliationConsentAction.Grant => "Granted",
@@ -53,31 +71,41 @@ internal sealed class CoverageExceptionConsentStore(
             ShopAffiliationConsentAction.Accept => "Accepted",
             _ => throw new ArgumentOutOfRangeException(nameof(action)),
         };
-
-        if (events.SingleOrDefault(e => e.ActorId == owner.ActorId && e.OperationKey == key) is { } replay)
-            return replay.ExceptionId == row.ExceptionId && replay.Leg == leg && replay.Kind == kind
-                && replay.ProposalRevision == row.ProposalRevision && replay.TermsDigest == row.TermsDigest
-                && replay.Matches(owner)
-                ? View(row, leg, shopId, status)
-                : MerchantBillingErrors.PayloadMismatch;
-
+        if (events.SingleOrDefault(e => e.ActorId == owner.ActorId
+                && e.OperationKey == key) is { } replay)
+            return replay.ExceptionId == row.ExceptionId
+                    && replay.Leg == leg
+                    && replay.Kind == kind
+                    && replay.ProposalRevision == row.ProposalRevision
+                    && replay.TermsDigest == row.TermsDigest
+                    && replay.Matches(owner) ? View(row, leg, shopId, status) : MerchantBillingErrors.PayloadMismatch;
         var consumed = await ConsumedAsync(row.ExceptionId, ct);
         var allowed = kind switch
         {
-            "Granted" => row.State is "AwaitingConsents" or "ReadyForReview" && status == "AwaitingConsent" && !consumed,
-            "Accepted" => row.State is "AwaitingConsents" or "ReadyForReview" && status == "Granted" && !consumed,
-            _ => row.State is "AwaitingConsents" or "ReadyForReview" or "Preparing" && status is "Granted" or "Accepted" && !consumed,
+            "Granted" => row.State is "AwaitingConsents" or "ReadyForReview"
+                && status == "AwaitingConsent"
+                && !consumed,
+            "Accepted" => row.State is "AwaitingConsents" or "ReadyForReview"
+                && status == "Granted"
+                && !consumed,
+            _ => row.State is "AwaitingConsents" or "ReadyForReview" or "Preparing"
+                && status is "Granted" or "Accepted"
+                && !consumed,
         };
-        if (!allowed || now < row.CreatedAt || (kind != "Revoked" && (now >= row.ExpiresAt || now >= row.PaidCutoverAt)))
+        if (!allowed
+                || now < row.CreatedAt
+                || (kind != "Revoked"
+                && (now >= row.ExpiresAt
+                || now >= row.PaidCutoverAt)))
             return ShopAffiliationConsentErrors.ConsentInvalid;
-
-        var affiliationId = leg == CoverageReplacementExceptionsV1.OutgoingLeg
-            ? row.OutgoingAffiliationId : row.IncomingAffiliationId;
+        var affiliationId = leg == CoverageReplacementExceptionsV1.OutgoingLeg ? row.OutgoingAffiliationId : row.IncomingAffiliationId;
         var seats = await ReadSeatsAsync(row, shopId, affiliationId, leg, now, kind == "Revoked", ct);
-        if (seats is null) return ShopAffiliationConsentErrors.ConsentInvalid;
-        if (kind == "Accepted" && leg == CoverageReplacementExceptionsV1.IncomingLeg && seats.ActiveMembers > row.MemberAllowance)
+        if (seats is null)
+            return ShopAffiliationConsentErrors.ConsentInvalid;
+        if (kind == "Accepted"
+                && leg == CoverageReplacementExceptionsV1.IncomingLeg
+                && seats.ActiveMembers > row.MemberAllowance)
             return Error.Conflict("Coverage.MemberCapacityExceeded");
-
         await SaveAsync(row, leg, shopId, affiliationId, owner, kind, key, now, seats, ct);
         await tx.CommitAsync(ct);
         return View(row, leg, shopId, kind);
@@ -99,12 +127,17 @@ internal sealed class CoverageExceptionConsentStore(
             row.DisconnectedQueuesUnknown, row.State, consentStatus, activation, row.ExpiresAt);
     }
 
-    private Task<bool> ConsumedAsync(Guid exceptionId, CancellationToken ct) =>
-        db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.merchant_coverage_exception_decisions
-                WHERE exception_id = {exceptionId} AND outcome = 'Consumed') AS "Value"
-            """).SingleAsync(ct);
+    private Task<bool> ConsumedAsync(
+        Guid exceptionId,
+        CancellationToken ct) =>
+        db.Set<MerchantCoverageExceptionDecisionRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => (persistedRow.ExceptionId == exceptionId
+            && persistedRow.Outcome == "Consumed"))
+        .AnyAsync(ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve the ordered PostgreSQL evidence digest within the existing statement snapshot.
     private Task<Seats?> ReadSeatsAsync(CoverageReplacementExceptionV1 row, Guid shopId, Guid affiliationId,
         string leg, DateTimeOffset now, bool revoking, CancellationToken ct) =>
         db.Database.SqlQuery<Seats>($"""
@@ -121,35 +154,63 @@ internal sealed class CoverageExceptionConsentStore(
                     AND ({leg} = 'Outgoing' OR s.shop_id IS NULL OR s.term_id IS NULL OR s.access_ends_at <= {now})))
             """).SingleOrDefaultAsync(ct);
 
-    private async Task SaveAsync(CoverageReplacementExceptionV1 row, string leg, Guid shopId, Guid affiliationId,
-        Owner owner, string kind, Guid key, DateTimeOffset now, Seats seats, CancellationToken ct)
+    private async Task SaveAsync(
+        CoverageReplacementExceptionV1 row,
+        string leg,
+        Guid shopId,
+        Guid affiliationId,
+        Owner owner,
+        string kind,
+        Guid key,
+        DateTimeOffset now,
+        Seats seats,
+        CancellationToken ct)
     {
         var id = Guid.NewGuid();
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.coverage_exception_consent_events (
-                id, shop_id, account_id, exception_id, proposal_revision, terms_digest, leg,
-                affiliation_request_id, term_id, actor_id, membership_id, authority_version,
-                operation_key, kind, recorded_at, expires_at, requested_early_start_at,
-                paid_cutover_at, normal_renewal_at, overlap_disposition, member_allowance,
-                active_members, seat_hash)
-            VALUES ({id}, {shopId}, {row.AccountId}, {row.ExceptionId}, {row.ProposalRevision}, {row.TermsDigest}, {leg},
-                {affiliationId}, {row.TermId}, {owner.ActorId}, {owner.MembershipId}, {owner.Version},
-                {key}, {kind}, {now}, {row.ExpiresAt}, {row.RequestedEarlyStartAt},
-                {row.PaidCutoverAt}, {row.NormalRenewalAt}, {row.OverlapDisposition}, {row.MemberAllowance},
-                {(kind == "Accepted" ? (int?)seats.ActiveMembers : null)}::int,
-                {(kind == "Accepted" ? seats.SeatHash : null)}::text)
-            """, ct);
-        if (kind == "Granted") return;
+        {
+            var statementRow = CreateCoverageExceptionConsentEventRecordForSave(id, shopId, row, leg, affiliationId, owner, key, kind, now, seats);
+            await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+            {
+                statementWrite.Add(statementRow);
+                await statementWrite.SaveChangesAsync(ct);
+            }
+        }
 
+        if (kind == "Granted")
+            return;
         var receipt = new CoverageReplacementExceptionConsentV1(
-            CoverageReplacementExceptionsV1.SchemaVersion, id, row.ExceptionId, row.AccountId, row.TermId,
-            row.ProposalRevision, row.TermsDigest, leg, shopId, affiliationId,
-            owner.ActorId, owner.MembershipId, owner.Version, seats.ActiveMembers, seats.SeatHash,
-            row.MemberAllowance, row.RequestedEarlyStartAt, row.PaidCutoverAt, row.NormalRenewalAt,
-            row.OverlapDisposition, now, kind);
+                CoverageReplacementExceptionsV1.SchemaVersion,
+                id,
+                row.ExceptionId,
+                row.AccountId,
+                row.TermId,
+                row.ProposalRevision,
+                row.TermsDigest,
+                leg,
+                shopId,
+                affiliationId,
+                owner.ActorId,
+                owner.MembershipId,
+                owner.Version,
+                seats.ActiveMembers,
+                seats.SeatHash,
+                row.MemberAllowance,
+                row.RequestedEarlyStartAt,
+                row.PaidCutoverAt,
+                row.NormalRenewalAt,
+                row.OverlapDisposition,
+                now,
+                kind);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(receipt, EntitlementSnapshotsV1.Json);
-        await new LeasedHttpOutbox(db).AppendAsync(id, row.AccountId, shopId, CoverageReplacementExceptionsV1.ConsentKind,
-            bytes, SignedServiceAssertion.Digest(bytes), EntitlementSnapshotsV1.Instant(transportClock), ct);
+        await new LeasedHttpOutbox(db).AppendAsync(
+                id,
+                row.AccountId,
+                shopId,
+                CoverageReplacementExceptionsV1.ConsentKind,
+                bytes,
+                SignedServiceAssertion.Digest(bytes),
+                EntitlementSnapshotsV1.Instant(transportClock),
+                ct);
     }
 
     private static string Status(ConsentEvent[] events, Owner owner, CoverageReplacementExceptionV1 row, DateTimeOffset now)

@@ -1,3 +1,5 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Licensing.Infrastructure.Billing;
@@ -13,6 +15,7 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
         await ReadCurrentAsync(account, shop, null, at, ct) is { EffectiveAt: { } effectiveAt } restriction
             ? new(restriction.Mode, effectiveAt, restriction.CustomerExplanation) : null;
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private Task<SurvivingRestriction?> ReadCurrentAsync(Guid account, Guid shop, Guid? excluded, DateTimeOffset at, CancellationToken ct) =>
         db.Database.SqlQuery<SurvivingRestriction>($"""
             SELECT id, mode, effective_at, customer_explanation FROM public.active_operational_restrictions
@@ -25,24 +28,37 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
 
     public async Task<string?> ReadAccountNameAsync(Guid account, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.restriction_account_id', {account.ToString("D")}, true)
-            """, ct);
-        return await db.Database.SqlQuery<string>($"SELECT name AS \"Value\" FROM public.billing_accounts WHERE id = {account}")
+        await db.SetLocalConfigAsync(LicensingSessionSetting.RestrictionAccountId, account.ToString("D"), ct);
+        return await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccount>()
+            .AsNoTracking()
+            .Where(persistedRow => persistedRow.Id == account)
+            .Select(persistedRow => persistedRow.Name)
             .SingleOrDefaultAsync(ct);
     }
 
     public async Task<IReadOnlyList<SuspensionShop>> ReadShopsAsync(Guid account, Guid? shop, CancellationToken ct) =>
-        await db.Database.SqlQuery<SuspensionShop>($"""
-            SELECT a.shop_id, a.shop_name, a.request_id AS affiliation_id, t.mode AS coverage_mode
-            FROM public.current_shop_affiliations a
-            LEFT JOIN public.subscription_coverage_terms t USING (account_id, term_id)
-            WHERE a.account_id = {account} AND ({shop}::uuid IS NULL OR a.shop_id = {shop})
-            ORDER BY a.shop_id
-            """).ToListAsync(ct);
+        await (
+        from a in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.CurrentShopAffiliationsView>()
+        .AsNoTracking()
+        from t in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.SubscriptionCoverageTermRecord>()
+        .AsNoTracking()
+        .Where(
+            t => (a.AccountId != null
+            && a.AccountId == t.AccountId)
+            && (a.TermId != null
+            && a.TermId == t.TermId)).DefaultIfEmpty()
+        where ((a.AccountId != null
+            && a.AccountId == account)
+            && (((shop == null)
+            || (a.ShopId != null
+            && a.ShopId == shop))))
+        orderby a.ShopId
+        select new SuspensionShop((Guid)a.ShopId!, a.ShopName!, (Guid)a.RequestId!, t.Mode))
+        .ToListAsync(ct);
 
     public async Task<(long Version, bool Active)> ReadVersionAsync(Guid account, Guid? shop, CancellationToken ct)
     {
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var head = await db.Database.SqlQuery<ScopeVersion>($"""
             SELECT COALESCE(l.version, r.version) AS version, l.id IS NULL AS active
             FROM public.operational_restrictions r LEFT JOIN public.operational_restriction_releases l ON l.restriction_id = r.id
@@ -53,45 +69,105 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
     }
 
     public Task<SavedSuspension?> ReadOperationAsync(Guid account, Guid key, CancellationToken ct) =>
-        db.Database.SqlQuery<SavedSuspension>($"""
-            SELECT * FROM public.operational_restrictions WHERE account_id = {account} AND operation_key = {key}
-            """).SingleOrDefaultAsync(ct);
+        (
+        from persistedRow109 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.OperationalRestrictionRecord>()
+        .AsNoTracking()
+        where ((persistedRow109.AccountId == account)
+            && (persistedRow109.OperationKey == key))
+        select new SavedSuspension(
+            persistedRow109.Id,
+            persistedRow109.AccountId,
+            (Guid?)persistedRow109.ShopId,
+            (long)persistedRow109.Version,
+            persistedRow109.Mode,
+            persistedRow109.EffectiveAt,
+            persistedRow109.CustomerExplanation,
+            persistedRow109.InternalReason,
+            persistedRow109.ReviewReference,
+            persistedRow109.ActorId,
+            persistedRow109.SessionId,
+            persistedRow109.RecordedAt,
+            persistedRow109.OperationKey,
+            persistedRow109.PayloadDigest))
+        .SingleOrDefaultAsync(ct);
 
     public Task<SavedSuspension?> ReadAsync(Guid account, Guid id, CancellationToken ct) =>
-        db.Database.SqlQuery<SavedSuspension>($"""
-            SELECT * FROM public.operational_restrictions WHERE account_id = {account} AND id = {id}
-            """).SingleOrDefaultAsync(ct);
+        (
+        from persistedRow110 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.OperationalRestrictionRecord>()
+        .AsNoTracking()
+        where ((persistedRow110.AccountId == account)
+            && (persistedRow110.Id == id))
+        select new SavedSuspension(
+            persistedRow110.Id,
+            persistedRow110.AccountId,
+            (Guid?)persistedRow110.ShopId,
+            (long)persistedRow110.Version,
+            persistedRow110.Mode,
+            persistedRow110.EffectiveAt,
+            persistedRow110.CustomerExplanation,
+            persistedRow110.InternalReason,
+            persistedRow110.ReviewReference,
+            persistedRow110.ActorId,
+            persistedRow110.SessionId,
+            persistedRow110.RecordedAt,
+            persistedRow110.OperationKey,
+            persistedRow110.PayloadDigest))
+        .SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<SavedSuspension>> ListAsync(Guid account, CancellationToken ct) =>
-        await db.Database.SqlQuery<SavedSuspension>($"""
-            SELECT * FROM public.operational_restrictions WHERE account_id = {account}
-            ORDER BY recorded_at DESC, id
-            """).ToListAsync(ct);
+        await (
+        from persistedRow111 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.OperationalRestrictionRecord>()
+        .AsNoTracking()
+        where (persistedRow111.AccountId == account)
+        orderby persistedRow111.RecordedAt descending, persistedRow111.Id
+        select new SavedSuspension(
+            persistedRow111.Id,
+            persistedRow111.AccountId,
+            (Guid?)persistedRow111.ShopId,
+            (long)persistedRow111.Version,
+            persistedRow111.Mode,
+            persistedRow111.EffectiveAt,
+            persistedRow111.CustomerExplanation,
+            persistedRow111.InternalReason,
+            persistedRow111.ReviewReference,
+            persistedRow111.ActorId,
+            persistedRow111.SessionId,
+            persistedRow111.RecordedAt,
+            persistedRow111.OperationKey,
+            persistedRow111.PayloadDigest))
+        .ToListAsync(ct);
 
-    public async Task SaveAsync(SavedSuspension saved, IReadOnlyList<SuspensionShop> shops, CancellationToken ct)
+    public async Task SaveAsync(
+        SavedSuspension saved,
+        IReadOnlyList<SuspensionShop> shops,
+        CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.operational_restrictions
-                (id, account_id, shop_id, version, mode, effective_at, customer_explanation, internal_reason,
-                 review_reference, actor_id, session_id, recorded_at, operation_key, payload_digest)
-            VALUES ({saved.Id}, {saved.AccountId}, {saved.ShopId}, {saved.Version}, {saved.Mode}, {saved.EffectiveAt},
-                {saved.CustomerExplanation}, {saved.InternalReason}, {saved.ReviewReference},
-                {saved.ActorId}, {saved.SessionId}, {saved.RecordedAt}, {saved.OperationKey}, {saved.PayloadDigest})
-            """, ct);
+        {
+            var statementRow = CreateOperationalRestrictionRecordForSave(saved);
+            await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+            {
+                statementWrite.Add(statementRow);
+                await statementWrite.SaveChangesAsync(ct);
+            }
+        }
+
         if (saved.ShopId is null)
             await AdvanceAccountAsync(saved, ct);
-
         foreach (var shop in shops)
         {
             var snapshot = await publisher.PublishSuspensionAsync(saved.AccountId, shop.ShopId, saved.RecordedAt, ct);
-            await db.Database.ExecuteSqlAsync($"""
-                INSERT INTO public.operational_restriction_deliveries
-                    (restriction_id, account_id, shop_id, shop_name, event_id)
-                VALUES ({saved.Id}, {saved.AccountId}, {shop.ShopId}, {shop.ShopName}, {snapshot.EventId})
-                """, ct);
+            {
+                var statementRow = CreateOperationalRestrictionDeliveryRecordForSave(saved, shop, snapshot);
+                await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+                {
+                    statementWrite.Add(statementRow);
+                    await statementWrite.SaveChangesAsync(ct);
+                }
+            }
         }
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
     public async Task<IReadOnlyList<SuspensionDelivery>> ReadDeliveryAsync(Guid id, CancellationToken ct) =>
         await db.Database.SqlQuery<SuspensionDelivery>($"""
             SELECT a.shop_id, a.shop_name, delivery.account_revision, delivery.shop_revision,
@@ -145,6 +221,7 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
 
     private sealed record ScopeVersion(long Version, bool Active);
 
+    // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
     private Task<int> AdvanceAccountAsync(SavedSuspension saved, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
         INSERT INTO public.entitlement_account_heads (account_id, revision, upstream_verified_at, restriction)
         VALUES ({saved.AccountId}, 1, {saved.RecordedAt}, {saved.Mode})

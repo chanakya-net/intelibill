@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,7 @@ internal static class PaidShopLinks
         (Guid ShopId, Guid AffiliationRequestId)[] candidates, CancellationToken ct)
     {
         foreach (var shop in candidates.Select(c => c.ShopId).Distinct().Order())
+            // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
             await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended('g' || {shop}::text, 0))", ct);
         var facts = await ReadFactsAsync(db, scope, candidates, ct);
         var links = facts.Select(shop => (Shop: shop, Carried: PaidShopCoveragePolicy.Carry(scope, shop))).ToArray();
@@ -23,6 +25,7 @@ internal static class PaidShopLinks
             return null;
         if (await OverlapsPaidCoverageAsync(db, scope, links, ct))
             return null;
+        // Raw SQL reason: Multi-array UNNEST binds corresponding rows in one atomic statement without widening the existing snapshot.
         return await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_fulfilment_shops (account_id, order_id, term_id, shop_id, affiliation_request_id,
                 coverage_from, slot_assignment_id, replacement_id)
@@ -36,24 +39,38 @@ internal static class PaidShopLinks
             """, ct);
     }
 
-    private static async Task<bool> OverlapsPaidCoverageAsync(LicensingDbContext db, PaidShopLinkScope scope,
-        (PaidShopLinkFacts Shop, CarriedShopCoverage Carried)[] links, CancellationToken ct)
+    private static async Task<bool> OverlapsPaidCoverageAsync(
+        LicensingDbContext db,
+        PaidShopLinkScope scope,
+        (PaidShopLinkFacts Shop, CarriedShopCoverage Carried)[] links,
+        CancellationToken ct)
     {
-        var term = await db.Database.SqlQuery<TermWindow>($"""
-            SELECT t.starts_at, public.term_effective_access_end(t.account_id, t.term_id) AS access_ends_at
-            FROM public.subscription_coverage_terms t WHERE t.account_id = {scope.AccountId} AND t.term_id = {scope.TermId}
-            """).SingleAsync(ct);
-        var starts = links.Select(l => PaidShopCoveragePolicy.WindowStart(term.StartsAt, l.Carried)).ToArray();
-        return await db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM unnest({links.Select(l => l.Shop.ShopId).ToArray()}, {starts}) AS w(shop_id, starts_at)
-                WHERE public.shop_has_conflicting_paid_coverage({scope.AccountId}, w.shop_id, {scope.TermId}, w.starts_at,
-                    {term.AccessEndsAt})) AS "Value"
-            """).SingleAsync(ct);
+        var term = await (
+            from t in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.SubscriptionCoverageTermRecord>()
+            .AsNoTracking()
+            where ((t.AccountId == scope.AccountId)
+                && (t.TermId == scope.TermId))
+            select new TermWindow(
+                t.StartsAt,
+                (DateTimeOffset)LicensingDbContext.TermEffectiveAccessEndValue(t.AccountId, t.TermId)!))
+            .SingleAsync(ct);
+        var starts = links
+            .Select(l => PaidShopCoveragePolicy.WindowStart(term.StartsAt, l.Carried)).ToArray();
+        // Raw SQL reason: Multi-array UNNEST binds corresponding rows in one atomic statement without widening the existing snapshot.
+        return await db.Database.SqlQuery<bool>(
+                $"""
+                            SELECT EXISTS (SELECT FROM unnest({links
+            .Select(l => l.Shop.ShopId).ToArray()}, {starts}) AS w(shop_id, starts_at)
+                                WHERE public.shop_has_conflicting_paid_coverage({scope.AccountId}, w.shop_id, {scope.TermId}, w.starts_at,
+                                    {term.AccessEndsAt})) AS "Value"
+                            """)
+            .SingleAsync(ct);
     }
 
     private static async Task<PaidShopLinkFacts[]> ReadFactsAsync(LicensingDbContext db, PaidShopLinkScope scope,
         (Guid ShopId, Guid AffiliationRequestId)[] candidates, CancellationToken ct)
     {
+        // Raw SQL reason: Multi-array UNNEST binds corresponding rows in one atomic statement without widening the existing snapshot.
         var rows = await db.Database.SqlQuery<FactRow>($"""
             SELECT c.shop_id, c.affiliation_request_id,
                 EXISTS (SELECT FROM public.checkout_order_shops s WHERE s.account_id = {scope.AccountId}

@@ -4,6 +4,7 @@ namespace Intelibill.Licensing.Infrastructure.Entitlements;
 
 internal sealed partial class EntitlementPublisher
 {
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private Task<ClosureFacts> ReadClosureAsync(Guid account, Guid shop, Guid affiliation, Guid? eventId,
         long revision, CancellationToken ct) => db.Database.SqlQuery<ClosureFacts>($"""
             WITH targets AS (

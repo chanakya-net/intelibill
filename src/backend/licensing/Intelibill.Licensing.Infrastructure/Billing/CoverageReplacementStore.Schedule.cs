@@ -1,3 +1,6 @@
+using Intelibill.Licensing.Infrastructure.Data;
+using Intelibill.Licensing.Infrastructure.Data.Records;
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Changes;
 using Intelibill.Licensing.Application.Common.Errors;
@@ -25,6 +28,7 @@ internal sealed partial class CoverageReplacementStore
         var id = Guid.NewGuid();
         var expires = ScheduledChangeValidator.RenewalWindowEnd(source);
         await RetireObsoleteAsync(account, term, command.IncomingShopId, now, ct);
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var count = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.coverage_replacements(replacement_id,account_id,term_id,outgoing_shop_id,outgoing_shop_name,
                 outgoing_affiliation_id,incoming_shop_id,incoming_shop_name,incoming_affiliation_id,capacity,member_allowance,
@@ -45,14 +49,22 @@ internal sealed partial class CoverageReplacementStore
         return count == 1 ? await Rows(account, now).SingleAsync(r => r.ReplacementId == id, ct) : Errors.Coverage.ReplacementChanged;
     }
 
-    private async Task RetireObsoleteAsync(Guid account, Guid term, Guid incoming, DateTimeOffset now, CancellationToken ct)
+    private async Task RetireObsoleteAsync(
+        Guid account,
+        Guid term,
+        Guid incoming,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.replacement_evaluated_at',{now}::text,true)", ct);
-        await db.Database.ExecuteSqlAsync($"""
-            UPDATE public.coverage_replacements r SET state='Blocked',reason='SourceChanged'
-            WHERE account_id={account} AND (incoming_shop_id={incoming} OR term_id={term}) AND state IN ('AwaitingConsent','Scheduled')
-                AND public.replacement_stale(r.replacement_id,{now})
-            """, ct);
+        await db.SetLocalConfigAsync(LicensingSessionSetting.ReplacementEvaluatedAt, now, ct);
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
+        await db.Database.ExecuteSqlAsync(
+                $"""
+                        UPDATE public.coverage_replacements r SET state='Blocked',reason='SourceChanged'
+                        WHERE account_id={account} AND (incoming_shop_id={incoming} OR term_id={term}) AND state IN ('AwaitingConsent','Scheduled')
+                            AND public.replacement_stale(r.replacement_id,{now})
+                        """,
+                ct);
     }
 
     public async Task<ErrorOr<CoverageReplacementV1>> RecoverAsync(Guid account, Guid term, Guid actor,
@@ -64,31 +76,79 @@ internal sealed partial class CoverageReplacementStore
             ct) is { } row
             ? row : Errors.Coverage.ReplacementNotFound;
 
-    private Task<Operation?> LookupAsync(Guid account, Guid actor, Guid key, CancellationToken ct) =>
-        db.Database.SqlQuery<Operation>($"""
-            SELECT replacement_id AS id,request_hash AS hash FROM public.coverage_replacements
-            WHERE account_id={account} AND requester_id={actor} AND operation_key={key}
-            """).SingleOrDefaultAsync(ct);
+    private Task<Operation?> LookupAsync(
+        Guid account,
+        Guid actor,
+        Guid key,
+        CancellationToken ct) =>
+        db.Set<CoverageReplacementRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => ((persistedRow.AccountId == account
+            && persistedRow.RequesterId == actor)
+            && persistedRow.OperationKey == key))
+        .Select(
+            persistedRow => new Operation(persistedRow.ReplacementId, persistedRow.RequestHash))
+        .SingleOrDefaultAsync(ct);
 
     private IQueryable<CoverageReplacementV1> Rows(Guid account, DateTimeOffset now) =>
-        db.Database.SqlQuery<CoverageReplacementV1>($"""
-            SELECT replacement_id,account_id,term_id,outgoing_shop_id,outgoing_shop_name,incoming_shop_id,incoming_shop_name,
-                incoming_affiliation_id,capacity,member_allowance,effective_at,permit_deadline,created_at,expires_at,
-                CASE WHEN public.replacement_stale(replacement_id,{now})
-                    THEN 'Blocked' ELSE state END AS state, reason,public.replacement_activation(replacement_id,{now}) AS activation
-            FROM public.coverage_replacements WHERE account_id={account}
-            """);
+        (
+        from persistedRow76 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageReplacementRecord>()
+        .AsNoTracking()
+        where (persistedRow76.AccountId == account)
+        select new CoverageReplacementV1(
+            ReplacementId: default!,
+            AccountId: default!,
+            TermId: default!,
+            OutgoingShopId: default!,
+            OutgoingShopName: default!,
+            IncomingShopId: default!,
+            IncomingShopName: default!,
+            IncomingAffiliationId: default!,
+            Capacity: default!,
+            MemberAllowance: default!,
+            EffectiveAt: default!,
+            PermitDeadline: default!,
+            CreatedAt: default!,
+            ExpiresAt: default!,
+            State: default!,
+            Reason: default!,
+            Activation: default!)
+        {
+
+            ReplacementId = persistedRow76.ReplacementId,
+            AccountId = persistedRow76.AccountId,
+            TermId = persistedRow76.TermId,
+            OutgoingShopId = persistedRow76.OutgoingShopId,
+            OutgoingShopName = persistedRow76.OutgoingShopName,
+            IncomingShopId = persistedRow76.IncomingShopId,
+            IncomingShopName = persistedRow76.IncomingShopName,
+            IncomingAffiliationId = persistedRow76.IncomingAffiliationId,
+            Capacity = (int)persistedRow76.Capacity,
+            MemberAllowance = (int)persistedRow76.MemberAllowance,
+            EffectiveAt = persistedRow76.EffectiveAt,
+            PermitDeadline = (DateTimeOffset?)persistedRow76.PermitDeadline,
+            CreatedAt = persistedRow76.CreatedAt,
+            ExpiresAt = persistedRow76.ExpiresAt,
+            State = ((LicensingDbContext.ReplacementStaleValue(persistedRow76.ReplacementId, now) == true) ? "Blocked" : persistedRow76.State),
+            Reason = persistedRow76.Reason,
+            Activation = LicensingDbContext.ReplacementActivationValue(persistedRow76.ReplacementId, now)!
+
+        }
+
+    );
 
     private sealed record Operation(Guid Id, string Hash);
 
     public async Task<ErrorOr<CoverageReplacementV1>> OwnerAsync(Guid account, Guid shop, Guid replacement, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.affiliation_shop_id',{shop.ToString("D")},true),
-                set_config('app.replacement_id',{replacement.ToString("D")},true)
-            """, ct);
+        await db.SetLocalConfigsAsync(
+                [
+                (LicensingSessionSetting.AffiliationShopId, shop.ToString("D")),
+                (LicensingSessionSetting.ReplacementId, replacement.ToString("D"))],
+                ct);
         return await Rows(account, EntitlementSnapshotsV1.Instant(clock))
-            .SingleOrDefaultAsync(r => r.IncomingShopId == shop && r.ReplacementId == replacement, ct) is { } row
-            ? row : Errors.Coverage.ReplacementNotFound;
+            .SingleOrDefaultAsync(r => r.IncomingShopId == shop
+                && r.ReplacementId == replacement, ct) is { } row ? row : Errors.Coverage.ReplacementNotFound;
     }
 }

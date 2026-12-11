@@ -17,14 +17,23 @@ internal sealed partial class MerchantClosureConsentStore
         return new(shop, access.Owner.ShopName, access.Binding.AccountId, access.Binding.AffiliationRequestId,
             access.Binding.ClosureRevision ?? (access.Binding.State == ShopClosuresV1.Closed ? 1 : 0), access.Owner.Version, clock.GetUtcNow(),
             SignedServiceAssertion.Digest(JsonSerializer.SerializeToUtf8Bytes(
-                new { access.Binding.AccountId, access.Binding.AffiliationRequestId, shop, access.Owner.MembershipId,
-                    access.Owner.Version, row.Evidence }, Json)), row.OpenTills, row.UnresolvedCases,
+                new
+                {
+                    access.Binding.AccountId,
+                    access.Binding.AffiliationRequestId,
+                    shop,
+                    access.Owner.MembershipId,
+                    access.Owner.Version,
+                    row.Evidence
+                }, Json)), row.OpenTills, row.UnresolvedCases,
             row.ObservedSubmissions, row.LinkedSubmissions, row.IncompleteIntakes, row.UnreadableIntakes,
-            row.ObservedDevices, devices) { MembershipId = access.Owner.MembershipId, OwnerName = access.Owner.OwnerName };
+            row.ObservedDevices, devices)
+        { MembershipId = access.Owner.MembershipId, OwnerName = access.Owner.OwnerName };
     }
 
     // A single MVCC snapshot covers counts, dispositions and the digest. Private row identifiers exist
     // only in the digest input. Recovery imports do not establish contact with the original device.
+    // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
     private Task<ObservedWork> ReadEvidenceAsync(Guid shop, CancellationToken ct) => db.Database.SqlQuery<ObservedWork>($$"""
         WITH tills AS (
             SELECT id, xmin::text AS version FROM public.till_sessions WHERE shop_id = {{shop}} AND state = 1

@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Data;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -55,14 +56,14 @@ internal sealed class ServiceRepository(ApplicationDbContext context)
 
     private async Task<string> AllocateCodeAsync(Guid shopId, CancellationToken cancellationToken)
     {
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         await _context.Database.ExecuteSqlAsync($"""
             INSERT INTO service_code_sequences (id, shop_id, next_number, prefix, created_at)
             VALUES ({Guid.NewGuid()}, {shopId}, 1, {ServiceCodeSequence.CodePrefix}, {DateTimeOffset.UtcNow})
             ON CONFLICT (shop_id) DO NOTHING;
             """, cancellationToken);
 
-        var sequence = await _context.ServiceCodeSequences
-            .FromSqlRaw("SELECT * FROM service_code_sequences WHERE shop_id = {0} FOR UPDATE", shopId)
+        var sequence = await _context.ServiceCodeSequences.Where(row => row.ShopId == shopId).ForUpdate()
             .SingleAsync(cancellationToken);
 
         return sequence.NextCode();

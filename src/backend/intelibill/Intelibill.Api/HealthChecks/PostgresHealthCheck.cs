@@ -18,7 +18,9 @@ internal sealed class PostgresHealthCheck(NpgsqlDataSource dataSource) : IHealth
     {
         try
         {
+            // Raw SQL reason: A constant readiness query checks runtime connectivity and privileges without loading application entities.
             await using var command = dataSource.CreateCommand("SELECT 1");
+            // Raw SQL reason: A constant readiness query checks runtime connectivity and privileges without loading application entities.
             await command.ExecuteScalarAsync(cancellationToken);
 
             return HealthCheckResult.Healthy();

@@ -25,16 +25,17 @@ internal sealed class EntitlementAcknowledgementMetrics(ApplicationDbContext db,
             return;
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.active_shop_id', {ack.ShopId.ToString("D")}, true),
-                set_config('lock_timeout', {DatabaseLockTimeouts.Value(db, LockWait.Brief)}, true)
-            """, ct);
+        await db.SetLocalConfigsAsync(
+            [("app.active_shop_id", ack.ShopId.ToString("D")),
+                ("lock_timeout", DatabaseLockTimeouts.Value(db, LockWait.Brief))],
+            ct);
         var verifiedTimes = await ConfirmAsync(ack, message.Payload, confirmedAt, ct);
         await transaction.CommitAsync(ct);
         foreach (var verifiedAt in verifiedTimes)
             _lag.Record((confirmedAt - verifiedAt).TotalSeconds);
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private Task<List<DateTimeOffset>> ConfirmAsync(EntitlementAcknowledgementV1 ack, byte[] payload,
         DateTimeOffset confirmedAt, CancellationToken ct) =>
         db.Database.SqlQuery<DateTimeOffset>($"""

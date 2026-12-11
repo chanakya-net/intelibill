@@ -225,7 +225,7 @@ assert(!build_jobs.fetch("publish_manifest").key?("environment"), "Publishing ca
 # Validation is scoped: each project is built and tested by its own job, and
 # only when a change can affect it. detect-changed-projects.sh owns the mapping
 # from changed paths to projects (its own test covers the mapping itself).
-validation_job_names = %w[changes contracts backend merchant_web admin_web images]
+validation_job_names = %w[changes contracts backend licensing_startup merchant_web admin_web images]
 validation_job_names.each do |job_name|
   assert(build_jobs.key?(job_name), "#{job_name} validation job missing")
 end
@@ -245,7 +245,7 @@ gate_commands = commands(validation_job)
     "the validation gate ignores #{job_name}",
   )
 end
-%w[backend merchant_web admin_web images].each do |job_name|
+%w[backend licensing_startup merchant_web admin_web images].each do |job_name|
   assert(
     gate_commands.include?("needs.#{job_name}.result"),
     "the validation gate ignores #{job_name}",
@@ -270,7 +270,7 @@ assert(
   changes_commands.include?("--all"),
   "change detection must validate everything when no base commit is comparable",
 )
-%w[backend_suites images release_images merchant_web admin_web].each do |output|
+%w[backend_suites images release_images merchant_web admin_web licensing_backend].each do |output|
   assert(
     changes_job.dig("outputs", output).to_s.include?("steps.detect.outputs.#{output}"),
     "change detection does not publish #{output}",
@@ -282,8 +282,8 @@ backend_job = build_jobs.fetch("backend")
 backend_commands = commands(backend_job)
 backend_test = backend_job.fetch("steps").find { |step| step["name"] == "Test backend" }
 assert(
-  backend_test.dig("env", "INTEGRATION_TEST_PARALLELISM") == "${{ matrix.suite.name == 'licensing' && '4' || '' }}",
-  "Only the Licensing CI job should override integration test parallelism to four",
+  backend_test.dig("env", "INTEGRATION_TEST_PARALLELISM") == "${{ startsWith(matrix.suite.name, 'licensing-') && '4' || '' }}",
+  "Both Licensing shards must keep integration parallelism at four",
 )
 assert(
   backend_job.dig("strategy", "matrix", "suite").to_s.include?("needs.changes.outputs.backend_suites"),
@@ -302,6 +302,41 @@ assert(
   backend_commands.include?("matrix.suite.roots"),
   "a backend suite must test only its own test roots",
 )
+
+# Discovery errors must fail the ordinary command, not disappear through process substitution into an empty array.
+backend_run = backend_test.fetch("run")
+assert(backend_test.dig("env", "TEST_SHARD") == "${{ matrix.suite.shard }}", "Pass the selected shard to the test loop")
+assert(backend_run.include?('"${project}" == */Intelibill.Licensing.Integration.Tests.csproj'),
+       "Only the licensing integration project may receive class filters")
+assert(backend_run.include?("python3 .github/scripts/shard-test-classes.py") &&
+       !backend_run.match?(/<\s*<\([^\n]*shard-test-classes/), "Do not hide failed discovery in process substitution")
+assert(backend_run.include?('-getProperty:TargetPath') && backend_run.include?('-property:Configuration=Release'),
+       "Discover classes from the actual Release target built by MSBuild")
+assert(backend_run.include?('filter_args=()') && backend_run.include?('filter_args=(-- "${shard_args[@]}")') &&
+       backend_run.include?('"${filter_args[@]}"'), "Reset filters per project and pass them as an argument array")
+assert(backend_run.include?("mapfile -d ''") && backend_run.include?('"${#shard_args[@]}" -eq 0'),
+       "Read exact NUL-delimited arguments and refuse empty shard filters")
+
+cache_scopes = {"backend" => "backend", "licensing_startup" => "licensing-startup"}
+cache_scopes.each do |job_name, scope|
+  steps = build_jobs.fetch(job_name).fetch("steps")
+  cache = steps.find { |step| step.fetch("uses", "").start_with?("actions/cache@") }
+  assert(cache && cache.fetch("uses").match?(/@\h{40}\z/), "Pin the NuGet cache action to a full commit SHA")
+  assert(cache.dig("with", "path") == "~/.nuget/packages", "Cache package contents, not generated build assets")
+  key = cache.dig("with", "key")
+  assert(key.include?("runner.os") && key.include?("runner.arch") && key.include?("-#{scope}-"),
+         "Use platform-specific exact keys and separate startup/backend package sets")
+  %w[global.json **/Directory.Packages.props **/Directory.Build.props **/*.csproj **/NuGet.Config].each do |input|
+    assert(key.include?(input), "Include #{input} in the package-cache fingerprint")
+  end
+  setup = steps.find { |step| step.fetch("uses", "").start_with?("actions/setup-dotnet@") }
+  assert(setup.dig("with", "global-json-file") == "global.json" && !setup.fetch("with").key?("cache"),
+         "Keep the SDK pin and do not require absent NuGet lockfiles")
+end
+cache_index = backend_job.fetch("steps").index { |step| step.fetch("uses", "").start_with?("actions/cache@") }
+restore_index = backend_job.fetch("steps").index { |step| step["name"] == "Restore backends" }
+assert(cache_index < restore_index && backend_job.fetch("steps")[restore_index]["run"] == "dotnet restore Intelibill.slnx",
+       "Package caching must precede, not skip, normal restore and vulnerability auditing")
 
 # Production loads only pre-generated Wolverine handlers, and the integration tests load them the same way. Both
 # API hosts are generated before the one solution build, so it compiles them in, and both images generate their own
@@ -594,11 +629,14 @@ dev_commands = commands(deploy_jobs.fetch("dev"))
 assert(dev_commands.include?("needs.prepare_dev.outputs.images"), "Deploy the verified immutable digests")
 assert(dev_commands.include?("deploy-dev-release.sh"), "Use the tested Dev deploy helper")
 
-startup = YAML.load_file(File.join(root, ".github/workflows/build.yml")).fetch("jobs").fetch("backend").fetch("steps").find do |step|
-  step["run"].to_s.include?("test-licensing-startup-without-handlers.sh")
-end
-assert(startup && startup.fetch("if").include?("matrix.suite.name == 'licensing'"),
-       "Run the isolated missing-handler process check in the licensing backend job")
+startup_job = build_jobs.fetch("licensing_startup")
+assert(startup_job.fetch("if").include?("needs.changes.outputs.licensing_backend == 'true'"),
+       "The isolated startup probe must follow licensing change detection")
+assert(!backend_commands.include?("test-licensing-startup-without-handlers.sh"),
+       "The isolated startup probe must not lengthen either backend shard")
+assert(commands(startup_job).include?("test-licensing-startup-without-handlers.sh"),
+       "Keep the source-only missing-handler probe in its independent job")
+assert(!commands(startup_job).include?("-- codegen write"), "The missing-handler probe must not generate handlers")
 
 # Tests, fixtures and scripts are named for the behaviour they check, never for a phase or slice code such as P04.
 phase_path = /(?<![A-Za-z0-9])[Pp]0\d{1,3}(?![A-Za-z0-9])/

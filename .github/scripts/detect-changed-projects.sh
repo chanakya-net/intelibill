@@ -6,6 +6,7 @@
 #
 #   merchant_web=true|false
 #   admin_web=true|false
+#   licensing_backend=true|false
 #   backend_suites=[{"name":"merchant","roots":"tests/backend/intelibill ..."}]
 #   images=[{"name":"api","dockerfile":"...","tag":"intelibill-api-pr"}]
 #   release_images=[{"name":"api","dockerfile":"..."}]
@@ -130,7 +131,8 @@ if [ "${merchant_backend}" = true ]; then
   shared_roots=""
 fi
 if [ "${licensing_backend}" = true ]; then
-  suites+=("{\"name\":\"licensing\",\"roots\":\"tests/backend/licensing${shared_roots}\"}")
+  suites+=("{\"name\":\"licensing-1\",\"roots\":\"tests/backend/licensing${shared_roots}\",\"shard\":\"1/2\"}")
+  suites+=('{"name":"licensing-2","roots":"tests/backend/licensing/integration","shard":"2/2"}')
   shared_roots=""
 fi
 if [ -n "${shared_roots}" ] && [ "${shared_regressions}" = true ]; then
@@ -175,6 +177,7 @@ join() {
 
 printf 'merchant_web=%s\n' "${merchant_web}"
 printf 'admin_web=%s\n' "${admin_web}"
+printf 'licensing_backend=%s\n' "${licensing_backend}"
 printf 'backend_suites=%s\n' "$(join "${suites[@]+"${suites[@]}"}")"
 printf 'images=%s\n' "$(join "${images[@]+"${images[@]}"}")"
 printf 'release_images=%s\n' "$(join "${release_images[@]+"${release_images[@]}"}")"

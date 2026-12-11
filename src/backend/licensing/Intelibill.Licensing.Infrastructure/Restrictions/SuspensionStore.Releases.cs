@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Restrictions;
 using Microsoft.EntityFrameworkCore;
 
@@ -5,64 +6,128 @@ namespace Intelibill.Licensing.Infrastructure.Restrictions;
 
 internal sealed partial class SuspensionStore
 {
-    public async Task<SurvivingRestriction?> ReadSurvivingAsync(Guid account, Guid shop, Guid excluded, DateTimeOffset at,
+
+    public async Task<SurvivingRestriction?> ReadSurvivingAsync(
+        Guid account,
+        Guid shop,
+        Guid excluded,
+        DateTimeOffset at,
         CancellationToken ct)
     {
         var remaining = await ReadCurrentAsync(account, shop, excluded, at, ct);
-        if (remaining is not null) return remaining;
+        if (remaining is not null)
+            return remaining;
         // Older account restrictions have no reasoned application to preview or release.
-        return await db.Database.SqlQuery<SurvivingRestriction>($"""
-            SELECT NULL::uuid AS id, h.restriction AS mode, NULL::timestamptz AS effective_at,
-                'Contact support about shop access.' AS customer_explanation
-            FROM public.entitlement_account_heads h
-            WHERE h.account_id = {account} AND h.restriction IN ('Trading', 'Security') AND NOT EXISTS
-                (SELECT FROM public.active_operational_restrictions r WHERE r.account_id = {account} AND r.shop_id IS NULL)
-            """).SingleOrDefaultAsync(ct);
+        return await (
+            from h in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.EntitlementAccountHeadRecord>()
+            .AsNoTracking()
+            where (((h.AccountId == account)
+                && (h.Restriction == "Trading"
+                || h.Restriction == "Security"))
+                && !((
+                from r in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.ActiveOperationalRestrictionsView>()
+            .AsNoTracking()
+                where ((r.AccountId != null
+                && r.AccountId == account)
+                && (r.ShopId == null))
+                select 1)).Any())
+            select new SurvivingRestriction(
+                (Guid?)null,
+                h.Restriction,
+                (DateTimeOffset?)null,
+                "Contact support about shop access."))
+            .SingleOrDefaultAsync(ct);
     }
 
     public Task<SavedRelease?> ReadReleaseAsync(Guid account, Guid restriction, CancellationToken ct) =>
-        db.Database.SqlQuery<SavedRelease>($"""
-            SELECT * FROM public.operational_restriction_releases WHERE account_id = {account} AND restriction_id = {restriction}
-            """).SingleOrDefaultAsync(ct);
+        (
+        from persistedRow126 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.OperationalRestrictionReleaseRecord>()
+        .AsNoTracking()
+        where ((persistedRow126.AccountId == account)
+            && (persistedRow126.RestrictionId == restriction))
+        select new SavedRelease(
+            persistedRow126.Id,
+            persistedRow126.RestrictionId,
+            persistedRow126.AccountId,
+            (long)persistedRow126.Version,
+            persistedRow126.ReleasedAt,
+            persistedRow126.ReleasedBy,
+            persistedRow126.SessionId,
+            persistedRow126.MfaVerifiedAt,
+            persistedRow126.Reason,
+            persistedRow126.OperationKey,
+            persistedRow126.PayloadDigest))
+        .SingleOrDefaultAsync(ct);
 
     public Task<SavedRelease?> ReadReleaseOperationAsync(Guid account, Guid key, CancellationToken ct) =>
-        db.Database.SqlQuery<SavedRelease>($"""
-            SELECT * FROM public.operational_restriction_releases WHERE account_id = {account} AND operation_key = {key}
-            """).SingleOrDefaultAsync(ct);
+        (
+        from persistedRow127 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.OperationalRestrictionReleaseRecord>()
+        .AsNoTracking()
+        where ((persistedRow127.AccountId == account)
+            && (persistedRow127.OperationKey == key))
+        select new SavedRelease(
+            persistedRow127.Id,
+            persistedRow127.RestrictionId,
+            persistedRow127.AccountId,
+            (long)persistedRow127.Version,
+            persistedRow127.ReleasedAt,
+            persistedRow127.ReleasedBy,
+            persistedRow127.SessionId,
+            persistedRow127.MfaVerifiedAt,
+            persistedRow127.Reason,
+            persistedRow127.OperationKey,
+            persistedRow127.PayloadDigest))
+        .SingleOrDefaultAsync(ct);
 
-    public async Task ReleaseAsync(SavedSuspension saved, SavedRelease release, IReadOnlyList<ReleaseShopImpact> shops,
+    public async Task ReleaseAsync(
+        SavedSuspension saved,
+        SavedRelease release,
+        IReadOnlyList<ReleaseShopImpact> shops,
         CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.operational_restriction_releases
-                (id, restriction_id, account_id, version, prior_revision, released_at, released_by, session_id,
-                 mfa_verified_at, reason, operation_key, payload_digest)
-            VALUES ({release.Id}, {saved.Id}, {saved.AccountId}, {release.Version},
-                CASE WHEN {saved.ShopId}::uuid IS NULL THEN
-                    (SELECT revision FROM public.entitlement_account_heads WHERE account_id = {saved.AccountId})
-                ELSE (SELECT revision FROM public.entitlement_shop_heads
-                    WHERE account_id = {saved.AccountId} AND shop_id = {saved.ShopId}) END,
-                {release.ReleasedAt}, {release.ReleasedBy}, {release.SessionId}, {release.MfaVerifiedAt},
-                {release.Reason}, {release.OperationKey}, {release.PayloadDigest})
-            """, ct);
-
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
+        await db.Database.ExecuteSqlAsync(
+                $"""
+                            INSERT INTO public.operational_restriction_releases
+                                (id, restriction_id, account_id, version, prior_revision, released_at, released_by, session_id,
+                                 mfa_verified_at, reason, operation_key, payload_digest)
+                            VALUES ({release.Id}, {saved.Id}, {saved.AccountId}, {release.Version},
+                                CASE WHEN {saved.ShopId}::uuid IS NULL THEN
+                                    (SELECT revision FROM public.entitlement_account_heads WHERE account_id = {saved.AccountId})
+                                ELSE (SELECT revision FROM public.entitlement_shop_heads
+                                    WHERE account_id = {saved.AccountId} AND shop_id = {saved.ShopId}) END,
+                                {release.ReleasedAt}, {release.ReleasedBy}, {release.SessionId}, {release.MfaVerifiedAt},
+                                {release.Reason}, {release.OperationKey}, {release.PayloadDigest})
+                            """,
+                ct);
         if (saved.ShopId is null)
-            await db.Database.ExecuteSqlAsync($"""
-                UPDATE public.entitlement_account_heads SET revision = revision + 1, released_revision = revision,
-                    previous_release_revision = NULL, restriction = 'Unrestricted', upstream_verified_at = greatest(upstream_verified_at, {release.ReleasedAt})
-                WHERE account_id = {saved.AccountId}
-                """, ct);
-
+            await db.Set<Intelibill.Licensing.Infrastructure.Data.Records.EntitlementAccountHeadRecord>()
+                .Where(row => row.AccountId == saved.AccountId)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                .SetProperty(row => row.Revision, row => row.Revision + 1)
+                .SetProperty(row => row.ReleasedRevision, row => row.Revision)
+                .SetProperty(row => row.PreviousReleaseRevision, (System.Int64?)null)
+                .SetProperty(row => row.Restriction, "Unrestricted")
+                .SetProperty(
+                    row => row.UpstreamVerifiedAt,
+                    row => (row.UpstreamVerifiedAt > release.ReleasedAt ? row.UpstreamVerifiedAt : release.ReleasedAt)),
+                    ct);
         foreach (var shop in shops)
         {
             var snapshot = await publisher.PublishSuspensionAsync(saved.AccountId, shop.ShopId, release.ReleasedAt, ct);
-            await db.Database.ExecuteSqlAsync($"""
-                INSERT INTO public.operational_restriction_release_deliveries (release_id, account_id, shop_id, event_id)
-                VALUES ({release.Id}, {saved.AccountId}, {shop.ShopId}, {snapshot.EventId})
-                """, ct);
+            {
+                var statementRow = CreateOperationalRestrictionReleaseDeliveryRecordForRelease(release, saved, shop, snapshot);
+                await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+                {
+                    statementWrite.Add(statementRow);
+                    await statementWrite.SaveChangesAsync(ct);
+                }
+            }
         }
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
     public async Task<IReadOnlyList<SuspensionDelivery>> ReadReleaseDeliveryAsync(Guid release, CancellationToken ct) =>
         await db.Database.SqlQuery<SuspensionDelivery>($"""
             SELECT a.shop_id, a.shop_name, delivery.account_revision, delivery.shop_revision,

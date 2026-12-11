@@ -1,3 +1,4 @@
+using Intelibill.Infrastructure.Data.Records;
 using ErrorOr;
 using Intelibill.Application.Features.Billing;
 using Intelibill.Domain.Policies;
@@ -16,19 +17,39 @@ namespace Intelibill.Infrastructure.Billing;
 internal sealed class CoverageSlotConsentStore(ApplicationDbContext db, ShopAffiliationConsentStore authority, ShopLicenceFence fence,
     TimeProvider transportClock, [FromKeyedServices(ShopTrialsV1.DeliverySection)] TimeProvider businessClock)
 {
-    internal async Task<ErrorOr<CoverageSlotOwnerV1>> RunAsync(MerchantBillingCaller caller, CoverageSlotAssignmentV1 row,
-        ShopAffiliationConsentAction action, Guid key, CancellationToken ct)
+
+    internal async Task<ErrorOr<CoverageSlotOwnerV1>> RunAsync(
+        MerchantBillingCaller caller,
+        CoverageSlotAssignmentV1 row,
+        ShopAffiliationConsentAction action,
+        Guid key,
+        CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var entered = await fence.EnterProjectionAsync(row.AccountId, row.ShopId, ct);
-        if (entered.IsError) return entered.Errors;
-        if (await authority.LockOwnerAsync(caller, row.ShopId, ct) is not { } owner) return ShopAffiliationConsentErrors.OwnerRequired;
+        if (entered.IsError)
+            return entered.Errors;
+        if (await authority.LockOwnerAsync(caller, row.ShopId, ct) is not { } owner)
+            return ShopAffiliationConsentErrors.OwnerRequired;
         var now = EntitlementSnapshotsV1.Instant(businessClock);
-        var events = await db.Database.SqlQuery<ConsentEvent>($"""
-            SELECT assignment_id,actor_id,membership_id,authority_version,kind,operation_key FROM public.coverage_slot_consent_events
-            WHERE shop_id={row.ShopId} AND (assignment_id={row.AssignmentId} OR (actor_id={owner.ActorId} AND operation_key={key}))
-            """).ToArrayAsync(ct);
-        var prior = events.Where(e => e.AssignmentId == row.AssignmentId).ToArray();
+        var events = await db.Set<CoverageSlotConsentEventRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => (persistedRow.ShopId == row.ShopId
+                && ((persistedRow.AssignmentId == row.AssignmentId
+                || ((persistedRow.ActorId == owner.ActorId
+                && persistedRow.OperationKey == key))))))
+            .Select(
+                persistedRow => new ConsentEvent(
+                persistedRow.AssignmentId,
+                persistedRow.ActorId,
+                persistedRow.MembershipId,
+                (long)persistedRow.AuthorityVersion,
+                persistedRow.Kind,
+                persistedRow.OperationKey))
+            .ToArrayAsync(ct);
+        var prior = events
+            .Where(e => e.AssignmentId == row.AssignmentId).ToArray();
         var status = Status(prior, owner, row, now);
         if (action == ShopAffiliationConsentAction.Read)
             return new CoverageSlotOwnerV1(row, await ReadStatusAsync(row, status, now, ct));
@@ -39,15 +60,22 @@ internal sealed class CoverageSlotConsentStore(ApplicationDbContext db, ShopAffi
             ShopAffiliationConsentAction.Accept => "Accepted",
             _ => throw new ArgumentOutOfRangeException(nameof(action)),
         };
-        if (events.SingleOrDefault(e => e.ActorId == owner.ActorId && e.OperationKey == key) is { } replay)
-            return replay.AssignmentId == row.AssignmentId && replay.Kind == kind && replay.Matches(owner)
-                ? new CoverageSlotOwnerV1(row, status) : MerchantBillingErrors.PayloadMismatch;
-        if (row.State != "AwaitingConsent" || now < row.CreatedAt || now >= row.ExpiresAt ||
-            (kind == "Granted" ? status != "AwaitingConsent" : status != "Granted"))
+        if (events.SingleOrDefault(e => e.ActorId == owner.ActorId
+                && e.OperationKey == key) is { } replay)
+            return replay.AssignmentId == row.AssignmentId
+                    && replay.Kind == kind
+                    && replay.Matches(owner) ? new CoverageSlotOwnerV1(row, status) : MerchantBillingErrors.PayloadMismatch;
+        if (row.State != "AwaitingConsent"
+                || now < row.CreatedAt
+                || now >= row.ExpiresAt
+                || (kind == "Granted" ? status != "AwaitingConsent" : status != "Granted"))
             return ShopAffiliationConsentErrors.ConsentInvalid;
         var seats = await SeatsAsync(row, now, ct);
-        if (seats is null) return ShopAffiliationConsentErrors.ConsentInvalid;
-        if (kind == "Accepted" && seats.ActiveMembers > row.MemberAllowance) return Error.Conflict("Coverage.MemberCapacityExceeded");
+        if (seats is null)
+            return ShopAffiliationConsentErrors.ConsentInvalid;
+        if (kind == "Accepted"
+                && seats.ActiveMembers > row.MemberAllowance)
+            return Error.Conflict("Coverage.MemberCapacityExceeded");
         await SaveAsync(row, owner, kind, key, now, seats, ct);
         await tx.CommitAsync(ct);
         return new CoverageSlotOwnerV1(row, kind);
@@ -81,25 +109,31 @@ internal sealed class CoverageSlotConsentStore(ApplicationDbContext db, ShopAffi
 
     private async Task<string> LocalPendingOutcomeAsync(CoverageSlotAssignmentV1 row, DateTimeOffset now, CancellationToken ct)
     {
-        var activated = await db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.coverage_slot_activations
-                WHERE assignment_id = {row.AssignmentId} AND shop_id = {row.ShopId}) AS "Value"
-            """).SingleAsync(ct);
+        var activated = await db.Set<CoverageSlotActivationRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => (persistedRow.AssignmentId == row.AssignmentId
+                && persistedRow.ShopId == row.ShopId))
+            .AnyAsync(ct);
         if (activated)
             return await LocalAccessStatusAsync(row, now, "AppliedLocally", ct);
-        var rejectedLocally = await db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (
-                SELECT FROM public.entitlement_snapshot_inbox i
-                JOIN public.license_grant_evidence e ON e.event_id = i.event_id
-                WHERE i.shop_id = {row.ShopId} AND i.account_id = {row.AccountId}
-                  AND convert_from(i.acknowledgement, 'UTF8')::jsonb->>'outcome' = 'NeedsReview'
-                  AND (convert_from(e.payload, 'UTF8')::jsonb->'shop'->>'slotAssignmentId' = {row.AssignmentId.ToString("D")}
-                       OR convert_from(e.payload, 'UTF8')::jsonb->'shop'->>'termId' = {row.TermId.ToString("D")})
-            ) AS "Value"
-            """).SingleAsync(ct);
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
+        var rejectedLocally = await db.Database.SqlQuery<bool>(
+                $"""
+                                    SELECT EXISTS (
+                                        SELECT FROM public.entitlement_snapshot_inbox i
+                                        JOIN public.license_grant_evidence e ON e.event_id = i.event_id
+                                        WHERE i.shop_id = {row.ShopId} AND i.account_id = {row.AccountId}
+                                          AND convert_from(i.acknowledgement, 'UTF8')::jsonb->>'outcome' = 'NeedsReview'
+                                          AND (convert_from(e.payload, 'UTF8')::jsonb->'shop'->>'slotAssignmentId' = {row.AssignmentId.ToString("D")}
+                                               OR convert_from(e.payload, 'UTF8')::jsonb->'shop'->>'termId' = {row.TermId.ToString("D")})
+                                    ) AS "Value"
+                                    """)
+            .SingleAsync(ct);
         return rejectedLocally ? "NeedsReview" : "Applying";
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve the ordered PostgreSQL evidence digest within the existing statement snapshot.
     private Task<Seats?> SeatsAsync(CoverageSlotAssignmentV1 row, DateTimeOffset now, CancellationToken ct) =>
         db.Database.SqlQuery<Seats>($"""
             SELECT (SELECT count(*)::int FROM public.shop_memberships WHERE shop_id=s.shop_id AND status='Active') AS active_members,
@@ -113,6 +147,7 @@ internal sealed class CoverageSlotConsentStore(ApplicationDbContext db, ShopAffi
     private async Task SaveAsync(CoverageSlotAssignmentV1 row, Owner owner, string kind, Guid key, DateTimeOffset now, Seats seats, CancellationToken ct)
     {
         var id = Guid.NewGuid();
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.coverage_slot_consent_events(id,shop_id,account_id,assignment_id,affiliation_request_id,term_id,
                 actor_id,membership_id,authority_version,operation_key,kind,recorded_at,expires_at,coverage_ends_at,

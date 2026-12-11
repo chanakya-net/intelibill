@@ -101,9 +101,7 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
         if (Context.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Payment locks must be taken inside a transaction.");
 
-        await Context.Database.ExecuteSqlAsync(
-            $"SELECT set_config('lock_timeout', {DatabaseLockTimeouts.Value(Context, LockWait.Standard)}, true)",
-            cancellationToken);
+        await Context.SetLocalConfigAsync("lock_timeout", DatabaseLockTimeouts.Value(Context, LockWait.Standard), cancellationToken);
 
         var ordered = targetIds.Distinct().Order().ToArray();
         try
@@ -111,11 +109,19 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
             // Same order as a sale return: the party first, then its documents sorted by id. NO KEY
             // UPDATE, so inserts that only reference these rows do not queue behind the lock.
             var party = partyType == PaymentPartyType.Customer
-                ? await Context.Database
-                    .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM customers WHERE id = {partyId} AND shop_id = {shopId} FOR NO KEY UPDATE")
+                ? await Context
+                    .Set<Intelibill.Domain.Entities.Customer>()
+                    .Where(row => row.Id == partyId
+                    && row.ShopId == shopId)
+                    .ForNoKeyUpdate()
+                    .Select(row => row.Id)
                     .ToListAsync(cancellationToken)
-                : await Context.Database
-                    .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM suppliers WHERE id = {partyId} AND shop_id = {shopId} FOR NO KEY UPDATE")
+                : await Context
+                    .Set<Intelibill.Domain.Entities.Supplier>()
+                    .Where(row => row.Id == partyId
+                    && row.ShopId == shopId)
+                    .ForNoKeyUpdate()
+                    .Select(row => row.Id)
                     .ToListAsync(cancellationToken);
             if (party.Count == 0)
                 return RowLockOutcome.NotFound;
@@ -124,12 +130,10 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
             {
                 foreach (var billId in supplierBillIds.Distinct().Order())
                 {
-                    await Context.Database.ExecuteSqlAsync(
-                        $"""
-                        UPDATE supplier_bills SET booking_date = booking_date
-                        WHERE id = {billId} AND shop_id = {shopId} AND supplier_id = {partyId}
-                        """,
-                        cancellationToken);
+                    await Context.SupplierBills
+                        .Where(bill => bill.Id == billId && bill.ShopId == shopId && bill.SupplierId == partyId)
+                        .ExecuteUpdateAsync(update => update
+                            .SetProperty(bill => bill.BookingDate, bill => bill.BookingDate), cancellationToken);
                 }
             }
 
@@ -138,8 +142,12 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
                 // A missing target is not an error here: the planner reports it with its own code.
                 if (partyType == PaymentPartyType.Customer)
                 {
-                    _ = await Context.Database
-                        .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM sales WHERE id = {targetId} AND shop_id = {shopId} FOR NO KEY UPDATE")
+                    _ = await Context
+                        .Set<Intelibill.Domain.Entities.Sale>()
+                        .Where(row => row.Id == targetId
+                        && row.ShopId == shopId)
+                        .ForNoKeyUpdate()
+                        .Select(row => row.Id)
                         .ToListAsync(cancellationToken);
                 }
                 else
@@ -148,9 +156,11 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
                     // moves the row's xmin. Void, supplier reassignment and cost correction write this row
                     // xmin-checked after checking it has no allocations, so one that read before this
                     // commits fails its save as a concurrent change instead of stranding the allocation.
-                    _ = await Context.Database.ExecuteSqlAsync(
-                        $"UPDATE purchase_receipt_values SET received_quantity = received_quantity WHERE id = {targetId} AND shop_id = {shopId}",
-                        cancellationToken);
+                    _ = await Context.PurchaseReceiptValues
+                        .Where(receipt => receipt.Id == targetId && receipt.ShopId == shopId)
+                        .ExecuteUpdateAsync(
+                            update => update.SetProperty(receipt => receipt.ReceivedQuantity, receipt => receipt.ReceivedQuantity),
+                            cancellationToken);
                 }
             }
         }

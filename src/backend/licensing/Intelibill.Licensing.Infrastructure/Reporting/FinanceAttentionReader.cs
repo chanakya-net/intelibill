@@ -19,6 +19,8 @@ internal sealed class FinanceAttentionReader(LicensingDbContext db) : IFinanceAt
         CancellationToken ct) =>
         GuardAsync(async () =>
         {
+            // Raw SQL reason: Pending EF conversion: preserve the ordered PostgreSQL evidence digest within the existing
+            // statement snapshot.
             var rows = await db.Database.SqlQuery<SelectionRow>($"""
                 WITH f AS MATERIALIZED (
                     SELECT * FROM public.finance_attention_facts(
@@ -50,6 +52,7 @@ internal sealed class FinanceAttentionReader(LicensingDbContext db) : IFinanceAt
             return new FinanceAttentionSelectionRead(rows[0].Fence, counts);
         });
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     public Task<ErrorOr<IReadOnlyList<FinanceAttentionRow>>> ReadPageAsync(
         FinanceAttentionFilter filter,
         FinanceAttentionKey? after,

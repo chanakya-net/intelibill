@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using System.Text.Json;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Licensing.Application.Payments;
@@ -16,6 +17,8 @@ internal sealed partial class PaymentStore : IPaymentConfirmationStore
         var count = await ReferenceInsert.RunAsync(db, "payment_confirmations", () =>
         {
             var reference = BusinessReferences.Create("RCT");
+            // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and
+            // digest semantics.
             return db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.payment_confirmations
                     (confirmation_id, account_id, order_id, attempt_id, manual_receipt_id, issued_at, facts, business_reference)
@@ -38,6 +41,7 @@ internal sealed partial class PaymentStore : IPaymentConfirmationStore
 
     public async Task<PaymentConfirmationV1[]> ListConfirmationsAsync(Guid account, Guid order, Guid? after, CancellationToken ct)
     {
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         var rows = await db.Database.SqlQuery<ConfirmationAmountsRow>($"""
             SELECT (c.facts->'receipt')::text AS receipt,
                 (SELECT coalesce(sum(outcome.approved_amount_paise),0)::bigint FROM public.refund_requests r
@@ -61,12 +65,20 @@ internal sealed partial class PaymentStore : IPaymentConfirmationStore
 
     private sealed record ConfirmationAmountsRow(string Receipt, long OccupiedAmountPaise);
 
-    public async Task<PaymentConfirmationSnapshotV1?> FindConfirmationAsync(Guid account, Guid order, Guid confirmation, CancellationToken ct)
+    public async Task<PaymentConfirmationSnapshotV1?> FindConfirmationAsync(
+        Guid account,
+        Guid order,
+        Guid confirmation,
+        CancellationToken ct)
     {
-        var json = await db.Database.SqlQuery<string>($"""
-            SELECT facts::text AS "Value" FROM public.payment_confirmations
-            WHERE account_id = {account} AND order_id = {order} AND confirmation_id = {confirmation}
-            """).SingleOrDefaultAsync(ct);
+        var json = await db.Set<PaymentConfirmationRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => ((persistedRow.AccountId == account
+                && persistedRow.OrderId == order)
+                && persistedRow.ConfirmationId == confirmation))
+            .Select(persistedRow => persistedRow.Facts)
+            .SingleOrDefaultAsync(ct);
         return json is null ? null : JsonSerializer.Deserialize<PaymentConfirmationSnapshotV1>(json, ConfirmationJson);
     }
 }

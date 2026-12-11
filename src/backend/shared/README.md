@@ -15,7 +15,7 @@ Checkout quotes carry the frozen old price, unused credit and new full price whe
 |---|---|
 | `Intelibill.Shared.Contracts/V1/` | Versioned DTOs, paths, limits and validation shared by both services (`*V1` types). |
 | `Intelibill.Shared.Security/` | Password hashing, opaque tokens, signed service assertions, entitlement transport options. |
-| `Intelibill.Shared.Web/` | Safe errors and logging, span scrubbing, private integration requests, lock timeouts, the leased HTTP outbox, the shared Wolverine setup. |
+| `Intelibill.Shared.Web/` | Safe errors and logging, span scrubbing, private integration requests, PostgreSQL persistence primitives, the leased HTTP outbox, the shared Wolverine setup. |
 | `../../../tests/backend/shared/` | The two consumer regression test projects, plus helper source files linked into the merchant and licensing test projects. |
 
 ## Build
@@ -30,7 +30,10 @@ dotnet build src/backend/licensing/Intelibill.Licensing.slnx   # licensing servi
 
 ## Test
 
-The libraries have no unit tests of their own; they are tested through both hosts. The two regression projects
+The libraries have no separate test projects; they are tested in the consumer regression projects. PostgreSQL
+persistence tests in `SafeDiagnosticsConsumerRegressionTests` use a separate Testcontainers database and cover
+row-lock tags, contention, tracked-row refresh (including `xmin`), transaction-local settings, advisory locks and
+nested timeout restoration. The two regression projects
 need Docker, start the real merchant and licensing APIs, and are in the root `Intelibill.slnx` only. CI runs them
 whenever it runs a backend suite.
 
@@ -64,3 +67,47 @@ The merchant API unit tests (`Logging/` and `Middleware/ExceptionHandlingMiddlew
 The shared Wolverine setup uses the built-in message-failure log-level policy: detailed handler logs and exception
 span events are suppressed, while queued error-queue summaries still pass through redaction. Handlers compile at run
 time only in Development; every other environment requires pre-generated code in its own API assembly.
+
+## PostgreSQL persistence primitives
+
+`Intelibill.Shared.Web.Persistence` provides `.ForUpdate()`, `.ForNoKeyUpdate()`, `.ForShare()` and `.ForUpdateSkipLocked()` query tags.
+Register `RowLockCommandInterceptor` on the consuming context before using them; without registration they are
+only EF query tags, not locks. Run tagged queries in an explicit transaction, on simple base-table SELECTs without
+includes, split queries, aggregates, DISTINCT, grouping or set operations. Keep each acquisition at the call site
+in the operation's existing lock order. `LockSingleOrDefaultAsync` / `LockListAsync` accept the owning context and
+refresh previously tracked instances after acquiring the lock; they discard stale unsaved values deliberately.
+
+`EnterLockBudgetAsync` returns an async-disposable nested timeout scope. It does not own savepoints or recover
+transactions: callers still roll back failed transactions or their own savepoints. `SetLocalConfigAsync` /
+`SetLocalConfigsAsync` and the advisory-lock helpers require an explicit transaction and parameterize all inputs.
+Batch settings send parallel text arrays in one round trip; never depend on assignment order between settings.
+Both consumer contexts register the row-lock interceptor; merchant registration places it before tenant-context
+injection. These helpers introduce no migrations.
+
+
+### Scalar and function query persistence
+
+`SingleValueQuery.Select` builds a typed EF expression over one inline, explicitly ordered value. It
+projects a mapped scalar function once without reading a tenant or system table, adding a schema object,
+or embedding SQL. Explicit ordering avoids relying on the pinned provider's synthetic collection ordinal.
+The shared PostgreSQL regression suite checks real execution, parameterization, nulls and cancellation.
+`DatabaseLockTimeouts.ReadLockTimeoutAsync` also supports callers whose savepoint and restoration order
+must remain explicit; `EnterLockBudgetAsync` owns neither their savepoint nor their transaction.
+
+`StatementWriteContextTests` covers statement-local inserts without flushing caller tracking, invoking caller
+SaveChanges interceptors, owning the connection/transaction, or introducing recovery savepoints. The context
+is for explicit SQL-only record writes with existing audit exclusions, not a replacement unit of work.
+
+`DatabaseTransactionModes` retains explicit transaction ownership for read-only mode and immediate deferred-constraint
+checks. Timestamp session settings use PostgreSQL's original `timestamptz::text` representation, not a client formatter.
+`PostgresJsonFunctions` maps native JSONB extraction and casts for existing string-backed columns; JSON parameters
+are explicitly cast to JSONB, and root serialization remains PostgreSQL's JSONB-to-text conversion. SQL NULL,
+JSON null and missing keys retain their different meanings. Typed `ToJson()` entities remain the preferred mapping
+for domain-owned JSON documents.
+
+The row-lock interceptor also validates query compilation: aggregates/existence checks, joins, includes, grouping,
+set operations and nested lock tags are refused rather than appearing to lock the intended row. Lock tags found
+after prepended SQL fail loudly; quoted values and block comments cannot impersonate a reserved query tag.
+
+Register the stateless `RowLockCommandInterceptor.Instance` consistently: query-compilation interceptors are
+EF singleton services, so creating a new instance for each context defeats EF's internal provider cache.

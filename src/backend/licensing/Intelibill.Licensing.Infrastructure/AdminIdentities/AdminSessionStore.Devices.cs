@@ -87,17 +87,18 @@ internal sealed partial class AdminSessionStore
 
     private async Task<LockedDevices> LockDevicesAsync(AdminSessionCaller caller, Guid targetId, CancellationToken token)
     {
-        var admins = await context.Set<AdminIdentity>().FromSql($"""
-            SELECT *, xmin FROM public.admin_identities WHERE id = {caller.AdminId} FOR UPDATE
-            """).ToListAsync(token);
+        var admins = await context.Set<AdminIdentity>().Where(row => row.Id == caller.AdminId).ForUpdate().ToListAsync(token);
         if (admins.SingleOrDefault() is not { DeactivatedAt: null, MfaEnrolledAt: not null })
             return new(null, null, clock.GetUtcNow());
 
-        var devices = await context.Set<AdminSession>().FromSql($"""
-            SELECT *, xmin FROM public.admin_sessions
-            WHERE admin_id = {caller.AdminId} AND (id = {caller.SessionId} OR id = {targetId})
-            ORDER BY id FOR UPDATE
-            """).ToListAsync(token);
+        var devices = await context
+            .Set<AdminSession>()
+            .Where(row => row.AdminId == caller.AdminId
+            && (row.Id == caller.SessionId
+            || row.Id == targetId))
+            .OrderBy(row => row.Id)
+            .ForUpdate()
+            .ToListAsync(token);
         var now = clock.GetUtcNow();
         var actor = devices.SingleOrDefault(row => row.Id == caller.SessionId);
         return new(now < caller.AccessExpiresAt && actor?.IsLiveAt(now) == true ? actor : null,

@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
@@ -51,20 +52,26 @@ internal sealed partial class PostgresBillingDelegationAccess(
         }
     }
 
-    private async Task<ErrorOr<T>> ExecuteInTransactionAsync<T>(VerifiedBillingDelegation delegation,
+    private async Task<ErrorOr<T>> ExecuteInTransactionAsync<T>(
+        VerifiedBillingDelegation delegation,
         Func<CancellationToken, Task<Guid?>>? counterparty,
-        Func<IBillingDelegationScope, CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken cancellationToken)
+        Func<IBillingDelegationScope, CancellationToken, Task<ErrorOr<T>>> operation,
+        CancellationToken cancellationToken)
     {
-        if (BillingChangeStampsV1.IsObservation(delegation.Action)) return Errors.Billing.DelegationInvalid;
+        if (BillingChangeStampsV1.IsObservation(delegation.Action))
+            return Errors.Billing.DelegationInvalid;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         // Transaction-local: commit or rollback clears the scope before the pooled connection is reused.
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.billing_account_id', {delegation.AccountId?.ToString("D") ?? string.Empty}, true),
-                   set_config('app.billing_actor_id', {delegation.ActorId.ToString("D")}, true)
-            """, cancellationToken);
-        if (delegation.AccountId is { } account && BillingAccountRules.SerializesAccountMutation(delegation.Action))
+        await db.SetLocalConfigsAsync(
+                [
+                (LicensingSessionSetting.BillingAccountId, delegation.AccountId?.ToString("D") ?? string.Empty),
+                (LicensingSessionSetting.BillingActorId, delegation.ActorId.ToString("D"))],
+                cancellationToken);
+        if (delegation.AccountId is { } account
+                && BillingAccountRules.SerializesAccountMutation(delegation.Action))
             await BillingAccountLock.TakeAsync(db, account, cancellationToken);
-        if (delegation.AccountId is { } party && counterparty is not null)
+        if (delegation.AccountId is { } party
+                && counterparty is not null)
             await LockPairAsync(party, await counterparty(cancellationToken), cancellationToken);
         var grant = await AuthorizeScopeAsync(delegation, cancellationToken);
         if (grant.IsError)
@@ -73,21 +80,20 @@ internal sealed partial class PostgresBillingDelegationAccess(
                 LogMembershipUnavailable(logger);
             return grant.Errors;
         }
-        var consumedAt = clock.GetUtcNow();
-        if (consumedAt < delegation.IssuedAt || consumedAt >= delegation.ExpiresAt)
-            return Errors.Billing.DelegationInvalid;
 
+        var consumedAt = clock.GetUtcNow();
+        if (consumedAt < delegation.IssuedAt
+                || consumedAt >= delegation.ExpiresAt)
+            return Errors.Billing.DelegationInvalid;
         var inserted = await ConsumeAsync(delegation, consumedAt, cancellationToken);
         // A competing use may have held the unique index entry until after expiry.
         if (clock.GetUtcNow() >= delegation.ExpiresAt)
             return Errors.Billing.DelegationInvalid;
         if (inserted != 1)
             return Errors.Billing.DelegationReplayed;
-
         var result = await operation(new Scope(db, delegation), cancellationToken);
         if (result.IsError)
             return result.Errors;
-
         await transaction.CommitAsync(cancellationToken);
         return result;
     }
@@ -113,6 +119,7 @@ internal sealed partial class PostgresBillingDelegationAccess(
         return Task.FromResult<ErrorOr<Success>>(actorScoped ? Result.Success : Errors.Billing.DelegationInvalid);
     }
 
+    // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
     private Task<int> ConsumeAsync(VerifiedBillingDelegation proof, DateTimeOffset consumedAt, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.merchant_billing_delegation_uses
@@ -128,11 +135,13 @@ internal sealed partial class PostgresBillingDelegationAccess(
 
         public async Task UseAccountAsync(Guid accountId, CancellationToken cancellationToken)
         {
-            if (delegation.AccountId is not null || accountId == Guid.Empty)
+            if (delegation.AccountId is not null
+                    || accountId == Guid.Empty)
                 throw new InvalidOperationException("Only an actor-scoped delegation may choose its account context.");
-
-            await db.Database.ExecuteSqlAsync(
-                $"SELECT set_config('app.billing_account_id', {accountId.ToString("D")}, true)", cancellationToken);
+            await db.SetLocalConfigAsync(
+                    LicensingSessionSetting.BillingAccountId,
+                    accountId.ToString("D"),
+                    cancellationToken);
         }
     }
 

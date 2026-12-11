@@ -19,9 +19,7 @@ internal sealed partial class AdminSessionStore(LicensingDbContext context, Admi
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.SetLockTimeoutAsync(LockWait.Brief, cancellationToken);
-        var rows = await context.Set<AdminIdentity>().FromSql($"""
-            SELECT *, xmin FROM public.admin_identities WHERE email = {normalizedEmail} FOR UPDATE
-            """).ToListAsync(cancellationToken);
+        var rows = await context.Set<AdminIdentity>().Where(row => row.Email == normalizedEmail).ForUpdate().ToListAsync(cancellationToken);
         var admin = rows.SingleOrDefault();
         var matches = passwordMatches(admin?.PasswordHash);
         var now = clock.GetUtcNow();
@@ -57,6 +55,7 @@ internal sealed partial class AdminSessionStore(LicensingDbContext context, Admi
     {
         var now = clock.GetUtcNow();
         if (now >= accessExpiresAt) return null;
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var active = await context.Database.SqlQuery<LiveAccess>($"""
             UPDATE public.admin_sessions AS session
             SET last_seen_at = GREATEST(session.last_seen_at, {now})
@@ -78,6 +77,7 @@ internal sealed partial class AdminSessionStore(LicensingDbContext context, Admi
         CancellationToken cancellationToken)
     {
         // A new statement can see a concurrent request's completed touch. The shared lock still fences revocation.
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var active = await context.Database.SqlQuery<LiveAccess>($"""
             SELECT session.mfa_verified_at, admin.capabilities AS capability_mask
             FROM public.admin_sessions AS session

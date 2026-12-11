@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Text.Json;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -9,25 +10,33 @@ namespace Intelibill.Infrastructure.Repositories;
 
 internal sealed partial class ShopRepository
 {
+
     // The creating transaction or the setup shop lock serializes every revision of this shop.
     public async Task PublishRegistrationAsync(Shop shop, CancellationToken ct)
     {
         var db = _context.Database;
-        var previous = await db.SqlQuery<Registration>($"""
-            SELECT shop_reference, revision FROM public.shop_registrations WHERE shop_id = {shop.Id}
-            """).SingleOrDefaultAsync(ct);
+        var previous = await _context.Set<Intelibill.Infrastructure.Data.Records.ShopRegistrationRecord>()
+            .AsNoTracking()
+            .Where(row => row.ShopId == shop.Id)
+            .Select(row => new Registration(row.ShopReference, row.Revision))
+            .SingleOrDefaultAsync(ct);
         var reference = previous?.ShopReference ?? await ReserveAsync(shop.Id, ct);
         var revision = (previous?.Revision ?? 0) + 1;
         if (previous is not null)
-            await db.ExecuteSqlAsync($"UPDATE public.shop_registrations SET revision = {revision} WHERE shop_id = {shop.Id}", ct);
-
+            await _context.Set<Intelibill.Infrastructure.Data.Records.ShopRegistrationRecord>()
+                .Where(row => row.ShopId == shop.Id)
+                .ExecuteUpdateAsync(setters => setters
+                .SetProperty(row => row.Revision, revision), ct);
         var snapshot = new ShopRegistrationV1(1, Guid.NewGuid(), shop.Id, revision, shop.Name, shop.City, reference);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, EntitlementSnapshotsV1.Json);
         var digest = SignedServiceAssertion.Digest(bytes);
-        await db.ExecuteSqlAsync($"""
-            INSERT INTO public.shop_registration_outbox (event_id, shop_id, revision, payload, digest)
-            VALUES ({snapshot.EventId}, {shop.Id}, {revision}, {bytes}, {digest})
-            """, ct);
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
+        await db.ExecuteSqlAsync(
+                $"""
+                        INSERT INTO public.shop_registration_outbox (event_id, shop_id, revision, payload, digest)
+                        VALUES ({snapshot.EventId}, {shop.Id}, {revision}, {bytes}, {digest})
+                        """,
+                ct);
     }
 
     private async Task<string> ReserveAsync(Guid shopId, CancellationToken ct)
@@ -35,6 +44,7 @@ internal sealed partial class ShopRepository
         while (true)
         {
             var reference = BusinessReferences.Create("SHP");
+            // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
             var inserted = await _context.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_registrations (shop_id, shop_reference, revision) VALUES ({shopId}, {reference}, 1)
                 ON CONFLICT (shop_reference) DO NOTHING
@@ -44,12 +54,19 @@ internal sealed partial class ShopRepository
     }
 
     public async Task<IReadOnlyList<ShopRegistrationStatus>> ReadRegistrationsAsync(Guid userId, CancellationToken ct) =>
-        await _context.Database.SqlQuery<ShopRegistrationStatus>($"""
-            SELECT r.shop_id, r.shop_reference, CASE WHEN m.role = 'Owner' THEN
-                CASE WHEN r.ack_revision = r.revision THEN 'Acknowledged' ELSE 'Pending' END END AS registration_status
-            FROM public.shop_registrations r JOIN public.shop_memberships m ON m.shop_id = r.shop_id
-            WHERE m.user_id = {userId} AND m.status = 'Active'
-            """).ToListAsync(ct);
+        await (
+        from r in _context.Set<Intelibill.Infrastructure.Data.Records.ShopRegistrationRecord>()
+        .AsNoTracking()
+        from m in _context.Set<Intelibill.Domain.Entities.ShopMembership>()
+        .AsNoTracking()
+        .Where(m => (m.ShopId == r.ShopId))
+        where ((m.UserId == userId)
+            && (m.Status == Intelibill.Domain.Enums.MembershipStatus.Active))
+        select new ShopRegistrationStatus(
+            r.ShopId,
+            r.ShopReference,
+            ((m.Role == Intelibill.Domain.Enums.ShopRole.Owner) ? ((r.AckRevision == r.Revision) ? "Acknowledged" : "Pending") : null)))
+        .ToListAsync(ct);
 
     private sealed record Registration(string ShopReference, long Revision);
 }

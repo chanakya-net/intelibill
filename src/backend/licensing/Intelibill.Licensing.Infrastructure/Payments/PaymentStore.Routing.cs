@@ -10,6 +10,7 @@ internal sealed partial class PaymentStore
     public async Task RecordRoutingAsync(StoredPaymentAttempt attempt, string? blocker, DateTimeOffset at, CancellationToken ct)
     {
         var kind = blocker is null ? "Restored" : "Unavailable";
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         var changed = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_routing_events (account_id, attempt_id, kind, reason, recorded_at)
             SELECT {attempt.AccountId}, {attempt.AttemptId}, {kind}, {blocker}, {at}

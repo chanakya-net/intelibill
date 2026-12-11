@@ -24,6 +24,7 @@ internal sealed class StandaloneProofEmail(
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await store.EnterAsync(lease.AccountId, ct);
         await BillingAccountLock.TakeSharedAsync(db, lease.AccountId, ct);
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var rows = await db.Database.SqlQuery<ProofRow>($"""
             SELECT c.id AS contact_id, c.protected_destination, c.destination_hash, c.locale, d.protected_proof, c.verification_token_hash
             FROM public.notification_email_deliveries d

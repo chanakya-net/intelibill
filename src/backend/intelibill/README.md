@@ -213,3 +213,36 @@ dotnet ef database update \
 
 Deployed environments run migrations from the `Dockerfile.migrate` bundle: see the
 [Dev release procedure](../../../.tofu/README.md#publish-and-deploy-the-applications).
+
+## PostgreSQL persistence
+
+Mapped-table row locks use the shared PostgreSQL query tags and command interceptor. Lock acquisitions remain
+at repository call sites, including `FOR NO KEY UPDATE` where foreign-key-only inserts must not queue.
+Transaction-local session values and advisory locks use `Intelibill.Shared.Web.Persistence`; no setting is
+session-persistent. Payment allocation locks still write unchanged values where advancing `xmin` is required
+to reject a previously read, stale supplier-bill or receipt-lot mutation.
+
+
+### Persistence mapping checks
+
+All 139 application tables have EF mappings; the 29 existing SQL-only records exclude their tables
+from migrations. The integration suite checks catalogue parity and all signed-channel RLS policies.
+
+`MappedEntitiesMatchPostgreSqlCatalogTests` runs against a migrated PostgreSQL database; no schema
+changes or additional packages are required for these mappings.
+
+### Statement-local mapped writes and SQL governance
+
+Plain SQL-only record inserts use an isolated `StatementWriteContext` on the caller's exact connection
+and transaction. Each store explicitly adds and saves its own row at the original write site; unrelated
+tracked work and audit staging remain on the owner context. PostgreSQL constant defaults are supplied
+explicitly where an INSERT-only runtime role cannot read them through `RETURNING`.
+
+`RawSqlJustificationGuardTests` checks every non-migration backend source file in this project for SQL
+justifications, dynamic `*Raw*` arguments, and exact per-member invocation counts. The adjacent
+`Architecture/raw-sql-sites.txt` is a reviewed ratchet: adding a site or removing a stale entry must be
+explicit. Comments prefixed `Pending EF conversion:` identify legacy projections or writes, not approved
+PostgreSQL primitives. Existing read-only views are keyless EF mappings, not new database objects.
+
+GSTR-2B reconciliation case locks apply their caller-supplied cap after deterministic ID ordering and before
+`FOR UPDATE`; rows outside that page remain available to other transactions.

@@ -12,7 +12,7 @@ using Intelibill.Application.Common.Errors;
 
 namespace Intelibill.Infrastructure.Billing;
 
-internal sealed class TrialActivationConsentStore(ApplicationDbContext db, ShopAffiliationConsentStore authority,
+internal sealed partial class TrialActivationConsentStore(ApplicationDbContext db, ShopAffiliationConsentStore authority,
     [FromKeyedServices(ShopTrialsV1.DeliverySection)] TimeProvider clock)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -50,8 +50,11 @@ internal sealed class TrialActivationConsentStore(ApplicationDbContext db, ShopA
         }
     }
 
-    private async Task<ErrorOr<ShopTrialOperationV1>> RecordAsync(Guid shop, ShopAffiliationConsentStore.LiveOwner owner,
-        ShopTrialAcceptanceV1? request, CancellationToken ct)
+    private async Task<ErrorOr<ShopTrialOperationV1>> RecordAsync(
+        Guid shop,
+        ShopAffiliationConsentStore.LiveOwner owner,
+        ShopTrialAcceptanceV1? request,
+        CancellationToken ct)
     {
         if (!ShopTrialsV1.Valid(request))
             return Errors.Trial.AcceptanceRequired;
@@ -60,37 +63,62 @@ internal sealed class TrialActivationConsentStore(ApplicationDbContext db, ShopA
             return Consent(existing).Acceptance == accepted ? ToResult(existing) : MerchantBillingErrors.PayloadMismatch;
         if (await HasPendingAsync(shop, ct))
             return Errors.Trial.OperationPending;
-
         var now = clock.GetUtcNow();
         var at = new DateTimeOffset(now.UtcTicks - now.UtcTicks % 10, TimeSpan.Zero);
         var members = await CountAsync(shop, ct);
-        var consent = new ShopTrialConsentV1(Guid.NewGuid(), shop, owner.ActorId, owner.MembershipId, owner.Version,
-            members, at, accepted);
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.shop_trial_consents
-                (event_id, shop_id, actor_id, membership_id, authority_version, operation_key, accepted_at, active_members, payload)
-            VALUES ({consent.EventId}, {shop}, {owner.ActorId}, {owner.MembershipId}, {owner.Version}, {accepted.OperationKey},
-                {at}, {members}, {JsonSerializer.Serialize(consent, Json)}::jsonb)
-            """, ct);
-        return new ShopTrialOperationV1(accepted.OperationKey, "Pending", null, at, at.AddDays(ShopTrialsV1.DurationDays));
+        var consent = new ShopTrialConsentV1(
+                Guid.NewGuid(),
+                shop,
+                owner.ActorId,
+                owner.MembershipId,
+                owner.Version,
+                members,
+                at,
+                accepted);
+        {
+            var statementRow = CreateShopTrialConsentRecordForRecord(consent, shop, owner, accepted, at, members);
+            await using var statementWrite = await db.CreateStatementWriteAsync(ct);
+            statementWrite.Add(statementRow);
+            await statementWrite.SaveChangesAsync(ct);
+        }
+
+        return new ShopTrialOperationV1(
+                accepted.OperationKey,
+                "Pending",
+                null,
+                at,
+                at.AddDays(ShopTrialsV1.DurationDays));
     }
 
     private Task<bool> HasPendingAsync(Guid shop, CancellationToken ct) =>
-        db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.shop_trial_consents c
-                WHERE c.shop_id = {shop} AND NOT EXISTS (
-                    SELECT FROM public.shop_trial_receipts r WHERE r.event_id = c.event_id)) AS "Value"
-            """).SingleAsync(ct);
+        db.SelectScalar(
+            () => ((
+        from c in db.Set<Intelibill.Infrastructure.Data.Records.ShopTrialConsentRecord>()
+        .AsNoTracking()
+        where ((c.ShopId == shop)
+            && !((
+            from r in db.Set<Intelibill.Infrastructure.Data.Records.ShopTrialReceiptRecord>()
+        .AsNoTracking()
+            where (r.EventId == c.EventId)
+            select 1)).Any())
+        select 1)).Any())
+        .SingleAsync(ct);
 
     private Task<int> CountAsync(Guid shop, CancellationToken ct) =>
         db.ShopMemberships.CountAsync(member => member.ShopId == shop && member.Status == MembershipStatus.Active, ct);
 
     private Task<ConsentRow?> FindAsync(Guid shop, Guid actor, Guid operation, CancellationToken ct) =>
-        db.Database.SqlQuery<ConsentRow>($"""
-            SELECT c.payload::text AS payload, r.status, r.reason FROM public.shop_trial_consents c
-            LEFT JOIN public.shop_trial_receipts r ON r.event_id = c.event_id
-            WHERE c.shop_id = {shop} AND c.actor_id = {actor} AND c.operation_key = {operation}
-            """).SingleOrDefaultAsync(ct);
+        (
+        from c in db.Set<Intelibill.Infrastructure.Data.Records.ShopTrialConsentRecord>()
+        .AsNoTracking()
+        from r in db.Set<Intelibill.Infrastructure.Data.Records.ShopTrialReceiptRecord>()
+        .AsNoTracking()
+        .Where(r => (r.EventId == c.EventId)).DefaultIfEmpty()
+        where (((c.ShopId == shop)
+            && (c.ActorId == actor))
+            && (c.OperationKey == operation))
+        select new ConsentRow(c.Payload, r.Status, r.Reason))
+        .SingleOrDefaultAsync(ct);
 
     private static ShopTrialConsentV1 Consent(ConsentRow row) => JsonSerializer.Deserialize<ShopTrialConsentV1>(row.Payload, Json)!;
 

@@ -1,3 +1,5 @@
+using Intelibill.Infrastructure.Data.Records;
+using Intelibill.Shared.Web.Persistence;
 using Azure.Identity;
 using Azure;
 using Intelibill.Infrastructure.Data;
@@ -27,8 +29,9 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
     internal async Task DrainAsync(CancellationToken ct)
     {
         var delivery = options.Get(ShopAffiliationDeliveryV1.Section);
-        if (options.CurrentValue.GetOrigin(host) is not { } origin ||
-            (delivery.LocalPrivateKeyPem is null && delivery.KeyVaultKeyId is null))
+        if (options.CurrentValue.GetOrigin(host) is not { } origin
+                || (delivery.LocalPrivateKeyPem is null
+                && delivery.KeyVaultKeyId is null))
             return;
         MerchantBillingSigningKey? key = null;
         HttpClient? client = null;
@@ -37,12 +40,24 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
             var after = Guid.Empty;
             while (!ct.IsCancellationRequested)
             {
-                var events = await db.Database.SqlQuery<ShopAffiliationDecisionV1>($"""
-                    SELECT * FROM public.pending_shop_affiliation_decisions({after})
-                    """).ToListAsync(ct);
+                var events = await db.PendingShopAffiliationDecisions(after)
+                    .AsNoTracking()
+                    .Select(
+                        persistedRow => new ShopAffiliationDecisionV1(
+                        (Guid)persistedRow.EventId!,
+                        (Guid)persistedRow.RequestId!,
+                        (Guid)persistedRow.AccountId!,
+                        (Guid)persistedRow.ShopId!,
+                        (Guid?)persistedRow.TermId,
+                        (Guid)persistedRow.ActorId!,
+                        (Guid)persistedRow.MembershipId!,
+                        (long)persistedRow.AuthorityVersion!,
+                        persistedRow.ShopName!,
+                        persistedRow.OwnerName!,
+                        (DateTimeOffset)persistedRow.AcceptedAt!))
+                    .ToListAsync(ct);
                 if (events.Count == 0)
                     return;
-
                 if (key is null)
                 {
                     key = await keys.ResolveAsync(ct);
@@ -89,6 +104,7 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
         var result = await SendAsync(client, origin, key, item, ct);
         if (result is null)
             return;
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_affiliation_delivery_receipts (event_id, shop_id, status)
             VALUES ({result.EventId}, {item.ShopId}, {result.Status})
@@ -99,15 +115,18 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
 
     private async Task<bool> LockPendingAsync(ShopAffiliationDecisionV1 item, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.active_shop_id', {item.ShopId.ToString("D")}, true)
-            """, ct);
-        var locked = await db.Database.SqlQuery<bool>($"""
-            SELECT pg_try_advisory_xact_lock(hashtextextended({'a' + item.EventId.ToString("D")}, 0)) AS "Value"
-            """).SingleAsync(ct);
-        return locked && !await db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.shop_affiliation_delivery_receipts WHERE event_id = {item.EventId}) AS "Value"
-            """).SingleAsync(ct);
+        await db.SetLocalConfigAsync("app.active_shop_id", item.ShopId.ToString("D"), ct);
+        // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
+        var locked = await db.Database.SqlQuery<bool>(
+                $"""
+                                    SELECT pg_try_advisory_xact_lock(hashtextextended({'a' + item.EventId.ToString("D")}, 0)) AS "Value"
+                                    """)
+            .SingleAsync(ct);
+        return locked
+                && !await db.Set<ShopAffiliationDeliveryReceiptRecord>()
+            .AsNoTracking()
+            .Where(persistedRow => persistedRow.EventId == item.EventId)
+            .AnyAsync(ct);
     }
 
     private async Task<ShopAffiliationAcknowledgementV1?> SendAsync(HttpClient client, Uri origin,
@@ -140,9 +159,16 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
         var header = new { alg = "RS256", typ = type, kid = key.Id };
         var payload = new
         {
-            v = 1, iss = issuer, aud = audience,
-            jti = Guid.NewGuid(), iat = now, nbf = now, exp = now + ShopAffiliationDeliveryV1.LifetimeSeconds,
-            method = "POST", path, body_sha256 = Convert.ToHexStringLower(SHA256.HashData(body)),
+            v = 1,
+            iss = issuer,
+            aud = audience,
+            jti = Guid.NewGuid(),
+            iat = now,
+            nbf = now,
+            exp = now + ShopAffiliationDeliveryV1.LifetimeSeconds,
+            method = "POST",
+            path,
+            body_sha256 = Convert.ToHexStringLower(SHA256.HashData(body)),
         };
         var input = Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(header)) + "." +
             Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(payload));

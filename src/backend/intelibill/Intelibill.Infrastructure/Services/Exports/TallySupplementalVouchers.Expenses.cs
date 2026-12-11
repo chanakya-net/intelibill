@@ -67,6 +67,7 @@ public sealed partial class TallySupplementalVouchers
             return history;
 
         var known = history.Keys.ToArray();
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var earlier = await budget.LoadAsync(db.Expenses.FromSql($"""
             WITH RECURSIVE expense_history AS (
                 SELECT id, original_expense_id FROM expenses WHERE shop_id = {shopId} AND id = ANY({parents})

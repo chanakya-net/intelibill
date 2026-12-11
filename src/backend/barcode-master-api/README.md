@@ -64,7 +64,8 @@ dotnet run --project src/backend/barcode-master-api/BarcodeAPI.Api
 dotnet test src/backend/barcode-master-api/BarcodeAPI.sln
 ```
 
-To run only the test project: `dotnet test tests/backend/barcode-master-api/BarcodeAPI.Api.Tests`. The tests use in-memory fakes and a stub HTTP handler; they need neither Docker nor a database.
+To run only the test project: `dotnet test tests/backend/barcode-master-api/BarcodeAPI.Api.Tests`. Controller and external-client tests use in-memory fakes and a stub HTTP handler. Repository tests require Docker
+and start their own isolated PostgreSQL container; they do not use the local application database.
 
 Migrations are not applied at startup. Apply them with:
 
@@ -84,3 +85,9 @@ dotnet ef database update \
 
 - [architecture_doc/architecture.md](architecture_doc/architecture.md) — layers, runtime composition, endpoint flows, auth, data model, constraints
 - [AGENTS.md](AGENTS.md) — short working notes for AI agents
+
+## Persistence
+
+Product lookups use EF Core no-tracking LINQ, with a compiled query for single-barcode lookups and native `ANY`
+translation for batches. Dapper is not a dependency. Batch imports retain one parameterized multi-array `UNNEST`
+insert so a failing insert still reports every pending product as failed, with no partial insert.

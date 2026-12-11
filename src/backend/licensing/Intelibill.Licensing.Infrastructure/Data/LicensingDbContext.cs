@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Infrastructure.AdminIdentities;
 using Intelibill.Licensing.Infrastructure.Bootstrap;
 using Intelibill.Licensing.Infrastructure.AdminIdentities.Mfa;
@@ -7,7 +8,7 @@ using Npgsql;
 
 namespace Intelibill.Licensing.Infrastructure.Data;
 
-public sealed class LicensingDbContext(DbContextOptions<LicensingDbContext> options) : DbContext(options)
+public sealed partial class LicensingDbContext(DbContextOptions<LicensingDbContext> options) : DbContext(options)
 {
     private readonly NpgsqlDataSource? ownedDataSource;
 
@@ -43,11 +44,15 @@ public sealed class LicensingDbContext(DbContextOptions<LicensingDbContext> opti
     }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
-        optionsBuilder.AddInterceptors(BillingChangeVersions.Instance);
+        optionsBuilder.AddInterceptors(BillingChangeVersions.Instance, Intelibill.Shared.Web.Persistence.RowLockCommandInterceptor.Instance);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.ConfigurePostgresJsonFunctions();
         base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(
+                typeof(LicensingDbContext).Assembly,
+                type => type.Namespace is "Intelibill.Licensing.Infrastructure.Data.Records" or "Intelibill.Licensing.Infrastructure.Data.Functions" or "Intelibill.Licensing.Infrastructure.Data.Views");
         modelBuilder.ApplyConfiguration(new BootstrapMapping());
         modelBuilder.ApplyConfiguration(new AdminIdentityMapping());
         modelBuilder.ApplyConfiguration(new EnrollmentCredentialMapping());

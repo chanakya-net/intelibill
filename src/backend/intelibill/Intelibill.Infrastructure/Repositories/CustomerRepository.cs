@@ -42,8 +42,12 @@ internal sealed class CustomerRepository(ApplicationDbContext context)
         var balances = await PartyLedgerQueries.Customers(Context.Set<CustomerLedgerEntry>()
                 .Where(e => e.ShopId == shopId && parties.Any(p => p.Id == e.CustomerId)))
             .GroupBy(_ => 1)
-            .Select(g => new { Outstanding = g.Sum(b => b.Amount > 0m ? b.Amount : 0m),
-                OutstandingCount = g.Count(b => b.Amount > 0m), Unknown = g.Sum(b => b.UnknownTypes) })
+            .Select(g => new
+            {
+                Outstanding = g.Sum(b => b.Amount > 0m ? b.Amount : 0m),
+                OutstandingCount = g.Count(b => b.Amount > 0m),
+                Unknown = g.Sum(b => b.UnknownTypes)
+            })
             .SingleOrDefaultAsync(cancellationToken);
         PartyLedgerQueries.RejectUnknown(balances?.Unknown ?? 0);
         var sales = Context.Set<Sale>().Where(s => s.ShopId == shopId && s.CustomerId != null
@@ -51,9 +55,9 @@ internal sealed class CustomerRepository(ApplicationDbContext context)
         var revenue = await sales.Where(s => s.SoldAt >= month.StartInclusive && s.SoldAt < month.EndExclusive)
             .SumAsync(s => s.TotalAmount, cancellationToken);
         var cancelled = await (from c in Context.Set<SaleCancellation>()
-            join s in sales on new { c.ShopId, c.SaleId } equals new { s.ShopId, SaleId = s.Id }
-            where c.ShopId == shopId && c.CancelledAt >= month.StartInclusive && c.CancelledAt < month.EndExclusive
-            select c.TotalAmount).SumAsync(cancellationToken);
+                               join s in sales on new { c.ShopId, c.SaleId } equals new { s.ShopId, SaleId = s.Id }
+                               where c.ShopId == shopId && c.CancelledAt >= month.StartInclusive && c.CancelledAt < month.EndExclusive
+                               select c.TotalAmount).SumAsync(cancellationToken);
         return new(summary?.Total ?? 0, balances?.Outstanding ?? 0m, balances?.OutstandingCount ?? 0,
             summary?.Credit ?? 0m, summary?.WithCredit ?? 0, revenue - cancelled);
     }
@@ -96,17 +100,19 @@ internal sealed class CustomerRepository(ApplicationDbContext context)
         if (Context.Database.CurrentTransaction is null)
             throw new InvalidOperationException("The customer credit lock must be taken inside a transaction.");
 
-        await Context.Database.ExecuteSqlAsync(
-            $"SELECT set_config('lock_timeout', {DatabaseLockTimeouts.Value(Context, LockWait.Standard)}, true)",
-            cancellationToken);
+        await Context.SetLocalConfigAsync("lock_timeout", DatabaseLockTimeouts.Value(Context, LockWait.Standard), cancellationToken);
 
         List<Guid> locked;
         try
         {
             // NO KEY UPDATE, as payments and returns take it: credit decisions, payments and returns
             // on one account exclude one another, and a customer edit (an UPDATE) waits for them.
-            locked = await Context.Database
-                .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM customers WHERE id = {customerId} AND shop_id = {shopId} FOR NO KEY UPDATE")
+            locked = await Context
+                .Set<Intelibill.Domain.Entities.Customer>()
+                .Where(row => row.Id == customerId
+                && row.ShopId == shopId)
+                .ForNoKeyUpdate()
+                .Select(row => row.Id)
                 .ToListAsync(cancellationToken);
         }
         // Npgsql counts a lock timeout as transient, so the execution strategy hands it back wrapped.
@@ -118,6 +124,7 @@ internal sealed class CustomerRepository(ApplicationDbContext context)
 
         // The budget is for this lock only: the invoice series, credit notes and batches locked
         // later in the posting keep the default wait they had before.
+        // Raw SQL reason: PostgreSQL lock_timeout preserves this operation's existing wait budget and restoration boundaries.
         await Context.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout TO DEFAULT", cancellationToken);
 
         return locked.Count == 0 ? RowLockOutcome.NotFound : RowLockOutcome.Acquired;

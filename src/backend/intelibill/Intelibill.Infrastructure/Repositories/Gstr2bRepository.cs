@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Linq.Expressions;
 using Intelibill.Application.Features.Shops.GstFilingProfile;
 using Intelibill.Domain.Entities;
@@ -21,14 +22,11 @@ internal sealed partial class Gstr2bRepository(ApplicationDbContext context, IGs
             throw new InvalidOperationException("Locking the current GSTR-2B import requires a transaction.");
 
         var imports = await context.Gstr2bImports
-            .FromSql($"""
-                SELECT * FROM gstr2b_imports
-                WHERE shop_id = {key.ShopId}
-                    AND recipient_gstin = {key.RecipientGstin}
-                    AND return_period = {key.ReturnPeriod.Value}
-                    AND is_current
-                FOR UPDATE
-                """)
+            .Where(row => row.ShopId == key.ShopId
+            && row.RecipientGstin == key.RecipientGstin
+            && row.ReturnPeriodValue == key.ReturnPeriod.Value
+            && row.IsCurrent)
+            .ForUpdate()
             .ToListAsync(ct);
 
         return imports.SingleOrDefault();

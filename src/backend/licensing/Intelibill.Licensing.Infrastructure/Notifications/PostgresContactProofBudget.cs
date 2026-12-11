@@ -20,6 +20,7 @@ internal sealed class PostgresContactProofBudget(LicensingDbContext context) : I
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.SetLockTimeoutAsync(LockWait.Brief, cancellationToken);
         var next = now + Window;
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var rows = await context.Database.SqlQuery<DateTimeOffset?>($"""
             INSERT INTO public.bootstrap_rate_buckets (id, window_ends_at, attempts)
             VALUES ({BucketId}, {next}, 1)

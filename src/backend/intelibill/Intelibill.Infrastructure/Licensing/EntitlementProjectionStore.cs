@@ -1,3 +1,4 @@
+using Intelibill.Infrastructure.Data.Records;
 using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using System.Text.Json;
@@ -87,22 +88,34 @@ public sealed partial class EntitlementProjectionStore(
     }
 
     // An already-seen event id is answered from the inbox; null means this is the first delivery.
-    private async Task<ErrorOr<EntitlementProjectionReceipt>?> ReplayPriorAsync(EntitlementSnapshotV1 snapshot,
-        VerifiedServiceAssertion proof, DateTimeOffset received, CancellationToken ct)
+    private async Task<ErrorOr<EntitlementProjectionReceipt>?> ReplayPriorAsync(
+        EntitlementSnapshotV1 snapshot,
+        VerifiedServiceAssertion proof,
+        DateTimeOffset received,
+        CancellationToken ct)
     {
-        var prior = await db.Database.SqlQuery<InboxRow>($"""
-            SELECT digest, acknowledgement FROM public.entitlement_snapshot_inbox
-            WHERE event_id = {snapshot.EventId}
-            """).SingleOrDefaultAsync(ct);
+        var prior = await db.Set<EntitlementSnapshotInboxRecord>()
+            .AsNoTracking()
+            .Where(persistedRow => persistedRow.EventId == snapshot.EventId)
+            .Select(
+                persistedRow => new InboxRow(persistedRow.Digest, persistedRow.Acknowledgement))
+            .SingleOrDefaultAsync(ct);
         if (prior is null)
             return null;
-
-        if (prior.Digest != proof.Digest) return Conflict;
+        if (prior.Digest != proof.Digest)
+            return Conflict;
         if (snapshot.EventId == snapshot.AffiliationRequestId)
-            await db.Database.ExecuteSqlAsync($"""
-                UPDATE public.entitlement_outbox SET status='Pending', attempts=0, last_failure=NULL, next_attempt_at={received}
-                WHERE event_id={snapshot.EventId} AND status='DeadLetter'
-                """, ct);
+            await db.Set<EntitlementOutboxRecord>()
+                .Where(
+                    persistedRow => (persistedRow.EventId == snapshot.EventId
+                    && persistedRow.Status == "DeadLetter"))
+                .ExecuteUpdateAsync(
+                    setters => setters
+                .SetProperty(persistedRow => persistedRow.Status, "Pending")
+                .SetProperty(persistedRow => persistedRow.Attempts, 0)
+                .SetProperty(persistedRow => persistedRow.LastFailure, (string?)null)
+                .SetProperty(persistedRow => persistedRow.NextAttemptAt, received),
+                    ct);
         return new EntitlementProjectionReceipt(prior.Acknowledgement, false);
     }
 
@@ -226,27 +239,40 @@ public sealed partial class EntitlementProjectionStore(
     // Those stay unactivated, and ShopLicenceFence keeps the shop out of trading until its own check succeeds.
     // Only a head that names an assignment reads the slot tables, so earlier signed traffic needs no new schema.
     private async Task<(bool ExceedsAllowance, Guid? ActivatingAssignmentId)> CheckSlotActivationAsync(
-        EntitlementSnapshotV1 snapshot, AccountLicenseRestriction? account, ShopLicenseState? shop, CancellationToken ct)
+        EntitlementSnapshotV1 snapshot,
+        AccountLicenseRestriction? account,
+        ShopLicenseState? shop,
+        CancellationToken ct)
     {
         var incomingShop = snapshot.Shop!;
         var incomingAccount = snapshot.Account!;
-        var nextAccount = account is null || incomingAccount.Revision > account.Revision;
-        var nextShop = shop is null || incomingShop.Revision > shop.Revision;
-        if (!nextShop && !nextAccount) return (false, null);
-
+        var nextAccount = account is null
+                || incomingAccount.Revision > account.Revision;
+        var nextShop = shop is null
+                || incomingShop.Revision > shop.Revision;
+        if (!nextShop
+                && !nextAccount)
+            return (false, null);
         var candShop = BuildCandidateShop(snapshot, shop, nextShop);
         var candAccount = BuildCandidateAccount(snapshot, account, nextAccount);
-        if (!CanEnableTrading(candShop, candAccount, out var allowance)) return (false, null);
-
-        var named = nextShop ? incomingShop.SlotAssignmentId : (await CoverageActivationEvidence.ReadAsync(db, candShop.EvidenceId, ct))?.SlotAssignment;
-        if (named is not { } namedId || await SlotActivationGate.FindPendingAsync(db, snapshot.ShopId, snapshot.AccountId,
-                snapshot.AffiliationRequestId, namedId, ct) is not { } assignmentId)
+        if (!CanEnableTrading(candShop, candAccount, out var allowance))
             return (false, null);
-
-        var activeMembers = await db.Database.SqlQuery<int>($"""
-            SELECT count(*)::int AS "Value" FROM public.shop_memberships
-            WHERE shop_id = {snapshot.ShopId} AND status = 'Active'
-            """).SingleAsync(ct);
+        var named = nextShop ? incomingShop.SlotAssignmentId : (await CoverageActivationEvidence.ReadAsync(db, candShop.EvidenceId, ct))?.SlotAssignment;
+        if (named is not { } namedId
+                || await SlotActivationGate.FindPendingAsync(
+                db,
+                snapshot.ShopId,
+                snapshot.AccountId,
+                snapshot.AffiliationRequestId,
+                namedId,
+                ct) is not { } assignmentId)
+            return (false, null);
+        var activeMembers = await db.Set<Intelibill.Domain.Entities.ShopMembership>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => (persistedRow.ShopId == snapshot.ShopId
+                && persistedRow.Status == Intelibill.Domain.Enums.MembershipStatus.Active))
+            .CountAsync(ct);
         return activeMembers > allowance ? (true, null) : (false, assignmentId);
     }
 
@@ -284,56 +310,6 @@ public sealed partial class EntitlementProjectionStore(
         return copy;
     }
 
-    internal async Task<ErrorOr<Success>> EnterAsync(Guid account, Guid shop, CancellationToken ct)
-    {
-        // These delivery transactions also bound their later inbox, evidence and outbox writes.
-        await db.SetLockTimeoutAsync(LockWait.Brief, ct);
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.active_shop_id', {shop.ToString("D")}, true),
-                set_config('app.entitlement_account_id', {account.ToString("D")}, true)
-            """, ct);
-        return await fence.EnterProjectionAsync(account, shop, ct);
-    }
-
-    internal async Task<bool> ConsumeAsync(VerifiedServiceAssertion proof, CancellationToken ct)
-    {
-        if (clock.GetUtcNow() >= proof.ExpiresAt) return false;
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.entitlement_replay_id', {proof.ReplayId.ToString("D")}, true)
-            """, ct);
-        var count = await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.entitlement_request_uses (replay_id, expires_at) VALUES ({proof.ReplayId}, {proof.ExpiresAt})
-            ON CONFLICT (replay_id) DO NOTHING
-            """, ct);
-        return count == 1 && clock.GetUtcNow() < proof.ExpiresAt;
-    }
-
-    private async Task<bool> HasBindingAsync(EntitlementSnapshotV1 snapshot, ShopLicenseState? prior, CancellationToken ct)
-    {
-        if (prior is not null && (prior.AccountId != snapshot.AccountId || prior.AffiliationRequestId != snapshot.AffiliationRequestId))
-            return false;
-        var original = await db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.shop_affiliation_consent_events e
-                LEFT JOIN public.shop_affiliation_delivery_receipts r ON r.event_id = e.id
-                WHERE e.shop_id = {snapshot.ShopId} AND e.account_id = {snapshot.AccountId}
-                    AND e.request_id = {snapshot.AffiliationRequestId} AND e.kind = 'Accepted'
-                    AND r.status IS DISTINCT FROM 'NeedsReview') AS "Value"
-            """).SingleAsync(ct);
-        if (original || prior is null) return original;
-        return await db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.merchant_transfer_decisions d WHERE d.shop_id={snapshot.ShopId}
-                AND d.destination_account_id={snapshot.AccountId} AND d.transfer_id={snapshot.AffiliationRequestId}
-                AND d.outcome='Consumed') AS "Value"
-            """).SingleAsync(ct);
-    }
-
-    private async Task<bool> ReserveInboxAsync(EntitlementSnapshotV1 snapshot, string digest, byte[] receipt, CancellationToken ct) =>
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.entitlement_snapshot_inbox (event_id, account_id, shop_id, digest, acknowledgement)
-            VALUES ({snapshot.EventId}, {snapshot.AccountId}, {snapshot.ShopId}, {digest}, {receipt})
-            ON CONFLICT (event_id) DO NOTHING
-            """, ct) == 1;
-
     private void UpdateAccount(EntitlementSnapshotV1 snapshot, AccountLicenseRestriction? account)
     {
         var source = snapshot.Account!;
@@ -363,19 +339,27 @@ public sealed partial class EntitlementProjectionStore(
 
     private static LicenseGrantEvidence Evidence(EntitlementSnapshotV1 snapshot, byte[] body, VerifiedServiceAssertion proof,
         DateTimeOffset received, DateTimeOffset applied) => new()
-    {
-        EventId = snapshot.EventId, AccountId = snapshot.AccountId, ShopId = snapshot.ShopId,
-        AffiliationRequestId = snapshot.AffiliationRequestId, AccountRevision = snapshot.Account?.Revision,
-        ShopRevision = snapshot.Shop?.Revision, AccountUpstreamVerifiedAt = ValidDate(snapshot.Account?.UpstreamVerifiedAt),
-        ShopUpstreamVerifiedAt = ValidDate(snapshot.Shop?.UpstreamVerifiedAt), IssuedAt = proof.IssuedAt, ReceivedAt = received,
-        AppliedAt = applied, KeyId = proof.KeyId, PublicKey = proof.PublicKey, Assertion = proof.Assertion, Digest = proof.Digest,
-        Payload = body,
-    };
+        {
+            EventId = snapshot.EventId,
+            AccountId = snapshot.AccountId,
+            ShopId = snapshot.ShopId,
+            AffiliationRequestId = snapshot.AffiliationRequestId,
+            AccountRevision = snapshot.Account?.Revision,
+            ShopRevision = snapshot.Shop?.Revision,
+            AccountUpstreamVerifiedAt = ValidDate(snapshot.Account?.UpstreamVerifiedAt),
+            ShopUpstreamVerifiedAt = ValidDate(snapshot.Shop?.UpstreamVerifiedAt),
+            IssuedAt = proof.IssuedAt,
+            ReceivedAt = received,
+            AppliedAt = applied,
+            KeyId = proof.KeyId,
+            PublicKey = proof.PublicKey,
+            Assertion = proof.Assertion,
+            Digest = proof.Digest,
+            Payload = body,
+        };
 
     private static DateTimeOffset? ValidDate(DateTimeOffset? value) =>
         value is { } instant && EntitlementSnapshotsV1.IsInstant(instant) ? instant : null;
-
-    private sealed record InboxRow(string Digest, byte[] Acknowledgement);
 
     // Decision state shared by the planning and gating steps of one ApplyOnceAsync call.
     private sealed class ApplyPlan

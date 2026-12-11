@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using System.Security.Cryptography;
 using ErrorOr;
 using Intelibill.Licensing.Application.BillingAccounts;
@@ -14,13 +15,23 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromDays(7);
 
-    public async Task<int> OwnerRevisionAsync(Guid accountId, Guid actorId, CancellationToken ct) =>
-        await db.Database.SqlQuery<int>($"""
-            SELECT revision AS "Value" FROM public.billing_account_members
-            WHERE account_id = {accountId} AND merchant_user_id = {actorId} AND role = 1 AND status = 1
-            """).SingleOrDefaultAsync(ct);
+    public async Task<int> OwnerRevisionAsync(
+        Guid accountId,
+        Guid actorId,
+        CancellationToken ct) =>
+        await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccountMember>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => (((persistedRow.AccountId == accountId
+            && persistedRow.MerchantUserId == actorId)
+            && persistedRow.Role == (Intelibill.Licensing.Domain.Entities.BillingAccountRole)(1))
+            && persistedRow.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)(1)))
+        .Select(persistedRow => (int)persistedRow.Revision)
+        .SingleOrDefaultAsync(ct);
 
-    public async Task<ErrorOr<BillingInvitationAcknowledgementV1>> IssueAsync(BillingInvitationIssue command, CancellationToken ct)
+    public async Task<ErrorOr<BillingInvitationAcknowledgementV1>> IssueAsync(
+        BillingInvitationIssue command,
+        CancellationToken ct)
     {
         var (account, actor, requestId, request, expiry) = command;
         var now = Now();
@@ -28,26 +39,35 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
             return Errors.Billing.DelegationInvalid;
         if (await OwnerRevisionAsync(account, actor, ct) != request.OwnerRevision)
             return Errors.Billing.InvitationRevisionConflict;
-
         var hash = Convert.FromHexString(request.RequestSha256);
-        var previous = await db.Database.SqlQuery<byte[]>($"""
-            SELECT request_hash AS "Value" FROM public.billing_invitation_issue_receipts
-            WHERE account_id = {account} AND actor_id = {actor} AND operation_key = {request.OperationKey}
-            """).SingleOrDefaultAsync(ct);
+        var previous = await db.Set<BillingInvitationIssueReceiptRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => ((persistedRow.AccountId == account
+                && persistedRow.ActorId == actor)
+                && persistedRow.OperationKey == request.OperationKey))
+            .Select(persistedRow => persistedRow.RequestHash)
+            .SingleOrDefaultAsync(ct);
         var acknowledgement = new BillingInvitationAcknowledgementV1(request.OperationKey);
         if (previous is not null)
             return CryptographicOperations.FixedTimeEquals(previous, hash) ? acknowledgement : Errors.Billing.OperationPayloadMismatch;
+        {
+            var statementRow = CreateBillingInvitationIssueReceiptRecordForIssue(account, actor, request, hash);
+            await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+            {
+                statementWrite.Add(statementRow);
+                await statementWrite.SaveChangesAsync(ct);
+            }
+        }
 
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.billing_invitation_issue_receipts (account_id, actor_id, operation_key, request_hash)
-            VALUES ({account}, {actor}, {request.OperationKey}, {hash})
-            """, ct);
-        if (request.InvitedActorId is { } recipient && recipient != actor &&
-            await CanInviteAsync(account, actor, request.OwnerRevision, recipient, now, ct))
+        if (request.InvitedActorId is { } recipient
+                && recipient != actor
+                && await CanInviteAsync(account, actor, request.OwnerRevision, recipient, now, ct))
             await InsertInvitationAsync(account, actor, requestId, request.OwnerRevision, recipient, now, ct);
         return acknowledgement;
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private async Task<bool> CanInviteAsync(Guid account, Guid actor, int ownerRevision, Guid recipient,
         DateTimeOffset now, CancellationToken ct) => await db.Database.SqlQuery<bool>($"""
         SELECT
@@ -64,6 +84,7 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
     {
         var id = Guid.CreateVersion7(now);
         var (hash, sealedProof) = secrets.Create(account, id, recipient);
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_account_invitations
                 (id, account_id, invited_actor_id, issuer_actor_id, issuer_revision, account_name,
@@ -78,36 +99,74 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
     public async Task<BillingInvitationInboxV1> InboxAsync(Guid? after, CancellationToken ct)
     {
         var now = Now();
-        var rows = await db.Database.SqlQuery<BillingInvitationV1>($"""
-            SELECT id AS invitation_id, account_id, account_name, revision, expires_at
-            FROM public.billing_account_invitations WHERE revision = 1 AND created_at <= {now} AND expires_at > {now}
-                AND id > {after ?? Guid.Empty}
-            ORDER BY id LIMIT {BillingInvitationsV1.PageSize + 1}
-            """).ToListAsync(ct);
-        var items = rows.Take(BillingInvitationsV1.PageSize).ToArray();
+        var rows = await db.Set<BillingAccountInvitationRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => (((persistedRow.Revision == 1
+                && persistedRow.CreatedAt <= now)
+                && persistedRow.ExpiresAt > now)
+                && persistedRow.Id.CompareTo(after ?? Guid.Empty) > 0))
+            .OrderBy(persistedRow => persistedRow.Id)
+            .Take(BillingInvitationsV1.PageSize + 1)
+            .Select(
+                persistedRow => new BillingInvitationV1(
+                persistedRow.Id,
+                persistedRow.AccountId,
+                persistedRow.AccountName,
+                (int)persistedRow.Revision,
+                persistedRow.ExpiresAt))
+            .ToListAsync(ct);
+        var items = rows
+            .Take(BillingInvitationsV1.PageSize).ToArray();
         return new(items, rows.Count > items.Length ? items[^1].InvitationId : null);
     }
 
     public async Task<BillingRosterV1> RosterAsync(Guid accountId, Guid actorId, Guid? after, CancellationToken ct)
     {
-        var rows = await db.Database.SqlQuery<RosterRow>($"""
-            SELECT member_id, role, revision, is_current, reference, display_name
-            FROM public.billing_member_descriptors({after ?? Guid.Empty}, NULL) ORDER BY member_id
-            """).ToListAsync(ct);
-        var items = rows.Take(BillingInvitationsV1.PageSize).Select(row => row.ToContract()).ToArray();
+        var rows = await db.BillingMemberDescriptors(after ?? Guid.Empty, null)
+            .AsNoTracking()
+            .OrderBy(persistedRow => persistedRow.MemberId)
+            .Select(
+                persistedRow => new RosterRow(
+                (Guid)persistedRow.MemberId!,
+                (int)persistedRow.Role!,
+                (int)persistedRow.Revision!,
+                (bool)persistedRow.IsCurrent!,
+                persistedRow.Reference!,
+                persistedRow.DisplayName))
+            .ToListAsync(ct);
+        var items = rows
+            .Take(BillingInvitationsV1.PageSize)
+            .Select(row => row.ToContract()).ToArray();
         var revision = await OwnerRevisionAsync(accountId, actorId, ct);
-        var name = await db.Database.SqlQuery<string>($"""
-            SELECT name AS "Value" FROM public.billing_accounts WHERE id = {accountId}
-            """).SingleAsync(ct);
-        return new(name, items, rows.Count > items.Length ? items[^1].MemberId : null, revision == 0 ? null : revision);
+        var name = await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccount>()
+            .AsNoTracking()
+            .Where(persistedRow => persistedRow.Id == accountId)
+            .Select(persistedRow => persistedRow.Name)
+            .SingleAsync(ct);
+        return new(
+                name,
+                items,
+                rows.Count > items.Length ? items[^1].MemberId : null,
+                revision == 0 ? null : revision);
     }
 
-    private Task<int> AuditAsync(Guid invitation, Guid account, Guid actor, Guid requestId, DateTimeOffset at,
-        string action, int revision, Guid? member, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
-        INSERT INTO public.billing_invitation_audit
-            (invitation_id, account_id, actor_id, request_id, occurred_at, action, invitation_revision, member_id)
-        VALUES ({invitation}, {account}, {actor}, {requestId}, {at}, {action}, {revision}, {member})
-        """, ct);
+    private async Task<int> AuditAsync(
+        Guid invitation,
+        Guid account,
+        Guid actor,
+        Guid requestId,
+        DateTimeOffset at,
+        string action,
+        int revision,
+        Guid? member,
+        CancellationToken ct)
+    {
+        var statementRow = CreateBillingInvitationAuditRecordForAudit(invitation, account, actor, requestId, at, action, revision, member);
+        await using var statementWrite = await db.CreateStatementWriteAsync(ct);
+        statementWrite.Add(statementRow);
+        return await statementWrite.SaveChangesAsync(ct);
+    }
 
     private DateTimeOffset Now() => BillingAccountRules.StorageInstant(clock.GetUtcNow());
     private sealed record RosterRow(Guid MemberId, int Role, int Revision, bool IsCurrent, string Reference, string? DisplayName)

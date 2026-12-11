@@ -1,3 +1,4 @@
+using Intelibill.Infrastructure.Data.Records;
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Application.Features.Billing;
@@ -18,7 +19,7 @@ namespace Intelibill.Infrastructure.Billing;
 /// the user → shop → membership locks against the live verified owner, then appended with its outbox message in one
 /// transaction. It records evidence only: no licence state, affiliation or membership is written.
 /// </summary>
-internal sealed class CoverageTransferShopConsentStore(
+internal sealed partial class CoverageTransferShopConsentStore(
     ApplicationDbContext db,
     ShopAffiliationConsentStore authority,
     ShopLicenceFence fence,
@@ -106,20 +107,45 @@ internal sealed class CoverageTransferShopConsentStore(
             t.ExpiresAt, state, status, delivery, owner.Version);
     }
 
-    private Task<string[]> DecisionsAsync(Guid shop, Guid transfer, CancellationToken ct) =>
-        db.Database.SqlQuery<string>($"""
-            SELECT outcome AS "Value" FROM public.merchant_transfer_decisions
-            WHERE shop_id = {shop} AND transfer_id = {transfer}
-            """).ToArrayAsync(ct);
+    private Task<string[]> DecisionsAsync(
+        Guid shop,
+        Guid transfer,
+        CancellationToken ct) =>
+        db.Set<MerchantTransferDecisionRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => (persistedRow.ShopId == shop
+            && persistedRow.TransferId == transfer))
+        .Select(persistedRow => persistedRow.Outcome)
+        .ToArrayAsync(ct);
 
-    private Task<ConsentEvent[]> EventsAsync(CoverageTransferV1 t, Owner owner, Guid key, CancellationToken ct) =>
-        db.Database.SqlQuery<ConsentEvent>($"""
-            SELECT id, transfer_id, generation, kind, actor_id, membership_id, authority_version, operation_key, request_hash
-            FROM public.coverage_transfer_consent_events
-            WHERE shop_id = {t.ShopId} AND (transfer_id = {t.TransferId} OR (actor_id = {owner.ActorId} AND operation_key = {key}))
-            """).ToArrayAsync(ct);
+    private Task<ConsentEvent[]> EventsAsync(
+        CoverageTransferV1 t,
+        Owner owner,
+        Guid key,
+        CancellationToken ct) =>
+        db.Set<CoverageTransferConsentEventRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => (persistedRow.ShopId == t.ShopId
+            && ((persistedRow.TransferId == t.TransferId
+            || ((persistedRow.ActorId == owner.ActorId
+            && persistedRow.OperationKey == key))))))
+        .Select(
+            persistedRow => new ConsentEvent(
+            persistedRow.Id,
+            persistedRow.TransferId,
+            (int)persistedRow.Generation,
+            persistedRow.Kind,
+            persistedRow.ActorId,
+            persistedRow.MembershipId,
+            (long)persistedRow.AuthorityVersion,
+            persistedRow.OperationKey,
+            persistedRow.RequestHash))
+        .ToArrayAsync(ct);
 
     // The shop must still be bound to the source account by the exact affiliation the proposal froze.
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private Task<bool> BoundAsync(CoverageTransferV1 t, Guid affiliation, CancellationToken ct) =>
         db.Database.SqlQuery<bool>($"""
             SELECT EXISTS (SELECT FROM public.merchant_entitlement_bindings a
@@ -131,25 +157,53 @@ internal sealed class CoverageTransferShopConsentStore(
                         AND s.affiliation_request_id = {affiliation} AND s.state <> 'Closed'))) AS "Value"
             """).SingleAsync(ct);
 
-    private async Task SaveAsync(CoverageTransferOwnerTermsV1 terms, Owner owner, string kind, int generation, Guid key,
-        string hash, DateTimeOffset now, CancellationToken ct)
+    private async Task SaveAsync(
+        CoverageTransferOwnerTermsV1 terms,
+        Owner owner,
+        string kind,
+        int generation,
+        Guid key,
+        string hash,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var t = terms.Transfer;
         var id = Guid.NewGuid();
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.coverage_transfer_consent_events (id, shop_id, account_id, destination_account_id, transfer_id,
-                proposal_revision, terms_digest, affiliation_request_id, actor_id, membership_id, authority_version,
-                operation_key, request_hash, generation, kind, recorded_at)
-            VALUES ({id}, {t.ShopId}, {t.SourceAccountId}, {t.DestinationAccountId}, {t.TransferId}, {t.ProposalRevision},
-                {t.TermsDigest}, {terms.SourceAffiliationId}, {owner.ActorId}, {owner.MembershipId}, {owner.Version},
-                {key}, {hash}, {generation}, {kind}, {now})
-            """, ct);
-        var receipt = new CoverageTransferShopConsentV1(SchemaVersion, id, t.TransferId, t.SourceAccountId,
-            t.DestinationAccountId, t.ShopId, terms.SourceAffiliationId, t.ProposalRevision, t.TermsDigest,
-            owner.ActorId, owner.MembershipId, owner.Version, generation, kind, now);
+        {
+            var statementRow = CreateCoverageTransferConsentEventRecordForSave(id, t, terms, owner, key, hash, generation, kind, now);
+            await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+            {
+                statementWrite.Add(statementRow);
+                await statementWrite.SaveChangesAsync(ct);
+            }
+        }
+
+        var receipt = new CoverageTransferShopConsentV1(
+                SchemaVersion,
+                id,
+                t.TransferId,
+                t.SourceAccountId,
+                t.DestinationAccountId,
+                t.ShopId,
+                terms.SourceAffiliationId,
+                t.ProposalRevision,
+                t.TermsDigest,
+                owner.ActorId,
+                owner.MembershipId,
+                owner.Version,
+                generation,
+                kind,
+                now);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(receipt, EntitlementSnapshotsV1.Json);
-        await new LeasedHttpOutbox(db).AppendAsync(id, t.SourceAccountId, t.ShopId, ConsentKind, bytes,
-            SignedServiceAssertion.Digest(bytes), EntitlementSnapshotsV1.Instant(transportClock), ct);
+        await new LeasedHttpOutbox(db).AppendAsync(
+                id,
+                t.SourceAccountId,
+                t.ShopId,
+                ConsentKind,
+                bytes,
+                SignedServiceAssertion.Digest(bytes),
+                EntitlementSnapshotsV1.Instant(transportClock),
+                ct);
     }
 
     private sealed record ConsentEvent(Guid Id, Guid TransferId, int Generation, string Kind, Guid ActorId,

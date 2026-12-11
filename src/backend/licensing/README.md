@@ -121,3 +121,54 @@ Then open `/auth/bootstrap` on the admin origin and enter the proof.
 For a quick unit run without the explicit timeout probes, pass `--filter-not-trait Category=Timing` to the licensing
 Api unit test runner. CI and final verification run those probes too. Bad-input builders discover MVC actions through
 their action descriptor, and scenario fixtures fail if any checked-in answer was not replayed by their class.
+
+## PostgreSQL persistence
+
+`LicensingDbContext` registers the shared row-lock command interceptor. Mapped identity and catalogue lock
+queries use explicit LINQ lock tags; transaction-local session values and supported advisory acquisitions
+use `Intelibill.Shared.Web.Persistence`. Account SMTP pins retain their physical-session lock across the
+Sending commit: a transaction-scoped lock cannot replace that boundary. Privileged report functions remain
+`SECURITY DEFINER` entry points, not direct table reads.
+
+
+### Persistence mapping checks
+
+All 147 application tables have EF mappings; the 118 existing SQL-only records exclude their tables
+from migrations. The integration suite checks every mapped column and pending-model parity.
+
+`MappedEntitiesMatchPostgreSqlCatalogTests` runs against a migrated PostgreSQL database; no schema
+changes or additional packages are required for these mappings.
+
+### Statement-local mapped writes and SQL governance
+
+Plain SQL-only record inserts use an isolated `StatementWriteContext` on the caller's exact connection
+and transaction. Each store explicitly adds and saves its own row at the original write site; unrelated
+tracked work and audit staging remain on the owner context. PostgreSQL constant defaults are supplied
+explicitly where an INSERT-only runtime role cannot read them through `RETURNING`.
+
+`RawSqlJustificationGuardTests` checks every non-migration backend source file in this project for SQL
+justifications, dynamic `*Raw*` arguments, and exact per-member invocation counts. The adjacent
+`Architecture/raw-sql-sites.txt` is a reviewed ratchet: adding a site or removing a stale entry must be
+explicit. Comments prefixed `Pending EF conversion:` identify legacy projections or writes, not approved
+PostgreSQL primitives. Existing read-only views are keyless EF mappings, not new database objects.
+
+`LicensingRlsScope` names the existing policy keys through `LicensingSessionSetting`; values, batching and transaction
+ownership remain with the operation. Native scalar and void function projections keep the original database entry
+points, including their privileged execution boundaries. String-backed JSON projections use the shared JSONB
+translation without changing document serialization or adding schema functions.
+
+Registered-shop directory searches normalize names on PostgreSQL and treat `%`, `_` and `\` in a filter as
+literal characters. The LIKE expression specifies its backslash escape explicitly.
+
+Boolean function results projected into required consent/approval fields retain their non-nullable contract: an
+unexpected SQL NULL fails materialization rather than silently becoming false. WHERE and CASE predicates still
+use PostgreSQL's three-valued logic; a NULL predicate does not select a row or choose the true CASE branch.
+
+### CI test scheduling
+
+CI runs this service's integration classes in two dynamic shards with four slots each. The first shard also runs
+all licensing unit projects; shared consumer suites ride on only one selected backend. Class filters apply only
+to `Intelibill.Licensing.Integration.Tests`, never to unit or shared projects. Assignment uses native xUnit JSON
+discovery and balances estimated runnable case counts without maintaining class lists. Discovery failures,
+invalid shard indices and empty shards fail the job rather than falling back to an unfiltered or empty run.
+The source-only missing-handler startup check runs separately and remains part of the publication gate.

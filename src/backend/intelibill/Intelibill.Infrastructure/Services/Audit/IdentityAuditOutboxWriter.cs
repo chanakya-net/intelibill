@@ -18,6 +18,7 @@ internal sealed class IdentityAuditOutboxWriter(ApplicationDbContext db) : IIden
     {
         ArgumentNullException.ThrowIfNull(auditEvent);
 
+        // Raw SQL reason: The audit-read outbox write must remain one autocommit statement on its existing connection.
         await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO public.identity_audit_outbox (event_id, user_id, occurred_at, payload)

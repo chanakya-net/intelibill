@@ -1,3 +1,5 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
+using Intelibill.Shared.Web.Persistence;
 using System.Text.Json;
 using Intelibill.Licensing.Application.Changes;
 using Intelibill.Licensing.Domain.Policies;
@@ -11,55 +13,110 @@ namespace Intelibill.Licensing.Infrastructure.Subscriptions;
 
 internal sealed partial class ScheduledCapacityReductionStore
 {
-    public Task<StoredReductionResolution?> FindResolutionByOperationAsync(Guid account, Guid operationKey, CancellationToken ct) =>
-        db.Database.SqlQuery<StoredReductionResolution>($"""
-            SELECT schedule_id, actor_id, request_hash, generation
-            FROM public.scheduled_capacity_reduction_resolutions
-            WHERE account_id = {account} AND operation_key = {operationKey}
-            """).SingleOrDefaultAsync(ct);
 
-    public async Task<bool> ResolveAndQueueAsync(ScheduledCapacityReductionV1 s, StoredReductionShop[] shops,
-        IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed, Guid actor, Guid key, string requestHash,
-        Guid replay, DateTimeOffset now, CancellationToken ct)
+    public Task<StoredReductionResolution?> FindResolutionByOperationAsync(
+        Guid account,
+        Guid operationKey,
+        CancellationToken ct) =>
+        db.Set<ScheduledCapacityReductionResolutionRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => (persistedRow.AccountId == account
+            && persistedRow.OperationKey == operationKey))
+        .Select(
+            persistedRow => new StoredReductionResolution(
+            persistedRow.ScheduleId,
+            persistedRow.ActorId,
+            persistedRow.RequestHash,
+            (long)persistedRow.Generation))
+        .SingleOrDefaultAsync(ct);
+
+    public async Task<bool> ResolveAndQueueAsync(
+        ScheduledCapacityReductionV1 s,
+        StoredReductionShop[] shops,
+        IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed,
+        Guid actor,
+        Guid key,
+        string requestHash,
+        Guid replay,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var nextGen = s.ResolutionGeneration + 1;
-        var digest = ReductionTransportV1.ObservationDigest(shops.Select(shop =>
-            (shop.ShopId, shop.AffiliationRequestId, observed[shop.ShopId].ActiveMembers, observed[shop.ShopId].SeatHash)));
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.scheduled_capacity_reduction_resolutions
-                (account_id, resolution_id, schedule_id, actor_id, operation_key, request_hash, replay_id,
-                 generation, observation_digest, recorded_at)
-            VALUES ({s.AccountId}, {Guid.NewGuid()}, {s.ScheduleId}, {actor}, {key}, {requestHash}, {replay},
-                {nextGen}, {digest}, {now})
-            """, ct);
+        var digest = ReductionTransportV1.ObservationDigest(
+                shops
+            .Select(
+                shop => (shop.ShopId, shop.AffiliationRequestId, observed[shop.ShopId].ActiveMembers, observed[shop.ShopId].SeatHash)));
+        {
+            var statementRow = CreateScheduledCapacityReductionResolutionRecordForResolveAndQueue(s, actor, key, requestHash, replay, nextGen, digest, now);
+            await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+            {
+                statementWrite.Add(statementRow);
+                await statementWrite.SaveChangesAsync(ct);
+            }
+        }
+
         var stored = await FindScheduleAsync(s.AccountId, s.TermId, s.ScheduleId, ct);
-        if (stored is null || stored.Schedule.OrderId is null) return false;
-        var expectedShops = shops.Select(shop => new ReductionManifestShopV1(
-            shop.ShopId, shop.AffiliationRequestId, shop.Retained,
-            observed[shop.ShopId].ActiveMembers, observed[shop.ShopId].SeatHash)).ToArray();
-        return await QueueAttemptAsync(stored, expectedShops, nextGen, now, ScheduledReductionLifecycle.NeedsResolution, ct);
+        if (stored is null
+                || stored.Schedule.OrderId is null)
+            return false;
+        var expectedShops = shops
+            .Select(
+                shop => new ReductionManifestShopV1(
+                shop.ShopId,
+                shop.AffiliationRequestId,
+                shop.Retained,
+                observed[shop.ShopId].ActiveMembers,
+                observed[shop.ShopId].SeatHash)).ToArray();
+        return await QueueAttemptAsync(
+                stored,
+                expectedShops,
+                nextGen,
+                now,
+                ScheduledReductionLifecycle.NeedsResolution,
+                ct);
     }
 
     internal async Task<bool> QueueDueAttemptAsync(Guid account, Guid scheduleId, DateTimeOffset now, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlRawAsync("SELECT set_config('app.reduction_due_scan', '1', true)", ct);
-        var stored = ToStored(await Schedules(account).Where(r => r.ScheduleId == scheduleId).SingleOrDefaultAsync(ct));
-        if (stored is null || stored.Schedule.State != "Funded" || stored.Schedule.EffectiveAt > now || stored.Schedule.OrderId is null)
+        await db.SetLocalConfigAsync(LicensingSessionSetting.ReductionDueScan, "1", ct);
+        var stored = ToStored(
+                await Schedules(account)
+            .Where(r => r.ScheduleId == scheduleId)
+            .SingleOrDefaultAsync(ct));
+        if (stored is null
+                || stored.Schedule.State != "Funded"
+                || stored.Schedule.EffectiveAt > now
+                || stored.Schedule.OrderId is null)
             return false;
         var s = stored.Schedule;
         var source = await quotes.SourceAsync(account, s.TermId, now, ct);
-        if (source is not { CompleteEvidence: true, Superseded: false, Closed: false, CancellationRevision: var rev } ||
-            rev % 2 != 0 || source.Hash() != s.SourceHash || source.Suspended != s.SuspensionDisclosed ||
-            now >= s.RenewalEndsAt)
+        if (source is not { CompleteEvidence: true, Superseded: false, Closed: false, CancellationRevision: var rev }
+                || rev % 2 != 0
+                || source.Hash() != s.SourceHash
+                || source.Suspended != s.SuspensionDisclosed
+                || now >= s.RenewalEndsAt)
         {
             await MarkDueReviewAsync(stored, "SourceChanged", now, ct);
             return true;
         }
+
         var shops = await ScheduleShopsAsync(account, scheduleId, ct);
-        var manifestShops = shops.Select(shop => new ReductionManifestShopV1(
-            shop.ShopId, shop.AffiliationRequestId, shop.Retained, shop.ActiveMembers, shop.SeatHash)).ToArray();
-        return await QueueAttemptAsync(stored, manifestShops, s.ResolutionGeneration + 1, now, ScheduledReductionLifecycle.Funded,
-            ct);
+        var manifestShops = shops
+            .Select(
+                shop => new ReductionManifestShopV1(
+                shop.ShopId,
+                shop.AffiliationRequestId,
+                shop.Retained,
+                shop.ActiveMembers,
+                shop.SeatHash)).ToArray();
+        return await QueueAttemptAsync(
+                stored,
+                manifestShops,
+                s.ResolutionGeneration + 1,
+                now,
+                ScheduledReductionLifecycle.Funded,
+                ct);
     }
 
     internal Task AppendMessageAsync<T>(Guid eventId, Guid account, Guid routingShop, string kind, T payload,
@@ -70,69 +127,131 @@ internal sealed partial class ScheduledCapacityReductionStore
             SignedServiceAssertion.Digest(bytes), nextAttemptAt, ct);
     }
 
-    private async Task<bool> QueueAttemptAsync(StoredScheduledReduction stored, ReductionManifestShopV1[] shops,
-        long generation, DateTimeOffset now, string fromState, CancellationToken ct)
+    private async Task<bool> QueueAttemptAsync(
+        StoredScheduledReduction stored,
+        ReductionManifestShopV1[] shops,
+        long generation,
+        DateTimeOffset now,
+        string fromState,
+        CancellationToken ct)
     {
         var s = stored.Schedule;
-        var ordered = shops.OrderBy(x => x.ShopId).ToArray();
-        var retained = ordered.Where(x => x.Retained).ToArray();
-        if (retained.Length == 0 || s.OrderId is not { } orderId) return false;
+        var ordered = shops
+            .OrderBy(x => x.ShopId).ToArray();
+        var retained = ordered
+            .Where(x => x.Retained).ToArray();
+        if (retained.Length == 0
+                || s.OrderId is not { } orderId)
+            return false;
         var routingShop = retained[0].ShopId;
-        var sourceDigest = ReductionTransportV1.BindingDigest(ordered.Select(x => (x.ShopId, x.AffiliationRequestId)));
-        var retainedDigest = ReductionTransportV1.BindingDigest(retained.Select(x => (x.ShopId, x.AffiliationRequestId)));
+        var sourceDigest = ReductionTransportV1.BindingDigest(ordered
+            .Select(x => (x.ShopId, x.AffiliationRequestId)));
+        var retainedDigest = ReductionTransportV1.BindingDigest(retained
+            .Select(x => (x.ShopId, x.AffiliationRequestId)));
         var expiresAt = now.AddMinutes(5) < s.RenewalEndsAt ? now.AddMinutes(5) : s.RenewalEndsAt;
         var pageCount = (ordered.Length + ReductionTransportV1.ManifestPageSize - 1) / ReductionTransportV1.ManifestPageSize;
         var deliveryNow = EntitlementSnapshotsV1.Instant(clock);
-
         for (var i = 0; i < pageCount; i++)
         {
             var slice = ordered.Skip(i * ReductionTransportV1.ManifestPageSize)
                 .Take(ReductionTransportV1.ManifestPageSize).ToArray();
-            var page = new ReductionManifestPageV1(1, Guid.NewGuid(), s.ScheduleId, orderId, s.AccountId, s.TermId,
-                routingShop, generation, i, pageCount, ordered.Length, retained.Length, sourceDigest, retainedDigest,
-                expiresAt, slice);
-            await AppendMessageAsync(page.EventId, s.AccountId, routingShop, ReductionTransportV1.ManifestKind,
-                page, deliveryNow.AddTicks(-10L * (pageCount - i)), ct);
+            var pageId = Guid.NewGuid();
+            var page = CreateManifestPage(
+                    pageId,
+                    s,
+                    orderId,
+                    routingShop,
+                    generation,
+                    i,
+                    pageCount,
+                    ordered.Length,
+                    retained.Length,
+                    sourceDigest,
+                    retainedDigest,
+                    expiresAt,
+                    slice);
+            await AppendMessageAsync(
+                    page.EventId,
+                    s.AccountId,
+                    routingShop,
+                    ReductionTransportV1.ManifestKind,
+                    page,
+                    deliveryNow.AddTicks(-10L * (pageCount - i)),
+                    ct);
         }
 
         var reserveId = Guid.NewGuid();
         var successorTermId = Guid.NewGuid();
-        var reserve = new ReductionReservationV1(1, reserveId, ReductionTransportV1.ReserveKind, s.ScheduleId, orderId,
-            s.AccountId, s.TermId, routingShop, generation, pageCount, ordered.Length, retained.Length, sourceDigest,
-            retainedDigest, s.SourceHash, s.PriorCapacity, s.PriorMemberAllowance, s.TargetCapacity,
-            s.TargetMemberAllowance, s.CurrentStartsAt, s.CurrentPaidThrough, s.RenewalEndsAt, expiresAt,
-            stored.ExpectedSourceRevision, successorTermId, s.SuspensionDisclosed, null);
+        var reserve = CreateReservation(
+                reserveId,
+                s,
+                orderId,
+                routingShop,
+                generation,
+                pageCount,
+                ordered.Length,
+                retained.Length,
+                sourceDigest,
+                retainedDigest,
+                expiresAt,
+                stored.ExpectedSourceRevision,
+                successorTermId);
         // Manifest pages are stamped slightly earlier so outbox claims deliver manifests before Reserve immediately.
-        await AppendMessageAsync(reserveId, s.AccountId, routingShop, ReductionTransportV1.ReserveKind,
-            reserve, deliveryNow, ct);
-
+        await AppendMessageAsync(
+                reserveId,
+                s.AccountId,
+                routingShop,
+                ReductionTransportV1.ReserveKind,
+                reserve,
+                deliveryNow,
+                ct);
         // Each attempt carries a strictly later resolution generation than the one it replaces.
         var from = ScheduledReductionLifecycle.From(fromState, ScheduledReductionLifecycle.Applying);
-        return await db.Database.ExecuteSqlAsync($"""
-            UPDATE public.scheduled_capacity_reductions
-            SET state = {ScheduledReductionLifecycle.Applying}, reason = NULL, conflicts = NULL,
-                resolution_generation = {generation}, reserve_event = {reserveId}, consume_event = NULL,
-                reserve_expires_at = {expiresAt}, successor_term_id = {successorTermId}
-            WHERE account_id = {s.AccountId} AND schedule_id = {s.ScheduleId} AND state = {from}
-                AND resolution_generation < {generation}
-            """, ct) == 1;
+        return await db.Set<ScheduledCapacityReductionRecord>()
+            .Where(
+                persistedRow => (((persistedRow.AccountId == s.AccountId
+                && persistedRow.ScheduleId == s.ScheduleId)
+                && persistedRow.State == from)
+                && persistedRow.ResolutionGeneration < generation))
+            .ExecuteUpdateAsync(
+                setters => setters
+            .SetProperty(persistedRow => persistedRow.State, ScheduledReductionLifecycle.Applying)
+            .SetProperty(persistedRow => persistedRow.Reason, (string?)null)
+            .SetProperty(persistedRow => persistedRow.Conflicts, (string?)null)
+            .SetProperty(persistedRow => persistedRow.ResolutionGeneration, generation)
+            .SetProperty(persistedRow => persistedRow.ReserveEvent, reserveId)
+            .SetProperty(persistedRow => persistedRow.ConsumeEvent, (Guid?)null)
+            .SetProperty(persistedRow => persistedRow.ReserveExpiresAt, expiresAt)
+            .SetProperty(persistedRow => persistedRow.SuccessorTermId, successorTermId),
+                ct) == 1;
     }
 
-    private async Task MarkDueReviewAsync(StoredScheduledReduction stored, string reason, DateTimeOffset now, CancellationToken ct)
+    private async Task MarkDueReviewAsync(
+        StoredScheduledReduction stored,
+        string reason,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var s = stored.Schedule;
         var from = ScheduledReductionLifecycle.From(ScheduledReductionLifecycle.Funded, ScheduledReductionLifecycle.NeedsReview);
-        await db.Database.ExecuteSqlAsync($"""
-            UPDATE public.scheduled_capacity_reductions
-            SET state = {ScheduledReductionLifecycle.NeedsReview}, reason = {reason}, conflicts = NULL
-            WHERE account_id = {s.AccountId} AND schedule_id = {s.ScheduleId} AND state = {from}
-            """, ct);
+        await db.Set<ScheduledCapacityReductionRecord>()
+            .Where(
+                persistedRow => ((persistedRow.AccountId == s.AccountId
+                && persistedRow.ScheduleId == s.ScheduleId)
+                && persistedRow.State == from))
+            .ExecuteUpdateAsync(
+                setters => setters
+            .SetProperty(persistedRow => persistedRow.State, ScheduledReductionLifecycle.NeedsReview)
+            .SetProperty(persistedRow => persistedRow.Reason, reason)
+            .SetProperty(persistedRow => persistedRow.Conflicts, (string?)null),
+                ct);
         await RecordReviewRowAsync(db, s.AccountId, s.ScheduleId, reason, now, ct);
     }
 
     internal static async Task RecordReviewRowAsync(LicensingDbContext db, Guid account, Guid scheduleId,
         string reason, DateTimeOffset now, CancellationToken ct)
     {
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var cases = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.unmatched_payments (case_id, account_id, order_id, classification, attempt_id, manual_receipt_id,
                 expected_amount_paise, expected_currency, observed_amount_paise, observed_currency, provider_id,
@@ -153,6 +272,7 @@ internal sealed partial class ScheduledCapacityReductionStore
             ON CONFLICT DO NOTHING
             """, ct);
         if (cases == 1)
+            // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.payment_events (event_id, account_id, order_id, attempt_id, kind, recorded_at)
                 SELECT {Guid.NewGuid()}, account_id, order_id, attempt_id, 'PaidNeedsReview', {now}

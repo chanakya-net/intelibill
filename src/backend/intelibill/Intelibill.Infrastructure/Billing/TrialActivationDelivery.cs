@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -24,8 +25,9 @@ internal sealed partial class TrialActivationDelivery(ApplicationDbContext db, I
     internal async Task DrainAsync(CancellationToken ct)
     {
         var settings = options.Get(ShopTrialsV1.DeliverySection);
-        if (options.CurrentValue.GetOrigin(host) is not { } origin ||
-            (settings.LocalPrivateKeyPem is null && settings.KeyVaultKeyId is null))
+        if (options.CurrentValue.GetOrigin(host) is not { } origin
+                || (settings.LocalPrivateKeyPem is null
+                && settings.KeyVaultKeyId is null))
             return;
         MerchantBillingSigningKey? key = null;
         HttpClient? client = null;
@@ -34,11 +36,13 @@ internal sealed partial class TrialActivationDelivery(ApplicationDbContext db, I
             var after = Guid.Empty;
             while (!ct.IsCancellationRequested)
             {
-                var rows = await db.Database.SqlQuery<PendingRow>(
-                    $"SELECT * FROM public.pending_shop_trial_consents({after})").ToListAsync(ct);
+                var rows = await db.PendingShopTrialConsents(after)
+                    .AsNoTracking()
+                    .Select(
+                        persistedRow => new PendingRow((Guid)persistedRow.EventId!, persistedRow.Payload!))
+                    .ToListAsync(ct);
                 if (rows.Count == 0)
                     return;
-
                 if (key is null)
                 {
                     key = await keys.ResolveAsync(ct);
@@ -67,9 +71,8 @@ internal sealed partial class TrialActivationDelivery(ApplicationDbContext db, I
             if (await SendAsync(client, origin, key, consent, ct) is not { } result)
                 return;
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT set_config('app.active_shop_id', {consent.ShopId.ToString("D")}, true)
-                """, ct);
+            await db.SetLocalConfigAsync("app.active_shop_id", consent.ShopId.ToString("D"), ct);
+            // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_trial_receipts (event_id, shop_id, status, reason)
                 VALUES ({result.EventId}, {consent.ShopId}, {result.Status}, {result.Reason})

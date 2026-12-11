@@ -14,6 +14,7 @@ internal sealed partial class CoverageTransferStore
 {
     public async Task<StoredTransferApproval?> LookupAsync(Guid source, Guid key, CancellationToken ct)
     {
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var row = await db.Database.SqlQuery<DecisionRow>($"""
             SELECT a.admin_id, a.hash, a.transfer_id, a.operation_key, a.cutover_at, a.paid_through_at,
                 CASE WHEN e.state='PendingActivation' THEN public.transfer_activation_state(a.transfer_id)
@@ -47,6 +48,7 @@ internal sealed partial class CoverageTransferStore
             observation.MerchantProof!.EvaluatedAt);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(command, EntitlementSnapshotsV1.Json);
         var bindings = current.Consents.Select(c => c.EventId).ToArray();
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var count = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.coverage_transfer_approvals (transfer_id, source_account_id, destination_account_id,
                 shop_id, affiliation_id, source_term_id, admin_id, session_id, mfa_verified_at, operation_key, hash,

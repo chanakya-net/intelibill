@@ -17,8 +17,7 @@ internal sealed class BootstrapStore(LicensingDbContext context) : IBootstrapSto
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.SetLockTimeoutAsync(LockWait.Brief, cancellationToken);
-        var rows = await context.Set<InitialAdminBootstrap>()
-            .FromSqlRaw("SELECT *, xmin FROM public.initial_admin_bootstrap WHERE id = 1 FOR UPDATE")
+        var rows = await context.Set<InitialAdminBootstrap>().Where(row => row.Id == 1).ForUpdate()
             .ToListAsync(cancellationToken);
         var result = await operation(rows.Single(), cancellationToken);
         await context.SaveChangesAsync(cancellationToken);

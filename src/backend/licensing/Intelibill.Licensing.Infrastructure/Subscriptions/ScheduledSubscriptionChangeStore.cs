@@ -1,3 +1,5 @@
+using Intelibill.Shared.Web.Persistence;
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Application.Subscriptions;
@@ -8,51 +10,104 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Licensing.Infrastructure.Subscriptions;
 
-internal sealed class ScheduledSubscriptionChangeStore(LicensingDbContext db, SubscriptionAccessFactsReader reader)
+internal sealed partial class ScheduledSubscriptionChangeStore(LicensingDbContext db, SubscriptionAccessFactsReader reader)
     : IScheduledSubscriptionChangeStore
 {
     public Task<TermFactsRow?> ReadTermAsync(Guid account, Guid term, CancellationToken ct) =>
         reader.ReadTermAsync(account, term, ct);
 
-    public Task<CancellationShop[]> ReadAssignedShopsAsync(Guid account, Guid term, CancellationToken ct) =>
-        db.Database.SqlQuery<CancellationShop>($"""
-            SELECT shop_id, request_id, shop_name, applied_at, coverage_ends_at
-            FROM public.subscription_cancellation_scope({account}, {term})
-            ORDER BY shop_id
-            """).ToArrayAsync(ct);
+    public Task<CancellationShop[]> ReadAssignedShopsAsync(
+        Guid account,
+        Guid term,
+        CancellationToken ct) =>
+        db.SubscriptionCancellationScope(account, term)
+        .AsNoTracking()
+        .OrderBy(persistedRow => persistedRow.ShopId)
+        .Select(
+            persistedRow => new CancellationShop(
+            (Guid)persistedRow.ShopId!,
+            (Guid)persistedRow.RequestId!,
+            persistedRow.ShopName!,
+            (DateTimeOffset)persistedRow.AppliedAt!,
+            (DateTimeOffset?)persistedRow.CoverageEndsAt))
+        .ToArrayAsync(ct);
 
-    public Task<CancellationShopV1[]> ReadFrozenShopsAsync(Guid account, Guid change, Guid? after, CancellationToken ct) =>
-        db.Database.SqlQuery<CancellationShopV1>($"""
-            SELECT shop_id, shop_name FROM public.scheduled_subscription_change_shops
-            WHERE account_id = {account} AND change_id = {change} AND ({after}::uuid IS NULL OR shop_id > {after}::uuid)
-            ORDER BY shop_id LIMIT {SubscriptionCancellationsV1.PageSize + 1}
-            """).ToArrayAsync(ct);
+    public Task<CancellationShopV1[]> ReadFrozenShopsAsync(
+        Guid account,
+        Guid change,
+        Guid? after,
+        CancellationToken ct) =>
+        db.Set<ScheduledSubscriptionChangeShopRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => ((persistedRow.AccountId == account
+            && persistedRow.ChangeId == change)
+            && ((after == null
+            || (after != null
+            && persistedRow.ShopId.CompareTo(after!.Value) > 0)))))
+        .OrderBy(persistedRow => persistedRow.ShopId)
+        .Take(SubscriptionCancellationsV1.PageSize + 1)
+        .Select(
+            persistedRow => new CancellationShopV1(persistedRow.ShopId, persistedRow.ShopName))
+        .ToArrayAsync(ct);
 
     public Task<CancellationReceipt?> FindReceiptAsync(Guid account, Guid key, CancellationToken ct) =>
-        db.Database.SqlQuery<CancellationReceipt>($"""
-            SELECT r.actor_id, r.payload_hash, c.term_id, c.kind, c.change_id, c.withdraws_change_id AS withdrawn_change_id,
-                c.revision, c.effective_at, c.recorded_at, c.policy_version, c.shop_count
-            FROM public.subscription_cancellation_receipts r JOIN public.scheduled_subscription_changes c USING (account_id, change_id)
-            WHERE r.account_id = {account} AND r.operation_key = {key}
-            """).SingleOrDefaultAsync(ct);
+        (
+        from r in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.SubscriptionCancellationReceiptRecord>()
+        .AsNoTracking()
+        from c in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.ScheduledSubscriptionChangeRecord>()
+        .AsNoTracking()
+        .Where(c => (r.AccountId == c.AccountId)
+            && (r.ChangeId == c.ChangeId))
+        where ((r.AccountId == account)
+            && (r.OperationKey == key))
+        select new CancellationReceipt(
+            r.ActorId,
+            r.PayloadHash,
+            c.TermId,
+            c.Kind,
+            c.ChangeId,
+            (Guid?)c.WithdrawsChangeId,
+            (long)c.Revision,
+            c.EffectiveAt,
+            c.RecordedAt,
+            c.PolicyVersion,
+            (int)c.ShopCount))
+        .SingleOrDefaultAsync(ct);
 
-    public Task<bool> HasSuccessorAsync(Guid account, Guid term, CancellationToken ct) =>
-        db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.payment_fulfilments f
-                WHERE f.account_id = {account} AND f.predecessor_term_id = {term}) AS "Value"
-            """).SingleAsync(ct);
+    public Task<bool> HasSuccessorAsync(
+        Guid account,
+        Guid term,
+        CancellationToken ct) =>
+        db.Set<PaymentFulfilmentRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => (persistedRow.AccountId == account
+            && (persistedRow.PredecessorTermId != null
+            && persistedRow.PredecessorTermId == term)))
+        .AnyAsync(ct);
 
-    public async Task<bool> AppendAsync(VerifiedBillingDelegation proof, CancellationSource source, Guid change, long revision,
-        Guid operationKey, string payloadHash, DateTimeOffset at, CancellationToken ct)
+    public async Task<bool> AppendAsync(
+        VerifiedBillingDelegation proof,
+        CancellationSource source,
+        Guid change,
+        long revision,
+        Guid operationKey,
+        string payloadHash,
+        DateTimeOffset at,
+        CancellationToken ct)
     {
         // Header, then its shops, then the receipt that seals the accepted scope.
         var row = source.Term;
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.scheduled_subscription_changes
-                (change_id, account_id, term_id, revision, kind, effective_at, recorded_at, policy_version, shop_count, shop_hash)
-            VALUES ({change}, {row.AccountId}, {row.TermId}, {revision}, {CancellationReceipt.ScheduleKind}, {row.EndsAt}, {at},
-                {SubscriptionCancellationsV1.Policy}, {source.Shops.Length}, {source.ShopHash})
-            """, ct);
+        {
+            var statementRow = CreateScheduledSubscriptionChangeRecordForAppend(change, row, revision, at, source);
+            await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+            {
+                statementWrite.Add(statementRow);
+                await statementWrite.SaveChangesAsync(ct);
+            }
+        }
+
         if (await AppendShopsAsync(source, change, at, ct) != source.Shops.Length)
             return false;
         await AppendReceiptAsync(proof, row.AccountId, change, operationKey, payloadHash, source.SourceHash, ct);
@@ -60,6 +115,7 @@ internal sealed class ScheduledSubscriptionChangeStore(LicensingDbContext db, Su
     }
 
     // A shop is frozen only while it is in the term's cancellation scope, applied by the change and covered to its boundary.
+    // Raw SQL reason: Multi-array UNNEST binds corresponding rows in one atomic statement without widening the existing snapshot.
     private Task<int> AppendShopsAsync(CancellationSource source, Guid change, DateTimeOffset at, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.scheduled_subscription_change_shops (account_id, change_id, shop_id, request_id, shop_name)
@@ -76,6 +132,7 @@ internal sealed class ScheduledSubscriptionChangeStore(LicensingDbContext db, Su
         CancellationToken ct)
     {
         // The boundary, policy and frozen scope are copied from the scheduled change this revision directly follows.
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         var appended = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.scheduled_subscription_changes (change_id, account_id, term_id, revision, kind, effective_at,
                 recorded_at, policy_version, shop_count, shop_hash, withdraws_change_id)
@@ -98,6 +155,7 @@ internal sealed class ScheduledSubscriptionChangeStore(LicensingDbContext db, Su
     private async Task AppendReceiptAsync(VerifiedBillingDelegation proof, Guid account, Guid change, Guid operationKey,
         string payloadHash, string sourceHash, CancellationToken ct)
     {
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         var written = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_cancellation_receipts
                 (change_id, account_id, operation_key, actor_id, membership_revision, request_id, payload_hash, source_hash)

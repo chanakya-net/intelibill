@@ -1,0 +1,57 @@
+using Microsoft.EntityFrameworkCore;
+using Intelibill.Shared.Web.Persistence;
+using Intelibill.Licensing.Infrastructure.Data.Functions;
+
+namespace Intelibill.Licensing.Infrastructure.Data;
+
+public sealed partial class LicensingDbContext
+{
+
+    [DbFunction("receive_refund_hint", "public")]
+    internal static bool? ReceiveRefundHintValue(
+        Guid? argument0,
+        string? argument1,
+        string? argument2,
+        string? argument3,
+        string? argument4,
+        string? argument5,
+        string? argument6,
+        string? argument7,
+        string? argument8,
+        byte[]? argument9,
+        byte[]? argument10,
+        DateTimeOffset? argument11) => throw new InvalidOperationException("Use only in database queries.");
+
+    internal IQueryable<ReceiveRefundHintResult> ReceiveRefundHint(
+        Guid? argument0,
+        string? argument1,
+        string? argument2,
+        string? argument3,
+        string? argument4,
+        string? argument5,
+        string? argument6,
+        string? argument7,
+        string? argument8,
+        byte[]? argument9,
+        byte[]? argument10,
+        DateTimeOffset? argument11) =>
+        FromExpression(
+            SingleValueQuery
+        .Select(
+            () => new ReceiveRefundHintResult
+            {
+                Value = ReceiveRefundHintValue(
+            argument0,
+            argument1,
+            argument2,
+            argument3,
+            argument4,
+            argument5,
+            argument6,
+            argument7,
+            argument8,
+            argument9,
+            argument10,
+            argument11)
+            }));
+}

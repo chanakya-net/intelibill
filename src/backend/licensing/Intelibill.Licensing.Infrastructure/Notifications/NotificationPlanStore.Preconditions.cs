@@ -1,3 +1,5 @@
+using Intelibill.Licensing.Infrastructure.Data;
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Entities;
@@ -114,17 +116,29 @@ internal sealed partial class NotificationPlanStore
         }
     }
 
-    private async Task<ExistingJobSets> LoadExistingKeysAsync(
-        Guid accountId,
-        Guid[] sourceIds,
-        CancellationToken ct)
+    private async Task<ExistingJobSets> LoadExistingKeysAsync(Guid accountId, Guid[] sourceIds, CancellationToken ct)
     {
-        var rows = await db.Database.SqlQuery<ExistingJobRow>($"""
-            SELECT id, scope_kind, scope_id, recipient_key, recipient_user_id, purpose, source_kind, source_id,
-                source_revision, threshold, destination_hash, allowed_channels
-            FROM public.effective_notification_jobs
-            WHERE account_id = {accountId} AND source_id = ANY({sourceIds})
-            """).ToListAsync(ct);
+        var rows = await (
+            from persistedRow175 in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.EffectiveNotificationJobsView>()
+            .AsNoTracking()
+            where ((persistedRow175.AccountId != null
+                && persistedRow175.AccountId == accountId)
+                && (persistedRow175.SourceId != null
+                && (sourceIds).Contains((System.Guid)persistedRow175.SourceId!)))
+            select new ExistingJobRow(
+                (Guid)persistedRow175.Id!,
+                persistedRow175.ScopeKind!,
+                (Guid)persistedRow175.ScopeId!,
+                persistedRow175.RecipientKey!,
+                (Guid?)persistedRow175.RecipientUserId,
+                persistedRow175.Purpose!,
+                persistedRow175.SourceKind!,
+                (Guid)persistedRow175.SourceId!,
+                persistedRow175.SourceRevision!,
+                persistedRow175.Threshold!,
+                persistedRow175.DestinationHash,
+                persistedRow175.AllowedChannels!))
+            .ToListAsync(ct);
         return new ExistingJobSets(rows);
     }
 
@@ -134,35 +148,33 @@ internal sealed partial class NotificationPlanStore
         CancellationToken ct)
     {
         var userIds = writes
-            .Where(write => write.Audience == LicenseNoticesV1.AudienceCommercialBillingRole && write.RecipientUserId is not null)
-            .Select(write => write.RecipientUserId!.Value)
-            .Distinct()
-            .OrderBy(id => id)
-            .ToArray();
+            .Where(
+                write => write.Audience == LicenseNoticesV1.AudienceCommercialBillingRole
+                && write.RecipientUserId is not null)
+            .Select(write => write.RecipientUserId!.Value).Distinct()
+            .OrderBy(id => id).ToArray();
         var active = new Dictionary<Guid, int>();
         foreach (var userId in userIds)
         {
-            await db.Database.ExecuteSqlAsync(
-                $"SELECT set_config('app.billing_actor_id', {userId.ToString("D")}, true)",
-                ct);
-            var rows = await db.Database.SqlQuery<MemberLockRow>($"""
-                SELECT merchant_user_id, revision
-                FROM public.billing_account_members
-                WHERE account_id = {accountId}
-                  AND merchant_user_id = {userId}
-                  AND status = {(int)BillingAccountMemberStatus.Active}
-                  AND role IN ({(int)BillingAccountRole.Owner}, {(int)BillingAccountRole.Manager})
-                FOR SHARE
-                """).ToListAsync(ct);
+            await db.SetLocalConfigAsync(LicensingSessionSetting.BillingActorId, userId.ToString("D"), ct);
+            var rows = await (
+                from persistedRow176 in db.Set<Intelibill.Licensing.Domain.Entities.BillingAccountMember>()
+                .AsNoTracking()
+                where ((((persistedRow176.AccountId == accountId)
+                    && (persistedRow176.MerchantUserId == userId))
+                    && (persistedRow176.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus.Active)))
+                    && (persistedRow176.Role == (Intelibill.Licensing.Domain.Entities.BillingAccountRole)((int)BillingAccountRole.Owner)
+                    || persistedRow176.Role == (Intelibill.Licensing.Domain.Entities.BillingAccountRole)((int)BillingAccountRole.Manager)))
+                select new MemberLockRow(persistedRow176.MerchantUserId, (int)persistedRow176.Revision))
+                .ForShare()
+                .ToListAsync(ct);
             if (rows is [var found])
                 active[found.MerchantUserId] = found.Revision;
         }
 
         if (userIds.Length > 0)
         {
-            await db.Database.ExecuteSqlAsync(
-                $"SELECT set_config('app.billing_actor_id', {string.Empty}, true)",
-                ct);
+            await db.SetLocalConfigAsync(LicensingSessionSetting.BillingActorId, string.Empty, ct);
         }
 
         return active;
@@ -174,24 +186,25 @@ internal sealed partial class NotificationPlanStore
         CancellationToken ct)
     {
         var contactIds = writes
-            .Where(write => write.Audience == LicenseNoticesV1.AudienceCommercialContact && write.ContactId is not null)
-            .Select(write => write.ContactId!.Value)
-            .Distinct()
-            .OrderBy(id => id)
-            .ToArray();
+            .Where(
+                write => write.Audience == LicenseNoticesV1.AudienceCommercialContact
+                && write.ContactId is not null)
+            .Select(write => write.ContactId!.Value).Distinct()
+            .OrderBy(id => id).ToArray();
         var eligible = new Dictionary<Guid, int>();
         foreach (var contactId in contactIds)
         {
-            var rows = await db.Database.SqlQuery<ContactLockRow>($"""
-                SELECT id, revision
-                FROM public.billing_notice_contacts
-                WHERE account_id = {accountId}
-                  AND id = {contactId}
-                  AND verified_at IS NOT NULL
-                  AND opted_in_at IS NOT NULL
-                  AND revoked_at IS NULL
-                FOR SHARE
-                """).ToListAsync(ct);
+            var rows = await (
+                from persistedRow177 in db.Set<Intelibill.Licensing.Domain.Entities.BillingNoticeContact>()
+                .AsNoTracking()
+                where (((((persistedRow177.AccountId == accountId)
+                    && (persistedRow177.Id == contactId))
+                    && (persistedRow177.VerifiedAt != null))
+                    && (persistedRow177.OptedInAt != null))
+                    && (persistedRow177.RevokedAt == null))
+                select new ContactLockRow(persistedRow177.Id, (int)persistedRow177.Revision))
+                .ForShare()
+                .ToListAsync(ct);
             if (rows is [var found])
                 eligible[found.Id] = found.Revision;
         }

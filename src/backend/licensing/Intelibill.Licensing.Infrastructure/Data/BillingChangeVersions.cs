@@ -50,6 +50,7 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
 
     internal static async Task OrderAsync(LicensingDbContext db, Guid account, Guid order, CancellationToken ct)
     {
+        // Raw SQL reason: Pre-commit version coalescing and pg_notify must flush on the existing transaction before its commit.
         var orderAudience = await db.Database.SqlQuery<OrderAudience>($"""
             SELECT CASE WHEN snapshot ? 'increase' THEN {ActorOnly}
                         WHEN snapshot ? 'reduction' THEN {OwnerOnly} ELSE {Shared} END AS audience, actor_id
@@ -94,6 +95,7 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
         if (Command(transaction, eventData.TransactionId) is { } command)
         {
             await using (command)
+                // Raw SQL reason: Pre-commit version coalescing and pg_notify must flush on the existing transaction before its commit.
                 await command.ExecuteNonQueryAsync(cancellationToken);
         }
         return result;
@@ -152,11 +154,13 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
         // A catalogue-only change wrote its own stamp and has no account or actor rows to flush.
         if (accounts.Count == 0 && changes.Actors.Count == 0 && changes.PrivateOrders.Count == 0)
         {
+            // Raw SQL reason: Pre-commit version coalescing and pg_notify must flush on the existing transaction before its commit.
             var notify = new NpgsqlCommand(NotifySql, tx.Connection, tx);
             notify.Parameters.AddWithValue("hint", hint);
             return notify;
         }
 
+        // Raw SQL reason: Pre-commit version coalescing and pg_notify must flush on the existing transaction before its commit.
         var command = new NpgsqlCommand(FlushSql + NotifySql, tx.Connection, tx);
         command.Parameters.AddWithValue("hint", hint);
         command.Parameters.AddWithValue("accounts", accounts.Keys.ToArray());

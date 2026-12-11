@@ -1,3 +1,5 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
+using Intelibill.Shared.Web.Persistence;
 using System.Text.Json;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Licensing.Domain.Entities;
@@ -10,19 +12,29 @@ internal sealed partial class ClosureStore
 {
     public Task<bool> AccountClosedAsync(Guid account, CancellationToken ct) => AccountClosedAsync(db, account, ct);
 
-    internal static Task<bool> AccountClosedAsync(Data.LicensingDbContext context, Guid account, CancellationToken ct) =>
-        context.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.operational_closures WHERE account_id = {account} AND shop_id IS NULL) AS "Value"
-            """).SingleAsync(ct);
+    internal static Task<bool> AccountClosedAsync(
+        Data.LicensingDbContext context,
+        Guid account,
+        CancellationToken ct) =>
+        context.Set<OperationalClosureRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => (persistedRow.AccountId == account
+            && persistedRow.ShopId == null))
+        .AnyAsync(ct);
 
     public async Task<int?> BillingOwnerRevisionAsync(Guid account, Guid actor, CancellationToken ct)
     {
-        var rows = await db.Database.SqlQuery<int>($"""
-            SELECT revision AS "Value" FROM public.billing_account_members WHERE account_id = {account}
-                AND merchant_user_id = {actor} AND role = {(int)BillingAccountRole.Owner}
-                AND status = {(int)BillingAccountMemberStatus.Active}
-            FOR SHARE
-            """).ToListAsync(ct);
+        var rows = await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccountMember>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => (((persistedRow.AccountId == account
+                && persistedRow.MerchantUserId == actor)
+                && persistedRow.Role == (Intelibill.Licensing.Domain.Entities.BillingAccountRole)((int)BillingAccountRole.Owner))
+                && persistedRow.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus.Active)))
+            .ForShare()
+            .Select(persistedRow => (int)persistedRow.Revision)
+            .ToListAsync(ct);
         return rows is [var revision] ? revision : null;
     }
 
@@ -33,6 +45,7 @@ internal sealed partial class ClosureStore
     public Task<SavedClosureProposal?> ProposalByOperationAsync(Guid account, Guid operation, CancellationToken ct) =>
         ReadProposalAsync(ProposalRows(account).Where(row => row.OperationKey == operation), ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private IQueryable<ProposalRow> ProposalRows(Guid account) => db.Database.SqlQuery<ProposalRow>($"""
         SELECT id, ordinal, account_id, coalesce(operation_key, id) AS operation_key,
             actor_id, billing_revision, scope_digest, scope::text, recorded_at, expires_at
@@ -46,19 +59,24 @@ internal sealed partial class ClosureStore
             JsonSerializer.Deserialize<ClosureTargetV1[]>(row.Scope, EntitlementSnapshotsV1.Json)!, row.RecordedAt, row.ExpiresAt);
     }
 
-    public Task InsertProposalAsync(SavedClosureProposal item, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
-        INSERT INTO public.operational_closure_proposals
-            (id, account_id, operation_key, actor_id, billing_revision, financial_treatment, scope_digest, scope, recorded_at, expires_at)
-        VALUES ({item.Id}, {item.AccountId}, {item.OperationKey}, {item.ActorId}, {item.BillingRevision}, {ShopClosuresV1.FinancialTreatment},
-            {item.ScopeDigest}, {JsonSerializer.Serialize(item.Targets, EntitlementSnapshotsV1.Json)}::jsonb,
-            {item.RecordedAt}, {item.ExpiresAt})
-        """, ct);
+    public async Task InsertProposalAsync(SavedClosureProposal item, CancellationToken ct)
+    {
+        var statementRow = CreateOperationalClosureProposalRecordForInsertProposal(item);
+        await using var statementWrite = await db.CreateStatementWriteAsync(ct);
+        statementWrite.Add(statementRow);
+        await statementWrite.SaveChangesAsync(ct);
+    }
 
-    public Task<Guid[]> ReadNoticesAsync(Guid account, Guid proposal, CancellationToken ct) => db.Database.SqlQuery<Guid>($"""
-        SELECT DISTINCT shop_id AS "Value" FROM public.operational_closure_consent_notices
-        WHERE account_id = {account} AND proposal_id = {proposal}
-        """).ToArrayAsync(ct);
+    public Task<Guid[]> ReadNoticesAsync(Guid account, Guid proposal, CancellationToken ct) =>
+        (
+        from persistedRow119 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.OperationalClosureConsentNoticeRecord>()
+        .AsNoTracking()
+        where ((persistedRow119.AccountId == account)
+            && (persistedRow119.ProposalId == proposal))
+        select persistedRow119.ShopId).Distinct()
+        .ToArrayAsync(ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     public Task<bool> FindConsentOutcomeAsync(OwnerClosureNoticeV1 notice, Guid shop, Guid actor, Guid operation, CancellationToken ct) =>
         db.Database.SqlQuery<bool>($"""
             WITH notices AS (
@@ -74,6 +92,7 @@ internal sealed partial class ClosureStore
                 OR EXISTS (SELECT FROM finalized_target WHERE consent_id = {notice.ConsentId}) AS "Value"
             """).SingleAsync(ct);
 
+    // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
     public Task RecordNoticeAsync(Guid account, Guid proposal, Guid shop, Guid actor, Guid operation, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.operational_closure_consent_notices (proposal_id, account_id, shop_id, actor_id, operation_key)

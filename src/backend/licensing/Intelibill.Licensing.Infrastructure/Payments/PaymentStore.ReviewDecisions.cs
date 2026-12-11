@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -39,26 +40,66 @@ internal sealed partial class PaymentStore
             Encoding.UTF8.GetBytes(Canonical(command)));
     }
 
-    public async Task SaveDecisionAsync(Guid account, Guid order, AdminSessionCaller caller, PaymentReviewDecision decision, ReviewPaymentCommand command,
-        string? acceptedSourceHash, string? recoveryPolicy, CancellationToken ct)
+    public async Task SaveDecisionAsync(
+        Guid account,
+        Guid order,
+        AdminSessionCaller caller,
+        PaymentReviewDecision decision,
+        ReviewPaymentCommand command,
+        string? acceptedSourceHash,
+        string? recoveryPolicy,
+        CancellationToken ct)
     {
         var protectedPayload = ReviewProtector(account, decision.CaseId, decision.OperationKey).Protect(Canonical(command));
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.payment_review_decisions (account_id, case_id, operation_key, admin_id, session_id, action, disposition,
-                mfa_verified_at, decided_at, protected_payload, term_id, accepted_source_hash, reviewed_source_hash, recovery_policy)
-            VALUES ({account}, {decision.CaseId}, {decision.OperationKey}, {caller.AdminId}, {caller.SessionId},
-                {decision.Action}, {decision.Disposition}, {decision.MfaVerifiedAt}, {decision.DecidedAt}, {protectedPayload},
-                {decision.TermId}, {acceptedSourceHash}, {command.SourceHash}, {recoveryPolicy})
-            """, ct);
+        {
+            var statementRow = new Intelibill.Licensing.Infrastructure.Data.Records.PaymentReviewDecisionRecord
+            {
+
+                AccountId = account,
+                CaseId = decision.CaseId,
+                OperationKey = decision.OperationKey,
+                AdminId = caller.AdminId,
+                SessionId = caller.SessionId,
+                Action = decision.Action,
+                Disposition = decision.Disposition,
+                MfaVerifiedAt = decision.MfaVerifiedAt,
+                DecidedAt = decision.DecidedAt,
+                ProtectedPayload = protectedPayload,
+                TermId = decision.TermId,
+                AcceptedSourceHash = acceptedSourceHash,
+                ReviewedSourceHash = command.SourceHash,
+                RecoveryPolicy = recoveryPolicy,
+            };
+            await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+            {
+                statementWrite.Add(statementRow);
+                await statementWrite.SaveChangesAsync(ct);
+            }
+        }
+
         await BillingChangeVersions.OrderAsync(db, account, order, ct);
     }
 
-    private Task<ReviewDecisionRow?> FindReviewDecisionRowAsync(Guid account, Guid key, bool byOperation, CancellationToken ct) =>
-        db.Database.SqlQuery<ReviewDecisionRow>($"""
-            SELECT case_id, operation_key, disposition, admin_id, decided_at, mfa_verified_at, protected_payload, term_id
-            FROM public.payment_review_decisions WHERE account_id = {account} AND
-                CASE WHEN {byOperation} THEN operation_key = {key} ELSE case_id = {key} END
-            """).SingleOrDefaultAsync(ct);
+    private Task<ReviewDecisionRow?> FindReviewDecisionRowAsync(
+        Guid account,
+        Guid key,
+        bool byOperation,
+        CancellationToken ct) =>
+        (
+        from persistedRow69 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.PaymentReviewDecisionRecord>()
+        .AsNoTracking()
+        where ((persistedRow69.AccountId == account)
+            && (byOperation ? (persistedRow69.OperationKey == key) : (persistedRow69.CaseId == key)))
+        select new ReviewDecisionRow(
+            persistedRow69.CaseId,
+            persistedRow69.OperationKey,
+            persistedRow69.Disposition,
+            persistedRow69.AdminId,
+            persistedRow69.DecidedAt,
+            persistedRow69.MfaVerifiedAt,
+            persistedRow69.ProtectedPayload,
+            (Guid?)persistedRow69.TermId))
+        .SingleOrDefaultAsync(ct);
 
     private IDataProtector ReviewProtector(Guid account, Guid id, Guid key) =>
         protection.CreateProtector("InteliBill.Licensing.PaymentReview/1", account.ToString("D"), id.ToString("D"), key.ToString("D"));
