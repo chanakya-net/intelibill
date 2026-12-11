@@ -38,17 +38,16 @@ public sealed class SupplierBillPoster(
         return await StageLedgerAsync(bill, SupplierLedgerEntryType.BillRecorded, bill.PayableAmount, bill.BookingDate, bill.CreatedBy, ct);
     }
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal async Task<ErrorOr<Success>> StageReversalAsync(
         SupplierBill bill,
         IReadOnlyList<PurchaseReceiptValue> lots,
-        DateOnly date,
-        GstReturnMonth returnMonth,
+        (DateOnly Date, GstReturnMonth ReturnMonth) period,
         Guid actor,
         DateTimeOffset now,
         CancellationToken ct)
-#pragma warning restore IB1004
     {
+        var (date, returnMonth) = period;
+
         foreach (var lot in lots)
         {
             lot.UnlinkBill();
@@ -70,7 +69,7 @@ public sealed class SupplierBillPoster(
             return new SupplierBillPosting(null);
         }
 
-        var entry = SupplierLedgerEntry.CreateForBill(bill.ShopId, bill.SupplierId, bill.Id, type, amount, date, actor);
+        var entry = SupplierLedgerEntry.CreateForBill((bill.ShopId, bill.SupplierId, bill.Id), type, amount, date, actor);
         if (entry.IsError)
         {
             return entry.Errors;

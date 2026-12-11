@@ -89,30 +89,20 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
         var version = session.Version;
         var source = TillSourceRecord.Record(
             session,
-            TillMovementSource.OnlineSale,
-            Guid.NewGuid(),
-            "sale",
-            "op",
-            user.Id,
-            now,
-            now,
-            null,
-            null,
+            (TillMovementSource.OnlineSale, Guid.NewGuid(), "sale"),
+            ("op", user.Id),
+            (now, now),
+            (null, null),
             new(0, 0, 20m)).Value;
         RecordTillMovement(context, now, user, session, source);
         await context.SaveChangesAsync();
         Assert.NotEqual(version, session.Version);
         var duplicate = TillSourceRecord.Record(
             session,
-            TillMovementSource.OnlineSale,
-            source.SourceId,
-            "sale",
-            "other-operation",
-            user.Id,
-            now,
-            now,
-            null,
-            null,
+            (TillMovementSource.OnlineSale, source.SourceId, "sale"),
+            ("other-operation", user.Id),
+            (now, now),
+            (null, null),
             new()).Value;
         context.Add(duplicate);
         var replayFailure = await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
@@ -151,10 +141,8 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
             session,
             source,
             1,
-            new(ReceiptTenderMethod.Cash, 300m, 500m, 200m, null, null),
-            1m,
-            user.Id,
-            now,
+            (new(ReceiptTenderMethod.Cash, 300m, 500m, 200m, null, null), 1m),
+            (user.Id, now),
             null).Value;
         context.AddRange(source, movement);
     }
@@ -250,8 +238,8 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
         await Assert.ThrowsAsync<InvalidOperationException>(() => firstRepository.LockSessionAsync(shop.Id, stale.Id));
         await using var second = CreateContext();
         var secondSession = (await new TillRepository(second).GetSessionAsync(shop.Id, stale.Id))!;
-        var source = TillSourceRecord.Record(secondSession, TillMovementSource.OnlineSale, Guid.NewGuid(), "credit-only", "op", user.Id,
-            stale.OpenedAt, stale.OpenedAt, null, null, new(0m, 0m, 50m)).Value;
+        var source = TillSourceRecord.Record(secondSession, (TillMovementSource.OnlineSale, Guid.NewGuid(), "credit-only"), ("op", user.Id),
+            (stale.OpenedAt, stale.OpenedAt), (null, null), new(0m, 0m, 50m)).Value;
         second.Add(source);
         await second.SaveChangesAsync();
         await using var transaction = await first.Database.BeginTransactionAsync();

@@ -44,7 +44,7 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
         var mismatch = AddBill(db, key, supplier, "INV-6", october, ItcEligibility.Eligible);
         var suppressed = AddBill(db, key, supplier, "INV-7", october, ItcEligibility.Eligible);
         var ineligible = Gstr2bMatchCase.Open(key, "old-case-key", Gstr2bMatchOutcome.OnlyInBooks,
-            null, suppressed.Id, suppressed.SupplierGstin, Guid.NewGuid(), Now);
+            (null, suppressed.Id), suppressed.SupplierGstin, (Guid.NewGuid(), Now));
         var resolution = ineligible.MarkIneligible(
             Gstr2bIneligibilityReason.DuplicateClaim, "Already claimed", ineligible.OpenedBy, Now);
         Assert.False(resolution.IsError);
@@ -158,8 +158,13 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
 #pragma warning restore IB1004
     {
         var documentKinds = kinds ?? [Gstr2bDocumentKind.Invoice];
-        var import = Gstr2bImport.Create(key, 1, Gstr2bSourceFormat.Json, null, null, new string('a', 64), statement, documentKinds.Length,
-            default, Guid.NewGuid(), Now);
+        var import = Gstr2bImport.Create(
+            key,
+            1,
+            (Gstr2bSourceFormat.Json, null, null),
+            (new string('a', 64), statement),
+            (documentKinds.Length, default),
+            (Guid.NewGuid(), Now));
         var lines = documentKinds.Select(kind => Gstr2bLine.Create(import, new Gstr2bDocumentData(section, kind,
             supplierGstin, null, null, null, "INV-1", new DateOnly(2026, 9, 8), "INV-1", new DateOnly(2026, 9, 8),
             580m, "29", false, availability, null, new Gstr2bAmounts(500m, 80m, 0m, 0m, 0m), null, null)))
@@ -431,8 +436,13 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
     private static async Task<Gstr2bImport> AddMatchesAsync(
         IGstr2bRepository repository, Gstr2bPeriodKey key, IReadOnlyList<PortalMatch> inputs)
     {
-        var import = Gstr2bImport.Create(key, 1, Gstr2bSourceFormat.Json, null, null, new string('a', 64), "{}", inputs.Count,
-            default, Guid.NewGuid(), Now);
+        var import = Gstr2bImport.Create(
+            key,
+            1,
+            (Gstr2bSourceFormat.Json, null, null),
+            (new string('a', 64), "{}"),
+            (inputs.Count, default),
+            (Guid.NewGuid(), Now));
         var lines = new List<Gstr2bLine>();
         var matches = new List<Gstr2bMatch>();
         foreach (var input in inputs)
@@ -446,7 +456,7 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
             if (input.IsReportable)
             {
                 matches.Add(Gstr2bMatch.Create(import, Assert.IsType<string>(line.MatchKey), input.Outcome,
-                    line.Id, bill.Id, Gstr2bDifference.None, default, false));
+                    (line.Id, bill.Id), (Gstr2bDifference.None, default), false));
             }
         }
 

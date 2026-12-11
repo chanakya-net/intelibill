@@ -27,9 +27,7 @@ public sealed class GstFilingProfileHistoryTests
             effectiveFrom,
             frequency,
             band,
-            ActorId,
-            Now,
-            reason);
+            (ActorId, Now, reason));
 
     private static Shop CreateShopWithRegime(TaxRegime regime)
     {

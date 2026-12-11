@@ -56,16 +56,25 @@ public sealed class ExportProfitLossQueryHandler(
         }
 
         var report = await reportBuilder.BuildAsync(
-            query.ShopId,
-            shop.BusinessTimeZoneId,
-            from,
-            to,
+            (query.ShopId, shop.BusinessTimeZoneId),
+            (from, to),
             query.Type,
             query.Search,
             shop.InventoryCostBasisSince,
             cancellationToken);
 
-        var dataset = new ProfitLossExportDatasetDto(
+        var dataset = BuildDataset(query, shop, user, report);
+        return await excelRenderer.RenderAsync(dataset, cancellationToken);
+    }
+#pragma warning restore CA1062
+
+    private static ProfitLossExportDatasetDto BuildDataset(
+        ExportProfitLossQuery query,
+        Domain.Entities.Shop shop,
+        Domain.Entities.User user,
+        ProfitLossReportBuildResult report)
+    {
+        return new ProfitLossExportDatasetDto(
             new ProfitLossExportMetadataDto(
                 shop.Name,
                 shop.Address,
@@ -88,10 +97,7 @@ public sealed class ExportProfitLossQueryHandler(
                 report.Summary.CancellationAmount,
                 report.Summary.CancellationCount),
             report.Items.Select(ToExportRow).ToList());
-
-        return await excelRenderer.RenderAsync(dataset, cancellationToken);
     }
-#pragma warning restore CA1062
 
     private static ProfitLossExportRowDto ToExportRow(ProfitLossReportItemDto row) =>
         new ProfitLossExportRowDto(

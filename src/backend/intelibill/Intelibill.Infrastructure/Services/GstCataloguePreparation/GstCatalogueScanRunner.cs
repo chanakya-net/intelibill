@@ -206,7 +206,7 @@ internal sealed partial class GstCatalogueScanRunner(
         var included = itemBatches.Count > 0 ? itemBatches[0].TaxIncluded : item.DefaultTaxIncluded;
 
         var localFirst = GstCatalogueEvidenceEvaluator.EvaluateItem(
-            item, itemBatches, supplierEvidence, null, null, false, batch.Target, evaluatedAt);
+            item, itemBatches, new(supplierEvidence, null, null, false), batch.Target, evaluatedAt);
         if (localFirst.Status is GstCatalogueScanRowStatus.Applied or GstCatalogueScanRowStatus.ReadyToApply
             || localFirst.ReviewReasonCode == GstCatalogueEvidenceEvaluator.ReasonConflictingLots)
         {
@@ -219,8 +219,11 @@ internal sealed partial class GstCatalogueScanRunner(
         var lookupName = barcodeResult?.ProductName ?? item.Name;
         var (hsnSuggestions, hsnFailed) = await lookupClient.LookupHsnAsync(lookupName, hsnLookupCache, ct);
         var outcome = GstCatalogueEvidenceEvaluator.EvaluateItem(
-            item, itemBatches, supplierEvidence, barcodeResult, hsnSuggestions,
-            barcodeFailed || hsnFailed, batch.Target, evaluatedAt);
+            item, itemBatches, new(
+                    supplierEvidence,
+                    barcodeResult,
+                    hsnSuggestions,
+                    barcodeFailed || hsnFailed), batch.Target, evaluatedAt);
         return new EvaluatedScanRow(
             row.Id, row.SellableKind, item.Id, outcome, item.Version, lotsHash,
             price, item.HsnCode, item.SupplyClass, rate, included);

@@ -135,8 +135,12 @@ public sealed class TillPostingService(ITillRepository tills, IShopRepository sh
             return TillErrors.DuplicateSource;
         }
         // Everything that can reject the posting is checked before the domain methods advance counters.
-        var recorded = TillSourceRecord.Record(session, source.SourceType, source.SourceId, source.Purpose, source.OperationKey,
-            actorId, source.OccurredAt, clock.UtcNow, source.Reason, acquisition.Override,
+        var recorded = TillSourceRecord.Record(
+            session,
+            (source.SourceType, source.SourceId, source.Purpose),
+            (source.OperationKey, actorId),
+            (source.OccurredAt, clock.UtcNow),
+            (source.Reason, acquisition.Override),
             new(source.StoreCreditIssued, source.StoreCreditRedeemed, source.ReceivableChange));
         if (recorded.IsError)
         {
@@ -146,7 +150,13 @@ public sealed class TillPostingService(ITillRepository tills, IShopRepository sh
         TillMovement? movement = null;
         if (source.Lines.Count == 1)
         {
-            var result = TillMovement.Record(session, recorded.Value, 1, source.Lines[0], source.Direction, actorId, clock.UtcNow, null);
+            var result = TillMovement.Record(
+                session,
+                recorded.Value,
+                1,
+                (source.Lines[0], source.Direction),
+                (actorId, clock.UtcNow),
+                null);
             if (result.IsError)
             {
                 throw new InvalidOperationException("A prevalidated till movement was rejected.");

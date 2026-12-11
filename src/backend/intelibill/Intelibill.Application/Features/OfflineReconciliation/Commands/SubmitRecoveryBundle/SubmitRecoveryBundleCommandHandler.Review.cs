@@ -205,8 +205,9 @@ public sealed partial class SubmitRecoveryBundleCommandHandler
         CancellationToken cancellationToken)
     {
         var issue = await varianceAnalyzer.OpenOrAttachLicenceHistoryAsync(
-            held.Context.ShopId, null, held.ClientSaleId, held.Context.DeviceId, held.InvoiceNumber,
-            held.SubmissionId, held.CaseCreatedByUserId, reason, observation, held.Now, cancellationToken);
+            new(held.Context.ShopId, null, held.ClientSaleId, held.Context.DeviceId), (
+                    held.InvoiceNumber,
+                    held.SubmissionId), held.CaseCreatedByUserId, (reason, observation, held.Now), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var status = issue.Status == ReconciliationCaseStatus.Escalated
             ? RecoveryInvoiceStatus.Escalated
@@ -271,8 +272,8 @@ public sealed partial class SubmitRecoveryBundleCommandHandler
         string? message,
         CancellationToken cancellationToken) =>
         varianceAnalyzer.AddReviewIssueAsync(
-            held.Context.ShopId, saleId, held.ClientSaleId, held.Context.DeviceId,
-            issueType, reason.Code, message ?? reason.Description, held.CaseCreatedByUserId,
+            new(held.Context.ShopId, saleId, held.ClientSaleId, held.Context.DeviceId),
+            (issueType, reason.Code, message ?? reason.Description), held.CaseCreatedByUserId,
             cancellationToken, held.InvoiceNumber, held.SubmissionId);
 
     private static RecoveryInvoiceResultDto ExistingCaseResult(HeldInvoice held, ReconciliationIssue open) =>

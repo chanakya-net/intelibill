@@ -43,21 +43,19 @@ public sealed class RealtimeConnectionLease : BaseEntity
 
     private RealtimeConnectionLease() { }
 
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static RealtimeConnectionLease Open(
-        string connectionId,
-        string instanceId,
-        string hubName,
-        Guid userId,
-        Guid sessionId,
-        Guid shopId,
-        string? shopRole,
-        long securityVersion,
-        long scopeVersion,
-        DateTimeOffset connectedAt,
-        DateTimeOffset expiresAt) =>
-#pragma warning restore IB1004
-        new()
+        (string ConnectionId, string InstanceId, string HubName) connection,
+        (Guid UserId, Guid SessionId) identity,
+        (Guid ShopId, string? ShopRole) scope,
+        (long SecurityVersion, long ScopeVersion) versions,
+        (DateTimeOffset ConnectedAt, DateTimeOffset ExpiresAt) lifetime)
+    {
+        var (connectionId, instanceId, hubName) = connection;
+        var (userId, sessionId) = identity;
+        var (shopId, shopRole) = scope;
+        var (securityVersion, scopeVersion) = versions;
+        var (connectedAt, expiresAt) = lifetime;
+        return new()
         {
             ConnectionId = connectionId,
             InstanceId = instanceId,
@@ -71,27 +69,26 @@ public sealed class RealtimeConnectionLease : BaseEntity
             ConnectedAt = connectedAt,
             ExpiresAt = expiresAt,
         };
+    }
 
     public bool IsExpired(DateTimeOffset now) => now >= ExpiresAt;
 
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     /// <summary>
     /// Re-points an existing row at a reconnect that reused the connection id. The authority is
     /// restated rather than merged: what was admitted last is what the dispatcher must check.
     /// </summary>
     public void Rebind(
-        string instanceId,
-        string hubName,
-        Guid userId,
-        Guid sessionId,
-        Guid shopId,
-        string? shopRole,
-        long securityVersion,
-        long scopeVersion,
-        DateTimeOffset connectedAt,
-        DateTimeOffset expiresAt)
-#pragma warning restore IB1004
+        (string InstanceId, string HubName) connection,
+        (Guid UserId, Guid SessionId) identity,
+        (Guid ShopId, string? ShopRole) scope,
+        (long SecurityVersion, long ScopeVersion) versions,
+        (DateTimeOffset ConnectedAt, DateTimeOffset ExpiresAt) lifetime)
     {
+        var (instanceId, hubName) = connection;
+        var (userId, sessionId) = identity;
+        var (shopId, shopRole) = scope;
+        var (securityVersion, scopeVersion) = versions;
+        var (connectedAt, expiresAt) = lifetime;
         InstanceId = instanceId;
         HubName = hubName;
         UserId = userId;

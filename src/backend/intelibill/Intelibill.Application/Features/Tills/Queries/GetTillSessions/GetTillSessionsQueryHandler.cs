@@ -15,8 +15,7 @@ public sealed class GetTillSessionsQueryHandler(TillReadService service)
             query.ActorUserId,
             query.State,
             query.BusinessDate,
-            query.Page,
-            query.PageSize,
+            (query.Page, query.PageSize),
             ct);
 #pragma warning restore CA1062
 }

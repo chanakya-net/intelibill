@@ -29,19 +29,17 @@ public sealed class PurchaseReceiptCostAdjustment : BaseEntity
 
     private PurchaseReceiptCostAdjustment() { }
 
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<PurchaseReceiptCostAdjustment> Create(
         Guid shopId,
-        Guid purchaseReceiptValueId,
-        Guid inventoryBatchId,
-        decimal priorTotalCost,
-        decimal revisedTotalCost,
+        (Guid PurchaseReceiptValueId, Guid InventoryBatchId) source,
+        (decimal PriorTotalCost, decimal RevisedTotalCost) cost,
         string reason,
         Guid? supplierLedgerEntryId,
-        DateTimeOffset performedAt,
-        Guid performedBy)
-#pragma warning restore IB1004
+        (DateTimeOffset PerformedAt, Guid PerformedBy) audit)
     {
+        var (purchaseReceiptValueId, inventoryBatchId) = source;
+        var (priorTotalCost, revisedTotalCost) = cost;
+        var (performedAt, performedBy) = audit;
         if (priorTotalCost < 0 || revisedTotalCost < 0)
         {
             return Error.Validation("PurchaseReceipt.TotalCostInvalid", "Receipt totals cannot be negative.");

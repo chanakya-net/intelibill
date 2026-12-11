@@ -166,10 +166,8 @@ public sealed partial class AuditSlice2cOperationsTests
         var credit = SupplierReturnCredit.Create(
             ShopId,
             supplierReturn.Id,
-            ActorId,
-            FixedNow.AddHours(1),
-            FixedDate,
-            "Asia/Kolkata",
+            (ActorId, FixedNow.AddHours(1)),
+            (FixedDate, "Asia/Kolkata"),
             "Credit note received",
             "CN-77").Value;
         var creditLineResult = SupplierReturnCreditLine.Create(ShopId, credit.Id, returnLine.Id, receiptValueId, 180m, Guid.NewGuid());
@@ -184,14 +182,11 @@ public sealed partial class AuditSlice2cOperationsTests
 
         var costAdjustment = PurchaseReceiptCostAdjustment.Create(
             ShopId,
-            receiptValueId,
-            batchId,
-            1000m,
-            1150m,
+            (receiptValueId, batchId),
+            (1000m, 1150m),
             "Freight included on invoice",
             Guid.NewGuid(),
-            FixedNow,
-            ActorId).Value;
+            (FixedNow, ActorId)).Value;
         context.PurchaseReceiptCostAdjustments.Add(costAdjustment);
         await context.SaveChangesAsync();
 
@@ -343,10 +338,7 @@ public sealed partial class AuditSlice2cOperationsTests
         var settlementExpense = Expense.CreateFromSupplierPayment(
             ShopId,
             CategoryId,
-            1200m,
-            "Supplier Contact",
-            "Settlement",
-            FixedDate,
+            (1200m, "Supplier Contact", "Settlement", FixedDate),
             ActorId,
             Guid.NewGuid());
         context.Expenses.Add(settlementExpense);
@@ -411,17 +403,12 @@ public sealed partial class AuditSlice2cOperationsTests
         Assert.False(adjustment.Void(FixedNow.AddMinutes(10), ActorId, "Counted wrongly", Guid.NewGuid()).IsError);
 
         var stockCount = StockCount.Create(
-            ShopId,
-            ItemId,
-            batch.Id,
+            (ShopId, ItemId, batch.Id),
             1,
-            18m,
-            18m,
+            (18m, 18m),
             "Cycle check confirmed",
-            FixedNow,
-            ActorId,
-            null,
-            null).Value;
+            (FixedNow, ActorId),
+            (null, null)).Value;
         context.StockCounts.Add(stockCount);
 
         VerifyQuarantineAudits(context, batch, adjustment);
@@ -452,16 +439,11 @@ public sealed partial class AuditSlice2cOperationsTests
         var policy = new ExpiryPolicy(1, ExpiryMode.Warn, true, true, 30, true);
         var quarantine = BatchDispositionChange.Quarantine(
             batch,
-            "SaleReturn",
-            Guid.NewGuid(),
-            Guid.NewGuid(),
+            ("SaleReturn", Guid.NewGuid(), Guid.NewGuid()),
             Guid.NewGuid(),
             3m,
-            "Expiry.Expired",
-            policy,
-            FixedDate,
-            ActorId,
-            FixedNow);
+            ("Expiry.Expired", policy),
+            (FixedDate, ActorId, FixedNow));
         var disposed = BatchDispositionChange.Consume(
             quarantine,
             "Dispose",
@@ -477,19 +459,15 @@ public sealed partial class AuditSlice2cOperationsTests
         var previousPricing = BatchPricing.Of(batch);
         var revisedTerms = batch.ReviseRetailTerms(
             "B-100",
-            110m,
-            95m,
-            18m,
-            true,
-            FixedDate.AddMonths(3),
-            FixedDate.AddMonths(-1),
+            (110m, 95m),
+            (18m, true),
+            (FixedDate.AddMonths(3), FixedDate.AddMonths(-1)),
             ActorId);
         Assert.False(revisedTerms.IsError);
         var priceRevision = BatchPriceRevision.Create(batch, previousPricing, "Supplier MRP hike", FixedNow, ActorId).Value;
         var expiryRevision = BatchExpiryRevision.Create(
             batch,
-            FixedDate.AddMonths(4),
-            FixedDate.AddMonths(-1),
+            (FixedDate.AddMonths(4), FixedDate.AddMonths(-1)),
             ActorId,
             "Corrected label",
             FixedNow,

@@ -56,18 +56,15 @@ public sealed class GstReturnTransitionRunner(
         IReadOnlyList<DateOnly> CoveredMonths,
         IGstReturnFiguresSource FiguresSource);
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<GstReturnPeriodDetailDto>> PrepareAsync(
-        Guid shopId,
-        Guid actorUserId,
-        GstReturnType returnType,
-        DateOnly periodStart,
+        ReturnTarget returnTarget,
         string expectedHash,
         string operationKey,
         SessionClaims? session,
         CancellationToken cancellationToken)
-#pragma warning restore IB1004
     {
+        var (shopId, actorUserId, returnType, periodStart) = returnTarget;
+
         if (await AuthorizeOwnerAsync(shopId, actorUserId, session, cancellationToken) is { } denial)
         {
             return denial;
@@ -98,20 +95,17 @@ public sealed class GstReturnTransitionRunner(
             cancellationToken);
     }
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<GstReturnPeriodDetailDto>> FileAsync(
-        Guid shopId,
-        Guid actorUserId,
-        GstReturnType returnType,
-        DateOnly periodStart,
+        ReturnTarget returnTarget,
         string expectedHash,
-        string arn,
-        DateOnly filedOn,
+        (string Arn, DateOnly FiledOn) filing,
         string operationKey,
         SessionClaims? session,
         CancellationToken cancellationToken)
-#pragma warning restore IB1004
     {
+        var (shopId, actorUserId, returnType, periodStart) = returnTarget;
+        var (arn, filedOn) = filing;
+
         if (await AuthorizeOwnerAsync(shopId, actorUserId, session, cancellationToken) is { } denial)
         {
             return denial;
@@ -406,3 +400,9 @@ public sealed class GstReturnTransitionRunner(
             _ => type.ToString(),
         };
 }
+
+public readonly record struct ReturnTarget(
+    Guid ShopId,
+    Guid ActorUserId,
+    GstReturnType ReturnType,
+    DateOnly PeriodStart);

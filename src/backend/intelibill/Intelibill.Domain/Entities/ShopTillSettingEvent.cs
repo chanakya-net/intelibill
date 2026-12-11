@@ -11,17 +11,15 @@ public sealed class ShopTillSettingEvent : BaseEntity
     public Guid ActorUserId { get; private set; }
     public string Reason { get; private set; } = string.Empty;
     private ShopTillSettingEvent() { }
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static ShopTillSettingEvent Record(
         Guid shopId,
         bool previous,
         bool enabled,
         int version,
-        Guid actor,
-        string reason,
-        DateTimeOffset now) =>
-#pragma warning restore IB1004
-        new()
+        (Guid Actor, string Reason, DateTimeOffset Now) audit)
+    {
+        var (actor, reason, now) = audit;
+        return new()
         {
             ShopId = shopId,
             PreviousEnabled = previous,
@@ -31,4 +29,5 @@ public sealed class ShopTillSettingEvent : BaseEntity
             Reason = reason,
             CreatedAt = now
         };
+    }
 }

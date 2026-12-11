@@ -145,22 +145,20 @@ public sealed class InventoryBatch : BaseEntity
         return Result.Success;
     }
 
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     /// <summary>
     /// Changes the retail terms and lot details of this batch in place. Quantity, cost, supplier
     /// and identity are untouched: the lot, its stock and its receipt payable stay what they were.
     /// </summary>
     public ErrorOr<Success> ReviseRetailTerms(
         string batchNumber,
-        decimal mrp,
-        decimal salesPrice,
-        decimal taxRatePercent,
-        bool taxIncluded,
-        DateOnly? expiryDate,
-        DateOnly? manufacturingDate,
+        (decimal Mrp, decimal SalesPrice) prices,
+        (decimal TaxRatePercent, bool TaxIncluded) tax,
+        (DateOnly? ExpiryDate, DateOnly? ManufacturingDate) dates,
         Guid updatedBy)
-#pragma warning restore IB1004
     {
+        var (mrp, salesPrice) = prices;
+        var (taxRatePercent, taxIncluded) = tax;
+        var (expiryDate, manufacturingDate) = dates;
         if (IsVoided)
         {
             return Error.Validation("InventoryBatch.Voided", "A voided batch cannot be revised.");

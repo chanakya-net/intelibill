@@ -85,7 +85,7 @@ public sealed class Gstr2bMatchCaseTests
     {
         const string supplier = "29AAACR5055K1ZB";
         var key = new Gstr2bPeriodKey(Guid.NewGuid(), "29ABCTY1234D1ZA", new GstReturnMonth(202610));
-        return Gstr2bMatchCase.Open(key, supplier + "|I|INV1|2026", Gstr2bMatchOutcome.OnlyIn2B, Guid.NewGuid(), null,
-            supplier, Guid.NewGuid(), Now);
+        return Gstr2bMatchCase.Open(key, supplier + "|I|INV1|2026", Gstr2bMatchOutcome.OnlyIn2B, (Guid.NewGuid(), null),
+            supplier, (Guid.NewGuid(), Now));
     }
 }

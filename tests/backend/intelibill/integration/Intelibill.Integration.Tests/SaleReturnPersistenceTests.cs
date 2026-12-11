@@ -35,14 +35,12 @@ public sealed class SaleReturnPersistenceTests(PostgreSqlTestFixture fixture) : 
         var seeded = await SeedReturnAsync(db);
         var saleReturn = await db.SaleReturns.SingleAsync(r => r.ShopId == seeded.ShopId);
         var settlement = SaleReturnSettlement.Create(
-            seeded.ShopId,
-            saleReturn.Id,
+            (seeded.ShopId, saleReturn.Id),
             1,
             ReturnSettlementKind.ExternalRefund,
             118m,
             null,
-            null,
-            null);
+            (null, null));
         db.Add(settlement);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();

@@ -96,18 +96,14 @@ public sealed class Expense : BaseEntity
         return expense;
     }
 
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static Expense CreateFromSupplierPayment(
         Guid shopId,
         Guid categoryId,
-        decimal amount,
-        string paidTo,
-        string? description,
-        DateOnly expenseDate,
+        (decimal Amount, string PaidTo, string? Description, DateOnly ExpenseDate) details,
         Guid actorUserId,
         Guid? supplierLedgerEntryId)
-#pragma warning restore IB1004
     {
+        var (amount, paidTo, description, expenseDate) = details;
         var expense = CreateCore(
             shopId,
             categoryId,

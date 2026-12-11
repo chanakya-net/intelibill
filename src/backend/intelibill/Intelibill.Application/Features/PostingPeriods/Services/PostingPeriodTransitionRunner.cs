@@ -34,20 +34,15 @@ internal sealed class PostingPeriodTransitionRunner(
         string Reason,
         bool AcknowledgeFiledReturn);
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ErrorOr<PostingPeriodDto>> RunAsync(
-        FinancialOperationType type,
-        Guid shopId,
-        Guid actorUserId,
-        DateOnly periodStart,
-        string reason,
-        string operationKey,
+        PeriodChange periodChange,
         SessionClaims? session,
         Transition transition,
         CancellationToken cancellationToken,
         bool acknowledgeFiledReturn = false)
-#pragma warning restore IB1004
     {
+        var (type, shopId, actorUserId, periodStart, reason, operationKey) = periodChange;
+
         // Authority is read live, not from the token, before anything is reserved or replayed.
         if (await AuthorizeAsync(shopId, actorUserId, session, cancellationToken) is { } denial)
         {
@@ -132,3 +127,11 @@ internal sealed class PostingPeriodTransitionRunner(
             : Errors.PostingPeriod.OwnerRequired;
     }
 }
+
+public readonly record struct PeriodChange(
+    FinancialOperationType Type,
+    Guid ShopId,
+    Guid ActorUserId,
+    DateOnly PeriodStart,
+    string Reason,
+    string OperationKey);

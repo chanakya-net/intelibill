@@ -26,7 +26,7 @@ public sealed class BatchPriceRevisionTests
         var batch = Batch();
         var previous = BatchPricing.Of(batch);
 
-        var result = batch.ReviseRetailTerms("B-1", 160m, 150m, 12m, true, new DateOnly(2027, 1, 1), null, Guid.NewGuid());
+        var result = batch.ReviseRetailTerms("B-1", (160m, 150m), (12m, true), (new DateOnly(2027, 1, 1), null), Guid.NewGuid());
 
         Assert.False(result.IsError);
         Assert.Equal(10m, batch.Quantity);
@@ -46,7 +46,7 @@ public sealed class BatchPriceRevisionTests
     {
         var batch = Batch();
 
-        var result = batch.ReviseRetailTerms("B-1", 100m, 120m, 5m, false, null, null, Guid.NewGuid());
+        var result = batch.ReviseRetailTerms("B-1", (100m, 120m), (5m, false), (null, null), Guid.NewGuid());
 
         Assert.Equal("InventoryBatch.SaleAboveMrp", result.FirstError.Code);
         Assert.Equal(140m, batch.SalesPrice);
@@ -60,7 +60,7 @@ public sealed class BatchPriceRevisionTests
 
         Assert.Equal(
             "InventoryBatch.Voided",
-            batch.ReviseRetailTerms("B-1", 150m, 140m, 5m, false, null, null, Guid.NewGuid()).FirstError.Code);
+            batch.ReviseRetailTerms("B-1", (150m, 140m), (5m, false), (null, null), Guid.NewGuid()).FirstError.Code);
     }
 
     [Fact]

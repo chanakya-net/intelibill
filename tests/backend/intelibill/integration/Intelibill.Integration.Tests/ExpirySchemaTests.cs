@@ -199,7 +199,7 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
         await QuarantineFixture.SeedAsync(db, seed.Batch, 2m);
         var batch = await db.InventoryBatches.Include(x => x.Item).SingleAsync(x => x.Id == seed.Batch);
         db.AddRange(
-            BatchExpiryRevision.Create(batch, batch.ExpiryDate, null, seed.Actor, "Retained date confirmation", DateTimeOffset.UtcNow, 2),
+            BatchExpiryRevision.Create(batch, (batch.ExpiryDate, null), seed.Actor, "Retained date confirmation", DateTimeOffset.UtcNow, 2),
             OfflineExpiryEvidence.Capture(Guid.NewGuid(), batch, ExpiryPolicy.Default, 1, DateTimeOffset.UtcNow));
         await db.SaveChangesAsync();
         return seed.Shop;

@@ -126,17 +126,15 @@ public static class GstCataloguePreparationMappers
             row.RowVersion);
 #pragma warning restore CA1062
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public static string BuildFingerprint(
         GstCatalogueScanTargetMode mode,
         int? revision,
-        TaxRegime regime,
-        string? gstin,
-        string stateCode,
+        (TaxRegime Regime, string? Gstin, string StateCode) profile,
         DateOnly effectiveDate,
         int minHsnDigits)
-#pragma warning restore IB1004
     {
+        var (regime, gstin, stateCode) = profile;
+
         var raw =
             $"{mode}|{revision?.ToString(
                 CultureInfo.InvariantCulture) ?? "draft"}|{regime}|{gstin ?? ""}|{stateCode}|{effectiveDate:yyyy-MM-dd}|{minHsnDigits}";
@@ -187,13 +185,9 @@ public sealed class StartGstCatalogueScanCommandHandler(
                 var scan = GstCatalogueScan.Create(
                     shop.Id,
                     command.UserId,
-                    target.Mode,
-                    target.Revision,
-                    target.Regime,
-                    target.Gstin,
-                    target.StateCode,
-                    target.EffectiveDate,
-                    target.MinHsnDigits,
+                    (target.Mode, target.Revision, target.Regime),
+                    (target.Gstin, target.StateCode),
+                    (target.EffectiveDate, target.MinHsnDigits),
                     target.Fingerprint);
                 await repository.AddScanAsync(scan, token);
                 shouldSignal = true;
@@ -229,9 +223,7 @@ public sealed class StartGstCatalogueScanCommandHandler(
             var fingerprint = GstCataloguePreparationMappers.BuildFingerprint(
                 GstCatalogueScanTargetMode.Committed,
                 shop.TaxProfileRevision,
-                shop.TaxRegime,
-                shop.GstNumber,
-                shop.StateCode ?? string.Empty,
+                (shop.TaxRegime, shop.GstNumber, shop.StateCode ?? string.Empty),
                 effectiveDate,
                 minDigits);
             return new ResolvedTarget(
@@ -267,9 +259,7 @@ public sealed class StartGstCatalogueScanCommandHandler(
         var draftFingerprint = GstCataloguePreparationMappers.BuildFingerprint(
             GstCatalogueScanTargetMode.Draft,
             null,
-            request.TargetTaxRegime.Value,
-            gstin,
-            state!,
+            (request.TargetTaxRegime.Value, gstin, state!),
             draftDate,
             draftMinDigits);
         return new ResolvedTarget(

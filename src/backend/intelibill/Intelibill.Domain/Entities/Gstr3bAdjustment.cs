@@ -33,13 +33,17 @@ public sealed class Gstr3bAdjustment : BaseEntity
 
     private Gstr3bAdjustment() { }
 
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<Gstr3bAdjustment> Record(
-        Guid shopId, Guid returnPeriodId, Gstr3bRowCode row, Gstr3bAdjustmentBasis basis,
-        Gstr3bAmounts amounts, string? reason, Guid actor, DateTimeOffset now,
-        Guid? rcmDocumentId = null, string? offsetReference = null)
-#pragma warning restore IB1004
+        (Guid ShopId, Guid ReturnPeriodId) period,
+        (Gstr3bRowCode Row, Gstr3bAdjustmentBasis Basis, Gstr3bAmounts Amounts) adjustment,
+        string? reason,
+        (Guid Actor, DateTimeOffset Now) audit,
+        Guid? rcmDocumentId = null,
+        string? offsetReference = null)
     {
+        var (shopId, returnPeriodId) = period;
+        var (row, basis, amounts) = adjustment;
+        var (actor, now) = audit;
         var bases = Gstr3bAdjustmentRules.BasesFor(row);
         if (bases.Count == 0)
         {

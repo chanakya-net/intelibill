@@ -89,18 +89,17 @@ public sealed class Gstr2bCaseSync(IGstr2bRepository repository)
         return candidates.Length == 1 ? candidates[0] : null;
     }
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal ErrorOr<Success> Apply(
         Gstr2bPeriodKey key,
         IReadOnlyList<Gstr2bMatchCase> cases,
         IReadOnlyList<Gstr2bMatch> matches,
-        IReadOnlyDictionary<Guid, Gstr2bLine> lines,
-        IReadOnlyDictionary<Guid, Gstr2bBookCandidate> books,
+        (IReadOnlyDictionary<Guid, Gstr2bLine> Lines, IReadOnlyDictionary<Guid, Gstr2bBookCandidate> Books) records,
         IReadOnlyList<Gstr2bRestoredPair> confirmed,
-        Guid actor,
-        DateTimeOffset now)
-#pragma warning restore IB1004
+        (Guid Actor, DateTimeOffset Now) audit)
     {
+        var (lines, books) = records;
+        var (actor, now) = audit;
+
         var byKey = cases.ToDictionary(item => item.MatchKey, StringComparer.Ordinal);
         var restored = confirmed.ToDictionary(pair => pair.Case.Id);
         var active = matches.GroupBy(match => match.MatchKey, StringComparer.Ordinal).ToArray();
@@ -137,8 +136,13 @@ public sealed class Gstr2bCaseSync(IGstr2bRepository repository)
         var evidence = GroupEvidence(group, write.Lines);
         if (item is null)
         {
-            item = Gstr2bMatchCase.Open(write.Key, match.MatchKey, match.Outcome, match.Gstr2bLineId,
-                match.SupplierBillId, ReadSupplier(match, write), write.Actor, write.Now);
+            item = Gstr2bMatchCase.Open(
+                write.Key,
+                match.MatchKey,
+                match.Outcome,
+                (match.Gstr2bLineId, match.SupplierBillId),
+                ReadSupplier(match, write),
+                (write.Actor, write.Now));
             item.SetEvidenceHash(evidence);
             repository.AddCase(item);
             return Result.Success;
@@ -183,7 +187,7 @@ public sealed class Gstr2bCaseSync(IGstr2bRepository repository)
     }
 
     private void AddEvent(Gstr2bMatchCase item, Gstr2bCaseAction action, Gstr2bCaseStatus from, CaseSyncContext write) =>
-        repository.AddCaseEvent(Gstr2bMatchCaseEvent.Record(item, action, from, write.Actor, null, null, null, write.Now));
+        repository.AddCaseEvent(Gstr2bMatchCaseEvent.Record(item, (action, from), (write.Actor, null), null, null, write.Now));
 
     private static string? ReadSupplier(Gstr2bMatch match, CaseSyncContext write) =>
         (match.Gstr2bLineId is { } line ? write.Lines.GetValueOrDefault(line)?.SupplierGstin : null)

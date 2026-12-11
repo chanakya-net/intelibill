@@ -46,10 +46,8 @@ public sealed class GetProfitLossReportQueryHandler(
         var pageNumber = query.Page < 1 ? 1 : query.Page;
         var pageSize = query.PageSize < 1 ? DefaultPageSize : Math.Min(query.PageSize, MaxPageSize);
         var report = await reportBuilder.BuildAsync(
-            query.ShopId,
-            shop.BusinessTimeZoneId,
-            from,
-            to,
+            (query.ShopId, shop.BusinessTimeZoneId),
+            (from, to),
             query.Type,
             query.Search,
             shop.InventoryCostBasisSince,

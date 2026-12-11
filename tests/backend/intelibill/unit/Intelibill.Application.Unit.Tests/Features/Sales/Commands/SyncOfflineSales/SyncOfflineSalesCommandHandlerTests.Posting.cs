@@ -138,7 +138,7 @@ public partial class SyncOfflineSalesCommandHandlerTests
             inventory,
             false) };
         var issues = new List<ReconciliationIssue>();
-        var plan = OfflineSaleSyncHelpers.BuildStockConsumptionPlan(shopId, Guid.NewGuid(), "client", "device", lines, [], issues);
+        var plan = OfflineSaleSyncHelpers.BuildStockConsumptionPlan(shopId, Guid.NewGuid(), ("client", "device"), lines, [], issues);
         Assert.Equal(0, Assert.Single(plan).ConsumedQuantity);
         Assert.Equal(ReconciliationIssueType.StockVariance, Assert.Single(issues).IssueType);
     }

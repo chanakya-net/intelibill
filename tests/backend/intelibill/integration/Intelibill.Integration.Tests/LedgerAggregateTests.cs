@@ -181,7 +181,7 @@ public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsync
             var receiptLinked = type is SupplierLedgerEntryType.GoodsReceived or SupplierLedgerEntryType.CostAdjusted
                 or SupplierLedgerEntryType.SupplierReturnCredit;
             var entry = type is SupplierLedgerEntryType.BillRecorded or SupplierLedgerEntryType.BillVoided
-                ? SupplierLedgerEntry.CreateForBill(shop.Id, supplier.Id, bill.Id, type, supplierAmounts[i], date, user.Id)
+                ? SupplierLedgerEntry.CreateForBill((shop.Id, supplier.Id, bill.Id), type, supplierAmounts[i], date, user.Id)
                 : SupplierLedgerEntry.Create(
                     shop.Id,
                     supplier.Id,

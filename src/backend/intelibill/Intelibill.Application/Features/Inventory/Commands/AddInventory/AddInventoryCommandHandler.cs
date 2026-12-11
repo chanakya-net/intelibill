@@ -139,9 +139,7 @@ public sealed class AddInventoryCommandHandler(
         var receiptValue = await poster.StageReceiptValueAsync(
             command,
             shop,
-            item,
-            batch,
-            effectiveSupplier,
+            (item, batch, effectiveSupplier),
             ledgerAmount,
             performedAt,
             cancellationToken);
@@ -153,8 +151,7 @@ public sealed class AddInventoryCommandHandler(
         var ledger = await poster.StageSupplierLedgerEntryAsync(
             command,
             shop,
-            batch,
-            effectiveSupplier,
+            (batch, effectiveSupplier),
             ledgerAmount,
             performedAt,
             cancellationToken);

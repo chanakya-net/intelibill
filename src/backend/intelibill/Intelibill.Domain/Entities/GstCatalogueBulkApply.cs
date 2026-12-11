@@ -22,18 +22,17 @@ public sealed class GstCatalogueBulkApply : BaseEntity
 
     private GstCatalogueBulkApply() { }
 
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
 #pragma warning disable CA1062 // An explicit null guard on operationKey would change exception behavior.
     public static GstCatalogueBulkApply Create(
-        Guid shopId,
-        Guid scanId,
-        string operationKey,
-        string requestHash,
+        (Guid ShopId, Guid ScanId) scope,
+        (string OperationKey, string RequestHash) operation,
         int activationRevision,
         GstCataloguePricePolicy pricePolicy,
         Guid requestedByUserId,
         int totalCount)
     {
+        var (shopId, scanId) = scope;
+        var (operationKey, requestHash) = operation;
         return new GstCatalogueBulkApply
         {
             ShopId = shopId,
@@ -49,7 +48,6 @@ public sealed class GstCatalogueBulkApply : BaseEntity
         };
     }
 #pragma warning restore CA1062
-#pragma warning restore IB1004
 
     public void UpdateProgress(int appliedCount, int staleCount, int failedCount, string resultsJson)
     {

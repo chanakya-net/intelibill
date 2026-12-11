@@ -241,14 +241,11 @@ public sealed class CorrectReceiptCostCommandHandler(
 
         var adjustment = PurchaseReceiptCostAdjustment.Create(
             command.ActiveShopId,
-            receipt.Id,
-            batch.Id,
-            priorTotal,
-            command.RevisedTotalCost,
+            (receipt.Id, batch.Id),
+            (priorTotal, command.RevisedTotalCost),
             reason,
             ledgerEntry?.Id,
-            performedAt,
-            command.ActorUserId);
+            (performedAt, command.ActorUserId));
         if (adjustment.IsError)
         {
             return adjustment.Errors;

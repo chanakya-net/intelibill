@@ -51,12 +51,13 @@ public sealed class ReopenPostingPeriodCommandHandler(
             authority);
 
         return await runner.RunAsync(
-            FinancialOperationType.PostingPeriodReopen,
-            command.ShopId,
-            command.ActorUserId,
-            command.PeriodStart,
-            command.Reason,
-            command.OperationKey,
+            new(
+                FinancialOperationType.PostingPeriodReopen,
+                command.ShopId,
+                command.ActorUserId,
+                command.PeriodStart,
+                command.Reason,
+                command.OperationKey),
             command.Session,
             (period, now, _, ct) => ReopenUnderLockAsync(command, period, now, ct),
             cancellationToken,

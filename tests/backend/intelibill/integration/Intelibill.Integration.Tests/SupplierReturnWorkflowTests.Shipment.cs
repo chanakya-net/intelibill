@@ -281,12 +281,9 @@ public sealed partial class SupplierReturnWorkflowTests
             var batch = await db.InventoryBatches.Include(b => b.Item).SingleAsync(b => b.Id == x.Batch);
             batch.ReviseRetailTerms(
                 "Renamed live batch",
-                batch.Mrp,
-                batch.SalesPrice,
-                batch.TaxRatePercent,
-                batch.TaxIncluded,
-                batch.ExpiryDate,
-                batch.ManufacturingDate,
+                (batch.Mrp, batch.SalesPrice),
+                (batch.TaxRatePercent, batch.TaxIncluded),
+                (batch.ExpiryDate, batch.ManufacturingDate),
                 batch.CreatedBy);
             batch.Item.Update("Renamed live item", batch.Item.Description, batch.Item.Barcode, true, batch.CreatedBy);
             await db.SaveChangesAsync();

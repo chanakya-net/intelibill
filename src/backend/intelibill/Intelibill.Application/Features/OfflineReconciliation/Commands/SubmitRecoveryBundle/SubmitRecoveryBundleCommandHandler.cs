@@ -1,7 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Licensing;
@@ -41,11 +37,6 @@ public sealed partial class SubmitRecoveryBundleCommandHandler(
     public const int MaxInvoices = 100;
 
     private static readonly SubmitRecoveryBundleCommandValidator Validator = new();
-
-    private static readonly JsonSerializerOptions InvoiceSerializerOptions = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() },
-    };
 
 #pragma warning disable CA1062 // An early guard on command would change handler failure order.
     [LicenceAction(LicenceAction.Recovery)]
@@ -92,13 +83,13 @@ public sealed partial class SubmitRecoveryBundleCommandHandler(
         RecoveryBundle bundle,
         CancellationToken cancellationToken)
     {
-        var checksum = ComputeChecksum(bundle.InvoicesJson);
+        var checksum = RecoveryBundleReader.ComputeChecksum(bundle.InvoicesJson);
         if (!string.Equals(checksum, bundle.Checksum, StringComparison.OrdinalIgnoreCase))
         {
             return Errors.Recovery.BundleChecksumMismatch;
         }
 
-        var invoices = ReadInvoices(bundle.InvoicesJson);
+        var invoices = RecoveryBundleReader.ReadInvoices(bundle.InvoicesJson);
         if (invoices is null)
         {
             return Errors.Recovery.BundleInvalid;
@@ -256,42 +247,6 @@ public sealed partial class SubmitRecoveryBundleCommandHandler(
         }
 
         return await FileForReviewAsync(held, review, cancellationToken);
-    }
-
-    private static string ComputeChecksum(string invoicesJson) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(invoicesJson)));
-
-    private static List<OfflineSaleSyncCommand>? ReadInvoices(string invoicesJson)
-    {
-        List<OfflineSaleSyncCommand?>? invoices;
-        try
-        {
-            invoices = JsonSerializer.Deserialize<List<OfflineSaleSyncCommand?>>(invoicesJson, InvoiceSerializerOptions);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-
-        if (invoices is null || invoices.Any(invoice => invoice is null || (invoice.Items?.Any(line => line is null) ?? false)))
-        {
-            return null;
-        }
-
-        return [.. invoices.Select(invoice => AsSyncEndpointReadsIt(invoice!))];
-    }
-
-    private static OfflineSaleSyncCommand AsSyncEndpointReadsIt(OfflineSaleSyncCommand invoice)
-    {
-        if (invoice.Items is null)
-        {
-            return invoice;
-        }
-
-        return invoice with
-        {
-            Items = [.. invoice.Items.Select(line => line.NormalizeForSubmission(invoice.FrozenReceipt))],
-        };
     }
 
     internal sealed record RecoveryContext(Guid ShopId, Guid OperatorUserId, string DeviceId, string OperationKey);

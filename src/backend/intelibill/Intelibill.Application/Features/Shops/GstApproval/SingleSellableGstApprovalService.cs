@@ -313,17 +313,15 @@ public sealed class SingleSellableGstApprovalService(
         return new StagedLotApproval(batch, pricing.CustomerFinalPrice);
     }
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal static async Task<bool> CanAutoApproveNewSellableAsync(
         Shop shop,
-        string? hsnCode,
-        GstSupplyClass supplyClass,
-        decimal taxRatePercent,
+        (string? HsnCode, GstSupplyClass SupplyClass, decimal TaxRatePercent) tax,
         IGstFilingProfileReader? filingProfileReader,
         IBusinessClock? businessClock,
         CancellationToken ct)
-#pragma warning restore IB1004
     {
+        var (hsnCode, supplyClass, taxRatePercent) = tax;
+
         if (shop.GstConversionRevision is null || SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst)
         {
             return false;

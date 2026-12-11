@@ -22,25 +22,22 @@ public sealed class SupplierPaymentExpensePoster(
         return (category, newCategory);
     }
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal static Expense CreateExpense(
         Guid shopId,
         Guid categoryId,
-        decimal amount,
-        string? notes,
-        DateOnly paymentDate,
+        (decimal Amount, string? Notes, DateOnly PaymentDate) payment,
         Guid actorUserId,
-        Guid ledgerEntryId) =>
-#pragma warning restore IB1004
-        Expense.CreateFromSupplierPayment(
+        Guid ledgerEntryId)
+    {
+        var (amount, notes, paymentDate) = payment;
+
+        return Expense.CreateFromSupplierPayment(
             shopId,
             categoryId,
-            amount,
-            "Supplier",
-            notes,
-            paymentDate,
+            (amount, "Supplier", notes, paymentDate),
             actorUserId,
             ledgerEntryId);
+    }
 
     internal async Task StageAsync(
         ExpenseCategory category,

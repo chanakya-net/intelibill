@@ -292,10 +292,8 @@ public sealed partial class GetDashboardQueryHandlerTests
         GetDashboardQuery query)
     {
         var expectedSummary = await _profitLossReportBuilder.BuildAsync(
-            shop.Id,
-            shop.BusinessTimeZoneId,
-            from,
-            to,
+            (shop.Id, shop.BusinessTimeZoneId),
+            (from, to),
             null,
             null,
             CancellationToken.None);

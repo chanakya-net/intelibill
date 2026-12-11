@@ -56,10 +56,8 @@ internal sealed class ProfitLossExportStreamingProducer(
         }
 
         var report = await reportBuilder.BuildAsync(
-            context.ShopId,
-            shop.BusinessTimeZoneId,
-            from,
-            to,
+            (context.ShopId, shop.BusinessTimeZoneId),
+            (from, to),
             parameters.Type,
             parameters.Search,
             shop.InventoryCostBasisSince,

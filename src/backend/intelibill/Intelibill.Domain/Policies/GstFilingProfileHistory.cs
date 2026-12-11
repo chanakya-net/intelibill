@@ -101,9 +101,7 @@ public sealed class GstFilingProfileHistory
             input.EffectiveFrom,
             input.FilingFrequency,
             input.TurnoverBand,
-            actor,
-            now,
-            trimmedReason);
+            (actor, now, trimmedReason));
     }
 
     private Error? ValidateInput(

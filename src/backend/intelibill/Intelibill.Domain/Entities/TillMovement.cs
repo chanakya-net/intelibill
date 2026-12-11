@@ -30,11 +30,17 @@ public sealed class TillMovement : BaseEntity
     public string? OverrideReason { get; private set; }
     public Guid? ReversesMovementId { get; private set; }
     private TillMovement() { }
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
 #pragma warning disable CA1062 // An explicit null guard on session and source and tender would change exception behavior.
-    public static ErrorOr<TillMovement> Record(TillSession session, TillSourceRecord source, int lineNumber, TenderLine tender,
-        decimal direction, Guid actorId, DateTimeOffset recordedAt, Guid? reversesMovementId)
+    public static ErrorOr<TillMovement> Record(
+        TillSession session,
+        TillSourceRecord source,
+        int lineNumber,
+        (TenderLine Tender, decimal Direction) tenderMovement,
+        (Guid ActorId, DateTimeOffset RecordedAt) audit,
+        Guid? reversesMovementId)
     {
+        var (tender, direction) = tenderMovement;
+        var (actorId, recordedAt) = audit;
         var valid = tender.Validate();
         if (valid.IsError)
         {
@@ -92,5 +98,4 @@ public sealed class TillMovement : BaseEntity
         return movement;
     }
 #pragma warning restore CA1062
-#pragma warning restore IB1004
 }

@@ -80,18 +80,16 @@ public sealed class ReceiptStockAndPayablePoster(
         return stockTransaction;
     }
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal async Task<ErrorOr<Success>> StageReceiptValueAsync(
         AddInventoryCommand command,
         Shop shop,
-        Item item,
-        InventoryBatch batch,
-        Supplier effectiveSupplier,
+        (Item Item, InventoryBatch Batch, Supplier EffectiveSupplier) source,
         decimal ledgerAmount,
         DateTimeOffset performedAt,
         CancellationToken cancellationToken)
-#pragma warning restore IB1004
     {
+        var (item, batch, effectiveSupplier) = source;
+
         // The receipt's total as posted, kept so a later correction or void works from it rather
         // than from the rounded unit cost.
         var receiptValueResult = PurchaseReceiptValue.Create(
@@ -116,17 +114,16 @@ public sealed class ReceiptStockAndPayablePoster(
         return Result.Success;
     }
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal async Task<ErrorOr<Success>> StageSupplierLedgerEntryAsync(
         AddInventoryCommand command,
         Shop shop,
-        InventoryBatch batch,
-        Supplier effectiveSupplier,
+        (InventoryBatch Batch, Supplier EffectiveSupplier) source,
         decimal ledgerAmount,
         DateTimeOffset performedAt,
         CancellationToken cancellationToken)
-#pragma warning restore IB1004
     {
+        var (batch, effectiveSupplier) = source;
+
         var isSystemSupplier = command.SupplierId is null;
 
         // A free receipt (sample, bonus stock) owes the supplier nothing: no zero-value payable.

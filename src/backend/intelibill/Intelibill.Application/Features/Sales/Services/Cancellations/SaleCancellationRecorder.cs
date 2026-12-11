@@ -16,13 +16,18 @@ public sealed class SaleCancellationRecorder(
     ICustomerLedgerEntryRepository ledger,
     ISaleCancellationRepository cancellations)
 {
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     /// <summary>Adds the due-reversing customer credit (when the sale has a due) and builds the cancellation fact.</summary>
-    internal async Task<ErrorOr<SaleCancellation>> StageDueCreditAndRecordAsync(Guid shopId, Sale sale, Guid actorUserId,
-        CancelSaleRequest request, BusinessDay day, DateTimeOffset now, IReadOnlyList<SaleCancellationLineInput> lines,
+    internal async Task<ErrorOr<SaleCancellation>> StageDueCreditAndRecordAsync(
+        Guid shopId,
+        Sale sale,
+        (Guid ActorUserId, CancelSaleRequest Request) cancellation,
+        (BusinessDay Day, DateTimeOffset Now) posting,
+        IReadOnlyList<SaleCancellationLineInput> lines,
         CancellationToken token)
-#pragma warning restore IB1004
     {
+        var (actorUserId, request) = cancellation;
+        var (day, now) = posting;
+
         var saleId = sale.Id;
         Guid? ledgerId = null;
         if (sale.DueAmount > 0)

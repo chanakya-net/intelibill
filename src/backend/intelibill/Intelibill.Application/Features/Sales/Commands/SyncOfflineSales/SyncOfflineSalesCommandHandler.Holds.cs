@@ -88,8 +88,8 @@ public sealed partial class SyncOfflineSalesCommandHandler
         CancellationToken cancellationToken)
     {
         var issue = await varianceAnalyzer.OpenOrAttachLicenceHistoryAsync(
-            hold.ShopId, null, hold.ClientSaleId, hold.DeviceId, hold.InvoiceNumber, hold.SubmissionId,
-            hold.CaseCreatedByUserId, error, observation, now, cancellationToken);
+            new(hold.ShopId, null, hold.ClientSaleId, hold.DeviceId), (hold.InvoiceNumber, hold.SubmissionId),
+            hold.CaseCreatedByUserId, (error, observation, now), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return OfflineSaleSyncHelpers.BuildNeedsReviewResult(
             hold.ClientSaleId, Error.Conflict(issue.Code, issue.Message), VisibleCaseId(hold, issue));
@@ -104,13 +104,8 @@ public sealed partial class SyncOfflineSalesCommandHandler
         OfflineSalePostingOutcome.Held? details = null)
     {
         var caseId = await varianceAnalyzer.AddReviewIssueAsync(
-            hold.ShopId,
-            saleId,
-            hold.ClientSaleId,
-            hold.DeviceId,
-            issueType,
-            error.Code,
-            details?.Message ?? error.Description,
+            new(hold.ShopId, saleId, hold.ClientSaleId, hold.DeviceId),
+            (issueType, error.Code, details?.Message ?? error.Description),
             hold.CaseCreatedByUserId,
             cancellationToken,
             hold.InvoiceNumber,

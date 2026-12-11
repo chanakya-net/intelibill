@@ -73,12 +73,9 @@ internal sealed class BatchRetailTermsReviser(
         var previous = BatchPricing.Of(batch);
         var revised = batch.ReviseRetailTerms(
             batchNumber,
-            terms.Mrp,
-            terms.SalesPrice,
-            terms.TaxRatePercent,
-            terms.TaxIncluded,
-            terms.ExpiryDate,
-            terms.ManufacturingDate,
+            (terms.Mrp, terms.SalesPrice),
+            (terms.TaxRatePercent, terms.TaxIncluded),
+            (terms.ExpiryDate, terms.ManufacturingDate),
             actorUserId);
         if (revised.IsError)
         {

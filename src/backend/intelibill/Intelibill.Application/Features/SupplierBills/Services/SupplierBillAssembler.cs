@@ -10,17 +10,16 @@ namespace Intelibill.Application.Features.SupplierBills.Services;
 
 internal static class SupplierBillAssembler
 {
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public static ErrorOr<SupplierBillDraft> Assemble(
         SupplierBillRequest request,
-        Shop shop,
-        Supplier supplier,
+        (Shop Shop, Supplier Supplier) parties,
         SupplierBill? original,
         DateOnly bookingDate,
         SupplierBillPayableEffect payableEffect,
         IReadOnlyList<PurchaseReceiptValue>? lots = null)
-#pragma warning restore IB1004
     {
+        var (shop, supplier) = parties;
+
         if (string.IsNullOrWhiteSpace(shop.StateCode))
         {
             return BillErrors.PlaceOfSupplyInvalid;

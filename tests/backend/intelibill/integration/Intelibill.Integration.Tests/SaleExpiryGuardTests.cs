@@ -231,8 +231,7 @@ public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture) : IAsync
         var foreignBatch = (await Line(invalid, other.Batch)).Batch!;
         var revision = BatchExpiryRevision.Create(
             foreignBatch,
-            Date.AddDays(1),
-            null,
+            (Date.AddDays(1), null),
             seed.Owner,
             "wrong tenant",
             DateTimeOffset.UtcNow,

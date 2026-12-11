@@ -177,10 +177,8 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
                 }
 
                 var created = GstCatalogueBulkApply.Create(
-                    shop.Id,
-                    scan.Id,
-                    operationKey,
-                    requestHash,
+                    (shop.Id, scan.Id),
+                    (operationKey, requestHash),
                     command.Request.ActivationRevision,
                     command.Request.PricePolicy,
                     command.UserId,

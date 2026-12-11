@@ -87,9 +87,11 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         var analyzer = new OfflineSaleVarianceAnalyzer(new ReconciliationIssueRepository(db),
             new LicenseHistoryReviewObservationRepository(db), new UnitOfWork(db));
         var reason = Errors.OfflineLicenceHistory.EvidenceInvalid;
-        var result = await analyzer.OpenOrAttachLicenceHistoryAsync(actor.Shop, null, issue.ClientSaleId, Device,
-            issue.InvoiceNumber!, issue.OfflineSubmissionId!.Value, actor.User, reason,
-            new(reason.Code, "PayloadCorrupted", "payloadJson"), start.AddMinutes(1), Ct);
+        var result = await analyzer.OpenOrAttachLicenceHistoryAsync(new(actor.Shop, null, issue.ClientSaleId, Device),
+            (issue.InvoiceNumber!, issue.OfflineSubmissionId!.Value), actor.User, (
+                    reason,
+                    new(reason.Code, "PayloadCorrupted", "payloadJson"),
+                    start.AddMinutes(1)), Ct);
         await db.SaveChangesAsync(Ct);
 
         Assert.Equal(issue.Id, result.Id);

@@ -51,8 +51,8 @@ internal sealed partial class GstCatalogueScanRunner
                 var goodsComplete = items.Count < pageSize;
                 var nextCursor = items.Count > 0 ? items[^1].Id : scan.GoodsCursorId;
                 var counts = await repository.CountStatusesAsync(claim.ShopId, scan.Id, ct);
-                scan.UpdateProgress(nextCursor, goodsComplete, scan.ServicesCursorId, scan.ServicesEnumerationComplete,
-                    counts.Total, counts.Scanned, counts.Ready, counts.NeedsReview, counts.Applied, counts.Failed);
+                scan.UpdateProgress((nextCursor, goodsComplete), (scan.ServicesCursorId, scan.ServicesEnumerationComplete),
+                    (counts.Total, counts.Scanned), (counts.Ready, counts.NeedsReview), counts.Applied, counts.Failed);
                 scan.RenewLease(leaseUntil);
                 await unitOfWork.SaveChangesAsync(ct);
                 await unitOfWork.CommitTransactionAsync(ct);
@@ -68,8 +68,8 @@ internal sealed partial class GstCatalogueScanRunner
                 var servicesComplete = services.Count < pageSize;
                 var nextCursor = services.Count > 0 ? services[^1].Id : scan.ServicesCursorId;
                 var counts = await repository.CountStatusesAsync(claim.ShopId, scan.Id, ct);
-                scan.UpdateProgress(scan.GoodsCursorId, scan.GoodsEnumerationComplete, nextCursor, servicesComplete,
-                    counts.Total, counts.Scanned, counts.Ready, counts.NeedsReview, counts.Applied, counts.Failed);
+                scan.UpdateProgress((scan.GoodsCursorId, scan.GoodsEnumerationComplete), (nextCursor, servicesComplete),
+                    (counts.Total, counts.Scanned), (counts.Ready, counts.NeedsReview), counts.Applied, counts.Failed);
                 scan.RenewLease(leaseUntil);
                 await unitOfWork.SaveChangesAsync(ct);
                 await unitOfWork.CommitTransactionAsync(ct);

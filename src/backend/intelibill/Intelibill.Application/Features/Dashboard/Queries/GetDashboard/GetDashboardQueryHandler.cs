@@ -103,20 +103,16 @@ public sealed class GetDashboardQueryHandler(
         var supplierPayables = await supplierLedgerEntryRepository.GetSupplierPayablesAsync(query.ShopId, cancellationToken);
         var lowStockItemCount = await inventoryRepository.CountLowStockItemsByShopAsync(query.ShopId, cancellationToken);
         var profitLossReport = await profitLossReportBuilder.BuildAsync(
-            query.ShopId,
-            timeZoneId,
-            appliedFrom,
-            appliedTo,
+            (query.ShopId, timeZoneId),
+            (appliedFrom, appliedTo),
             type: null,
             search: null,
             shop.InventoryCostBasisSince,
             cancellationToken);
         var lowStockAlerts = await inventoryRepository.GetTopLowStockAlertsAsync(query.ShopId, cancellationToken);
         var previousProfitLossReport = await profitLossReportBuilder.BuildAsync(
-            query.ShopId,
-            timeZoneId,
-            previousPeriod.From,
-            previousPeriod.To,
+            (query.ShopId, timeZoneId),
+            (previousPeriod.From, previousPeriod.To),
             type: null,
             search: null,
             shop.InventoryCostBasisSince,

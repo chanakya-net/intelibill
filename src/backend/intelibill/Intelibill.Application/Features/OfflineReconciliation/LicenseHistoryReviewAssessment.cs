@@ -38,17 +38,17 @@ public sealed class LicenseHistoryReviewAssessment(
     private const int DtoVersion = 1;
     private const string SupportedCode = "OfflineLicenceHistory.Supported";
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
 #pragma warning disable CA1062 // An explicit null guard on issue would change exception behavior.
     public async Task<LicenseHistoryCaseEvaluation> EvaluateAsync(
         ReconciliationIssue issue,
-        OfflineSubmission? submission,
-        InvoiceLease? lease,
+        (OfflineSubmission? Submission, InvoiceLease? Lease) envelope,
         DateTimeOffset now,
         ShopLicenceLease? existingLicence,
         Guid? targetLinkedSaleId,
         CancellationToken cancellationToken)
     {
+        var (submission, lease) = envelope;
+
         var observations = await observationRepository.GetByCaseAsync(issue.ShopId, issue.Id, cancellationToken);
         var hasObservations = observations.Count > 0;
         var isHistoryCase = ReconciliationActionPolicy.IsLicenceHistoryCase(issue, hasObservations);
@@ -87,7 +87,6 @@ public sealed class LicenseHistoryReviewAssessment(
         return new(true, hasObservations, retryEligible, linkEligible, matchedSales, dto);
     }
 #pragma warning restore CA1062
-#pragma warning restore IB1004
 
     private async Task<IReadOnlyList<Sale>> FindExactLinkSalesAsync(
         ReconciliationIssue issue,

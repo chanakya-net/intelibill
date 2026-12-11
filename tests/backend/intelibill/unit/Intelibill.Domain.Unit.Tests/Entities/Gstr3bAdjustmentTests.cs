@@ -55,6 +55,9 @@ public sealed class Gstr3bAdjustmentTests
         Gstr3bRowCode row = Gstr3bRowCode.R4B1,
         Gstr3bAdjustmentBasis basis = Gstr3bAdjustmentBasis.Rule42,
         Gstr3bAmounts? amounts = null) =>
-        Gstr3bAdjustment.Record(Guid.NewGuid(), Guid.NewGuid(), row, basis,
-            amounts ?? new(0, 16.25m, 0, 0, 0), " Documented calculation ", ActorId, RecordedAt);
+        Gstr3bAdjustment.Record(
+            (Guid.NewGuid(), Guid.NewGuid()),
+            (row, basis, amounts ?? new(0, 16.25m, 0, 0, 0)),
+            " Documented calculation ",
+            (ActorId, RecordedAt));
 }

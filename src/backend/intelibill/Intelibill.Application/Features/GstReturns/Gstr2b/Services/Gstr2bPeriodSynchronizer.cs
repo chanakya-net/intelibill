@@ -41,14 +41,12 @@ public sealed class Gstr2bPeriodSynchronizer(
             current,
             MatchKey(match, confirmedKeys),
             match.Outcome,
-            match.Gstr2bLineId,
-            match.SupplierBillId,
-            match.Differences,
-            match.AmountDifferences,
+            (match.Gstr2bLineId, match.SupplierBillId),
+            (match.Differences, match.AmountDifferences),
             match.IsUserConfirmed)).ToArray();
 
         var staged = caseSync.Apply(
-            current.Key, cases, matches, lineById, candidates.ToDictionary(book => book.SupplierBillId), pairs, actor, now);
+            current.Key, cases, matches, (lineById, candidates.ToDictionary(book => book.SupplierBillId)), pairs, (actor, now));
         if (staged.IsError)
         {
             return staged.Errors;

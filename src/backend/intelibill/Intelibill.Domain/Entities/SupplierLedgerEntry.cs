@@ -56,17 +56,14 @@ public sealed class SupplierLedgerEntry : BaseEntity
         return entry;
     }
 
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<SupplierLedgerEntry> CreateForBill(
-        Guid shopId,
-        Guid supplierId,
-        Guid billId,
+        (Guid ShopId, Guid SupplierId, Guid BillId) source,
         SupplierLedgerEntryType entryType,
         decimal amount,
         DateOnly entryDate,
         Guid actorId)
-#pragma warning restore IB1004
     {
+        var (shopId, supplierId, billId) = source;
         if (billId == Guid.Empty || entryType is not (SupplierLedgerEntryType.BillRecorded or SupplierLedgerEntryType.BillVoided))
         {
             return Errors.SupplierLedgerEntry.BillRequired;

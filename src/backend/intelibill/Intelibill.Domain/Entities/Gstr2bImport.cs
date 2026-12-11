@@ -34,21 +34,19 @@ public sealed class Gstr2bImport : BaseEntity
     public Gstr2bPeriodKey Key => new(ShopId, RecipientGstin, ReturnPeriod);
     public Gstr2bAmounts Totals => new(TotalTaxable, TotalIgst, TotalCgst, TotalSgst, TotalCess);
 
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
 #pragma warning disable CA1062 // An explicit null guard on key would change exception behavior.
     public static Gstr2bImport Create(
         Gstr2bPeriodKey key,
         int version,
-        Gstr2bSourceFormat sourceFormat,
-        string? schemaVersion,
-        DateOnly? generatedOn,
-        string contentSha256,
-        string rawDocument,
-        int documentCount,
-        Gstr2bAmounts totals,
-        Guid importedBy,
-        DateTimeOffset importedAt)
+        (Gstr2bSourceFormat SourceFormat, string? SchemaVersion, DateOnly? GeneratedOn) source,
+        (string ContentSha256, string RawDocument) payload,
+        (int DocumentCount, Gstr2bAmounts Totals) summary,
+        (Guid ImportedBy, DateTimeOffset ImportedAt) audit)
     {
+        var (sourceFormat, schemaVersion, generatedOn) = source;
+        var (contentSha256, rawDocument) = payload;
+        var (documentCount, totals) = summary;
+        var (importedBy, importedAt) = audit;
         var import = new Gstr2bImport
         {
             ShopId = key.ShopId,
@@ -89,7 +87,6 @@ public sealed class Gstr2bImport : BaseEntity
         return import;
     }
 #pragma warning restore CA1062
-#pragma warning restore IB1004
 
     public void MarkMatched(DateTimeOffset at) => LastMatchedAt = at;
 

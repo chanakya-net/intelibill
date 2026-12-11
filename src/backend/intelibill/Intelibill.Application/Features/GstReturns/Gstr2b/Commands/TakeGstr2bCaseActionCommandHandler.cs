@@ -117,7 +117,7 @@ public sealed class TakeGstr2bCaseActionCommandHandler(
         }
 
         repository.AddCaseEvent(Gstr2bMatchCaseEvent.Record(
-            item, command.Action, before, command.Actor.UserId, command.Reason?.Trim(), item.LinkedSupplierBillId, operationId, now));
+            item, (command.Action, before), (command.Actor.UserId, command.Reason?.Trim()), item.LinkedSupplierBillId, operationId, now));
         if (command.Action is Gstr2bCaseAction.LinkToBill or Gstr2bCaseAction.BookNewBill)
         {
             var lines = await repository.ListLinesAsync(period, current.Id, ct);

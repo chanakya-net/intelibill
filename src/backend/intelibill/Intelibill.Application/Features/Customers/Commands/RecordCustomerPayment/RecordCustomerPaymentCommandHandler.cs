@@ -274,15 +274,9 @@ public sealed class RecordCustomerPaymentCommandHandler(
 
     private ErrorOr<PaymentReceipt> RecordReceipt(RecordCustomerPaymentCommand command, CustomerLedgerEntry paymentEntry) =>
         receiptPoster.RecordReceipt(
-            command.ActiveShopId,
-            PaymentPartyType.Customer,
-            command.CustomerId,
-            command.Amount,
-            command.Method,
-            command.BankAccountId,
-            command.ExternalReference,
-            command.PaymentDate,
-            command.Notes,
+            (command.ActiveShopId, PaymentPartyType.Customer, command.CustomerId),
+            new(command.Amount, command.Method, command.BankAccountId, command.ExternalReference),
+            (command.PaymentDate, command.Notes),
             paymentEntry.Id,
             expenseId: null,
             command.ActorUserId);
@@ -304,11 +298,9 @@ public sealed class RecordCustomerPaymentCommandHandler(
         CancellationToken cancellationToken) =>
         await receiptPoster.AppendTillMovementAsync(
             session,
-            TillMovementSource.CustomerPayment,
-            1m,
+            (TillMovementSource.CustomerPayment, 1m),
             receipt,
-            command.OperationKey,
-            command.Notes,
+            (command.OperationKey, command.Notes),
             command.ActorUserId,
             cancellationToken);
 

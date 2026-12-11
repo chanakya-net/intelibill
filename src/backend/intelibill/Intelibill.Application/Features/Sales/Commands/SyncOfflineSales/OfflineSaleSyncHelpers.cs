@@ -136,17 +136,16 @@ internal static partial class OfflineSaleSyncHelpers
         || line.TaxAmount < 0
         || line.TotalAmount < 0;
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal static List<OfflineStockConsumption> BuildStockConsumptionPlan(
         Guid shopId,
         Guid actorUserId,
-        string clientSaleId,
-        string deviceId,
+        (string ClientSaleId, string DeviceId) identity,
         IReadOnlyList<ValidatedSaleLine> validatedLines,
         List<string> warnings,
         List<ReconciliationIssue> issues)
-#pragma warning restore IB1004
     {
+        var (clientSaleId, deviceId) = identity;
+
         var remainingByBatchId = validatedLines
             .Where(line => line.LineType == SaleLineType.Goods)
             .Select(line => line.Batch!)

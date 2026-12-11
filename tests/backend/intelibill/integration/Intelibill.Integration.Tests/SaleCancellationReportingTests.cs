@@ -253,7 +253,7 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
         Assert.Equal(net, metrics[seed.CustomerId].CurrentMonthRevenue);
         var report = await scope.ServiceProvider
             .GetRequiredService<Intelibill.Application.Features.Sales.Queries.GetProfitLossReport.ProfitLossReportBuilder>()
-            .BuildAsync(seed.ShopId, "Asia/Kolkata", start, end, null, null, CancellationToken.None);
+            .BuildAsync((seed.ShopId, "Asia/Kolkata"), (start, end), null, null, CancellationToken.None);
         Assert.Equal(net, report.Summary.Economics!.NetSalesExcludingTax);
         Assert.Equal(cancellations, report.Items.Count(x => x.RowType == "saleCancellation"));
         Assert.Equal(net * .6m, report.Summary.Economics.Cogs);
@@ -327,10 +327,8 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
         var builder = scope.ServiceProvider
             .GetRequiredService<Intelibill.Application.Features.Sales.Queries.GetProfitLossReport.ProfitLossReportBuilder>();
         var cancelled = await builder.BuildAsync(
-            seed.ShopId,
-            "Asia/Kolkata",
-            new(2026, 11, 9),
-            new(2026, 11, 9),
+            (seed.ShopId, "Asia/Kolkata"),
+            (new(2026, 11, 9), new(2026, 11, 9)),
             "saleCancellation",
             null,
             CancellationToken.None);
@@ -338,10 +336,8 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
         Assert.Equal(-.68m, cancelled.Summary.Economics!.Cogs);
         Assert.Equal(0, cancelled.Summary.ReturnCount);
         var both = await builder.BuildAsync(
-            seed.ShopId,
-            "Asia/Kolkata",
-            new(2026, 11, 8),
-            new(2026, 11, 9),
+            (seed.ShopId, "Asia/Kolkata"),
+            (new(2026, 11, 8), new(2026, 11, 9)),
             "all",
             null,
             CancellationToken.None);

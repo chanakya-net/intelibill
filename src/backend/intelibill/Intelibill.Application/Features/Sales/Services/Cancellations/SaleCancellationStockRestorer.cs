@@ -47,15 +47,15 @@ public sealed class SaleCancellationStockRestorer(
         return preview;
     }
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     /// <summary>
     /// Locks the batches whose restoration will be quarantined (one call), then restores every line's stock
     /// and stages its cancellation movement.
     /// </summary>
     internal async Task<ErrorOr<StockRestoration>> LockHeldBatchesAndStageStockAsync(Sale sale, Guid actorUserId, string reason,
-        BusinessDay day, DateTimeOffset now, SaleCancellationEvaluation e, CancellationToken token)
-#pragma warning restore IB1004
+        (BusinessDay Day, DateTimeOffset Now) posting, SaleCancellationEvaluation e, CancellationToken token)
     {
+        var (day, now) = posting;
+
         var shopId = sale.ShopId;
         List<SaleCancellationLineInput> lines = [];
         List<(InventoryBatch Batch, Guid SaleItemId, StockTransaction Movement)> restorations = [];
@@ -139,8 +139,10 @@ public sealed class SaleCancellationStockRestorer(
                 return disposition.Errors;
             }
 
-            var staged = await dispositions.StageRestorationAsync(actorUserId, stock.Batch, recoveredLine, stock.Movement,
-                disposition.Value, day.Date, now, token);
+            var staged = await dispositions.StageRestorationAsync(actorUserId, stock.Batch, (
+                    recoveredLine,
+                    stock.Movement,
+                    disposition.Value), (day.Date, now), token);
             if (staged.IsError)
             {
                 return staged.Errors;

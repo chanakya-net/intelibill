@@ -30,15 +30,10 @@ public sealed class SaleStockAndDuePoster(
             }
 
             var stockOut = await stockOutPoster.PostStockOutAsync(
-                command.ShopId,
-                item.Id,
-                batch,
-                inventory,
+                new(command.ShopId, item.Id, batch, inventory),
                 cmdItem.Quantity,
-                invoiceNumber,
-                soldAt,
-                command.ActorUserId,
-                command.ActorUserId,
+                (invoiceNumber, soldAt),
+                (command.ActorUserId, command.ActorUserId),
                 cancellationToken);
             if (stockOut.IsError)
             {

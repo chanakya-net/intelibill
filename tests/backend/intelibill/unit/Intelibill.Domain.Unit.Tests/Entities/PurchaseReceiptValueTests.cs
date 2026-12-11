@@ -120,14 +120,11 @@ public sealed class PurchaseReceiptValueTests
     {
         var adjustment = PurchaseReceiptCostAdjustment.Create(
             Guid.NewGuid(),
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            1000m,
-            1100m,
+            (Guid.NewGuid(), Guid.NewGuid()),
+            (1000m, 1100m),
             " Invoice ",
             Guid.NewGuid(),
-            DateTimeOffset.UtcNow,
-            Guid.NewGuid()).Value;
+            (DateTimeOffset.UtcNow, Guid.NewGuid())).Value;
 
         Assert.Equal(100m, adjustment.Delta);
         Assert.Equal("Invoice", adjustment.Reason);
@@ -138,14 +135,11 @@ public sealed class PurchaseReceiptValueTests
     {
         var result = PurchaseReceiptCostAdjustment.Create(
             Guid.NewGuid(),
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            1000m,
-            1100m,
+            (Guid.NewGuid(), Guid.NewGuid()),
+            (1000m, 1100m),
             " ",
             Guid.NewGuid(),
-            DateTimeOffset.UtcNow,
-            Guid.NewGuid());
+            (DateTimeOffset.UtcNow, Guid.NewGuid()));
 
         Assert.Equal("PurchaseReceipt.ReasonRequired", result.FirstError.Code);
     }

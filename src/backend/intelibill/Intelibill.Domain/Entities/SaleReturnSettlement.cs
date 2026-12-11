@@ -21,18 +21,17 @@ public sealed class SaleReturnSettlement : BaseEntity
 
     private SaleReturnSettlement() { }
 
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     internal static SaleReturnSettlement Create(
-        Guid shopId,
-        Guid saleReturnId,
+        (Guid ShopId, Guid SaleReturnId) source,
         int sequence,
         ReturnSettlementKind kind,
         decimal amount,
         Guid? customerId,
-        Guid? creditNoteId,
-        Guid? customerLedgerEntryId) =>
-#pragma warning restore IB1004
-        new()
+        (Guid? CreditNoteId, Guid? CustomerLedgerEntryId) credit)
+    {
+        var (shopId, saleReturnId) = source;
+        var (creditNoteId, customerLedgerEntryId) = credit;
+        return new()
         {
             ShopId = shopId,
             SaleReturnId = saleReturnId,
@@ -43,4 +42,5 @@ public sealed class SaleReturnSettlement : BaseEntity
             CreditNoteId = creditNoteId,
             CustomerLedgerEntryId = customerLedgerEntryId,
         };
+    }
 }

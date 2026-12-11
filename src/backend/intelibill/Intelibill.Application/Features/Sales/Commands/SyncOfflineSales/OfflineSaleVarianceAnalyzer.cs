@@ -14,21 +14,17 @@ internal sealed class OfflineSaleVarianceAnalyzer(
 {
     // A resend of a held sale that fails the same way reuses the open case filed for its envelope
     // instead of filing another.
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<Guid> AddReviewIssueAsync(
-        Guid shopId,
-        Guid? saleId,
-        string clientSaleId,
-        string deviceId,
-        ReconciliationIssueType issueType,
-        string code,
-        string message,
+        OfflineSaleReference offlineSaleReference,
+        (ReconciliationIssueType IssueType, string Code, string Message) issueDetails,
         Guid actorUserId,
         CancellationToken cancellationToken,
         string? invoiceNumber = null,
         Guid? offlineSubmissionId = null)
-#pragma warning restore IB1004
     {
+        var (shopId, saleId, clientSaleId, deviceId) = offlineSaleReference;
+        var (issueType, code, message) = issueDetails;
+
         if (issueType == ReconciliationIssueType.LicenseHistoryReview && offlineSubmissionId is { } typedEnvelope)
         {
             var canonical = await reconciliationIssueRepository.FindCanonicalHistoryCaseAsync(
@@ -68,21 +64,17 @@ internal sealed class OfflineSaleVarianceAnalyzer(
         return issue.Id;
     }
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ReconciliationIssue> OpenOrAttachLicenceHistoryAsync(
-        Guid shopId,
-        Guid? saleId,
-        string clientSaleId,
-        string deviceId,
-        string invoiceNumber,
-        Guid offlineSubmissionId,
+        OfflineSaleReference offlineSaleReference,
+        (string InvoiceNumber, Guid OfflineSubmissionId) submission,
         Guid createdBy,
-        Error reason,
-        OfflineLicenceObservationFact? observation,
-        DateTimeOffset observedAt,
+        (Error Reason, OfflineLicenceObservationFact? Observation, DateTimeOffset ObservedAt) observationDetails,
         CancellationToken cancellationToken)
-#pragma warning restore IB1004
     {
+        var (shopId, saleId, clientSaleId, deviceId) = offlineSaleReference;
+        var (invoiceNumber, offlineSubmissionId) = submission;
+        var (reason, observation, observedAt) = observationDetails;
+
         var existing = await reconciliationIssueRepository.FindCanonicalHistoryCaseAsync(
                 shopId, offlineSubmissionId, includeResolvedTypedCase: true, cancellationToken)
             ?? await reconciliationIssueRepository.FindUnresolvedPrePostingByEnvelopeAsync(shopId, offlineSubmissionId, cancellationToken);

@@ -52,15 +52,10 @@ public sealed class OfflineSaleStockAndDuePoster(
             }
 
             var stockOut = await stockOutPoster.PostStockOutAsync(
-                request.ShopId,
-                vLines[i].Item!.Id,
-                vLines[i].Batch!,
-                vLines[i].Inventory!,
+                new(request.ShopId, vLines[i].Item!.Id, vLines[i].Batch!, vLines[i].Inventory!),
                 consumed,
-                invoiceNumber,
-                request.Sale.SoldAt,
-                request.AttributedUserId,
-                recordedBy,
+                (invoiceNumber, request.Sale.SoldAt),
+                (request.AttributedUserId, recordedBy),
                 cancellationToken);
             if (stockOut.IsError)
             {

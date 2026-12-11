@@ -108,13 +108,11 @@ public sealed class ReversePaymentCommandHandler(
         }
 
         var acquired = await settlement.AcquireAsync(
-            receipt.ShopId,
-            actorUserId,
+            (receipt.ShopId, actorUserId),
             command.Till,
             command.OperationKey,
             command.SettlementEvidence,
-            receipt.PartyType == PaymentPartyType.Customer ? -receipt.Amount : receipt.Amount,
-            businessDate,
+            (receipt.PartyType == PaymentPartyType.Customer ? -receipt.Amount : receipt.Amount, businessDate),
             cancellationToken);
         if (acquired.IsError)
         {
@@ -266,10 +264,11 @@ public sealed class ReversePaymentCommandHandler(
 
         var appended = await settlement.AppendAsync(
             session,
-            receipt.PartyType == PaymentPartyType.Customer
+            (
+                receipt.PartyType == PaymentPartyType.Customer
                 ? TillMovementSource.CustomerPaymentReversal
                 : TillMovementSource.SupplierPaymentReversal,
-            reversal.Value.Id,
+                reversal.Value.Id),
             actorUserId,
             command.OperationKey,
             command.SettlementEvidence,

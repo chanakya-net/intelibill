@@ -88,9 +88,14 @@ public sealed class VoidSaleReturnCommandHandler(
                 return Errors.Till.SettlementEvidenceInvalid;
             }
 
-            var acquired = await settlement.AcquireAsync(command.ShopId, command.ActorUserId, command.Till, command.OperationKey,
-                command.SettlementEvidence, command.SettlementEvidence?.Tender?.AppliedAmount ?? 0m,
-                businessClock.GetBusinessDate(mutationCoordinator.PostingInstant ?? businessClock.UtcNow, shop.BusinessTimeZoneId), token);
+            var acquired = await settlement.AcquireAsync(
+                (command.ShopId, command.ActorUserId),
+                command.Till,
+                command.OperationKey,
+                command.SettlementEvidence,
+                (command.SettlementEvidence?.Tender?.AppliedAmount ?? 0m,
+                    businessClock.GetBusinessDate(mutationCoordinator.PostingInstant ?? businessClock.UtcNow, shop.BusinessTimeZoneId)),
+                token);
             if (acquired.IsError)
             {
                 return acquired.Errors;
@@ -177,7 +182,7 @@ public sealed class VoidSaleReturnCommandHandler(
             await customerLedgerEntryRepository.AddAsync(returnCreditReversal, cancellationToken);
         }
 
-        var appended = await settlement.AppendAsync(session, TillMovementSource.SaleReturnVoid, saleReturn.Id,
+        var appended = await settlement.AppendAsync(session, (TillMovementSource.SaleReturnVoid, saleReturn.Id),
             command.ActorUserId, command.OperationKey, command.SettlementEvidence, cancellationToken);
         if (appended.IsError)
         {

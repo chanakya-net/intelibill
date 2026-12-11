@@ -15,7 +15,7 @@ public sealed class SupplierBillAssemblerTests
     {
         var (shop, supplier, request) = CreateSut();
         var draft = SupplierBillAssembler.Assemble(
-            request with { ReverseCharge = true }, shop, supplier, null, BookingDate, SupplierBillPayableEffect.NotPosted);
+            request with { ReverseCharge = true }, (shop, supplier), null, BookingDate, SupplierBillPayableEffect.NotPosted);
 
         Assert.False(draft.IsError);
         Assert.Equal(100m, draft.Value.ComputedDocumentTotal);
@@ -28,7 +28,7 @@ public sealed class SupplierBillAssemblerTests
         var (shop, supplier, request) = CreateSut();
         var line = request.Lines[0] with { TaxOverride = 18.01m, CessRatePercent = 0m };
         var draft = SupplierBillAssembler.Assemble(
-            request with { Lines = [line] }, shop, supplier, null, BookingDate, SupplierBillPayableEffect.NotPosted);
+            request with { Lines = [line] }, (shop, supplier), null, BookingDate, SupplierBillPayableEffect.NotPosted);
 
         Assert.False(draft.IsError);
         Assert.Equal(118.01m, draft.Value.ComputedDocumentTotal);
@@ -41,7 +41,7 @@ public sealed class SupplierBillAssemblerTests
         var (shop, supplier, request) = CreateSut();
         var line = request.Lines[0] with { TaxOverride = 19.01m };
         var draft = SupplierBillAssembler.Assemble(
-            request with { Lines = [line] }, shop, supplier, null, BookingDate, SupplierBillPayableEffect.NotPosted);
+            request with { Lines = [line] }, (shop, supplier), null, BookingDate, SupplierBillPayableEffect.NotPosted);
 
         Assert.True(draft.IsError);
         Assert.Equal("SupplierBill.TaxOverrideOutOfTolerance", draft.FirstError.Code);
@@ -59,8 +59,7 @@ public sealed class SupplierBillAssemblerTests
         var line = request.Lines[0] with { ReceiptValueId = lot.Value.Id, ItemId = null };
         var draft = SupplierBillAssembler.Assemble(
             request with { Lines = [line] },
-            shop,
-            supplier,
+            (shop, supplier),
             null,
             BookingDate,
             SupplierBillPayableEffect.NotPosted,

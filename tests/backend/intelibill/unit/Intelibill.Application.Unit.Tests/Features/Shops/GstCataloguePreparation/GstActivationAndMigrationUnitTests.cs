@@ -124,14 +124,18 @@ public sealed class GstActivationAndMigrationUnitTests
 
         // Saved valid HSN + rate -> ReadyToApply
         var savedItem = Item.Create(shopId, "Widget", null, "pcs", "BC1", true, userId, "8471", 18m, false, null, GstSupplyClass.Taxable);
-        var savedRes = GstCatalogueEvidenceEvaluator.EvaluateItem(savedItem, [], [], null, null, false, target, now);
+        var savedRes = GstCatalogueEvidenceEvaluator.EvaluateItem(savedItem, [], new([], null, null, false), target, now);
         Assert.Equal(GstCatalogueScanRowStatus.ReadyToApply, savedRes.Status);
         Assert.Equal("SavedCatalogue", savedRes.EvidenceSource);
 
         // Supplier bill consistent HSN + rate -> ReadyToApply
         var noHsnItem = Item.Create(shopId, "Bolt", null, "pcs", "BC2", true, userId, null, 0m, false, null, GstSupplyClass.Taxable);
         var supplierEvidence = new[] { new SupplierBillItemTaxEvidence(noHsnItem.Id, "7318", 18m, new DateOnly(2026, 6, 1)) };
-        var supplierRes = GstCatalogueEvidenceEvaluator.EvaluateItem(noHsnItem, [], supplierEvidence, null, null, false, target, now);
+        var supplierRes = GstCatalogueEvidenceEvaluator.EvaluateItem(noHsnItem, [], new(
+                supplierEvidence,
+                null,
+                null,
+                false), target, now);
         Assert.Equal(GstCatalogueScanRowStatus.ReadyToApply, supplierRes.Status);
         Assert.Equal("SupplierBill", supplierRes.EvidenceSource);
 
@@ -139,10 +143,7 @@ public sealed class GstActivationAndMigrationUnitTests
         var finderRes = GstCatalogueEvidenceEvaluator.EvaluateItem(
             noHsnItem,
             [],
-            [],
-            null,
-            [new ExternalHsnSuggestion("7318", "18%")],
-            false,
+            new([], null, [new ExternalHsnSuggestion("7318", "18%")], false),
             target,
             now);
         Assert.Equal(GstCatalogueScanRowStatus.NeedsReview, finderRes.Status);
@@ -152,17 +153,14 @@ public sealed class GstActivationAndMigrationUnitTests
         var zeroRes = GstCatalogueEvidenceEvaluator.EvaluateItem(
             noHsnItem,
             [],
-            [],
-            null,
-            [new ExternalHsnSuggestion("1006", "0%")],
-            false,
+            new([], null, [new ExternalHsnSuggestion("1006", "0%")], false),
             target,
             now);
         Assert.Equal(GstCatalogueScanRowStatus.NeedsReview, zeroRes.Status);
         Assert.Equal(GstCatalogueEvidenceEvaluator.ReasonAmbiguousZeroRate, zeroRes.ReviewReasonCode);
 
         // Provider failure -> FailedLookup
-        var failRes = GstCatalogueEvidenceEvaluator.EvaluateItem(noHsnItem, [], [], null, null, true, target, now);
+        var failRes = GstCatalogueEvidenceEvaluator.EvaluateItem(noHsnItem, [], new([], null, null, true), target, now);
         Assert.Equal(GstCatalogueScanRowStatus.FailedLookup, failRes.Status);
 
         // Service without SAC -> NeedsReview (ServiceSacRequired)

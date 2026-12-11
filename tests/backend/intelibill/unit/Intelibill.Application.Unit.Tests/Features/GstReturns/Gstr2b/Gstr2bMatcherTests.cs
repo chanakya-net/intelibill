@@ -142,15 +142,10 @@ public sealed class Gstr2bMatcherTests
         var import = Gstr2bImport.Create(
             new Gstr2bPeriodKey(Guid.NewGuid(), Supplier, new GstReturnMonth(202611)),
             1,
-            Gstr2bSourceFormat.Json,
-            null,
-            null,
-            new string('0', 64),
-            "{}",
-            1,
-            Amounts,
-            Guid.NewGuid(),
-            DateTimeOffset.UnixEpoch);
+            (Gstr2bSourceFormat.Json, null, null),
+            (new string('0', 64), "{}"),
+            (1, Amounts),
+            (Guid.NewGuid(), DateTimeOffset.UnixEpoch));
         return Gstr2bLine.Create(import, new Gstr2bDocumentData(
             section, kind, Supplier, null, null, null, number, DocumentDate, originalNumber, originalDate,
             590m, "29", false, availability, null, Amounts, null, null));

@@ -144,9 +144,13 @@ public sealed class ImportGstr2bCommandHandler(
         var (command, statement, _, hash, now) = intent;
         var totals = Gstr2bEvidence.Sum(statement.Documents.Select(document =>
             Gstr2bEvidence.Signed(document.Amounts, document.DocumentKind == Gstr2bDocumentKind.CreditNote ? -1 : 1)));
-        var import = Gstr2bImport.Create(period, (current?.ImportVersion ?? 0) + 1, Gstr2bSourceFormat.Json,
-            statement.SchemaVersion, statement.GeneratedOn, hash, command.Json, statement.Documents.Count,
-            totals, command.Actor.UserId, now);
+        var import = Gstr2bImport.Create(
+            period,
+            (current?.ImportVersion ?? 0) + 1,
+            (Gstr2bSourceFormat.Json, statement.SchemaVersion, statement.GeneratedOn),
+            (hash, command.Json),
+            (statement.Documents.Count, totals),
+            (command.Actor.UserId, now));
         var lines = statement.Documents.Select(document => Gstr2bLine.Create(import, document)).ToArray();
         return (import, lines);
     }

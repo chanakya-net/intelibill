@@ -121,8 +121,8 @@ public sealed class CorrectExpenseCommandHandler(
         }
 
         var acquired = await settlement.AcquireAsync(
-            command.ShopId, command.UserId, command.Till, command.OperationKey, command.SettlementEvidence,
-            original.Amount - command.Amount, postingDate, cancellationToken);
+            (command.ShopId, command.UserId), command.Till, command.OperationKey, command.SettlementEvidence,
+            (original.Amount - command.Amount, postingDate), cancellationToken);
         if (acquired.IsError)
         {
             return acquired.Errors;
@@ -272,7 +272,7 @@ public sealed class CorrectExpenseCommandHandler(
         await gst.StageAsync(correction.GstDetail, ct);
 
         var appended = await settlement.AppendAsync(
-            till, TillMovementSource.ExpenseCorrection, correction.Expense.Id, command.UserId,
+            till, (TillMovementSource.ExpenseCorrection, correction.Expense.Id), command.UserId,
             command.OperationKey, command.SettlementEvidence, ct);
         if (appended.IsError)
         {

@@ -89,7 +89,7 @@ public sealed partial class SyncOfflineSalesCommandHandler(
         }
 
         var (candidate, incomingLease) = await receiptReader.ReadCandidateAsync(
-            command, sale, batch.DeviceId, normalizedId, invNum, batch.Now, cancellationToken);
+            command, sale, (batch.DeviceId, normalizedId, invNum), batch.Now, cancellationToken);
 
         var recorded = await CommitReceiptAsync(command.ShopId, batch.DeviceId, candidate, cancellationToken);
         if (recorded.IsError)
@@ -372,9 +372,11 @@ public sealed partial class SyncOfflineSalesCommandHandler(
             {
                 await RollbackStageSavepointAsync();
                 await varianceAnalyzer.OpenOrAttachLicenceHistoryAsync(
-                    hold.ShopId, null, hold.ClientSaleId, hold.DeviceId, hold.InvoiceNumber, hold.SubmissionId,
-                    hold.CaseCreatedByUserId, rejected.Error,
-                    new(rejected.Error.Code, "SecuritySuspended", "restriction"), now, cancellationToken);
+                    new(hold.ShopId, null, hold.ClientSaleId, hold.DeviceId), (hold.InvoiceNumber, hold.SubmissionId),
+                    hold.CaseCreatedByUserId, (
+                            rejected.Error,
+                            new(rejected.Error.Code, "SecuritySuspended", "restriction"),
+                            now), cancellationToken);
                 await unitOfWork.SaveChangesAsync(cancellationToken);
                 await unitOfWork.CommitTransactionAsync(cancellationToken);
                 return OfflineSaleSyncHelpers.BuildErrorResult(hold.ClientSaleId, rejected.Error);

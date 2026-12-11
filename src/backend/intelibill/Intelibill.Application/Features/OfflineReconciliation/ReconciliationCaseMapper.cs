@@ -121,8 +121,7 @@ public sealed class ReconciliationCaseMapper(
             ? null
             : await historyAssessment.EvaluateAsync(
                 issue,
-                submission,
-                lease,
+                (submission, lease),
                 now,
                 existingLicence,
                 targetLinkedSaleId: null,

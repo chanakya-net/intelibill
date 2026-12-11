@@ -105,8 +105,8 @@ public sealed class RecordExpenseCommandHandler(
 
         var evidence = payment.Value;
         var acquired = await settlement.AcquireAsync(
-            command.ShopId, command.UserId, command.Till, command.OperationKey, evidence,
-            -command.Amount, command.ExpenseDate, cancellationToken);
+            (command.ShopId, command.UserId), command.Till, command.OperationKey, evidence,
+            (-command.Amount, command.ExpenseDate), cancellationToken);
         if (acquired.IsError)
         {
             return acquired.Errors;
@@ -133,7 +133,7 @@ public sealed class RecordExpenseCommandHandler(
 
         await gst.StageAsync(gstDetail, cancellationToken);
         var appended = await settlement.AppendAsync(
-            acquired.Value, TillMovementSource.Expense, expense.Id, command.UserId, command.OperationKey, evidence, cancellationToken);
+            acquired.Value, (TillMovementSource.Expense, expense.Id), command.UserId, command.OperationKey, evidence, cancellationToken);
         if (appended.IsError)
         {
             return appended.Errors;

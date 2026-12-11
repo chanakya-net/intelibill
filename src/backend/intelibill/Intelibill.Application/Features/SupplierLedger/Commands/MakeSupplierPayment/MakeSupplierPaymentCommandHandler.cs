@@ -172,9 +172,7 @@ public sealed class MakeSupplierPaymentCommandHandler(
         var expense = SupplierPaymentExpensePoster.CreateExpense(
             command.ActiveShopId,
             category.Id,
-            command.Amount,
-            command.Notes,
-            command.PaymentDate,
+            (command.Amount, command.Notes, command.PaymentDate),
             command.ActorUserId,
             entry.Id);
 
@@ -253,15 +251,9 @@ public sealed class MakeSupplierPaymentCommandHandler(
         SupplierLedgerEntry entry,
         Expense expense) =>
         receiptPoster.RecordReceipt(
-            command.ActiveShopId,
-            PaymentPartyType.Supplier,
-            command.SupplierId,
-            command.Amount,
-            command.Method,
-            command.BankAccountId,
-            command.ExternalReference,
-            command.PaymentDate,
-            command.Notes,
+            (command.ActiveShopId, PaymentPartyType.Supplier, command.SupplierId),
+            new(command.Amount, command.Method, command.BankAccountId, command.ExternalReference),
+            (command.PaymentDate, command.Notes),
             entry.Id,
             expense.Id,
             command.ActorUserId);
@@ -280,11 +272,9 @@ public sealed class MakeSupplierPaymentCommandHandler(
         CancellationToken cancellationToken) =>
         await receiptPoster.AppendTillMovementAsync(
             session,
-            TillMovementSource.SupplierPayment,
-            -1m,
+            (TillMovementSource.SupplierPayment, -1m),
             receipt,
-            command.OperationKey,
-            command.Notes,
+            (command.OperationKey, command.Notes),
             command.ActorUserId,
             cancellationToken);
 

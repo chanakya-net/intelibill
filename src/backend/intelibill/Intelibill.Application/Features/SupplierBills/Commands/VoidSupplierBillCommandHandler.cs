@@ -88,12 +88,11 @@ public sealed class VoidSupplierBillCommandHandler(
             return period.Errors;
         }
 
-        if (await locks.LockSupplierAsync(shop.Id, voidSource.SupplierId, ct) == RowLockOutcome.NotFound)
+        var locked = await LockSupplierAndBillAsync(shop.Id, voidSource.SupplierId, command.Id, ct);
+        if (locked.IsError)
         {
-            return Errors.SupplierBill.NotFound;
+            return locked.Errors;
         }
-
-        await locks.LockBillsAsync(shop.Id, voidSource.SupplierId, [command.Id], ct);
 
         var loaded = await LoadVoidableBillAsync(command, licenceLease.Value, shop, ct);
         if (loaded.IsError)
@@ -118,7 +117,7 @@ public sealed class VoidSupplierBillCommandHandler(
             return month.Errors;
         }
 
-        var staged = await poster.StageReversalAsync(bill, lots, date, month.Value, command.Actor, now, ct);
+        var staged = await poster.StageReversalAsync(bill, lots, (date, month.Value), command.Actor, now, ct);
         if (staged.IsError)
         {
             return staged.Errors;
@@ -126,6 +125,18 @@ public sealed class VoidSupplierBillCommandHandler(
 
         await unitOfWork.SaveChangesAsync(ct);
         return new SupplierBillResultDto(bill.Id);
+    }
+
+    private async Task<ErrorOr<Success>> LockSupplierAndBillAsync(Guid shopId, Guid supplierId, Guid billId, CancellationToken ct)
+    {
+        if (await locks.LockSupplierAsync(shopId, supplierId, ct) == RowLockOutcome.NotFound)
+        {
+            return Errors.SupplierBill.NotFound;
+        }
+
+        await locks.LockBillsAsync(shopId, supplierId, [billId], ct);
+
+        return Result.Success;
     }
 
     private async Task<ErrorOr<SupplierBill>> LoadVoidableBillAsync(

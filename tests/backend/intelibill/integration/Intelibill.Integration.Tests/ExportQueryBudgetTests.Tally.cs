@@ -124,8 +124,12 @@ public sealed partial class ExportQueryBudgetTests
             new TenderLine(ReceiptTenderMethod.Card, 20m, null, null, null, null), "Refund of overpayment");
         var corrected = Expense.CreateCorrection(seed.Shop.Id, category.Id, 80m, "Landlord", null,
             June.From, seed.User.Id, original.Id, ExpenseTreatment.Operating, settlementEvidence: card);
-        var supplierSettlement = Expense.CreateFromSupplierPayment(seed.Shop.Id, category.Id, 200m, "Supplier", null,
-            June.From, seed.User.Id, null);
+        var supplierSettlement = Expense.CreateFromSupplierPayment(
+            seed.Shop.Id,
+            category.Id,
+            (200m, "Supplier", null, June.From),
+            seed.User.Id,
+            null);
         original.MarkVoided();
         db.AddRange(category, original, corrected, supplierSettlement);
         await db.SaveChangesAsync();

@@ -33,18 +33,16 @@ public sealed class SupplierReturnShipper(
 
         return supplier;
     }
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     internal async Task<ErrorOr<Success>> ShipLotsAsync(
         Guid actor,
         Shop shop,
         SupplierReturnRequest request,
-        Supplier supplier,
-        IReadOnlyList<PurchaseReceiptValue> rows,
-        SupplierReturn document,
+        (Supplier Supplier, IReadOnlyList<PurchaseReceiptValue> Rows, SupplierReturn Document) shipment,
         DateTimeOffset now,
         CancellationToken token)
-#pragma warning restore IB1004
     {
+        var (supplier, rows, document) = shipment;
+
         var history = await returns.GetByReceiptsAsync(shop.Id, rows.Select(x => x.Id).ToArray(), token);
         foreach (var input in request.Lines.OrderBy(x => x.ReceiptValueId))
         {

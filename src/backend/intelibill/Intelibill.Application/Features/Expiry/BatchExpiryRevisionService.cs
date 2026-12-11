@@ -81,16 +81,13 @@ public sealed class BatchExpiryRevisionService(
 
         var version = state.Advance();
         await revisions.AddAsync(
-            BatchExpiryRevision.Create(batch, expiryDate, manufacturingDate, actor, reason, clock.UtcNow, version),
+            BatchExpiryRevision.Create(batch, (expiryDate, manufacturingDate), actor, reason, clock.UtcNow, version),
             ct);
         return batch.ReviseRetailTerms(
             batch.BatchNumber,
-            batch.Mrp,
-            batch.SalesPrice,
-            batch.TaxRatePercent,
-            batch.TaxIncluded,
-            expiryDate,
-            manufacturingDate,
+            (batch.Mrp, batch.SalesPrice),
+            (batch.TaxRatePercent, batch.TaxIncluded),
+            (expiryDate, manufacturingDate),
             actor);
     }
 #pragma warning restore CA1062

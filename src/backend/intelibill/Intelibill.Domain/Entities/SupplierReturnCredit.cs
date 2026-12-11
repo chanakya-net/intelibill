@@ -16,18 +16,16 @@ public sealed class SupplierReturnCredit : BaseEntity
     public string? SupplierReference { get; private set; }
     public ICollection<SupplierReturnCreditLine> Lines { get; private set; } = [];
     private SupplierReturnCredit() { }
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<SupplierReturnCredit> Create(
         Guid shopId,
         Guid returnId,
-        Guid actor,
-        DateTimeOffset instant,
-        DateOnly date,
-        string zone,
+        (Guid Actor, DateTimeOffset Instant) audit,
+        (DateOnly Date, string Zone) businessDay,
         string reason,
         string? reference)
-#pragma warning restore IB1004
     {
+        var (actor, instant) = audit;
+        var (date, zone) = businessDay;
         if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length is < 3 or > 255 || reference?.Length > 255)
         {
             return Error.Validation("SupplierReturn.ReasonInvalid", "Reason must be 3 to 255 characters and reference at most 255.");

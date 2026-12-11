@@ -171,18 +171,16 @@ public static partial class GstCatalogueEvidenceEvaluator
             null);
     }
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
 #pragma warning disable CA1062 // An explicit null guard on item and target would change exception behavior.
     public static GstCatalogueEvaluationOutcome EvaluateItem(
         Item item,
         IReadOnlyList<InventoryBatch> nonVoidedBatches,
-        IReadOnlyList<SupplierBillItemTaxEvidence> supplierEvidence,
-        ExternalProductLookupResult? barcodeInfo,
-        IReadOnlyList<ExternalHsnSuggestion>? hsnSuggestions,
-        bool lookupFailed,
+        LookupResult lookupResult,
         GstCatalogueTargetProfile target,
         DateTimeOffset evaluatedAt)
     {
+        var (supplierEvidence, barcodeInfo, hsnSuggestions, lookupFailed) = lookupResult;
+
         if (target.ActiveConversionRevision is { } rev && item.SalesGstApprovedRevision >= rev)
         {
             return AlreadyApplied(item.HsnCode, item.SupplyClass, item.DefaultTaxRatePercent, evaluatedAt);
@@ -248,7 +246,6 @@ public static partial class GstCatalogueEvidenceEvaluator
             evaluatedAt);
     }
 #pragma warning restore CA1062
-#pragma warning restore IB1004
 
     private static bool CanAutoReadyFromSaved(
         GstSupplyClass supplyClass,
@@ -353,3 +350,9 @@ public static partial class GstCatalogueEvidenceEvaluator
         return JsonSerializer.Serialize(payload);
     }
 }
+
+public readonly record struct LookupResult(
+    IReadOnlyList<SupplierBillItemTaxEvidence> SupplierEvidence,
+    ExternalProductLookupResult? BarcodeInfo,
+    IReadOnlyList<ExternalHsnSuggestion>? HsnSuggestions,
+    bool LookupFailed);

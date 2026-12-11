@@ -77,8 +77,13 @@ internal static class QuarantineFixture
             "Original fixture sale", soldAt, batch.CreatedBy, batch.CreatedBy).Value;
         var returnedLine = recovered.Items.Single();
         var reason = batch.ExpiryDate.HasValue ? "Expiry.Expired" : "Expiry.RequiredDateMissing";
-        var root = BatchDispositionChange.Quarantine(batch, "SaleReturn", recovered.Id, returnedLine.Id, movement.Id, quantity, reason,
-            effective.Policy, date, batch.CreatedBy, returnedAt);
+        var root = BatchDispositionChange.Quarantine(
+            batch,
+            ("SaleReturn", recovered.Id, returnedLine.Id),
+            movement.Id,
+            quantity,
+            (reason, effective.Policy),
+            (date, batch.CreatedBy, returnedAt));
         returnedLine.FreezeDisposition(root);
         db.AddRange(sale, recovered, movement, outMovement, root);
         await db.SaveChangesAsync();

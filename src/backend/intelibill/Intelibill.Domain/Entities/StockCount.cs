@@ -31,21 +31,18 @@ public sealed class StockCount : BaseEntity
 
     private StockCount() { }
 
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static ErrorOr<StockCount> Create(
-        Guid shopId,
-        Guid itemId,
-        Guid inventoryBatchId,
+        (Guid ShopId, Guid ItemId, Guid InventoryBatchId) stock,
         uint expectedBatchVersion,
-        decimal observedQuantity,
-        decimal countedQuantity,
+        (decimal ObservedQuantity, decimal CountedQuantity) quantities,
         string reason,
-        DateTimeOffset performedAt,
-        Guid performedBy,
-        Guid? inventoryAdjustmentId,
-        Guid? stockTransactionId)
-#pragma warning restore IB1004
+        (DateTimeOffset PerformedAt, Guid PerformedBy) audit,
+        (Guid? InventoryAdjustmentId, Guid? StockTransactionId) references)
     {
+        var (shopId, itemId, inventoryBatchId) = stock;
+        var (observedQuantity, countedQuantity) = quantities;
+        var (performedAt, performedBy) = audit;
+        var (inventoryAdjustmentId, stockTransactionId) = references;
         if (observedQuantity < 0 || countedQuantity < 0)
         {
             return Error.Validation("StockCount.QuantityNegative", "Counted and observed quantities cannot be negative.");

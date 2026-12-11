@@ -58,8 +58,7 @@ public sealed class SupplierBillDraftLoader(
 
         var draft = SupplierBillAssembler.Assemble(
             request,
-            shop,
-            supplier,
+            (shop, supplier),
             original,
             bookingDate,
             effect.Value,

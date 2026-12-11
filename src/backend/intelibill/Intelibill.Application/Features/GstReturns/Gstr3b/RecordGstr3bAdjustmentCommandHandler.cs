@@ -105,8 +105,8 @@ public sealed class RecordGstr3bAdjustmentCommandHandler(
             return denial;
         }
 
-        var adjustment = Gstr3bAdjustment.Record(command.Actor.ShopId, locked.Period.Id,
-            command.Row, command.Basis, command.Amounts, command.Reason, command.Actor.UserId, now,
+        var adjustment = Gstr3bAdjustment.Record((command.Actor.ShopId, locked.Period.Id),
+            (command.Row, command.Basis, command.Amounts), command.Reason, (command.Actor.UserId, now),
             command.RcmDocumentId, command.OffsetReference);
         if (adjustment.IsError)
         {

@@ -46,7 +46,7 @@ public sealed class SupplierReturnCreditPoster(
             return ReturnErrors.CreditAlreadyAccepted;
         }
 
-        var created = SupplierReturnCredit.Create(shop.Id, document.Id, actor, now, date, shop.BusinessTimeZoneId, reason, reference);
+        var created = SupplierReturnCredit.Create(shop.Id, document.Id, (actor, now), (date, shop.BusinessTimeZoneId), reason, reference);
         if (created.IsError)
         {
             return created.Errors;

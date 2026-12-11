@@ -16,30 +16,25 @@ public sealed class ProfitLossReportBuilder(
     IExpenseRepository expenseRepository,
     SaleCancellationAdjustmentReader cancellationAdjustmentReader)
 {
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public Task<ProfitLossReportBuildResult> BuildAsync(
-        Guid shopId,
-        string timeZoneId,
-        DateOnly from,
-        DateOnly to,
+        (Guid ShopId, string TimeZoneId) location,
+        (DateOnly From, DateOnly To) period,
         string? type,
         string? search,
         CancellationToken cancellationToken) =>
-#pragma warning restore IB1004
-        BuildAsync(shopId, timeZoneId, from, to, type, search, null, cancellationToken);
+        BuildAsync(location, period, type, search, null, cancellationToken);
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     public async Task<ProfitLossReportBuildResult> BuildAsync(
-        Guid shopId,
-        string timeZoneId,
-        DateOnly from,
-        DateOnly to,
+        (Guid ShopId, string TimeZoneId) location,
+        (DateOnly From, DateOnly To) period,
         string? type,
         string? search,
         DateOnly? costBasisSince,
         CancellationToken cancellationToken)
-#pragma warning restore IB1004
     {
+        var (shopId, timeZoneId) = location;
+        var (from, to) = period;
+
         var normalizedType = NormalizeType(type);
 
         var salesInRange = await saleRepository.GetByShopAndDateRangeAsync(shopId, from, to, cancellationToken);

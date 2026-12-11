@@ -235,7 +235,7 @@ public sealed partial class ExpiryOfflineTests(PostgreSqlTestFixture fixture) : 
         }
         else
         {
-            db.Add(BatchExpiryRevision.Create(request.Line.Batch!, IssueDate.AddDays(8), null, seed.Owner, "date edit", at, version));
+            db.Add(BatchExpiryRevision.Create(request.Line.Batch!, (IssueDate.AddDays(8), null), seed.Owner, "date edit", at, version));
         }
 
         await db.SaveChangesAsync();
@@ -292,8 +292,7 @@ public sealed partial class ExpiryOfflineTests(PostgreSqlTestFixture fixture) : 
             db.Add(
                 BatchExpiryRevision.Create(
                     otherBatch,
-                    IssueDate.AddDays(9),
-                    null,
+                    (IssueDate.AddDays(9), null),
                     seed.Owner,
                     "other lot label",
                     Captured.AddMinutes(5),

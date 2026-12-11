@@ -136,20 +136,15 @@ public sealed partial class SupplierReturnService(
             return lockDenial;
         }
 
-        var supplier = await shipper.LoadSourceSupplierAsync(shopId, request.SupplierId, token);
-        if (supplier.IsError)
+        var source = await LoadShipmentSourceAsync(shopId, request, token);
+        if (source.IsError)
         {
-            return supplier.Errors;
+            return source.Errors;
         }
 
-        var rows = await returns.GetReceiptsAsync(shopId, request.Lines.Select(x => x.ReceiptValueId).ToArray(), token);
-        if (rows.Count != request.Lines.Count)
-        {
-            return Missing;
-        }
-
-        var document = StartShipment(actor, shopId, request, auth.Value, supplier.Value, (now, date));
-        var shipped = await shipper.ShipLotsAsync(actor, auth.Value, request, supplier.Value, rows, document, now, token);
+        var (supplier, rows) = source.Value;
+        var document = StartShipment(actor, shopId, request, auth.Value, supplier, (now, date));
+        var shipped = await shipper.ShipLotsAsync(actor, auth.Value, request, (supplier, rows, document), now, token);
         if (shipped.IsError)
         {
             return shipped.Errors;
@@ -160,7 +155,7 @@ public sealed partial class SupplierReturnService(
         {
             var accepted = await AcceptProposedCreditAsync(
                 actor, request, new ReturnCreditSource(auth.Value, rows), document,
-                new ReturnCreditDate(InwardGstReporting.Natural(date), now, date), token);
+                (now, date), token);
             if (accepted.IsError)
             {
                 return accepted.Errors;
@@ -183,6 +178,27 @@ public sealed partial class SupplierReturnService(
         catch (Exception ex) when (uow.IsConcurrencyConflict(ex)) { return VersionConflict; }
         return Map(document, rows);
     }
+
+    private async Task<ErrorOr<(Supplier Supplier, IReadOnlyList<PurchaseReceiptValue> Rows)>> LoadShipmentSourceAsync(
+        Guid shopId,
+        SupplierReturnRequest request,
+        CancellationToken token)
+    {
+        var supplier = await shipper.LoadSourceSupplierAsync(shopId, request.SupplierId, token);
+        if (supplier.IsError)
+        {
+            return supplier.Errors;
+        }
+
+        var rows = await returns.GetReceiptsAsync(shopId, request.Lines.Select(x => x.ReceiptValueId).ToArray(), token);
+        if (rows.Count != request.Lines.Count)
+        {
+            return Missing;
+        }
+
+        return (supplier.Value, rows);
+    }
+
     private static ErrorOr<Success> ValidateShipmentShape(SupplierReturnRequest request)
     {
         var validation = ShipmentValidator.Validate(request);
@@ -247,9 +263,11 @@ public sealed partial class SupplierReturnService(
         SupplierReturnRequest request,
         ReturnCreditSource source,
         SupplierReturn document,
-        ReturnCreditDate posting,
-        CancellationToken token) =>
-        creditPoster.PostAsync(
+        (DateTimeOffset Now, DateOnly Date) instant,
+        CancellationToken token)
+    {
+        var posting = new ReturnCreditDate(InwardGstReporting.Natural(instant.Date), instant.Now, instant.Date);
+        return creditPoster.PostAsync(
             document,
             new ReturnCreditTerms(
                 actor,
@@ -260,6 +278,7 @@ public sealed partial class SupplierReturnService(
             source,
             posting,
             token);
+    }
 
     private static SupplierReturnDetailDto Map(
         SupplierReturn document, IReadOnlyList<PurchaseReceiptValue> rows, IReadOnlyList<SupplierReturnCreditNoteDto>? notes = null) =>

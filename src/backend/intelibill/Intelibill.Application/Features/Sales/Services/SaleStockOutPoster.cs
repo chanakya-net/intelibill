@@ -8,24 +8,21 @@ namespace Intelibill.Application.Features.Sales.Services;
 /// <summary>Takes a sold quantity out of a batch and its inventory and adds the sale's OUT stock movement.</summary>
 public sealed class SaleStockOutPoster(IStockTransactionRepository stockTransactionRepository)
 {
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
     /// <summary>
     /// Subtracts <paramref name="quantity"/> from the batch, then from the inventory, then adds the OUT movement;
     /// the first refused step's errors are returned and later steps are not run. The caller owns any stock checks.
     /// </summary>
     internal async Task<ErrorOr<Success>> PostStockOutAsync(
-        Guid shopId,
-        Guid itemId,
-        InventoryBatch batch,
-        Domain.Entities.Inventory inventory,
+        StockSource stockSource,
         decimal quantity,
-        string invoiceNumber,
-        DateTimeOffset soldAt,
-        Guid performedByUserId,
-        Guid recordedByUserId,
+        (string InvoiceNumber, DateTimeOffset SoldAt) invoice,
+        (Guid PerformedByUserId, Guid RecordedByUserId) actors,
         CancellationToken cancellationToken)
-#pragma warning restore IB1004
     {
+        var (shopId, itemId, batch, inventory) = stockSource;
+        var (invoiceNumber, soldAt) = invoice;
+        var (performedByUserId, recordedByUserId) = actors;
+
         var batchResult = batch.SubtractQuantity(quantity, recordedByUserId);
         if (batchResult.IsError)
         {
@@ -59,3 +56,9 @@ public sealed class SaleStockOutPoster(IStockTransactionRepository stockTransact
         return Result.Success;
     }
 }
+
+public readonly record struct StockSource(
+    Guid ShopId,
+    Guid ItemId,
+    InventoryBatch Batch,
+    Domain.Entities.Inventory Inventory);

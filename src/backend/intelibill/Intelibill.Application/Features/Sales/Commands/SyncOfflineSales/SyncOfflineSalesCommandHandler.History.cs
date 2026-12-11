@@ -118,8 +118,8 @@ public sealed partial class SyncOfflineSalesCommandHandler
         if (assess is { Decision: OfflineLicenceHistoryDecision.Denied, Error: { } deniedErr })
         {
             await varianceAnalyzer.OpenOrAttachLicenceHistoryAsync(
-                hold.ShopId, null, hold.ClientSaleId, hold.DeviceId, hold.InvoiceNumber, hold.SubmissionId,
-                hold.CaseCreatedByUserId, deniedErr, assess.Observation, now, cancellationToken);
+                new(hold.ShopId, null, hold.ClientSaleId, hold.DeviceId), (hold.InvoiceNumber, hold.SubmissionId),
+                hold.CaseCreatedByUserId, (deniedErr, assess.Observation, now), cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await unitOfWork.CommitTransactionAsync(cancellationToken);
             return OfflineSaleSyncHelpers.BuildErrorResult(submission.ClientSaleId, deniedErr);

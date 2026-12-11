@@ -229,8 +229,7 @@ public sealed class ResolveReconciliationCaseCommandHandler(
             ? null
             : await historyAssessment.EvaluateAsync(
                 issue,
-                submission,
-                lease,
+                (submission, lease),
                 now,
                 fencedLicence,
                 command.LinkedOperationId,

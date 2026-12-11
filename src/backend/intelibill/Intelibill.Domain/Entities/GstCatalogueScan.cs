@@ -34,20 +34,17 @@ public sealed class GstCatalogueScan : BaseEntity
 
     private GstCatalogueScan() { }
 
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public static GstCatalogueScan Create(
         Guid shopId,
         Guid requestedByUserId,
-        GstCatalogueScanTargetMode targetMode,
-        int? targetTaxProfileRevision,
-        TaxRegime targetTaxRegime,
-        string? targetGstin,
-        string targetStateCode,
-        DateOnly targetEffectiveDate,
-        int targetMinHsnDigits,
+        (GstCatalogueScanTargetMode TargetMode, int? TargetTaxProfileRevision, TaxRegime TargetTaxRegime) target,
+        (string? TargetGstin, string TargetStateCode) registration,
+        (DateOnly TargetEffectiveDate, int TargetMinHsnDigits) requirements,
         string targetFingerprint)
-#pragma warning restore IB1004
     {
+        var (targetMode, targetTaxProfileRevision, targetTaxRegime) = target;
+        var (targetGstin, targetStateCode) = registration;
+        var (targetEffectiveDate, targetMinHsnDigits) = requirements;
         return new GstCatalogueScan
         {
             ShopId = shopId,
@@ -72,20 +69,18 @@ public sealed class GstCatalogueScan : BaseEntity
         LastErrorCode = null;
     }
 
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
     public void UpdateProgress(
-        Guid? goodsCursorId,
-        bool goodsComplete,
-        Guid? servicesCursorId,
-        bool servicesComplete,
-        int totalCount,
-        int scannedCount,
-        int readyCount,
-        int needsReviewCount,
+        (Guid? GoodsCursorId, bool GoodsComplete) goods,
+        (Guid? ServicesCursorId, bool ServicesComplete) services,
+        (int TotalCount, int ScannedCount) progress,
+        (int ReadyCount, int NeedsReviewCount) review,
         int appliedCount,
         int failedCount)
-#pragma warning restore IB1004
     {
+        var (goodsCursorId, goodsComplete) = goods;
+        var (servicesCursorId, servicesComplete) = services;
+        var (totalCount, scannedCount) = progress;
+        var (readyCount, needsReviewCount) = review;
         GoodsCursorId = goodsCursorId;
         GoodsEnumerationComplete = goodsComplete;
         ServicesCursorId = servicesCursorId;

@@ -63,7 +63,7 @@ public partial class GetProfitLossReportQueryHandlerTests
             Arg.Any<CancellationToken>()).Returns([sale]);
         _expenses.GetByShopAndDateRangeAsync(shop.Id, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([
             Expense.Create(shop.Id, Guid.NewGuid(), 20m, "Landlord", null, Today, user.Id, treatment),
-            Expense.CreateFromSupplierPayment(shop.Id, Guid.NewGuid(), 100m, "Supplier", null, Today, user.Id, Guid.NewGuid()),
+            Expense.CreateFromSupplierPayment(shop.Id, Guid.NewGuid(), (100m, "Supplier", null, Today), user.Id, Guid.NewGuid()),
             Expense.Create(shop.Id, Guid.NewGuid(), 50m, "Equipment", null, Today, user.Id, ExpenseTreatment.CapitalOrOtherExcluded)]);
         var result = await CreateHandler().Handle(new GetProfitLossReportQuery(user.Id, shop.Id), CancellationToken.None);
         Assert.False(result.IsError);

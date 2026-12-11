@@ -243,8 +243,7 @@ public sealed class VoidBatchCommandHandler(
         var ledgerReversalResult = await poster.StageLedgerReversalAsync(
             command,
             shop,
-            batch,
-            receiptValue,
+            (batch, receiptValue),
             supplierId,
             now,
             cancellationToken);
@@ -259,8 +258,7 @@ public sealed class VoidBatchCommandHandler(
             command,
             shop,
             receiptValue,
-            stockTransactionResult.Value.Id,
-            ledgerReversal.LedgerEntryId,
+            (stockTransactionResult.Value.Id, ledgerReversal.LedgerEntryId),
             now,
             cancellationToken);
         if (reversalFact.IsError)

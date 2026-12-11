@@ -104,46 +104,32 @@ public sealed partial class AuditSlice2cOperationsTests
     {
         var manualSource = TillSourceRecord.Record(
             session,
-            TillMovementSource.ManualCash,
-            Guid.NewGuid(),
-            "cash-in",
-            "op-manual-1",
-            ActorId,
-            FixedNow.AddMinutes(5),
-            FixedNow.AddMinutes(5),
-            "Change float added",
-            "Manager override",
+            (TillMovementSource.ManualCash, Guid.NewGuid(), "cash-in"),
+            ("op-manual-1", ActorId),
+            (FixedNow.AddMinutes(5), FixedNow.AddMinutes(5)),
+            ("Change float added", "Manager override"),
             new TillNonCashSettlement(0m, 0m, 0m)).Value;
         var manualMovement = TillMovement.Record(
             session,
             manualSource,
             1,
-            new TenderLine(ReceiptTenderMethod.Cash, 200m, null, null, null, null),
-            1m,
-            ActorId,
-            FixedNow.AddMinutes(5),
+            (new TenderLine(ReceiptTenderMethod.Cash, 200m, null, null, null, null), 1m),
+            (ActorId, FixedNow.AddMinutes(5)),
             null).Value;
 
         var saleSource = TillSourceRecord.Record(
             session,
-            TillMovementSource.OnlineSale,
-            Guid.NewGuid(),
-            "sale",
-            "op-sale-1",
-            ActorId,
-            FixedNow.AddMinutes(10),
-            FixedNow.AddMinutes(10),
-            null,
-            "Manager override",
+            (TillMovementSource.OnlineSale, Guid.NewGuid(), "sale"),
+            ("op-sale-1", ActorId),
+            (FixedNow.AddMinutes(10), FixedNow.AddMinutes(10)),
+            (null, "Manager override"),
             new TillNonCashSettlement(0m, 0m, 0m)).Value;
         var saleMovement = TillMovement.Record(
             session,
             saleSource,
             1,
-            new TenderLine(ReceiptTenderMethod.Cash, 300m, null, null, null, null),
-            1m,
-            ActorId,
-            FixedNow.AddMinutes(10),
+            (new TenderLine(ReceiptTenderMethod.Cash, 300m, null, null, null, null), 1m),
+            (ActorId, FixedNow.AddMinutes(10)),
             null).Value;
 
         context.TillSourceRecords.AddRange(manualSource, saleSource);
@@ -165,14 +151,10 @@ public sealed partial class AuditSlice2cOperationsTests
         context.GstReturnPeriods.Add(returnPeriod);
 
         var adjustment = Gstr3bAdjustment.Record(
-            ShopId,
-            returnPeriod.Id,
-            Gstr3bRowCode.R4B1,
-            Gstr3bAdjustmentBasis.Section175,
-            new Gstr3bAmounts(0m, 100m, 0m, 0m, 0m),
+            (ShopId, returnPeriod.Id),
+            (Gstr3bRowCode.R4B1, Gstr3bAdjustmentBasis.Section175, new Gstr3bAmounts(0m, 100m, 0m, 0m, 0m)),
             "Blocked ITC reversal",
-            ActorId,
-            FixedNow).Value;
+            (ActorId, FixedNow)).Value;
         var reversal = adjustment.CreateReversal(ActorId, FixedNow.AddMinutes(2), "Reversed in error").Value;
         context.Gstr3bAdjustments.AddRange(adjustment, reversal);
 
@@ -180,15 +162,10 @@ public sealed partial class AuditSlice2cOperationsTests
         var gstr2bImport = Gstr2bImport.Create(
             periodKey,
             1,
-            Gstr2bSourceFormat.Json,
-            "1.0",
-            FixedDate,
-            SampleHash,
-            "{}",
-            12,
-            new Gstr2bAmounts(10000m, 1800m, 0m, 0m, 0m),
-            ActorId,
-            FixedNow);
+            (Gstr2bSourceFormat.Json, "1.0", FixedDate),
+            (SampleHash, "{}"),
+            (12, new Gstr2bAmounts(10000m, 1800m, 0m, 0m, 0m)),
+            (ActorId, FixedNow));
         gstr2bImport.MarkMatched(FixedNow.AddMinutes(1));
         gstr2bImport.RecordManualRematch(FixedNow.AddMinutes(2));
         context.Gstr2bImports.Add(gstr2bImport);
@@ -197,11 +174,9 @@ public sealed partial class AuditSlice2cOperationsTests
             periodKey,
             "key-1",
             Gstr2bMatchOutcome.OnlyIn2B,
-            Guid.NewGuid(),
-            null,
+            (Guid.NewGuid(), null),
             "27BBBBB0000B1Z5",
-            ActorId,
-            FixedNow);
+            (ActorId, FixedNow));
         Assert.False(matchCase.FlagSupplier("Verify invoice with vendor", ActorId, FixedNow.AddMinutes(3)).IsError);
         Assert.False(matchCase.Defer(new GstReturnMonth(202612), "Goods received next month", ActorId, FixedNow.AddMinutes(4)).IsError);
         Assert.False(matchCase.Reopen(Gstr2bMatchOutcome.OnlyIn2B, FixedNow.AddMinutes(5)).IsError);

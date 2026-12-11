@@ -117,9 +117,7 @@ internal sealed class InboundInventoryLineProcessor(
         if (shop?.GstConversionRevision is { } conversionRevision
             && await SingleSellableGstApprovalService.CanAutoApproveNewSellableAsync(
                 shop,
-                item.HsnCode,
-                item.SupplyClass,
-                item.DefaultTaxRatePercent,
+                (item.HsnCode, item.SupplyClass, item.DefaultTaxRatePercent),
                 filingProfileReader,
                 businessClock,
                 cancellationToken))

@@ -88,9 +88,7 @@ public sealed class AddServiceCommandHandler(
         if (shop.GstConversionRevision is { } conversionRevision
             && await SingleSellableGstApprovalService.CanAutoApproveNewSellableAsync(
                 shop,
-                service.HsnCode,
-                service.SupplyClass,
-                service.TaxRatePercent,
+                (service.HsnCode, service.SupplyClass, service.TaxRatePercent),
                 filingProfileReader,
                 businessClock,
                 cancellationToken))

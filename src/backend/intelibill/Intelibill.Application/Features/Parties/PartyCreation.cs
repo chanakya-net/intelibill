@@ -45,10 +45,18 @@ public sealed class PartyCreation(
         }
 
         var snapshot = partyType == GstLookupPartyType.Customer
-            ? PartyGstLookupSnapshot.ForCustomer(id, scope.ShopId, partyId, lookup.Gstin, lookup.Provider,
-                lookup.RetrievedAt, lookup.ResponseJson)
-            : PartyGstLookupSnapshot.ForSupplier(id, scope.ShopId, partyId, lookup.Gstin, lookup.Provider,
-                lookup.RetrievedAt, lookup.ResponseJson);
+            ? PartyGstLookupSnapshot.ForCustomer(
+                id,
+                scope.ShopId,
+                partyId,
+                lookup.Gstin,
+                (lookup.Provider, lookup.RetrievedAt, lookup.ResponseJson))
+            : PartyGstLookupSnapshot.ForSupplier(
+                id,
+                scope.ShopId,
+                partyId,
+                lookup.Gstin,
+                (lookup.Provider, lookup.RetrievedAt, lookup.ResponseJson));
         snapshots.Add(snapshot);
         return lookup;
     }

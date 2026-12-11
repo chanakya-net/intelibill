@@ -69,8 +69,11 @@ public sealed class Gstr3bWorksheetBuilderTests
     public void DocumentedOffsetIncreasesNetCreditInTheClaimPeriod()
     {
         var document = Guid.NewGuid();
-        var offset = Gstr3bAdjustment.Record(Guid.NewGuid(), Guid.NewGuid(), Gstr3bRowCode.R4A3, Gstr3bAdjustmentBasis.RcmOffset,
-            new(0, 0, 25, 25, 0), "Cash ledger offset for GTA-1", Guid.NewGuid(), DateTimeOffset.UnixEpoch,
+        var offset = Gstr3bAdjustment.Record(
+            (Guid.NewGuid(), Guid.NewGuid()),
+            (Gstr3bRowCode.R4A3, Gstr3bAdjustmentBasis.RcmOffset, new(0, 0, 25, 25, 0)),
+            "Cash ledger offset for GTA-1",
+            (Guid.NewGuid(), DateTimeOffset.UnixEpoch),
             document, "OFFSET-1");
         Assert.False(offset.IsError);
         var sources = EmptySources() with

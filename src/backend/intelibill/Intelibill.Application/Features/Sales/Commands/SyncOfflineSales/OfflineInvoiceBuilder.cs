@@ -141,8 +141,7 @@ internal static class OfflineInvoiceBuilder
         OfflineSaleSyncHelpers.BuildStockConsumptionPlan(
             request.ShopId,
             request.RecordedByUserId,
-            request.ClientSaleId,
-            request.DeviceId,
+            (request.ClientSaleId, request.DeviceId),
             vLines,
             warnings,
             pendingIssues);

@@ -275,17 +275,12 @@ public sealed class CorrectStockCountCommandHandler(
         }
 
         var count = StockCount.Create(
-            command.ActiveShopId,
-            batch.ItemId,
-            batch.Id,
+            (command.ActiveShopId, batch.ItemId, batch.Id),
             command.ExpectedVersion,
-            observedQuantity,
-            command.CountedQuantity,
+            (observedQuantity, command.CountedQuantity),
             command.Reason,
-            performedAt,
-            command.ActorUserId,
-            adjustment?.Id,
-            movement?.Id);
+            (performedAt, command.ActorUserId),
+            (adjustment?.Id, movement?.Id));
 
         if (count.IsError)
         {
@@ -344,7 +339,7 @@ public sealed class CorrectStockCountCommandHandler(
         CancellationToken cancellationToken)
     {
         var (_, _, _, adjustment, movement, count) = posting;
-        await poster.StageCountAsync(command, batch, inventory, adjustment, movement, count, cancellationToken);
+        await poster.StageCountAsync(command, batch, inventory, (adjustment, movement, count), cancellationToken);
 
         if (await CheckAuthorityAsync(command, cancellationToken) is { } authorityDenied)
         {

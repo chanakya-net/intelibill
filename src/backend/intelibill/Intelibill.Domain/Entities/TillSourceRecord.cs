@@ -21,12 +21,19 @@ public sealed class TillSourceRecord : BaseEntity
     public string? OverrideReason { get; private set; }
     public TillNonCashSettlement Settlement { get; private set; } = new();
     private TillSourceRecord() { }
-#pragma warning disable IB1004 // Preserve domain call sites, named arguments and default values.
 #pragma warning disable CA1062 // An explicit null guard on session and settlement would change exception behavior.
-    public static ErrorOr<TillSourceRecord> Record(TillSession session, TillMovementSource sourceType, Guid sourceId,
-        string purpose, string operationKey, Guid actorId, DateTimeOffset occurredAt, DateTimeOffset recordedAt,
-        string? reason, string? overrideReason, TillNonCashSettlement settlement)
+    public static ErrorOr<TillSourceRecord> Record(
+        TillSession session,
+        (TillMovementSource SourceType, Guid SourceId, string Purpose) source,
+        (string OperationKey, Guid ActorId) operation,
+        (DateTimeOffset OccurredAt, DateTimeOffset RecordedAt) timestamps,
+        (string? Reason, string? OverrideReason) reasons,
+        TillNonCashSettlement settlement)
     {
+        var (sourceType, sourceId, purpose) = source;
+        var (operationKey, actorId) = operation;
+        var (occurredAt, recordedAt) = timestamps;
+        var (reason, overrideReason) = reasons;
         if (!Enum.IsDefined(sourceType) || sourceId == Guid.Empty || actorId == Guid.Empty ||
             string.IsNullOrWhiteSpace(
                 purpose) || purpose.Length > 100 || string.IsNullOrWhiteSpace(operationKey) || operationKey.Length > 128 ||
@@ -71,5 +78,4 @@ public sealed class TillSourceRecord : BaseEntity
         };
     }
 #pragma warning restore CA1062
-#pragma warning restore IB1004
 }

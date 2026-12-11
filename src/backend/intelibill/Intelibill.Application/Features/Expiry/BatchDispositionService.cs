@@ -51,16 +51,21 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
     private static ExpiryBatchFacts Facts(InventoryBatch batch) => new(batch.Id, batch.ItemId, batch.ExpiryDate, batch.ManufacturingDate,
         batch.Quantity, batch.QuarantinedQuantity, batch.IsVoided, batch.Item?.IsActive ?? true, batch.Version);
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
 #pragma warning disable CA1062 // An explicit null guard on these inputs would change exception behavior.
     /// <summary>
     /// Restores a recovered source line's goods to its original batch. Held goods take the batch lock, record the line's
     /// own quarantine root and freeze the line on it; a clean restoration freezes the line with no root.
     /// </summary>
-    public async Task<ErrorOr<Success>> StageRestorationAsync(Guid actor, InventoryBatch batch, IQuarantineSource source,
-        StockTransaction movement, RestorationDisposition disposition, DateOnly businessDate, DateTimeOffset recordedAt,
+    public async Task<ErrorOr<Success>> StageRestorationAsync(
+        Guid actor,
+        InventoryBatch batch,
+        (IQuarantineSource Source, StockTransaction Movement, RestorationDisposition Disposition) restoration,
+        (DateOnly BusinessDate, DateTimeOffset RecordedAt) posting,
         CancellationToken ct)
     {
+        var (source, movement, disposition) = restoration;
+        var (businessDate, recordedAt) = posting;
+
         var shopId = source.ShopId;
         // A clean restoration retains the source writer's existing optimistic xmin boundary.
         // Only a quarantine mutation needs the root/batch serialization lock.
@@ -101,21 +106,21 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
             return Result.Success;
         }
 
-        var root = BatchDispositionChange.Quarantine(locked, source.DispositionSourceKind, source.DispositionSourceId, source.Id,
-            movement.Id, actual.QuarantinedQuantity, actual.ReasonCode!, effective.Policy, businessDate, actor, recordedAt);
+        var root = BatchDispositionChange.Quarantine(locked, (source.DispositionSourceKind, source.DispositionSourceId, source.Id),
+            movement.Id, actual.QuarantinedQuantity, (actual.ReasonCode!, effective.Policy), (businessDate, actor, recordedAt));
         source.FreezeDisposition(root);
         await journal.AddAsync(root, ct);
         return await CheckHoldReconciledAsync(locked, ct);
     }
 #pragma warning restore CA1062
-#pragma warning restore IB1004
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
 #pragma warning disable CA1062 // An explicit null guard on batch and reversal and source would change exception behavior.
     /// <summary>Reverses a voided return line's untouched original quarantine root under the batch lock.</summary>
     public async Task<ErrorOr<Success>> StageReversalAsync(Guid actor, InventoryBatch batch, SaleReturnItem source,
-        StockTransaction reversal, DateOnly businessDate, DateTimeOffset recordedAt, CancellationToken ct)
+        StockTransaction reversal, (DateOnly BusinessDate, DateTimeOffset RecordedAt) posting, CancellationToken ct)
     {
+        var (businessDate, recordedAt) = posting;
+
         var shopId = source.ShopId;
         var quantity = source.QuarantinedQuantity;
         var locked = await journal.LockBatchAsync(shopId, batch.Id, ct);
@@ -148,7 +153,6 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
         return await CheckHoldReconciledAsync(locked, ct);
     }
 #pragma warning restore CA1062
-#pragma warning restore IB1004
 
     private static bool NamesSource(BatchDispositionChange root, SaleReturnItem source) =>
         root.SourceKind == source.DispositionSourceKind
@@ -372,7 +376,7 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
         }
         else
         {
-            var disposed = await disposals.StageDisposalAsync(posting.ShopId, actor, request, batch, root, day, now, ct);
+            var disposed = await disposals.StageDisposalAsync(posting.ShopId, actor, request, (batch, root), (day, now), ct);
             if (disposed.IsError)
             {
                 return disposed.Errors;

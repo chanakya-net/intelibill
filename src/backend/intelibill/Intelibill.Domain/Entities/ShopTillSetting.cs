@@ -14,7 +14,7 @@ public sealed class ShopTillSetting
         var previous = Enabled;
         Enabled = enabled;
         Version = checked(Version + 1);
-        return ShopTillSettingEvent.Record(ShopId, previous, enabled, Version, actor, reason.Trim(), now);
+        return ShopTillSettingEvent.Record(ShopId, previous, enabled, Version, (actor, reason.Trim(), now));
     }
 #pragma warning restore CA1062
 }

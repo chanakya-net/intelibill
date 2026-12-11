@@ -142,8 +142,10 @@ public sealed class SaleReturnStockPoster(
         {
             var returnedLine = saleReturn.Items.Single(x => x.SaleItemId == restoration.Line.SaleItem.Id);
             var disposition = restoration.Line.Disposition!;
-            var staged = await dispositions.StageRestorationAsync(command.ActorUserId, restoration.Batch, returnedLine,
-                restoration.Movement, disposition, businessDay.Date, processedAt, cancellationToken);
+            var staged = await dispositions.StageRestorationAsync(command.ActorUserId, restoration.Batch, (
+                    returnedLine,
+                    restoration.Movement,
+                    disposition), (businessDay.Date, processedAt), cancellationToken);
             if (staged.IsError)
             {
                 return staged.Errors;
@@ -258,7 +260,7 @@ public sealed class SaleReturnStockPoster(
         if (returnItem.QuarantineChangeId.HasValue)
         {
             batchResult = await dispositions.StageReversalAsync(command.ActorUserId, batch, returnItem, stockTransaction.Value,
-                voidDate, processedAt, cancellationToken);
+                (voidDate, processedAt), cancellationToken);
         }
         else
         {

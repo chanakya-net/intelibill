@@ -129,14 +129,10 @@ public sealed class TillSession : BaseEntity
         var close = TillClose.Record(
             this,
             totals,
-            expected,
-            countedCash,
-            actorId,
-            now,
+            (expected, countedCash),
+            (actorId, now),
             reason?.Trim(),
-            overdue,
-            awaitingReview && expected != countedCash,
-            overrideReason?.Trim());
+            (overdue, awaitingReview && expected != countedCash, overrideReason?.Trim()));
         AddDomainEvent(new TillSessionClosedDomainEvent(
             ShopId,
             Id,

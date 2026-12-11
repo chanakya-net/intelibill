@@ -347,13 +347,13 @@ public sealed class SaleCancellationService(
         var (session, lease) = authority;
 
         var shopId = shop.Id;
-        var restoration = await stock.LockHeldBatchesAndStageStockAsync(sale, actorUserId, request.Reason.Trim(), day, now, e, token);
+        var restoration = await stock.LockHeldBatchesAndStageStockAsync(sale, actorUserId, request.Reason.Trim(), (day, now), e, token);
         if (restoration.IsError)
         {
             return restoration.Errors;
         }
 
-        var fact = await recorder.StageDueCreditAndRecordAsync(shopId, sale, actorUserId, request, day, now,
+        var fact = await recorder.StageDueCreditAndRecordAsync(shopId, sale, (actorUserId, request), (day, now),
             restoration.Value.Lines, token);
         if (fact.IsError)
         {

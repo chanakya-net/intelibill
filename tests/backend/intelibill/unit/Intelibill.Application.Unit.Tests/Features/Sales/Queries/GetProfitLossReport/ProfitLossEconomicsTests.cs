@@ -76,10 +76,8 @@ public sealed class ProfitLossEconomicsTests
             Arg.Any<DateOnly>(),
             Arg.Any<CancellationToken>()).Returns(to == 9 ? new[] { cancellation } : []);
         var result = await Builder.BuildAsync(
-            _shop,
-            "Asia/Kolkata",
-            new(2026, 11, from),
-            new(2026, 11, to),
+            (_shop, "Asia/Kolkata"),
+            (new(2026, 11, from), new(2026, 11, to)),
             "all",
             null,
             CancellationToken.None);
@@ -143,10 +141,8 @@ public sealed class ProfitLossEconomicsTests
                     .34m)).ToArray());
         _cancellations.GetPostedInRangeAsync(_shop, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([fact]);
         var report = await Builder.BuildAsync(
-            _shop,
-            "Asia/Kolkata",
-            new(2026, 11, 9),
-            new(2026, 11, 9),
+            (_shop, "Asia/Kolkata"),
+            (new(2026, 11, 9), new(2026, 11, 9)),
             "saleCancellation",
             "Original buyer",
             CancellationToken.None);
@@ -158,10 +154,8 @@ public sealed class ProfitLossEconomicsTests
         Assert.Equal(1, report.Summary.CancellationCount);
         _sales.GetByShopAndDateRangeAsync(_shop, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([sale]);
         var combined = await Builder.BuildAsync(
-            _shop,
-            "Asia/Kolkata",
-            new(2026, 11, 8),
-            new(2026, 11, 9),
+            (_shop, "Asia/Kolkata"),
+            (new(2026, 11, 8), new(2026, 11, 9)),
             "all",
             null,
             CancellationToken.None);
@@ -230,10 +224,8 @@ public sealed class ProfitLossEconomicsTests
         _returns.GetBySaleAsync(_shop, sale.Id, Arg.Any<CancellationToken>()).Returns(history);
         async Task<Intelibill.Application.Features.Sales.DTOs.ProfitLossEconomicsDto> Month(
             int month) => (await Builder.BuildAsync(
-                _shop,
-                "Asia/Kolkata",
-                new(2026, month, 1),
-                new(2026, month, 28),
+                (_shop, "Asia/Kolkata"),
+                (new(2026, month, 1), new(2026, month, 28)),
                 "all",
                 null,
                 CancellationToken.None)).Summary.Economics!;
@@ -242,7 +234,11 @@ public sealed class ProfitLossEconomicsTests
         Assert.Equal(middleCondition == SaleReturnCondition.Restockable ? -50.02m : 0m, june.Cogs);
         Assert.Equal(middleCondition == SaleReturnCondition.Wastage ? 50.02m : 0m, june.ReturnedGoodsWastageIncludedInCogs);
         Assert.Equal(-50.03m, (await Month(7)).Cogs);
-        var full = await Builder.BuildAsync(_shop, "Asia/Kolkata", new(2026, 4, 1), new(2026, 7, 28), "all", null, CancellationToken.None);
+        var full = await Builder.BuildAsync((
+                _shop,
+                "Asia/Kolkata"), (
+                new(2026, 4, 1),
+                new(2026, 7, 28)), "all", null, CancellationToken.None);
         Assert.Equal(middleCondition == SaleReturnCondition.Restockable ? 0m : 50.02m, full.Summary.Economics!.Cogs);
         middle.Void(new(2026, 8, 1, 10, 0, 0, TimeSpan.Zero), new(2026, 8, 1), actor, "Undo middle return");
         var august = await Month(8);
@@ -254,10 +250,8 @@ public sealed class ProfitLossEconomicsTests
         Assert.Equal(
             0m,
             (await Builder.BuildAsync(
-                _shop,
-                "Asia/Kolkata",
-                new(2026, 4, 1),
-                new(2026, 9, 28),
+                (_shop, "Asia/Kolkata"),
+                (new(2026, 4, 1), new(2026, 9, 28)),
                 "all",
                 null,
                 CancellationToken.None)).Summary.Economics!.Cogs);
@@ -297,10 +291,8 @@ public sealed class ProfitLossEconomicsTests
             [item]);
         _sales.GetByShopAndDateRangeAsync(_shop, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([sale]);
         var report = await Builder.BuildAsync(
-            _shop,
-            "Asia/Kolkata",
-            new(2026, 6, 1),
-            new(2026, 6, 30),
+            (_shop, "Asia/Kolkata"),
+            (new(2026, 6, 1), new(2026, 6, 30)),
             "all",
             search,
             CancellationToken.None);
@@ -324,8 +316,16 @@ public sealed class ProfitLossEconomicsTests
             "Wrong count",
             Guid.NewGuid());
         _adjustments.GetPostedInRangeAsync(_shop, Arg.Any<UtcDateWindow>(), Arg.Any<CancellationToken>()).Returns([loss]);
-        var june = await Builder.BuildAsync(_shop, "Asia/Kolkata", new(2026, 6, 1), new(2026, 6, 30), "all", null, CancellationToken.None);
-        var july = await Builder.BuildAsync(_shop, "Asia/Kolkata", new(2026, 7, 1), new(2026, 7, 31), "all", null, CancellationToken.None);
+        var june = await Builder.BuildAsync((
+                _shop,
+                "Asia/Kolkata"), (
+                new(2026, 6, 1),
+                new(2026, 6, 30)), "all", null, CancellationToken.None);
+        var july = await Builder.BuildAsync((
+                _shop,
+                "Asia/Kolkata"), (
+                new(2026, 7, 1),
+                new(2026, 7, 31)), "all", null, CancellationToken.None);
         Assert.Equal(10m, june.Summary.Economics!.StockLoss);
         Assert.Equal(-10m, july.Summary.Economics!.StockLoss);
         Assert.False(Assert.Single(june.Items).IsReversal);
@@ -341,10 +341,8 @@ public sealed class ProfitLossEconomicsTests
         _expenses.GetByShopAndDateRangeAsync(_shop, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([
             Expense.Create(_shop, Guid.NewGuid(), 20m, "Rent", null, new(2026, 6, 1), Guid.NewGuid(), ExpenseTreatment.Operating)]);
         var report = await Builder.BuildAsync(
-            _shop,
-            "Asia/Kolkata",
-            new(2026, 6, 1),
-            new(2026, 6, 30),
+            (_shop, "Asia/Kolkata"),
+            (new(2026, 6, 1), new(2026, 6, 30)),
             type,
             search,
             CancellationToken.None);
@@ -357,10 +355,8 @@ public sealed class ProfitLossEconomicsTests
     public async Task EmptyPeriod_ShowsRealZeroAndUndefinedRatios()
     {
         var report = await Builder.BuildAsync(
-            _shop,
-            "Asia/Kolkata",
-            new(2026, 6, 1),
-            new(2026, 6, 30),
+            (_shop, "Asia/Kolkata"),
+            (new(2026, 6, 1), new(2026, 6, 30)),
             "all",
             null,
             CancellationToken.None);

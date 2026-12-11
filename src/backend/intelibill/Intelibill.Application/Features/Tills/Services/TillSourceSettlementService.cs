@@ -18,11 +18,12 @@ public sealed class TillSourceSettlementService(ITillSessionPolicy policy, ITill
     public async Task<DateOnly> TodayAsync(Guid shopId, CancellationToken ct) =>
         clock.Today((await shops.GetByIdAsync(shopId, ct) ?? throw new InvalidOperationException("Shop unavailable.")).BusinessTimeZoneId);
 
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
-    public async Task<ErrorOr<TillSession?>> AcquireAsync(Guid shopId, Guid actorId, TillPostingContext? context,
-        string? operationKey, TillSettlementEvidence? evidence, decimal actualDelta, DateOnly sourceDate, CancellationToken ct)
-#pragma warning restore IB1004
+    public async Task<ErrorOr<TillSession?>> AcquireAsync((Guid ShopId, Guid ActorId) actor, TillPostingContext? context,
+        string? operationKey, TillSettlementEvidence? evidence, (decimal ActualDelta, DateOnly SourceDate) movement, CancellationToken ct)
     {
+        var (shopId, actorId) = actor;
+        var (actualDelta, sourceDate) = movement;
+
         var gate = await posting.GateAsync(shopId, ct);
         if (gate.IsError)
         {
@@ -71,10 +72,11 @@ public sealed class TillSourceSettlementService(ITillSessionPolicy policy, ITill
     }
 
 #pragma warning disable CA1062 // An explicit null guard on evidence and key would change exception behavior.
-#pragma warning disable IB1004 // Preserve the existing call contract and argument order.
-    public async Task<ErrorOr<Success>> AppendAsync(TillSession? session, TillMovementSource type, Guid sourceId,
+    public async Task<ErrorOr<Success>> AppendAsync(TillSession? session, (TillMovementSource Type, Guid SourceId) source,
         Guid actorId, string? key, TillSettlementEvidence? evidence, CancellationToken ct)
     {
+        var (type, sourceId) = source;
+
         if (session is null)
         {
             return Result.Success;
@@ -84,6 +86,5 @@ public sealed class TillSourceSettlementService(ITillSessionPolicy policy, ITill
             evidence.Disposition == TillSettlementDisposition.MoneyReceived ? 1m : -1m,
             clock.UtcNow, key!.Trim(), evidence.Reason), actorId, ct);
     }
-#pragma warning restore IB1004
 #pragma warning restore CA1062
 }

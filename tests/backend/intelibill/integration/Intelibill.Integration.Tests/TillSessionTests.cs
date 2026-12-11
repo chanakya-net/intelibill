@@ -141,7 +141,7 @@ public sealed class TillSessionTests(PostgreSqlTestFixture fixture)
             default);
         Assert.Equal("Till.Forbidden", lookup.FirstError.Code);
         Assert.Equal("Till.Forbidden", (await app.Reads.SessionAsync(shop, other, session.Id, 1, 20, default)).FirstError.Code);
-        Assert.Empty(Success(await app.Reads.SessionsAsync(shop, other, null, null, 1, 20, default)).Items);
+        Assert.Empty(Success(await app.Reads.SessionsAsync(shop, other, null, null, (1, 20), default)).Items);
     }
 
     [Fact]

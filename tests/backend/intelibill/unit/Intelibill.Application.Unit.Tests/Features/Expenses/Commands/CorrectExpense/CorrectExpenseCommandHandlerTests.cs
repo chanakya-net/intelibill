@@ -57,10 +57,7 @@ public class CorrectExpenseCommandHandlerTests
         var original = Expense.CreateFromSupplierPayment(
             shopId,
             Guid.NewGuid(),
-            100m,
-            "Supplier",
-            null,
-            new DateOnly(2026, 4, 1),
+            (100m, "Supplier", null, new DateOnly(2026, 4, 1)),
             userId,
             Guid.NewGuid());
         _userRepository.GetByIdWithDetailsAsync(userId, Arg.Any<CancellationToken>()).Returns(CreateActor(userId, shopId, ShopRole.Owner));
@@ -81,10 +78,7 @@ public class CorrectExpenseCommandHandlerTests
         var original = Expense.CreateFromSupplierPayment(
             shopId,
             Guid.NewGuid(),
-            100m,
-            "Supplier",
-            null,
-            new DateOnly(2026, 4, 1),
+            (100m, "Supplier", null, new DateOnly(2026, 4, 1)),
             userId,
             Guid.NewGuid());
         _userRepository.GetByIdWithDetailsAsync(userId, Arg.Any<CancellationToken>()).Returns(CreateActor(userId, shopId, ShopRole.Owner));

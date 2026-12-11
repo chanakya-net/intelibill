@@ -23,10 +23,7 @@ public sealed class PrepareGstReturnCommandHandler(GstReturnTransitionRunner run
         }
 
         return await runner.PrepareAsync(
-            command.ShopId,
-            command.ActorUserId,
-            command.ReturnType,
-            command.PeriodStart,
+            new(command.ShopId, command.ActorUserId, command.ReturnType, command.PeriodStart),
             command.ExpectedHash,
             command.OperationKey,
             command.Session,

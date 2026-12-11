@@ -368,14 +368,12 @@ public sealed class SaleReturn : BaseEntity
         foreach (var settlement in snapshot.Settlements)
         {
             _settlements.Add(SaleReturnSettlement.Create(
-                ShopId,
-                Id,
+                (ShopId, Id),
                 sequence++,
                 settlement.Kind,
                 settlement.Amount,
                 settlement.CustomerId,
-                settlement.CreditNoteId,
-                settlement.CustomerLedgerEntryId));
+                (settlement.CreditNoteId, settlement.CustomerLedgerEntryId)));
         }
 
         AccountingStatus = ReturnAccountingStatus.Balanced;

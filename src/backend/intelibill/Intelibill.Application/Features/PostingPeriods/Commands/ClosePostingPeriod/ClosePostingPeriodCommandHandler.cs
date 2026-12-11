@@ -45,12 +45,13 @@ public sealed class ClosePostingPeriodCommandHandler(
             businessClock,
             authority);
         return await runner.RunAsync(
-            FinancialOperationType.PostingPeriodClose,
-            command.ShopId,
-            command.ActorUserId,
-            command.PeriodStart,
-            command.Reason,
-            command.OperationKey,
+            new(
+                FinancialOperationType.PostingPeriodClose,
+                command.ShopId,
+                command.ActorUserId,
+                command.PeriodStart,
+                command.Reason,
+                command.OperationKey),
             command.Session,
             (period, now, today, _) => Task.FromResult(period.Close(command.ActorUserId, now, today, command.Reason)),
             cancellationToken);

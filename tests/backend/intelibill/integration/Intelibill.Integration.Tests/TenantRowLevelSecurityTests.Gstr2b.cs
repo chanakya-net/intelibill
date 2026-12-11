@@ -99,18 +99,23 @@ public sealed partial class TenantRowLevelSecurityTests
         var key = new Gstr2bPeriodKey(shop, TestTaxProfile.NewGstin(), new GstReturnMonth(202610));
         var actor = Guid.NewGuid();
         var at = new DateTimeOffset(2026, 11, 15, 0, 0, 0, TimeSpan.Zero);
-        var import = Gstr2bImport.Create(key, 1, Gstr2bSourceFormat.Json, "1", null, new string('a', 64), "{}", 1,
-            new Gstr2bAmounts(100, 0, 9, 9, 0), actor, at);
+        var import = Gstr2bImport.Create(
+            key,
+            1,
+            (Gstr2bSourceFormat.Json, "1", null),
+            (new string('a', 64), "{}"),
+            (1, new Gstr2bAmounts(100, 0, 9, 9, 0)),
+            (actor, at));
         var line = Gstr2bLine.Create(import, new Gstr2bDocumentData(Gstr2bSection.B2b, Gstr2bDocumentKind.Invoice,
             TestTaxProfile.NewGstin(), null, null, null, "INV-1", new DateOnly(2026, 10, 1), null, null, 118, "29",
             false, Gstr2bItcAvailability.Available, null, import.Totals, null, null));
         var matchKey = Assert.IsType<string>(line.MatchKey);
-        var match = Gstr2bMatch.Create(import, matchKey, Gstr2bMatchOutcome.OnlyIn2B, line.Id, null,
-            Gstr2bDifference.None, default, false);
-        var item = Gstr2bMatchCase.Open(key, matchKey, Gstr2bMatchOutcome.OnlyIn2B, line.Id, null, line.SupplierGstin, actor, at);
+        var match = Gstr2bMatch.Create(import, matchKey, Gstr2bMatchOutcome.OnlyIn2B, (line.Id, null),
+            (Gstr2bDifference.None, default), false);
+        var item = Gstr2bMatchCase.Open(key, matchKey, Gstr2bMatchOutcome.OnlyIn2B, (line.Id, null), line.SupplierGstin, (actor, at));
         Assert.False(item.FlagSupplier("Verify invoice", actor, at).IsError);
-        var audit = Gstr2bMatchCaseEvent.Record(item, Gstr2bCaseAction.FlagSupplier, Gstr2bCaseStatus.Open,
-            actor, "Verify invoice", null, null, at);
+        var audit = Gstr2bMatchCaseEvent.Record(item, (Gstr2bCaseAction.FlagSupplier, Gstr2bCaseStatus.Open),
+            (actor, "Verify invoice"), null, null, at);
         repository.AddImport(import, [line]);
         await repository.ReplaceMatchesAsync(key, import.Id, [match], TestContext.Current.CancellationToken);
         repository.AddCase(item);
