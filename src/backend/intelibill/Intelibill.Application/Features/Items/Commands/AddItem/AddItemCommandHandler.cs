@@ -1,4 +1,7 @@
+using Intelibill.Application.Common.Time;
 using Intelibill.Application.Features.Sales.Services;
+using Intelibill.Application.Features.Shops.GstApproval;
+using Intelibill.Application.Features.Shops.GstFilingProfile;
 using Intelibill.Application.Common.Licensing;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
@@ -13,7 +16,10 @@ public sealed class AddItemCommandHandler(
     IUserRepository userRepository,
     IItemRepository itemRepository,
     IShopRepository shopRepository,
-    DefinitionCreationTransaction creation)
+    DefinitionCreationTransaction creation,
+    TimeProvider clock,
+    IGstFilingProfileReader? filingProfileReader = null,
+    IBusinessClock? businessClock = null)
 {
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<ItemDto>> HandleAsync(AddItemCommand command, CancellationToken cancellationToken)
@@ -66,6 +72,19 @@ public sealed class AddItemCommandHandler(
             defaultTaxIncluded: false,
             quantityScale: command.QuantityScale,
             supplyClass: noGst ? GstSupplyClass.Taxable : command.SupplyClass);
+
+        if (shop.GstConversionRevision is { } conversionRevision
+            && await SingleSellableGstApprovalService.CanAutoApproveNewSellableAsync(
+                shop,
+                item.HsnCode,
+                item.SupplyClass,
+                item.DefaultTaxRatePercent,
+                filingProfileReader,
+                businessClock,
+                cancellationToken))
+        {
+            item.ApproveSalesGst(conversionRevision, command.ActorUserId, clock.GetUtcNow());
+        }
 
         await itemRepository.AddAsync(item, cancellationToken);
 

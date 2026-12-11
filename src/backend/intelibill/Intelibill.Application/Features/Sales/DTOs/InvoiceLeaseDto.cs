@@ -22,4 +22,6 @@ public sealed record InvoiceLeaseDto(
     DateTimeOffset ReservedAt,
     DateTimeOffset ExpiresAt,
     InvoiceSellerProfile? SellerProfile = null,
-    InvoiceLeaseLicenceEvidenceDto? LicenceEvidence = null);
+    InvoiceLeaseLicenceEvidenceDto? LicenceEvidence = null,
+    int? TaxProfileRevision = null,
+    int? GstConversionRevision = null);

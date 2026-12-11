@@ -117,5 +117,5 @@ public class AddItemCommandHandlerTests
             HsnCode: "10063090",
             DefaultTaxRatePercent: 5m);
     private AddItemCommandHandler CreateHandler() =>
-        new(_userRepository, _itemRepository, BusinessTestDoubles.AnyShop(), CreateTransaction());
+        new(_userRepository, _itemRepository, BusinessTestDoubles.AnyShop(), CreateTransaction(), TimeProvider.System);
 }

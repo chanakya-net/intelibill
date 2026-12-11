@@ -1,4 +1,5 @@
 using Intelibill.Application.Features.Expiry;
+using Intelibill.Application.Features.Sales.Services;
 using Intelibill.Domain.Enums;
 using Intelibill.Application.Features.Sales.Services.Pricing;
 
@@ -14,7 +15,9 @@ public sealed record SalePreviewDto(
     IReadOnlyList<SalePreviewLineDto> Lines,
     IReadOnlyList<SalePreviewInfoDto> Infos,
     IReadOnlyList<SalePreviewWarningDto> Warnings,
-    IReadOnlyList<SaleExpiryLineDecision>? ExpiryDecisions = null);
+    IReadOnlyList<SaleExpiryLineDecision>? ExpiryDecisions = null,
+    int TaxProfileRevision = 0,
+    SalesGstMode SalesGstMode = SalesGstMode.Undeclared);
 
 public sealed record SalePreviewConfiguredSaleRuleDto(
     Guid RuleId,
@@ -48,7 +51,8 @@ public sealed record SalePreviewLineDto(
     decimal? ConfiguredBatchRulePercentage,
     bool HasClientPriceMismatch,
     string? ClientLineKey,
-    EconomicLine? Economics = null)
+    EconomicLine? Economics = null,
+    bool RequiresSalesGstReview = false)
 {
     public SalePreviewLineDto(
         Guid itemId,

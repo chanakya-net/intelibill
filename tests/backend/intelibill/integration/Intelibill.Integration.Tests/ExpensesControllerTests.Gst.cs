@@ -166,7 +166,7 @@ public sealed partial class ExpensesControllerTests
         using var result = await client.PutAsJsonAsync($"/api/shops/{shopId}/tax-profile", new
         {
             taxRegime = "Regular",
-            gstNumber = ExpenseSupplierGstin,
+            gstNumber = TestTaxProfile.NewGstin(),
             stateCode = "29",
             legalName = "Test Shop",
             eInvoiceStatus = "BelowThreshold",

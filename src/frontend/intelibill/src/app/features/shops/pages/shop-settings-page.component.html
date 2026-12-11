@@ -195,6 +195,11 @@
         </div>
       </section>
 
+      <app-shop-offline-cutover-panel
+        [details]="details()"
+        [canManage]="canEditTax()"
+      />
+
       @if (details()?.taxProfile?.taxRegime === 'Regular' && isSelectedShopOwnerOrManager()) {
         <section class="settings-row-card">
           <div class="settings-row-meta">

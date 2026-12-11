@@ -1,4 +1,7 @@
+using Intelibill.Application.Common.Time;
 using Intelibill.Application.Features.Sales.Services;
+using Intelibill.Application.Features.Shops.GstApproval;
+using Intelibill.Application.Features.Shops.GstFilingProfile;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Features.Expiry;
@@ -13,7 +16,9 @@ public sealed class ReceiptIntakeResolver(
     ISupplierRepository supplierRepository,
     IItemRepository itemRepository,
     IInventoryBatchRepository inventoryBatchRepository,
-    BatchExpiryRevisionService expiryDates)
+    BatchExpiryRevisionService expiryDates,
+    IGstFilingProfileReader? filingProfileReader = null,
+    IBusinessClock? businessClock = null)
 {
     internal sealed record ResolvedItem(Item Item, bool IsNew);
 
@@ -67,7 +72,9 @@ public sealed class ReceiptIntakeResolver(
     internal async Task<ErrorOr<Success>> PrepareItemAsync(
         AddInventoryCommand command,
         ResolvedItem resolved,
+        Shop shop,
         SalesGstMode salesGstMode,
+        DateTimeOffset performedAt,
         CancellationToken cancellationToken)
     {
         var item = resolved.Item;
@@ -96,6 +103,20 @@ public sealed class ReceiptIntakeResolver(
 
         var hsnCode = string.IsNullOrWhiteSpace(command.HsnCode) ? item.HsnCode : command.HsnCode;
         item.UpdateTaxDefaults(hsnCode, command.TaxRatePercent, command.TaxIncluded);
+        if (isNewItem
+            && shop.GstConversionRevision is { } conversionRevision
+            && await SingleSellableGstApprovalService.CanAutoApproveNewSellableAsync(
+                shop,
+                item.HsnCode,
+                item.SupplyClass,
+                item.DefaultTaxRatePercent,
+                filingProfileReader,
+                businessClock,
+                cancellationToken))
+        {
+            item.ApproveSalesGst(conversionRevision, command.ActorUserId, performedAt);
+        }
+
         if (!isNewItem)
             itemRepository.Update(item);
 

@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209144416_AddPartyGstLookupSnapshots";
+    public override string LastMigrationId => "20261211161952_AddGstActivationAndCatalogueMigration";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1632,6 +1632,414 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_export_jobs_size_bytes", "size_bytes IS NULL OR size_bytes >= 0");
 
                         t.HasCheckConstraint("ck_export_jobs_state", "state BETWEEN 1 AND 5");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.GstCatalogueBulkApply", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("ActivationRevision")
+                    .HasColumnType("integer")
+                    .HasColumnName("activation_revision");
+
+                b.Property<int>("AppliedCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("applied_count");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<int>("FailedCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("failed_count");
+
+                b.Property<string>("OperationKey")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("operation_key");
+
+                b.Property<int>("PricePolicy")
+                    .HasColumnType("integer")
+                    .HasColumnName("price_policy");
+
+                b.Property<string>("RequestHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("request_hash");
+
+                b.Property<Guid>("RequestedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("requested_by_user_id");
+
+                b.Property<string>("ResultsJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("results_json");
+
+                b.Property<Guid>("ScanId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("scan_id");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<int>("StaleCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("stale_count");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer")
+                    .HasColumnName("status");
+
+                b.Property<int>("TotalCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("total_count");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_gst_catalogue_bulk_applies");
+
+                b.HasIndex("ScanId", "ShopId")
+                    .HasDatabaseName("ix_gst_catalogue_bulk_applies_scan_id_shop_id");
+
+                b.HasIndex("ShopId", "OperationKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_gst_catalogue_bulk_applies_shop_id_operation_key");
+
+                b.HasIndex("ShopId", "ScanId", "CreatedAt")
+                    .HasDatabaseName("ix_gst_catalogue_bulk_applies_shop_id_scan_id_created_at");
+
+                b.ToTable("gst_catalogue_bulk_applies", t =>
+                    {
+                        t.HasCheckConstraint("ck_gst_catalogue_bulk_applies_policy", "price_policy BETWEEN 1 AND 2");
+
+                        t.HasCheckConstraint("ck_gst_catalogue_bulk_applies_status", "status BETWEEN 1 AND 3");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.GstCatalogueScan", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("AppliedCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("applied_count");
+
+                b.Property<int>("AttemptCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempt_count");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<int>("FailedCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("failed_count");
+
+                b.Property<Guid?>("GoodsCursorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("goods_cursor_id");
+
+                b.Property<bool>("GoodsEnumerationComplete")
+                    .HasColumnType("boolean")
+                    .HasColumnName("goods_enumeration_complete");
+
+                b.Property<string>("LastErrorCode")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("last_error_code");
+
+                b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("lease_expires_at");
+
+                b.Property<int>("NeedsReviewCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("needs_review_count");
+
+                b.Property<int>("ReadyCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("ready_count");
+
+                b.Property<Guid>("RequestedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("requested_by_user_id");
+
+                b.Property<int>("ScannedCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("scanned_count");
+
+                b.Property<Guid?>("ServicesCursorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("services_cursor_id");
+
+                b.Property<bool>("ServicesEnumerationComplete")
+                    .HasColumnType("boolean")
+                    .HasColumnName("services_enumeration_complete");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer")
+                    .HasColumnName("status");
+
+                b.Property<DateOnly>("TargetEffectiveDate")
+                    .HasColumnType("date")
+                    .HasColumnName("target_effective_date");
+
+                b.Property<string>("TargetFingerprint")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("target_fingerprint");
+
+                b.Property<string>("TargetGstin")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("target_gstin");
+
+                b.Property<int>("TargetMinHsnDigits")
+                    .HasColumnType("integer")
+                    .HasColumnName("target_min_hsn_digits");
+
+                b.Property<int>("TargetMode")
+                    .HasColumnType("integer")
+                    .HasColumnName("target_mode");
+
+                b.Property<string>("TargetStateCode")
+                    .IsRequired()
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("target_state_code");
+
+                b.Property<int?>("TargetTaxProfileRevision")
+                    .HasColumnType("integer")
+                    .HasColumnName("target_tax_profile_revision");
+
+                b.Property<int>("TargetTaxRegime")
+                    .HasColumnType("integer")
+                    .HasColumnName("target_tax_regime");
+
+                b.Property<int>("TotalCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("total_count");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_gst_catalogue_scans");
+
+                b.HasAlternateKey("Id", "ShopId")
+                    .HasName("ak_gst_catalogue_scans_id_shop_id");
+
+                b.HasIndex("ShopId", "CreatedAt", "Id")
+                    .HasDatabaseName("ix_gst_catalogue_scans_shop_id_created_at_id");
+
+                b.HasIndex("ShopId", "TargetFingerprint", "Status")
+                    .HasDatabaseName("ix_gst_catalogue_scans_shop_id_target_fingerprint_status");
+
+                b.ToTable("gst_catalogue_scans", t =>
+                    {
+                        t.HasCheckConstraint("ck_gst_catalogue_scans_status", "status BETWEEN 1 AND 5");
+
+                        t.HasCheckConstraint("ck_gst_catalogue_scans_target_mode", "target_mode BETWEEN 1 AND 2");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.GstCatalogueScanRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Barcode")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("barcode");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CurrentHsnCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("current_hsn_code");
+
+                b.Property<decimal?>("CurrentSellingPrice")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("current_selling_price");
+
+                b.Property<int>("CurrentSupplyClass")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("current_supply_class");
+
+                b.Property<bool>("CurrentTaxIncluded")
+                    .HasColumnType("boolean")
+                    .HasColumnName("current_tax_included");
+
+                b.Property<decimal?>("CurrentTaxRatePercent")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("numeric(5,2)")
+                    .HasColumnName("current_tax_rate_percent");
+
+                b.Property<string>("DisplayName")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("display_name");
+
+                b.Property<DateTimeOffset?>("EvaluatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("evaluated_at");
+
+                b.Property<string>("EvidenceJson")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("evidence_json");
+
+                b.Property<string>("EvidenceSource")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("evidence_source");
+
+                b.Property<string>("EvidenceSummary")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("evidence_summary");
+
+                b.Property<string>("GroupKey")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("group_key");
+
+                b.Property<long>("InputVersion")
+                    .HasColumnType("bigint")
+                    .HasColumnName("input_version");
+
+                b.Property<string>("LotsVersionHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("lots_version_hash");
+
+                b.Property<string>("ProposedHsnCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("proposed_hsn_code");
+
+                b.Property<int?>("ProposedSupplyClass")
+                    .HasColumnType("integer")
+                    .HasColumnName("proposed_supply_class");
+
+                b.Property<decimal?>("ProposedTaxRatePercent")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("numeric(5,2)")
+                    .HasColumnName("proposed_tax_rate_percent");
+
+                b.Property<string>("ReviewReasonCode")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("review_reason_code");
+
+                b.Property<int>("RowVersion")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("row_version");
+
+                b.Property<Guid>("ScanId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("scan_id");
+
+                b.Property<Guid>("SellableId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("sellable_id");
+
+                b.Property<int>("SellableKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("sellable_kind");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer")
+                    .HasColumnName("status");
+
+                b.Property<string>("Uom")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("uom");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("VariantKey")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("variant_key");
+
+                b.HasKey("Id")
+                    .HasName("pk_gst_catalogue_scan_rows");
+
+                b.HasIndex("ScanId", "ShopId")
+                    .HasDatabaseName("ix_gst_catalogue_scan_rows_scan_id_shop_id");
+
+                b.HasIndex("ShopId", "ScanId", "SellableKind", "SellableId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_gst_catalogue_scan_rows_shop_id_scan_id_sellable_kind_sella");
+
+                b.HasIndex("ShopId", "ScanId", "Status", "DisplayName", "Id")
+                    .HasDatabaseName("ix_gst_catalogue_scan_rows_shop_id_scan_id_status_display_name");
+
+                b.ToTable("gst_catalogue_scan_rows", t =>
+                    {
+                        t.HasCheckConstraint("ck_gst_catalogue_scan_rows_current_supply_class", "current_supply_class BETWEEN 1 AND 4");
+
+                        t.HasCheckConstraint("ck_gst_catalogue_scan_rows_kind", "sellable_kind BETWEEN 1 AND 2");
+
+                        t.HasCheckConstraint("ck_gst_catalogue_scan_rows_proposed_supply_class", "proposed_supply_class IS NULL OR proposed_supply_class BETWEEN 1 AND 4");
+
+                        t.HasCheckConstraint("ck_gst_catalogue_scan_rows_status", "status BETWEEN 1 AND 5");
                     });
             });
 
@@ -3742,6 +4150,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("fiscal_year_start");
 
+                b.Property<int?>("GstConversionRevision")
+                    .HasColumnType("integer")
+                    .HasColumnName("gst_conversion_revision");
+
                 b.Property<Guid>("InvoiceSequenceId")
                     .HasColumnType("uuid")
                     .HasColumnName("invoice_sequence_id");
@@ -3787,6 +4199,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("ShopId")
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
+
+                b.Property<int?>("TaxProfileRevision")
+                    .HasColumnType("integer")
+                    .HasColumnName("tax_profile_revision");
 
                 b.Property<DateTimeOffset?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -3940,6 +4356,18 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue((short)0)
                     .HasColumnName("quantity_scale");
 
+                b.Property<DateTimeOffset?>("SalesGstApprovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sales_gst_approved_at");
+
+                b.Property<Guid?>("SalesGstApprovedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("sales_gst_approved_by_user_id");
+
+                b.Property<int?>("SalesGstApprovedRevision")
+                    .HasColumnType("integer")
+                    .HasColumnName("sales_gst_approved_revision");
+
                 b.Property<Guid>("ShopId")
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
@@ -3969,6 +4397,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("updated_by");
 
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
                 b.HasKey("Id")
                     .HasName("pk_items");
 
@@ -3992,6 +4426,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("items", t =>
                     {
                         t.HasCheckConstraint("ck_items_quantity_scale", "quantity_scale BETWEEN 0 AND 3");
+
+                        t.HasCheckConstraint("ck_items_sales_gst_approved_revision", "sales_gst_approved_revision IS NULL OR sales_gst_approved_revision >= 1");
 
                         t.HasCheckConstraint("ck_items_supply_class", "supply_class BETWEEN 1 AND 4");
                     });
@@ -7613,6 +8049,18 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(18,2)")
                     .HasColumnName("price");
 
+                b.Property<DateTimeOffset?>("SalesGstApprovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sales_gst_approved_at");
+
+                b.Property<Guid?>("SalesGstApprovedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("sales_gst_approved_by_user_id");
+
+                b.Property<int?>("SalesGstApprovedRevision")
+                    .HasColumnType("integer")
+                    .HasColumnName("sales_gst_approved_revision");
+
                 b.Property<Guid>("ShopId")
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
@@ -7644,6 +8092,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("updated_by");
 
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
                 b.HasKey("Id")
                     .HasName("pk_services");
 
@@ -7663,6 +8117,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("services", t =>
                     {
+                        t.HasCheckConstraint("ck_services_sales_gst_approved_revision", "sales_gst_approved_revision IS NULL OR sales_gst_approved_revision >= 1");
+
                         t.HasCheckConstraint("ck_services_supply_class", "supply_class BETWEEN 1 AND 4");
                     });
             });
@@ -7762,6 +8218,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("e_invoice_status");
 
+                b.Property<int?>("GstConversionRevision")
+                    .HasColumnType("integer")
+                    .HasColumnName("gst_conversion_revision");
+
                 b.Property<string>("GstNumber")
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
@@ -7805,6 +8265,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(160)")
                     .HasColumnName("name");
 
+                b.Property<DateTimeOffset?>("OfflineCutoverDrainStartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("offline_cutover_drain_started_at");
+
                 b.Property<string>("Pincode")
                     .IsRequired()
                     .HasMaxLength(16)
@@ -7832,6 +8296,16 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("supplier_payable_basis_since");
 
+                b.Property<DateTimeOffset?>("TaxProfileActivatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("tax_profile_activated_at");
+
+                b.Property<int>("TaxProfileRevision")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("tax_profile_revision");
+
                 b.Property<int>("TaxRegime")
                     .HasColumnType("integer")
                     .HasColumnName("tax_regime");
@@ -7845,7 +8319,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("shops", t =>
                     {
+                        t.HasCheckConstraint("ck_shops_gst_conversion_revision", "gst_conversion_revision IS NULL OR gst_conversion_revision >= 1");
+
                         t.HasCheckConstraint("ck_shops_gst_registration_date", "gst_registration_date IS NULL OR gst_registration_date >= DATE '2017-07-01'");
+
+                        t.HasCheckConstraint("ck_shops_tax_profile_revision", "tax_profile_revision >= 0");
                     });
             });
 
@@ -10851,6 +11329,17 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToFunction("claimable_export_job_shops");
             });
 
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Functions.ClaimableGstCatalogueScanShopsResult", b =>
+            {
+                b.Property<Guid?>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.ToTable((string)null);
+
+                b.ToFunction("claimable_gst_catalogue_scan_shops");
+            });
+
         modelBuilder.Entity("Intelibill.Infrastructure.Data.Functions.CoverageTransferShopInspectResult", b =>
             {
                 b.Property<DateTimeOffset?>("MaxPermitValidUntil")
@@ -13069,6 +13558,38 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_export_jobs_shops_shop_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.GstCatalogueBulkApply", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.GstCatalogueScan", null)
+                    .WithMany()
+                    .HasForeignKey("ScanId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_gst_catalogue_bulk_applies_gst_catalogue_scans_scan_id_shop");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.GstCatalogueScan", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_gst_catalogue_scans_shops_shop_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.GstCatalogueScanRow", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.GstCatalogueScan", null)
+                    .WithMany()
+                    .HasForeignKey("ScanId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_gst_catalogue_scan_rows_gst_catalogue_scans_scan_id_shop_id");
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.GstInwardLine", b =>

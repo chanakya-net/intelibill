@@ -44,6 +44,7 @@ public class RecordSaleCommandHandlerTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>().ClassifiesFailuresLikeEf();
     private readonly ILiveSessionAuthority _sessionAuthority = Substitute.For<ILiveSessionAuthority>();
     private readonly IShopRepository _shopRepository = Substitute.For<IShopRepository>();
+    private readonly IMembershipAuthorityRepository _membershipAuthority = Substitute.For<IMembershipAuthorityRepository>();
     private readonly IInvoiceNumberAllocator _invoiceNumberAllocator = Substitute.For<IInvoiceNumberAllocator>();
     private readonly IPostingPeriodPolicy _postingPeriods = Substitute.For<IPostingPeriodPolicy>();
     private readonly ICustomerRepository _customerRepository = Substitute.For<ICustomerRepository>();
@@ -61,6 +62,10 @@ public class RecordSaleCommandHandlerTests
         _saleDtoBuilder = new SaleDtoBuilder(_itemRepository, Substitute.For<ISaleCancellationRepository>());
         _shopRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<Shop?>(_shop));
+        _shopRepository.GetCurrentForSetupAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult<Shop?>(_shop));
+        _membershipAuthority.TryLockShopAsync(Arg.Any<Guid>(), true, Arg.Any<CancellationToken>())
+            .Returns(RowLockOutcome.Acquired);
         _invoiceNumberAllocator.AllocateAsync(Arg.Any<InvoiceSeriesKey>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<ErrorOr<string>>($"A/2627/{++_nextInvoiceNumber:D6}"));
         _customerResolver.ResolveAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<string?>(), Arg.Any<bool>(), Arg.Any<PaymentMethod>(), Arg.Any<CancellationToken>())
@@ -107,7 +112,7 @@ public class RecordSaleCommandHandlerTests
         var replayReader = new SaleReplayReader(_saleRepository, _sessionAuthority, Substitute.For<ISuspensionAccessReader>(), _creditNoteRepository, _saleDtoBuilder);
         return new(_customerResolver, _saleRepository, _saleDtoBuilder, _invoiceNumberAllocator, _unitOfWork, _postingPeriods, _tillPosting, ExpiryTestDoubles.Fence(), _licenceFence, _sessionAuthority,
             replayReader,
-            new SalePostingContextReader(_shopRepository, new BusinessClock(_time), Substitute.For<IGstFilingProfileReader>()),
+            new SalePostingContextReader(_shopRepository, _membershipAuthority, new BusinessClock(_time), Substitute.For<IGstFilingProfileReader>()),
             new SaleLinePricer(_saleLineValidator, ExpiryTestDoubles.Guard(), _salePricingCalculator),
             new SaleCreditDecider(_customerRepository, _customerLedgerEntryRepository, _userRepository, replayReader),
             new SaleCreditNoteRedeemer(_creditNoteRepository),
@@ -465,7 +470,7 @@ public class RecordSaleCommandHandlerTests
 
         Assert.Equal(Errors.Invoice.TaxProfileRequired.Code, result.FirstError.Code);
         await _unitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
-        await _licenceFence.DidNotReceive().EnterAsync(Arg.Any<Guid>(), Arg.Any<LicenceAction>(), Arg.Any<CancellationToken>());
+        await _postingPeriods.DidNotReceive().AuthorizeForWriteAsync(Arg.Any<Guid>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>());
         await _invoiceNumberAllocator.DidNotReceive().AllocateAsync(Arg.Any<InvoiceSeriesKey>(), Arg.Any<CancellationToken>());
         await _saleRepository.DidNotReceive().AddAsync(Arg.Any<Sale>(), Arg.Any<CancellationToken>());
         Assert.Equal(100m, batch.Quantity);

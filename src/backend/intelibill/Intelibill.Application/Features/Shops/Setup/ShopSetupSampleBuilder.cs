@@ -32,7 +32,7 @@ public sealed class ShopSetupSampleBuilder(
         // Each request captures the rules when its first candidate reaches pricing.
         var rules = new Lazy<Task<SalePricingCalculator.RuleSnapshot>>(async () =>
             SalePricingCalculator.CaptureRules(await discountRules.GetActiveByShopAsync(shop.Id, now, ct)));
-        var context = new SampleContext(shop.Id, actor, profile, date, now, rules);
+        var context = new SampleContext(shop, actor, profile, date, now, rules);
         var services = facts.HasActiveServices && profile is not null
             ? await FindServiceAsync(context, ct)
             : new ShopSetupCandidates(null, false, null, null);
@@ -68,9 +68,19 @@ public sealed class ShopSetupSampleBuilder(
                     null,
                     service.SupplyClass,
                     ct);
-                if (!sample.IsError)
-                    return new(sample.Value, false, null, null);
-                reason ??= sample.FirstError.Code;
+                if (sample.IsError)
+                {
+                    reason ??= sample.FirstError.Code;
+                    continue;
+                }
+
+                if (context.Shop.RequiresSalesGstReviewFor(service.SalesGstApprovedRevision))
+                {
+                    reason ??= Errors.Sale.GstReviewRequired.Code;
+                    continue;
+                }
+
+                return new(sample.Value, false, null, null);
             }
 
             if (services.Count < PageSize)
@@ -115,9 +125,19 @@ public sealed class ShopSetupSampleBuilder(
                     item,
                     item.SupplyClass,
                     ct);
-                if (!sample.IsError)
-                    return new(sample.Value, true, null, null);
-                catalogReason ??= sample.FirstError.Code;
+                if (sample.IsError)
+                {
+                    catalogReason ??= sample.FirstError.Code;
+                    continue;
+                }
+
+                if (context.Shop.RequiresSalesGstReviewFor(item.SalesGstApprovedRevision))
+                {
+                    catalogReason ??= Errors.Sale.GstReviewRequired.Code;
+                    continue;
+                }
+
+                return new(sample.Value, true, null, null);
             }
 
             if (goods.Count < PageSize)
@@ -211,6 +231,9 @@ public sealed class ShopSetupSampleBuilder(
         return new ShopSetupSampleDto(true, document.Value with { Number = string.Empty }, line.LineType, context.Now);
     }
 
-    private sealed record SampleContext(Guid ShopId, Guid Actor, InvoiceSellerProfile? Profile, BusinessDay Day, DateTimeOffset Now,
-        Lazy<Task<SalePricingCalculator.RuleSnapshot>> DiscountRules);
+    private sealed record SampleContext(Shop Shop, Guid Actor, InvoiceSellerProfile? Profile, BusinessDay Day, DateTimeOffset Now,
+        Lazy<Task<SalePricingCalculator.RuleSnapshot>> DiscountRules)
+    {
+        public Guid ShopId => Shop.Id;
+    }
 }

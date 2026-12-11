@@ -65,7 +65,9 @@ internal static class RecordSaleIdempotencyHasher
                 : new RecordSaleCreditOverrideIdempotencyPayload(Normalize(command.CreditOverride.Reason), command.CreditOverride.ObservedExposure),
             command.Till is null ? null : command.Till with { OverrideReason = Normalize(command.Till.OverrideReason) },
             command.TenderLines?.Select(line => line is null ? null! : line with { ExternalReference = Normalize(line.ExternalReference) }).ToArray(),
-            command.ExpiryApprovals?.Select(x => x is null ? null! : x with { Reason = Normalize(x.Reason)! }).ToArray());
+            command.ExpiryApprovals?.Select(x => x is null ? null! : x with { Reason = Normalize(x.Reason)! }).ToArray(),
+            command.ExpectedTaxProfileRevision,
+            command.ExpectedTaxProfileRevision.HasValue ? 2 : null);
 
         var json = JsonSerializer.Serialize(payload, SerializerOptions);
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(json));
@@ -97,7 +99,10 @@ internal sealed record RecordSaleIdempotencyPayload(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RecordSaleCreditOverrideIdempotencyPayload? CreditOverride = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TillPostingContext? Till = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<TenderLine>? TenderLines = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ExpiryApprovalRequest>? ExpiryApprovals = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ExpiryApprovalRequest>? ExpiryApprovals = null,
+    // Omitted when absent so pre-revision clients keep their exact hash; versioned once supplied.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ExpectedTaxProfileRevision = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PayloadVersion = null);
 
 internal sealed record RecordSaleCreditOverrideIdempotencyPayload(
     string? Reason,

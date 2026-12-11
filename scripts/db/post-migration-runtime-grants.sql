@@ -61,6 +61,7 @@ GRANT SELECT ON public."__EFMigrationsHistory" TO :"runtime";
     'public.due_merchant_entitlement_reconciliation(timestamptz)',
     'public.pending_shop_enforcement_activations()',
     'public.claimable_export_job_shops(timestamptz,uuid)',
+    'public.claimable_gst_catalogue_scan_shops(timestamptz,uuid)',
     'public.expired_export_job_shops(timestamptz,uuid)',
     'public.audit_outbox_pending_shops(uuid)'
   ] AS routines \gset

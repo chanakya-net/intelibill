@@ -52,6 +52,8 @@ export class OfflineSalesSnapshotIndexedDbService {
       schemaVersion: metadata.schemaVersion,
       businessTimeZoneId: metadata.businessTimeZoneId,
       catalogVersion: metadata.catalogVersion,
+      taxProfileRevision: metadata.taxProfileRevision,
+      gstConversionRevision: metadata.gstConversionRevision,
       startedAt: metadata.startedAt,
       status: 'incomplete',
     };
@@ -270,7 +272,8 @@ export class OfflineSalesSnapshotIndexedDbService {
       r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
     });
     return { snapshotId: pointer.usableSnapshotId, completedAt: pointer.usableCompletedAt,
-      schemaVersion: attempt?.schemaVersion, businessTimeZoneId: attempt?.businessTimeZoneId, catalogVersion: attempt?.catalogVersion };
+      schemaVersion: attempt?.schemaVersion, businessTimeZoneId: attempt?.businessTimeZoneId, catalogVersion: attempt?.catalogVersion,
+      taxProfileRevision: attempt?.taxProfileRevision, gstConversionRevision: attempt?.gstConversionRevision };
   }
 
   /** Invalidates only future catalog use; retained issued envelopes and shadow reservations are untouched. */

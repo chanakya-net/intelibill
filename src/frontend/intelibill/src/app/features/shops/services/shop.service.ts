@@ -39,6 +39,7 @@ export interface ShopTaxProfileDto {
   readonly creditNoteSeriesCode?: string;
   readonly eInvoiceStatus: EInvoiceStatus;
   readonly eInvoiceAttestedAt: string | null;
+  readonly gstRegistrationDate?: string | null;
 }
 
 /** The tax profile sent with a new shop; its GSTIN is the request's top-level `gstNumber`. */
@@ -57,6 +58,18 @@ export interface CreateShopTaxProfileRequest {
 /** PUT shops/{shopId}/tax-profile (owner only). */
 export interface UpdateShopTaxProfileRequest extends CreateShopTaxProfileRequest {
   readonly gstNumber: string | null;
+  readonly gstRegistrationDate?: string | null;
+}
+
+export interface OfflineCutoverStatusDto {
+  readonly shopId: string;
+  readonly taxProfileRevision: number;
+  readonly taxProfileActivatedAt: string | null;
+  readonly draining: boolean;
+  readonly drainStartedAt: string | null;
+  readonly canActivate: boolean;
+  readonly activeOldLeaseCount: number;
+  readonly earliestActivationAt: string | null;
 }
 
 export interface CreateShopRequest extends UpdateShopRequest {
@@ -98,6 +111,11 @@ export interface ShopDetails {
   readonly members?: readonly ShopMemberDto[] | null;
   /** Absent only from responses that predate tax profiles. */
   readonly taxProfile?: ShopTaxProfileDto;
+  readonly taxProfileRevision?: number;
+  readonly taxProfileActivatedAt?: string | null;
+  readonly gstConversionRevision?: number | null;
+  readonly offlineCutoverDrainStartedAt?: string | null;
+  readonly gstRegistrationDate?: string | null;
 }
 
 export type ShopDetailsDto = ShopDetails;
@@ -171,6 +189,18 @@ export class ShopService {
 
   updateTaxProfile(shopId: string, payload: UpdateShopTaxProfileRequest): Observable<ShopDetails> {
     return this.http.put<ShopDetails>(SHOP_ENDPOINTS.taxProfile(shopId), payload);
+  }
+
+  getOfflineCutoverStatus(shopId: string): Observable<OfflineCutoverStatusDto> {
+    return this.http.get<OfflineCutoverStatusDto>(SHOP_ENDPOINTS.offlineCutover(shopId));
+  }
+
+  startOfflineCutoverDrain(shopId: string): Observable<OfflineCutoverStatusDto> {
+    return this.http.post<OfflineCutoverStatusDto>(SHOP_ENDPOINTS.offlineCutover(shopId), {});
+  }
+
+  cancelOfflineCutoverDrain(shopId: string): Observable<OfflineCutoverStatusDto> {
+    return this.http.delete<OfflineCutoverStatusDto>(SHOP_ENDPOINTS.offlineCutover(shopId));
   }
 
   updateBankDetails(shopId: string, payload: UpdateBankDetailsRequest): Observable<ShopDetails> {

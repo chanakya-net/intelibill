@@ -82,7 +82,7 @@ Intelibill.Infrastructure/Services/GstReturns/Gstr2bClaimQuery.cs::ClaimedInEarl
 Intelibill.Infrastructure/Services/GstReturns/Gstr3bSourceReader.Claims.cs::ReadReservedBillsAsync=1
 Intelibill.Infrastructure/Services/GstReturns/Gstr3bSourceReader.Reversals.cs::ReadVoidedClaimReversalsAsync=1
 Intelibill.Infrastructure/Services/GstReturns/Gstr3bSourceReader.cs::ReadAsync=1
-Intelibill.Infrastructure/Services/Invoicing/InvoiceNumberAllocator.cs::ReserveRangeAsync=1
+Intelibill.Infrastructure/Services/Invoicing/InvoiceNumberAllocator.cs::EnsureAndLockSequenceAsync=1
 Intelibill.Infrastructure/Services/Operations/FinancialOperationExecutor.cs::ExecuteAsync=1
 Intelibill.Infrastructure/Services/RateLimiting/PostgresRateLimitStore.cs::Block=1
 Intelibill.Infrastructure/Services/RateLimiting/PostgresRateLimitStore.cs::Consume=1

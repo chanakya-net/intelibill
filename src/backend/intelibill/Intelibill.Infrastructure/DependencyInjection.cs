@@ -26,6 +26,7 @@ using Intelibill.Infrastructure.Services.Exports.Streaming;
 using Intelibill.Infrastructure.Services.Barcodes;
 using Intelibill.Application.Features.Exports.Sales;
 using Intelibill.Application.Features.GstLedger;
+using Intelibill.Infrastructure.Services.GstCataloguePreparation;
 using Intelibill.Infrastructure.Services.GstLedger;
 using Intelibill.Infrastructure.Services.PurchaseOrders;
 using Intelibill.Infrastructure.Services.Operations;
@@ -56,6 +57,7 @@ public static class DependencyInjection
         AddAuthServices(services, configuration);
         AddExportServices(services);
         services.AddStorageAndExportJobs(configuration);
+        services.AddGstCataloguePreparation(configuration);
         services.AddExportStreamingProducers();
         services.AddAuditTrail(configuration);
         services.AddAuditTrailReads();

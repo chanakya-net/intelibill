@@ -26,6 +26,7 @@ public sealed class MasterDataAuditManifestProvider : IAuditManifestProvider
                 new(nameof(Item.DefaultTaxRatePercent)),
                 new(nameof(Item.DefaultTaxIncluded)),
                 new(nameof(Item.SupplyClass)),
+                new(nameof(Item.SalesGstApprovedRevision)),
             ]);
 
         builder.GenericCapture<Service>(
@@ -45,6 +46,7 @@ public sealed class MasterDataAuditManifestProvider : IAuditManifestProvider
                 new(nameof(Service.TaxRatePercent)),
                 new(nameof(Service.TaxIncluded)),
                 new(nameof(Service.SupplyClass)),
+                new(nameof(Service.SalesGstApprovedRevision)),
                 new(nameof(Service.IsActive)),
             ]);
 

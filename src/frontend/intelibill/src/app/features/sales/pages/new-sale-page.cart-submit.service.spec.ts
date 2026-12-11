@@ -434,6 +434,30 @@ describe('NewSalePageCartSubmitService', () => {
       expect(frozen.expiryApprovals[0].reason).toBe('Inspected');
     });
 
+    it('sends expectedTaxProfileRevision from checkout preview and blocks unreviewed GST lines', async () => {
+      const { service, checkoutIntents, recordSale } = buildService();
+      readyToSubmit(service);
+      service.checkoutPreview.update((p) => ({
+        ...p!,
+        taxProfileRevision: 4,
+        lines: [{ ...(p!.lines[0]), requiresSalesGstReview: true }],
+      }));
+
+      await service.onSubmit();
+      expect(checkoutIntents.prepare).not.toHaveBeenCalled();
+      expect(service.paymentSplitError()).toBe('errors.sales.gstReviewRequired');
+
+      service.checkoutPreview.update((p) => ({
+        ...p!,
+        taxProfileRevision: 4,
+        lines: [{ ...(p!.lines[0]), requiresSalesGstReview: false }],
+      }));
+
+      await service.onSubmit();
+      expect(recordSale).toHaveBeenCalled();
+      expect(checkoutIntents.prepare.mock.calls[0][1].expectedTaxProfileRevision).toBe(4);
+    });
+
     it('persists the intent before sending and sends the stored request', async () => {
       const { service, recordSale, checkoutIntents } = buildService();
       readyToSubmit(service);

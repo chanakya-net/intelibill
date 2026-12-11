@@ -293,3 +293,9 @@ applying GST defaults or auto-adding the row. A shop switch invalidates the look
 lets the lookup use the resolved profile. Edits with hidden tax fields omit those fields from item and service PATCH requests. New bulk and
 PO submissions freeze zero sales GST in `NoGst` mode while retaining the purchase inputs. Already
 submitted drafts replay with the same operation key and payload.
+
+### GST activation, offline cutover, and catalogue preparation
+
+- **Stale checkout fencing**: Online sale submission (`NewSalePageCartSubmitService`) sends `expectedTaxProfileRevision` from the active checkout preview and blocks unreviewed lines (`requiresSalesGstReview`) before creating a checkout intent. On `Sale.TaxProfileChanged`, `NewSalePageLifecycleService` refreshes shop GST context and sale preview, discards stale tender assumptions, retains the cart, and requires explicit cashier confirmation.
+- **Offline snapshot eligibility**: Offline snapshots persist `taxProfileRevision`, `gstConversionRevision`, and per-sellable `requiresSalesGstReview`. `prepareInventory` refuses unreviewed sellables (`GST_REVIEW_REQUIRED`) and snapshots on converted shops that lack review eligibility (`GST_SNAPSHOT_REFRESH_REQUIRED`).
+- **Owner activation & preparation workspace**: Shop Settings (`tax` tab) captures optional `gstRegistrationDate` separately from `taxProfileActivatedAt` and hosts `ShopOfflineCutoverPanelComponent` for starting/cancelling offline cutover drains and jumping to `/shops/gst-preparation`. The lazy owner workspace `/shops/gst-preparation` (`GstCataloguePreparationPageComponent`) supports starting/resuming durable scans, retrying failed lookups, single-sellable GST approval (`KeepSellingPrice` default vs `AddGstToSellingPrice` customer total preview), and cross-page bulk apply preview + idempotent confirmation.

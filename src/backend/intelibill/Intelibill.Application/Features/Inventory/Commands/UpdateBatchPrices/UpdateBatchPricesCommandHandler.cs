@@ -27,6 +27,7 @@ namespace Intelibill.Application.Features.Inventory.Commands.UpdateBatchPrices;
 public sealed class UpdateBatchPricesCommandHandler(
     IUserRepository userRepository,
     IInventoryBatchRepository inventoryBatchRepository,
+    IItemRepository itemRepository,
     IShopRepository shopRepository,
     IBatchRetailTermsReviser retailTermsReviser,
     IUnitOfWork unitOfWork,
@@ -88,14 +89,27 @@ public sealed class UpdateBatchPricesCommandHandler(
                 return Errors.Shop.ShopNotFound;
 
             var noGst = SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
+            var targetTaxRate = noGst ? batch.TaxRatePercent : command.TaxRatePercent;
+            var targetTaxIncluded = noGst ? batch.TaxIncluded : command.TaxIncluded;
+            var gstChanged = !noGst
+                && (batch.TaxRatePercent != targetTaxRate || batch.TaxIncluded != targetTaxIncluded);
+
+            // Lock the parent item before mutating the batch to preserve the global items -> inventory_batches
+            // lock order shared with SingleSellableGstApprovalService.
+            Domain.Entities.Item? parentItemToInvalidate = null;
+            if (gstChanged && shop.GstConversionRevision.HasValue)
+            {
+                parentItemToInvalidate = await itemRepository.LockForEditAsync(command.ActiveShopId, batch.ItemId, ct);
+            }
+
             var revision = await retailTermsReviser.ReviseAsync(
                 batch,
                 new BatchRetailTerms(
                     command.BatchNumber ?? batch.BatchNumber,
                     command.Mrp,
                     command.SalesPrice,
-                    noGst ? batch.TaxRatePercent : command.TaxRatePercent,
-                    noGst ? batch.TaxIncluded : command.TaxIncluded,
+                    targetTaxRate,
+                    targetTaxIncluded,
                     command.ExpiryDate,
                     command.ManufacturingDate),
                 command.Reason,
@@ -103,6 +117,12 @@ public sealed class UpdateBatchPricesCommandHandler(
                 cancellationToken);
             if (revision.IsError)
                 return revision.Errors;
+
+            if (parentItemToInvalidate is not null)
+            {
+                parentItemToInvalidate.ClearSalesGstApproval();
+                itemRepository.Update(parentItemToInvalidate);
+            }
 
             try
             {

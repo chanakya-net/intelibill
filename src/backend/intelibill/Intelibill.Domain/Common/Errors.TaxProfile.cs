@@ -45,5 +45,16 @@ public static partial class Errors
             Error.Validation(
                 "TaxProfile.SeriesCodesMustDiffer",
                 "The invoice and credit note series must be different.");
+
+        public static Error OfflineCutoverDraining =>
+            Error.Conflict(
+                "TaxProfile.OfflineCutoverDraining",
+                "Offline cutover is draining before GST activation. New offline ranges and permits are paused until activation completes or the drain is cancelled.");
+
+        public static Error ActiveOfflineLeasesRemain(DateTimeOffset earliestActivationAt) =>
+            Error.Conflict(
+                "TaxProfile.ActiveOfflineLeasesRemain",
+                "Active offline invoice ranges can still issue under the current tax profile. Start an offline cutover drain and wait until the earliest activation time.",
+                new Dictionary<string, object> { ["earliestActivationAt"] = earliestActivationAt.ToString("O") });
     }
 }

@@ -23,6 +23,10 @@ public sealed class Item : BaseEntity
     public decimal DefaultTaxRatePercent { get; private set; }
     public bool DefaultTaxIncluded { get; private set; }
     public GstSupplyClass SupplyClass { get; private set; } = GstSupplyClass.Taxable;
+    public int? SalesGstApprovedRevision { get; private set; }
+    public DateTimeOffset? SalesGstApprovedAt { get; private set; }
+    public Guid? SalesGstApprovedByUserId { get; private set; }
+    public uint Version { get; private set; }
 
     public Inventory? Inventory { get; private set; }
     public ICollection<InventoryBatch> Batches { get; private set; } = [];
@@ -151,6 +155,22 @@ public sealed class Item : BaseEntity
         DefaultTaxIncluded = defaultTaxIncluded;
         if (supplyClass.HasValue)
             SupplyClass = supplyClass.Value;
+    }
+
+    public void ApproveSalesGst(int conversionRevision, Guid actorUserId, DateTimeOffset approvedAt)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(conversionRevision);
+        SalesGstApprovedRevision = conversionRevision;
+        SalesGstApprovedAt = approvedAt;
+        SalesGstApprovedByUserId = actorUserId;
+        UpdatedBy = actorUserId;
+    }
+
+    public void ClearSalesGstApproval()
+    {
+        SalesGstApprovedRevision = null;
+        SalesGstApprovedAt = null;
+        SalesGstApprovedByUserId = null;
     }
 
     private static string? NormalizeOptional(string? value)

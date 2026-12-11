@@ -47,6 +47,7 @@ public sealed class ApiWebApplicationFactory(
         "BillingChangeHintListener",
         "ExportJobWorker",
         "ExportJobRetentionWorker",
+        "GstCatalogueScanWorker",
         "AuditShipperWorker",
     };
 

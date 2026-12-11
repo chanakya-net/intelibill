@@ -43,7 +43,8 @@ public sealed record DeclareShopTaxProfileRequest(
     string? GstNumber,
     string? InvoiceSeriesCode,
     EInvoiceStatus? EInvoiceStatus,
-    string? CreditNoteSeriesCode = null)
+    string? CreditNoteSeriesCode = null,
+    DateOnly? GstRegistrationDate = null)
 {
     public ShopTaxProfileInput ToInput() =>
         new(LegalName, StateCode, TaxRegime, InvoiceSeriesCode, EInvoiceStatus, CreditNoteSeriesCode);

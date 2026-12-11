@@ -23,6 +23,7 @@ public class ReserveInvoiceLeaseCommandHandlerTests
     private readonly IInvoiceLeaseRepository _invoiceLeaseRepository = Substitute.For<IInvoiceLeaseRepository>();
     private readonly IInvoiceNumberAllocator _allocator = Substitute.For<IInvoiceNumberAllocator>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly IMembershipAuthorityRepository _membershipAuthority = Substitute.For<IMembershipAuthorityRepository>();
     private readonly IShopLicenceFence _licenceFence = Substitute.For<IShopLicenceFence>();
     private readonly IOfflineLicencePermitIssuer _permitIssuer = Substitute.For<IOfflineLicencePermitIssuer>();
     private readonly IGstFilingProfileReader _gstFilingProfileReader = Substitute.For<IGstFilingProfileReader>();
@@ -32,6 +33,10 @@ public class ReserveInvoiceLeaseCommandHandlerTests
 
     public ReserveInvoiceLeaseCommandHandlerTests()
     {
+        _membershipAuthority.TryLockUserAsync(Arg.Any<Guid>(), true, Arg.Any<CancellationToken>())
+            .Returns(RowLockOutcome.Acquired);
+        _membershipAuthority.TryLockShopAsync(Arg.Any<Guid>(), true, Arg.Any<CancellationToken>())
+            .Returns(RowLockOutcome.Acquired);
         _allocator.ReserveRangeAsync(Arg.Any<InvoiceSeriesKey>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
@@ -46,6 +51,7 @@ public class ReserveInvoiceLeaseCommandHandlerTests
         new(
             _userRepository,
             _shopRepository,
+            _membershipAuthority,
             _invoiceLeaseRepository,
             _allocator,
             _unitOfWork,
@@ -63,6 +69,7 @@ public class ReserveInvoiceLeaseCommandHandlerTests
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, role, true));
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
+        _shopRepository.GetCurrentForSetupAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
         return (actor, shop);
     }
 
@@ -103,7 +110,8 @@ public class ReserveInvoiceLeaseCommandHandlerTests
 
         Assert.Equal(Errors.Invoice.TaxProfileRequired.Code, result.FirstError.Code);
         await _allocator.DidNotReceive().ReserveRangeAsync(Arg.Any<InvoiceSeriesKey>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().BeginTransactionAsync(Arg.Any<CancellationToken>());
+        await _invoiceLeaseRepository.DidNotReceive().AddAsync(Arg.Any<InvoiceLease>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -146,6 +154,8 @@ public class ReserveInvoiceLeaseCommandHandlerTests
         Received.InOrder(() =>
         {
             _unitOfWork.BeginTransactionAsync(Arg.Any<CancellationToken>());
+            _membershipAuthority.TryLockUserAsync(Arg.Any<Guid>(), true, Arg.Any<CancellationToken>());
+            _membershipAuthority.TryLockShopAsync(Arg.Any<Guid>(), true, Arg.Any<CancellationToken>());
             _allocator.ReserveRangeAsync(Arg.Any<InvoiceSeriesKey>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
             _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
             _unitOfWork.CommitTransactionAsync(Arg.Any<CancellationToken>());
@@ -172,6 +182,10 @@ public class ReserveInvoiceLeaseCommandHandlerTests
     public async Task HandleAsync_WhenSeriesBelongsToAnotherShop_RollsBack()
     {
         var (actor, shop) = Arrange();
+        _membershipAuthority.TryLockUserAsync(Arg.Any<Guid>(), true, Arg.Any<CancellationToken>())
+            .Returns(RowLockOutcome.Acquired);
+        _membershipAuthority.TryLockShopAsync(Arg.Any<Guid>(), true, Arg.Any<CancellationToken>())
+            .Returns(RowLockOutcome.Acquired);
         _allocator.ReserveRangeAsync(Arg.Any<InvoiceSeriesKey>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<ReservedInvoiceRange>>(Errors.Invoice.SeriesRegisteredToAnotherShop));
 

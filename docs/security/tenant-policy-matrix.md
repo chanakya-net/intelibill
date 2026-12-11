@@ -66,6 +66,13 @@ claiming and retention then visit just those shops, one at a time, through `ITen
 stays behind row-level security. Export artifacts live in `ITenantFileStore` under
 `exports/{shopId:N}/{jobId:N}`, where every read, write and delete validates the shop segment.
 
+GST catalogue preparation tables (`gst_catalogue_scans`, `gst_catalogue_scan_rows`, `gst_catalogue_bulk_applies`)
+follow the same pattern under direct shop isolation (`TenantBusinessData`). `gst_catalogue_scans_shop_isolation`
+admits the table owner on reads so the read-only `SECURITY DEFINER` lookup `claimable_gst_catalogue_scan_shops`
+can return only shop identifiers with queued or lease-expired scans, refusing any caller that carries
+`app.active_shop_id` or `app.current_user_id`, executable only by the runtime role. `GstCatalogueScanWorker`
+claims and processes one shop at a time under `ITenantWriteScope.EnterAsync(shopId)` and `IWorkerSessionScope`.
+
 Merchant audit outbox rows (`audit_outbox`) use direct shop isolation (`audit_outbox_shop_isolation`, classified
 `TenantBusinessData`), with the table-owner read clause so the read-only `SECURITY DEFINER` lookup
 `audit_outbox_pending_shops(p_after uuid)` can return pending shop identifiers and oldest timestamps without opening

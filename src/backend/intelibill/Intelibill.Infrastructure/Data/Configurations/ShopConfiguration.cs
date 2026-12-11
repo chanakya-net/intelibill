@@ -11,9 +11,17 @@ internal sealed class ShopConfiguration : IEntityTypeConfiguration<Shop>
     public void Configure(EntityTypeBuilder<Shop> builder)
     {
         builder.ToTable("shops", table =>
+        {
             table.HasCheckConstraint(
                 "ck_shops_gst_registration_date",
-                "gst_registration_date IS NULL OR gst_registration_date >= DATE '2017-07-01'"));
+                "gst_registration_date IS NULL OR gst_registration_date >= DATE '2017-07-01'");
+            table.HasCheckConstraint(
+                "ck_shops_tax_profile_revision",
+                "tax_profile_revision >= 0");
+            table.HasCheckConstraint(
+                "ck_shops_gst_conversion_revision",
+                "gst_conversion_revision IS NULL OR gst_conversion_revision >= 1");
+        });
 
         builder.HasKey(s => s.Id);
 
@@ -76,6 +84,14 @@ internal sealed class ShopConfiguration : IEntityTypeConfiguration<Shop>
 
         builder.Property(s => s.EInvoiceStatus)
             .IsRequired();
+
+        builder.Property(s => s.TaxProfileRevision)
+            .IsRequired()
+            .HasDefaultValue(0);
+
+        builder.Property(s => s.TaxProfileActivatedAt);
+        builder.Property(s => s.GstConversionRevision);
+        builder.Property(s => s.OfflineCutoverDrainStartedAt);
 
         builder.Ignore(s => s.SellerRegistrationKey);
 

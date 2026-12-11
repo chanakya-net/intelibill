@@ -78,14 +78,16 @@ public sealed class PreviewSaleQueryHandler(
 
             var pricing = pricingOrError.Value;
 
-            var warnings = BuildWarnings(validatedLines, validationWarnings);
-            var lineDtos = BuildLineDtos(validatedLines, pricing);
+            var warnings = BuildWarnings(validatedLines, validationWarnings, shop);
+            var lineDtos = BuildLineDtos(validatedLines, pricing, shop);
 
             return BuildPreviewDto(
                 pricing,
                 lineDtos,
                 warnings,
-                await expiryGuard.EvaluateAsync(query.ShopId, businessDate, validatedLines, ct));
+                await expiryGuard.EvaluateAsync(query.ShopId, businessDate, validatedLines, ct),
+                shop.TaxProfileRevision,
+                mode);
         }, cancellationToken);
     }
 
@@ -113,7 +115,8 @@ public sealed class PreviewSaleQueryHandler(
 
     private static List<SalePreviewLineDto> BuildLineDtos(
         IReadOnlyList<ValidatedSaleLine> validatedLines,
-        SalePricingCalculationResult pricing)
+        SalePricingCalculationResult pricing,
+        Domain.Entities.Shop shop)
     {
         var lineDtos = new List<SalePreviewLineDto>(validatedLines.Count);
         for (var i = 0; i < validatedLines.Count; i++)
@@ -121,7 +124,7 @@ public sealed class PreviewSaleQueryHandler(
             var validated = validatedLines[i];
             var calculated = pricing.Lines[i];
 
-            lineDtos.Add(MapLineDto(validated, calculated));
+            lineDtos.Add(MapLineDto(validated, calculated, shop));
         }
 
         return lineDtos;
@@ -129,8 +132,13 @@ public sealed class PreviewSaleQueryHandler(
 
     private static SalePreviewLineDto MapLineDto(
         ValidatedSaleLine validated,
-        SalePricingLineCalculation calculated)
+        SalePricingLineCalculation calculated,
+        Domain.Entities.Shop shop)
     {
+        var approvedRevision = validated.LineType == SaleLineType.Service
+            ? validated.Service?.SalesGstApprovedRevision
+            : validated.Item?.SalesGstApprovedRevision;
+        var requiresGstReview = shop.RequiresSalesGstReviewFor(approvedRevision);
         return new SalePreviewLineDto(
             calculated.LineType,
             validated.Item?.Id,
@@ -159,14 +167,17 @@ public sealed class PreviewSaleQueryHandler(
             validated.Command.ClientLineKey,
             SaleEconomicsCalculator.Calculate(
                 calculated.TaxableAmount,
-                SaleEconomicsCalculator.RecordedCost(calculated.Quantity, calculated.CostPrice)));
+                SaleEconomicsCalculator.RecordedCost(calculated.Quantity, calculated.CostPrice)),
+            requiresGstReview);
     }
 
     private static SalePreviewDto BuildPreviewDto(
         SalePricingCalculationResult pricing,
         List<SalePreviewLineDto> lineDtos,
         List<SalePreviewWarningDto> warnings,
-        IReadOnlyList<SaleExpiryLineDecision> expiryDecisions)
+        IReadOnlyList<SaleExpiryLineDecision> expiryDecisions,
+        int taxProfileRevision,
+        SalesGstMode salesGstMode)
     {
         return new SalePreviewDto(
             pricing.TotalAmount,
@@ -184,17 +195,32 @@ public sealed class PreviewSaleQueryHandler(
             lineDtos,
             pricing.Infos.Select(i => new SalePreviewInfoDto(i.Code, i.Message)).ToList(),
             warnings,
-            expiryDecisions);
+            expiryDecisions,
+            taxProfileRevision,
+            salesGstMode);
     }
 
     private static List<SalePreviewWarningDto> BuildWarnings(
         IReadOnlyList<ValidatedSaleLine> lines,
-        IReadOnlyCollection<string> validationWarnings)
+        IReadOnlyCollection<string> validationWarnings,
+        Domain.Entities.Shop shop)
     {
         var warnings = new List<SalePreviewWarningDto>();
         var warningMessages = new HashSet<string>(StringComparer.Ordinal);
         foreach (var line in lines)
         {
+            var approvedRevision = line.LineType == SaleLineType.Service
+                ? line.Service?.SalesGstApprovedRevision
+                : line.Item?.SalesGstApprovedRevision;
+            if (shop.RequiresSalesGstReviewFor(approvedRevision))
+            {
+                warnings.Add(new SalePreviewWarningDto(
+                    "sale_preview.warning.gst_review_required",
+                    "This item needs GST review in Shop Setup before billing.",
+                    "warning",
+                    line.Batch?.Id,
+                    line.Command.ClientLineKey));
+            }
             if (line.HasPriceMismatch)
             {
                 var mismatchMessage = line.LineType == SaleLineType.Service

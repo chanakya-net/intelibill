@@ -18,6 +18,8 @@ public sealed record InvoiceSeriesKey(
 
 public sealed record ReservedInvoiceRange(Guid SequenceId, string Prefix, int Start, int End);
 
+public sealed record ClaimedInvoiceSeries(Guid SequenceId, string Prefix, int NextNumber);
+
 /// <summary>
 /// The one numbering authority for documents: online postings take one number, offline devices a
 /// range, both from the same locked counter row. It works inside the caller's open transaction, so
@@ -30,4 +32,10 @@ public interface IInvoiceNumberAllocator
 
     /// <summary>The next <paramref name="count"/> consecutive numbers of the series.</summary>
     Task<ErrorOr<ReservedInvoiceRange>> ReserveRangeAsync(InvoiceSeriesKey series, int count, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Claims ownership of a series for the registration and fiscal year inside the caller's open transaction
+    /// without advancing the counter. Rejects conflicts with used prefixes, leases, nature mismatches, or branches sharing a GSTIN.
+    /// </summary>
+    Task<ErrorOr<ClaimedInvoiceSeries>> ClaimSeriesAsync(InvoiceSeriesKey series, CancellationToken cancellationToken);
 }

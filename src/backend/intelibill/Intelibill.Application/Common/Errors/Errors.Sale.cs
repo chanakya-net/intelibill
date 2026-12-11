@@ -45,6 +45,16 @@ public static partial class Errors
                 "Sale.HsnCodeMismatch",
                 "A line's HSN or SAC code does not match its item or service. Refresh and try again.");
 
+        public static Error TaxProfileChanged =>
+            Error.Conflict(
+                "Sale.TaxProfileChanged",
+                "The shop's tax profile has changed. Refresh checkout and review the updated totals before confirming.");
+
+        public static Error GstReviewRequired =>
+            Error.Conflict(
+                "Sale.GstReviewRequired",
+                "One or more items in this cart need GST review before billing. Review and approve them in Shop Setup.");
+
         public static Error ServiceNotFound =>
             Error.NotFound("Sale.ServiceNotFound", "Service was not found.");
 

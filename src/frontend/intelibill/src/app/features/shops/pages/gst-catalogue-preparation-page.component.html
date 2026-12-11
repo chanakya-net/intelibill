@@ -1,0 +1,220 @@
+<section class="grid gap-5 p-4 sm:p-6">
+  <ib-page-header
+    [eyebrow]="'shops.shopManagement' | transloco"
+    [title]="'shops.gstPreparation.title' | transloco"
+    [subtitle]="'shops.gstPreparation.subtitle' | transloco"
+  >
+    <div ibHeaderActions class="flex flex-wrap items-center gap-2">
+      <a ibButton variant="secondary" size="sm" routerLink="/shops/settings" [queryParams]="{ tab: 'tax' }">
+        {{ 'shops.gstPreparation.backToTaxSettings' | transloco }}
+      </a>
+      <button ibButton variant="secondary" size="sm" type="button" [disabled]="loading()" (click)="refreshAll()">
+        {{ 'shops.gstPreparation.refresh' | transloco }}
+      </button>
+      <button ibButton variant="primary" size="sm" type="button" [loading]="startingScan()" [disabled]="startingScan()" (click)="onStartScan()">
+        {{ (scan() ? 'shops.gstPreparation.rescanCatalogue' : 'shops.gstPreparation.startScan') | transloco }}
+      </button>
+    </div>
+  </ib-page-header>
+
+  @if (errorKey()) {
+    <ib-error-banner [message]="errorKey() | transloco" />
+  }
+
+  @if (reviewingItem() || reviewingService()) {
+    <app-gst-single-sellable-review
+      [shopId]="shopId()"
+      [activationRevision]="activationRevision()"
+      [item]="reviewingItem()"
+      [serviceTarget]="reviewingService()"
+      [prefill]="reviewPrefill()"
+      (approved)="onSingleApproved()"
+      (cancelled)="reviewingItem.set(null); reviewingService.set(null)"
+    />
+  }
+
+  @if (showBulkPanel() && scan(); as activeScan) {
+    <app-gst-bulk-apply-panel
+      [shopId]="shopId()"
+      [scanId]="activeScan.scanId"
+      [activationRevision]="activationRevision()"
+      [excludedRowIds]="excludedRowIds()"
+      (applied)="onBulkApplied()"
+      (closed)="showBulkPanel.set(false)"
+    />
+  }
+
+  @if (scan(); as activeScan) {
+    <section class="ib-card p-5 grid gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="ib-panel__title">{{ 'shops.gstPreparation.scanSummaryTitle' | transloco }}</h2>
+          <ib-tag [tone]="activeScan.status === 'Completed' ? 'success' : 'neutral'">
+            {{ ('shops.gstPreparation.scanStatuses.' + activeScan.status) | transloco }}
+          </ib-tag>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          @if (activeScan.failedCount > 0) {
+            <button ibButton variant="secondary" size="sm" type="button" [loading]="retrying()" (click)="onRetryUnresolved()">
+              {{ 'shops.gstPreparation.retryUnresolved' | transloco }}
+            </button>
+          }
+          @if (canApplyCommitted() && activeScan.readyCount > 0) {
+            <button ibButton variant="primary" size="sm" type="button" (click)="showBulkPanel.set(true)">
+              {{ 'shops.gstPreparation.applyMatchedProducts' | transloco }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-sm">
+        <div class="ib-surface-muted rounded-lg p-3">
+          <span class="text-[var(--ib-text-muted)]">{{ 'shops.gstPreparation.metrics.total' | transloco }}</span>
+          <p class="text-lg font-semibold ib-num">{{ activeScan.totalCount }}</p>
+        </div>
+        <div class="ib-surface-muted rounded-lg p-3">
+          <span class="text-[var(--ib-text-muted)]">{{ 'shops.gstPreparation.metrics.scanned' | transloco }}</span>
+          <p class="text-lg font-semibold ib-num">{{ activeScan.scannedCount }}</p>
+        </div>
+        <div class="ib-surface-muted rounded-lg p-3">
+          <span class="text-[var(--ib-text-muted)]">{{ 'shops.gstPreparation.metrics.ready' | transloco }}</span>
+          <p class="text-lg font-semibold ib-num">{{ activeScan.readyCount }}</p>
+        </div>
+        <div class="ib-surface-muted rounded-lg p-3">
+          <span class="text-[var(--ib-text-muted)]">{{ 'shops.gstPreparation.metrics.needsReview' | transloco }}</span>
+          <p class="text-lg font-semibold ib-num">{{ activeScan.needsReviewCount }}</p>
+        </div>
+        <div class="ib-surface-muted rounded-lg p-3">
+          <span class="text-[var(--ib-text-muted)]">{{ 'shops.gstPreparation.metrics.applied' | transloco }}</span>
+          <p class="text-lg font-semibold ib-num">{{ activeScan.appliedCount }}</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <select
+          class="ib-select max-w-xs"
+          [value]="statusFilter()"
+          [attr.aria-label]="'shops.gstPreparation.filters.statusLabel' | transloco"
+          (change)="onFilterChange($any($event.target).value)"
+        >
+          <option value="">{{ 'shops.gstPreparation.filters.allStatuses' | transloco }}</option>
+          <option value="ReadyToApply">{{ 'shops.gstPreparation.statuses.readyToApply' | transloco }}</option>
+          <option value="NeedsReview">{{ 'shops.gstPreparation.statuses.needsReview' | transloco }}</option>
+          <option value="Applied">{{ 'shops.gstPreparation.statuses.applied' | transloco }}</option>
+          <option value="FailedLookup">{{ 'shops.gstPreparation.statuses.failedLookup' | transloco }}</option>
+        </select>
+
+        <input
+          type="search"
+          class="ib-input max-w-sm"
+          [value]="searchTerm()"
+          [placeholder]="'shops.gstPreparation.filters.searchPlaceholder' | transloco"
+          (input)="onSearchChange($any($event.target).value)"
+        />
+      </div>
+
+      @if (scanDetails(); as details) {
+        <div class="overflow-x-auto">
+          <table class="ib-table w-full text-sm">
+            <thead>
+              <tr>
+                <th>{{ 'shops.gstPreparation.columns.include' | transloco }}</th>
+                <th>{{ 'shops.gstPreparation.columns.sellable' | transloco }}</th>
+                <th>{{ 'shops.gstPreparation.columns.status' | transloco }}</th>
+                <th>{{ 'shops.gstPreparation.columns.proposed' | transloco }}</th>
+                <th>{{ 'shops.gstPreparation.columns.evidence' | transloco }}</th>
+                <th>{{ 'common.actions' | transloco }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of details.rows; track row.rowId) {
+                <tr>
+                  <td>
+                    @if (row.status === 'ReadyToApply') {
+                      <input
+                        type="checkbox"
+                        [checked]="!isExcluded(row.rowId)"
+                        [attr.aria-label]="row.displayName"
+                        (change)="toggleRowExclusion(row.rowId)"
+                      />
+                    }
+                  </td>
+                  <td>
+                    <div class="font-medium">{{ row.displayName }}</div>
+                    @if (row.barcode) {
+                      <div class="text-xs text-[var(--ib-text-muted)] ib-num">{{ row.barcode }}</div>
+                    }
+                  </td>
+                  <td>
+                    <ib-tag [tone]="rowTone(row.status)">
+                      {{ ('shops.gstPreparation.rowStatuses.' + row.status) | transloco }}
+                    </ib-tag>
+                  </td>
+                  <td class="ib-num">
+                    {{ row.proposedHsnCode || '-' }}
+                    @if (row.proposedTaxRatePercent !== null) {
+                      <span>({{ row.proposedTaxRatePercent }}%)</span>
+                    }
+                  </td>
+                  <td class="text-xs text-[var(--ib-text-muted)]">{{ row.evidenceSummary || row.evidenceSource }}</td>
+                  <td>
+                    @if (canApplyCommitted() && row.status !== 'Applied') {
+                      <button ibButton variant="ghost" size="sm" type="button" (click)="openReviewFromRow(row)">
+                        {{ 'shops.gstPreparation.reviewAction' | transloco }}
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="flex items-center justify-between text-sm">
+          <span>{{ page() }} / {{ totalPages() }}</span>
+          <div class="flex gap-2">
+            <button ibButton variant="secondary" size="sm" type="button" [disabled]="page() <= 1" (click)="onPageChange(page() - 1)">
+              {{ 'shops.gstPreparation.previous' | transloco }}
+            </button>
+            <button ibButton variant="secondary" size="sm" type="button" [disabled]="page() >= totalPages()" (click)="onPageChange(page() + 1)">
+              {{ 'shops.gstPreparation.next' | transloco }}
+            </button>
+          </div>
+        </div>
+      }
+    </section>
+  }
+
+  @if (pendingSummary(); as pending) {
+    @if (pending.pendingItemCount > 0 || pending.pendingServiceCount > 0) {
+      <section class="ib-card p-5 grid gap-3">
+        <h2 class="ib-panel__title">{{ 'shops.gstPreparation.manualPendingTitle' | transloco }}</h2>
+        <p class="ib-field__hint">{{ 'shops.gstPreparation.manualPendingDescription' | transloco }}</p>
+        <div class="grid gap-2">
+          @for (item of pending.items; track item.itemId) {
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ib-border)] p-3 text-sm">
+              <div>
+                <strong>{{ item.name }}</strong>
+                <span class="ml-2 text-xs text-[var(--ib-text-muted)] ib-num">{{ item.barcode }}</span>
+              </div>
+              <button ibButton variant="secondary" size="sm" type="button" (click)="openPendingItem(item)">
+                {{ 'shops.gstPreparation.reviewAction' | transloco }}
+              </button>
+            </div>
+          }
+          @for (svc of pending.services; track svc.serviceId) {
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ib-border)] p-3 text-sm">
+              <div>
+                <strong>{{ svc.name }}</strong>
+                <span class="ml-2 text-xs text-[var(--ib-text-muted)] ib-num">{{ svc.code }}</span>
+              </div>
+              <button ibButton variant="secondary" size="sm" type="button" (click)="openPendingService(svc)">
+                {{ 'shops.gstPreparation.reviewAction' | transloco }}
+              </button>
+            </div>
+          }
+        </div>
+      </section>
+    }
+  }
+</section>

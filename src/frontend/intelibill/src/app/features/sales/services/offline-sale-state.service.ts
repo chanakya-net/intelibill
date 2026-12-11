@@ -486,6 +486,8 @@ export class OfflineSaleStateService {
         DOCUMENT_UNAVAILABLE: 'sales.newSale.offline.blockDocumentUnavailable',
         CUSTOMER_UNAVAILABLE: 'sales.newSale.offline.blockCustomerUnavailable',
         QUANTITY_PRECISION_EXCEEDED: 'sales.newSale.offline.blockQuantityPrecision',
+        GST_REVIEW_REQUIRED: 'errors.sales.gstReviewRequired',
+        GST_SNAPSHOT_REFRESH_REQUIRED: 'sales.newSale.offline.blockGstSnapshotRefresh',
       };
 
       return {

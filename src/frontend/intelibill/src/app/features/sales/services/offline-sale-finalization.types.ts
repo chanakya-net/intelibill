@@ -44,7 +44,9 @@ export type OfflineFinalizeFailureReason =
    * A quantity needs more decimals than the snapshot's unit allows: a batch from a snapshot taken before units sells
    * whole units only until the snapshot is refreshed online.
    */
-  | 'QUANTITY_PRECISION_EXCEEDED';
+  | 'QUANTITY_PRECISION_EXCEEDED'
+  | 'GST_REVIEW_REQUIRED'
+  | 'GST_SNAPSHOT_REFRESH_REQUIRED';
 
 export type OfflineFinalizeResult =
   | {

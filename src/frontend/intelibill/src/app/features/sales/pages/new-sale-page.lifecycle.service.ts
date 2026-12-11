@@ -141,6 +141,17 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
       });
 
       effect(() => {
+        if (this.serverError() === 'errors.sales.taxProfileChanged') {
+          untracked(() => {
+            this.activeCheckoutIntentId.set(null);
+            this.lastEditedPaymentField.set('paid');
+            this.gstContext.refresh();
+            this.salePreview.triggerServerUpdateRefresh();
+          });
+        }
+      });
+
+      effect(() => {
         if (this.lastMutationSucceeded()) {
           const type = this.lastMutationType();
           if (type === 'record-sale') {

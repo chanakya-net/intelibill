@@ -91,16 +91,28 @@ public sealed class UpdateItemCommandHandler(
         if (unitChange.IsError)
             return unitChange.Errors;
 
+        var targetHsn = preserveGst ? item.HsnCode : command.HsnCode;
+        var targetTaxRate = preserveGst ? item.DefaultTaxRatePercent : command.DefaultTaxRatePercent.GetValueOrDefault();
+        var targetTaxIncluded = item.DefaultTaxIncluded;
+        var targetSupplyClass = preserveGst ? item.SupplyClass : command.SupplyClass;
+        var gstChanged = !preserveGst
+            && (!string.Equals(item.HsnCode, string.IsNullOrWhiteSpace(targetHsn) ? null : targetHsn.Trim(), StringComparison.Ordinal)
+                || item.DefaultTaxRatePercent != targetTaxRate
+                || item.SupplyClass != targetSupplyClass);
+
         item.Update(
             normalizedName,
             command.Description,
             normalizedBarcode,
             targetIsActive,
             command.ActorUserId,
-            preserveGst ? item.HsnCode : command.HsnCode,
-            preserveGst ? item.DefaultTaxRatePercent : command.DefaultTaxRatePercent.GetValueOrDefault(),
-            defaultTaxIncluded: preserveGst && item.DefaultTaxIncluded,
-            supplyClass: preserveGst ? item.SupplyClass : command.SupplyClass);
+            targetHsn,
+            targetTaxRate,
+            defaultTaxIncluded: targetTaxIncluded,
+            supplyClass: targetSupplyClass);
+
+        if (gstChanged && shop.GstConversionRevision.HasValue)
+            item.ClearSalesGstApproval();
 
         itemRepository.Update(item);
         await unitOfWork.SaveChangesAsync(cancellationToken);

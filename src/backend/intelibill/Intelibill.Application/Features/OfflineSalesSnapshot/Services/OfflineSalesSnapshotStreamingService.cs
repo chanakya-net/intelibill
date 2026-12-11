@@ -49,11 +49,18 @@ public sealed class OfflineSalesSnapshotStreamingService(
     {
         var shop = await shops.GetByIdAsync(activeShopId, cancellationToken)
             ?? throw new InvalidOperationException("Snapshot shop is unavailable.");
-        var first = await CapturePageAsync(activeShopId, snapshotId, null, null, cancellationToken);
+        var first = await CapturePageAsync(activeShopId, shop, snapshotId, null, null, cancellationToken);
         var catalogVersion = first.Version;
         yield return new OfflineSalesSnapshotMetadataRecord(
-            new OfflineSalesSnapshotMetadata(snapshotId, activeShopId, SchemaVersion: 4, StartedAt: startedAt,
-                BusinessTimeZoneId: shop.BusinessTimeZoneId, CatalogVersion: catalogVersion));
+            new OfflineSalesSnapshotMetadata(
+                snapshotId,
+                activeShopId,
+                SchemaVersion: 4,
+                StartedAt: startedAt,
+                BusinessTimeZoneId: shop.BusinessTimeZoneId,
+                CatalogVersion: catalogVersion,
+                TaxProfileRevision: shop.TaxProfileRevision,
+                GstConversionRevision: shop.GstConversionRevision));
 
         var batchCount = 0;
         var page = first;
@@ -65,7 +72,7 @@ public sealed class OfflineSalesSnapshotStreamingService(
                 batchCount++;
             }
             if (page.Batches.Count < CapturePageSize) break;
-            page = await CapturePageAsync(activeShopId, snapshotId, page.Batches[^1].BatchId, catalogVersion, cancellationToken);
+            page = await CapturePageAsync(activeShopId, shop, snapshotId, page.Batches[^1].BatchId, catalogVersion, cancellationToken);
         }
 
         var customerCount = 0;
@@ -110,7 +117,9 @@ public sealed class OfflineSalesSnapshotStreamingService(
                     NumberPadding: lease.NumberPadding,
                     ReservedAt: lease.ReservedAt,
                     ExpiresAt: lease.ExpiresAt,
-                    SellerProfile: lease.SellerProfile));
+                    SellerProfile: lease.SellerProfile,
+                    TaxProfileRevision: lease.TaxProfileRevision,
+                    GstConversionRevision: lease.GstConversionRevision));
             activeLeaseCount++;
         }
 
@@ -126,7 +135,8 @@ public sealed class OfflineSalesSnapshotStreamingService(
                     TaxRatePercent: service.TaxRatePercent,
                     TaxIncluded: service.TaxIncluded,
                     HsnCode: service.HsnCode,
-                    SupplyClass: service.SupplyClass));
+                    SupplyClass: service.SupplyClass,
+                    RequiresSalesGstReview: shop.RequiresSalesGstReviewFor(service.SalesGstApprovedRevision)));
             serviceCount++;
         }
 
@@ -144,7 +154,7 @@ public sealed class OfflineSalesSnapshotStreamingService(
     }
     private const int CapturePageSize = 100;
     private async Task<(long Version, IReadOnlyList<OfflineSellableBatchDto> Batches)> CapturePageAsync(
-        Guid shopId, Guid snapshotId, Guid? after, long? expectedVersion, CancellationToken ct)
+        Guid shopId, Shop shop, Guid snapshotId, Guid? after, long? expectedVersion, CancellationToken ct)
     {
         await unitOfWork.BeginTransactionAsync(ct);
         try
@@ -159,7 +169,7 @@ public sealed class OfflineSalesSnapshotStreamingService(
             var batches = await expiryEvidence.GetCapturePageAsync(shopId, after, CapturePageSize, ct);
             var policies = await expiryPolicies.GetEffectiveForItemsAsync(shopId, batches.Select(x => x.ItemId).Distinct().ToArray(), ct);
             var at = clock.UtcNow;
-            var date = clock.GetBusinessDate(at, (await shops.GetByIdAsync(shopId, ct))!.BusinessTimeZoneId);
+            var date = clock.GetBusinessDate(at, shop.BusinessTimeZoneId);
             var result = new List<OfflineSellableBatchDto>(batches.Count);
             foreach (var batch in batches)
             {
@@ -172,7 +182,8 @@ public sealed class OfflineSalesSnapshotStreamingService(
                     batch.BatchNumber, batch.Quantity, batch.CostPrice, batch.Mrp, batch.SalesPrice, batch.TaxRatePercent,
                     batch.TaxIncluded, batch.PurchaseTaxIncluded, batch.ExpiryDate, batch.Item.QuantityScale, batch.Item.DocumentUnit,
                     proof.Id, proof.EffectivePolicy, batch.Quantity, batch.QuarantinedQuantity, decision.AvailableQuantity,
-                    proof.CapturedAt, proof.ExpiresAt, batch.Version, batch.ManufacturingDate, batch.Item.SupplyClass));
+                    proof.CapturedAt, proof.ExpiresAt, batch.Version, batch.ManufacturingDate, batch.Item.SupplyClass,
+                    shop.RequiresSalesGstReviewFor(batch.Item.SalesGstApprovedRevision)));
             }
             await unitOfWork.SaveChangesAsync(ct);
             await unitOfWork.CommitTransactionAsync(ct);

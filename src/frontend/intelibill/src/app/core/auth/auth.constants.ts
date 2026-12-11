@@ -37,6 +37,28 @@ export const SHOP_ENDPOINTS = {
   bankDetails: (shopId: string) => `${API_BASE_URL}/shops/${shopId}/bank-details`,
   setup: (shopId: string) => `${API_BASE_URL}/shops/${shopId}/setup`,
   taxProfile: (shopId: string) => `${API_BASE_URL}/shops/${shopId}/tax-profile`,
+  offlineCutover: (shopId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/tax-profile/offline-cutover`,
+  gstApprovalPending: (shopId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/gst-approval/pending`,
+  approveItemGst: (shopId: string, itemId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/gst-approval/items/${encodeURIComponent(itemId)}`,
+  approveServiceGst: (shopId: string, serviceId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/gst-approval/services/${encodeURIComponent(serviceId)}`,
+  gstCatalogueScans: (shopId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/gst-catalogue-preparation/scans`,
+  gstCatalogueLatestScan: (shopId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/gst-catalogue-preparation/scans/latest`,
+  gstCatalogueScan: (shopId: string, scanId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/gst-catalogue-preparation/scans/${encodeURIComponent(scanId)}`,
+  gstCatalogueScanRetry: (shopId: string, scanId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/gst-catalogue-preparation/scans/${encodeURIComponent(scanId)}/retry`,
+  gstCataloguePreviewApply: (shopId: string, scanId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/gst-catalogue-preparation/scans/${encodeURIComponent(scanId)}/preview-apply`,
+  gstCatalogueBulkApply: (shopId: string, scanId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/gst-catalogue-preparation/scans/${encodeURIComponent(scanId)}/bulk-apply`,
+  gstCatalogueBulkApplyDetail: (shopId: string, bulkApplyId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/gst-catalogue-preparation/bulk-applies/${encodeURIComponent(bulkApplyId)}`,
   tallySettings: (shopId: string) =>
     `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/tally-settings`,
   tallyProfile: (shopId: string) =>

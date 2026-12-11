@@ -1173,6 +1173,36 @@ describe('OfflineSaleFinalizationService', () => {
         document: { number: 'A/2627/000001' },
       });
     });
+
+    it('blocks offline issuance for an unreviewed sellable and requires refresh when a converted snapshot lacks eligibility', async () => {
+      const { service, snapshotDb } = setup();
+      snapshotDb.getUsableBatches.mockResolvedValueOnce([
+        {
+          ...makeBatchSnapshot(),
+          requiresSalesGstReview: true,
+        },
+      ]);
+      expect(await service.finalizeAndQueue(makeRequest())).toEqual({
+        ok: false,
+        reason: 'GST_REVIEW_REQUIRED',
+      });
+
+      const baseSnapshot = await snapshotDb.getUsableSnapshotInfo();
+      snapshotDb.getUsableSnapshotInfo.mockResolvedValueOnce({
+        ...baseSnapshot,
+        gstConversionRevision: 2,
+      });
+      snapshotDb.getUsableBatches.mockResolvedValueOnce([
+        {
+          ...makeBatchSnapshot(),
+          requiresSalesGstReview: undefined,
+        },
+      ]);
+      expect(await service.finalizeAndQueue(makeRequest())).toEqual({
+        ok: false,
+        reason: 'GST_SNAPSHOT_REFRESH_REQUIRED',
+      });
+    });
   });
 
   function makeRequest(): OfflineFinalizeRequest {

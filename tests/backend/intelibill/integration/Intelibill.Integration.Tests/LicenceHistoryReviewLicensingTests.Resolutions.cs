@@ -731,6 +731,8 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             inner.FindGrantAsync(shopId, grantId, ct);
         public Task<InvoiceLease?> FindLeaseAsync(Guid shopId, Guid leaseId, CancellationToken ct) =>
             inner.FindLeaseAsync(shopId, leaseId, ct);
+        public Task<OfflineShopTaxProfileFacts?> ReadShopTaxProfileAsync(Guid shopId, CancellationToken ct) =>
+            inner.ReadShopTaxProfileAsync(shopId, ct);
         public Task<OfflineSnapshotFacts> ReadSnapshotAsync(Guid shopId, Guid snapshotId, CancellationToken ct) =>
             inner.ReadSnapshotAsync(shopId, snapshotId, ct);
         public Task<OfflineLicensePermit?> FindPermitAsync(Guid shopId, Guid snapshotId, CancellationToken ct) =>

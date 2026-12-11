@@ -10,7 +10,12 @@ internal sealed class ServiceConfiguration : IEntityTypeConfiguration<Service>
     public void Configure(EntityTypeBuilder<Service> builder)
     {
         builder.ToTable("services", t =>
-            t.HasCheckConstraint("ck_services_supply_class", "supply_class BETWEEN 1 AND 4"));
+        {
+            t.HasCheckConstraint("ck_services_supply_class", "supply_class BETWEEN 1 AND 4");
+            t.HasCheckConstraint(
+                "ck_services_sales_gst_approved_revision",
+                "sales_gst_approved_revision IS NULL OR sales_gst_approved_revision >= 1");
+        });
 
         builder.HasKey(s => s.Id);
 
@@ -48,6 +53,10 @@ internal sealed class ServiceConfiguration : IEntityTypeConfiguration<Service>
             .IsRequired()
             .HasDefaultValue(GstSupplyClass.Taxable)
             .HasSentinel((GstSupplyClass)0);
+
+        builder.Property(s => s.SalesGstApprovedRevision);
+        builder.Property(s => s.SalesGstApprovedAt);
+        builder.Property(s => s.SalesGstApprovedByUserId);
 
         builder.Property(s => s.IsActive)
             .IsRequired();

@@ -198,7 +198,7 @@ public sealed partial class SalePostingGateLicensingTests(PostgreSqlTestFixture 
         new($"sale-{Guid.NewGuid():N}", "Cash", lines.Sum(x => x.SalesPrice * x.Quantity), 0m, lines);
 
     private sealed record SalePayload(string IdempotencyKey, string PaymentMethod, decimal PaidAmount, decimal DueAmount,
-        Line[] Items, Guid? CustomerId = null);
+        Line[] Items, Guid? CustomerId = null, int? ExpectedTaxProfileRevision = null);
 
     private static async Task<JsonElement> PostSaleAsync(HttpClient client, object request)
     {

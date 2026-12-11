@@ -103,6 +103,11 @@
                 }
               }
               @case ('catalog') {
+                @if (setup.permissions.canEditShop && step.reasons.includes('Sale.GstReviewRequired')) {
+                  <a routerLink="/shops/gst-preparation" class="setup-link">
+                    {{ 'shops.gstPreparation.openWorkspace' | transloco }}
+                  </a>
+                }
                 @if (setup.permissions.canEditCatalog) {
                   <a routerLink="/inventory" class="setup-link">{{ 'shopSetup.products' | transloco }}</a>
                   <a routerLink="/services" class="setup-link">{{ 'services.title' | transloco }}</a>

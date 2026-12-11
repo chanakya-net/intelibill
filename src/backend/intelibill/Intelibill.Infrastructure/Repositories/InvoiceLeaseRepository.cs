@@ -21,6 +21,16 @@ internal sealed class InvoiceLeaseRepository : RepositoryBase<InvoiceLease>, IIn
             .OrderBy(l => l.ExpiresAt)
             .AsAsyncEnumerable();
 
+    public async Task<IReadOnlyList<InvoiceLease>> GetActiveByShopAsync(
+        Guid shopId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default) =>
+        await DbSet
+            .AsNoTracking()
+            .Where(l => l.ShopId == shopId && l.ExpiresAt > now)
+            .OrderBy(l => l.ExpiresAt)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<InvoiceLease>> GetActiveByDeviceAsync(
         Guid shopId,
         string deviceId,

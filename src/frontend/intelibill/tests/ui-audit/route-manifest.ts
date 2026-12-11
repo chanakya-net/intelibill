@@ -26,6 +26,7 @@ const ROUTE_STATE_PROFILES = {
 export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   shellRoute('shops/setup'),
   shellRoute('shops/settings', MANAGEMENT_ROLES),
+  shellRoute('shops/gst-preparation', ['owner']),
   printRoute('shops/setup/sample', 'shop-setup-sample'),
   shellRoute('tills'),
   shellRoute('payments/:receiptId', MANAGEMENT_ROLES, () => ({ receiptId: 'receipt-001' })),

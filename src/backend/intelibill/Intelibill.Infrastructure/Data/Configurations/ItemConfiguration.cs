@@ -13,6 +13,9 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         {
             t.HasCheckConstraint("ck_items_quantity_scale", "quantity_scale BETWEEN 0 AND 3");
             t.HasCheckConstraint("ck_items_supply_class", "supply_class BETWEEN 1 AND 4");
+            t.HasCheckConstraint(
+                "ck_items_sales_gst_approved_revision",
+                "sales_gst_approved_revision IS NULL OR sales_gst_approved_revision >= 1");
         });
 
         builder.HasKey(i => i.Id);
@@ -59,6 +62,10 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
             .IsRequired()
             .HasDefaultValue(GstSupplyClass.Taxable)
             .HasSentinel((GstSupplyClass)0);
+
+        builder.Property(i => i.SalesGstApprovedRevision);
+        builder.Property(i => i.SalesGstApprovedAt);
+        builder.Property(i => i.SalesGstApprovedByUserId);
 
         builder.Property(i => i.UnitCode)
             .HasMaxLength(8);

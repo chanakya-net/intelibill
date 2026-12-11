@@ -94,7 +94,23 @@ describe('ShopTaxProfileFormComponent', () => {
       invoiceSeriesCode: 'A',
       creditNoteSeriesCode: 'CN',
       gstNumber: '27AAPFU0939F1ZV',
+      gstRegistrationDate: '',
     });
+  });
+
+  it('includes gstRegistrationDate when provided for a registered profile', () => {
+    const { component, saved } = setup({
+      details: details(
+        { taxRegime: 'Regular', stateCode: '27', legalName: 'Main Traders LLP', eInvoiceStatus: 'BelowThreshold' },
+        '27AAPFU0939F1ZV',
+      ),
+    });
+
+    component.form.controls.gstRegistrationDate.setValue('2026-04-01');
+    component.onSave();
+
+    expect(saved).toHaveLength(1);
+    expect(saved[0].gstRegistrationDate).toBe('2026-04-01');
   });
 
   it('asks whether e-invoicing applies only for a regular shop', () => {

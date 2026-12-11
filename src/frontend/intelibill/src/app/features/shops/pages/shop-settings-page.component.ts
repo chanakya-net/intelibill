@@ -40,6 +40,7 @@ import { ShopGstFilingProfileComponent } from '../components/manage-shop/shop-gs
 import { ShopLogoUploadComponent } from '../components/manage-shop/shop-logo-upload.component';
 import { ShopMembersTableComponent } from '../components/manage-shop/shop-members-table.component';
 import { ShopOfflineDeviceSettingsComponent } from '../components/manage-shop/shop-offline-device-settings.component';
+import { ShopOfflineCutoverPanelComponent } from '../components/manage-shop/shop-offline-cutover-panel.component';
 import { ShopTaxProfileFormComponent } from '../components/manage-shop/shop-tax-profile-form.component';
 import { ShopTallySettingsComponent } from '../components/manage-shop/shop-tally-settings.component';
 import { ShopTillSettingsComponent } from '../components/manage-shop/shop-till-settings.component';
@@ -78,6 +79,7 @@ import {
     ShopLogoUploadComponent,
     ShopMembersTableComponent,
     ShopOfflineDeviceSettingsComponent,
+    ShopOfflineCutoverPanelComponent,
     ShopTaxProfileFormComponent,
     ShopTallySettingsComponent,
     ShopTillSettingsComponent,
