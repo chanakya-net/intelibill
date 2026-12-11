@@ -77,6 +77,7 @@ export interface ShopMemberDto {
 }
 
 export interface ShopDetails {
+  readonly canUseGstReturns?: boolean;
   readonly shopId: string;
   readonly name: string;
   readonly address: string;

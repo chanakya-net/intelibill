@@ -8,6 +8,25 @@ namespace Intelibill.Integration.Tests;
 
 public sealed partial class ShopSetupTests
 {
+    [Fact]
+    public async Task GstReturnsEligibilityIsReturnedByDetailsAndTaxProfileSave()
+    {
+        using var client = CreateClient();
+        var shop = await CreateShopAsync(client);
+        var before = await ReadAsync(await client.GetAsync($"/api/shops/{shop}"));
+        Assert.False(before.GetProperty("canUseGstReturns").GetBoolean());
+        var saved = await ReadAsync(await client.PutAsJsonAsync($"/api/shops/{shop}/tax-profile", new
+        {
+            taxRegime = "Regular", stateCode = "29", invoiceSeriesCode = "A",
+            gstNumber = TestTaxProfile.NewGstin(), eInvoiceStatus = "BelowThreshold"
+        }));
+        Assert.True(saved.GetProperty("canUseGstReturns").GetBoolean());
+        var details = await ReadAsync(await client.GetAsync($"/api/shops/{shop}"));
+        Assert.True(details.GetProperty("canUseGstReturns").GetBoolean());
+        var overview = await ReadAsync(await client.GetAsync("/api/gst-returns/periods?fiscalYear=2026"));
+        Assert.True(overview.GetProperty("applicable").GetBoolean());
+    }
+
     private static readonly string[] TaxComponentKinds = ["Cgst", "Sgst"];
 
     [Fact]

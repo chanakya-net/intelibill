@@ -246,3 +246,9 @@ PostgreSQL primitives. Existing read-only views are keyless EF mappings, not new
 
 GSTR-2B reconciliation case locks apply their caller-supplied cap after deterministic ID ordering and before
 `FOR UPDATE`; rows outside that page remain available to other transactions.
+
+## GST Returns registration capability
+
+Shop details and successful tax-profile updates expose `canUseGstReturns`, derived from the saved Regular regime
+and a normalized, checksum-valid GSTIN. The GST Returns overview uses the same rule. This flag does not grant
+access: membership, role and licence checks remain authoritative. Deploy the API field before the web gate.

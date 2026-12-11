@@ -154,3 +154,9 @@ Shop owners can open **Audit log** (`/audit`) from the Shop settings navigation 
 shop activity within the 7-day search window, inspect field diffs (with personal fields marked as
 redacted changes), and start background `AuditSearch` exports for archived ranges up to 366 days.
 Type in the Person, Action or Record type filter to find a choice, then select it and use **Search**.
+
+## GST Returns registration capability
+
+The active-shop details response supplies `canUseGstReturns`. The Finance navigation and GST report routes require
+this capability in addition to the owner/manager permission. Loading, failed and older responses without the field
+keep the entry unavailable; a failed capability read can be retried. The API must be deployed before this web gate.

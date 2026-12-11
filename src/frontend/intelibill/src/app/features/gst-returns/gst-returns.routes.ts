@@ -1,4 +1,7 @@
 import { inject } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { filter, map, take } from 'rxjs';
+import { ShopGstCatalogueContextService } from '../../shared/gst/shop-gst-catalogue-context.service';
 import { provideEffects } from '@ngrx/effects';
 import { provideState } from '@ngrx/store';
 import { CanActivateFn, Router, Routes } from '@angular/router';
@@ -13,10 +16,16 @@ import { ShopPermissionsService } from '../../core/layout/shop-permissions.servi
 export const gstReturnsGuard: CanActivateFn = () => {
   const permissions = inject(ShopPermissionsService);
   const router = inject(Router);
-  if (permissions.isOwnerOrManagerOfActiveShop()) {
-    return true;
+  if (!permissions.isOwnerOrManagerOfActiveShop()) {
+    return router.createUrlTree(['/dashboard']);
   }
-  return router.createUrlTree(['/dashboard']);
+  const capability = inject(ShopGstCatalogueContextService).capability;
+  return toObservable(capability).pipe(
+    filter((state) => state.status !== 'loading'),
+    take(1),
+    map((state) => state.status === 'ready' && state.allowed && permissions.isOwnerOrManagerOfActiveShop()
+      ? true : router.createUrlTree(['/dashboard'])),
+  );
 };
 
 export const gstReturnsRoutes: Routes = [

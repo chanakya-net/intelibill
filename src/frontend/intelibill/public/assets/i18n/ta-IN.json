@@ -5192,6 +5192,7 @@
     "gstReturns": "ஜிஎஸ்டி ரிட்டர்ன்கள்"
   },
   "gstReturns": {
+    "capabilityUnavailable": "GST ரிட்டர்ன்கள் கிடைக்குமா எனச் சரிபார்க்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
     "gstr3b": {
       "quarterRange": "{{start}} – {{end}}",
       "row": {

@@ -51,6 +51,7 @@ import {
 } from '../../features/shops/state/shops.selectors';
 import { ChangePasswordOverlayComponent } from '../../features/users/components/change-password-overlay.component';
 import { UsersActions } from '../../features/users/state/users.actions';
+import { GstReturnsCapabilityNoticeComponent } from '../../shared/gst/gst-returns-capability-notice.component';
 import { UiKitStylesComponent } from '../../shared/styles/ui-kit/ui-kit-styles.component';
 import { AuthService } from '../auth/auth.service';
 import { ShopContextService } from '../context/shop-context.service';
@@ -94,6 +95,7 @@ import { SidebarProfileMenuComponent } from './sidebar-profile-menu.component';
     SidebarProfileMenuComponent,
     TranslocoPipe,
     UiKitStylesComponent,
+    GstReturnsCapabilityNoticeComponent,
     ShellGlobalStylesComponent,
     LicenseNoticeComponent,
     ShopSubscriptionRibbonComponent,

@@ -510,6 +510,7 @@ export async function mockExternalRequests(
         contactPerson: 'UI Audit Owner',
         mobileNumber: '+919999999999',
         gstNumber: '29ABCDE1234F1Z5',
+        canUseGstReturns: true,
         bankName: 'Audit Bank',
         bankAccountNumber: '1234567890',
         bankAccountType: 'Current',

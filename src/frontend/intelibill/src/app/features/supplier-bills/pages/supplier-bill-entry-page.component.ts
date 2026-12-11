@@ -8,6 +8,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft, LucidePlus } from '@lucide/angular';
 
 import { Gstr2bBookingHandoff, type Gstr2bBookingPrefill } from '../../../core/services/gstr2b-booking-handoff.service';
+import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { SupplierBillFieldsComponent } from '../components/supplier-bill-fields.component';
@@ -39,6 +41,12 @@ export class SupplierBillEntryPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly gstr2b = inject(Gstr2bBookingHandoff);
   private readonly router = inject(Router);
+  private readonly gstContext = inject(ShopGstCatalogueContextService);
+  private readonly permissions = inject(ShopPermissionsService);
+  protected readonly canReturnToGstr2b = computed(() => {
+    const capability = this.gstContext.capability();
+    return this.permissions.isOwnerOrManagerOfActiveShop() && capability.status === 'ready' && capability.allowed;
+  });
   protected readonly facade = inject(SupplierBillFacade);
   protected readonly writes = inject(SupplierBillWriteSession);
   private readonly params = toSignal(this.route.queryParamMap);
@@ -271,7 +279,7 @@ export class SupplierBillEntryPageComponent {
 
   private async openResult(result: SupplierBillWriteResult | null, prefill: Gstr2bBookingPrefill | null): Promise<void> {
     if (!result) return;
-    if (prefill && this.gstr2b.finish(prefill, result.id)) {
+    if (prefill && this.gstr2b.finish(prefill, result.id) && this.canReturnToGstr2b()) {
       await this.router.navigate(['/reports/gst/gstr2b'], { queryParams: { period: prefill.period, case: prefill.caseId } });
       return;
     }

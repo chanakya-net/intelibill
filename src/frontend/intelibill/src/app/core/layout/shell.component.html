@@ -271,6 +271,7 @@
           {{ 'billing.status.suspension.enforcedSecurity' | transloco }}
         </p>
       } @else {
+        <app-gst-returns-capability-notice></app-gst-returns-capability-notice>
         <router-outlet></router-outlet>
       }
     </main>

@@ -508,3 +508,9 @@ reason; `Pending EF conversion:` is an explicit legacy exception, not a claim th
 
 GSTR-2B case locking is a bounded, ID-ordered query: the requested limit is part of the database SELECT before
 `FOR UPDATE`, not an in-memory cap. This avoids loading or locking cases beyond the reconciliation budget.
+
+## GST Returns registration capability
+
+Shop details and successful tax-profile updates expose `canUseGstReturns`, derived from the saved Regular regime
+and a normalized, checksum-valid GSTIN. The GST Returns overview uses the same rule. This flag does not grant
+access: membership, role and licence checks remain authoritative. Deploy the API field before the web gate.

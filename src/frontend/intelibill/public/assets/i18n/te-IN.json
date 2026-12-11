@@ -5192,6 +5192,7 @@
     "gstReturns": "జిఎస్‌టి రిటర్న్స్"
   },
   "gstReturns": {
+    "capabilityUnavailable": "GST రిటర్న్‌ల లభ్యతను తనిఖీ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.",
     "gstr3b": {
       "quarterRange": "{{start}} – {{end}}",
       "row": {

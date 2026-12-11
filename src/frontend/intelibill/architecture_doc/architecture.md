@@ -260,3 +260,9 @@ dialog, which enqueues `POST /api/exports/jobs` with `kind: 'AuditSearch'` throu
 (capped at 366 days, handling `Audit.SearchRangeTooLarge`) and surfaces completed downloads both inline and in the
 topbar notification center via `ExportJobCompleted`.
 The Person, Action and Record type comboboxes match display labels locally. Search submits the selected IDs and codes.
+
+## GST Returns registration capability
+
+The active-shop details response supplies `canUseGstReturns`. The Finance navigation and GST report routes require
+this capability in addition to the owner/manager permission. Loading, failed and older responses without the field
+keep the entry unavailable; a failed capability read can be retried. The API must be deployed before this web gate.

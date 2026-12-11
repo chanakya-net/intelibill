@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.GstReturns;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 
@@ -21,12 +22,15 @@ public sealed record ShopDetailsDto(
 {
     public ShopSetupAccessDto? SetupAccess { get; init; }
 
+    public bool CanUseGstReturns { get; init; }
+
     internal static ShopDetailsDto From(Shop shop, BankAccount? account, ShopSetupAccessDto setupAccess) =>
         new(shop.Id, shop.Name, shop.Address, shop.City, shop.State, shop.Pincode, shop.ContactPerson,
             shop.MobileNumber, shop.GstNumber, account?.BankName, account?.AccountNumber, account?.AccountType?.ToString(),
             account?.IfscCode, account?.AccountHolderName)
         {
             TaxProfile = ShopTaxProfileDto.From(shop),
+            CanUseGstReturns = GstReturnsEligibility.CanUse(shop),
             BusinessTimeZoneId = shop.BusinessTimeZoneId,
             SetupAccess = setupAccess,
         };
