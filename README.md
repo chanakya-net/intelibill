@@ -20,7 +20,7 @@ Each project keeps its `README.md` (commands, local setup, required checks) and 
 | Shared web packages (`@intelibill/ui`, `@intelibill/api`) | `src/frontend/shared` | [README](src/frontend/shared/README.md), [architecture](src/frontend/shared/architecture_doc/architecture.md) |
 | Infrastructure (OpenTofu on Azure) | `.tofu` | [README](.tofu/README.md), [architecture](.tofu/architecture_doc/architecture.md) |
 
-Tests live under `tests/backend/<project>/` and `tests/contracts/`. Cross-project rules and runbooks live in [docs/](docs). AI coding agent instructions live in [AGENTS.md](AGENTS.md).
+Tests live under `tests/backend/<project>/` and `tests/contracts/`. Cross-service local stack and signed-channel operations live in [docs/licensing-rollout.md](docs/licensing-rollout.md). AI coding agent instructions live in [AGENTS.md](AGENTS.md).
 
 ## Tech stack
 
@@ -69,7 +69,7 @@ Generated TLS certificates, signed-channel RSA keypairs, and admin MFA/session k
 
 ## Deployment
 
-OpenTofu under [.tofu](.tofu/README.md) defines the Azure Container Apps environment and release workflow; see [.tofu/architecture_doc/architecture.md](.tofu/architecture_doc/architecture.md) and [docs/infrastructure-decisions.md](docs/infrastructure-decisions.md).
+OpenTofu under [.tofu](.tofu/README.md) defines the Azure Container Apps environment and release workflow; see [.tofu/architecture_doc/architecture.md](.tofu/architecture_doc/architecture.md).
 
 ## License
 

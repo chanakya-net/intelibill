@@ -65,9 +65,18 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
      --resource-group "$AZURE_RESOURCE_GROUP" --postgres-server "$TOFU_DEV_POSTGRES_SERVER_NAME"
    ```
 
-6. **Secrets.** Populate Key Vault secrets out of band, then remove both `tfvars` overrides and re-apply:
-   - Dev vault: SMTP values and Merchant outbox key ([mail setup](../docs/auth-email-setup.md#2-configure-azure-delivery-and-encrypted-mail-storage)), `hsn-service-api-key`, `hsn-ai-api-key` (plus `hsn-ai-endpoint` and `hsn-ai-model` unless set via `TOFU_DEV_HSN_AI_*` variables), `hsn-gst-indiacos-api-key`, and `hsn-gst-gstinapi-api-key`.
+6. **Secrets.** Populate Key Vault secrets out of band, grant the Licensing API identity secret-scoped read access on the four shared SMTP secrets (OpenTofu grants `Key Vault Secrets User` on the Dev vault only to the Merchant API), then remove both `tfvars` overrides and re-apply:
+   - Dev vault: `dotplus-smtp-host`, `dotplus-smtp-username`, `dotplus-smtp-password`, `dotplus-smtp-from-email` (feeding Merchant `Email__*` and Licensing `AdminMail__*`), `identity-mail-aes-key` (base64 32-byte `Identity__OutboxKey`), `hsn-service-api-key`, `hsn-ai-api-key` (plus `hsn-ai-endpoint` and `hsn-ai-model` unless set via `TOFU_DEV_HSN_AI_*` variables), `hsn-gst-indiacos-api-key`, and `hsn-gst-gstinapi-api-key`.
    - Licensing Console vault (`intellibill-ring1-lic-kv`): two independent base64 32-byte keys (`console-mfa-v1`, `console-session-signing`), plus Razorpay Test Mode keys (`razorpay-test-key-id`, `razorpay-test-key-secret`).
+
+   ```bash
+   vault_id="$(tofu -chdir=.tofu/envs/dev output -json key_vault | jq -r .id)"
+   principal="$(tofu -chdir=.tofu/envs/dev output -json licensing | jq -r .identities.app.principal_id)"
+   for name in dotplus-smtp-host dotplus-smtp-username dotplus-smtp-password dotplus-smtp-from-email; do
+     az role assignment create --role "Key Vault Secrets User" --assignee-object-id "$principal" \
+       --assignee-principal-type ServicePrincipal --scope "$vault_id/secrets/$name"
+   done
+   ```
 7. **Database roles.** As the Entra administrator, run [bootstrap-environment-databases.sql](../scripts/db/bootstrap-environment-databases.sql) using `app_dev_oid`/`mig_dev_oid` (`tofu output -json identities`) and `lic_app_dev_oid`/`lic_mig_dev_oid` (`tofu output -json licensing`):
    - Pass the exact principal name Azure returns — PostgreSQL can shorten long Entra names.
    - Connect with `psql` using an Entra access token (`az account get-access-token --resource https://ossrdbms-aad.database.windows.net --query accessToken -o tsv`), because password sign-in is disabled.

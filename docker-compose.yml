@@ -164,8 +164,8 @@ services:
     environment:
       # Development, because local mail capture is only permitted there and in
       # Testing — Email:LocalCapture is refused outright in any other
-      # environment, and relaying through Mailpit is the documented local setup
-      # (docs/auth-email-setup.md). No Development settings file reaches the
+      # environment, and relaying through Mailpit is the local default.
+      # No Development settings file reaches the
       # image; .dockerignore keeps appsettings.Development.json out of the build
       # context, so everything below is the whole configuration.
       - ASPNETCORE_ENVIRONMENT=Development

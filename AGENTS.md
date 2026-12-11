@@ -20,18 +20,7 @@ Each project owns its `README.md` (commands, local setup, required checks) and `
 
 Code is the source of truth. Update a project's `README.md` only when commands or local setup change, and `architecture_doc/` only when an architectural boundary or invariant changes. Do not create a root `architecture_doc/`. Never hardcode software, framework or library versions, and never duplicate route lists, DTO shapes, config defaults or counts retrievable from code.
 
-`docs/` holds cross-project invariants and operating rules that code alone cannot state (no migration steps, verification logs, PR summaries or plans). Read one only when your change touches its subject:
-
-| Subject | Read |
-|---|---|
-| Till sessions, expiry-aware selling, sale cancellation, guided onboarding, exports, GST workflows | `docs/merchant-feature-rules.md` |
-| Offline billing: operating policy for shops and support | `docs/operations/offline-sales.md` |
-| GST documents the app issues or refuses | `docs/gst-invoice-capability-matrix.md` |
-| Licence status, trials, affiliation, entitlement delivery, cancellation, grants, billing, admin recovery | `docs/licensing-feature-rules.md` |
-| Running both services together: local stack, signed channels, operator steps | `docs/licensing-rollout.md` |
-| Mail and SMS delivery setup | `docs/auth-email-setup.md`, `docs/auth-phone-setup.md` |
-| Classifying a table for row-level security | `docs/security/tenant-policy-matrix.md` |
-| Why the infrastructure has its shape, and what is deferred | `docs/infrastructure-decisions.md` |
+For cross-service local stack setup, cross-service integration runs, signed-channel key rotation, and operator recovery spanning both backends, read `docs/licensing-rollout.md`.
 
 ## Toolchain
 

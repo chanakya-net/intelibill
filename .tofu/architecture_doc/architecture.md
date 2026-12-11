@@ -35,11 +35,13 @@ Boundaries:
 
 ## Operational invariants
 
-- **Exact reviewed plan**: apply rejects a changed plan digest, an unready revision, an image drift since plan time, or automatic replacement of the Container Apps environment.
+- **Exact reviewed plan (`-refresh=false`)**: the Reader plan identity cannot list Container App secrets required by a full refresh, so workflow plans run `-refresh=false` and read running app images via `data.azapi_resource_list.dev_apps` (drift outside guarded settings needs a local refreshed plan). Apply rejects a changed plan digest, an unready revision, an image drift since plan time, or automatic replacement of the Container Apps environment. `prevent_destroy` blocks `tofu destroy`, not removing a resource block from `.tf`.
 - **Verified digests & serialized runs**: releases deploy only image digests recorded by a successful `main` build; infra and app runs for Dev are serialized.
-- **Single-replica, always-on**: every app runs one replica and never scales to zero (required by Licensing timers and in-process caches).
+- **Single-replica, always-on (`min_replicas = 1`, `max_replicas = 1`)**: Licensing timers have no inbound request to wake from zero, Merchant SignalR hubs have no backplane, and GST Info Finder keeps cache and rate-limit state in process. Before raising `max_replicas`, add a SignalR backplane, externalize Finder state, and revisit the shared PostgreSQL connection budget (`MaxPoolSize = 12` per API replica, no pooler — a transaction-mode pooler breaks Licensing `LISTEN` unless kept on a direct session connection and requires `MaxAutoPrepare = 0` or pooler prepared-statement support).
+- **Node web proxy (not Bun)**: web containers run Node because WebSocket upgrades (`/hubs`, `/api/admin/live`) failed through Bun's proxy; two hops (Container Apps ingress + Node proxy) require `Proxy__ForwardLimit = 2`.
+- **Key Vault call budget & rebuildability**: every JWT issuance and signed API-to-API call performs one Key Vault RSA `sign` (count vault calls before shortening reconciliation intervals; rotate the five version-pinned peer keys in staged verifier-before-signer order). Vault purge protection is intentionally disabled in Dev so the environment stays rebuildable.
 - **Liveness vs readiness**: APIs report live without PostgreSQL and ready only when connected to PostgreSQL as their restricted runtime identity.
-- **Storage isolation**: both `tenant-files` and `audit` storage accounts disable shared keys and anonymous access; no human holds an audit data role by default.
+- **Storage isolation**: both `tenant-files` and `audit` storage accounts disable shared keys and anonymous access; no human holds an audit data role by default. Audit storage uses a separate account in `centralindia` (Azure Storage ignores IP rules for same-region non-VNet traffic, so Entra RBAC is the sole boundary) so locking WORM retention in production (2,920 days under CGST s.36, locked manually via runbook, never in OpenTofu; 1 day unlocked in Dev) never constrains `tenant-files`.
 
 ## Tests
 

@@ -8,8 +8,7 @@ terraform {
 
 # The environment's secret store: the JWT signing key and whatever integration
 # credentials are enabled. Container Apps resolves the values at runtime under
-# the app's managed identity, so CI never sees them and they never reach state
-# ([decision §7]).
+# the app's managed identity, so CI never sees them and they never reach state.
 
 resource "azurerm_key_vault" "main" {
   name                = var.name
@@ -29,8 +28,8 @@ resource "azurerm_key_vault" "main" {
   soft_delete_retention_days = var.soft_delete_retention_days
   purge_protection_enabled   = var.purge_protection_enabled
 
-  # Public, consistent with the rest of this estate ([decision §8] locks the
-  # public network path). Container Apps egress addresses are neither stable nor
+  # Public, consistent with the rest of this estate.
+  # Container Apps egress addresses are neither stable nor
   # published, so an IP allowlist here would block the only caller that matters.
   # The control that stands in its place is RBAC: no principal outside the two
   # role assignments below can read a secret.

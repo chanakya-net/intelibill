@@ -79,6 +79,11 @@ All payloads use `Intelibill.Shared.Contracts.V1` with per-purpose keys (`Mercha
 - PII-masked `LogEventRedactor` and `SafeSpanProcessor` scrub all logs and spans (`AddLicensingTelemetry` also strips `url.query` and trims outbound `url.full` to scheme/host/port/path before `SafeSpanProcessor`; any future exporter must sit after `SafeSpanProcessor`).
 - Shop registration records grant zero billing affiliation, consent, trial, or paid entitlement (`ShopRegistrationsRead` required to view directory).
 
+## Known limitations
+
+- **Refund dispatch worker**: runs only in `Development` and `Testing` against `LocalSimulator` or a Razorpay `Test` pin; in other hosts, approved refunds reserve balance and record access treatment without auto-dispatching to the gateway.
+- **Delegation replay table**: nothing purges `merchant_billing_delegation_uses` rows.
+
 ## Tests
 
 Commands and startup checks: [README](../README.md#build-run-test). MVC typed body and header binding parity paths remain covered by probe hosts (`415`, 64-level JSON depth, typed headers) even where current controllers read bounded raw bodies directly.

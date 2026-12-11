@@ -4,7 +4,6 @@ Provider-side licensing and billing service: administrator identities and MFA, b
 
 - Design, lock orders, Wolverine DI rules, and security invariants: [architecture_doc/architecture.md](architecture_doc/architecture.md)
 - Running both services together (local stack, `.env.registration/` keys, signed channels): [docs/licensing-rollout.md](../../../docs/licensing-rollout.md)
-- Cross-service domain rules: [docs/licensing-feature-rules.md](../../../docs/licensing-feature-rules.md)
 
 ## Build, run, test
 
@@ -32,6 +31,7 @@ scripts/dev/test-integration.sh --licensing -- --filter-class '*OwnerBootstrapTe
 - **Database poolers & Entra auth**: set `LicensingDatabase:MaxAutoPrepare=0` behind a transaction-mode pooler without prepared-statement support (note also that `LISTEN`/`NOTIFY` billing change hints require a session connection). On Azure, set `UseEntraAuth=true` with no password and the managed identity's PostgreSQL role name as `Username` (`ManagedIdentityClientId` overrides `AZURE_CLIENT_ID`).
 - **Fail-closed session & MFA keys**: without `AdminSessions:SigningKey` (32-byte base64), sign-in is disabled; without `AdminMfa` (`ActiveKeyId` and `Keys:<id>`, keeping every referenced key ID across rotations), enrollment and sign-in fail closed (`503 Mfa.KeyUnavailable`). Multi-replica deployments must point `AdminBootstrap:DataProtectionKeyDirectory` to a shared key ring.
 - **Startup/environment guards**: `AdminMail:LocalCapture=true`, `CataloguePublication:Mode=LocalFixture`, and `Payments:Mode=LocalSimulator` are permitted only in `Development` and `Testing`. Live catalogue publication confirmation requires a live 6-digit TOTP code from the operator's enrolled authenticator.
+- **Payment profile traps**: `Payments:Razorpay:Methods` has no default list and must be configured explicitly (`.NET` configuration arrays merge). When bumping `ManualPayments` `ConfigurationVersion`, keep `ReceivingAccountId`, the 32-byte `ReferenceKey`, and the purpose-bound Data Protection key ring stable so prior manual references and operation replays remain verifiable.
 
 ## Migrations
 

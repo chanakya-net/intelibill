@@ -5,7 +5,6 @@ Console"). Other projects and domain rules are linked, not restated:
 
 - [Shared web packages](../../shared/architecture_doc/architecture.md)
 - [Licensing backend](../../../backend/licensing/architecture_doc/architecture.md)
-- [Licensing feature rules](../../../../docs/licensing-feature-rules.md)
 - [Merchant web app](../../intelibill/architecture_doc/architecture.md)
 
 Scripts and runtime setup live in the [README](../README.md).

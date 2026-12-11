@@ -4,9 +4,8 @@ Scope: `src/backend/intelibill/` only. Peers and conventions:
 [licensing service](../../licensing/architecture_doc/architecture.md),
 [shared libraries](../../shared/architecture_doc/architecture.md),
 [merchant web](../../../frontend/intelibill/architecture_doc/architecture.md),
-[patterns.md](patterns.md),
-[README](../README.md), and
-[docs/merchant-feature-rules.md](../../../../docs/merchant-feature-rules.md).
+[patterns.md](patterns.md), and
+[README](../README.md).
 
 ## Purpose
 
@@ -36,6 +35,7 @@ The `/internal/**` controllers in `Intelibill.Api/Internal/` bypass Wolverine an
 - **Lock orders** (bounded waits; contention returns `409`):
   - **General posting order**: `idempotency key` → `offline device` → `reconciliation case` → `shop licence fence` → `posting periods` (chronological ascending: return voids lock both void month and original credit-note month ascending; carry-forward postings lock financial and target reporting months ascending) → `GST return periods` (always *after* `posting_periods`: postings and reopens take `FOR SHARE` on filed rows; prepare and file take `FOR UPDATE` on the target return row) → `feature fences` → `customer or supplier` → `sales and receipts` → `invoice/credit-note sequence` (returns lock the credit-note sequence after the sale lock and before batch locks) → `store credit notes` → `stock totals` → `batches`.
   - **Sale, offline lease/permit, tax-profile, and GST catalogue-approval order**: `idempotency/device` → `licenceFence (shared)` → `users (FOR SHARE/UPDATE)` → `shops (FOR SHARE/UPDATE)` → `postingPeriod` → `expiryFence` → `till` → `customer` → `invoice_sequences (FOR UPDATE)` → `stock`.
+  - **Member-seat admission order**: `licenceFence` → `users (ascending, revalidating session)` → `shops (FOR UPDATE)` → `invitation` → `membership`.
 - **Idempotency**: money and stock mutations require a shop-scoped client key committed atomically with the state change and stored response. On online sales, committed idempotency replay runs before any `expectedTaxProfileRevision` check, and `RecordSaleIdempotencyHasher` preserves legacy byte compatibility when `expectedTaxProfileRevision` is omitted while switching to `PayloadVersion = 2` when supplied.
 - **Immutable recorded facts**: posted documents and ledger rows are never edited; voids, returns, reversals, and adjustments append dated compensating facts so closed periods never mutate.
   - Issued invoice snapshots freeze line `SupplyClass`, `SaleItemId`, and seller `TurnoverBand` (offline leases freeze seller profile at reservation; historical leases without one resolve the band active on the business date).
@@ -56,7 +56,7 @@ The `/internal/**` controllers in `Intelibill.Api/Internal/` bypass Wolverine an
 
 ## Persistence
 
-- Restricted runtime login (startup refuses schema-owner logins outside `Development`); single immutable `Baseline` migration (recreate DB instead of reverting); every table, trigger, and SQL function must be classified in tenant and `SchemaPolicy/` manifests ([maintainability §4](../../../../.agents/rules/maintainability.md)).
+- Restricted runtime login (startup refuses schema-owner logins outside `Development`); single immutable `Baseline` migration (recreate DB instead of reverting); every table, trigger, and SQL function must be classified in tenant and `SchemaPolicy/` manifests ([maintainability §4](../../../../.agents/rules/maintainability.md)). Exempt tables carrying a `shop_id` column must also be added to the exclusion lists in `scripts/db/verify-tenant-policies.sql` and `scripts/db/bootstrap-environment-databases.sql`. Never mutate batch quarantine directly in SQL (no trigger guards it, only `BatchDispositionService`).
 - Shared row-lock tags, transaction-local session helpers, `SingleValueQuery`, and `StatementWriteContext` follow [shared PostgreSQL persistence](../../shared/architecture_doc/architecture.md#postgresql-persistence). `ApplicationDbContext` registers `RowLockCommandInterceptor.Instance` **before** `TenantContextCommandInterceptor` so autocommit lock queries fail before `set_config` can prefix them. No-op payment allocation updates deliberately execute writes to advance `xmin` and fence stale readers; `SELECT ... FOR UPDATE` cannot replace that write fence.
 - Signed licensing/billing channel tables are classified as `SignedServiceData` (with forced RLS, grants, and predicate fingerprints verified by `SignedServicePolicyManifest`), never exempted from tenant protection.
 - Append-only triggers block `UPDATE`/`DELETE` (and `TRUNCATE` on GST tables) on `shop_gst_filing_profile_revisions` (read solely via `IGstFilingProfileReader`), `gst_outward_lines`, and `gst_return_period_events`.

@@ -1,9 +1,8 @@
 # Merchant Web Architecture
 
 Scope: the merchant web app in `src/frontend/intelibill/` only. Other projects are linked, not described:
-[merchant API](../../../backend/intelibill/architecture_doc/architecture.md),
-[shared web packages](../../shared/architecture_doc/architecture.md), and cross-stack domain rules in
-[`docs/merchant-feature-rules.md`](../../../../docs/merchant-feature-rules.md).
+[merchant API](../../../backend/intelibill/architecture_doc/architecture.md) and
+[shared web packages](../../shared/architecture_doc/architecture.md).
 Coding conventions are in [patterns.md](patterns.md); commands and configuration in the [README](../README.md).
 
 ## Purpose
@@ -136,7 +135,9 @@ Undelivered offline invoices can always be exported so no device is retired with
 
 An answer from `/api` or `/hubs` belongs to the user and shop that asked for it. No service worker, browser cache, or
 app cache may hold one. The wrapped worker enforces this for every open tab, including tabs from older builds, so a
-build without it is never deployed or rolled back to. Cache clean-up never touches stored drafts or offline sales.
+build without it is never deployed or rolled back to (to switch the worker off in an emergency, serve Angular's
+`safety-worker.js` as `ngsw-worker.js` — never bare `ngsw-worker.js` — which deletes `ngsw:` caches while leaving queued
+IndexedDB sales intact). Cache clean-up never touches stored drafts or offline sales.
 
 ### Offline Pack
 

@@ -67,4 +67,3 @@ In the root [`docker-compose.yml`](../../../docker-compose.yml) the app runs as 
 - [Licensing backend](../../backend/licensing/architecture_doc/architecture.md)
 - [Merchant web app](../intelibill/architecture_doc/architecture.md)
 - [Local two-service stack, signed channels and operations](../../../docs/licensing-rollout.md)
-- [Licensing feature rules](../../../docs/licensing-feature-rules.md)
