@@ -147,7 +147,11 @@ internal sealed partial class CoverageTransferStore
             (Guid?)c.OperationKey,
             c.RequestHash,
             c.RecordedAt,
-            ((c.Purpose == "ShopOwner") ? true : (LicensingDbContext.CoverageTransferOwnerCurrentValue(c.AccountId, c.ActorId, c.MemberId, c.AuthorityRevision) == true))))
+            ((c.Purpose == "ShopOwner") ? true : (bool)LicensingDbContext.CoverageTransferOwnerCurrentValue(
+                c.AccountId,
+                c.ActorId,
+                c.MemberId,
+                c.AuthorityRevision)!)))
         .ToArrayAsync(ct);
 
     private sealed record Proposal(Guid TransferId, long ProposalRevision, string TermsDigest, Guid SourceAccountId,

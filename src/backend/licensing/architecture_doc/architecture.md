@@ -401,3 +401,7 @@ PostgreSQL void. JSON extraction from legacy string-backed records remains nativ
 Registered-shop name-prefix lookup escapes LIKE metacharacters before native normalization and case folding.
 Its explicit backslash ESCAPE preserves literal `%`, `_` and `\` even for parameterized patterns; exact-reference
 lookup and tuple cursor ordering remain separate branches of the same query.
+
+Boolean function results projected into required consent/approval fields retain their non-nullable contract: an
+unexpected SQL NULL fails materialization rather than silently becoming false. WHERE and CASE predicates still
+use PostgreSQL's three-valued logic; a NULL predicate does not select a row or choose the true CASE branch.

@@ -72,6 +72,6 @@ internal sealed partial class CoverageReplacementExceptionStore
             (int?)e.IncomingActiveMembers,
             e.IncomingSeatHash,
             (DateTimeOffset?)e.IncomingConsentedAt,
-            (LicensingDbContext.CoverageExceptionOwnerCurrentValue(e.AccountId, e.ExceptionId) == true),
-            (LicensingDbContext.CoverageExceptionStaleValue(e.ExceptionId, now) == true)));
+            (bool)LicensingDbContext.CoverageExceptionOwnerCurrentValue(e.AccountId, e.ExceptionId)!,
+            (bool)LicensingDbContext.CoverageExceptionStaleValue(e.ExceptionId, now)!));
 }

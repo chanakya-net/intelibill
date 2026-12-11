@@ -108,6 +108,18 @@ public sealed class SingleValueQueryTests(PostgresPersistenceFixture database) :
         public string? Serialized { get; init; }
     }
 
+    [Fact]
+    public async Task NonNullableBooleanProjectionDoesNotTurnDatabaseNullIntoFalse()
+    {
+        var capture = new PersistenceCommandCapture();
+        await using var db = CreateSut(capture);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            db.Project(() => (bool)ScalarQueryDb.NullBoolean(true, true)!).SingleAsync());
+
+        Assert.Contains("nullif", Assert.Single(capture.Commands), StringComparison.Ordinal);
+    }
+
     private ScalarQueryDb CreateSut(params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors) =>
         new(database.ConnectionString, interceptors);
 
@@ -120,6 +132,10 @@ public sealed class SingleValueQueryTests(PostgresPersistenceFixture database) :
         string connectionString,
         params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors) : DbContext
     {
+        [DbFunction("nullif", IsBuiltIn = true)]
+        internal static bool? NullBoolean(bool left, bool right) =>
+            throw new InvalidOperationException("Use only in database queries.");
+
         [DbFunction("abs", IsBuiltIn = true)]
         internal static int? Absolute(int? value) => throw new InvalidOperationException("Use only in database queries.");
 

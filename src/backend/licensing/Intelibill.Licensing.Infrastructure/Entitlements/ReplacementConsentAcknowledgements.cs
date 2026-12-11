@@ -80,8 +80,8 @@ internal sealed class ReplacementConsentAcknowledgements(LicensingDbContext db, 
     {
         await db.SetLocalConfigAsync(LicensingSessionSetting.BillingActorId, row.RequesterId.ToString("D"), ct);
         return await db.SelectScalar(
-                () => ((((LicensingDbContext.ReplacementTermAvailableValue(c.AccountId, c.TermId) == true)
-                && (LicensingDbContext.SlotShopEligibleValue(c.AccountId, c.ShopId, now, DateTimeOffset.MaxValue) == true))
+                () => (((((bool)LicensingDbContext.ReplacementTermAvailableValue(c.AccountId, c.TermId)!)
+                && ((bool)LicensingDbContext.SlotShopEligibleValue(c.AccountId, c.ShopId, now, DateTimeOffset.MaxValue)!))
                 && ((
             from persistedRow21 in db.Set<Intelibill.Licensing.Domain.Entities.BillingAccountMember>()
             .AsNoTracking()

@@ -159,3 +159,7 @@ translation without changing document serialization or adding schema functions.
 
 Registered-shop directory searches normalize names on PostgreSQL and treat `%`, `_` and `\` in a filter as
 literal characters. The LIKE expression specifies its backslash escape explicitly.
+
+Boolean function results projected into required consent/approval fields retain their non-nullable contract: an
+unexpected SQL NULL fails materialization rather than silently becoming false. WHERE and CASE predicates still
+use PostgreSQL's three-valued logic; a NULL predicate does not select a row or choose the true CASE branch.
