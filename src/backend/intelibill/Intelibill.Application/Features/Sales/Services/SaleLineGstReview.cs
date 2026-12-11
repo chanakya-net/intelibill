@@ -28,7 +28,9 @@ internal static class SaleLineGstReview
                 ? line.Service?.SalesGstApprovedRevision
                 : line.Item?.SalesGstApprovedRevision;
             if (approvedRevision.HasValue && approvedRevision.Value >= requiredRevision)
+            {
                 continue;
+            }
 
             var name = line.LineType == SaleLineType.Service
                 ? line.Service?.Name ?? line.Command.ItemName

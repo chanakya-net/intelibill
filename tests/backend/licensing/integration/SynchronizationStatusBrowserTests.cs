@@ -42,7 +42,8 @@ public sealed class SynchronizationStatusBrowserTests(LicensingPostgreSqlFixture
         var (unresolved, converged) = await DemonstrateAttentionAsync(fixture, run, owner.ShopId, applied, ct);
         var name = fixture.Hosts.Fixture.Runtime.Database!;
         await database.SetConnectionsAsync(name, allowed: false);
-        try { await run.AssertPhaseAsync(fixture, "outage", ct); }
+        try
+        { await run.AssertPhaseAsync(fixture, "outage", ct); }
         finally { await database.SetConnectionsAsync(name, allowed: true); }
         await WriteEvidenceAsync(fixture, run, trial, applied, unresolved, converged, ct);
     }
@@ -143,6 +144,8 @@ internal sealed class SynchronizationStatusBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("SYNCHRONIZATION_STATUS_RUN_BROWSER") != "1")
+        {
             Skip = "Set SYNCHRONIZATION_STATUS_RUN_BROWSER=1 after building both shipping applications.";
+        }
     }
 }

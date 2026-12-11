@@ -62,8 +62,14 @@ public sealed partial class PaidCapacityIncreaseTests
     private static async Task AssertSupersededReservationAsync(EntitlementDeliveryFixture delivery, CapacityReservationV1 consumed)
     {
         // Delayed, independently signed, superseded reserve. Its lease is still open but revision zero has been used.
-        var stale = consumed with { Phase = CapacityReservationV1.Reserve, EventId = Guid.NewGuid(), OrderId = Guid.NewGuid(),
-            ReservationDigest = null, ExpiresAt = February14.AddMinutes(8) };
+        var stale = consumed with
+        {
+            Phase = CapacityReservationV1.Reserve,
+            EventId = Guid.NewGuid(),
+            OrderId = Guid.NewGuid(),
+            ReservationDigest = null,
+            ExpiresAt = February14.AddMinutes(8)
+        };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(stale, EntitlementSnapshotsV1.Json);
         using var signed = await delivery.Transport.SignedAsync(bytes, delivery.AuthClock, path: CapacityReservationV1.ReservePath);
         using var reply = await delivery.MerchantApi.SendAsync(signed);

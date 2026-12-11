@@ -50,7 +50,10 @@ public sealed partial class ShopTrialTests
         var stale = fixture.Accept();
         Assert.Equal("PolicyChanged", (await StartAndWaitAsync(owner, stale with { PolicyRevision = stale.PolicyRevision + 1 })).Reason);
         for (var index = 0; index < 5; index++)
+        {
             await SignInAsync(fixture.Hosts, ShopRole.Staff, owner.ShopId);
+        }
+
         var preview = await owner.Client.GetFromJsonAsync<ShopTrialPreviewV1>(Path(owner.ShopId));
         Assert.Equal(6, preview!.ActiveMembers);
         Assert.Equal("MemberCap", preview.Reason);

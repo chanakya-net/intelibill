@@ -59,7 +59,10 @@ public sealed class CheckoutQuoteBrowserTests(LicensingPostgreSqlFixture databas
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration, "--grep", "@" + phase })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(run.Frontend, "node_modules");
         start.Environment["CHECKOUT_QUOTE_MERCHANT_WEB"] = origin;
         start.Environment["CHECKOUT_QUOTE_OWNER"] = run.Owner;
@@ -75,7 +78,11 @@ public sealed class CheckoutQuoteBrowserTests(LicensingPostgreSqlFixture databas
         var report = await stdout;
         output.WriteLine(report);
         var raw = Path.Combine(run.Evidence, "playwright");
-        if (Directory.Exists(raw)) Directory.Delete(raw, recursive: true);
+        if (Directory.Exists(raw))
+        {
+            Directory.Delete(raw, recursive: true);
+        }
+
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, phase + "-playwright.log"), report, ct);
         Assert.True(browser.Process.ExitCode == 0 && report.Contains("1 passed", StringComparison.Ordinal)
             && !report.Contains("skipped", StringComparison.OrdinalIgnoreCase), report + await stderr);
@@ -103,9 +110,19 @@ public sealed class CheckoutQuoteBrowserTests(LicensingPostgreSqlFixture databas
         Assert.Equal(0, process.Process.ExitCode);
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "build-and-postgres.json"), JsonSerializer.Serialize(new
         {
-            sha, buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
-            orders, accepted, shops, terms, trials, unchangedAccessAndProjections = true, catalogueRetiredBeforeExpiryReplay = true, command = "bun x playwright test --config " + Configuration,
-            phases = Phases, passed = 2, skipped = 0,
+            sha,
+            buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
+            orders,
+            accepted,
+            shops,
+            terms,
+            trials,
+            unchangedAccessAndProjections = true,
+            catalogueRetiredBeforeExpiryReplay = true,
+            command = "bun x playwright test --config " + Configuration,
+            phases = Phases,
+            passed = 2,
+            skipped = 0,
         }), ct);
     }
 
@@ -132,6 +149,8 @@ internal sealed class CheckoutQuoteBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("CHECKOUT_QUOTE_RUN_BROWSER") != "1")
+        {
             Skip = "Set CHECKOUT_QUOTE_RUN_BROWSER=1 after building the shipping merchant application.";
+        }
     }
 }

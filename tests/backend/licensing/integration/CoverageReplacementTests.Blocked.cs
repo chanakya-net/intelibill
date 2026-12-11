@@ -19,10 +19,18 @@ public sealed partial class CoverageReplacementTests
         var successor = paid.GetProperty("termId").GetGuid();
         var shop = p.Shops[3];
         if (changedOwner)
+        {
             await LicensingPostgreSqlFixture.ExecuteAsync(f.Checkout.Delivery.MerchantDb,
                 $"UPDATE shop_memberships SET authority_version=authority_version+1 WHERE user_id='{shop.UserId}' AND shop_id='{shop.ShopId}'");
+        }
         else
-            for (var i = 0; i < 5; i++) await AccessStatusFixture.SignInAsync(f.Hosts, ShopRole.Staff, shop.ShopId);
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                await AccessStatusFixture.SignInAsync(f.Hosts, ShopRole.Staff, shop.ShopId);
+            }
+        }
+
         await f.Checkout.Delivery.DrainAsync(true);
         await f.Checkout.Delivery.DrainAsync(false);
         f.At(February29);
@@ -50,7 +58,7 @@ public sealed partial class CoverageReplacementTests
         await f.Checkout.Delivery.DrainAsync(false);
         await SimulatorPurchaseFixture.CaptureAsync(p.Payer.Client, quote, attempt);
         var paid = await SimulatorPurchaseFixture.VerifyAsync(p.Payer.Client, quote, attempt);
-        SimulatorPurchaseFixture.AssertStatus(paid,"Verified","NeedsReview","NotApplicable");
+        SimulatorPurchaseFixture.AssertStatus(paid, "Verified", "NeedsReview", "NotApplicable");
         Assert.Equal(2L, await f.CountAsync("verified_payments"));
         Assert.Equal(1L, await f.CountAsync("payment_fulfilments"));
     }

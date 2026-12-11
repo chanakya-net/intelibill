@@ -26,14 +26,30 @@ public sealed partial class CapacityReductionTests
 
         // Scheduling fences ordinary renewals (both standard renewal and cheaper seat allowance at same slot count).
         using var ordinaryRenewal = await package.Payer.Client.PostAsJsonAsync($"/api/billing/accounts/{package.Account:D}/orders",
-            new { operationKey = Guid.NewGuid(), planVersionId = package.Plan, period = "Month", shopIds = Array.Empty<Guid>(),
-                extraShops = 0, expectedRevision = 1, termId = term });
+            new
+            {
+                operationKey = Guid.NewGuid(),
+                planVersionId = package.Plan,
+                period = "Month",
+                shopIds = Array.Empty<Guid>(),
+                extraShops = 0,
+                expectedRevision = 1,
+                termId = term
+            });
         Assert.Equal(HttpStatusCode.Conflict, ordinaryRenewal.StatusCode);
         Assert.Equal(CheckoutOrdersV1.SourceChanged, await CatalogueAdminFixture.CodeAsync(ordinaryRenewal));
 
         using var sameSlotLowerSeat = await package.Payer.Client.PostAsJsonAsync($"/api/billing/accounts/{package.Account:D}/orders",
-            new { operationKey = Guid.NewGuid(), planVersionId = cheaperSameSlots, period = "Month", shopIds = Array.Empty<Guid>(),
-                extraShops = 0, expectedRevision = 1, termId = term });
+            new
+            {
+                operationKey = Guid.NewGuid(),
+                planVersionId = cheaperSameSlots,
+                period = "Month",
+                shopIds = Array.Empty<Guid>(),
+                extraShops = 0,
+                expectedRevision = 1,
+                termId = term
+            });
         Assert.Equal(HttpStatusCode.Conflict, sameSlotLowerSeat.StatusCode);
 
         // Manager and foreign owner are denied on order creation before lookup/replay.

@@ -35,11 +35,17 @@ internal sealed class OfflineDeviceObservationOutbox(ApplicationDbContext db)
     {
         var device = OfflineDeviceObservationsV1.DeviceRef(shopId, deviceId);
         if (db.Database.CurrentTransaction is null || _reportedSyncs.Contains(device))
+        {
             return;
+        }
+
         var binding = await db.Set<ShopLicenseState>().AsNoTracking().Where(row => row.ShopId == shopId)
             .Select(row => new { row.AccountId, row.AffiliationRequestId }).SingleOrDefaultAsync(ct);
         if (binding is null)
+        {
             return;
+        }
+
         await AppendAsync(new(OfflineDeviceObservationsV1.SchemaVersion, Guid.NewGuid(), binding.AccountId, shopId,
             binding.AffiliationRequestId, device, OfflineDeviceObservationsV1.OfflineSync,
             OfflineDeviceObservationsV1.Instant(receivedAt), null), ct);

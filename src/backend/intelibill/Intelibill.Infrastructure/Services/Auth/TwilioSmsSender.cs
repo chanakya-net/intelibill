@@ -32,9 +32,13 @@ internal sealed class TwilioSmsSender(IHttpClientFactory clients, IOptions<Phone
         };
 
         if (!string.IsNullOrWhiteSpace(settings.MessagingServiceSid))
+        {
             fields.Add(new KeyValuePair<string, string>("MessagingServiceSid", settings.MessagingServiceSid));
+        }
         else
+        {
             fields.Add(new KeyValuePair<string, string>("From", settings.FromNumber));
+        }
 
         if (!string.IsNullOrWhiteSpace(settings.DltEntityId))
         {

@@ -28,7 +28,9 @@ public sealed partial class EnforcementAcceptanceTests
         await DrainAsync(fixture);
         await AssertReplayAsync(client, service, key, original);
         using (var source = await client.GetAsync(history))
+        {
             Assert.Equal(HttpStatusCode.OK, source.StatusCode);
+        }
 
         using (var mismatch = await client.PostAsJsonAsync("/api/sales", SaleRequest(Guid.NewGuid(), key)))
         {
@@ -41,7 +43,10 @@ public sealed partial class EnforcementAcceptanceTests
         var security = await RestrictionReleaseTests.SuspendAsync(admin, path, "Account", null);
         await DrainAsync(fixture);
         using (var replay = await client.PostAsJsonAsync("/api/sales", SaleRequest(service, key)))
+        {
             Assert.Equal("Licence.SecuritySuspended", await CatalogueAdminFixture.CodeAsync(replay));
+        }
+
         foreach (var url in new[] { history, lookup })
         {
             using var denied = await client.GetAsync(url);

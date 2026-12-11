@@ -24,23 +24,39 @@ public sealed class ConfirmManualPaymentCommandHandler(IManualPaymentStore store
     private async Task<ErrorOr<ManualPaymentOutcome>> ConfirmLockedAsync(AdminSessionCaller caller, Guid account,
         Guid order, ConfirmManualPayment? command, DateTimeOffset mfa, CancellationToken ct)
     {
-        if (command is null || command.OperationKey == Guid.Empty) return Errors.ManualPayment.Invalid;
+        if (command is null || command.OperationKey == Guid.Empty)
+        {
+            return Errors.ManualPayment.Invalid;
+        }
+
         if (await store.FindManualAsync(account, command.OperationKey, true, ct) is { } prior)
         {
             if (prior.OrderId != order || prior.Receipt.AdminId != caller.AdminId || !evidence.Matches(account, prior, command))
+            {
                 return Errors.ManualPayment.PayloadMismatch;
+            }
+
             if (prior.Receipt.ReviewReason == "RestorationPending")
             {
                 await store.UseManualReceiptAsync(prior.Receipt.ReceiptId, ct);
                 var retried = await fulfilment.RetryLockedAsync(account, order, null, prior.Receipt.ReceiptId, ct);
                 if (retried.IsError)
+                {
                     return retried.Errors;
+                }
             }
             return new ManualPaymentOutcome(prior.Receipt, false);
         }
-        if (!command.Verified) return Errors.ManualPayment.Invalid;
+        if (!command.Verified)
+        {
+            return Errors.ManualPayment.Invalid;
+        }
+
         var input = await inputs.ValidateAsync(account, order, command, ct);
-        if (input.IsError) return input.Errors;
+        if (input.IsError)
+        {
+            return input.Errors;
+        }
 
         var (quote, receiving, digest) = input.Value;
         var decision = await fulfilment.DecideAsync(quote, BillingAccountRules.StorageInstant(command.ReceivedAt), ct);
@@ -53,18 +69,30 @@ public sealed class ConfirmManualPaymentCommandHandler(IManualPaymentStore store
         await store.SaveManualAsync(account, order, caller, command, receipt, digest,
             evidence.Protect(account, order, id, command), ct);
         if (decision.Increase is { } change)
+        {
             await increases.FundAsync(change, null, id, ct);
+        }
         else if (decision.Reduction is { } funding)
+        {
             await reductions.FundAsync(funding, null, id, receipt.VerifiedAt, ct);
+        }
         else if (decision.Term is null)
+        {
             await reviews.RecordManualAsync(account, order, receipt, ct);
+        }
+
         if (decision.Hold is { } hold)
+        {
             await payments.RecordRestorationHoldAsync(account, order, null, id, receipt.ReceivedAt, hold, ct);
+        }
+
         if (decision.Term is not null)
         {
             var fulfilled = await fulfilment.FulfilAsync(quote, decision, null, id, ct);
             if (fulfilled.IsError)
+            {
                 return fulfilled.Errors;
+            }
         }
         await confirmations.IssueAsync(account, order, null, id, receipt.VerifiedAt, ct);
         var issued = await store.FindManualAsync(account, id, false, ct);

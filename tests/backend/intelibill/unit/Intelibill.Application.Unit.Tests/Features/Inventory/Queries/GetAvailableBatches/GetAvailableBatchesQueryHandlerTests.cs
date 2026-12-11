@@ -168,8 +168,11 @@ public class GetAvailableBatchesQueryHandlerTests
     [Fact]
     public async Task Handle_FefoTiesUseStableBatchId()
     {
-        var user = MakeUser(); var shop = MakeShop(); var item = MakeItem(shop.Id, "TIE", "Tie item");
-        var first = MakeBatchWithItem(shop.Id, item); var second = MakeBatchWithItem(shop.Id, item);
+        var user = MakeUser();
+        var shop = MakeShop();
+        var item = MakeItem(shop.Id, "TIE", "Tie item");
+        var first = MakeBatchWithItem(shop.Id, item);
+        var second = MakeBatchWithItem(shop.Id, item);
         _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
         _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(MakeMembership(shop.Id, user.Id));

@@ -194,13 +194,17 @@ public sealed partial class ShopSetupGateLicensingTests
         Assert.Equal("Expired", access.GetProperty("status").GetString());
         Assert.Equal(RecoveryFields, access.GetProperty("writableProfileFields").EnumerateArray().Select(x => x.GetString()));
         foreach (var permission in new[] { "canPrepareTax", "canSavePreferences", "canEditOperatingSettings", "hasOperatingAccess", "canCreateAdditionalShop" })
+        {
             Assert.False(access.GetProperty(permission).GetBoolean(), permission);
+        }
     }
 
     private static void AssertNoShopData(string body)
     {
         foreach (var field in new[] { "ShopSetupGate merchant", "42 MG Road", "\"document\"", "\"steps\"", "\"showOnStartup\"", "\"setupAccess\"" })
+        {
             Assert.DoesNotContain(field, body);
+        }
     }
 
     private static T Handler<T>(IServiceProvider services) => ActivatorUtilities.CreateInstance<T>(services);
@@ -226,7 +230,11 @@ public sealed partial class ShopSetupGateLicensingTests
                 SELECT count(*)::int AS "Value" FROM pg_stat_activity
                 WHERE wait_event_type = 'Lock' AND {blocker} = ANY(pg_blocking_pids(pid))
                 """).SingleAsync(deadline.Token);
-            if (waiting == expected) return;
+            if (waiting == expected)
+            {
+                return;
+            }
+
             await Task.Delay(10, deadline.Token);
         }
         Assert.Fail("A read completed before reaching its expected database wait.");

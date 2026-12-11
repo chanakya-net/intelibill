@@ -30,10 +30,19 @@ public sealed partial class ProviderSwitchBrowserTests
         var evidence = Environment.GetEnvironmentVariable("PROVIDER_SWITCH_EVIDENCE_DIR")!;
         await File.WriteAllTextAsync(Path.Combine(evidence, $"confirmation-{phase}.json"), JsonSerializer.Serialize(new
         {
-            phase, status, verified, fulfilled, confirmations, facts, sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)),
-            snapshot.EventId, snapshot.ShopId, targetRevision = snapshot.Shop!.Revision,
+            phase,
+            status,
+            verified,
+            fulfilled,
+            confirmations,
+            facts,
+            sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)),
+            snapshot.EventId,
+            snapshot.ShopId,
+            targetRevision = snapshot.Shop!.Revision,
             merchantRevision = await fixture.Delivery.MerchantScalarAsync($"SELECT revision FROM shop_license_states WHERE shop_id = '{snapshot.ShopId:D}'"),
-            signedAck, scratchMarkersOnly = Path.GetFileName(scratch),
+            signedAck,
+            scratchMarkersOnly = Path.GetFileName(scratch),
         }), ct);
     }
 
@@ -43,6 +52,8 @@ public sealed partial class ProviderSwitchBrowserTests
         var bytes = await purchase.Payer.Client.GetByteArrayAsync(PaymentPath(purchase.Quote) + $"/confirmations/{row.ConfirmationId}/document");
         Assert.Equal(1L, await fixture.CountAsync("payment_confirmations"));
         foreach (var name in names)
+        {
             Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(Environment.GetEnvironmentVariable("PROVIDER_SWITCH_EVIDENCE_DIR")!, name)));
+        }
     }
 }

@@ -82,7 +82,11 @@ public sealed partial class ExportQueryBudgetTests
         var goods = await AddGoodsSalesAsync(seed, 1001);
         await using (var owner = Owner())
         {
-            foreach (var sale in goods) await CancelGoodsAsync(owner, seed, sale);
+            foreach (var sale in goods)
+            {
+                await CancelGoodsAsync(owner, seed, sale);
+            }
+
             await owner.SaveChangesAsync();
         }
         var probe = new ReadQueryProbe();
@@ -195,7 +199,7 @@ public sealed partial class ExportQueryBudgetTests
         await using var db = await RuntimeAsync(seed.Shop.Id, seed.User.Id, probe);
         using var observed = probe.Observe();
         using var cancellation = new CancellationTokenSource();
-        observed.AfterRead = read => { if (!read.IsAggregate && read.Rows == 1000) cancellation.Cancel(); return Task.CompletedTask; };
+        observed.AfterRead = read => { if (!read.IsAggregate && read.Rows == 1000) { cancellation.Cancel(); } return Task.CompletedTask; };
         await using (var snapshot = await new ExportReadStore(db).OpenSnapshotAsync(CancellationToken.None))
         {
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => BuildAsync(snapshot, seed, cancellation.Token));
@@ -211,7 +215,8 @@ public sealed partial class ExportQueryBudgetTests
         var seed = await SeedSalesAsync(2, withReturns: true);
         var foreign = await SeedSalesAsync(3, withReturns: true);
         var foreignGoods = await AddGoodsSaleAsync(foreign);
-        await using (var owner = Owner()) { await CancelGoodsAsync(owner, foreign, foreignGoods); await owner.SaveChangesAsync(); }
+        await using (var owner = Owner())
+        { await CancelGoodsAsync(owner, foreign, foreignGoods); await owner.SaveChangesAsync(); }
         await using var db = await RuntimeAsync(seed.Shop.Id, seed.User.Id);
         await using var snapshot = await new ExportReadStore(db).OpenSnapshotAsync(CancellationToken.None);
         var own = await BuildAsync(snapshot, seed);

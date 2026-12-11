@@ -15,7 +15,10 @@ internal sealed class FakeBillingAccountStore : IBillingAccountStore
     public Task<bool> TryCreateAsync(BillingAccount account, BillingAccountMember owner, CancellationToken cancellationToken)
     {
         if (!accounts.TryAdd(account.Id, account))
+        {
             return Task.FromResult(false);
+        }
+
         Inserts++;
         return Task.FromResult(true);
     }
@@ -23,7 +26,10 @@ internal sealed class FakeBillingAccountStore : IBillingAccountStore
     public Task<StoredBillingAccount?> FindAsync(Guid accountId, Guid actorId, CancellationToken cancellationToken)
     {
         if (!accounts.TryGetValue(accountId, out var account))
+        {
             return Task.FromResult<StoredBillingAccount?>(null);
+        }
+
         var stored = new StoredBillingAccount(
             account.Id, account.Name, account.CreatedByMerchantUserId, account.CreationRequestHash, account.CreatedAt,
             BillingAccountRole.Owner, "FIXTURE-REF");

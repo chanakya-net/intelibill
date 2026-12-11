@@ -53,7 +53,9 @@ public sealed class ResolveReconciliationCaseCommandHandler(
         // Authorize target visibility before the executor so a replayed answer never reaches an unauthorized viewer.
         var authorized = await caseAuthorizer.AuthorizeRequestAsync(command, cancellationToken);
         if (authorized.IsError)
+        {
             return authorized.Errors;
+        }
 
         var request = new ResolutionRequest(
             command,
@@ -79,7 +81,10 @@ public sealed class ResolveReconciliationCaseCommandHandler(
             RecheckBeforeCommit = async ct =>
             {
                 if (await caseAuthorizer.AuthorizeLiveActorAsync(command, request.Action, ct) is { } actorDenied)
+                {
                     return actorDenied;
+                }
+
                 return activeLicence?.CurrentDecision().EnforcedDenial();
             },
         };
@@ -103,28 +108,41 @@ public sealed class ResolveReconciliationCaseCommandHandler(
         // Lock order across all writers: operation receipt -> device lock -> case lock -> licence fence -> period/expiry/till/business.
         var lockResult = await LockDeviceAndCaseAsync(request, cancellationToken);
         if (lockResult.IsError)
+        {
             return lockResult.Errors;
+        }
 
         var liveRoleResult = await caseAuthorizer.ResolveLiveRoleAsync(command, cancellationToken);
         if (liveRoleResult.IsError)
+        {
             return liveRoleResult.Errors;
+        }
+
         var liveRole = liveRoleResult.Value;
 
         var issueResult = await caseAuthorizer.LoadResolvableIssueAsync(command, liveRole, cancellationToken);
         if (issueResult.IsError)
+        {
             return issueResult.Errors;
+        }
+
         var issue = issueResult.Value;
 
         var fence = await EnterLicenceFenceAsync(command, captureLicence, cancellationToken);
         if (fence.IsError)
+        {
             return fence.Errors;
+        }
+
         var fencedLicence = fence.Value.Lease;
 
         var submission = issue.OfflineSubmissionId is { } submissionId
             ? await submissionRepository.GetByIdAsync(submissionId, cancellationToken)
             : null;
         if (submission is not null && submission.ShopId != command.ShopId)
+        {
             submission = null;
+        }
 
         var lease = await saleLinker.ResolveLeaseAsync(command.ShopId, submission, cancellationToken);
         var now = timeProvider.GetUtcNow();
@@ -135,11 +153,15 @@ public sealed class ResolveReconciliationCaseCommandHandler(
             ? null
             : await historyAssessment.EvaluateAsync(issue, submission, lease, now, fencedLicence, command.LinkedOperationId, cancellationToken);
         if (historyEval?.Denial is { } historyDenial)
+        {
             return historyDenial;
+        }
 
         var isHistoryCase = ReconciliationActionPolicy.IsLicenceHistoryCase(issue, historyEval?.HasSavedObservations ?? false);
         if (CheckActionAvailable(issue, submission, liveRole, request, expiryChecks, historyEval) is { } unavailable)
+        {
             return unavailable;
+        }
 
         var fromStatus = issue.Status;
         ErrorOr<Effect> effect = request.Action switch
@@ -153,7 +175,9 @@ public sealed class ResolveReconciliationCaseCommandHandler(
             _ => Errors.Reconciliation.UnknownAction,
         };
         if (effect.IsError)
+        {
             return effect.Errors;
+        }
 
         await caseEventRepository.AddAsync(
             ReconciliationCaseEvent.Record(
@@ -163,7 +187,9 @@ public sealed class ResolveReconciliationCaseCommandHandler(
 
         var saved = await SaveAsync(cancellationToken);
         if (saved.IsError)
+        {
             return saved.Errors;
+        }
 
         return await mapper.ToDetailAsync(issue, submission, liveRole, command.ActorUserId, cancellationToken, fencedLicence);
     }
@@ -181,9 +207,14 @@ public sealed class ResolveReconciliationCaseCommandHandler(
 
         var locked = await issueRepository.LockForResolutionAsync(command.ShopId, command.CaseId, cancellationToken);
         if (locked == RowLockOutcome.TimedOut)
+        {
             return Errors.Reconciliation.ConcurrentChange;
+        }
+
         if (locked != RowLockOutcome.Acquired)
+        {
             return Errors.Reconciliation.CaseNotFound;
+        }
 
         return Result.Success;
     }
@@ -197,8 +228,16 @@ public sealed class ResolveReconciliationCaseCommandHandler(
         if (licenceFence is not null)
         {
             var entered = await licenceFence.EnterAsync(command.ShopId, LicenceAction.Recovery, cancellationToken);
-            if (entered.IsError) return entered.Errors;
-            if (entered.Value.CurrentDecision().EnforcedDenial() is { } licenceDenial) return licenceDenial;
+            if (entered.IsError)
+            {
+                return entered.Errors;
+            }
+
+            if (entered.Value.CurrentDecision().EnforcedDenial() is { } licenceDenial)
+            {
+                return licenceDenial;
+            }
+
             fencedLicence = entered.Value;
             captureLicence(fencedLicence);
         }
@@ -262,9 +301,15 @@ public sealed class ResolveReconciliationCaseCommandHandler(
         catch (Exception ex) when (unitOfWork.IsWriteFailure(ex) && OfflineSaleSyncHelpers.ContainsExceptionText(ex, UniqueViolationState))
         {
             if (OfflineSaleSyncHelpers.ContainsExceptionText(ex, LinkedOperationIndex))
+            {
                 return Errors.Reconciliation.OperationAlreadyLinked;
+            }
+
             if (OfflineSaleSyncHelpers.ContainsExceptionText(ex, SaleInvoiceNumberIndex))
+            {
                 return Errors.Sale.InvoiceNumberAlreadyUsed;
+            }
+
             return Errors.Reconciliation.ConcurrentChange;
         }
         catch (Exception ex) when (unitOfWork.IsWriteFailure(ex) && OfflineSaleSyncHelpers.ContainsExceptionText(ex, LockNotAvailableState))

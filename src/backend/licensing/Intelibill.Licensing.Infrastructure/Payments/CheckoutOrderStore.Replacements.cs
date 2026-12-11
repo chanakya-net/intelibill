@@ -50,7 +50,10 @@ internal sealed partial class CheckoutOrderStore
                 r.SourceHash))
             .SingleOrDefaultAsync(ct);
         if (candidate is null)
+        {
             return null;
+        }
+
         var source = await changes.SourceAsync(account, term, now, ct);
         return source is { Closed: false, Superseded: false }
                 && source.Hash() == candidate.SourceHash ? new(

@@ -21,7 +21,9 @@ internal sealed class Gstr2bCaseDecisions
     {
         var original = byKey.GetValueOrDefault(match.MatchKey);
         if (original is not null && IsExclusion(original))
+        {
             return original;
+        }
 
         var lineExclusion = match.Gstr2bLineId is { } line ? exclusionsByLine[line].FirstOrDefault() : null;
         var bookExclusion = match.SupplierBillId is { } bill ? exclusionsByBill[bill].FirstOrDefault() : null;

@@ -10,7 +10,11 @@ public sealed class ExpiryPolicyContractTests
     public void Evaluator_MatchesSharedOfflineDecisionCases()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "tests", "contracts"))) directory = directory.Parent;
+        while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "tests", "contracts")))
+        {
+            directory = directory.Parent;
+        }
+
         Assert.NotNull(directory);
         using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory.FullName, "tests", "contracts", "expiry-policy-v1.json")));
         foreach (var row in document.RootElement.GetProperty("cases").EnumerateArray())

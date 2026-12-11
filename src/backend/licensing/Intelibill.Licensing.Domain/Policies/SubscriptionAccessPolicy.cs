@@ -18,12 +18,19 @@ public static class SubscriptionAccessPolicy
         var grace = facts.Evidence == TermEvidenceState.Complete ? GracePolicy.GraceEndsAt(facts) : null;
         var decided = facts is { Evidence: TermEvidenceState.Complete, Basis: SubscriptionBasis.Paid } ? facts.RefundBoundary : null;
         if (decided is not null)
+        {
             (paidThrough, grace) = Apply(decided, facts, paidThrough, grace);
+        }
+
         var handedOff = facts is { Evidence: TermEvidenceState.Complete, Basis: SubscriptionBasis.Paid, HandoffEndsAt: { } handoffEnd };
         if (handedOff)
         {
             var bound = facts.HandoffEndsAt!.Value;
-            if (bound < paidThrough) paidThrough = bound > facts.StartsAt ? bound : facts.StartsAt;
+            if (bound < paidThrough)
+            {
+                paidThrough = bound > facts.StartsAt ? bound : facts.StartsAt;
+            }
+
             grace = null;
         }
         var accessEnds = facts.Evidence == TermEvidenceState.Complete ? grace ?? paidThrough : (DateTimeOffset?)null;
@@ -34,7 +41,9 @@ public static class SubscriptionAccessPolicy
             _ => Underlying(facts, at, paidThrough, grace),
         };
         if (facts.Evidence == TermEvidenceState.Complete && facts.Suspensions?.Any(s => s.Covers(at)) == true)
+        {
             state = SubscriptionAccessState.Suspended;
+        }
 
         return new SubscriptionAccessEvaluation(state, facts.StartsAt, paidThrough, grace, accessEnds,
             NextDeadline(facts, at, paidThrough, grace), decided is null && !handedOff ? NextPeriodEnd(facts, paidThrough) : null);
@@ -45,7 +54,11 @@ public static class SubscriptionAccessPolicy
         SubscriptionAccessFacts facts, DateTimeOffset paidThrough, DateTimeOffset? grace)
     {
         var paid = decided.PaidThrough > facts.StartsAt ? decided.PaidThrough : facts.StartsAt;
-        if (paid > paidThrough) paid = paidThrough;
+        if (paid > paidThrough)
+        {
+            paid = paidThrough;
+        }
+
         var limit = grace ?? paidThrough;
         var ends = decided.AccessEndsAt < limit ? decided.AccessEndsAt : limit;
         return (paid, ends > paid ? ends : null);
@@ -54,16 +67,32 @@ public static class SubscriptionAccessPolicy
     private static SubscriptionAccessState Underlying(SubscriptionAccessFacts facts, DateTimeOffset at,
         DateTimeOffset paidThrough, DateTimeOffset? grace)
     {
-        if (at < facts.StartsAt) return SubscriptionAccessState.Scheduled;
-        if (at < paidThrough) return SubscriptionAccessState.Active;
+        if (at < facts.StartsAt)
+        {
+            return SubscriptionAccessState.Scheduled;
+        }
+
+        if (at < paidThrough)
+        {
+            return SubscriptionAccessState.Active;
+        }
+
         return grace is { } end && at < end ? SubscriptionAccessState.Grace : SubscriptionAccessState.Expired;
     }
 
     private static DateTimeOffset? NextDeadline(SubscriptionAccessFacts facts, DateTimeOffset at,
         DateTimeOffset paidThrough, DateTimeOffset? grace)
     {
-        if (at < facts.StartsAt) return facts.StartsAt;
-        if (at < paidThrough) return paidThrough;
+        if (at < facts.StartsAt)
+        {
+            return facts.StartsAt;
+        }
+
+        if (at < paidThrough)
+        {
+            return paidThrough;
+        }
+
         return grace is { } end && at < end ? end : null;
     }
 

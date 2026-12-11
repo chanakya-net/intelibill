@@ -45,31 +45,45 @@ internal sealed partial class CapacityReservationAcknowledgements(LicensingDbCon
             .SingleOrDefaultAsync(ct);
         if (row is null
                 || row.Digest != ack.CommandDigest)
+        {
             return false;
+        }
+
         var c = JsonSerializer.Deserialize<CapacityReservationV1>(row.Payload, EntitlementSnapshotsV1.Json)!;
         var now = EntitlementSnapshotsV1.Instant(clock);
         var source = await quotes.SourceAsync(c.AccountId, c.TermId, now, ct);
         if (ack.Outcome == "NeedsReview")
+        {
             await SetDecisionAsync(c, "NeedsReview", ack.Reason, ct);
+        }
         else if (ack.Outcome == "Applied")
         {
             // The merchant's exact consume receipt is authoritative, even when acknowledgement arrives after expiry.
             await SetDecisionAsync(c, "Applied", null, ct);
             if (source is not null)
+            {
                 foreach (var shop in source.Shops)
+                {
                     await publisher.PublishAsync(c.AccountId, shop.ShopId, ct);
+                }
+            }
         }
         else if (source is not { CompleteEvidence: true, Closed: false, Superseded: false }
                 || source.Hash() != row.SourceHash
                 || source.Suspended != row.Suspended
                 || now >= c.ExpiresAt)
+        {
             await SetDecisionAsync(
                     c,
                     "NeedsReview",
                     now >= c.ExpiresAt ? "ReservationExpired" : "SourceChanged",
                     ct);
+        }
         else
+        {
             await QueueConsumptionAsync(c, row.Digest, ct);
+        }
+
         return await db.Set<EntitlementOutboxRecord>()
             .Where(
                 persistedRow => (persistedRow.EventId == ack.EventId
@@ -123,9 +137,14 @@ internal sealed partial class CapacityReservationAcknowledgements(LicensingDbCon
                 ct);
         if (decided != 1
                 && state == "Applied")
+        {
             throw new InvalidOperationException("Capacity increase could not transition to Applied.");
+        }
+
         if (reason is not null)
+        {
             await RecordReviewAsync(c, reason, ct);
+        }
     }
 
     private sealed record SourceCommand(byte[] Payload, string Digest, string SourceHash, bool Suspended);

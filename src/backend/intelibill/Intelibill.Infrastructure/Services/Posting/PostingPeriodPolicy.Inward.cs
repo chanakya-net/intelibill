@@ -12,7 +12,9 @@ internal sealed partial class PostingPeriodPolicy
         Guid shopId, DateOnly businessDate, string? recipientGstin, CancellationToken cancellationToken = default)
     {
         if (recipientGstin is null)
+        {
             return GstReturnMonth.Of(businessDate);
+        }
 
         var start = PostingPeriod.MonthOf(businessDate).Start;
         var filed = await gstResolver.ReadFiledGstr3bAsync(shopId, [recipientGstin], start, cancellationToken);
@@ -26,7 +28,9 @@ internal sealed partial class PostingPeriodPolicy
         var (start, end) = PostingPeriod.MonthOf(request.BusinessDate);
         var recipients = request.RecipientGstins;
         if (recipients is null)
+        {
             recipients = await gstResolver.ReadShopGstinAsync(shopId, cancellationToken) is { } gstin ? [gstin] : [];
+        }
 
         var allGstins = recipients.Append(request.Reversal?.RecipientGstin).OfType<string>().Distinct().ToArray();
         var priorMonth = request.Reversal?.ReturnMonth.FirstDay;
@@ -39,7 +43,10 @@ internal sealed partial class PostingPeriodPolicy
             .Select(date => PostingPeriod.MonthOf(date).Start)
             .Append(start);
         if (priorMonth is { } reversalMonth)
+        {
             businessMonths = businessMonths.Append(reversalMonth);
+        }
+
         var lockMonths = businessMonths.Concat(targets.Values.Select(month => month.FirstDay)).Distinct().Order();
 
         var postingPeriodId = Guid.Empty;
@@ -47,9 +54,14 @@ internal sealed partial class PostingPeriodPolicy
         {
             var locked = await LockPostingMonthForShareAsync(shopId, month, cancellationToken);
             if (locked.IsError)
+            {
                 return locked.Errors;
+            }
+
             if (month == start)
+            {
                 postingPeriodId = locked.Value;
+            }
         }
 
         // Filing must lock every month it covers before it changes status. The second read is stable for our
@@ -64,7 +76,9 @@ internal sealed partial class PostingPeriodPolicy
 
         var verifiedTargets = ResolveInwardMonths(start, recipients, verified);
         if (verifiedTargets.Any(pair => targets[pair.Key] != pair.Value))
+        {
             return Errors.GstReturn.Busy;
+        }
 
         return new PostingPeriodLease(postingPeriodId, start, end)
         {
@@ -85,9 +99,14 @@ internal sealed partial class PostingPeriodPolicy
         foreach (var period in periods)
         {
             if (period.Gstin != gstin || period.End < candidate)
+            {
                 continue;
+            }
+
             if (period.Start > candidate)
+            {
                 break;
+            }
 
             candidate = period.End.AddDays(1);
         }

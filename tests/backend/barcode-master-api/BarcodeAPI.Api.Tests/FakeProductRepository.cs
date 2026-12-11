@@ -13,7 +13,10 @@ internal sealed class FakeProductRepository : IProductRepository
     public Task AddAsync(Product product, CancellationToken ct = default)
     {
         if (ThrowOnAdd is not null)
+        {
             throw ThrowOnAdd;
+        }
+
         AddedProduct = product;
         return Task.CompletedTask;
     }

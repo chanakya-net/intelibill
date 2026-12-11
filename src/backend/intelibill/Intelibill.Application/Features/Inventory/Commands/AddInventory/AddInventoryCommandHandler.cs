@@ -31,18 +31,26 @@ public sealed class AddInventoryCommandHandler(
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Inventory.UserIsNotOwnerOrManager;
+        }
 
         var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var performedAt = (command.PerformedAt ?? businessClock.UtcNow).ToUniversalTime();
         return await PostingTransaction.RunAsync(
@@ -59,7 +67,9 @@ public sealed class AddInventoryCommandHandler(
     {
         var licence = await access.EnterAsync(command.ActorUserId, command.ActiveShopId, command.Session, cancellationToken);
         if (licence.IsError)
+        {
             return licence.Errors;
+        }
 
         // The payable is dated by the business day of the receipt's performed time.
         var fence = await postingPeriodPolicy.AuthorizeForWriteAsync(
@@ -67,12 +77,20 @@ public sealed class AddInventoryCommandHandler(
             businessClock.GetBusinessDate(performedAt, shop.BusinessTimeZoneId),
             cancellationToken);
         if (fence.IsError)
+        {
             return fence.Errors;
+        }
 
         var expiryLock = await expiryFence.AcquireAsync(command.ActiveShopId, false, cancellationToken);
-        if (expiryLock.IsError) return expiryLock.Errors;
+        if (expiryLock.IsError)
+        {
+            return expiryLock.Errors;
+        }
+
         if (licence.Value.CurrentDecision().EnforcedDenial() is { } denied)
+        {
             return denied;
+        }
 
         return await StageReceiptAsync(command, shop, performedAt, licence.Value, cancellationToken);
     }
@@ -86,31 +104,41 @@ public sealed class AddInventoryCommandHandler(
     {
         var resolved = await intake.ResolveItemAsync(command, cancellationToken);
         if (resolved.IsError)
+        {
             return resolved.Errors;
+        }
 
         var item = resolved.Value.Item;
 
         var salesGstMode = SalesGstPolicy.From(shop.TaxRegime);
         var prepared = await intake.PrepareItemAsync(command, resolved.Value, shop, salesGstMode, performedAt, cancellationToken);
         if (prepared.IsError)
+        {
             return prepared.Errors;
+        }
 
         var batchNumberCheck = await intake.EnsureBatchNumberFreeAsync(command, item, cancellationToken);
         if (batchNumberCheck.IsError)
+        {
             return batchNumberCheck.Errors;
+        }
 
         var effectiveSupplierOrError = await intake.ResolveEffectiveSupplierAsync(
             command.SupplierId,
             command.ActiveShopId,
             cancellationToken);
         if (effectiveSupplierOrError.IsError)
+        {
             return effectiveSupplierOrError.Errors;
+        }
 
         var effectiveSupplier = effectiveSupplierOrError.Value;
 
         var batchResult = await poster.StageBatchAsync(command, item, effectiveSupplier, salesGstMode, cancellationToken);
         if (batchResult.IsError)
+        {
             return batchResult.Errors;
+        }
 
         var batch = batchResult.Value;
 
@@ -121,7 +149,9 @@ public sealed class AddInventoryCommandHandler(
             performedAt,
             cancellationToken);
         if (stockTransactionResult.IsError)
+        {
             return stockTransactionResult.Errors;
+        }
 
         var stockTransaction = stockTransactionResult.Value;
 
@@ -137,7 +167,9 @@ public sealed class AddInventoryCommandHandler(
             performedAt,
             cancellationToken);
         if (receiptValue.IsError)
+        {
             return receiptValue.Errors;
+        }
 
         var ledger = await poster.StageSupplierLedgerEntryAsync(
             command,
@@ -148,13 +180,17 @@ public sealed class AddInventoryCommandHandler(
             performedAt,
             cancellationToken);
         if (ledger.IsError)
+        {
             return ledger.Errors;
+        }
 
         var inventoryResult = await UpsertInventoryWithRetryAsync(
             command, item.Id, licence, cancellationToken);
 
         if (inventoryResult.IsError)
+        {
             return inventoryResult.Errors;
+        }
 
         var inventory = inventoryResult.Value;
 
@@ -189,7 +225,9 @@ public sealed class AddInventoryCommandHandler(
                 {
                     var createResult = DomainInventory.Create(shopId, itemId, quantityToAdd, reorderLevel: 0, maxLevel: 0, createdBy);
                     if (createResult.IsError)
+                    {
                         return createResult.Errors;
+                    }
 
                     inventory = createResult.Value;
                     await inventoryRepository.AddAsync(inventory, ct);
@@ -198,26 +236,34 @@ public sealed class AddInventoryCommandHandler(
                 {
                     var addResult = inventory.AddQuantity(quantityToAdd, createdBy);
                     if (addResult.IsError)
+                    {
                         return addResult.Errors;
+                    }
 
                     inventoryRepository.Update(inventory);
                 }
 
                 if (await access.CheckWriteAsync(createdBy, shopId, command.Session, licence, ct) is { } beforeSave)
+                {
                     return beforeSave;
+                }
 
                 await unitOfWork.SaveChangesAsync(ct);
                 if (await access.CheckWriteAsync(createdBy, shopId, command.Session, licence, ct) is { } beforeCommit)
+                {
                     return beforeCommit;
+                }
 
                 return inventory;
             }
             catch (Exception ex) when (unitOfWork.IsConcurrencyConflict(ex))
             {
                 if (attempt == maxRetries - 1)
+                {
                     return Error.Conflict(
                         "Inventory.UpdateConflict",
                         "Inventory aggregate could not be updated after 3 retries due to concurrent modifications.");
+                }
 
                 await unitOfWork.ReloadConflictedEntitiesAsync(ex, ct);
             }

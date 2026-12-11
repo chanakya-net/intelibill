@@ -16,7 +16,9 @@ public sealed class LicensingDbContextFactory : IDesignTimeDbContextFactory<Lice
         configuration.AddEnvironmentVariables();
         var settings = configuration.GetSection(section).Get<LicensingMigrationDatabaseOptions>();
         if (settings is null || !settings.IsValid())
+        {
             throw new InvalidOperationException($"{section} settings are missing or invalid.");
+        }
 
         var dataSource = LicensingDataSourceFactory.Create(settings);
         try

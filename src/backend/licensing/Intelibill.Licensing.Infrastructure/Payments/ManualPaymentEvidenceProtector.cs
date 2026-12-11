@@ -46,7 +46,10 @@ internal sealed class ManualPaymentEvidenceProtector(IOptionsSnapshot<ManualRece
         if (command.ReceivingAccountId != config.ReceivingAccountId || command.ConfigurationVersion != config.ConfigurationVersion ||
             !ValidText(command.Reason, 400) || Key(config) is not { } key ||
             !Matches(config.ReferencePattern, reference) || !Matches(config.EvidencePattern, command.Evidence.Trim()))
+        {
             return null;
+        }
+
         return Convert.ToHexStringLower(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(reference)));
     }
 

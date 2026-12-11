@@ -65,7 +65,10 @@ public class ReserveInvoiceLeaseCommandHandlerTests
         var actor = User.CreateWithEmail("owner@test.com", "hash", "Owner", "User");
         var shop = Shop.Create("Main", "Address", "City", "Karnataka", "560001", null, null, Gstin);
         if (declared)
+        {
             Assert.False(shop.DeclareTaxProfile(null, "29", TaxRegime.Regular, Gstin, null, eInvoice, actor.Id, DateTimeOffset.UtcNow).IsError);
+        }
+
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, role, true));
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);

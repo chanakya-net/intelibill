@@ -33,7 +33,8 @@ public sealed partial class AccessStatusTests
         // An existing merchant authorization still refuses what it refused before.
         using var refused = await staff.Client.PutAsJsonAsync("/api/expiry-policies", new
         {
-            expectedCatalogVersion = 1, reason = "Staff attempt",
+            expectedCatalogVersion = 1,
+            reason = "Staff attempt",
             policy = new { mode = "Block", expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false },
         });
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
@@ -81,8 +82,16 @@ public sealed partial class AccessStatusTests
     {
         using var inbound = await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = name, barcode = Guid.NewGuid().ToString("N"), uom = "pcs", batchNumber = "access-status", quantity = 5m,
-            totalPurchaseCost = 50m, mrp = 12m, salesPrice = 12m, taxRatePercent = 0m, taxIncluded = false,
+            itemName = name,
+            barcode = Guid.NewGuid().ToString("N"),
+            uom = "pcs",
+            batchNumber = "access-status",
+            quantity = 5m,
+            totalPurchaseCost = 50m,
+            mrp = 12m,
+            salesPrice = 12m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
             purchaseTaxIncluded = false,
         });
         Assert.True(inbound.IsSuccessStatusCode, await inbound.Content.ReadAsStringAsync());

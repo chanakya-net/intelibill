@@ -61,7 +61,9 @@ public sealed partial class SubscriptionRenewalTests
         fixture.At(graceEnd);
         Assert.True(graceEnd < late.ExpiresAt);
         using (var refused = await package.Payer.Client.PostAsJsonAsync(CheckoutQuoteTests.AcceptPath(late), CheckoutQuoteTests.Accept(late)))
+        {
             Assert.Equal(CheckoutOrdersV1.Expired, await CatalogueAdminFixture.CodeAsync(refused));
+        }
 
         fixture.At(graceEnd.AddMinutes(-10));
         var onTime = await RenewalQuoteAsync(package, first, "Month");

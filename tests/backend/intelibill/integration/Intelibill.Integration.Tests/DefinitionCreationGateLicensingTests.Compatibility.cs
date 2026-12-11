@@ -18,9 +18,17 @@ public sealed partial class DefinitionCreationGateLicensingTests
         var shop = await CreateShopAsync(client);
         using var received = await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = "Held rice", barcode = "held", uom = "kg", batchNumber = "LOT", quantity = 3.125m,
-            totalPurchaseCost = 6m, mrp = 2m, salesPrice = 2m, taxRatePercent = 0m,
-            taxIncluded = false, purchaseTaxIncluded = false,
+            itemName = "Held rice",
+            barcode = "held",
+            uom = "kg",
+            batchNumber = "LOT",
+            quantity = 3.125m,
+            totalPurchaseCost = 6m,
+            mrp = 2m,
+            salesPrice = 2m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
+            purchaseTaxIncluded = false,
         }, Ct);
         await ReadSuccessAsync(received);
         var before = await ReadStockAsync(shop);
@@ -29,8 +37,10 @@ public sealed partial class DefinitionCreationGateLicensingTests
         await EnforceAsync(shop);
 
         foreach (var writer in new[] { "item", "service", "import" })
+        {
             await AssertProblemAsync(await WriteAsync(client, writer, "pending"), HttpStatusCode.Forbidden,
                 "Licence.PendingActivation");
+        }
 
         using var list = await client.GetAsync("/api/items", Ct);
         await ReadSuccessAsync(list);

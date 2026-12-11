@@ -17,8 +17,11 @@ public static class AgreementBasis
     public static AgreementBasisV1 Project(SubscriptionTermStatusV1? status, NextChangeV1? next)
     {
         if (status is null)
+        {
             return new("PendingActivation", null, "Missing", null, BillingCalendar.Zone, null, null, null, null, "Computed", null,
                 next, null);
+        }
+
         var revision = new SubscriptionRevisionV1(status.Basis?.ToLowerInvariant() ?? "coverage-term", status.TermId,
             status.Cancellation?.ChangeId, status.Cancellation?.Version, []);
         return new(status.State, status.Basis, status.EvidenceState, status.TermId, status.TimeZone, status.StartsAt,
@@ -49,9 +52,16 @@ public static class AgreementBasis
         foreach (var instant in candidates)
         {
             var later = SubscriptionStatusProjection.Choose(coverage, instant, commercial: false);
-            if (Key(later) == Key(now) && instant != coverage?.ConvertedPaidStartsAt) continue;
+            if (Key(later) == Key(now) && instant != coverage?.ConvertedPaidStartsAt)
+            {
+                continue;
+            }
+
             later = SubscriptionStatusProjection.Choose(await readAt(instant), instant, commercial: false);
-            if (Key(later) != Key(now)) return (instant, [Cause(now, later)], later);
+            if (Key(later) != Key(now))
+            {
+                return (instant, [Cause(now, later)], later);
+            }
         }
         return null;
     }

@@ -11,7 +11,11 @@ internal sealed class AdminMfaOptions
 
     internal bool IsValid()
     {
-        if (string.IsNullOrEmpty(ActiveKeyId) && Keys.Values.All(string.IsNullOrEmpty)) return true;
+        if (string.IsNullOrEmpty(ActiveKeyId) && Keys.Values.All(string.IsNullOrEmpty))
+        {
+            return true;
+        }
+
         return ActiveKeyId is not null && Keys.ContainsKey(ActiveKeyId)
             && Keys.All(key => key.Key.Length is > 0 and <= 32
                 && key.Key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
@@ -58,7 +62,11 @@ internal sealed class AdminMfaKeys(IOptions<AdminMfaOptions> options)
     internal bool TryDecrypt(AdminTotp totp, Span<byte> secret)
     {
         var key = Derive(totp.KeyId, "intelibill-admin/totp-encryption/v1"u8);
-        if (key is null) return false;
+        if (key is null)
+        {
+            return false;
+        }
+
         try
         {
             using var aes = new AesGcm(key, TagBytes);
@@ -80,7 +88,11 @@ internal sealed class AdminMfaKeys(IOptions<AdminMfaOptions> options)
     internal string? HashRecovery(AdminTotp totp, string normalized)
     {
         var key = Derive(totp.RecoveryKeyId ?? totp.KeyId, "intelibill-admin/recovery-hmac/v1"u8);
-        if (key is null) return null;
+        if (key is null)
+        {
+            return null;
+        }
+
         try
         {
             return Convert.ToHexString(HMACSHA256.HashData(key, Encoding.ASCII.GetBytes($"{totp.AdminId:N}:{normalized}")));
@@ -93,7 +105,11 @@ internal sealed class AdminMfaKeys(IOptions<AdminMfaOptions> options)
 
     private byte[]? Derive(string keyId, ReadOnlySpan<byte> purpose)
     {
-        if (!options.Value.Keys.TryGetValue(keyId, out var encoded)) return null;
+        if (!options.Value.Keys.TryGetValue(keyId, out var encoded))
+        {
+            return null;
+        }
+
         var root = Convert.FromBase64String(encoded);
         try
         {

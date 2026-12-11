@@ -25,7 +25,10 @@ public sealed class ListBillingAccountsQueryHandler(IBillingDelegationAccess acc
             await scope.UseAccountAsync(id, cancellationToken);
             // A membership the actor can see must name an account it can read; anything else fails closed.
             if (await store.FindAsync(id, scope.ActorId, cancellationToken) is not { } account)
+            {
                 return Errors.Billing.DelegationUnavailable;
+            }
+
             accounts.Add(CreateBillingAccountCommandHandler.ToContract(account));
         }
         return new BillingAccountListV1([.. accounts],

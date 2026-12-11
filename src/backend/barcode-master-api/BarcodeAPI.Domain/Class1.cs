@@ -1,4 +1,4 @@
-﻿namespace BarcodeAPI.Domain;
+namespace BarcodeAPI.Domain;
 
 public class Class1
 {

@@ -57,7 +57,10 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
             FROM public.checkout_orders WHERE account_id={account} AND order_id={order}
             """).SingleOrDefaultAsync(ct);
         Mark(db, account, orderAudience?.Audience ?? ActorOnly);
-        if (orderAudience is { Audience: ActorOnly }) Changes(db).PrivateOrders.Add((account, orderAudience.ActorId));
+        if (orderAudience is { Audience: ActorOnly })
+        {
+            Changes(db).PrivateOrders.Add((account, orderAudience.ActorId));
+        }
     }
 
     private static void Mark(LicensingDbContext db, Guid account, int audience)
@@ -95,8 +98,10 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
         if (Command(transaction, eventData.TransactionId) is { } command)
         {
             await using (command)
+            {
                 // Raw SQL reason: Pre-commit version coalescing and pg_notify must flush on the existing transaction before its commit.
                 await command.ExecuteNonQueryAsync(cancellationToken);
+            }
         }
         return result;
     }
@@ -145,9 +150,17 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
 
     private NpgsqlCommand? Command(DbTransaction transaction, Guid transactionId)
     {
-        if (!pending.TryGetValue(transaction, out var changes)) return null;
+        if (!pending.TryGetValue(transaction, out var changes))
+        {
+            return null;
+        }
+
         pending.Remove(transaction);
-        if (changes.TransactionId != transactionId) return null;
+        if (changes.TransactionId != transactionId)
+        {
+            return null;
+        }
+
         var accounts = changes.Accounts;
         var tx = (NpgsqlTransaction)transaction;
         var hint = HintPayload(new BillingChangeHintV1([.. accounts.Keys], [.. changes.Actors], changes.Catalogue));

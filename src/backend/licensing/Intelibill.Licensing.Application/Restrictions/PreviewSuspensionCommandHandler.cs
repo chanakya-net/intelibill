@@ -15,9 +15,17 @@ public sealed class PreviewSuspensionCommandHandler(ISuspensionStore store, ISub
         {
             var authority = await SuspensionAuthority.LockProviderAndAuthorizeAsync(transactions, clocks.Session, caller, write: true,
                 recentMfa: false, token);
-            if (authority.IsError) return authority.Errors;
+            if (authority.IsError)
+            {
+                return authority.Errors;
+            }
+
             await transactions.UseAccountAsync(account, token);
-            if (selection is not { IsValid: true }) return Errors.Suspension.Invalid;
+            if (selection is not { IsValid: true })
+            {
+                return Errors.Suspension.Invalid;
+            }
+
             await store.LockAccountAsync(account, token);
             return await SuspensionImpacts.ReadAsync(store, account, selection, token);
         }, ct);

@@ -40,7 +40,10 @@ public sealed class EntitlementTransportOptions
         TimeProvider clock, bool local, IEnumerable<string?> otherPurposeKeys, CancellationToken ct)
     {
         if (!CanSignLocally(local, otherPurposeKeys))
+        {
             return null;
+        }
+
         using var rsa = ReadRsa(LocalPrivateKeyPem!);
         return rsa is null ? null : await SignedServiceAssertion.SignAsync(purpose, LocalKeyId!, path, body, clock,
             (input, _) => ValueTask.FromResult(rsa.SignData(input, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)), ct);
@@ -55,13 +58,18 @@ public sealed class EntitlementTransportOptions
     {
         using var candidate = ReadRsa(pem);
         if (candidate is null)
+        {
             return false;
+        }
+
         var material = candidate.ExportSubjectPublicKeyInfo();
         foreach (var other in otherKeys)
         {
             using var rsa = other is null ? null : ReadRsa(other);
             if (rsa is not null && material.AsSpan().SequenceEqual(rsa.ExportSubjectPublicKeyInfo()))
+            {
                 return false;
+            }
         }
         return true;
     }
@@ -72,7 +80,10 @@ public sealed class EntitlementTransportOptions
         try
         {
             rsa.ImportFromPem(pem);
-            if (rsa.KeySize is >= 2048 and <= 4096) return rsa;
+            if (rsa.KeySize is >= 2048 and <= 4096)
+            {
+                return rsa;
+            }
         }
         catch (Exception error) when (error is CryptographicException or ArgumentException)
         {

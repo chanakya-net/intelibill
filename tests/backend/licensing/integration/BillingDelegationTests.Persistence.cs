@@ -153,7 +153,10 @@ public sealed partial class BillingDelegationTests
         internal Task ArriveAsync(CancellationToken cancellationToken)
         {
             if (Interlocked.Increment(ref _arrivals) == 2)
+            {
                 _both.TrySetResult();
+            }
+
             return _both.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
         }
     }

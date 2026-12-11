@@ -43,25 +43,35 @@ public sealed class VoidBatchCommandHandler(
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not ShopRole.Owner)
+        {
             return Errors.Inventory.UserIsNotOwner;
+        }
 
         var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var result = await PostingTransaction.RunAsync(
             unitOfWork,
             ct => VoidAsync(command, shop, ct),
             cancellationToken);
         if (result.IsError)
+        {
             return result.Errors;
+        }
 
         // Published once the void is committed: a rolled-back void must not announce itself.
         await messageBus.PublishAsync(
@@ -87,26 +97,37 @@ public sealed class VoidBatchCommandHandler(
             LicenceAction.SourceCorrection,
             cancellationToken);
         if (licence.IsError)
+        {
             return licence.Errors;
+        }
+
         if (licence.Value.CurrentDecision().EnforcedDenial() is { } denial)
+        {
             return denial;
+        }
 
         var fence = await postingPeriodPolicy.AuthorizeForWriteAsync(
             command.ActiveShopId,
             businessClock.Today(shop.BusinessTimeZoneId),
             cancellationToken);
         if (fence.IsError)
+        {
             return fence.Errors;
+        }
 
         var batchResult = await sourceReader.LoadVoidableBatchAsync(command, cancellationToken);
         if (batchResult.IsError)
+        {
             return batchResult.Errors;
+        }
 
         var batch = batchResult.Value;
 
         var receiptResult = await LoadReversibleReceiptAsync(command, shop, batch, cancellationToken);
         if (receiptResult.IsError)
+        {
             return receiptResult.Errors;
+        }
 
         var receiptValue = receiptResult.Value.ReceiptValue;
         var inventory = receiptResult.Value.Inventory;
@@ -123,10 +144,14 @@ public sealed class VoidBatchCommandHandler(
             BatchVoidSourceReader.SupplierMissingError(),
             cancellationToken);
         if (supplierLock.IsError)
+        {
             return supplierLock.Errors;
+        }
 
         if (licence.Value.CurrentDecision().ExistingSourceDenial(receiptValue.ReceivedAt) is { } sourceDenial)
+        {
             return sourceDenial;
+        }
 
         poster.StageVoidedBatch(command, batch);
 
@@ -138,7 +163,9 @@ public sealed class VoidBatchCommandHandler(
             now,
             cancellationToken);
         if (stockTransactionResult.IsError)
+        {
             return stockTransactionResult.Errors;
+        }
 
         var ledgerReversalResult = await poster.StageLedgerReversalAsync(
             command,
@@ -149,7 +176,9 @@ public sealed class VoidBatchCommandHandler(
             now,
             cancellationToken);
         if (ledgerReversalResult.IsError)
+        {
             return ledgerReversalResult.Errors;
+        }
 
         var ledgerReversal = ledgerReversalResult.Value;
 
@@ -162,15 +191,21 @@ public sealed class VoidBatchCommandHandler(
             now,
             cancellationToken);
         if (reversalFact.IsError)
+        {
             return reversalFact.Errors;
+        }
 
         var stockRemoval = poster.StageReceiptAndStockRemoval(command, receiptValue, inventory, remainingQuantity);
         if (stockRemoval.IsError)
+        {
             return stockRemoval.Errors;
+        }
 
         var saved = await SaveVoidAsync(cancellationToken);
         if (saved.IsError)
+        {
             return saved.Errors;
+        }
 
         return new VoidOutcome(
             itemId,
@@ -186,7 +221,9 @@ public sealed class VoidBatchCommandHandler(
     {
         var receiptResult = await sourceReader.LoadSourceReceiptAsync(command, batch, cancellationToken);
         if (receiptResult.IsError)
+        {
             return receiptResult.Errors;
+        }
 
         var receiptValue = receiptResult.Value;
 
@@ -195,11 +232,15 @@ public sealed class VoidBatchCommandHandler(
             businessClock.GetBusinessDate(receiptValue.ReceivedAt, shop.BusinessTimeZoneId),
             cancellationToken);
         if (originalFence.IsError)
+        {
             return originalFence.Errors;
+        }
 
         var inventory = await sourceReader.LoadReversibleInventoryAsync(command, batch, receiptValue, cancellationToken);
         if (inventory.IsError)
+        {
             return inventory.Errors;
+        }
 
         return new ReversibleReceipt(receiptValue, inventory.Value);
     }

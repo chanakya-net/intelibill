@@ -45,20 +45,28 @@ public sealed class StockCount : BaseEntity
         Guid? stockTransactionId)
     {
         if (observedQuantity < 0 || countedQuantity < 0)
+        {
             return Error.Validation("StockCount.QuantityNegative", "Counted and observed quantities cannot be negative.");
+        }
 
         if (string.IsNullOrWhiteSpace(reason))
+        {
             return Error.Validation("StockCount.ReasonRequired", "A reason is required for a stock count.");
+        }
 
         if (reason.Trim().Length > MaxReasonLength)
+        {
             return Error.Validation("StockCount.ReasonTooLong", $"Reason cannot exceed {MaxReasonLength} characters.");
+        }
 
         var delta = countedQuantity - observedQuantity;
 
         // The links are the audit trail: a change without its movement, or a movement without a
         // change, is exactly the discrepancy this record exists to rule out.
         if ((delta == 0) != (inventoryAdjustmentId is null) || (delta == 0) != (stockTransactionId is null))
+        {
             return Error.Validation("StockCount.MovementLinkMismatch", "A count must link one movement exactly when its quantity changed.");
+        }
 
         var count = new StockCount
         {

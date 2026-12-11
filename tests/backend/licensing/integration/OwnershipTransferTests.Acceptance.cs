@@ -74,8 +74,13 @@ public sealed partial class OwnershipTransferTests
     private static Task<HttpResponseMessage> AcceptAsync(HttpClient caller, Guid transfer, Guid key,
         bool confirmed = true, int version = 1) =>
         caller.PostAsJsonAsync($"/api/billing/ownership-transfers/{transfer:D}/accept",
-            new { operationKey = key, expectedVersion = version, responsibilityPolicyVersion = "prospective-billing-owner/1",
-                acceptResponsibility = confirmed });
+            new
+            {
+                operationKey = key,
+                expectedVersion = version,
+                responsibilityPolicyVersion = "prospective-billing-owner/1",
+                acceptResponsibility = confirmed
+            });
 
     private static async Task<JsonElement[]> InboxAsync(HttpClient caller)
     {

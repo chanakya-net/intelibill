@@ -43,7 +43,10 @@ public sealed partial class CoverageReplacementTests
             """);
         var (quote, _) = await RenewAsync(p, term, "Month");
         for (var step = 0; step <= 12; step++)
+        {
             await PumpAtAsync(f, start.AddMinutes(step * 5));
+        }
+
         Assert.Equal(0L, await f.CountAsync("offline_device_observations", $"shop_id='{north.ShopId}'"));
         var incoming = p.Shops[3].ShopId;
         Assert.Equal(0L, await f.CountAsync("entitlement_outbox o JOIN entitlement_messages m USING(event_id)", $"""
@@ -100,7 +103,10 @@ public sealed partial class CoverageReplacementTests
             delivery.Transport.LeaseClock.Now = at;
             await delivery.ScanAsync(true);
             await delivery.DrainAsync(true);
-            if (deliverReceipts) await delivery.DrainAsync(false);
+            if (deliverReceipts)
+            {
+                await delivery.DrainAsync(false);
+            }
         }
         finally { session.Now = original; }
     }

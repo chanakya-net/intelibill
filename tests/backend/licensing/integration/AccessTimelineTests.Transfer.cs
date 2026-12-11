@@ -131,7 +131,10 @@ public sealed partial class AccessTimelineTests
         await ShopAccountClosureTests.ConsentAsync(payer, proposal.GetProperty("id").GetGuid());
         await ShopAccountClosureTests.ConsentAsync(second, proposal.GetProperty("id").GetGuid());
         using (var confirmed = await ShopAccountClosureTests.ConfirmAccountAsync(payer, account, proposal))
+        {
             Assert.True(confirmed.IsSuccessStatusCode, await confirmed.Content.ReadAsStringAsync());
+        }
+
         var closure = (Guid)(await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.Hosts.LicensingOwner,
             $"SELECT id FROM operational_closures WHERE account_id = '{account:D}' AND shop_id IS NULL"))!;
         var closedAt = (DateTime)(await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.Hosts.LicensingOwner,
@@ -148,7 +151,10 @@ public sealed partial class AccessTimelineTests
         var after = await ReadAsync(await support.SendAsync(HttpMethod.Get,
             OverviewPath(account, query: After(first.GetProperty("nextCursor").GetString()!, 1))));
         foreach (var view in new[] { first, after })
+        {
             Assert.Equal(closedAt, view.GetProperty("account").GetProperty("closedAt").GetDateTimeOffset().UtcDateTime);
+        }
+
         var history = await ItemsAsync(support, TimelinePath(account, second.ShopId));
         Assert.Single(history, row => Kind(row) == "AccountClosed" && Id(row) == closure);
         Assert.Single(history, row => Kind(row) == "ShopReopened");

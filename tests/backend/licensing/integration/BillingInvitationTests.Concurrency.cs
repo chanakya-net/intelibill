@@ -99,7 +99,9 @@ public sealed partial class BillingInvitationTests
               AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
             """, connection, transaction);
         while ((long)(await read.ExecuteScalarAsync(deadline.Token))! < 2)
+        {
             await Task.Delay(10, deadline.Token);
+        }
     }
 
     private static byte[] AcceptanceBody(string proof) =>

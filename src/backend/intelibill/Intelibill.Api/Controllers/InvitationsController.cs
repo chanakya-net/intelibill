@@ -35,7 +35,10 @@ public sealed class InvitationsController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<MembershipDto>>(
             new AcceptShopInvitationCommand(UserId!.Value, invitationId, request.Token)

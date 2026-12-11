@@ -36,7 +36,10 @@ public sealed class DiscountsController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<Intelibill.Application.Features.Expenses.DTOs.PaginatedList<DiscountRuleListItemDto>>>(
             new GetDiscountRulesQuery(UserId!.Value, ActiveShopId!.Value, status, ruleType, search, sort, page, pageSize),
@@ -51,7 +54,10 @@ public sealed class DiscountsController : AuthenticatedControllerBase
     public async Task<IActionResult> GetDiscountRule(Guid id, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<DiscountRuleDto>>(
             new GetDiscountRuleDetailQuery(UserId!.Value, ActiveShopId!.Value, id),
@@ -68,7 +74,10 @@ public sealed class DiscountsController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<DiscountRuleDto>>(
             new CreateDiscountRuleCommand(
@@ -98,7 +107,10 @@ public sealed class DiscountsController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<DiscountRuleDto>>(
             new ReplaceDiscountRuleCommand(
@@ -130,7 +142,10 @@ public sealed class DiscountsController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<DiscountRuleDto>>(
             new DisableDiscountRuleCommand(UserId!.Value, ActiveShopId!.Value, id, request.Reason, SessionClaims.TryRead(User)),
@@ -147,7 +162,10 @@ public sealed class DiscountsController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<DiscountRulePreviewDto>>(
             new PreviewDiscountRuleQuery(

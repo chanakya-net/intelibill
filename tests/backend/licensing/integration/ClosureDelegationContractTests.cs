@@ -45,7 +45,10 @@ public sealed class ClosureDelegationContractTests(
                 "NoFinancialChange")));
         // The owner's consent must come after the closure was saved, on the licensing clock.
         if (owner.DelegationClock is { } delegation)
+        {
             delegation.Now = delegation.Now.AddSeconds(1);
+        }
+
         var requests = await StepAsync(observer, "reopening requests listed", () => owner.Client.GetAsync(shop + "/reopening-requests"));
         var closure = requests.Body[0].GetProperty("closureId").GetGuid();
         await StepAsync(observer, "reopening consent recorded", () => owner.Client.PostAsJsonAsync(
@@ -80,7 +83,8 @@ public sealed class ClosureDelegationContractTests(
                 expectedVersion = review.GetProperty("closureVersion").GetInt64(),
                 ownerVersion = review.GetProperty("ownerVersion").GetInt64(),
                 workDigest = review.GetProperty("workDigest").GetString(),
-                reviewedKnownWork = true, consideredDeviceQueues = true,
+                reviewedKnownWork = true,
+                consideredDeviceQueues = true,
                 financialTreatment = "NoFinancialChange",
             }));
         await StepAsync(observer, "account closure confirmed", () => payer.Client.PostAsJsonAsync($"{path}/{proposal:D}/confirm",

@@ -65,7 +65,10 @@ public sealed class PlanVersion
     public PlanVersion Successor(Guid id, int versionNumber, PlanDraftFacts facts, Guid adminId, DateTimeOffset now)
     {
         if (Status == CatalogueVersionStatus.Draft || versionNumber <= VersionNumber)
+        {
             throw new InvalidOperationException("A successor retains its published source.");
+        }
+
         var version = new PlanVersion(id, PlanId, versionNumber, now, adminId)
         {
             Source = Source,
@@ -80,7 +83,10 @@ public sealed class PlanVersion
     public void Revise(PlanDraftFacts facts, Guid adminId, DateTimeOffset now)
     {
         if (Status != CatalogueVersionStatus.Draft)
+        {
             throw new InvalidOperationException("Only a draft plan version can be revised.");
+        }
+
         Name = facts.Name;
         MonthlyPricePaise = facts.MonthlyPricePaise;
         AnnualPricePaise = facts.AnnualPricePaise;
@@ -104,7 +110,10 @@ public sealed class PlanVersion
         if (Source == CatalogueSource.Unknown || prepared.VersionId != Id || prepared.PlanId != PlanId
             || prepared.ExpectedVersion != Revision || prepared.TrialPolicyVersionId != trial.Id
             || trial.Status != CatalogueVersionStatus.Published || trial.Source != Source)
+        {
             throw new InvalidOperationException("Publication requires matching confirmation evidence.");
+        }
+
         Transition(CatalogueVersionStatus.Draft, CatalogueVersionStatus.Published, prepared.AdminId, now);
         return new CataloguePublication(Id, prepared.AdminId, prepared.OperationKey, now);
     }
@@ -114,7 +123,10 @@ public sealed class PlanVersion
     {
         if (successor.PlanId != PlanId || successor.VersionNumber <= VersionNumber
             || successor.Status != CatalogueVersionStatus.Draft)
+        {
             throw new InvalidOperationException("A plan retirement needs evidence or a published successor.");
+        }
+
         Transition(CatalogueVersionStatus.Published, CatalogueVersionStatus.Retired, adminId, now);
     }
 
@@ -128,14 +140,22 @@ public sealed class PlanVersion
 
     private void Transition(CatalogueVersionStatus from, CatalogueVersionStatus to, Guid adminId, DateTimeOffset now)
     {
-        if (Status != from) throw new InvalidOperationException("Invalid catalogue lifecycle transition.");
+        if (Status != from)
+        {
+            throw new InvalidOperationException("Invalid catalogue lifecycle transition.");
+        }
+
         Status = to;
         Touch(adminId, now);
     }
 
     private void Touch(Guid adminId, DateTimeOffset now)
     {
-        if (now < UpdatedAt) throw new InvalidOperationException("A catalogue version is never updated in the past.");
+        if (now < UpdatedAt)
+        {
+            throw new InvalidOperationException("A catalogue version is never updated in the past.");
+        }
+
         Revision++;
         UpdatedAt = now;
         UpdatedByAdminId = adminId;

@@ -105,23 +105,23 @@ public sealed partial class CoverageExceptionTests(LicensingPostgreSqlFixture da
         string disposition, DateTimeOffset? observedPermitDeadline, Guid? outgoing = null, Guid? incoming = null,
         string reason = "Branch relocating mid-term before lease handback", bool ackSelection = true,
         bool ackAllocation = true, bool ackPermits = true, bool ackUnknown = true, int memberAllowance = 5) => new
-    {
-        operationKey = key,
-        outgoingShopId = outgoing ?? p.Shops[2].ShopId,
-        incomingShopId = incoming ?? p.Shops[3].ShopId,
-        requestedEarlyStartAt = earlyStart,
-        proposedPaidCutoverAt = paidCutover,
-        overlapDisposition = disposition,
-        reason,
-        observedCapacity = 3,
-        observedMemberAllowance = memberAllowance,
-        observedNormalRenewalAt = February29,
-        observedPermitDeadline,
-        acknowledgedShopSelection = ackSelection,
-        acknowledgedRemainingAccessAllocation = ackAllocation,
-        acknowledgedExistingPermits = ackPermits,
-        acknowledgedUnknownDisconnectedQueues = ackUnknown,
-    };
+        {
+            operationKey = key,
+            outgoingShopId = outgoing ?? p.Shops[2].ShopId,
+            incomingShopId = incoming ?? p.Shops[3].ShopId,
+            requestedEarlyStartAt = earlyStart,
+            proposedPaidCutoverAt = paidCutover,
+            overlapDisposition = disposition,
+            reason,
+            observedCapacity = 3,
+            observedMemberAllowance = memberAllowance,
+            observedNormalRenewalAt = February29,
+            observedPermitDeadline,
+            acknowledgedShopSelection = ackSelection,
+            acknowledgedRemainingAccessAllocation = ackAllocation,
+            acknowledgedExistingPermits = ackPermits,
+            acknowledgedUnknownDisconnectedQueues = ackUnknown,
+        };
 
     internal static async Task<SubscriptionRenewalFixture> StartPermitFixtureAsync(
         LicensingPostgreSqlFixture db,
@@ -135,13 +135,13 @@ public sealed partial class CoverageExceptionTests(LicensingPostgreSqlFixture da
         var checkout = await SimulatorPurchaseFixture.StartAsync(db, business, licensingSettings, browser: browser,
             observeDelegation: observeDelegation,
             merchantExtras: new Dictionary<string, string?>
-        {
-            ["Jwt:AccessTokenExpiryMinutes"] = "360",
-            ["OfflineLicensePermit:LocalKeyId"] = "coverage-exception-test",
-            ["OfflineLicensePermit:LocalPrivateKeyPem"] = key.ExportPkcs8PrivateKeyPem(),
-        }, merchantServices: services => services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-            .PostConfigure<TimeProvider>((options, clock) => options.TokenValidationParameters.LifetimeValidator =
-                (nbf, exp, _, _) => nbf <= clock.GetUtcNow().UtcDateTime && exp > clock.GetUtcNow().UtcDateTime));
+            {
+                ["Jwt:AccessTokenExpiryMinutes"] = "360",
+                ["OfflineLicensePermit:LocalKeyId"] = "coverage-exception-test",
+                ["OfflineLicensePermit:LocalPrivateKeyPem"] = key.ExportPkcs8PrivateKeyPem(),
+            }, merchantServices: services => services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+                .PostConfigure<TimeProvider>((options, clock) => options.TokenValidationParameters.LifetimeValidator =
+                    (nbf, exp, _, _) => nbf <= clock.GetUtcNow().UtcDateTime && exp > clock.GetUtcNow().UtcDateTime));
         var f = new SubscriptionRenewalFixture(checkout);
         f.At(at);
         return f;
@@ -177,7 +177,10 @@ public sealed partial class CoverageExceptionTests(LicensingPostgreSqlFixture da
             var permit = await DevicePermitObservationTests.Run.IssuePermitAsync(shop, device);
             f.Checkout.Delivery.Transport.LeaseClock.Now = at.AddSeconds(1);
             if (deliverObservation)
+            {
                 await f.Checkout.Delivery.DrainAsync(false);
+            }
+
             return permit;
         }
         finally

@@ -18,15 +18,23 @@ public sealed class UpdateShopCommandHandler(ShopSetupAccess access, IBankAccoun
                 var accounts = await banks.FindAsync(x => x.ShopId == shop.Id, token);
                 var decision = lease.CurrentDecision();
                 if (ShopSetupAccess.Denial(decision, allowSetup: true, allowRecovery: true) is { } denied)
+                {
                     return denied;
+                }
 
                 var before = ProtectedIdentity(shop);
                 var updated = shop.UpdateDetails(command.Name, command.Address, command.City, command.State,
                     command.Pincode, command.ContactPerson, command.MobileNumber, command.GstNumber);
                 if (ShopSetupAccess.Denial(decision, allowSetup: true) is { } restricted &&
                     (updated.IsError || before != ProtectedIdentity(shop)))
+                {
                     return restricted;
-                if (updated.IsError) return updated.Errors;
+                }
+
+                if (updated.IsError)
+                {
+                    return updated.Errors;
+                }
 
                 return ShopDetailsDto.From(shop, accounts.Count > 0 ? accounts[0] : null, ShopSetupAccess.Hint(shop.Id, ShopRole.Owner, decision));
             }, ct);

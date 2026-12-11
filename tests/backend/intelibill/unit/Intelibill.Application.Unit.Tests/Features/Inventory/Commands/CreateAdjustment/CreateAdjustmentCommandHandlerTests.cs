@@ -330,7 +330,9 @@ public sealed class CreateAdjustmentCommandHandlerTests
 
         Assert.Equal(accepted, !result.IsError);
         if (!accepted)
+        {
             Assert.Equal("Inventory.QuantityPrecisionExceeded", result.FirstError.Code);
+        }
     }
 
     private readonly IShopRepository _shops = BusinessTestDoubles.AnyShop();

@@ -16,10 +16,16 @@ public sealed class ReadPaymentReviewQueryHandler(IPaymentReviewDecisionStore re
         return reviews.InReviewScopeAsync<PaymentReviewDetail>(caller, account, true, async (_, token) =>
         {
             if (await reviews.FindCaseAsync(account, id, token) is not { } review)
+            {
                 return Errors.PaymentReview.CaseNotFound;
+            }
+
             await reviews.UseReviewOrderAsync(review.OrderId, token);
             if (await orders.FindAsync(account, review.OrderId, false, token) is not { Quote: var quote })
+            {
                 return Errors.PaymentReview.CaseNotFound;
+            }
+
             var decision = await reviews.FindDecisionAsync(account, id, false, token);
             var attempt = review.AttemptId is { } attemptId
                 ? await payments.FindAttemptAsync(account, attemptId, false, token)

@@ -20,7 +20,10 @@ public class OfflineInvoiceDocumentContractTests
         using var contract = LoadContract();
         var names = new TheoryData<string>();
         foreach (var testCase in contract.RootElement.GetProperty("cases").EnumerateArray())
+        {
             names.Add(testCase.GetProperty("name").GetString()!);
+        }
+
         return names;
     }
 
@@ -42,11 +45,15 @@ public class OfflineInvoiceDocumentContractTests
         for (var i = 0; i < lines.Count; i++)
         {
             if (lines[i].ItemId is { } itemId && OptionalString(inputs[i], "documentUnit") is { } unit)
+            {
                 documentUnits[itemId] = unit;
+            }
 
             var classKey = lines[i].LineType == SaleLineType.Service ? lines[i].ServiceId : lines[i].ItemId;
             if (classKey is { } key && OptionalString(inputs[i], "supplyClass") is { } rawClass)
+            {
                 supplyClasses[key] = Enum.Parse<GstSupplyClass>(rawClass);
+            }
         }
 
         var sale = Sale.Record(

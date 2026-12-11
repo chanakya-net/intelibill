@@ -60,7 +60,10 @@ public class AuthSessionServiceTests
         shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         var membership = ShopMembership.Create(shop.Id, user.Id, role, true);
         if (status != MembershipStatus.Active)
+        {
             membership.ChangeAuthority(role, status);
+        }
+
         shop.AddMembership(membership);
         user.AddShopMembership(membership);
         return user;

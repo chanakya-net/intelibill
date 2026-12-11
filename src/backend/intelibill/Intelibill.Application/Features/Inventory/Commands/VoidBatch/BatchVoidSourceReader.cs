@@ -24,10 +24,14 @@ public sealed class BatchVoidSourceReader(
     {
         var batch = await inventoryBatchRepository.GetByIdAsync(command.BatchId, cancellationToken);
         if (batch is null || batch.ShopId != command.ActiveShopId)
+        {
             return Errors.Inventory.BatchNotFound;
+        }
 
         if (batch.IsVoided)
+        {
             return Errors.Inventory.BatchAlreadyVoided;
+        }
 
         return batch;
     }
@@ -49,10 +53,14 @@ public sealed class BatchVoidSourceReader(
         }
 
         if (receiptValue.SupplierBillId.HasValue)
+        {
             return Errors.SupplierBill.LotOnBill;
+        }
 
         if (receiptValue.SupplierId is null)
+        {
             return SupplierMissingError();
+        }
 
         return receiptValue;
     }
@@ -80,7 +88,9 @@ public sealed class BatchVoidSourceReader(
 
         var inventory = await inventoryRepository.GetByItemAsync(command.ActiveShopId, batch.ItemId, cancellationToken);
         if (inventory is null)
+        {
             return Errors.Inventory.InventoryAggregateNotFound;
+        }
 
         return inventory;
     }

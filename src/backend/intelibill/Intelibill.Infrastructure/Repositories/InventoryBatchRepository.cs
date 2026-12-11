@@ -88,13 +88,25 @@ internal sealed class InventoryBatchRepository(ApplicationDbContext context)
     {
         var query = DbSet.AsNoTracking().Where(batch => batch.ShopId == filter.ShopId);
         if (filter.BatchId is { } batchId)
+        {
             query = query.Where(batch => batch.Id == batchId);
+        }
+
         if (filter.IsVoided is { } isVoided)
+        {
             query = query.Where(batch => batch.IsVoided == isVoided);
+        }
+
         if (filter.From is { } from)
+        {
             query = query.Where(batch => batch.CreatedAt >= from);
+        }
+
         if (filter.To is { } to)
+        {
             query = query.Where(batch => batch.CreatedAt < to);
+        }
+
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var pattern = "%" + EscapeLikePattern(filter.Search.Trim()) + "%";
@@ -106,7 +118,9 @@ internal sealed class InventoryBatchRepository(ApplicationDbContext context)
 
         var totalCount = await query.CountAsync(cancellationToken);
         if (totalCount == 0)
+        {
             return new([], 0, 1);
+        }
 
         // A refresh can remove the last row from a filtered page.
         var lastPage = (totalCount - 1) / filter.PageSize + 1;

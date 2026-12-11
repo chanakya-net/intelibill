@@ -82,7 +82,10 @@ public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture datab
         var adminRoot = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
         var playwright = new ProcessStartInfo("bun") { WorkingDirectory = adminRoot, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.billing-accounts.config.ts" })
+        {
             playwright.ArgumentList.Add(argument);
+        }
+
         playwright.Environment["NODE_PATH"] = Path.Combine(adminRoot, "node_modules");
         playwright.Environment["BILLING_ACCOUNTS_MERCHANT_WEB"] = merchantWeb;
         playwright.Environment["BILLING_ACCOUNTS_LICENSING_API"] = licensingOrigin.AbsoluteUri;
@@ -102,12 +105,17 @@ public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture datab
         var errors = await stderr;
         var browserArtifacts = Path.Combine(evidence, "browser");
         if (Directory.Exists(browserArtifacts))
+        {
             Directory.Delete(browserArtifacts, recursive: true);
+        }
 
         var file = Path.Combine(evidence, "observations.json");
         Assert.True(run.Process.ExitCode == 0 && File.Exists(file), errors);
         if (!OperatingSystem.IsWindows())
+        {
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
+        }
+
         var text = await File.ReadAllTextAsync(file, cancellationToken);
         Assert.DoesNotContain("Bearer", text, StringComparison.Ordinal);
         Assert.DoesNotContain(BillingDelegationTests.Password, text, StringComparison.Ordinal);
@@ -139,6 +147,8 @@ internal sealed class BillingAccountsBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("BILLING_ACCOUNTS_RUN_BROWSER") != "1")
+        {
             Skip = "Set BILLING_ACCOUNTS_RUN_BROWSER=1 after building the shipping merchant web application.";
+        }
     }
 }

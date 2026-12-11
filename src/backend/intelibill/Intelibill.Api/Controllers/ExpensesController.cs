@@ -32,7 +32,10 @@ public sealed class ExpensesController : AuthenticatedControllerBase
     public async Task<IActionResult> RecordExpense([FromBody] RecordExpenseRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<ExpenseDto>>(
             new RecordExpenseCommand(
@@ -63,7 +66,10 @@ public sealed class ExpensesController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<ExpenseDto>>(
             new CorrectExpenseCommand(
@@ -95,7 +101,10 @@ public sealed class ExpensesController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var query = new GetExpensesQuery(UserId!.Value, ActiveShopId!.Value, search, page, pageSize, status);
         var validation = await new GetExpensesQueryValidator().ValidateAsync(query, cancellationToken);
@@ -117,7 +126,10 @@ public sealed class ExpensesController : AuthenticatedControllerBase
     public async Task<IActionResult> GetExpense(Guid id, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<ExpenseDto>>(
             new GetExpenseDetailQuery(UserId!.Value, ActiveShopId!.Value, id),
@@ -131,7 +143,10 @@ public sealed class ExpensesController : AuthenticatedControllerBase
     public async Task<IActionResult> GetCategories(CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<IReadOnlyList<ExpenseCategoryDto>>>(
             new GetExpenseCategoriesQuery(UserId!.Value, ActiveShopId!.Value),

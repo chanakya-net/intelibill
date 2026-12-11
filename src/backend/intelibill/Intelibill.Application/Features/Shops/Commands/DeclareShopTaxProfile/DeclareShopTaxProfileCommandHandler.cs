@@ -36,11 +36,15 @@ public sealed class DeclareShopTaxProfileCommandHandler(
                 var accounts = await banks.FindAsync(x => x.ShopId == shop.Id, token);
                 var decision = lease.CurrentDecision();
                 if (ShopSetupAccess.Denial(decision, allowSetup: true) is { } denied)
+                {
                     return denied;
+                }
 
                 var applied = await ApplyAtomicDeclarationAsync(shop, command, now, token);
                 if (applied.IsError)
+                {
                     return applied.Errors;
+                }
 
                 return ShopDetailsDto.From(
                     shop,
@@ -49,7 +53,9 @@ public sealed class DeclareShopTaxProfileCommandHandler(
             },
             ct);
         if (!result.IsError)
+        {
             await updates.NotifyShopUpdateAsync("ShopTaxProfileChanged", command.ShopId, [], now, CancellationToken.None);
+        }
 
         return result;
     }
@@ -66,7 +72,9 @@ public sealed class DeclareShopTaxProfileCommandHandler(
 
         var declared = Declare(shop, command.Profile, command.GstNumber, command.UserId, now);
         if (declared.IsError)
+        {
             return declared.Errors;
+        }
 
         var regimeOrGstinChanged = previousRegime != shop.TaxRegime
             || !string.Equals(previousGstNumber, shop.GstNumber, StringComparison.Ordinal);
@@ -80,7 +88,9 @@ public sealed class DeclareShopTaxProfileCommandHandler(
                 shop.GstNumber,
                 now);
             if (earliest.HasValue)
+            {
                 return DomainErrors.TaxProfile.ActiveOfflineLeasesRemain(earliest.Value);
+            }
         }
 
         var businessDay = businessClock.GetBusinessDay(now, shop.BusinessTimeZoneId);
@@ -88,7 +98,9 @@ public sealed class DeclareShopTaxProfileCommandHandler(
         {
             var dateResult = shop.DeclareGstRegistrationDate(command.GstRegistrationDate.Value, businessDay.Date);
             if (dateResult.IsError)
+            {
                 return dateResult.Errors;
+            }
         }
 
         var needsSeriesClaim = shop.TaxRegime is TaxRegime.Regular or TaxRegime.Composition
@@ -105,7 +117,9 @@ public sealed class DeclareShopTaxProfileCommandHandler(
                 DocumentNature.Invoice);
             var claimed = await invoiceNumberAllocator.ClaimSeriesAsync(series, ct);
             if (claimed.IsError)
+            {
                 return claimed.Errors;
+            }
         }
 
         return Result.Success;

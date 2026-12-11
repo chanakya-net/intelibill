@@ -24,7 +24,9 @@ public sealed class RedeemRecoveryResetCommandHandler(IAdminRecoveryStore store,
             var now = clock.Time.GetUtcNow();
             var reset = admin is null || digest is null ? null : await store.LockResetAsync(admin.Id, digest, token);
             if (!verified || admin is not { DeactivatedAt: null, MfaEnrolledAt: null } || reset?.IsOpen(now) != true)
+            {
                 return AdminRecoveryProofs.Refuse(store, audit, admin?.Id, now);
+            }
 
             reset.Redeem(now);
             await store.RevokeEnrollmentAsync(admin.Id, now, token);

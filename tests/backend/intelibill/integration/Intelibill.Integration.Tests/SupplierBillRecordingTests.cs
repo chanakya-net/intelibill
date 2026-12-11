@@ -294,8 +294,16 @@ public sealed partial class SupplierBillRecordingTests : IAsyncLifetime
         var barcode = $"B-{Guid.NewGuid():N}";
         var intake = await JsonAsync(await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = $"Bill test item {barcode}", barcode, hsnCode = "1006", uom = "pcs", batchNumber = "Intake",
-            quantity = 1, totalPurchaseCost = 100, mrp = 150, salesPrice = 120, supplierId = supplier,
+            itemName = $"Bill test item {barcode}",
+            barcode,
+            hsnCode = "1006",
+            uom = "pcs",
+            batchNumber = "Intake",
+            quantity = 1,
+            totalPurchaseCost = 100,
+            mrp = 150,
+            salesPrice = 120,
+            supplierId = supplier,
         }));
         var itemId = intake.GetProperty("itemId").GetGuid();
         var draft = await JsonAsync(await client.PostAsJsonAsync("/api/purchase-orders", new

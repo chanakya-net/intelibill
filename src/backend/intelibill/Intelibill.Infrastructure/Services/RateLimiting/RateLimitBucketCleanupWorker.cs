@@ -24,7 +24,8 @@ internal sealed partial class RateLimitBucketCleanupWorker(
         using var timer = new PeriodicTimer(options.Value.CleanupInterval, clock);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            try { await DeleteExpiredAsync(stoppingToken); }
+            try
+            { await DeleteExpiredAsync(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             // Type only: a provider message can quote the connection or the statement.
             catch (Exception exception) { LogCleanupFailure(logger, exception.GetType().Name); }

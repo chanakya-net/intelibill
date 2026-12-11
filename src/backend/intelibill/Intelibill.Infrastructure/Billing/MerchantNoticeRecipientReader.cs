@@ -41,9 +41,14 @@ internal sealed class MerchantNoticeRecipientReader(
         CancellationToken ct)
     {
         if (!request.IsValid())
+        {
             return Errors.Notifications.RecipientAuthorityInvalid;
+        }
+
         if (request.Deadline <= transportClock.GetUtcNow() || request.Deadline > proof.ExpiresAt)
+        {
             return Errors.Notifications.RecipientAuthorityUnauthorized;
+        }
 
         try
         {
@@ -72,7 +77,9 @@ internal sealed class MerchantNoticeRecipientReader(
         }
 
         if (!await projection.ConsumeAsync(proof, ct))
+        {
             return Errors.Notifications.RecipientAuthorityUnauthorized;
+        }
 
         var observedAt = EntitlementSnapshotsV1.Instant(businessClock);
         var (affiliationMatches, shopMembers, nextCursor) = await ReadShopRosterIfBoundAsync(request, ct);
@@ -81,7 +88,9 @@ internal sealed class MerchantNoticeRecipientReader(
             : [];
 
         if (transportClock.GetUtcNow() >= request.Deadline)
+        {
             return Errors.Notifications.RecipientAuthorityUnauthorized;
+        }
 
         await tx.CommitAsync(ct);
         return new NoticeRecipientAuthorityResponseV1(
@@ -102,11 +111,15 @@ internal sealed class MerchantNoticeRecipientReader(
         CancellationToken ct)
     {
         if (request.ShopId is not { } targetShop || request.AffiliationRequestId is not { } affiliationId)
+        {
             return (true, [], null);
+        }
 
         var matches = await MatchesKnownAffiliationAsync(targetShop, request.AccountId, affiliationId, ct);
         if (!matches)
+        {
             return (false, [], null);
+        }
 
         var (members, nextCursor) = await ReadShopMemberPageAsync(targetShop, request.AfterUserId, request.PageSize, ct);
         return (true, members, nextCursor);
@@ -178,7 +191,9 @@ internal sealed class MerchantNoticeRecipientReader(
                     };
 
         if (afterUserId is { } cursor)
+        {
             query = query.Where(row => row.Id.CompareTo(cursor) > 0);
+        }
 
         var rows = await query
             .OrderBy(row => row.Id)

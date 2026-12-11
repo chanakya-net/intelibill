@@ -38,7 +38,10 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<ReconciliationCasePageDto>>(
             new GetReconciliationCasesQuery(UserId!.Value, ActiveShopId!.Value, status, page, pageSize),
@@ -52,7 +55,10 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
     public async Task<IActionResult> GetCase(Guid caseId, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<ReconciliationCaseDto>>(
             new GetReconciliationCaseQuery(UserId!.Value, ActiveShopId!.Value, caseId),
@@ -73,10 +79,15 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         if (request is null)
+        {
             return new List<Error> { Errors.Reconciliation.UnknownAction }.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<ReconciliationCaseDto>>(
             new ResolveReconciliationCaseCommand(
@@ -113,11 +124,16 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var bundle = request is null ? null : ReadBundle(request.Bundle);
         if (bundle is null)
+        {
             return new List<Error> { Errors.Recovery.BundleInvalid }.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<RecoverySubmissionResultDto>>(
             new SubmitRecoveryBundleCommand(
@@ -135,7 +151,9 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
     private static RecoveryBundle? ReadBundle(JsonElement bundle)
     {
         if (bundle.ValueKind != JsonValueKind.Object)
+        {
             return null;
+        }
 
         if (!TryGetString(bundle, "format", out var format)
             || !bundle.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var versionNumber)
@@ -156,7 +174,9 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
     {
         value = string.Empty;
         if (!element.TryGetProperty(name, out var property) || property.ValueKind != JsonValueKind.String)
+        {
             return false;
+        }
 
         value = property.GetString()!;
         return true;

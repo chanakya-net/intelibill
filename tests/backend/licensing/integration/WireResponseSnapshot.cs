@@ -59,7 +59,10 @@ internal sealed partial class WireResponseSnapshot
             ["body"] = CaptureBody(response.Content.Headers.ContentType?.MediaType, body),
         };
         if (IsCompactJson(response.Content.Headers.ContentType?.MediaType, body) is { } compact)
+        {
             snapshot["compactJson"] = compact;
+        }
+
         return snapshot;
     }
 
@@ -68,7 +71,10 @@ internal sealed partial class WireResponseSnapshot
     private static bool? IsCompactJson(string? mediaType, byte[] body)
     {
         if (body.Length == 0 || mediaType is null || !mediaType.Contains("json", StringComparison.OrdinalIgnoreCase))
+        {
             return null;
+        }
+
         try
         {
             return JsonNode.Parse(body)?.ToJsonString() == Encoding.UTF8.GetString(body);
@@ -84,14 +90,20 @@ internal sealed partial class WireResponseSnapshot
     private JsonNode? CaptureBody(string? mediaType, byte[] body)
     {
         if (body.Length == 0)
+        {
             return null;
+        }
+
         if (mediaType is not null && mediaType.Contains("json", StringComparison.OrdinalIgnoreCase))
         {
             try
             {
                 var parsed = JsonNode.Parse(body);
                 if (parsed is not null)
+                {
                     Stabilize?.Invoke(parsed);
+                }
+
                 return Normalize(parsed, propertyName: null);
             }
             catch (JsonException)
@@ -101,7 +113,10 @@ internal sealed partial class WireResponseSnapshot
         }
 
         if (mediaType is not null && mediaType.StartsWith("text/", StringComparison.OrdinalIgnoreCase))
+        {
             return new JsonObject { ["text"] = Text(Encoding.UTF8.GetString(body)) };
+        }
+
         return new JsonObject
         {
             ["bytes"] = body.Length,
@@ -116,7 +131,10 @@ internal sealed partial class WireResponseSnapshot
             case JsonObject obj:
                 var copy = new JsonObject();
                 foreach (var (name, value) in obj)
+                {
                     copy[name] = Normalize(value, name);
+                }
+
                 return copy;
             case JsonArray array:
                 return new JsonArray(array.Select(item => Normalize(item, propertyName)).ToArray());
@@ -130,19 +148,31 @@ internal sealed partial class WireResponseSnapshot
     private string NormalizeString(string? propertyName, string value)
     {
         if (propertyName is not null && propertyName.Equals("traceId", StringComparison.OrdinalIgnoreCase))
+        {
             return "{traceId}";
+        }
+
         if (propertyName is not null && SecretProperties.Contains(propertyName) && value.Length > 0)
+        {
             return "{secret}";
+        }
+
         return Text(value);
     }
 
     private string NormalizeHeader(string name, string value)
     {
         if (name.Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase))
+        {
             return NormalizeCookie(value);
+        }
+
         if (name.EndsWith("-Proof", StringComparison.OrdinalIgnoreCase)
             || name.EndsWith("-Signature", StringComparison.OrdinalIgnoreCase))
+        {
             return value.Length == 0 ? "" : "{signature}";
+        }
+
         return Text(value);
     }
 

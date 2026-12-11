@@ -52,8 +52,14 @@ public sealed partial class DevicePermitObservationTests
         // Deliveries racing each other and a provider read all finish; every observation is kept once.
         var racing = Enumerable.Range(0, 6).Select(index => index % 2 == 0
             ? Window(template, device, issued.NotBefore.AddHours(4 + index), issued.NotBefore.AddHours(31 + index))
-            : template with { EventId = Guid.NewGuid(), DeviceRef = device, Observation = OfflineDeviceObservationsV1.OfflineSync,
-                ObservedAt = issued.NotBefore.AddHours(4 + index), Permit = null }).ToArray();
+            : template with
+            {
+                EventId = Guid.NewGuid(),
+                DeviceRef = device,
+                Observation = OfflineDeviceObservationsV1.OfflineSync,
+                ObservedAt = issued.NotBefore.AddHours(4 + index),
+                Permit = null
+            }).ToArray();
         var posts = racing.Select(async observation =>
         {
             using var response = await run.PostAsync(observation);
@@ -73,7 +79,9 @@ public sealed partial class DevicePermitObservationTests
     private static OfflineDeviceObservationV1 Window(OfflineDeviceObservationV1 template, string device, DateTimeOffset from,
         DateTimeOffset until) => template with
         {
-            EventId = Guid.NewGuid(), DeviceRef = device, ObservedAt = from,
+            EventId = Guid.NewGuid(),
+            DeviceRef = device,
+            ObservedAt = from,
             Permit = template.Permit! with { PermitId = Guid.NewGuid(), NotBefore = from, ValidUntil = until },
         };
 }

@@ -36,7 +36,9 @@ public sealed class KeyVaultJwtValidationKeyProvider
     {
         // An unverified issuer may rule a key out. Signature, issuer, audience and lifetime validation still govern acceptance.
         if (!string.Equals(securityToken.Issuer, _options.Issuer, StringComparison.Ordinal))
+        {
             return [];
+        }
 
         lock (_gate)
         {
@@ -50,7 +52,9 @@ public sealed class KeyVaultJwtValidationKeyProvider
             }
 
             if (kid is null)
+            {
                 return _enabled.Values;
+            }
 
             return _enabled.TryGetValue(kid, out var key) ? [key] : [];
         }
@@ -76,7 +80,9 @@ public sealed class KeyVaultJwtValidationKeyProvider
         {
             var fields = PemEncoding.Find(pem);
             if (!pem.AsSpan(fields.Label).SequenceEqual("PUBLIC KEY"))
+            {
                 throw new CryptographicException("JWT verification requires a public key PEM.");
+            }
 
             using var rsa = RSA.Create();
             rsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(pem[fields.Base64Data]), out _);

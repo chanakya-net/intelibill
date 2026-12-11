@@ -18,17 +18,25 @@ internal sealed partial class MerchantClosureConsentStore
         Func<ClosureAccess, Task<ErrorOr<T>>> action, CancellationToken ct)
     {
         if (!input.IsValid())
+        {
             return Error.Validation("Closure.AcknowledgementRequired", "Review the outstanding work and consider disconnected device queues.");
+        }
+
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var entered = await EnterAsync(caller, shop, ct);
             if (entered.IsError)
+            {
                 return entered.Errors;
+            }
 
             var result = await action(entered.Value);
             if (!result.IsError)
+            {
                 await transaction.CommitAsync(ct);
+            }
+
             return result;
         }
         catch (Exception error) when (error is NpgsqlException or TimeoutException)
@@ -55,15 +63,22 @@ internal sealed partial class MerchantClosureConsentStore
         var currentBinding = target.ShopId == binding.ShopId && target.AffiliationRequestId == binding.AffiliationRequestId &&
             target.ClosureVersion == input.ExpectedVersion && owner.Version == input.OwnerVersion;
         if (prior is not null)
+        {
             return MatchesRequest(prior, access, input, proposalId, isAccountClosure) &&
                 prior.ScopeDigest == scopeDigest
                 ? new RecordedClosureConsent(prior.Id, request) : MerchantBillingErrors.PayloadMismatch;
+        }
+
         if (!currentBinding)
+        {
             return Stale;
+        }
 
         var review = await ReadReviewAsync(access, ct);
         if (review.ClosureVersion != input.ExpectedVersion || review.WorkDigest != input.WorkDigest)
+        {
             return Stale;
+        }
 
         var consentId = Guid.NewGuid();
         await InsertConsentAsync(consentId, review, owner, proposalId, isAccountClosure, input.OperationKey, scopeDigest, ct);
@@ -82,9 +97,16 @@ internal sealed partial class MerchantClosureConsentStore
         WithConsentAccessAsync<OwnerClosureNoticeV1?>(caller, shop, input, async access =>
         {
             var row = await ConsentRows(shop).SingleOrDefaultAsync(row => row.OperationKey == input.OperationKey, ct);
-            if (row is null) return (OwnerClosureNoticeV1?)null;
+            if (row is null)
+            {
+                return (OwnerClosureNoticeV1?)null;
+            }
+
             if (!MatchesRequest(row, access, input, proposal, true))
+            {
                 return MerchantBillingErrors.PayloadMismatch;
+            }
+
             return new OwnerClosureNoticeV1(row.AccountId, row.AffiliationId, proposal, row.ScopeDigest, row.OperationKey,
                 row.OwnerVersion != access.Owner.Version || row.MembershipId != access.Owner.MembershipId, row.Id);
         }, ct);

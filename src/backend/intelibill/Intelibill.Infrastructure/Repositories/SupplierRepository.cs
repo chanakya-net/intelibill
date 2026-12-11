@@ -26,7 +26,11 @@ internal sealed class SupplierRepository(ApplicationDbContext context)
                 || (p.Gstin != null && p.Gstin.StartsWith(gstinPrefix)));
         }
         var status = query.Status.Trim().ToLowerInvariant();
-        if (status != "all") parties = parties.Where(p => p.IsActive == (status == "active"));
+        if (status != "all")
+        {
+            parties = parties.Where(p => p.IsActive == (status == "active"));
+        }
+
         var count = await parties.CountAsync(cancellationToken);
         var items = await parties.OrderBy(p => p.IsSystem ? "Unassigned" : p.Name).ThenBy(p => p.Id)
             .Skip(checked((query.PageNumber - 1) * query.PageSize)).Take(query.PageSize).ToListAsync(cancellationToken);

@@ -12,7 +12,9 @@ public sealed class EditBillingMemberNameCommandHandler(IBillingDelegationAccess
     {
         var (delegation, request) = message;
         if (!BillingInvitationsV1.TryNormalizeDisplayName(request.DisplayName, out var name))
+        {
             return Task.FromResult<ErrorOr<BillingMemberV1>>(Errors.Billing.DelegationInvalid);
+        }
 
         return access.ExecuteAsync<BillingMemberV1>(delegation, async (scope, ct) =>
             await store.EditOwnNameAsync(delegation.AccountId!.Value, scope.ActorId, name, ct) is { } row

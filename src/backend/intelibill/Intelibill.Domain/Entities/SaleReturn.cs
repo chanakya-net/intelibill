@@ -34,11 +34,23 @@ public sealed class SaleReturn : BaseEntity
 
     public ErrorOr<Success> RecordRefundEvidence(TenderLine? tender, bool confirmed)
     {
-        if (RefundConfirmed.HasValue) return Error.Conflict("Till.EvidenceAlreadyRecorded", "Refund evidence is immutable.");
+        if (RefundConfirmed.HasValue)
+        {
+            return Error.Conflict("Till.EvidenceAlreadyRecorded", "Refund evidence is immutable.");
+        }
+
         var external = PayoutDestination == ReturnPayoutDestination.Refund ? PayoutAmount : 0m;
         var valid = TenderLine.ValidateLines(tender is null ? [] : [tender], external);
-        if (valid.IsError) return valid.Errors;
-        if (confirmed != (external > 0)) return Error.Validation("Till.RefundConfirmationInvalid", "Confirm the actual external refund.");
+        if (valid.IsError)
+        {
+            return valid.Errors;
+        }
+
+        if (confirmed != (external > 0))
+        {
+            return Error.Validation("Till.RefundConfirmationInvalid", "Confirm the actual external refund.");
+        }
+
         RefundTender = tender;
         RefundConfirmed = confirmed;
         return Result.Success;
@@ -46,15 +58,26 @@ public sealed class SaleReturn : BaseEntity
 
     public ErrorOr<Success> RecordVoidSettlementEvidence(TillSettlementEvidence evidence)
     {
-        if (VoidSettlementEvidence is not null) return Error.Conflict("Till.EvidenceAlreadyRecorded", "Void evidence is immutable.");
+        if (VoidSettlementEvidence is not null)
+        {
+            return Error.Conflict("Till.EvidenceAlreadyRecorded", "Void evidence is immutable.");
+        }
+
         var valid = evidence.Validate();
-        if (valid.IsError) return valid.Errors;
+        if (valid.IsError)
+        {
+            return valid.Errors;
+        }
+
         if (evidence.Disposition != TillSettlementDisposition.NoPhysicalMovement &&
             (evidence.Disposition != TillSettlementDisposition.MoneyReceived
              || RefundConfirmed != true
              || RefundTender is null
              || evidence.Tender!.AppliedAmount != RefundTender.AppliedAmount))
+        {
             return Error.Validation("Till.SettlementDirectionInvalid", "Recovery requires the whole original evidenced external payout.");
+        }
+
         VoidSettlementEvidence = evidence;
         return Result.Success;
     }
@@ -190,7 +213,10 @@ public sealed class SaleReturn : BaseEntity
 
         // A held line's quarantine root names this return before EF Core fixes up the foreign key on save.
         foreach (var item in items)
+        {
             item.BelongTo(saleReturn.Id);
+        }
+
         saleReturn._items.AddRange(items);
         saleReturn.RaiseRecordedEvent();
         return saleReturn;
@@ -286,10 +312,14 @@ public sealed class SaleReturn : BaseEntity
     public ErrorOr<Success> PostAccounting(ReturnAccountingSnapshot snapshot)
     {
         if (AccountingStatus.HasValue)
+        {
             return Errors.Sale.ReturnAccountingAlreadyPosted;
+        }
 
         if (IsVoided)
+        {
             return Errors.Sale.ReturnAccountingVoided;
+        }
 
         var itemsBySaleItemId = _items.ToDictionary(i => i.SaleItemId);
         if (snapshot.Lines.Count != itemsBySaleItemId.Count
@@ -302,10 +332,14 @@ public sealed class SaleReturn : BaseEntity
 
         var settlementValidation = ValidateSettlements(snapshot.Settlements);
         if (settlementValidation.IsError)
+        {
             return settlementValidation.Errors;
+        }
 
         foreach (var line in snapshot.Lines)
+        {
             itemsBySaleItemId[line.SaleItemId].PostAccounting(line);
+        }
 
         var sequence = 1;
         foreach (var settlement in snapshot.Settlements)
@@ -340,7 +374,9 @@ public sealed class SaleReturn : BaseEntity
             .Sum(s => s.Amount);
 
         if (receivable != DueReductionAmount || payout != PayoutAmount)
+        {
             return Errors.Sale.ReturnAccountingSettlementMismatch;
+        }
 
         foreach (var settlement in settlements)
         {
@@ -353,7 +389,9 @@ public sealed class SaleReturn : BaseEntity
             };
 
             if (!destinationMatches)
+            {
                 return Errors.Sale.ReturnAccountingSettlementInvalid;
+            }
         }
 
         return Result.Success;

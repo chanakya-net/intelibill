@@ -1,5 +1,6 @@
 using Intelibill.Domain.Entities;
 namespace Intelibill.Domain.Interfaces.Repositories;
+
 public interface IBatchDispositionRepository
 {
     /// <summary>Locks the batch's item total row, then the batch row, for the rest of the transaction.</summary>

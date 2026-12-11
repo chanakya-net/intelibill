@@ -31,7 +31,11 @@ internal sealed class BillingAccountFence(NpgsqlConnectionStringBuilder owner, N
         {
             blocked = (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(owner,
                 $"SELECT count(*) FROM pg_stat_activity WHERE {pid} = ANY(pg_blocking_pids(pid))"))!;
-            if (blocked >= expected) return blocked;
+            if (blocked >= expected)
+            {
+                return blocked;
+            }
+
             await Task.Delay(20);
         }
         return blocked;

@@ -25,7 +25,8 @@ public sealed class ExpiryPolicyTests(PostgreSqlTestFixture fixture) : IAsyncLif
         Assert.Equal("Ignore", policy.GetProperty("effectivePolicy").GetProperty("mode").GetString());
         using var updated = await client.PutAsJsonAsync("/api/expiry-policies", new
         {
-            expectedCatalogVersion = 1, policy = new { mode = "Block", expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false },
+            expectedCatalogVersion = 1,
+            policy = new { mode = "Block", expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false },
             reason = "Owner tested dates",
         });
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
@@ -42,8 +43,17 @@ public sealed class ExpiryPolicyTests(PostgreSqlTestFixture fixture) : IAsyncLif
         {
             using var inbound = await client.PostAsJsonAsync("/api/inventory/inbound", new
             {
-                itemName = $"Readiness {number} {Guid.NewGuid():N}", barcode = Guid.NewGuid().ToString(), uom = "pcs", batchNumber = number,
-                quantity = 10m, totalPurchaseCost = 100m, mrp = 20m, salesPrice = 15m, taxRatePercent = 0m, taxIncluded = false, purchaseTaxIncluded = false,
+                itemName = $"Readiness {number} {Guid.NewGuid():N}",
+                barcode = Guid.NewGuid().ToString(),
+                uom = "pcs",
+                batchNumber = number,
+                quantity = 10m,
+                totalPurchaseCost = 100m,
+                mrp = 20m,
+                salesPrice = 15m,
+                taxRatePercent = 0m,
+                taxIncluded = false,
+                purchaseTaxIncluded = false,
                 expiryDate = expiry,
             });
             Assert.True(inbound.IsSuccessStatusCode, await inbound.Content.ReadAsStringAsync());
@@ -70,7 +80,9 @@ public sealed class ExpiryPolicyTests(PostgreSqlTestFixture fixture) : IAsyncLif
         using var client = await CreateShopAsync();
         using var response = await client.PutAsJsonAsync("/api/expiry-policies", new
         {
-            expectedCatalogVersion = expected, policy = new { mode, expiryRequired = false, sellThroughExpiryDate = true, warningDays, overrideAllowed = false }, reason,
+            expectedCatalogVersion = expected,
+            policy = new { mode, expiryRequired = false, sellThroughExpiryDate = true, warningDays, overrideAllowed = false },
+            reason,
         });
         Assert.True(response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict);
         var state = await client.GetFromJsonAsync<JsonElement>("/api/expiry-policies");

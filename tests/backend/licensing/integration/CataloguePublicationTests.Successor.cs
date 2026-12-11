@@ -20,7 +20,9 @@ public sealed partial class CataloguePublicationTests
         var firstPath = PlanPath(plan, originalId);
         var first = await PrepareAsync(manager, firstPath, Guid.NewGuid(), 1, trial);
         using (var response = await ConfirmAsync(manager, firstPath, first))
+        {
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
 
         await SeedCoverageAsync(fixture.Superuser);
         var before = await AgreementFactsAsync(fixture, originalId);
@@ -57,8 +59,12 @@ public sealed partial class CataloguePublicationTests
     {
         using var draft = await manager.SendAsync(HttpMethod.Put, CatalogueAdminFixture.Trial, new
         {
-            expectedVersion = 0, sourceVersionId = trial, sourceExpectedVersion = 2,
-            activeMemberCap = 8, maxConcurrentTrialShops = 4, trialTermsVersion = "trial-local-1",
+            expectedVersion = 0,
+            sourceVersionId = trial,
+            sourceExpectedVersion = 2,
+            activeMemberCap = 8,
+            maxConcurrentTrialShops = 4,
+            trialTermsVersion = "trial-local-1",
         }, await CatalogueAdminFixture.ProofAsync(manager));
         Assert.Equal(HttpStatusCode.Created, draft.StatusCode);
         var id = (await CatalogueAdminFixture.BodyAsync(draft)).GetProperty("draft").GetProperty("versionId").GetGuid();
@@ -103,7 +109,11 @@ public sealed partial class CataloguePublicationTests
                     AND usename = 'licensing_runtime' AND wait_event = 'advisory'
                     AND query LIKE '%pg_advisory_xact_lock%'
                 """);
-            if ((long)waiting! >= expected) return;
+            if ((long)waiting! >= expected)
+            {
+                return;
+            }
+
             await Task.Delay(10);
         }
         Assert.Fail($"Expected {expected} catalogue writers waiting on an advisory lock.");

@@ -50,7 +50,11 @@ public sealed partial class AdminRecoveryTests
 
         public async Task<DateTimeOffset?> TakeAsync(string accountSubject, DateTimeOffset now, CancellationToken cancellationToken)
         {
-            if (Interlocked.Exchange(ref _armed, 0) == 0) return null;
+            if (Interlocked.Exchange(ref _armed, 0) == 0)
+            {
+                return null;
+            }
+
             Entered.TrySetResult();
             await Release.Task.WaitAsync(cancellationToken);
             return null;

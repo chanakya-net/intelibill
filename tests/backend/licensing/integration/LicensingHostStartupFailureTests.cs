@@ -71,7 +71,10 @@ public sealed partial class LicensingHostStartupFailureTests(LicensingHostStartu
             var parsed = JsonNode.Parse(line)!.AsObject();
             var kept = new JsonObject();
             foreach (var name in new[] { "@mt", "@l", "EventId", "SourceContext", "ExceptionTypes" })
+            {
                 kept[name] = parsed[name]?.DeepClone();
+            }
+
             events.Add(kept);
         }
 

@@ -49,9 +49,13 @@ public sealed partial class EnforcementAcceptanceTests
         var body = await ReadAsync(response, deliveryFirst ? HttpStatusCode.Forbidden : HttpStatusCode.Created);
         Assert.Equal(deliveryFirst ? 0L : 1L, await CountSalesAsync(fixture, shop.ShopId));
         if (deliveryFirst)
+        {
             Assert.Equal("Licence.TradingRestricted", body.GetProperty("code").GetString());
+        }
         else
+        {
             await AssertReplayAsync(client, service, key, body);
+        }
 
         using var rejected = await client.PostAsJsonAsync("/api/sales", SaleRequest(service, "enforcement-acceptance-fresh"));
         Assert.Equal("Licence.TradingRestricted", await CatalogueAdminFixture.CodeAsync(rejected));

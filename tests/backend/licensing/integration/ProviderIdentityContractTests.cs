@@ -74,7 +74,10 @@ public sealed partial class ProviderIdentityContractTests(
         await MatchAsync(goldens, "resume", await PostAsync(browser, resume, csrf, new { email = OwnerEmail, password = Password }));
         // The resume budget holds five attempts in its window; the sixth is throttled before any credential check.
         for (var attempt = 0; attempt < 3; attempt++)
+        {
             (await PostAsync(browser, resume, csrf, wrong)).Dispose();
+        }
+
         await MatchAsync(goldens, "resume throttled", await PostAsync(browser, resume, csrf, wrong));
     }
 
@@ -137,7 +140,10 @@ public sealed partial class ProviderIdentityContractTests(
     {
         var settings = MfaEnrollmentTests.SignInMfaSettings();
         if (sessions)
+        {
             settings["AdminSessions:SigningKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        }
+
         return settings;
     }
 
@@ -157,7 +163,9 @@ public sealed partial class ProviderIdentityContractTests(
     private static async Task MatchAsync(ScenarioGoldens goldens, string name, HttpResponseMessage response)
     {
         using (response)
+        {
             await goldens.MatchAsync(name, await WireResponseSnapshot.CaptureAsync(response, StabilizeResetToken));
+        }
     }
 
     /// <summary>A body over a route's limit: the declared length alone decides the answer.</summary>
@@ -169,6 +177,8 @@ public sealed partial class ProviderIdentityContractTests(
     {
         if (body is JsonObject json && json["resetToken"] is JsonValue token && token.TryGetValue<string>(out var value)
             && value.Length > 0)
+        {
             json["resetToken"] = "{secret}";
+        }
     }
 }

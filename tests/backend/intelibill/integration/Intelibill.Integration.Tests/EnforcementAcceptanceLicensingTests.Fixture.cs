@@ -58,12 +58,21 @@ public sealed partial class EnforcementAcceptanceLicensingTests(PostgreSqlTestFi
 
     private static async Task<Guid> CreateShopAsync(HttpClient client)
     {
-        using var enroll = await client.EnrollAsync(new { email = $"enforcement-acceptance-{Guid.NewGuid():N}@fixture.test",
-            password = "Pass123!Aa", firstName = "Test", lastName = "Owner" });
+        using var enroll = await client.EnrollAsync(new
+        {
+            email = $"enforcement-acceptance-{Guid.NewGuid():N}@fixture.test",
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "Owner"
+        });
         client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString());
         using var created = await client.PostAsJsonAsync("/api/shops", new
         {
-            name = "EnforcementAcceptance merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name = "EnforcementAcceptance merchant",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         }, Ct);
         var token = (await ReadSuccessAsync(created)).GetProperty("accessToken").GetString()!;
@@ -78,6 +87,7 @@ public sealed partial class EnforcementAcceptanceLicensingTests(PostgreSqlTestFi
         var binding = new Binding(shop, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -86,6 +96,8 @@ public sealed partial class EnforcementAcceptanceLicensingTests(PostgreSqlTestFi
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {binding.Term}, {"EnforcementAcceptance merchant"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
+        }
+
         return binding;
     }
 
@@ -169,9 +181,14 @@ public sealed partial class EnforcementAcceptanceLicensingTests(PostgreSqlTestFi
             if (!string.IsNullOrWhiteSpace(text) && text.TrimStart().StartsWith('{'))
             {
                 using var body = JsonDocument.Parse(text);
-                if (body.RootElement.TryGetProperty("code", out var value)) code = value.GetString();
+                if (body.RootElement.TryGetProperty("code", out var value))
+                {
+                    code = value.GetString();
+                }
                 else if (!response.IsSuccessStatusCode && body.RootElement.TryGetProperty("title", out var title))
+                {
                     code = title.GetString();
+                }
             }
             return new(response.StatusCode, code);
         }

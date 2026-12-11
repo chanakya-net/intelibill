@@ -571,7 +571,10 @@ public class ItemsControllerTests
     private static async IAsyncEnumerable<ItemCatalogEntryDto> AsyncItems(params ItemCatalogEntryDto[] items)
     {
         foreach (var item in items)
+        {
             yield return item;
+        }
+
         await Task.CompletedTask;
     }
 }

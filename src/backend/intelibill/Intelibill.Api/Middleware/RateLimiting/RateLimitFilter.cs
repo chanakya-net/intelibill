@@ -79,7 +79,10 @@ public sealed partial class RateLimitFilter(
             metrics.Denied();
             var retryAt = decision.RetryAt ?? decision.ResetAt;
             if (shared)
+            {
                 AddLimitHeaders(context.HttpContext, decision.Limit, remaining: 0, retryAt);
+            }
+
             context.HttpContext.Response.Headers.RetryAfter = RetryAfterSeconds(now, retryAt).ToString(CultureInfo.InvariantCulture);
             context.Result = CreateTooManyRequestsResult();
             return;
@@ -89,7 +92,9 @@ public sealed partial class RateLimitFilter(
         // The local fallback's numbers describe one replica; showing them as X-RateLimit-* would
         // present them as the shared limit.
         if (shared)
+        {
             AddLimitHeaders(context.HttpContext, decision.Limit, decision.Remaining, decision.ResetAt);
+        }
 
         await next();
     }
@@ -97,13 +102,17 @@ public sealed partial class RateLimitFilter(
     private async Task<RateDecision> AcquireAsync(RateBudgetSet budgets, DateTimeOffset now, CancellationToken ct)
     {
         if (budgets.Subject.Count == 0 || options.Value.SubjectMode == SubjectBudgetMode.Enforce)
+        {
             return await store.AcquireAsync(budgets.All, now, ct);
+        }
 
         // Shadow: the caller's own budget decides; the subject budgets are counted separately and
         // a refusal there is only recorded.
         var decision = await store.AcquireAsync(budgets.Request, now, ct);
         if (decision.Allowed && !(await store.AcquireAsync(budgets.Subject, now, ct)).Allowed)
+        {
             metrics.ShadowDenied();
+        }
 
         return decision;
     }

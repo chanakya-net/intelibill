@@ -53,7 +53,9 @@ internal sealed class IdentitySmsOutbox(
     private string Encrypt(string destination, string body)
     {
         if (!TryKey(out var key))
+        {
             throw new InvalidOperationException("Identity:OutboxKey must contain a base64-encoded 32-byte key.");
+        }
 
         var plaintext = JsonSerializer.SerializeToUtf8Bytes(new IdentitySmsContent(body));
         var nonce = RandomNumberGenerator.GetBytes(12);
@@ -68,7 +70,9 @@ internal sealed class IdentitySmsOutbox(
     internal IdentitySmsContent Decrypt(IdentitySms message)
     {
         if (!TryKey(out var key))
+        {
             throw new InvalidOperationException("Identity SMS encryption key is unavailable.");
+        }
 
         var data = Convert.FromBase64String(message.EncryptedContent);
         var plain = new byte[data.Length - 28];

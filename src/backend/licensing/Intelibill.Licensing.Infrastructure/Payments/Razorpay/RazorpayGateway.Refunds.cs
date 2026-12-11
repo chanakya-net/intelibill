@@ -17,7 +17,10 @@ internal sealed partial class RazorpayGateway
     public async Task<GatewayResult<RefundObservation>> SendRefundAsync(RefundRequest request, CancellationToken ct)
     {
         if (!SupportsRefund(request) || !string.Equals(Pin.Environment, "Test", StringComparison.Ordinal))
+        {
             return GatewayResult.Unsupported<RefundObservation>();
+        }
+
         using var post = new HttpRequestMessage(HttpMethod.Post, $"v1/payments/{request.ProviderPaymentReference}/refund")
         {
             Content = JsonContent.Create(new { amount = request.AmountPaise, speed = "normal", receipt = request.Receipt }),
@@ -29,23 +32,43 @@ internal sealed partial class RazorpayGateway
     public async Task<GatewayResult<RefundObservation>> RequestRefundAsync(RefundRequest request, CancellationToken ct)
     {
         var preflight = await PreflightRefundAsync(request, ct);
-        if (preflight != GatewayOutcome.Succeeded) return new(preflight, null);
+        if (preflight != GatewayOutcome.Succeeded)
+        {
+            return new(preflight, null);
+        }
+
         return await SendRefundAsync(request, ct);
     }
 
     public async Task<GatewayResult<RefundObservation>> GetRefundAsync(RefundRequest request, string? reference, CancellationToken ct)
     {
-        if (!SupportsRefund(request)) return GatewayResult.Unsupported<RefundObservation>();
+        if (!SupportsRefund(request))
+        {
+            return GatewayResult.Unsupported<RefundObservation>();
+        }
+
         var capture = await OriginalCaptureOutcomeAsync(request, ct);
-        if (capture != GatewayOutcome.Succeeded) return new(capture, null);
+        if (capture != GatewayOutcome.Succeeded)
+        {
+            return new(capture, null);
+        }
+
         var path = $"v1/payments/{request.ProviderPaymentReference}/refunds";
         if (reference is null)
         {
             var found = await FindRefundAsync(request, path, ct);
-            if (found.Failure is { } listFailure) return new(listFailure, null);
+            if (found.Failure is { } listFailure)
+            {
+                return new(listFailure, null);
+            }
+
             reference = found.Reference;
         }
-        if (reference is null || !SafeReference(reference, "rfnd_")) return new(GatewayOutcome.NotFound, null);
+        if (reference is null || !SafeReference(reference, "rfnd_"))
+        {
+            return new(GatewayOutcome.NotFound, null);
+        }
+
         using var get = new HttpRequestMessage(HttpMethod.Get, $"{path}/{reference}");
         var read = await SendAsync(get, ct);
         return read.Failure is { } failure ? new(failure, null) : ParseRefund(request, read.Root, reference);
@@ -55,10 +78,22 @@ internal sealed partial class RazorpayGateway
     {
         var original = request.Payment!;
         var order = await ReadOrderAsync(new(request.ProviderOrderReference!, original.AmountPaise, original.Currency, original), ct);
-        if (order.Failure is { } orderFailure) return orderFailure;
-        if (order.Order is null || !RazorpayWire.PaidInFull(order.Order)) return GatewayOutcome.Rejected;
+        if (order.Failure is { } orderFailure)
+        {
+            return orderFailure;
+        }
+
+        if (order.Order is null || !RazorpayWire.PaidInFull(order.Order))
+        {
+            return GatewayOutcome.Rejected;
+        }
+
         var read = await ReadPaymentAsync(request.ProviderPaymentReference, ct);
-        if (read.Failure is { } paymentFailure) return paymentFailure;
+        if (read.Failure is { } paymentFailure)
+        {
+            return paymentFailure;
+        }
+
         return read.Payment is { Captured: true, Status: "captured" or "refunded" } payment &&
             payment.OrderId == order.Order.Id && payment.Amount == original.AmountPaise && payment.Currency == original.Currency &&
             (payment.AmountCaptured ?? payment.Amount) == payment.Amount && config.Methods.Contains(payment.Method ?? "")
@@ -74,18 +109,40 @@ internal sealed partial class RazorpayGateway
         {
             using var get = new HttpRequestMessage(HttpMethod.Get, $"{path}?count={size}&skip={skip}");
             var read = await SendAsync(get, ct);
-            if (read.Failure is { } failure) return (failure, null);
-            if (RazorpayWire.Items(read.Root) is not { Count: <= size } items) return (GatewayOutcome.Rejected, null);
+            if (read.Failure is { } failure)
+            {
+                return (failure, null);
+            }
+
+            if (RazorpayWire.Items(read.Root) is not { Count: <= size } items)
+            {
+                return (GatewayOutcome.Rejected, null);
+            }
+
             foreach (var row in items)
             {
                 if (Text(row, "entity") != "refund" || Text(row, "payment_id") != request.ProviderPaymentReference ||
                     Text(row, "id") is not { } id || !SafeReference(id, "rfnd_") || !seen.Add(id))
+                {
                     return (GatewayOutcome.Rejected, null);
-                if (Text(row, "receipt") != request.Receipt) continue;
-                if (match is not null) return (GatewayOutcome.Rejected, null);
+                }
+
+                if (Text(row, "receipt") != request.Receipt)
+                {
+                    continue;
+                }
+
+                if (match is not null)
+                {
+                    return (GatewayOutcome.Rejected, null);
+                }
+
                 match = id;
             }
-            if (items.Count < size) return (null, match);
+            if (items.Count < size)
+            {
+                return (null, match);
+            }
         }
         return (null, null);
     }
@@ -103,9 +160,21 @@ internal sealed partial class RazorpayGateway
             !SafeReference(id, "rfnd_") || (reference is not null && reference != id) ||
             Text(row, "receipt") is not { Length: > 0 } receipt || Text(row, "payment_id") != request.ProviderPaymentReference ||
             Text(row, "currency") is not { Length: 3 } currency || Property(row, "amount") is not { ValueKind: JsonValueKind.Number } amount ||
-            !amount.TryGetInt64(out var paise)) return GatewayResult.Rejected<RefundObservation>();
-        if (receipt != request.Receipt) return new RefundReceiptMismatch();
-        if (currency != request.Currency || paise != request.AmountPaise) return GatewayResult.Rejected<RefundObservation>();
+            !amount.TryGetInt64(out var paise))
+        {
+            return GatewayResult.Rejected<RefundObservation>();
+        }
+
+        if (receipt != request.Receipt)
+        {
+            return new RefundReceiptMismatch();
+        }
+
+        if (currency != request.Currency || paise != request.AmountPaise)
+        {
+            return GatewayResult.Rejected<RefundObservation>();
+        }
+
         return GatewayResult.Success(new RefundObservation(Pin, id, state.Value, paise, request.Currency,
             request.ProviderPaymentReference, request.Receipt));
     }

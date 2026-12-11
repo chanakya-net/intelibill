@@ -19,10 +19,17 @@ public sealed class LeasedHttpDeliveryPump(LeasedHttpOutbox outbox, ILeasedHttpD
 
     public async Task<bool> DeliverOneAsync(CancellationToken ct)
     {
-        if (!destination.Enabled) return false;
+        if (!destination.Enabled)
+        {
+            return false;
+        }
+
         var lease = Guid.NewGuid();
         var message = await outbox.ClaimAsync(clock.GetUtcNow(), lease, ct);
-        if (message is null) return false;
+        if (message is null)
+        {
+            return false;
+        }
 
         var failure = await SendAsync(message, ct);
         await outbox.FinishAsync(message.EventId, lease, clock.GetUtcNow(), failure is null,
@@ -88,7 +95,8 @@ public sealed partial class LeasedHttpDeliveryWorker(IServiceScopeFactory scopes
                 await using var scope = scopes.CreateAsyncScope();
                 var pump = scope.ServiceProvider.GetRequiredService<LeasedHttpDeliveryPump>();
                 await pump.QueueDueAsync(stoppingToken);
-                for (var index = 0; index < 10 && await pump.DeliverOneAsync(stoppingToken); index++) { }
+                for (var index = 0; index < 10 && await pump.DeliverOneAsync(stoppingToken); index++)
+                { }
             }
             catch (Exception error) when (!stoppingToken.IsCancellationRequested)
             {

@@ -123,7 +123,9 @@ public sealed class GstCatalogueScanRow : BaseEntity
     public void ResetForRetry()
     {
         if (Status == GstCatalogueScanRowStatus.Applied)
+        {
             return;
+        }
 
         Status = GstCatalogueScanRowStatus.Pending;
         ReviewReasonCode = null;

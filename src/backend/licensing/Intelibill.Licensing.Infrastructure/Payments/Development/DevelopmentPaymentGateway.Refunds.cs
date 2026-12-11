@@ -10,7 +10,10 @@ internal sealed partial class DevelopmentPaymentGateway
     public async Task<GatewayOutcome> PreflightRefundAsync(RefundRequest request, CancellationToken ct)
     {
         if (!((IPaymentGateway)this).SupportsRefund(request))
+        {
             return GatewayOutcome.Unsupported;
+        }
+
         var captured = await InGatewayAsync(
                 token => db.SelectScalar(
                 () => ((
@@ -36,7 +39,11 @@ internal sealed partial class DevelopmentPaymentGateway
 
     public async Task<GatewayResult<RefundObservation>> RequestRefundAsync(RefundRequest request, CancellationToken ct)
     {
-        if (!((IPaymentGateway)this).SupportsRefund(request)) return GatewayResult.Unsupported<RefundObservation>();
+        if (!((IPaymentGateway)this).SupportsRefund(request))
+        {
+            return GatewayResult.Unsupported<RefundObservation>();
+        }
+
         var id = "dev_refund_" + Guid.NewGuid().ToString("N");
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         var inserted = await InGatewayAsync(token => db.Database.ExecuteSqlAsync($"""
@@ -49,14 +56,22 @@ internal sealed partial class DevelopmentPaymentGateway
                 AND s.account_id={request.Payment!.AccountId} AND s.attempt_id={request.Payment.AttemptId} AND s.order_id={request.Payment.OrderId}
                 AND p.state='Captured' AND p.currency={request.Currency} AND p.amount_paise={request.Payment.AmountPaise}
             """, token), ct);
-        if (inserted != 1) return GatewayResult.Rejected<RefundObservation>();
+        if (inserted != 1)
+        {
+            return GatewayResult.Rejected<RefundObservation>();
+        }
+
         var observed = await ReadRefundAsync(request, id, ct);
         return observed is { Control: "Timeout" } ? GatewayResult.Unavailable<RefundObservation>() : ObserveRefund(request, observed);
     }
 
     public async Task<GatewayResult<RefundObservation>> GetRefundAsync(RefundRequest request, string? reference, CancellationToken ct)
     {
-        if (!((IPaymentGateway)this).SupportsRefund(request)) return GatewayResult.Unsupported<RefundObservation>();
+        if (!((IPaymentGateway)this).SupportsRefund(request))
+        {
+            return GatewayResult.Unsupported<RefundObservation>();
+        }
+
         return ObserveRefund(request, await ReadRefundAsync(request, reference, ct));
     }
 
@@ -102,7 +117,11 @@ internal sealed partial class DevelopmentPaymentGateway
     private GatewayResult<RefundObservation> ObserveRefund(RefundRequest request, RefundRow? row)
     {
         if (row is null || row.AmountPaise != request.AmountPaise || row.Currency != request.Currency ||
-            row.Control == "Mismatch") return GatewayResult.Rejected<RefundObservation>();
+            row.Control == "Mismatch")
+        {
+            return GatewayResult.Rejected<RefundObservation>();
+        }
+
         var state = row.Control switch
         {
             "Processed" => ObservedRefundState.Processed,

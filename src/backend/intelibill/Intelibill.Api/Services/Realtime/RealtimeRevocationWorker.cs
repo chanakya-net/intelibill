@@ -89,16 +89,22 @@ internal sealed partial class RealtimeRevocationWorker(
             }
 
             if (stillAllowed)
+            {
                 continue;
+            }
 
             if (tracker.Abort(connection.ConnectionId))
+            {
                 closed++;
+            }
 
             await registry.RemoveAsync(connection.ConnectionId, cancellationToken);
         }
 
         if (closed > 0)
+        {
             LogClosed(logger, closed);
+        }
 
         // Last, and guarded on its own. This removes what processes that are gone left behind, which
         // is bookkeeping — coupling it to the revocation above would let one broken DELETE keep every

@@ -31,7 +31,9 @@ public sealed partial class OwnerBootstrapTests
                   AND usename = 'licensing_runtime' AND wait_event_type = 'Lock'
                   AND query LIKE '%initial_admin_bootstrap%FOR UPDATE%')
                 """) is not true)
+            {
                 await Task.Delay(20, deadline.Token);
+            }
 
             clock.Advance(TimeSpan.FromMinutes(30));
         }

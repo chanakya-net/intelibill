@@ -66,12 +66,21 @@ public sealed partial class InvoiceDownloadTests
             await use.ExecuteNonQueryAsync();
         }
         await using (var count = new NpgsqlCommand("SELECT count(*) FROM public.billing_document_versions", connection, tx))
+        {
             Assert.Equal(expectedCount, (long)(await count.ExecuteScalarAsync())!);
+        }
+
         await using (var read = new NpgsqlCommand("SELECT content FROM public.billing_document_versions", connection, tx))
         {
             var raw = await read.ExecuteScalarAsync();
-            if (expectedBytes is null) Assert.Null(raw);
-            else Assert.Equal(expectedBytes, (byte[])raw!);
+            if (expectedBytes is null)
+            {
+                Assert.Null(raw);
+            }
+            else
+            {
+                Assert.Equal(expectedBytes, (byte[])raw!);
+            }
         }
         await tx.RollbackAsync();
     }

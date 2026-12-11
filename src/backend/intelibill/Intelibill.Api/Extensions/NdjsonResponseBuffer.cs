@@ -16,13 +16,18 @@ internal sealed class NdjsonResponseBuffer(HttpResponse response)
     {
         _lines.Append(record).Append('\n');
         if (!_sent || ++_pending == MaxRecords || _lines.Length >= MaxCharacters)
+        {
             await FlushAsync(ct);
+        }
     }
 
     public async Task FlushAsync(CancellationToken ct)
     {
         if (_lines.Length == 0)
+        {
             return;
+        }
+
         await response.WriteAsync(_lines.ToString(), ct);
         _sent = true;
         _pending = 0;

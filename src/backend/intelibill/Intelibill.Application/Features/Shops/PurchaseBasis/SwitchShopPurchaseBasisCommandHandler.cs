@@ -24,10 +24,15 @@ public sealed class SwitchShopPurchaseBasisCommandHandler(
     public async Task<ErrorOr<ShopPurchaseBasisDto>> HandleAsync(SwitchShopPurchaseBasisCommand command, CancellationToken ct)
     {
         if (await CheckOwnerAsync(command, ct) is { } denial)
+        {
             return denial;
+        }
+
         var key = FinancialOperationHasher.NormalizeKey(command.OperationKey);
         if (key is null || key.Length > OperationReceipt.MaxKeyLength)
+        {
             return Errors.Operation.InvalidKey;
+        }
 
         var scope = new FinancialOperationScope(command.ShopId, command.Operation, key)
         {
@@ -49,24 +54,39 @@ public sealed class SwitchShopPurchaseBasisCommandHandler(
     {
         var licence = await access.EnterOwnerAsync(command.ActorId, command.ShopId, LicenceAction.OperationalCapacity, ct);
         if (licence.IsError)
+        {
             return licence.Errors;
+        }
+
         if (ShopSetupAccess.Denial(licence.Value.CurrentDecision()) is { } denial)
+        {
             return denial;
+        }
+
         if (await access.LockActorAsync(command.ActorId, false, ct) is { } busy)
+        {
             return busy;
+        }
 
         var locked = await access.LockOwnerShopAsync(command.Session!, command.ShopId, ct);
         if (locked.IsError)
+        {
             return locked.Errors;
+        }
+
         var shop = locked.Value;
         var today = clock.Today(shop.BusinessTimeZoneId);
         var effective = command.EffectiveFrom ?? today;
         if (effective < today)
+        {
             return Domain.Common.Errors.ShopPurchaseBasis.EffectiveDateInvalid;
+        }
 
         var period = await periods.AuthorizeForWriteAsync(shop.Id, today, ct);
         if (period.IsError)
+        {
             return period.Errors;
+        }
 
         var change = command.Operation switch
         {
@@ -75,7 +95,9 @@ public sealed class SwitchShopPurchaseBasisCommandHandler(
             _ => throw new ArgumentOutOfRangeException(nameof(command)),
         };
         if (change.IsError)
+        {
             return change.Errors;
+        }
 
         await unitOfWork.SaveChangesAsync(ct);
         return ShopPurchaseBasisDto.From(shop);
@@ -84,7 +106,10 @@ public sealed class SwitchShopPurchaseBasisCommandHandler(
     private async Task<Error?> CheckOwnerAsync(SwitchShopPurchaseBasisCommand command, CancellationToken ct)
     {
         if (command.Session?.ActiveShopId != command.ShopId || !await access.IsLiveAsync(command.Session, command.ActorId, ct))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
+
         return await shops.GetActiveRoleAsync(command.ActorId, command.ShopId, ct) == ShopRole.Owner
             ? null : Errors.Shop.UserIsNotOwner;
     }

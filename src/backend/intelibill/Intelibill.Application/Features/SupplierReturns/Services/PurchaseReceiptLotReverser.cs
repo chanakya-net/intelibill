@@ -18,32 +18,49 @@ public sealed class PurchaseReceiptLotReverser(
     IBusinessClock clock,
     PurchaseReceiptReversalPolicy policy)
 {
-    private static Error Conflict(string code,string message) => Error.Conflict($"SupplierReturn.{code}",message);
-    private static Error Missing => Error.NotFound("PurchaseReceipt.NotFound","Receipt lot was not found.");
-    private static Error VersionConflict => Conflict("VersionConflict","The receipt or stock changed. Refresh the preview.");
+    private static Error Conflict(string code, string message) => Error.Conflict($"SupplierReturn.{code}", message);
+    private static Error Missing => Error.NotFound("PurchaseReceipt.NotFound", "Receipt lot was not found.");
+    private static Error VersionConflict => Conflict("VersionConflict", "The receipt or stock changed. Refresh the preview.");
     internal async Task<ErrorOr<ReversibleLot>> LoadReversibleLotAsync(
         Guid shopId,
         PurchaseReceiptValue receipt,
         IReadOnlyList<ReceiptReversalLineInput> lines,
-        IReadOnlyDictionary<Guid,decimal> allocated,
+        IReadOnlyDictionary<Guid, decimal> allocated,
         CancellationToken token)
     {
         if (receipt.SupplierBillId.HasValue)
+        {
             return Common.Errors.Errors.SupplierBill.LotOnBill;
-        var input=lines.Single(x=>x.ReceiptValueId==receipt.Id);
-        var batch=await batches.GetByIdAsync(receipt.InventoryBatchId,token);
-        if(batch is null) return Missing;
-        if(input.ExpectedReceiptVersion==0
-            || input.ExpectedBatchVersion==0
-            || input.ExpectedReceiptVersion!=receipt.Version
-            || input.ExpectedBatchVersion!=batch.Version)
+        }
+
+        var input = lines.Single(x => x.ReceiptValueId == receipt.Id);
+        var batch = await batches.GetByIdAsync(receipt.InventoryBatchId, token);
+        if (batch is null)
+        {
+            return Missing;
+        }
+
+        if (input.ExpectedReceiptVersion == 0
+            || input.ExpectedBatchVersion == 0
+            || input.ExpectedReceiptVersion != receipt.Version
+            || input.ExpectedBatchVersion != batch.Version)
+        {
             return VersionConflict;
-        var reasons=await policy.GetReasonsAsync(receipt,batch,allocated.GetValueOrDefault(receipt.Id),token);
-        if(reasons.Count>0)
-            return Error.Conflict(reasons[0],"Receipt is ineligible for full reversal; review its stock and payment history.");
-        var stock=await inventory.GetByItemAsync(shopId,receipt.ItemId,token);
-        if(stock is null) return Missing;
-        return new ReversibleLot(batch,stock);
+        }
+
+        var reasons = await policy.GetReasonsAsync(receipt, batch, allocated.GetValueOrDefault(receipt.Id), token);
+        if (reasons.Count > 0)
+        {
+            return Error.Conflict(reasons[0], "Receipt is ineligible for full reversal; review its stock and payment history.");
+        }
+
+        var stock = await inventory.GetByItemAsync(shopId, receipt.ItemId, token);
+        if (stock is null)
+        {
+            return Missing;
+        }
+
+        return new ReversibleLot(batch, stock);
     }
     internal async Task<ErrorOr<PurchaseReceiptReversal>> ReverseLotAsync(
         ReversalContext context,
@@ -51,11 +68,15 @@ public sealed class PurchaseReceiptLotReverser(
         ReversibleLot lot,
         CancellationToken token)
     {
-        var (batch,stock)=lot;
-        var subtracted=stock.SubtractQuantity(receipt.ReceivedQuantity,context.Actor);
-        if(subtracted.IsError) return subtracted.Errors;
-        var reference=$"RR-{Guid.NewGuid():N}";
-        var movement=StockTransaction.Create(
+        var (batch, stock) = lot;
+        var subtracted = stock.SubtractQuantity(receipt.ReceivedQuantity, context.Actor);
+        if (subtracted.IsError)
+        {
+            return subtracted.Errors;
+        }
+
+        var reference = $"RR-{Guid.NewGuid():N}";
+        var movement = StockTransaction.Create(
             context.ShopId,
             receipt.ItemId,
             batch.Id,
@@ -66,8 +87,8 @@ public sealed class PurchaseReceiptLotReverser(
             context.Now,
             context.Actor,
             context.Actor).Value;
-        var entry=await PostReversalLedgerEntryAsync(context,receipt,batch,reference,token);
-        var reversal=PurchaseReceiptReversal.Create(
+        var entry = await PostReversalLedgerEntryAsync(context, receipt, batch, reference, token);
+        var reversal = PurchaseReceiptReversal.Create(
             context.ShopId,
             receipt.Id,
             context.GroupId,
@@ -83,9 +104,12 @@ public sealed class PurchaseReceiptLotReverser(
             reference,
             receipt.PayableBasis);
         if (reversal.IsError)
+        {
             return reversal.Errors;
-        await movements.AddAsync(movement,token);
-        await reversals.AddAsync(reversal.Value,token);
+        }
+
+        await movements.AddAsync(movement, token);
+        await reversals.AddAsync(reversal.Value, token);
         batch.Void(context.Actor);
         batches.Update(batch);
         inventory.Update(stock);
@@ -99,10 +123,10 @@ public sealed class PurchaseReceiptLotReverser(
         string reference,
         CancellationToken token)
     {
-        SupplierLedgerEntry? entry=null;
+        SupplierLedgerEntry? entry = null;
         if (receipt.PayableBasis == SupplierPayableBasis.ReceiptLots && receipt.EffectiveTotalCost > 0m)
         {
-            entry=SupplierLedgerEntry.Create(
+            entry = SupplierLedgerEntry.Create(
                 context.ShopId,
                 context.SupplierId,
                 batch.Id,
@@ -111,7 +135,7 @@ public sealed class PurchaseReceiptLotReverser(
                 clock.Today(context.Shop.BusinessTimeZoneId),
                 reference,
                 context.Actor).Value;
-            await ledger.AddAsync(entry,token);
+            await ledger.AddAsync(entry, token);
         }
         return entry;
     }
@@ -123,5 +147,5 @@ public sealed class PurchaseReceiptLotReverser(
         string Reason,
         Shop Shop,
         DateTimeOffset Now);
-    internal sealed record ReversibleLot(InventoryBatch Batch,Intelibill.Domain.Entities.Inventory Stock);
+    internal sealed record ReversibleLot(InventoryBatch Batch, Intelibill.Domain.Entities.Inventory Stock);
 }

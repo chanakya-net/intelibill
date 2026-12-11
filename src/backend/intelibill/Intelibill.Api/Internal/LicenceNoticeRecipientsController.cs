@@ -39,7 +39,9 @@ public sealed class LicenceNoticeRecipientsController(
         {
             var input = JsonSerializer.Deserialize<NoticeRecipientAuthorityRequestV1>(request.Body, EntitlementSnapshotsV1.Json);
             if (input?.IsValid() != true)
+            {
                 return Results.BadRequest();
+            }
 
             var answer = await receiver.InspectAsync(input, proof, ct);
             if (answer.IsError)

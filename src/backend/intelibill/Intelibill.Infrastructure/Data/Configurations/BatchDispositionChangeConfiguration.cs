@@ -2,6 +2,7 @@ using Intelibill.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Intelibill.Infrastructure.Data.Configurations;
+
 internal sealed class BatchDispositionChangeConfiguration : IEntityTypeConfiguration<BatchDispositionChange>
 {
     public void Configure(EntityTypeBuilder<BatchDispositionChange> b)

@@ -25,7 +25,11 @@ public sealed partial class BillingController
     public async Task<IActionResult> CreateQuote(Guid accountId, CreateCheckoutQuoteV1 request,
         [FromServices] IMerchantCheckoutOrders service, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await service.CreateQuoteAsync(caller, accountId, request, ct);
         return result.IsError ? Failure(result.FirstError) : StatusCode(
             result.Value.Created ? StatusCodes.Status201Created : StatusCodes.Status200OK, result.Value.Quote);

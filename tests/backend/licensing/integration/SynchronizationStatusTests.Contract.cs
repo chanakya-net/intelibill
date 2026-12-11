@@ -128,9 +128,18 @@ public sealed partial class SynchronizationStatusTests
         var legacy = contract.GetProperty("example").Deserialize<ShopSubscriptionStatusV1>()!;
         Assert.Null(legacy.Synchronization);
 
-        var large = sync with { State = "NeedsReview", Delivery = "Acknowledged", SavedAccountRevision = long.MaxValue,
-            SavedShopRevision = long.MaxValue, AppliedAccountRevision = long.MaxValue - 10, AppliedShopRevision = long.MaxValue - 10,
-            SavedVerifiedAt = ShopTrialFixture.Start, LastSynchronizedAt = ShopTrialFixture.Start, Attention = "InvalidAcknowledgement" };
+        var large = sync with
+        {
+            State = "NeedsReview",
+            Delivery = "Acknowledged",
+            SavedAccountRevision = long.MaxValue,
+            SavedShopRevision = long.MaxValue,
+            AppliedAccountRevision = long.MaxValue - 10,
+            AppliedShopRevision = long.MaxValue - 10,
+            SavedVerifiedAt = ShopTrialFixture.Start,
+            LastSynchronizedAt = ShopTrialFixture.Start,
+            Attention = "InvalidAcknowledgement"
+        };
         var covered = new CoveredShopV1(Guid.NewGuid(), new string('\u0915', 250), large);
         var item = new AccountTermStatusV1(legacy.Term!, Enumerable.Repeat(covered, SubscriptionStatusV1.MaximumCoveredShops).ToArray(),
             SubscriptionStatusV1.MaximumCoveredShops);
@@ -147,7 +156,11 @@ public sealed partial class SynchronizationStatusTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var response = await base.SendAsync(request, ct);
-            if (request.RequestUri?.AbsolutePath != Path || !response.IsSuccessStatusCode) return response;
+            if (request.RequestUri?.AbsolutePath != Path || !response.IsSuccessStatusCode)
+            {
+                return response;
+            }
+
             var status = (await response.Content.ReadFromJsonAsync<ShopSubscriptionStatusV1>(ct))!;
             response.Content.Dispose();
             response.Content = JsonContent.Create(status with

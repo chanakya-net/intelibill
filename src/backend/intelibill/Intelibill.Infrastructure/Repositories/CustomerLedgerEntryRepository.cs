@@ -37,7 +37,11 @@ internal sealed class CustomerLedgerEntryRepository(ApplicationDbContext context
     public async Task<IReadOnlyDictionary<Guid, decimal>> GetCustomerBalancesAsync(
         Guid shopId, IReadOnlyCollection<Guid> customerIds, CancellationToken cancellationToken = default)
     {
-        if (customerIds.Count == 0) return new Dictionary<Guid, decimal>();
+        if (customerIds.Count == 0)
+        {
+            return new Dictionary<Guid, decimal>();
+        }
+
         var rows = await PartyLedgerQueries.Customers(DbSet.Where(e => e.ShopId == shopId && customerIds.Contains(e.CustomerId)))
             .ToListAsync(cancellationToken);
         PartyLedgerQueries.RejectUnknown(rows.Sum(r => r.UnknownTypes));

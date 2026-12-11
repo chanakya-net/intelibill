@@ -39,7 +39,9 @@ public static class RowLockQueryableExtensions
         {
             // Identity resolution keeps the old values when the lock query finds an already tracked row.
             if (tracked.Contains(row))
+            {
                 await db.Entry(row).ReloadAsync(cancellationToken);
+            }
         }
 
         return rows;
@@ -56,7 +58,9 @@ public static class RowLockQueryableExtensions
         var tracked = TrackedEntities<TEntity>(db);
         var row = (await lockingQuery.AsTracking().ToListAsync(cancellationToken)).SingleOrDefault();
         if (row is not null && tracked.Contains(row))
+        {
             await db.Entry(row).ReloadAsync(cancellationToken);
+        }
 
         return row;
     }

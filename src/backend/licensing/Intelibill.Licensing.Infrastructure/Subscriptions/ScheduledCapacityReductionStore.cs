@@ -86,7 +86,10 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
             .Select(persistedRow => (int?)persistedRow.TargetMemberAllowance)
             .SingleOrDefaultAsync(ct);
         if (allowance is not { } limit)
+        {
             return null;
+        }
+
         var rows = await db.Set<CapacityReductionPreviewShopRecord>()
             .AsNoTracking()
             .Where(
@@ -159,7 +162,10 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
                             """,
                 ct);
         if (written != shops.Length)
+        {
             return false;
+        }
+
         {
             var statementRow = CreateCapacityReductionPreviewRecordForSavePreview(p, actor, key, requestHash, replay);
             await using var statementWrite = await db.CreateStatementWriteAsync(ct);
@@ -219,7 +225,10 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
             .Select(persistedRow => (int?)persistedRow.TargetMemberAllowance)
             .SingleOrDefaultAsync(ct);
         if (allowance is not { } limit)
+        {
             return null;
+        }
+
         var rows = await db.Set<ScheduledCapacityReductionShopRecord>()
             .AsNoTracking()
             .Where(
@@ -273,7 +282,10 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
         {
             // Children first, header last, tied by the deferred key on (account_id, schedule_id, replay_id).
             if (await SaveScheduleShopsAsync(s, shops, observed, retained, replay, ct) != shops.Length)
+            {
                 return ReductionScheduleWrite.SourceChanged;
+            }
+
             {
                 var statementRow = CreateScheduledCapacityReductionRecordForSaveSchedule(s, actor, key, requestHash, replay, expectedSourceRevision);
                 await using var statementWrite = await db.CreateStatementWriteAsync(ct);

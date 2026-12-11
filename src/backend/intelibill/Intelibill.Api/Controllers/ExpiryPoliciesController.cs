@@ -22,7 +22,11 @@ public sealed class ExpiryPoliciesController(IMessageBus bus, ExpiryPolicyServic
     private async Task<IActionResult> Read(Guid? id, CancellationToken ct)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         return (await policies.ReadAsync(ActiveShopId!.Value, UserId!.Value, id, ct)).ToActionResult(Ok);
     }
     [HttpPut]
@@ -36,7 +40,11 @@ public sealed class ExpiryPoliciesController(IMessageBus bus, ExpiryPolicyServic
     private async Task<IActionResult> Update(Guid? id, ExpiryPolicyUpdateRequest request, CancellationToken ct)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         return (await policies.UpdateAsync(ActiveShopId!.Value, UserId!.Value, id, request, SessionClaims.TryRead(User), ct)).ToActionResult(Ok);
     }
     [HttpGet("readiness")]
@@ -44,7 +52,11 @@ public sealed class ExpiryPoliciesController(IMessageBus bus, ExpiryPolicyServic
     public async Task<IActionResult> Readiness([FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         return (await policies.ReadinessAsync(ActiveShopId!.Value, UserId!.Value, page, pageSize, ct)).ToActionResult(Ok);
     }
 }

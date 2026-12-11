@@ -63,7 +63,9 @@ public static class Gstr2bJsonParser
         for (var level = 0; level <= 4; level++)
         {
             if (Field(body, "docdata").ValueKind != JsonValueKind.Undefined)
+            {
                 return body;
+            }
 
             body = RequireObject(Field(body, "data"), "docdata");
         }
@@ -84,7 +86,9 @@ public static class Gstr2bJsonParser
                 return;
             case JsonValueKind.Array:
                 foreach (var set in ReadArray(sectionData, field))
+                {
                     ReadSections(RequireObject(set, field), rows, availability);
+                }
 
                 return;
             default:
@@ -108,7 +112,9 @@ public static class Gstr2bJsonParser
         {
             var section = Field(sectionData, reader.Name);
             if (section.ValueKind == JsonValueKind.Undefined)
+            {
                 continue;
+            }
 
             var groupIndex = 0;
             foreach (var group in ReadArray(section, reader.Name))
@@ -169,7 +175,9 @@ public static class Gstr2bJsonParser
         Gstr2bItcAvailability? availability)
     {
         if (rows.Count >= Gstr2bStatementValidator.MaxDocuments)
+        {
             throw new Gstr2bDocumentLimitException();
+        }
 
         rows.Add(availability is { } value ? document with { ItcAvailability = value } : document);
     }
@@ -301,7 +309,9 @@ public static class Gstr2bJsonParser
     {
         var filingPeriod = Text(group, "supprd");
         if (filingPeriod is not null)
+        {
             ParseMonth(filingPeriod);
+        }
 
         return new(gstin, Text(group, "trdnm"), filingPeriod, Date(group, "supfildt"));
     }

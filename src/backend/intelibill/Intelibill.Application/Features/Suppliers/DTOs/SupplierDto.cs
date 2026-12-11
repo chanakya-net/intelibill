@@ -1,6 +1,7 @@
-namespace Intelibill.Application.Features.Suppliers.DTOs;
 
 using Intelibill.Domain.Enums;
+
+namespace Intelibill.Application.Features.Suppliers.DTOs;
 
 public sealed record SupplierDto(
     Guid SupplierId,

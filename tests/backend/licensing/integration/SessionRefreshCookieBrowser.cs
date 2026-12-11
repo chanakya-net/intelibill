@@ -21,7 +21,11 @@ internal sealed class SessionRefreshCookieBrowser(
     internal SessionRefreshCookieBrowser Fork(HttpClient other)
     {
         var copy = new SessionRefreshCookieBrowser(other, _clock, _totpSeed);
-        foreach (var (name, value) in _jar) copy._jar[name] = value;
+        foreach (var (name, value) in _jar)
+        {
+            copy._jar[name] = value;
+        }
+
         return copy;
     }
 
@@ -32,7 +36,10 @@ internal sealed class SessionRefreshCookieBrowser(
     internal string NextTotp()
     {
         if (_clock is null || _totpSeed is null)
+        {
             throw new InvalidOperationException("This test browser was not signed in with a TOTP seed and test clock.");
+        }
+
         _clock.Advance(TimeSpan.FromSeconds(30));
         return MfaEnrollmentTests.SignInOtp(_totpSeed, _clock.GetUtcNow());
     }
@@ -57,7 +64,10 @@ internal sealed class SessionRefreshCookieBrowser(
     {
         var browser = new SessionRefreshCookieBrowser(client, clock, totpSeed);
         foreach (var (name, value) in cookies)
+        {
             browser._jar[name] = value;
+        }
+
         return browser;
     }
 
@@ -65,10 +75,26 @@ internal sealed class SessionRefreshCookieBrowser(
         string? csrf = null, string origin = Origin, string csrfHeader = "X-Admin-CSRF")
     {
         using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
-        if (body is not null) request.Content = body as HttpContent ?? JsonContent.Create(body);
-        if (method != HttpMethod.Get) request.Headers.Add("Origin", origin);
-        if (csrf is not null) request.Headers.Add(csrfHeader, csrf);
-        if (_jar.Count > 0) request.Headers.Add("Cookie", string.Join("; ", _jar.Select(pair => pair.Key + "=" + pair.Value)));
+        if (body is not null)
+        {
+            request.Content = body as HttpContent ?? JsonContent.Create(body);
+        }
+
+        if (method != HttpMethod.Get)
+        {
+            request.Headers.Add("Origin", origin);
+        }
+
+        if (csrf is not null)
+        {
+            request.Headers.Add(csrfHeader, csrf);
+        }
+
+        if (_jar.Count > 0)
+        {
+            request.Headers.Add("Cookie", string.Join("; ", _jar.Select(pair => pair.Key + "=" + pair.Value)));
+        }
+
         var response = await client.SendAsync(request);
         Absorb(response);
         return response;
@@ -76,15 +102,25 @@ internal sealed class SessionRefreshCookieBrowser(
 
     private void Absorb(HttpResponseMessage response)
     {
-        if (!response.Headers.TryGetValues("Set-Cookie", out var headers)) return;
+        if (!response.Headers.TryGetValues("Set-Cookie", out var headers))
+        {
+            return;
+        }
+
         foreach (var header in headers)
         {
             var pair = header.Split(';', 2)[0].Split('=', 2);
             var expired = pair[1].Length == 0
                 || header.Contains("expires=Thu, 01 Jan 1970", StringComparison.OrdinalIgnoreCase)
                 || header.Contains("max-age=0", StringComparison.OrdinalIgnoreCase);
-            if (expired) _jar.Remove(pair[0]);
-            else _jar[pair[0]] = pair[1];
+            if (expired)
+            {
+                _jar.Remove(pair[0]);
+            }
+            else
+            {
+                _jar[pair[0]] = pair[1];
+            }
         }
     }
 

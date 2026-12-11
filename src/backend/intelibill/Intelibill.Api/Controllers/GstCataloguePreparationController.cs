@@ -27,13 +27,16 @@ public sealed class GstCataloguePreparationController(IMessageBus bus) : Authent
     {
         var auth = CheckAuth();
         if (auth is not null)
+        {
             return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<GstCatalogueScanSummaryDto>>(
             new StartGstCatalogueScanCommand(
                 UserId!.Value,
                 shopId,
-                request ?? new StartGstCatalogueScanRequest()) { Session = SessionClaims.TryRead(User) },
+                request ?? new StartGstCatalogueScanRequest())
+            { Session = SessionClaims.TryRead(User) },
             cancellationToken);
 
         return result.ToActionResult(Ok);
@@ -45,7 +48,9 @@ public sealed class GstCataloguePreparationController(IMessageBus bus) : Authent
     {
         var auth = CheckAuth();
         if (auth is not null)
+        {
             return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<GstCatalogueScanSummaryDto?>>(
             new GetLatestGstCatalogueScanQuery(UserId!.Value, shopId) { Session = SessionClaims.TryRead(User) },
@@ -67,7 +72,9 @@ public sealed class GstCataloguePreparationController(IMessageBus bus) : Authent
     {
         var auth = CheckAuth();
         if (auth is not null)
+        {
             return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<GstCatalogueScanDetailsDto>>(
             new GetGstCatalogueScanQuery(UserId!.Value, shopId, scanId, status, search, page, pageSize)
@@ -90,14 +97,17 @@ public sealed class GstCataloguePreparationController(IMessageBus bus) : Authent
     {
         var auth = CheckAuth();
         if (auth is not null)
+        {
             return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<GstCatalogueScanSummaryDto>>(
             new RetryGstCatalogueScanCommand(
                 UserId!.Value,
                 shopId,
                 scanId,
-                request?.IncludeNeedsReview ?? false) { Session = SessionClaims.TryRead(User) },
+                request?.IncludeNeedsReview ?? false)
+            { Session = SessionClaims.TryRead(User) },
             cancellationToken);
 
         return result.ToActionResult(Ok);
@@ -113,7 +123,9 @@ public sealed class GstCataloguePreparationController(IMessageBus bus) : Authent
     {
         var auth = CheckAuth();
         if (auth is not null)
+        {
             return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<BulkGstApplyPreviewDto>>(
             new PreviewBulkGstApplyQuery(UserId!.Value, shopId, scanId, request)
@@ -136,7 +148,9 @@ public sealed class GstCataloguePreparationController(IMessageBus bus) : Authent
     {
         var auth = CheckAuth();
         if (auth is not null)
+        {
             return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<BulkGstApplyResultDto>>(
             new ExecuteBulkGstApplyCommand(UserId!.Value, shopId, scanId, request)
@@ -157,7 +171,9 @@ public sealed class GstCataloguePreparationController(IMessageBus bus) : Authent
     {
         var auth = CheckAuth();
         if (auth is not null)
+        {
             return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<BulkGstApplyResultDto>>(
             new GetBulkGstApplyQuery(UserId!.Value, shopId, bulkApplyId)

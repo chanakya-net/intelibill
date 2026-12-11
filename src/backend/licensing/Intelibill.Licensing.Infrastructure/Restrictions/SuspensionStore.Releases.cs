@@ -16,7 +16,9 @@ internal sealed partial class SuspensionStore
     {
         var remaining = await ReadCurrentAsync(account, shop, excluded, at, ct);
         if (remaining is not null)
+        {
             return remaining;
+        }
         // Older account restrictions have no reasoned application to preview or release.
         return await (
             from h in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.EntitlementAccountHeadRecord>()
@@ -101,6 +103,7 @@ internal sealed partial class SuspensionStore
                             """,
                 ct);
         if (saved.ShopId is null)
+        {
             await db.Set<Intelibill.Licensing.Infrastructure.Data.Records.EntitlementAccountHeadRecord>()
                 .Where(row => row.AccountId == saved.AccountId)
                 .ExecuteUpdateAsync(
@@ -113,6 +116,8 @@ internal sealed partial class SuspensionStore
                     row => row.UpstreamVerifiedAt,
                     row => (row.UpstreamVerifiedAt > release.ReleasedAt ? row.UpstreamVerifiedAt : release.ReleasedAt)),
                     ct);
+        }
+
         foreach (var shop in shops)
         {
             var snapshot = await publisher.PublishSuspensionAsync(saved.AccountId, shop.ShopId, release.ReleasedAt, ct);

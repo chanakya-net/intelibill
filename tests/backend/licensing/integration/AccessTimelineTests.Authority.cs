@@ -72,7 +72,10 @@ public sealed partial class AccessTimelineTests
         await CatalogueAdminFixture.GrantAsync(platform, email, "billing", "security-administrator");
         using var combined = await catalogue.SignInOperatorAsync(seed, email);
         if (fixture.Transport.LeaseClock.Now < catalogue.Clock.GetUtcNow())
+        {
             fixture.Transport.LeaseClock.Now = catalogue.Clock.GetUtcNow();
+        }
+
         await AssertPartitionsAsync(combined, account, owner.ShopId, BillingAndSecurity);
     }
 

@@ -26,7 +26,9 @@ public sealed partial class CoverageTransferConsentTests
             shown.GetProperty("consentStatus").GetString(), shown.GetProperty("delivery").GetString()));
         Assert.True(shown.GetProperty("disconnectedQueuesUnknown").GetBoolean());
         foreach (var hidden in new[] { "Central", "East", "Branch sold", s.Term.ToString() })
+        {
             Assert.DoesNotContain(hidden, raw, StringComparison.Ordinal);
+        }
 
         // Billing owners and other shop owners cannot decide for the named shop; stale terms are refused.
         foreach (var client in new[] { s.Source.Payer.Client, s.Destination.Payer.Client, s.Source.Shops[1].Client })

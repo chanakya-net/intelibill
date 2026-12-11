@@ -69,7 +69,10 @@ public sealed class FreshPaidStartBrowserTests(LicensingPostgreSqlFixture databa
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Config, "--grep", "@" + phase })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(run.Frontend, "node_modules");
         start.Environment["FRESH_PAID_START_MERCHANT_WEB"] = run.Origin;
         start.Environment["FRESH_PAID_START_OWNER"] = run.Owner;
@@ -106,7 +109,8 @@ public sealed class FreshPaidStartBrowserTests(LicensingPostgreSqlFixture databa
         var freshOrder = ReadOrder(run, "fresh");
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "build-and-postgres.json"), JsonSerializer.Serialize(new
         {
-            sha, buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
+            sha,
+            buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
             paid = await fixture.ScalarAsync($"""
                 SELECT jsonb_agg(jsonb_build_object('order', f.order_id, 'startsAt', t.starts_at, 'endsAt', t.ends_at,
                     'effectiveAt', e.effective_at, 'readyAt', e.ready_at, 'reviewedRelease', e.released_revision,
@@ -137,6 +141,8 @@ internal sealed class FreshPaidStartBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("FRESH_PAID_START_RUN_BROWSER") != "1")
+        {
             Skip = "Set FRESH_PAID_START_RUN_BROWSER=1 after building the merchant application.";
+        }
     }
 }

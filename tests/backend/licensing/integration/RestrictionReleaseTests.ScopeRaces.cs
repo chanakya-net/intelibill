@@ -99,10 +99,15 @@ public sealed partial class RestrictionReleaseTests
         Assert.Equal(0L, impact.GetProperty("version").GetInt64());
         return new
         {
-            scope, shopId, mode, expectedVersion = 0L,
-            impactDigest = impact.GetProperty("impactDigest").GetString(), operationKey = Guid.NewGuid(),
+            scope,
+            shopId,
+            mode,
+            expectedVersion = 0L,
+            impactDigest = impact.GetProperty("impactDigest").GetString(),
+            operationKey = Guid.NewGuid(),
             customerExplanation = "Contact support about shop access.",
-            internalReason = "Concurrent review.", reviewReference = "CASE-RACE"
+            internalReason = "Concurrent review.",
+            reviewReference = "CASE-RACE"
         };
     }
 

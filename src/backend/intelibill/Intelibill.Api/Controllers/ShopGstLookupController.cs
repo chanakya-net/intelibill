@@ -26,7 +26,9 @@ public sealed class ShopGstLookupController(IMessageBus bus) : AuthenticatedCont
     public async Task<IActionResult> Lookup([FromBody] ShopGstLookupRequest request, CancellationToken ct)
     {
         if ((CheckAuth() ?? CheckSession()) is { } rejected)
+        {
             return rejected;
+        }
 
         var query = new PrepareShopGstLookup(request.Gstin, SessionClaims.TryRead(User));
         var result = await Bus.InvokeAsync<ErrorOr<ShopGstLookupResult>>(query, ct);
@@ -39,7 +41,9 @@ public sealed class ShopGstLookupController(IMessageBus bus) : AuthenticatedCont
     public async Task<IActionResult> LookupParty([FromBody] PartyGstLookupRequest request, CancellationToken ct)
     {
         if ((CheckAuthAndShop() ?? CheckSession()) is { } rejected)
+        {
             return rejected;
+        }
 
         var query = new PreparePartyGstLookup(request.Gstin, request.PartyType, SessionClaims.TryRead(User));
         var result = await Bus.InvokeAsync<ErrorOr<ShopGstLookupResult>>(query, ct);
@@ -49,7 +53,9 @@ public sealed class ShopGstLookupController(IMessageBus bus) : AuthenticatedCont
     private IActionResult ToLookupActionResult(ErrorOr<ShopGstLookupResult> result)
     {
         if (result.IsError && result.FirstError == Errors.Shop.GstLookupUnavailable)
+        {
             return result.FirstError.ToUnavailableResult();
+        }
 
         return result.ToActionResult(ToLookupResponse);
     }
@@ -57,7 +63,9 @@ public sealed class ShopGstLookupController(IMessageBus bus) : AuthenticatedCont
     private IActionResult ToLookupResponse(ShopGstLookupResult result)
     {
         if (result is not ShopGstLookupPending pending)
+        {
             return Ok(result);
+        }
 
         Response.Headers.RetryAfter = pending.RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
         return Accepted(pending);

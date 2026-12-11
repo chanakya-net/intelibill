@@ -33,7 +33,9 @@ public sealed class BillingMemberController(IMessageBus bus) : ControllerBase
             proof,
             BillingInvitationsV1.MaximumRemovalBodyBytes,
             ct) is not { } body)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new RemoveBillingManagerCommand(proof, memberId, body);
         var result = await bus.InvokeAsync<ErrorOr<BillingManagerRemovalV1>>(command, ct);
@@ -55,7 +57,9 @@ public sealed class BillingMemberController(IMessageBus bus) : ControllerBase
             proof,
             BillingInvitationsV1.MaximumRequestBytes,
             ct) is not { } body)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var result = await bus.InvokeAsync<ErrorOr<BillingMemberV1>>(new EditBillingMemberNameCommand(proof, body), ct);
         return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
@@ -76,7 +80,9 @@ public sealed class BillingMemberController(IMessageBus bus) : ControllerBase
             proof,
             BillingInvitationsV1.MaximumRequestBytes,
             ct) is not { } body)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var result = await bus.InvokeAsync<ErrorOr<BillingMemberLookupV1>>(new LookupBillingMemberQuery(proof, body), ct);
         return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);

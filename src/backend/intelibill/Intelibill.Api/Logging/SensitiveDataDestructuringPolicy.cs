@@ -40,7 +40,9 @@ public sealed class SensitiveDataDestructuringPolicy : IDestructuringPolicy
         var logProperties = properties.Select(p =>
         {
             if (p.IsDefined(typeof(SensitiveDataAttribute), inherit: true))
+            {
                 return new LogEventProperty(p.Name, new ScalarValue(MaskedValue));
+            }
 
             var propValue = p.GetValue(value);
             return new LogEventProperty(

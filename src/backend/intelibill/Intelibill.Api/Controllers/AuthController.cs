@@ -46,7 +46,10 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
             cancellationToken);
 
         if (result.IsError && result.FirstError.Code == "Auth.EmailDeliveryUnavailable")
+        {
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new ProblemDetails { Status = 503, Title = result.FirstError.Code, Detail = result.FirstError.Description });
+        }
+
         return result.ToActionResult(_ => Ok(new { message = "If an account with that email exists, a reset link has been sent." }));
     }
 

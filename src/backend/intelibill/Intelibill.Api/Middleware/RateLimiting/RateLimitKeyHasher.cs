@@ -44,14 +44,21 @@ public sealed partial class RateLimitKeyHasher
         {
             _keys = [[]];
             if (logger is not null && environment is not null && !environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
+            {
                 LogUnkeyed(logger);
+            }
+
             return;
         }
 
         if (IsUnkeyedSentinel(value.PreviousBucketKey))
+        {
             _keys = [current, []];
+        }
         else
+        {
             _keys = TryParseKey(value.PreviousBucketKey, out var previous) ? [current, previous] : [current];
+        }
     }
 
     /// <summary>One key per configured secret, the current secret first.</summary>
@@ -76,7 +83,9 @@ public sealed partial class RateLimitKeyHasher
     {
         key = [];
         if (string.IsNullOrWhiteSpace(value))
+        {
             return false;
+        }
 
         try
         {

@@ -82,7 +82,10 @@ public sealed partial class PaymentReviewTests
         rig.Fake.AddPayment(order, "captured", amount: split ? gross / 2 : gross);
         rig.Fake.AddPayment(order, "captured", amount: split ? gross - gross / 2 : gross);
         for (var count = 0; count < 2; count++)
+        {
             AssertStatus(await rig.VerifyAsync(attempt, null, null), "PendingVerification", "NotFulfilled", "NotApplicable");
+        }
+
         var classification = split ? "Underpayment" : "DuplicateFunds";
         Assert.Equal(2L, await rig.Fixture.CountAsync("unmatched_payments", $"classification = '{classification}'"));
         Assert.Equal(0L, await rig.Fixture.CountAsync("verified_payments"));

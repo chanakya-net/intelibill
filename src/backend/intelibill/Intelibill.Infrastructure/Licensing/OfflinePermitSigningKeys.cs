@@ -39,7 +39,9 @@ internal sealed class OfflinePermitSigningKeys(
     {
         var settings = signing.Get(OfflinePermitContractV1.Section);
         if (OtherPurposes.Any(purpose => SharesKey(settings, signing.Get(purpose))))
+        {
             return null;
+        }
 
         // One bounded token covers key resolution and signing while the issuer holds authority locks.
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -48,7 +50,9 @@ internal sealed class OfflinePermitSigningKeys(
         {
             using var key = await keys.ResolveAsync(budget.Token);
             if (key is null || PublicKeyOf(settings, key.Id) is not { } publicKey)
+            {
                 return null;
+            }
 
             var input = OfflinePermitSignatures.SigningInput(type, key.Id, payload);
             var signature = await key.SignAsync(Encoding.ASCII.GetBytes(input), budget.Token);
@@ -77,7 +81,9 @@ internal sealed class OfflinePermitSigningKeys(
     private byte[]? PublicKeyOf(MerchantBillingDelegationOptions settings, string keyId)
     {
         if (settings.LocalPrivateKeyPem is { Length: > 0 } local)
+        {
             return ExportPublic(local);
+        }
 
         var pin = pins.CurrentValue;
         return pin.PublicKeyId == keyId && pin.PublicKeyPem is { Length: > 0 } pem ? ExportPublic(pem) : null;
@@ -86,7 +92,10 @@ internal sealed class OfflinePermitSigningKeys(
     private static bool SharesKey(MerchantBillingDelegationOptions permit, MerchantBillingDelegationOptions other)
     {
         if (permit.LocalPrivateKeyPem is { Length: > 0 } mine && other.LocalPrivateKeyPem is { Length: > 0 } theirs)
+        {
             return ExportPublic(mine) is { } left && ExportPublic(theirs) is { } right && left.AsSpan().SequenceEqual(right);
+        }
+
         return VaultKey(permit.KeyVaultKeyId) is { } key && key == VaultKey(other.KeyVaultKeyId);
     }
 
@@ -94,7 +103,10 @@ internal sealed class OfflinePermitSigningKeys(
     private static string? VaultKey(string? reference)
     {
         if (!Uri.TryCreate(reference, UriKind.Absolute, out var uri))
+        {
             return null;
+        }
+
         var segments = uri.AbsolutePath.Trim('/').Split('/');
         return segments.Length >= 2 ? $"{uri.IdnHost.TrimEnd('.')}:{uri.Port}/{segments[1]}".ToUpperInvariant() : null;
     }

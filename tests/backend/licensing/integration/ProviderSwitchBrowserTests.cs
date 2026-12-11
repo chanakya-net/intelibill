@@ -27,7 +27,8 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         Assert.False(string.IsNullOrWhiteSpace(evidence));
         Directory.CreateDirectory(evidence);
         var scratch = Directory.CreateTempSubdirectory("intelibill-provider-switch-");
-        try { await RunAsync(evidence, scratch.FullName); }
+        try
+        { await RunAsync(evidence, scratch.FullName); }
         finally { scratch.Delete(recursive: true); }
     }
 
@@ -38,7 +39,10 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();
         using (var initial = await ComplimentaryGrantFixture.PostAsync(owner, "/api/admin/payment-providers/selection",
             new { operationKey = Guid.NewGuid(), expectedRevision = 0, profileId = "a", reason = "Original browser provider A" }))
+        {
             Assert.Equal(HttpStatusCode.OK, initial.StatusCode);
+        }
+
         var purchase = await fixture.AcceptedQuoteAsync(1);
         var nextPurchase = await fixture.AcceptedQuoteAsync(1);
         var otherAccount = await AccessStatusFixture.CreateAccountAsync(purchase.Payer.Client);
@@ -72,12 +76,24 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
 
     private static async Task CoordinateAsync(Process process, SimulatorPurchaseFixture fixture, Purchase purchase, Purchase next, ProviderSwitchApiRelay merchantApi, ProviderSwitchApiRelay adminApi, string scratch, CancellationToken ct)
     {
-        if (!await WaitAsync(process, scratch, "started", ct)) return;
+        if (!await WaitAsync(process, scratch, "started", ct))
+        {
+            return;
+        }
+
         Assert.Equal(1L, await fixture.CountAsync("payment_attempts", "provider_account_id = 'simulator-a'"));
-        if (!await WaitAsync(process, scratch, "selected-b", ct)) return;
+        if (!await WaitAsync(process, scratch, "selected-b", ct))
+        {
+            return;
+        }
+
         await StartAsync(next.Payer.Client, next.Quote, HttpStatusCode.Created);
         await MarkAsync(scratch, "switched", fixture.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
-        if (!await WaitAsync(process, scratch, "inspected", ct)) return;
+        if (!await WaitAsync(process, scratch, "inspected", ct))
+        {
+            return;
+        }
+
         await using var unavailable = fixture.Hosts.Licensing.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Payments:Profiles:0:AccountId"] = "missing-a" })));
         unavailable.UseKestrel(options => options.Listen(System.Net.IPAddress.Loopback, 0));
@@ -92,7 +108,11 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         merchantApi.Upstream = ApiOrigin(reopenedMerchant.Services);
         OutputSafeOrigins(unavailableOrigin, unavailableClient.BaseAddress!, ApiOrigin(reopenedMerchant.Services), reopenedClient.BaseAddress!);
         await MarkAsync(scratch, "missing", "", ct);
-        if (!await WaitAsync(process, scratch, "reviewed", ct)) return;
+        if (!await WaitAsync(process, scratch, "reviewed", ct))
+        {
+            return;
+        }
+
         Assert.Equal(0L, await fixture.CountAsync("verified_payments"));
         Assert.Equal(2L, await fixture.CountAsync("development_gateway_sessions"));
         adminApi.Upstream = fixture.Delivery.LicensingApi.BaseAddress!;
@@ -111,7 +131,11 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         await PaymentWebhooksTests.DrainAsync(fixture.Hosts.Licensing.Services, fixture.CheckoutClock);
         await ReceiptCheckpointAsync(fixture, purchase, scratch, "applying", ct);
         await MarkAsync(scratch, "captured", "", ct);
-        if (!await WaitAsync(process, scratch, "applying", ct)) return;
+        if (!await WaitAsync(process, scratch, "applying", ct))
+        {
+            return;
+        }
+
         await CompareDownloadsAsync(fixture, purchase, "merchant-applying.txt", "admin-applying.txt");
         await fixture.Delivery.DrainAsync(source: true);
         await fixture.Delivery.DrainAsync(source: false);
@@ -127,7 +151,11 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
 
     private static async Task<bool> WaitAsync(Process process, string scratch, string marker, CancellationToken ct)
     {
-        while (!process.HasExited && !File.Exists(Path.Combine(scratch, marker))) await Task.Delay(50, ct);
+        while (!process.HasExited && !File.Exists(Path.Combine(scratch, marker)))
+        {
+            await Task.Delay(50, ct);
+        }
+
         return !process.HasExited;
     }
 
@@ -137,13 +165,21 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
     private static async Task WriteSecretsAsync(string scratch, SimulatorPurchaseFixture fixture, Purchase purchase, string seed, CancellationToken ct)
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, "sessions.json"), options);
         await JsonSerializer.SerializeAsync(file, new
         {
-            admin = ManualPaymentTests.BillingEmail, adminPassword = AuditHistoryTests.InviteePassword, seed,
-            merchant = purchase.Payer.Email, merchantPassword = BillingDelegationTests.Password,
-            ownerEmail = AdminRecoveryTests.OwnerEmail, ownerPassword = fixture.Trial.Catalogue.OwnerCredentials.Password,
+            admin = ManualPaymentTests.BillingEmail,
+            adminPassword = AuditHistoryTests.InviteePassword,
+            seed,
+            merchant = purchase.Payer.Email,
+            merchantPassword = BillingDelegationTests.Password,
+            ownerEmail = AdminRecoveryTests.OwnerEmail,
+            ownerPassword = fixture.Trial.Catalogue.OwnerCredentials.Password,
             ownerSeed = fixture.Trial.Catalogue.OwnerCredentials.Seed,
             adminTime = fixture.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds(),
         }, cancellationToken: ct);
@@ -152,12 +188,25 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
     private static ProcessStartInfo BrowserStart(string root, string admin, string merchant, string scratch, string evidence, Purchase purchase, Guid otherAccount)
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in new[] { "x", "playwright", "test", "--config", Config }) start.ArgumentList.Add(argument);
+        foreach (var argument in new[] { "x", "playwright", "test", "--config", Config })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
         foreach (var (key, value) in new Dictionary<string, string>
         {
-            ["ADMIN_WEB"] = admin, ["MERCHANT_WEB"] = merchant, ["TEMPORARY"] = scratch, ["EVIDENCE_DIR"] = evidence,
-            ["ACCOUNT"] = purchase.Account.ToString("D"), ["ORDER"] = purchase.Quote.OrderId.ToString("D"), ["OTHER_ACCOUNT"] = otherAccount.ToString("D")
-        }) start.Environment["ProviderSwitch_" + key] = value;
+            ["ADMIN_WEB"] = admin,
+            ["MERCHANT_WEB"] = merchant,
+            ["TEMPORARY"] = scratch,
+            ["EVIDENCE_DIR"] = evidence,
+            ["ACCOUNT"] = purchase.Account.ToString("D"),
+            ["ORDER"] = purchase.Quote.OrderId.ToString("D"),
+            ["OTHER_ACCOUNT"] = otherAccount.ToString("D")
+        })
+        {
+            start.Environment["ProviderSwitch_" + key] = value;
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(root, "node_modules");
         return start;
     }
@@ -174,7 +223,14 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         await CompareDownloadsAsync(fixture, purchase, "merchant-applying.txt", "admin-applying.txt", "merchant-applied.txt", "admin-applied.txt");
         await File.WriteAllTextAsync(Path.Combine(evidence, "browser-postgres.json"), JsonSerializer.Serialize(new
         {
-            attempts, sessions, verified, fulfilments, selections, restartedMissingHost = true, originalPin = ProviderSwitchTests.A, currentPin = ProviderSwitchTests.B,
+            attempts,
+            sessions,
+            verified,
+            fulfilments,
+            selections,
+            restartedMissingHost = true,
+            originalPin = ProviderSwitchTests.A,
+            currentPin = ProviderSwitchTests.B,
             originalCreates = await fixture.CountAsync("development_gateway_sessions", "provider_account_id = 'simulator-a'"),
             currentCreates = await fixture.CountAsync("development_gateway_sessions", "provider_account_id = 'simulator-b'"),
             inboxEvents = await fixture.CountAsync("gateway_inbox_events"),
@@ -192,6 +248,9 @@ internal sealed class ProviderSwitchBrowserFactAttribute : FactAttribute
         [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
         : base(sourceFilePath, sourceLineNumber)
     {
-        if (Environment.GetEnvironmentVariable("PROVIDER_SWITCH_RUN_BROWSER") != "1") Skip = "Set PROVIDER_SWITCH_RUN_BROWSER=1 after building both shipping apps.";
+        if (Environment.GetEnvironmentVariable("PROVIDER_SWITCH_RUN_BROWSER") != "1")
+        {
+            Skip = "Set PROVIDER_SWITCH_RUN_BROWSER=1 after building both shipping apps.";
+        }
     }
 }

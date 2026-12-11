@@ -21,7 +21,9 @@ internal sealed partial class TallyInventoryExport
             select new FreeSaleStock(sale.Id, sale.InvoiceNumber, sale.BusinessDate, item.Id, line.InventoryBatchId!.Value,
                 item.UnitCode, item.QuantityScale, line.Quantity, line.CostPrice), ct);
         if (rows.IsError)
+        {
             return rows.Errors;
+        }
 
         return rows.Value.GroupBy(row => new { row.Id, row.Number, row.Date })
             .Select(group => StockJournal(
@@ -39,7 +41,9 @@ internal sealed partial class TallyInventoryExport
             && bill.BookingDate >= period.From && bill.BookingDate <= period.To && bill.DocumentTotal == 0m);
         var stock = await ReadPurchaseStockAsync(period, bills, budget, ct);
         if (stock.IsError)
+        {
             return stock.Errors;
+        }
 
         return stock.Value.GroupBy(row => new { row.Bill.Id, row.Bill.SupplierDocumentNumber, row.Bill.BookingDate })
             .Select(group => StockJournal(

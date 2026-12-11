@@ -46,8 +46,15 @@ public sealed partial class SupplierReturnGateLicensingTests
         var accepted = await PostAsync(client, $"/api/supplier-returns/{pending.GetProperty("returnId").GetGuid()}/credit",
             Credit(pending, NewKey()));
         Assert.Equal("CreditAccepted", accepted.GetProperty("status").GetString());
-        Assert.Equal(before with { Operations = before.Operations + 2, Shipments = 1, Credits = 1,
-            Movements = before.Movements + 1, Ledger = before.Ledger + 1, Stock = 7 }, await FactsAsync(source.Shop));
+        Assert.Equal(before with
+        {
+            Operations = before.Operations + 2,
+            Shipments = 1,
+            Credits = 1,
+            Movements = before.Movements + 1,
+            Ledger = before.Ledger + 1,
+            Stock = 7
+        }, await FactsAsync(source.Shop));
         _output.WriteLine("Shipment {0:O}, receipt {1:O}, final clock {2:O}. No rejected facts. Equal-time shipment and later credit committed.",
             end, received, received.AddSeconds(1));
     }
@@ -87,9 +94,18 @@ public sealed partial class SupplierReturnGateLicensingTests
         var result = await PostAsync(client, route, body);
         var lots = group?.Lots.Length ?? 1;
         foreach (var reversed in result.GetProperty("lots").EnumerateArray())
+        {
             Assert.Equal(received, reversed.GetProperty("reversedAt").GetDateTimeOffset());
-        Assert.Equal(before with { Operations = before.Operations + 1, Reversals = lots,
-            Movements = before.Movements + lots, Ledger = before.Ledger + lots, Stock = before.Stock - 10 },
+        }
+
+        Assert.Equal(before with
+        {
+            Operations = before.Operations + 1,
+            Reversals = lots,
+            Movements = before.Movements + lots,
+            Ledger = before.Ledger + lots,
+            Stock = before.Stock - 10
+        },
             await FactsAsync(source.Shop));
         _output.WriteLine("Reversal {0:O}, receipt {1:O}, final clock {2:O}. No rejected facts; {3} lot(s) reversed at equality.",
             end, received, received.AddSeconds(1), lots);
@@ -159,7 +175,11 @@ public sealed partial class SupplierReturnGateLicensingTests
         await ApplyAsync(source.Binding, end);
         await EnforceAsync(source.Shop);
         var (route, body) = await PrepareAsync(client, source, "credit");
-        if (absent) route = $"/api/supplier-returns/{Guid.NewGuid()}/credit";
+        if (absent)
+        {
+            route = $"/api/supplier-returns/{Guid.NewGuid()}/credit";
+        }
+
         var before = await FactsAsync(source.Shop);
 
         await using var barrier = await TillPostgresBarrier.CreateAsync(Migrator, "entitlement_snapshot_inbox", source.Shop);
@@ -259,12 +279,19 @@ public sealed partial class SupplierReturnGateLicensingTests
 
                     void OnTracked(object? sender, EntityTrackedEventArgs args)
                     {
-                        if (args.Entry.Entity is not SupplierReturnCredit || args.FromQuery) return;
+                        if (args.Entry.Entity is not SupplierReturnCredit || args.FromQuery)
+                        {
+                            return;
+                        }
+
                         tracker.Tracked -= OnTracked;
                         Advance(ticks);
                     }
                 }
-                else Advance(ticks);
+                else
+                {
+                    Advance(ticks);
+                }
             }
             return ValueTask.FromResult(result);
         }

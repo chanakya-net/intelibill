@@ -43,10 +43,21 @@ internal sealed class EntitlementDeliveryFixture(ShopTrialFixture trial, Entitle
         };
         transport.AddSettings(destination, licensing: true);
         if (!liveDelivery)
+        {
             destination["Notifications:PlanInBackground"] = "false";
-        foreach (var (name, value) in licensingExtras ?? new Dictionary<string, string?>()) destination[name] = value;
+        }
+
+        foreach (var (name, value) in licensingExtras ?? new Dictionary<string, string?>())
+        {
+            destination[name] = value;
+        }
+
         transport.AddSettings(source, licensing: false);
-        foreach (var (name, value) in merchantExtras ?? new Dictionary<string, string?>()) source[name] = value;
+        foreach (var (name, value) in merchantExtras ?? new Dictionary<string, string?>())
+        {
+            source[name] = value;
+        }
+
         var merchantTraffic = new EntitlementDeliveryTraffic(countAllTraffic);
         var licensingTraffic = new EntitlementDeliveryTraffic(countAllTraffic);
         var setup = new ShopTrialHostSetup(
@@ -97,14 +108,20 @@ internal sealed class EntitlementDeliveryFixture(ShopTrialFixture trial, Entitle
     {
         var worker = services.SingleOrDefault(s => s.ServiceType == typeof(IHostedService) &&
             s.ImplementationType?.Name == "ShopRegistrationWorker");
-        if (worker is not null) services.Remove(worker);
+        if (worker is not null)
+        {
+            services.Remove(worker);
+        }
     }
 
     internal static async Task<Guid> LinkAsync(Guid account, Merchant payer, Merchant owner, Guid? term = null)
     {
         using var response = await payer.Client.PostAsJsonAsync($"/api/billing/accounts/{account:D}/affiliations", new
         {
-            operationKey = Guid.NewGuid(), shopId = owner.ShopId, withoutCoverage = term is null, termId = term,
+            operationKey = Guid.NewGuid(),
+            shopId = owner.ShopId,
+            withoutCoverage = term is null,
+            termId = term,
         });
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         var request = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("requestId").GetGuid();
@@ -135,8 +152,13 @@ internal sealed class EntitlementDeliveryFixture(ShopTrialFixture trial, Entitle
     internal async Task DrainAsync(bool source)
     {
         for (var attempt = 0; attempt < 20; attempt++)
+        {
             if (!await DeliverAsync(source))
+            {
                 return;
+            }
+        }
+
         Assert.Fail("Fixture delivery queue did not drain.");
     }
 

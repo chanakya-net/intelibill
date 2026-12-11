@@ -20,8 +20,10 @@ public sealed class DevicePermitObservationTestsMigrations(LicensingPostgreSqlFi
             $"SELECT valid_until FROM offline_device_observations WHERE permit_id = '{permit.Id:D}'"));
         foreach (var (connection, table) in new[] { (run.Fixture.Hosts.LicensingOwner, "offline_device_observations"),
             (run.Fixture.Hosts.LicensingOwner, "entitlement_merchant_inbox"), (run.Fixture.MerchantDb, "entitlement_messages") })
+        {
             Assert.Equal(true, await LicensingPostgreSqlFixture.ReadScalarAsync(connection,
                 $"SELECT relforcerowsecurity FROM pg_class WHERE relname = '{table}' AND relnamespace = 'public'::regnamespace"));
+        }
 
         // The licensing migrator is a non-superuser NOBYPASSRLS owner, so forced RLS hides observations from it.
         Assert.Equal("off", await source.Database.SqlQueryRaw<string>(

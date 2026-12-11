@@ -43,26 +43,39 @@ public static class RenewalPolicy
     public static RenewalDecision DetermineTerm(RenewalInput input)
     {
         if (input.PriorBasis is null or SubscriptionBasis.Trial)
+        {
             return Fresh(input.Period, input.FulfilledAt, input.RoundFreshStartUp);
+        }
+
         if (input.PriorBasis != SubscriptionBasis.Paid || input.PriorPaidThrough is not { } paidThrough
             || input.PriorAnchor is not { } anchor || input.PriorOrdinal is not { } ordinal
             || !BillingCalendar.IsSupported(anchor) || anchor.Period != input.Period
             || BillingCalendar.Boundary(anchor, ordinal + 1) != paidThrough)
+        {
             return RenewalDecision.Unresolved;
+        }
 
         if (input.RefundAccessEndsAt is { } end)
+        {
             return input.RestoredAccessAt is { } restart && restart >= end && input.FulfilledAt >= end
                 && !(input.VerifiedPaymentAt < end)
                 ? Fresh(input.Period, restart, input.RoundFreshStartUp) with { Start = RenewalStart.RestoredAccess }
                 : RenewalDecision.Unresolved;
+        }
 
         var graceEnd = paidThrough + GracePolicy.EligiblePaidGrace;
         if (input.FulfilledAt < graceEnd)
+        {
             return Continue(anchor, ordinal, paidThrough, input.VerifiedPaymentAt is { } verified && input.AcceptedQuote
                 && verified <= input.FulfilledAt ? verified : input.FulfilledAt);
+        }
+
         if (input.VerifiedPaymentAt is { } paid && paid < graceEnd)
+        {
             return input.AcceptedQuote && paid <= input.FulfilledAt
                 ? Continue(anchor, ordinal, paidThrough, paid) : RenewalDecision.Unresolved;
+        }
+
         return input.RestoredAccessAt is { } restored && restored >= graceEnd
             ? Fresh(input.Period, restored, input.RoundFreshStartUp) with { Start = RenewalStart.RestoredAccess }
             : RenewalDecision.Unresolved;
@@ -71,7 +84,10 @@ public static class RenewalPolicy
     private static RenewalDecision Fresh(BillingPeriod period, DateTimeOffset startsAt, bool roundUp)
     {
         if (roundUp && startsAt.Ticks % TimeSpan.TicksPerSecond is var fraction and > 0)
+        {
             startsAt = startsAt.AddTicks(TimeSpan.TicksPerSecond - fraction);
+        }
+
         var anchor = new BillingAnchor(BillingCalendar.LocalStart(startsAt), BillingCalendar.Zone, period);
         var (start, end) = BillingCalendar.Period(anchor, 0);
         return new RenewalDecision(RenewalStart.Fulfilment, anchor, 0, start, end, 0);

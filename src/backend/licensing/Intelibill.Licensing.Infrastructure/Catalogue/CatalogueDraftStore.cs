@@ -25,7 +25,11 @@ internal sealed class CatalogueDraftStore(LicensingDbContext context) : ICatalog
             await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
             await context.SetLockTimeoutAsync(LockWait.Brief, token);
             var result = await operation(token);
-            if (result.IsError) return result;
+            if (result.IsError)
+            {
+                return result;
+            }
+
             await context.SaveChangesAsync(token);
             await transaction.CommitAsync(token);
             return result;
@@ -66,7 +70,11 @@ internal sealed class CatalogueDraftStore(LicensingDbContext context) : ICatalog
         CancellationToken token)
     {
         var plans = context.Set<Plan>().AsNoTracking();
-        if (after is { } id) plans = plans.Where(plan => plan.Id.CompareTo(id) > 0);
+        if (after is { } id)
+        {
+            plans = plans.Where(plan => plan.Id.CompareTo(id) > 0);
+        }
+
         var rows = await plans
             .Join(context.Set<PlanVersion>().AsNoTracking().Where(version => version.Status == CatalogueVersionStatus.Draft),
                 plan => plan.Id, version => version.PlanId, (plan, version) => new { plan, version })
@@ -78,7 +86,11 @@ internal sealed class CatalogueDraftStore(LicensingDbContext context) : ICatalog
     {
         await LockFenceAsync(context, $"catalogue:plan:{planId:D}", token);
         var plan = await context.Set<Plan>().AsNoTracking().SingleOrDefaultAsync(row => row.Id == planId, token);
-        if (plan is null) return (null, null);
+        if (plan is null)
+        {
+            return (null, null);
+        }
+
         var drafts = await context
             .Set<PlanVersion>()
             .Where(row => row.PlanId == planId

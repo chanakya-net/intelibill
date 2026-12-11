@@ -127,7 +127,10 @@ public sealed class RawSqlJustificationGuardTests
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Intelibill.slnx")))
+        {
             directory = directory.Parent;
+        }
+
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found.");
     }
 
@@ -149,9 +152,15 @@ public sealed class RawSqlJustificationGuardTests
                     .Concat(Justifications(method?.GetLeadingTrivia() ?? default)).ToArray();
                 var violations = new List<string>();
                 if (!comments.Any(reason => reason.Length >= 20))
+                {
                     violations.Add("Missing Raw SQL reason with at least 20 explanation characters.");
+                }
+
                 if (IsDynamicRawCall(node) && !comments.Any(reason => reason.StartsWith("Dynamic SQL:", StringComparison.Ordinal)))
+                {
                     violations.Add("Raw method SQL must be a literal or carry an explicit Dynamic SQL justification.");
+                }
+
                 sites.Add(new SqlSite(MemberName(method), node.GetLocation().GetLineSpan().StartLinePosition.Line + 1, violations));
             }
             return sites;

@@ -27,7 +27,9 @@ public sealed partial class AccessAttentionTests
         foreach (var response in responses)
         {
             using (response)
+            {
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            }
         }
     }
 
@@ -47,7 +49,9 @@ public sealed partial class AccessAttentionTests
         await monitor.OpenAsync();
         await using var barrier = await gate.BeginTransactionAsync();
         await using (var blockFacts = new NpgsqlCommand("LOCK TABLE public.complimentary_grants IN ACCESS EXCLUSIVE MODE", gate, barrier))
+        {
             await blockFacts.ExecuteNonQueryAsync();
+        }
 
         var read = manager.SendAsync(HttpMethod.Get, Route);
         await AccessStatusTests.WaitForStatusLocksAsync(monitor, "%access_attention_facts%", read);
@@ -73,7 +77,11 @@ public sealed partial class AccessAttentionTests
         var elapsed = Stopwatch.StartNew();
         while (elapsed.Elapsed < TimeSpan.FromSeconds(5))
         {
-            if (await sql.ExecuteScalarAsync() is true) return;
+            if (await sql.ExecuteScalarAsync() is true)
+            {
+                return;
+            }
+
             Assert.False(write.IsCompleted, "Session revocation committed before the read completed.");
             await Task.Delay(10);
         }

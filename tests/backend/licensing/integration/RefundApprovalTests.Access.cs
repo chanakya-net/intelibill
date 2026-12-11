@@ -50,7 +50,10 @@ public sealed partial class RefundApprovalTests
         // Just before the reviewed instant both shops still trade; exactly at it the explicit effect applies.
         fixture.At(Boundary.AddTicks(-10));
         foreach (var shop in named.Shops)
+        {
             Assert.Equal("Active", (await TermAsync(shop)).GetProperty("state").GetString());
+        }
+
         fixture.At(Boundary);
         foreach (var shop in named.Shops)
         {
@@ -72,10 +75,18 @@ public sealed partial class RefundApprovalTests
         Assert.Equal("Active", (await TermAsync(independent.Shops[0])).GetProperty("state").GetString());
         await RecordAsync("access-" + treatment, new
         {
-            treatment, fixedClock = Instant, reviewedInstant = at, namedShops = 2, previousPaidThrough = paidThrough,
-            previousAccessEndsAt = accessEnds, newPaidThrough = newPaid, newAccessEndsAt = newEnds,
-            stateJustBefore = "Active", stateAtInstant = treatment switch { "EndAt" => "Expired", "TermAdjustment" => "Grace", _ => "Active" },
-            snapshotsPublished = treatment == "Preserve" ? 0 : 2, independentSubscriptionUnchanged = true,
+            treatment,
+            fixedClock = Instant,
+            reviewedInstant = at,
+            namedShops = 2,
+            previousPaidThrough = paidThrough,
+            previousAccessEndsAt = accessEnds,
+            newPaidThrough = newPaid,
+            newAccessEndsAt = newEnds,
+            stateJustBefore = "Active",
+            stateAtInstant = treatment switch { "EndAt" => "Expired", "TermAdjustment" => "Grace", _ => "Active" },
+            snapshotsPublished = treatment == "Preserve" ? 0 : 2,
+            independentSubscriptionUnchanged = true,
             calendarMembersRestrictionsAndMoneyUnchanged = true,
         });
     }
@@ -97,8 +108,10 @@ public sealed partial class RefundApprovalTests
             ("EndAt", Instant), ("EndAt", paidThrough.AddDays(7).AddTicks(10)), ("EndAt", Boundary.AddTicks(1)),
             ("TermAdjustment", Instant), ("TermAdjustment", paidThrough),
         })
+        {
             await AssertCodeAsync(await TryPreviewAsync(billing, package.Account, request, 1000L, treatment, at),
                 HttpStatusCode.Conflict, "Refund.AccessTreatmentUnavailable");
+        }
         // A treatment without its instant, or Preserve with one, is not a decision at all.
         await AssertCodeAsync(await TryPreviewAsync(billing, package.Account, request, 1000L, "EndAt"),
             HttpStatusCode.BadRequest, "Refund.ApprovalInvalid");

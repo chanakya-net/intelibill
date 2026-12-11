@@ -21,7 +21,10 @@ public sealed class ShopEnforcementActivationSweep(
     public async Task<int> ActivatePendingAsync(CancellationToken ct)
     {
         if (!enforcementOptions.CurrentValue.EnforcementEnabled)
+        {
             return 0;
+        }
+
         var pending = await db.PendingShopEnforcementActivations()
             .AsNoTracking()
             .Select(
@@ -31,7 +34,9 @@ public sealed class ShopEnforcementActivationSweep(
         foreach (var item in pending)
         {
             if (await ActivateOneAsync(item, ct))
+            {
                 activated++;
+            }
         }
 
         return activated;
@@ -44,16 +49,25 @@ public sealed class ShopEnforcementActivationSweep(
         try
         {
             if ((await projection.EnterAsync(item.AccountId, item.ShopId, ct)).IsError)
+            {
                 return false;
+            }
+
             var shop = await db.Set<ShopLicenseState>()
                 .SingleOrDefaultAsync(row => row.ShopId == item.ShopId, ct);
             if (shop is null
                     || shop.AccountId != item.AccountId
                     || shop.EnforcementActivatedAt is not null)
+            {
                 return false;
+            }
+
             var activated = shop.ActivateEnforcement(now);
             if (activated.IsError)
+            {
                 return false;
+            }
+
             using var auditScope = auditActorScope?.UseService("licensing");
             auditRecorder?.Stage(
                     new StagedAuditEvent(

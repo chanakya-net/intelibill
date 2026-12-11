@@ -64,9 +64,17 @@ internal sealed class AdminInvitationStore(LicensingDbContext context, AuditEvid
     private async Task<InvitationTransition[]> RetireAsync(
         List<AdminInvitation> rows, DateTimeOffset now, CancellationToken token)
     {
-        if (rows.Count == 0) return [];
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
         var before = rows.Select(row => row.AuditReferenceAt(now)).ToArray();
-        foreach (var row in rows) row.Retire(now);
+        foreach (var row in rows)
+        {
+            row.Retire(now);
+        }
+
         await FlushAsync(token);
         return rows.Select((row, index) => new InvitationTransition(before[index], row.AuditReferenceAt(now))).ToArray();
     }
@@ -87,7 +95,11 @@ internal sealed class AdminInvitationStore(LicensingDbContext context, AuditEvid
         await InTransactionAsync(async token =>
         {
             var local = context.Set<AdminInvitation>().Local.FindEntry(invitationId);
-            if (local is not null) local.State = EntityState.Detached;
+            if (local is not null)
+            {
+                local.State = EntityState.Detached;
+            }
+
             var rows = await context
                 .Set<AdminInvitation>()
                 .Where(row => row.Id == invitationId

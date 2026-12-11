@@ -22,7 +22,9 @@ public sealed class ReversalLedgerEntryPoster(
     {
         var notes = $"Reversal of payment {receipt.Id:N}: {reason}";
         if (notes.Length > 255)
+        {
             notes = notes[..255];
+        }
 
         if (receipt.PartyType == PaymentPartyType.Customer)
         {
@@ -36,7 +38,9 @@ public sealed class ReversalLedgerEntryPoster(
                 notes,
                 actorUserId);
             if (entry.IsError)
+            {
                 return entry.Errors;
+            }
 
             await customerLedgerEntryRepository.AddAsync(entry.Value, cancellationToken);
             return entry.Value.Id;
@@ -53,7 +57,9 @@ public sealed class ReversalLedgerEntryPoster(
                 notes,
                 actorUserId);
             if (entry.IsError)
+            {
                 return entry.Errors;
+            }
 
             await supplierLedgerEntryRepository.AddAsync(entry.Value, cancellationToken);
             var ledgerEntryId = entry.Value.Id;

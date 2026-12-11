@@ -217,7 +217,9 @@ public sealed class RateLimitFilterTests
         var descriptor = new ActionDescriptor { AttributeRouteInfo = new AttributeRouteInfo { Template = path.TrimStart('/') } };
         var arguments = new Dictionary<string, object?>();
         if (argument is not null)
+        {
             arguments["request"] = argument;
+        }
 
         return new ActionExecutingContext(
             new ActionContext(httpContext, new RouteData(), descriptor),

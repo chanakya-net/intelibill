@@ -15,7 +15,11 @@ public sealed class ReadSuspensionQueryHandler(ISuspensionStore store, ISubscrip
         {
             var authority = await SuspensionAuthority.LockProviderAndAuthorizeAsync(transactions, clocks.Session, caller, write: false,
                 recentMfa: false, token);
-            if (authority.IsError) return authority.Errors;
+            if (authority.IsError)
+            {
+                return authority.Errors;
+            }
+
             await transactions.UseAccountAsync(account, token);
             return await store.ReadAsync(account, id, token) is { } saved
                 ? await SuspensionStatuses.ReadAsync(store, saved, token) : Errors.Suspension.NotFound;

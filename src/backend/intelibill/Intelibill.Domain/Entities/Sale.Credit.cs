@@ -27,7 +27,9 @@ public sealed partial class Sale
     public void ApplyCreditTerms(int? creditTermsDays)
     {
         if (DueAmount <= 0m || creditTermsDays is null or < 0)
+        {
             return;
+        }
 
         DueDate = BusinessDate.AddDays(creditTermsDays.Value);
     }

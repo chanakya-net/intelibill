@@ -69,7 +69,9 @@ public static class ReconciliationActionPolicy
         bool licenceHistorySaleLinkVerified = false)
     {
         if (issue.Status == ReconciliationCaseStatus.Resolved)
+        {
             return [];
+        }
 
         if (role is not (ShopRole.Owner or ShopRole.Manager))
         {
@@ -102,9 +104,15 @@ public static class ReconciliationActionPolicy
             if (HasEnvelope(issue, submission) && submission!.AttributableUserId is not null && expiryAuthorityVerified)
             {
                 actions.Add(ReconciliationAction.RetryHistoricalLease);
-                if (tillReconciliationEligible) actions.Add(ReconciliationAction.ReconcileTillSale);
+                if (tillReconciliationEligible)
+                {
+                    actions.Add(ReconciliationAction.ReconcileTillSale);
+                }
             }
-            if (expirySaleLinkVerified && OffersSaleLink(issue, submission)) actions.Add(ReconciliationAction.LinkExistingSale);
+            if (expirySaleLinkVerified && OffersSaleLink(issue, submission))
+            {
+                actions.Add(ReconciliationAction.LinkExistingSale);
+            }
         }
         else
         {
@@ -112,7 +120,9 @@ public static class ReconciliationActionPolicy
         }
 
         if (issue.Status == ReconciliationCaseStatus.Open)
+        {
             actions.Add(ReconciliationAction.Escalate);
+        }
 
         return actions;
     }
@@ -139,7 +149,9 @@ public static class ReconciliationActionPolicy
     private static IEnumerable<ReconciliationAction> ResolutionsFor(ReconciliationIssue issue, OfflineSubmission? submission)
     {
         if (IsInformational(issue))
+        {
             yield return ReconciliationAction.AcknowledgeVariance;
+        }
 
         if (issue.IssueType == ReconciliationIssueType.StockVariance
             && issue.ItemId is not null
@@ -157,13 +169,21 @@ public static class ReconciliationActionPolicy
             var canRetry = issue.IssueType == ReconciliationIssueType.TillReview
                 ? HasCompleteFrozenTillContext(submission)
                 : ReplayableHoldCodes.Contains(issue.Code);
-            if (canRetry) yield return ReconciliationAction.RetryHistoricalLease;
+            if (canRetry)
+            {
+                yield return ReconciliationAction.RetryHistoricalLease;
+            }
+
             if (canRetry || issue.IssueType == ReconciliationIssueType.TillReview)
+            {
                 yield return ReconciliationAction.ReconcileTillSale;
+            }
         }
 
         if (OffersSaleLink(issue, submission))
+        {
             yield return ReconciliationAction.LinkExistingSale;
+        }
     }
 
     private static bool HasCompleteFrozenTillContext(OfflineSubmission submission)

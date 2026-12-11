@@ -52,18 +52,29 @@ public sealed partial class BillingAccountsTests
         // Scope must match the action: a read needs its account, creation and listing never carry one.
         var readWithoutAccount = BillingAccountsFixture.Sign(fixture, owner, "billing.account.read", []);
         using (var read = await BillingAccountsFixture.SendAsync(client, readWithoutAccount))
+        {
             await AssertProblemAsync(read, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
+        }
+
         var listWithAccount = BillingAccountsFixture.Sign(fixture, owner, BillingAccountsFixture.List, [], claims => claims["account_id"] = account);
         using (var list = await BillingAccountsFixture.SendAsync(client, listWithAccount))
+        {
             await AssertProblemAsync(list, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
+        }
+
         var createWithAccount = BillingAccountsFixture.Sign(fixture, owner, BillingAccountsFixture.Create,
             BillingAccountsFixture.CreateBody(Guid.NewGuid(), "Again"), claims => claims["account_id"] = account);
         using (var create = await BillingAccountsFixture.SendAsync(client, createWithAccount))
+        {
             await AssertProblemAsync(create, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
+        }
+
         var listOnCreateRoute = BillingAccountsFixture.Sign(fixture, owner, BillingAccountsFixture.List, []);
         using (var mismatch = await BillingAccountsFixture.SendAsync(client, listOnCreateRoute with { Method = HttpMethod.Post },
             BillingAccountsFixture.CreateBody(Guid.NewGuid(), "x")))
+        {
             await AssertProblemAsync(mismatch, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
+        }
 
         // Runtime role, straight SQL: no context sees nothing; an actor alone sees only its own memberships.
         Assert.Equal(0L, await BillingAccountsFixture.RuntimeScalarAsync(fixture, null, null, AccountCount));
@@ -90,7 +101,10 @@ public sealed partial class BillingAccountsTests
             "UPDATE billing_account_members SET role = 2");
         foreach (var statement in new[] { "DELETE FROM billing_accounts", "TRUNCATE billing_account_members, billing_member_display_names",
             "DELETE FROM billing_account_members", "UPDATE billing_accounts SET name = 'renamed'" })
+        {
             await AssertRuntimeRefusedAsync(fixture, account, owner, "55000", statement);
+        }
+
         Assert.Equal(2, (await BillingAccountsFixture.ReadAccountRowsAsync(database, fixture)).Length);
     }
 
@@ -115,14 +129,26 @@ public sealed partial class BillingAccountsTests
             await AssertPoolClearAsync(dataSource);
         }
         using (var created = await BillingAccountsFixture.CreateAsync(client, fixture, a, key, "Fixed"))
+        {
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        }
+
         using (var conflict = await BillingAccountsFixture.CreateAsync(client, fixture, a, key, "Changed"))
+        {
             await AssertProblemAsync(conflict, HttpStatusCode.Conflict, "Billing.OperationPayloadMismatch");
+        }
+
         await AssertPoolClearAsync(dataSource);
         using (var invalid = await BillingAccountsFixture.CreateAsync(client, fixture, b, Guid.NewGuid(), ""))
+        {
             await AssertProblemAsync(invalid, HttpStatusCode.BadRequest, "Billing.AccountNameInvalid");
+        }
+
         using (var anonymous = await client.GetAsync(new Uri(BillingAccountsFixture.AccountsPath, UriKind.Relative)))
+        {
             Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        }
+
         await AssertPoolClearAsync(dataSource);
         Assert.Equal(pid, await ReadPoolAsync(dataSource, "SELECT pg_backend_pid()"));
     }

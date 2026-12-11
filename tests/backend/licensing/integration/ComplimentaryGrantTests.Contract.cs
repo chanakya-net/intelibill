@@ -41,7 +41,9 @@ public sealed partial class ComplimentaryGrantTests
                 Assert.Equal(grant.EndsAt, chosen.AccessEndsAt);
             }
             if (vector.TryGetProperty("accessEndsAt", out var accessEnds))
+            {
                 Assert.Equal(Instant(accessEnds), chosen.AccessEndsAt);
+            }
         }
     }
 
@@ -50,7 +52,10 @@ public sealed partial class ComplimentaryGrantTests
     {
         var instants = GrantContract.GetProperty("instants");
         foreach (var accepted in instants.GetProperty("accepted").EnumerateArray())
+        {
             Assert.NotNull(ComplimentaryGrantFacts.ParseInstant(accepted.GetString()));
+        }
+
         foreach (var refused in instants.GetProperty("refused").EnumerateArray())
         {
             var parsed = ComplimentaryGrantFacts.ParseInstant(refused.GetString());
@@ -60,7 +65,10 @@ public sealed partial class ComplimentaryGrantTests
         Assert.Equal(canonical.GetProperty("output").GetString(),
             ComplimentaryGrantFacts.Format(ComplimentaryGrantFacts.ParseInstant(canonical.GetProperty("input").GetString())!.Value));
         foreach (var row in GrantContract.GetProperty("capacity").EnumerateArray())
+        {
             Assert.Equal(row.GetProperty("coverageMode").GetString(), ComplimentaryAccessPolicy.CoverageMode(row.GetProperty("shops").GetInt32()));
+        }
+
         Assert.Equal(ComplimentaryAccessPolicy.Version, GrantContract.GetProperty("policyVersion").GetString());
         Assert.Equal(ComplimentaryAccessPolicy.MaximumShops, GrantContract.GetProperty("limits").GetProperty("maximumShops").GetInt32());
 

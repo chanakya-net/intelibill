@@ -77,7 +77,11 @@ internal sealed class TillTestContext : IAsyncDisposable
         var other = User.CreateWithEmail($"till-other-{Guid.NewGuid():N}@example.test", "hash", "Other", "Name");
         db.AddRange(shop, owner, cashier, other, ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, false),
             ShopMembership.Create(shop.Id, cashier.Id, ShopRole.Staff, false), ShopMembership.Create(shop.Id, other.Id, ShopRole.Staff, false));
-        if (enabled) db.Add(ShopTillSetting.Create(shop.Id, true));
+        if (enabled)
+        {
+            db.Add(ShopTillSetting.Create(shop.Id, true));
+        }
+
         await db.SaveChangesAsync();
         return (shop.Id, owner.Id, cashier.Id, other.Id);
     }

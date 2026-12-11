@@ -94,7 +94,10 @@ public static class DatabaseLockTimeouts
         public async ValueTask DisposeAsync()
         {
             if (_disposed || db.Database.CurrentTransaction != transaction)
+            {
                 return;
+            }
+
             _disposed = true;
             try
             {

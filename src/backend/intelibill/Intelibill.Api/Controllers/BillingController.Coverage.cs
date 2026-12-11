@@ -18,7 +18,10 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await affiliations.ListAsync(caller, accountId, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -31,7 +34,10 @@ public sealed partial class BillingController
         [FromServices] IMerchantShopAffiliations affiliations, CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await affiliations.RequestAsync(caller, accountId, request, ct);
         return result.IsError ? Failure(result.FirstError) : StatusCode(StatusCodes.Status201Created, result.Value);
     }
@@ -64,7 +70,10 @@ public sealed partial class BillingController
         Guid operation, IMerchantShopAffiliations affiliations, CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await affiliations.ConsentAsync(caller, account, shop, request, action, operation, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }

@@ -25,10 +25,16 @@ public sealed class SaleStockOutPoster(IStockTransactionRepository stockTransact
         CancellationToken cancellationToken)
     {
         var batchResult = batch.SubtractQuantity(quantity, recordedByUserId);
-        if (batchResult.IsError) return batchResult.Errors;
+        if (batchResult.IsError)
+        {
+            return batchResult.Errors;
+        }
 
         var inventoryResult = inventory.SubtractQuantity(quantity, recordedByUserId);
-        if (inventoryResult.IsError) return inventoryResult.Errors;
+        if (inventoryResult.IsError)
+        {
+            return inventoryResult.Errors;
+        }
 
         var txResult = StockTransaction.Create(
             shopId,
@@ -41,7 +47,11 @@ public sealed class SaleStockOutPoster(IStockTransactionRepository stockTransact
             soldAt,
             performedByUserId,
             recordedByUserId);
-        if (txResult.IsError) return txResult.Errors;
+        if (txResult.IsError)
+        {
+            return txResult.Errors;
+        }
+
         await stockTransactionRepository.AddAsync(txResult.Value, cancellationToken);
 
         return Result.Success;

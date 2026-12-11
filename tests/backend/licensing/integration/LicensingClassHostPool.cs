@@ -84,9 +84,15 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
                     services.AddKeyedSingleton<TimeProvider>(CheckoutOrdersV1.Policy, checkoutClockSlot);
                     services.AddKeyedSingleton<TimeProvider>("pending-payment-lease", pendingLeaseClockSlot);
                     if (!publishEntitlements)
+                    {
                         services.AddPreEntitlementPublisher();
+                    }
+
                     if (useDelivery)
+                    {
                         ConfigureDeliveryShims(services, entitlementSlot, leaseClockSlot, trafficSlot);
+                    }
+
                     if (useRazorpayHandler)
                     {
                         services.AddHttpClient("razorpay-gateway")
@@ -176,9 +182,15 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
                     services.AddKeyedSingleton<TimeProvider>(CheckoutOrdersV1.Policy, checkoutClockSlot);
                     services.AddKeyedSingleton<TimeProvider>("pending-payment-lease", pendingLeaseClockSlot);
                     if (!publishEntitlements)
+                    {
                         services.AddPreEntitlementPublisher();
+                    }
+
                     if (useDelivery)
+                    {
                         ConfigureDeliveryShims(services, entitlementSlot, leaseClockSlot, trafficSlot);
+                    }
+
                     if (useRazorpayHandler)
                     {
                         services.AddHttpClient("razorpay-gateway")
@@ -249,7 +261,9 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
                     GateDeliveryKeys(services, ShopAffiliationDeliveryV1.Section, deliveryGate);
                     GateDeliveryKeys(services, ShopTrialsV1.DeliverySection, deliveryGate);
                     if (useDelivery)
+                    {
                         ConfigureDeliveryShims(services, entitlementSlot, leaseClockSlot, trafficSlot);
+                    }
                     // Register the unkeyed TimeProvider after keyed clock descriptors so Lamar resolves it as default.
                     services.AddSingleton<TimeProvider>(clockSlot);
                 },
@@ -312,7 +326,10 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         var worker = services.SingleOrDefault(service => service.ServiceType == typeof(IHostedService)
             && service.ImplementationType == typeof(LeasedHttpDeliveryWorker));
         if (worker is not null)
+        {
             services.Remove(worker);
+        }
+
         EntitlementDeliveryFixture.DisableRegistrationWorker(services);
         services.AddKeyedSingleton<TimeProvider>(LeasedHttpDeliveryPump.LeaseClockKey, leaseClockSlot);
 
@@ -336,9 +353,15 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
             if (pair.Key.StartsWith("LicensingDatabase:", StringComparison.Ordinal)
                 && pair.Key != "LicensingDatabase:MaxPoolSize"
                 && pair.Key != "LicensingDatabase:MaxAutoPrepare")
+            {
                 continue;
+            }
+
             if (pair.Key == "AdminFixtures:AdminId")
+            {
                 continue;
+            }
+
             builder.Append('\n').Append(pair.Key).Append('=').Append(pair.Value);
         }
 
@@ -383,7 +406,9 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
                         or "ShopRegistrationWorker"))
             .ToArray();
         foreach (var worker in idleWorkers)
+        {
             services.Remove(worker);
+        }
     }
 
     private static void GateDeliveryKeys(IServiceCollection services, string section, DeliveryWorkerGate gate)
@@ -393,7 +418,10 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
             && Equals(service.ServiceKey, section)
             && service.ServiceType == typeof(IMerchantBillingSigningKeys));
         if (existing?.KeyedImplementationFactory is not { } factory)
+        {
             return;
+        }
+
         services.Remove(existing);
         services.AddKeyedSingleton<IMerchantBillingSigningKeys>(
             section,
@@ -424,7 +452,9 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         foreach (var (key, expected) in initial)
         {
             if (!string.Equals(config[key], expected, StringComparison.Ordinal))
+            {
                 return true;
+            }
         }
         return false;
     }
@@ -432,11 +462,20 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         foreach (var host in _merchantHosts.Values)
+        {
             await host.Api.DisposeAsync();
+        }
+
         foreach (var host in _licensingHosts.Values)
+        {
             await host.Api.DisposeAsync();
+        }
+
         foreach (var host in _catalogueHosts.Values)
+        {
             await host.Api.DisposeAsync();
+        }
+
         _merchantHosts.Clear();
         _licensingHosts.Clear();
         _catalogueHosts.Clear();

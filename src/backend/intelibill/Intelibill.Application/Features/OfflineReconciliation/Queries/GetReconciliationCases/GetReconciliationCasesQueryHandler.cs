@@ -25,11 +25,15 @@ public sealed class GetReconciliationCasesQueryHandler(
     {
         var filter = ParseStatus(query.Status);
         if (filter is null)
+        {
             return Errors.Reconciliation.InvalidStatusFilter;
+        }
 
         var role = await ReconciliationActor.ResolveRoleAsync(userRepository, query.ActorUserId, query.ShopId, cancellationToken);
         if (role.IsError)
+        {
             return role.Errors;
+        }
 
         var page = Math.Max(query.Page, 1);
         var pageSize = query.PageSize < 1 ? DefaultPageSize : Math.Min(query.PageSize, MaxPageSize);

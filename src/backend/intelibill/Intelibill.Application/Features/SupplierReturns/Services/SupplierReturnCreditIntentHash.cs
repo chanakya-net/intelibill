@@ -9,12 +9,22 @@ internal static class SupplierReturnCreditIntentHash
     public static string Compute(Guid id, SupplierReturnCreditRequest canonical, IReadOnlyList<SupplierReturnCreditNoteInput> notes)
     {
         // Preserve the original payload of receipts created before supplier credit notes were supported.
-        var request = new { canonical.OperationKey, canonical.ExpectedVersion, canonical.Reason,
-            canonical.SupplierReference, canonical.Lines };
+        var request = new
+        {
+            canonical.OperationKey,
+            canonical.ExpectedVersion,
+            canonical.Reason,
+            canonical.SupplierReference,
+            canonical.Lines
+        };
         return notes.Count == 0
             ? FinancialOperationHasher.Compute(new { id, request })
-            : FinancialOperationHasher.Compute(new { id, request,
-                creditNotes = notes.OrderBy(note => note.OriginalBillId).Select(Normalize) });
+            : FinancialOperationHasher.Compute(new
+            {
+                id,
+                request,
+                creditNotes = notes.OrderBy(note => note.OriginalBillId).Select(Normalize)
+            });
     }
 
     private static SupplierReturnCreditNoteInput Normalize(SupplierReturnCreditNoteInput note) => note with

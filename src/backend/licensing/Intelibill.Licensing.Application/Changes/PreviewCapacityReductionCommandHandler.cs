@@ -22,29 +22,51 @@ public sealed class PreviewCapacityReductionCommandHandler(IBillingDelegationAcc
         var (proof, account, term, request) = message;
         return access.ExecuteAsync<ReductionPreviewCreation>(proof, async (_, token) =>
         {
-            if (!request.IsValid()) return Errors.Billing.CapacityReductionInvalid;
+            if (!request.IsValid())
+            {
+                return Errors.Billing.CapacityReductionInvalid;
+            }
+
             var hash = CapacityReductionsV1.PreviewCreateHash(term, request);
             if (await store.FindPreviewByOperationAsync(account, request.OperationKey, token) is { } prior)
+            {
                 return prior.ActorId == proof.ActorId && prior.RequestHash == hash && prior.Preview.TermId == term
                     ? new ReductionPreviewCreation(prior.Preview, false) : Errors.Billing.OperationPayloadMismatch;
+            }
 
             var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             var source = await quotes.SourceAsync(account, term, now, token);
             if (ScheduledChangeValidator.ValidateSource(source, now, request.ObservedCapacity,
                 request.ObservedMemberAllowance, request.ObservedPaidThrough) is { } sourceError)
+            {
                 return sourceError;
+            }
+
             var offer = await TargetOfferAsync(proof, request.TargetPlanVersionId, token);
             var target = ScheduledChangeValidator.ValidateTarget(source!, offer, request.TargetCapacity);
-            if (target.IsError) return target.Errors;
+            if (target.IsError)
+            {
+                return target.Errors;
+            }
 
             var observed = await observer.ObserveAsync(account, term, source!.Shops, token);
-            if (observed.IsError) return observed.Errors;
-            if (!MatchesSourceAffiliations(source, observed.Value)) return Errors.Billing.CapacityReductionSourceChanged;
+            if (observed.IsError)
+            {
+                return observed.Errors;
+            }
+
+            if (!MatchesSourceAffiliations(source, observed.Value))
+            {
+                return Errors.Billing.CapacityReductionSourceChanged;
+            }
 
             var preview = BuildPreview(account, source, target.Value, observed.Value, now);
             if (!CapacityReductionEvidence.PreviewIsComplete(preview, source) || !await store.SavePreviewAsync(preview, source,
                     observed.Value, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token))
+            {
                 return Errors.Billing.CapacityReductionSourceChanged;
+            }
+
             return new ReductionPreviewCreation(preview, true);
         }, ct);
     }
@@ -52,7 +74,7 @@ public sealed class PreviewCapacityReductionCommandHandler(IBillingDelegationAcc
     private async Task<PublishedPlanTermsV1?> TargetOfferAsync(VerifiedBillingDelegation proof, Guid version, CancellationToken ct) =>
         approval.PublicFixtureFilter is { } filter &&
         await catalogue.ReadVersionAsync(proof.ReplayId, version, filter, true, ct) is
-            { AvailableForNewPurchase: true, Terms: { Kind: "single-shop" or "multi-shop" } offer }
+        { AvailableForNewPurchase: true, Terms: { Kind: "single-shop" or "multi-shop" } offer }
             ? offer : null;
 
     private static bool MatchesSourceAffiliations(CapacityChangeSource source,

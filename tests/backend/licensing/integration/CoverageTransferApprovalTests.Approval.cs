@@ -48,11 +48,14 @@ public sealed partial class CoverageTransferApprovalTests
 
     private static object Approval(JsonElement review, Guid key, string reason = "Confirmed with all three owners") => new
     {
-        operationKey = key, reason,
+        operationKey = key,
+        reason,
         expectedReviewDigest = review.GetProperty("reviewDigest").GetString(),
         treatment = review.GetProperty("treatment").GetString(),
         cutoverAt = review.GetProperty("cutoverAt").GetDateTimeOffset(),
         paidThroughAt = review.GetProperty("sourcePaidThroughAt").GetDateTimeOffset(),
-        acknowledgedAllocation = true, acknowledgedPermitsAndUnknownQueues = true, acknowledgedHistoricalBillsStay = true,
+        acknowledgedAllocation = true,
+        acknowledgedPermitsAndUnknownQueues = true,
+        acknowledgedHistoricalBillsStay = true,
     };
 }

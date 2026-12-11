@@ -38,11 +38,15 @@ public sealed class EmailOwnershipIntegrationTests(PostgreSqlTestFixture fixture
     [Fact]
     public async Task ResetDisabled_KnownAndUnknownAddresses_ReturnUniformUnavailable()
     {
-        using var client = Client(); const string known = "known@test.com";
+        using var client = Client();
+        const string known = "known@test.com";
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var user = User.CreateWithEmail(known, "hash", "Known", "Owner"); user.VerifyEmail(known); db.Add(user); await db.SaveChangesAsync();
+            var user = User.CreateWithEmail(known, "hash", "Known", "Owner");
+            user.VerifyEmail(known);
+            db.Add(user);
+            await db.SaveChangesAsync();
         }
         foreach (var email in new[] { known, "unknown@test.com" })
         {

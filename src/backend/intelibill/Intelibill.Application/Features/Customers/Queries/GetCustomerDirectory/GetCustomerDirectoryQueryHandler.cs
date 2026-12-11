@@ -14,10 +14,18 @@ public sealed class GetCustomerDirectoryQueryHandler(ICustomerRepository custome
     public async Task<ErrorOr<CustomerDirectoryDto>> HandleAsync(GetCustomerDirectoryQuery query, CancellationToken cancellationToken)
     {
         var shop = await shops.GetByIdAsync(query.ShopId, cancellationToken);
-        if (shop is null) return Errors.Shop.ShopNotFound;
+        if (shop is null)
+        {
+            return Errors.Shop.ShopNotFound;
+        }
+
         var page = await customers.GetDirectoryAsync(query.ShopId, query.Filter, cancellationToken);
         var enriched = await new GetCustomersQueryHandler(customers, ledger, sales, shops, clock).EnrichAsync(query.ShopId, page.Items, cancellationToken);
-        if (enriched.IsError) return enriched.Errors;
+        if (enriched.IsError)
+        {
+            return enriched.Errors;
+        }
+
         var today = clock.Today(shop.BusinessTimeZoneId);
         var start = new DateOnly(today.Year, today.Month, 1);
         var month = clock.GetUtcWindow(start, start.AddMonths(1).AddDays(-1), shop.BusinessTimeZoneId);

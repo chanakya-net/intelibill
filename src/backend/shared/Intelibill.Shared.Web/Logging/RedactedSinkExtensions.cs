@@ -40,7 +40,9 @@ public static class RedactedSinkExtensions
             configuration.WriteTo.Redacted(redactor, redacted =>
             {
                 foreach (var sink in registeredSinks)
+                {
                     redacted.Sink(sink);
+                }
             });
         }
 

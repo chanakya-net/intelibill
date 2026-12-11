@@ -28,16 +28,21 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
 
         using var added = await merchant.PostAsJsonAsync("/api/customers", new
         {
-            name = "Payment fixture", phoneNumber = "+919812345678", isActive = true,
-            creditLimit = 1_000_000m, creditPolicyMode = "Enforced",
+            name = "Payment fixture",
+            phoneNumber = "+919812345678",
+            isActive = true,
+            creditLimit = 1_000_000m,
+            creditPolicyMode = "Enforced",
         }, Ct);
         var customer = (await ReadSuccessAsync(added)).GetProperty("customerId").GetGuid();
         await CreateSaleAsync(merchant, customer);
         var paymentKey = $"protected-history-access-handoff-{Guid.NewGuid():N}";
         var payload = new
         {
-            amount = 1m, paymentDate = DateOnly.FromDateTime(_clock.Now.DateTime.AddHours(5.5)),
-            operationKey = paymentKey, method = "Cash",
+            amount = 1m,
+            paymentDate = DateOnly.FromDateTime(_clock.Now.DateTime.AddHours(5.5)),
+            operationKey = paymentKey,
+            method = "Cash",
         };
 
         var path = $"/api/customers/{customer:D}/payments";

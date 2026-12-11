@@ -22,7 +22,8 @@ public sealed partial class SaleCancellationTests
     {
         var s = await SeedAsync();
         var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true; options.AllowedShopIds = [s.ShopId];
+        options.Enabled = true;
+        options.AllowedShopIds = [s.ShopId];
         await TillTestContext.OptInAsync(factory.MigratorConnectionString, s.ShopId);
         using var created = await s.Client.PostAsJsonAsync("/api/tills", new { name = "Explicit count", operationKey = "create-count" });
         created.EnsureSuccessStatusCode();
@@ -48,7 +49,8 @@ public sealed partial class SaleCancellationTests
     {
         var s = await SeedAsync();
         var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true; options.AllowedShopIds = [s.ShopId];
+        options.Enabled = true;
+        options.AllowedShopIds = [s.ShopId];
         await TillTestContext.OptInAsync(factory.MigratorConnectionString, s.ShopId);
         await using var app = new TillTestContext(factory.MigratorConnectionString, s.ShopId,
             new TillTestClock { Now = factory.Services.GetRequiredService<Intelibill.Application.Common.Time.IBusinessClock>().UtcNow });
@@ -64,8 +66,13 @@ public sealed partial class SaleCancellationTests
         var item = await app.Db.Items.SingleAsync(x => x.ShopId == s.ShopId);
         object SaleRequest(string method, decimal amount, decimal quantity, string key) => new
         {
-            idempotencyKey = key, customerId = s.CustomerId, paymentMethod = method, paidAmount = amount, dueAmount = 0m,
-            till = new { sessionId = session.Id }, tenderLines = new[] { new { method, appliedAmount = amount } },
+            idempotencyKey = key,
+            customerId = s.CustomerId,
+            paymentMethod = method,
+            paidAmount = amount,
+            dueAmount = 0m,
+            till = new { sessionId = session.Id },
+            tenderLines = new[] { new { method, appliedAmount = amount } },
             items = new[] { new { barcode = item.Barcode, batchNumber = "LOT", itemName = "Sugar", quantity,
                 costPrice = 60m, salesPrice = 100m, mrp = 100m, taxRatePercent = 0m, isPriceIncludingTax = false, inventoryBatchId = s.BatchId } }
         };
@@ -77,8 +84,15 @@ public sealed partial class SaleCancellationTests
         var receiptId = (await collection.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("receiptId").GetGuid();
         var sale = await app.Db.Sales.AsNoTracking().Include(x => x.Items).SingleAsync(x => x.Id == saleId);
         var saleBytes = JsonSerializer.Serialize(sale.InvoiceDocument);
-        using var refund = await s.Client.PostAsJsonAsync($"/api/sales/{saleId}/returns", new { operationKey = "accept-refund", till = new { sessionId = session.Id }, payoutDestination = "Refund", refundConfirmed = true,
-            refundTender = new { method = "Cash", appliedAmount = 100m }, items = new[] { new { saleItemId = sale.Items[0].Id, quantity = 1m, condition = "Restockable" } } });
+        using var refund = await s.Client.PostAsJsonAsync($"/api/sales/{saleId}/returns", new
+        {
+            operationKey = "accept-refund",
+            till = new { sessionId = session.Id },
+            payoutDestination = "Refund",
+            refundConfirmed = true,
+            refundTender = new { method = "Cash", appliedAmount = 100m },
+            items = new[] { new { saleItemId = sale.Items[0].Id, quantity = 1m, condition = "Restockable" } }
+        });
         Assert.True(refund.IsSuccessStatusCode, await refund.Content.ReadAsStringAsync());
         using var expense = await s.Client.PostAsJsonAsync("/api/expenses", new { categoryName = "Cleaning", paidTo = "Cleaner", amount = 50m, expenseDate = session.BusinessDate, operationKey = "accept-expense", till = new { sessionId = session.Id }, tenderLine = new { method = "Cash", appliedAmount = 50m } });
         Assert.True(expense.IsSuccessStatusCode, await expense.Content.ReadAsStringAsync());
@@ -93,7 +107,8 @@ public sealed partial class SaleCancellationTests
         TillTestContext.Success(inventory.AddQuantity(7m, s.ActorId));
         await app.Db.SaveChangesAsync();
         var upiPayload = JsonSerializer.SerializeToNode(SaleRequest("Upi", 700m, 7m, "accept-upi"))!.AsObject();
-        upiPayload["items"]![0]!["batchNumber"] = "UPI-LOT"; upiPayload["items"]![0]!["inventoryBatchId"] = batch.Id;
+        upiPayload["items"]![0]!["batchNumber"] = "UPI-LOT";
+        upiPayload["items"]![0]!["inventoryBatchId"] = batch.Id;
         using var upi = await s.Client.PostAsJsonAsync("/api/sales", upiPayload);
         Assert.True(upi.IsSuccessStatusCode, await upi.Content.ReadAsStringAsync());
         current = (await s.Client.GetFromJsonAsync<TillSessionDetailDto>($"/api/tills/sessions/{session.Id}", TillApiJson))!.Session;
@@ -101,7 +116,9 @@ public sealed partial class SaleCancellationTests
         using var closeResponse = await s.Client.PostAsJsonAsync($"/api/tills/sessions/{session.Id}/close", new { countedCash = 1240m, reason = "Physical count short ten", expectedVersion = current.Version, operationKey = "accept-close" });
         Assert.True(closeResponse.IsSuccessStatusCode, await closeResponse.Content.ReadAsStringAsync());
         var closed = (await closeResponse.Content.ReadFromJsonAsync<TillSessionDto>(TillApiJson))!;
-        Assert.Equal(1250m, closed.Close!.ExpectedCash); Assert.Equal(1240m, closed.Close.CountedCash); Assert.Equal(-10m, closed.Close.Variance);
+        Assert.Equal(1250m, closed.Close!.ExpectedCash);
+        Assert.Equal(1240m, closed.Close.CountedCash);
+        Assert.Equal(-10m, closed.Close.Variance);
         Assert.Equal(700m, closed.Close.Totals.RecordedTenderTotals[ReceiptTenderMethod.Upi]);
         Assert.Equal(250m, closed.Close.Totals.RecordedTenderTotals[ReceiptTenderMethod.Cash]);
         Assert.Equal(6, closed.Close.Totals.MovementCount);
@@ -126,7 +143,8 @@ public sealed partial class SaleCancellationTests
     [Fact]
     public async Task ReturnEvidence_DatabaseRefusesMutationDeletionAndInvalidLateAttachment()
     {
-        var (s, app, session) = await TillReturnSetupAsync(); await using var owned = app;
+        var (s, app, session) = await TillReturnSetupAsync();
+        await using var owned = app;
         using var returned = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", ReturnRequest(s, session.Id));
         Assert.True(returned.IsSuccessStatusCode, await returned.Content.ReadAsStringAsync());
         var id = await app.Db.SaleReturns.Select(x => x.Id).SingleAsync();
@@ -167,7 +185,8 @@ public sealed partial class SaleCancellationTests
     [Fact]
     public async Task TillHttpBoundaries_RejectForeignCashierTenderAndForgedFinancialSource()
     {
-        var (s, app, session) = await TillReturnSetupAsync(); await using var owned = app;
+        var (s, app, session) = await TillReturnSetupAsync();
+        await using var owned = app;
         var foreign = await TillTestContext.SeedAsync(factory.MigratorConnectionString);
         await using var other = new TillTestContext(factory.MigratorConnectionString, foreign.ShopId, new() { Now = app.Clock.UtcNow });
         var otherSession = await other.OpenAsync(foreign.ShopId, foreign.Owner, (await other.CreateAsync(foreign.ShopId, foreign.Owner)).Id);
@@ -177,7 +196,8 @@ public sealed partial class SaleCancellationTests
         Assert.Equal(HttpStatusCode.NotFound, foreignWrite.StatusCode);
         using var foreignCashier = await s.Client.PostAsJsonAsync($"/api/tills/{session.TillId}/sessions", new { cashierId = foreign.Owner, openingFloat = 0m, operationKey = "foreign-cashier", overrideReason = "Forged cashier" });
         Assert.Equal(HttpStatusCode.Forbidden, foreignCashier.StatusCode);
-        var refund = ReturnRequest(s, session.Id); refund["refundTender"]!["method"] = 999;
+        var refund = ReturnRequest(s, session.Id);
+        refund["refundTender"]!["method"] = 999;
         using var unknownTender = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", refund);
         Assert.Equal(HttpStatusCode.BadRequest, unknownTender.StatusCode);
         using var unknownDirection = await s.Client.PostAsJsonAsync($"/api/tills/sessions/{session.Id}/cash-movements", new { direction = 999m, amount = 1m, reason = "Forged enum", expectedVersion = session.Version, operationKey = "invalid-direction" });

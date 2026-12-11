@@ -107,7 +107,11 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
         using var client = CreateClient();
         var (owner, payload, _) = await ArrangeAsync(client);
         var managerEvidence = payload.DeepClone().AsObject();
-        foreach (var name in new[] { "till", "tenderLines", "tillBusinessDate", "tillCashierId" }) payload.Remove(name);
+        foreach (var name in new[] { "till", "tenderLines", "tillBusinessDate", "tillCashierId" })
+        {
+            payload.Remove(name);
+        }
+
         var held = await SyncAsync(client, owner.Token, payload);
         var caseId = held.GetProperty("reviewCaseId").GetGuid();
         var detail = await GetCaseAsync(client, owner.Token, caseId);
@@ -115,8 +119,15 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
         Assert.True(resolved.IsSuccessStatusCode, await resolved.Content.ReadAsStringAsync());
         var late = (await resolved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("tillLatePosting");
         Assert.Equal(status, late.GetProperty("evidenceStatus").GetString());
-        if (status == "Unknown") Assert.Equal(JsonValueKind.Null, late.GetProperty("supplementalAmount").ValueKind);
-        else Assert.Equal(118m, late.GetProperty("supplementalAmount").GetDecimal());
+        if (status == "Unknown")
+        {
+            Assert.Equal(JsonValueKind.Null, late.GetProperty("supplementalAmount").ValueKind);
+        }
+        else
+        {
+            Assert.Equal(118m, late.GetProperty("supplementalAmount").GetDecimal());
+        }
+
         Assert.Equal(JsonValueKind.Null, late.GetProperty("sessionId").ValueKind);
         Assert.Equal(status == "Unknown" ? 0 : 1, late.GetProperty("tenderLines").GetArrayLength());
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -134,9 +145,21 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
     {
         using var client = CreateClient();
         var (owner, payload, session) = await ArrangeAsync(client);
-        if (mismatch == "cashier") payload["tillCashierId"] = Guid.NewGuid();
-        if (mismatch == "time") payload["soldAt"] = session.OpenedAt.AddSeconds(-1);
-        if (mismatch == "missing") payload["till"]!["sessionId"] = Guid.NewGuid();
+        if (mismatch == "cashier")
+        {
+            payload["tillCashierId"] = Guid.NewGuid();
+        }
+
+        if (mismatch == "time")
+        {
+            payload["soldAt"] = session.OpenedAt.AddSeconds(-1);
+        }
+
+        if (mismatch == "missing")
+        {
+            payload["till"]!["sessionId"] = Guid.NewGuid();
+        }
+
         var held = await SyncAsync(client, owner.Token, payload);
         var caseId = held.GetProperty("reviewCaseId").GetGuid();
         var detail = await GetCaseAsync(client, owner.Token, caseId);
@@ -227,7 +250,13 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
             Assert.Single(tasks, x => x.IsSuccessStatusCode);
             Assert.Equal(HttpStatusCode.Conflict, Assert.Single(tasks, x => !x.IsSuccessStatusCode).StatusCode);
         }
-        finally { foreach (var response in tasks) response.Dispose(); }
+        finally
+        {
+            foreach (var response in tasks)
+            {
+                response.Dispose();
+            }
+        }
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(1, await db.TillLatePostings.CountAsync(x => x.ShopId == owner.ShopId));
@@ -261,7 +290,13 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
             Assert.Contains(responses, x => x.IsSuccessStatusCode);
             Assert.All(responses, x => Assert.True(x.IsSuccessStatusCode || x.StatusCode == HttpStatusCode.Conflict));
         }
-        finally { foreach (var response in responses) response.Dispose(); }
+        finally
+        {
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
+        }
         Assert.Equal(1, await app.Db.Sales.CountAsync(x => x.ShopId == owner.ShopId));
         Assert.Equal(1, await app.Db.TillLatePostings.CountAsync(x => x.ShopId == owner.ShopId));
         Assert.False(await app.Db.TillMovements.AnyAsync(x => x.ShopId == owner.ShopId));
@@ -275,8 +310,15 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
     {
         using var client = CreateClient();
         var (owner, payload, _) = await ArrangeAsync(client);
-        if (field == "tender") payload["tenderLines"]![0]!["externalReference"] = "bad\0reference";
-        else payload["till"]!["overrideReason"] = "bad\0reason";
+        if (field == "tender")
+        {
+            payload["tenderLines"]![0]!["externalReference"] = "bad\0reference";
+        }
+        else
+        {
+            payload["till"]!["overrideReason"] = "bad\0reason";
+        }
+
         var result = await SyncAsync(client, owner.Token, payload);
         Assert.Equal("Sale.OfflineTextInvalid", result.GetProperty("errors")[0].GetProperty("code").GetString());
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -289,7 +331,11 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
     {
         using var client = CreateClient();
         var (owner, payload, _) = await ArrangeAsync(client);
-        foreach (var name in new[] { "till", "tenderLines", "tillBusinessDate", "tillCashierId" }) payload.Remove(name);
+        foreach (var name in new[] { "till", "tenderLines", "tillBusinessDate", "tillCashierId" })
+        {
+            payload.Remove(name);
+        }
+
         var held = await SyncAsync(client, owner.Token, payload);
         var caseId = held.GetProperty("reviewCaseId").GetGuid();
         var detail = await GetCaseAsync(client, owner.Token, caseId);
@@ -344,8 +390,16 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
         var caseId = held.GetProperty("reviewCaseId").GetGuid();
         var detail = await GetCaseAsync(client, owner.Token, caseId);
         var evidence = payload.DeepClone().AsObject();
-        if (change == "amount") evidence["tenderLines"]![0]!["appliedAmount"] = 117m;
-        if (change == "method") evidence["tenderLines"]![0]!["method"] = 3;
+        if (change == "amount")
+        {
+            evidence["tenderLines"]![0]!["appliedAmount"] = 117m;
+        }
+
+        if (change == "method")
+        {
+            evidence["tenderLines"]![0]!["method"] = 3;
+        }
+
         using var refused = await ResolveTillAsync(client, owner, caseId, detail.GetProperty("version").GetUInt32(), evidence, change == "Unknown" ? "Unknown" : "Recorded");
         Assert.False(refused.IsSuccessStatusCode);
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -362,8 +416,15 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
         using var client = CreateClient();
         var (owner, payload, session) = await ArrangeAsync(client);
         var options = _factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        if (action == "ReconcileTillSale") await CloseAsync(owner, session);
-        else options.Enabled = false;
+        if (action == "ReconcileTillSale")
+        {
+            await CloseAsync(owner, session);
+        }
+        else
+        {
+            options.Enabled = false;
+        }
+
         await SyncAsync(client, owner.Token, payload);
         options.Enabled = true;
         using var staffClient = CreateClient();
@@ -583,7 +644,10 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
         Assert.Null(sale.TenderLines);
         Assert.Equal(status, late.EvidenceStatus);
         Assert.Equal("Verified payment evidence separately", late.EvidenceReason);
-        if (status == "Unknown") Assert.Empty(late.TenderLines);
+        if (status == "Unknown")
+        {
+            Assert.Empty(late.TenderLines);
+        }
         else
         {
             Assert.Equal(ReceiptTenderMethod.BankTransfer, Assert.Single(late.TenderLines).Method);
@@ -596,7 +660,10 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
 
     private static void RemoveTillEvidence(JsonObject payload)
     {
-        foreach (var name in new[] { "till", "tenderLines", "tillBusinessDate", "tillCashierId" }) payload.Remove(name);
+        foreach (var name in new[] { "till", "tenderLines", "tillBusinessDate", "tillCashierId" })
+        {
+            payload.Remove(name);
+        }
     }
 
     [Fact]
@@ -667,8 +734,15 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
     {
         using var client = CreateClient();
         var (owner, payload, _) = await ArrangeAsync(client);
-        if (missingField == "legacy") RemoveTillEvidence(payload);
-        else payload.Remove(missingField);
+        if (missingField == "legacy")
+        {
+            RemoveTillEvidence(payload);
+        }
+        else
+        {
+            payload.Remove(missingField);
+        }
+
         var held = await SyncAsync(client, owner.Token, payload);
         var caseId = held.GetProperty("reviewCaseId").GetGuid();
         var detail = await GetCaseAsync(client, owner.Token, caseId);
@@ -723,8 +797,17 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
         const string password = "StaffPass1!";
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/users");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
-        request.Content = JsonContent.Create(new { shopIds = new[] { owner.ShopId }, email, firstName = "Manager", lastName = "Two",
-            phoneNumber = $"+91{Random.Shared.NextInt64(6_000_000_000, 9_999_999_999)}", password, confirmPassword = password, role });
+        request.Content = JsonContent.Create(new
+        {
+            shopIds = new[] { owner.ShopId },
+            email,
+            firstName = "Manager",
+            lastName = "Two",
+            phoneNumber = $"+91{Random.Shared.NextInt64(6_000_000_000, 9_999_999_999)}",
+            password,
+            confirmPassword = password,
+            role
+        });
         using var seeded = await client.SeedVerifiedStaffAsync(request);
         seeded.EnsureSuccessStatusCode();
         using var login = await client.PostAsJsonAsync("/api/auth/login", new { identifier = email, password });
@@ -737,7 +820,10 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
         string status = "Recorded", string? operation = null) =>
         SendAsync(client, HttpMethod.Post, $"{Route}/{caseId}/resolve", owner.Token, new
         {
-            operationId = operation ?? Guid.NewGuid().ToString(), expectedVersion = version, action = "ReconcileTillSale", reason = "Reviewed historical invoice",
+            operationId = operation ?? Guid.NewGuid().ToString(),
+            expectedVersion = version,
+            action = "ReconcileTillSale",
+            reason = "Reviewed historical invoice",
             tillReconciliationEvidence = new { evidenceStatus = status, tenderLines = status == "Unknown" ? new JsonArray() : payload["tenderLines"]?.DeepClone(), reason = "Verified payment evidence separately" }
         });
 
@@ -782,7 +868,10 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
         using var request = new HttpRequestMessage(method, uri);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (body is not null)
+        {
             request.Content = JsonContent.Create(body);
+        }
+
         return await client.SendAsync(request);
     }
 

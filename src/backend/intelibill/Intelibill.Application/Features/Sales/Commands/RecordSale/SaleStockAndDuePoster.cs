@@ -25,7 +25,10 @@ public sealed class SaleStockAndDuePoster(
             var batch = line.Batch!;
             var inventory = line.Inventory!;
             if (cmdItem.Quantity > batch.UnquarantinedQuantity)
+            {
                 return Error.Validation("InventoryBatch.InsufficientStock", "Insufficient unquarantined stock in batch.");
+            }
+
             var stockOut = await stockOutPoster.PostStockOutAsync(
                 command.ShopId,
                 item.Id,
@@ -37,7 +40,10 @@ public sealed class SaleStockAndDuePoster(
                 command.ActorUserId,
                 command.ActorUserId,
                 cancellationToken);
-            if (stockOut.IsError) return stockOut.Errors;
+            if (stockOut.IsError)
+            {
+                return stockOut.Errors;
+            }
         }
 
         return Result.Success;
@@ -60,7 +66,9 @@ public sealed class SaleStockAndDuePoster(
                 $"Due recorded from sale {sale.InvoiceNumber}",
                 command.ActorUserId);
             if (ledgerResult.IsError)
+            {
                 return ledgerResult.Errors;
+            }
 
             await customerLedgerEntryRepository.AddAsync(ledgerResult.Value, cancellationToken);
         }

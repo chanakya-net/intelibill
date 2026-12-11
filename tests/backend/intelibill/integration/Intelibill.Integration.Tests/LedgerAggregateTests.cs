@@ -37,8 +37,12 @@ public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsync
         var amounts = new[] { 100m, 40m, 10m, 5m, 20m, 15m };
         var types = Enum.GetValues<CustomerLedgerEntryType>();
         Assert.Equal(6, types.Length);
-        for (var i = 0; i < types.Length; i++) owner.Add(CustomerLedgerEntry.Create(shop.Id, customer.Id,
+        for (var i = 0; i < types.Length; i++)
+        {
+            owner.Add(CustomerLedgerEntry.Create(shop.Id, customer.Id,
             types[i] is CustomerLedgerEntryType.SaleDue or CustomerLedgerEntryType.SaleCancellationCredit ? sale.Id : null, types[i], amounts[i], new(2026, 6, 1), null, user.Id).Value);
+        }
+
         owner.Add(CustomerLedgerEntry.Create(shop.Id, negative.Id, null, CustomerLedgerEntryType.PaymentReceived, 200, new(2026, 6, 1), null, user.Id).Value);
         var item = Item.Create(shop.Id, "Goods", null, "PCS", $"L-{Guid.NewGuid():N}", true, user.Id);
         var batch = InventoryBatch.Create(shop.Id, item.Id, "LOT", 1, 1, 1, 1, 0, false, null, null, supplier.Id, user.Id).Value;
@@ -142,7 +146,11 @@ public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsync
     private async Task<ApplicationDbContext> Runtime(Guid shop, Guid user, Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor? commands = null)
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_database!.RuntimeConnectionString).UseSnakeCaseNamingConvention();
-        if (commands is not null) options.AddInterceptors(commands);
+        if (commands is not null)
+        {
+            options.AddInterceptors(commands);
+        }
+
         var db = new ApplicationDbContext(options.Options);
         await db.Database.OpenConnectionAsync();
         await db.Database.ExecuteSqlAsync($"SELECT set_config('app.active_shop_id', {shop.ToString()}, false), set_config('app.current_user_id', {user.ToString()}, false)");

@@ -114,11 +114,20 @@ public sealed class EntitlementDeliveryBrowserTests(LicensingPostgreSqlFixture d
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "postgres-evidence.json"), JsonSerializer.Serialize(new
         {
             provenance = "Local PostgreSQL, two Kestrel APIs and shipping web builds, fixture keys and dates",
-            eventId = trial.EventId, trialStarts = ShopTrialFixture.Start, trialEnds = ShopTrialFixture.Start.AddDays(14),
-            evidenceBeforeTrialDelivery = before, evidenceAfterRetry = before + 1, evidenceAfterBoundary = before + 2,
-            snapshotResponseLostAfterCommit = true, acknowledgementResponseLostAfterCommit = true,
-            acknowledgementInboxCount = 1, finalAcknowledgement = "Applied", originalTimestamps = parsed.RootElement,
-            restriction = "Trading", enforcementActivatedAt = (DateTimeOffset?)null, stock,
+            eventId = trial.EventId,
+            trialStarts = ShopTrialFixture.Start,
+            trialEnds = ShopTrialFixture.Start.AddDays(14),
+            evidenceBeforeTrialDelivery = before,
+            evidenceAfterRetry = before + 1,
+            evidenceAfterBoundary = before + 2,
+            snapshotResponseLostAfterCommit = true,
+            acknowledgementResponseLostAfterCommit = true,
+            acknowledgementInboxCount = 1,
+            finalAcknowledgement = "Applied",
+            originalTimestamps = parsed.RootElement,
+            restriction = "Trading",
+            enforcementActivatedAt = (DateTimeOffset?)null,
+            stock,
             privateBrowserRequestsReachedApi = 0,
         }, Indented), ct);
     }
@@ -133,6 +142,8 @@ internal sealed class EntitlementDeliveryBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("ENTITLEMENT_DELIVERY_RUN_BROWSER") != "1")
+        {
             Skip = "Set ENTITLEMENT_DELIVERY_RUN_BROWSER=1 after building both shipping applications.";
+        }
     }
 }

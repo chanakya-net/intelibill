@@ -56,7 +56,11 @@ public sealed partial class RefundReconciliationTests
         var (package, request, payment) = await BuyAndRequestRazorpayAsync(fixture, fake, "Credential recovery");
         using var finance = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
         var receipt = await ApproveAndReadReceiptAsync(finance, package.Account, request, 4500);
-        for (var i = 0; i < 100; i++) fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        for (var i = 0; i < 100; i++)
+        {
+            fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        }
+
         fake.TruncateWhen = call => call.EndsWith("/refund", StringComparison.Ordinal);
         await PumpRefundsAsync(fixture);
         var remoteId = fake.Refunds.Single(r => r["receipt"]!.GetValue<string>() == receipt)["id"]!.GetValue<string>();

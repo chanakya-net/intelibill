@@ -28,7 +28,10 @@ public sealed class AtomicRateLimitTests(PostgreSqlTestFixture fixture) : IAsync
     public void Dispose()
     {
         foreach (var dataSource in _dataSources)
+        {
             dataSource.Dispose();
+        }
+
         _dataSources.Clear();
         _factory.Dispose();
     }

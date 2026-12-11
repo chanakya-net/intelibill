@@ -50,7 +50,10 @@ public sealed partial class InvoiceCorrectionTests
 
         using (var transferManager = await s.F.Checkout.Trial.Catalogue.SignInOperatorAsync(
             transferManagerSeed, "invoice-correction.transfer.manager@example.test"))
+        {
             await CoverageTransferApprovalTests.ApplyTransferAsync(s, transferManager);
+        }
+
         var moved = await s.F.Checkout.Delivery.MerchantScalarAsync(
             $"SELECT account_id FROM public.shop_license_states WHERE shop_id='{s.North.ShopId:D}'");
         Assert.Equal(s.Destination.Account, moved);
@@ -150,7 +153,9 @@ public sealed partial class InvoiceCorrectionTests
         var foreignList = $"{customerPath}/before/2".Replace(
             purchase.Account.ToString("D"), emptyOrder.Account.ToString("D"), StringComparison.Ordinal);
         using (var foreign = await emptyOrder.Payer.Client.GetAsync(foreignList))
+        {
             Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        }
     }
 
     private static async Task<(string FinanceSeed, string TransferManagerSeed)> EnrollTransferOperatorsAsync(Scenario s)
@@ -196,7 +201,10 @@ public sealed partial class InvoiceCorrectionTests
         using (var removed = await s.Source.Payer.Client.PostAsJsonAsync(
             $"/api/billing/accounts/{s.Source.Account:D}/members/{memberId:D}/remove",
             new RemoveBillingManagerV1(Guid.NewGuid(), 1, "Removed after transfer check")))
+        {
             Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+        }
+
         foreach (var path in new[] { doc.List, $"{doc.List}/before/3", $"{doc.List}/{v3Id:D}/content" })
         {
             using var denied = await managerClient.GetAsync(path);

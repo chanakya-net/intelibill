@@ -44,7 +44,9 @@ public sealed class CustomerSubscriptionCancellationController(IMessageBus bus) 
             proof,
             SubscriptionCancellationsV1.MaximumBodyBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new ScheduleSubscriptionCancellationCommand(proof, account, term, request);
         return MerchantDelegationRequest.Respond(
@@ -93,7 +95,9 @@ public sealed class CustomerSubscriptionCancellationController(IMessageBus bus) 
             proof,
             SubscriptionCancellationsV1.MaximumBodyBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new WithdrawSubscriptionCancellationCommand(proof, account, term, request);
         return MerchantDelegationRequest.Respond(

@@ -48,7 +48,9 @@ public sealed class GatewayWebhookContractTests(LicensingPostgreSqlFixture datab
     private static async Task MatchAsync(ScenarioGoldens goldens, string caseName, HttpResponseMessage response)
     {
         using (response)
+        {
             await goldens.MatchAsync(caseName, response);
+        }
     }
 
     private static StreamContent Unsized(string body)

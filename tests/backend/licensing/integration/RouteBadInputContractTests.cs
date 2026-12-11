@@ -30,9 +30,13 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
         await using var host = await StartAsync();
         var groups = await ReadCasesAsync(allowEmpty: WireContractFiles.Updating);
         if (WireContractFiles.Updating)
+        {
             groups = await MergeNewCasesAsync(host, groups);
+        }
         else
+        {
             await RequireBuiltCasesAsync(host, groups);
+        }
 
         var differences = new List<string>();
         foreach (var (group, cases) in groups)
@@ -40,9 +44,14 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
             // Budgets charged by one group must not decide the answers of the next.
             await ResetBudgetsAsync(host.Fixture.Superuser);
             foreach (var item in cases)
+            {
                 differences.AddRange(await ReplayAsync(host.Callers, item));
+            }
+
             if (WireContractFiles.Updating)
+            {
                 await WireContractFiles.WriteAsync(FileOf(group), new JsonObject { ["cases"] = new JsonArray([.. cases]) });
+            }
         }
 
         Assert.True(differences.Count == 0,
@@ -94,7 +103,10 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
         ["GET /api/admin/users"] = body =>
         {
             foreach (var item in body["items"]?.AsArray() ?? [])
+            {
                 item!["version"] = "{row-version}";
+            }
+
             Reorder(body, item => item["email"]?.ToJsonString());
         },
         ["GET /api/admin/audit"] = body =>
@@ -104,7 +116,9 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
                 foreach (var side in new[] { "before", "after" })
                 {
                     if (item![side] is JsonObject state && state["version"] is JsonValue)
+                    {
                         state["version"] = "{row-version}";
+                    }
                 }
             }
 
@@ -116,11 +130,16 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
     private static void Reorder(JsonNode body, Func<JsonNode, string?> key)
     {
         if (body["items"] is not JsonArray items)
+        {
             return;
+        }
+
         var ordered = items.Select(item => item!.DeepClone()).OrderBy(key, StringComparer.Ordinal).ToArray();
         items.Clear();
         foreach (var item in ordered)
+        {
             items.Add(item);
+        }
     }
 
     private static async Task<IEnumerable<string>> ReplayAsync(WireContractCallers callers, JsonObject item)
@@ -166,7 +185,10 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
         {
             var file = fileOfRoute.GetValueOrDefault(item["route"]!.GetValue<string>(), group);
             if (!groups.TryGetValue(file, out var cases))
+            {
                 groups[file] = cases = [];
+            }
+
             cases.Add(item);
         }
 

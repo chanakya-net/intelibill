@@ -53,7 +53,9 @@ public sealed class ProbeRecorder
     public void ReleaseAll()
     {
         foreach (var gate in _gates.Values)
+        {
             gate.Release.TrySetResult();
+        }
     }
 
     public sealed class Gate

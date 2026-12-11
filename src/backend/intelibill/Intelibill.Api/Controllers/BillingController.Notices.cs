@@ -21,7 +21,9 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await notices.ReadShopNoticesAsync(caller, shopId, after, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
@@ -36,7 +38,9 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await notices.ReadAccountNoticesAsync(caller, accountId, after, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
@@ -51,7 +55,9 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await notices.ListContactsAsync(caller, accountId, after, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
@@ -66,7 +72,9 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await notices.ApproveContactAsync(caller, accountId, request, ct);
         return result.IsError
@@ -84,7 +92,9 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await notices.RevokeContactByOwnerAsync(caller, accountId, contactId, request, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
@@ -99,7 +109,9 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await notices.ConfirmSelfConsentAsync(caller, contactId, request, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
@@ -114,7 +126,9 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
 
         var result = await notices.RevokeContactByHolderAsync(caller, contactId, request, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);

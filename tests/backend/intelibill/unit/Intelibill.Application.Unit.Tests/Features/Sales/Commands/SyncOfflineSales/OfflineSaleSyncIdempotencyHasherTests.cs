@@ -20,7 +20,8 @@ public class OfflineSaleSyncIdempotencyHasherTests
     [Fact]
     public void ExpiryProof_BindsEverySuppliedField()
     {
-        var old = Sale(1); var oldJson = OfflineSubmissionPayload.Serialize(old);
+        var old = Sale(1);
+        var oldJson = OfflineSubmissionPayload.Serialize(old);
         Assert.DoesNotContain("expiryEvidence", oldJson, StringComparison.Ordinal);
         var absent = OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", old);
         var proof = new OfflineExpiryLineEvidence(Guid.NewGuid(), 3, 2, new(2026, 10, 20), new(2026, 10, 21), "Expiry.ExpiringSoon");
@@ -31,7 +32,9 @@ public class OfflineSaleSyncIdempotencyHasherTests
         Assert.Equal(proof, restored.Items[0].ExpiryEvidence);
         Assert.Equal(hash, OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", restored));
         foreach (var changed in new[] { proof with { EvidenceId = Guid.NewGuid() }, proof with { CatalogVersion = 4 }, proof with { PolicyVersion = 3 }, proof with { BusinessDate = new(2026, 10, 21) }, proof with { ExpiryDate = null }, proof with { DecisionCode = "Allowed" } })
+        {
             Assert.NotEqual(hash, OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", frozen with { Items = [frozen.Items[0] with { ExpiryEvidence = changed }] }));
+        }
     }
 
     [Fact]

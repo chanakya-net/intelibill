@@ -34,7 +34,10 @@ public sealed partial class MoneyReportingTests
         AssertNet(reserved, paid, 0, paid);
 
         using (var timeout = await ComplimentaryGrantFixture.PostAsync(billing, path + "/simulator", new { outcome = "Timeout" }))
+        {
             Assert.Equal(HttpStatusCode.OK, timeout.StatusCode);
+        }
+
         await RefundReconciliationTests.PumpRefundsAsync(fixture);
         var unknown = await ReadReportAsync(billing, full);
         AssertRefund(unknown, "Unknown", 4500, "ApprovedAmount");
@@ -47,7 +50,10 @@ public sealed partial class MoneyReportingTests
         var confirmedAt = Instant.AddMinutes(3);
         fixture.At(confirmedAt);
         using (var processed = await ComplimentaryGrantFixture.PostAsync(billing, path + "/simulator", new { outcome = "Processed" }))
+        {
             Assert.Equal(HttpStatusCode.OK, processed.StatusCode);
+        }
+
         await Task.WhenAll(RefundReconciliationTests.PumpRefundsAsync(fixture), RefundReconciliationTests.PumpRefundsAsync(fixture));
         fixture.At(confirmedAt.AddMinutes(5));
         await RefundReconciliationTests.PumpRefundsAsync(fixture);

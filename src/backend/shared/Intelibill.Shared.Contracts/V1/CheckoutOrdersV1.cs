@@ -58,15 +58,27 @@ public static class CheckoutOrdersV1
     {
         var snapshot = BaseSnapshotHash(q);
         if (q.PlanSwitch is { } plan)
+        {
             return Digest(Policy, "plan-switch", snapshot, plan.PriorPricePaise, plan.CreditPaise, plan.NewPricePaise,
                 Instant(plan.PriorStartsAt), Instant(plan.PriorEndsAt));
+        }
+
         if (q.Increase is { } change)
+        {
             return Digest(Policy, "capacity-increase", snapshot, change.QuoteHash, change.PinHash, change.RoutingRevision, change.SourceRevision);
+        }
+
         if (q.Reduction is { } reduction)
+        {
             return Digest(Policy, "capacity-reduction", snapshot, reduction.ScheduleId, reduction.ScheduleHash, reduction.SourceShopCount, reduction.SourceShopHash);
+        }
+
         if (q.Replacement is { } replacement)
+        {
             return Digest(Policy, "coverage-replacement", snapshot, replacement.ReplacementId, replacement.OutgoingShopId,
                 replacement.IncomingShopId, replacement.IncomingAffiliationId, replacement.ConsentEvent);
+        }
+
         return q.FreshStart is { } fresh
             ? Digest(Policy, "fresh-start", snapshot, fresh.Policy, fresh.TrialShopCount, fresh.TrialSourceHash) : snapshot;
     }

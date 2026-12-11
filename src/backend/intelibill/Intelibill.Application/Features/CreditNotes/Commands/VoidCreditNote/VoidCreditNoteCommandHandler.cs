@@ -35,18 +35,26 @@ public sealed class VoidCreditNoteCommandHandler(
 
         var user = await userRepository.GetByIdAsync(command.ActorUserId, cancellationToken);
         if (user is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(command.ActorUserId, command.ActiveShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (membership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.CreditNote.UserIsNotOwnerOrManager;
+        }
 
         var code = CreditNoteCodeNormalizer.Normalize(command.Code);
 
@@ -58,21 +66,35 @@ public sealed class VoidCreditNoteCommandHandler(
         {
             var licence = await licenceFence.EnterForSessionAsync(authority, command.Session, command.ActorUserId,
                 command.ActiveShopId, LicenceAction.SourceCorrection, cancellationToken);
-            if (licence.IsError) return licence.Errors;
-            if (licence.Value.CurrentDecision().EnforcedDenial() is { } denial) return denial;
+            if (licence.IsError)
+            {
+                return licence.Errors;
+            }
+
+            if (licence.Value.CurrentDecision().EnforcedDenial() is { } denial)
+            {
+                return denial;
+            }
 
             var creditNote = await creditNoteRepository.GetByCodeForUpdateWithRedemptionsAsync(
                 command.ActiveShopId,
                 code,
                 cancellationToken);
             if (creditNote is null)
+            {
                 return Errors.CreditNote.CreditNoteNotFound(command.Code);
+            }
 
-            if (licence.Value.CurrentDecision().EnforcedDenial() is { } currentDenial) return currentDenial;
+            if (licence.Value.CurrentDecision().EnforcedDenial() is { } currentDenial)
+            {
+                return currentDenial;
+            }
 
             var voidResult = creditNote.Void(command.Reason, clock.GetUtcNow());
             if (voidResult.IsError)
+            {
                 return voidResult.Errors;
+            }
 
             creditNoteRepository.Update(creditNote);
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -84,7 +106,9 @@ public sealed class VoidCreditNoteCommandHandler(
         finally
         {
             if (!committed)
+            {
                 await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            }
         }
     }
 }

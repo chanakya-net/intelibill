@@ -14,8 +14,13 @@ public class PurchaseOrderReceiptPayloadTests
     public void EquivalentTrimmedTextDecimalScaleAndUtcInstant_HashAlike()
     {
         var command = Command() with { ReceivedAt = new DateTimeOffset(2026, 6, 7, 10, 0, 0, TimeSpan.Zero) };
-        var equivalent = command with { ReferenceNumber = " REF ", Notes = " Note ", ReceivedAt = command.ReceivedAt.Value.ToOffset(TimeSpan.FromHours(5.5)),
-            Lines = [command.Lines[0] with { Barcode = " PRODUCT ", BatchNumber = " LOT ", TotalPurchaseCost = 10.00m, Mrp = 20.00m, SalesPrice = 15.00m, TaxRatePercent = 5.00m }] };
+        var equivalent = command with
+        {
+            ReferenceNumber = " REF ",
+            Notes = " Note ",
+            ReceivedAt = command.ReceivedAt.Value.ToOffset(TimeSpan.FromHours(5.5)),
+            Lines = [command.Lines[0] with { Barcode = " PRODUCT ", BatchNumber = " LOT ", TotalPurchaseCost = 10.00m, Mrp = 20.00m, SalesPrice = 15.00m, TaxRatePercent = 5.00m }]
+        };
         Assert.Equal(Hash(command), Hash(equivalent));
     }
 

@@ -13,7 +13,9 @@ internal sealed partial class Gstr2bRepository
         Gstr2bPeriodKey key, int limit, CancellationToken ct)
     {
         if (!context.Database.IsNpgsql())
+        {
             return await ScopedCases(key).OrderBy(item => item.Id).Take(limit).ToListAsync(ct);
+        }
 
         RequireCaseTransaction();
         return await context.Gstr2bMatchCases
@@ -37,7 +39,9 @@ internal sealed partial class Gstr2bRepository
     public async Task<Gstr2bMatchCase?> GetCaseForUpdateAsync(Gstr2bPeriodKey key, Guid caseId, CancellationToken ct)
     {
         if (!context.Database.IsNpgsql())
+        {
             return await ScopedCases(key).SingleOrDefaultAsync(item => item.Id == caseId, ct);
+        }
 
         RequireCaseTransaction();
         var rows = await context.Gstr2bMatchCases
@@ -64,13 +68,24 @@ internal sealed partial class Gstr2bRepository
     {
         var query = ScopedCases(key).AsNoTracking();
         if (status.HasValue)
+        {
             query = query.Where(item => item.Status == status.Value);
+        }
+
         if (status is not Gstr2bCaseStatus.Resolved)
+        {
             query = query.Where(item => item.IsCurrent);
+        }
+
         if (outcome.HasValue)
+        {
             query = query.Where(item => item.CurrentOutcome == outcome.Value);
+        }
+
         if (supplierGstin is not null)
+        {
             query = query.Where(item => item.SupplierGstin == supplierGstin);
+        }
 
         var count = await query.CountAsync(ct);
         var items = await query.OrderByDescending(item => item.IsCurrent).ThenBy(item => item.Status)
@@ -101,7 +116,9 @@ internal sealed partial class Gstr2bRepository
         Gstr2bPeriodKey key, IReadOnlyCollection<Guid> caseIds, CancellationToken ct)
     {
         if (caseIds.Count == 0)
+        {
             return [];
+        }
 
         var audit = context.Gstr2bMatchCaseEvents.AsNoTracking().Where(entry =>
             entry.ShopId == key.ShopId && entry.RecipientGstin == key.RecipientGstin && entry.ReturnPeriodValue == key.ReturnPeriod.Value
@@ -126,6 +143,8 @@ internal sealed partial class Gstr2bRepository
     private void RequireCaseTransaction()
     {
         if (context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Locking GSTR-2B cases requires a transaction.");
+        }
     }
 }

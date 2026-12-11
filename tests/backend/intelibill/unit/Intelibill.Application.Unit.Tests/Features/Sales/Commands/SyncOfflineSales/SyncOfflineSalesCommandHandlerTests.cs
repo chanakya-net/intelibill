@@ -1807,7 +1807,8 @@ public class SyncOfflineSalesCommandHandlerTests
         var claimed = DateTimeOffset.Parse("2026-10-20T20:30:00Z", System.Globalization.CultureInfo.InvariantCulture);
         var sale = CreateSale(
             $"offline-{Guid.NewGuid():N}", "A/2526/000201", PaymentMethod.Credit, paidAmount: 0m, dueAmount: 118m,
-            customerId: customer.Id, items: [CreateLine(batch.Id)]) with { SoldAt = claimed };
+            customerId: customer.Id, items: [CreateLine(batch.Id)]) with
+        { SoldAt = claimed };
         var lease = CreateLease(shopId);
         _clock.UtcNow = claimed.AddDays(3);
         _customerResolver.ResolveAsync(shopId, customer.Id, sale.CustomerPhone, true, PaymentMethod.Credit, Arg.Any<CancellationToken>())
@@ -1842,17 +1843,26 @@ public class SyncOfflineSalesCommandHandlerTests
     }
 
     [Theory]
-    [InlineData(false)][InlineData(true)]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task StageAsync_ExpiryAuthorityFailuresHoldOnlyUntrustedProof(bool transient)
     {
-        var shopId = Guid.NewGuid(); var (sale, _, batch, _) = ArrangeStagedSale(shopId, "A/2526/000201");
+        var shopId = Guid.NewGuid();
+        var (sale, _, batch, _) = ArrangeStagedSale(shopId, "A/2526/000201");
         var error = transient ? Error.Failure("Database.Unavailable", "Retry the infrastructure operation.") : OfflineExpiryAuthority.ReviewRequired;
         _expiryAuthority.ValidateFrozenAsync(Arg.Any<Guid>(), Arg.Any<OfflineSaleSyncCommand>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<IReadOnlyList<SaleExpiryDecision>>>(error));
         var quantity = batch.Quantity;
         var result = await Poster().StageAsync(PostingRequest(shopId, sale, CreateLease(shopId)), default);
-        if (transient) Assert.Equal(error, Assert.IsType<OfflineSalePostingOutcome.Rejected>(result).Error);
-        else Assert.Equal(ReconciliationIssueType.ExpiryReview, Assert.IsType<OfflineSalePostingOutcome.Held>(result).IssueType);
+        if (transient)
+        {
+            Assert.Equal(error, Assert.IsType<OfflineSalePostingOutcome.Rejected>(result).Error);
+        }
+        else
+        {
+            Assert.Equal(ReconciliationIssueType.ExpiryReview, Assert.IsType<OfflineSalePostingOutcome.Held>(result).IssueType);
+        }
+
         Assert.Equal(quantity, batch.Quantity);
         await _saleRepository.DidNotReceive().AddAsync(Arg.Any<Sale>(), Arg.Any<CancellationToken>());
         await _stockTransactionRepository.DidNotReceive().AddAsync(Arg.Any<StockTransaction>(), Arg.Any<CancellationToken>());
@@ -1908,7 +1918,8 @@ public class SyncOfflineSalesCommandHandlerTests
         var sale = CreateSale(
             $"offline-{Guid.NewGuid():N}",
             paidAmount: 0m,
-            items: [CreateLine() with { ItemDiscountAmount = 150m, TaxableAmount = 0m, TaxAmount = 0m, TotalAmount = 0m }]) with { CalculationVersion = 1 };
+            items: [CreateLine() with { ItemDiscountAmount = 150m, TaxableAmount = 0m, TaxAmount = 0m, TotalAmount = 0m }]) with
+        { CalculationVersion = 1 };
         CaptureReconciliationIssues();
         ArrangeMemberWithLease(shopId, actorId, deviceId);
 
@@ -2641,7 +2652,8 @@ public class SyncOfflineSalesCommandHandlerTests
         var inventory = CreateInventory(shopId, item.Id, quantity: 10m);
         var serviceSale = CreateSale("direct-svc-redeliver", paidAmount: 590m, items: [CreateServiceLine(serviceId)]) with { IssuedByUserId = actorId };
         var mixedSale = CreateSale("direct-mixed-redeliver", invoiceNumber: "INV-2025-26-000002", paidAmount: 708m,
-            items: [CreateLine(batch.Id), CreateServiceLine(serviceId)]) with { IssuedByUserId = actorId };
+            items: [CreateLine(batch.Id), CreateServiceLine(serviceId)]) with
+        { IssuedByUserId = actorId };
         ArrangeMemberWithLease(shopId, actorId, deviceId);
         StubServiceOrMixedLineValidation(shopId, service, item, batch, inventory);
         var postedByClientId = CapturePostedSalesByClientId(shopId);
@@ -2761,7 +2773,11 @@ public class SyncOfflineSalesCommandHandlerTests
             .Returns(call =>
             {
                 var created = call.ArgAt<Sale>(0);
-                if (created.ClientSaleId is not null) posted[created.ClientSaleId] = created;
+                if (created.ClientSaleId is not null)
+                {
+                    posted[created.ClientSaleId] = created;
+                }
+
                 return Task.CompletedTask;
             });
         _saleRepository.GetByClientSaleIdAsync(shopId, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -2839,10 +2855,17 @@ public class SyncOfflineSalesCommandHandlerTests
                 var shopId = call.ArgAt<Guid>(0);
                 var id = call.ArgAt<Guid>(1);
                 if (!byId.TryGetValue(id, out var recorded) || recorded.ShopId != shopId)
+                {
                     return Task.FromResult<OfflineSubmission?>(null);
+                }
+
                 var tracked = CloneWithSameId(recorded, trackedPayloadOverride?.Invoke(recorded) ?? recorded.PayloadJson);
                 var idx = rows.FindIndex(r => r.Recorded.Id == id);
-                if (idx >= 0) rows[idx] = (rows[idx].Candidate, rows[idx].Recorded, tracked);
+                if (idx >= 0)
+                {
+                    rows[idx] = (rows[idx].Candidate, rows[idx].Recorded, tracked);
+                }
+
                 return Task.FromResult<OfflineSubmission?>(tracked);
             });
         return rows;

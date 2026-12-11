@@ -63,7 +63,9 @@ internal sealed partial class CapacityChangeQuoteStore(LicensingDbContext db, Su
     {
         var row = await reader.ReadTermAsync(account, term, ct);
         if (row is null)
+        {
             return null;
+        }
 
         var facts = SubscriptionStatusProjection.ToFacts(row);
         var trial = row.Trial;
@@ -169,11 +171,16 @@ internal sealed partial class CapacityChangeQuoteStore(LicensingDbContext db, Su
         CancellationToken ct)
     {
         if (!CapacityChangeQuoteEvidence.IsComplete(q, source))
+        {
             return false;
+        }
         // Children first, header last: the deferred key on (account_id, quote_id, replay_id) ties every shop row to the
         // header written with the same delegation use, which only this transaction consumed.
         if (await SaveShopsAsync(q, source.Shops, replay, ct) != source.Shops.Length)
+        {
             return false;
+        }
+
         await ReferenceInsert.RunAsync(
                 db,
                 "capacity_change_quotes",
@@ -219,7 +226,10 @@ internal sealed partial class CapacityChangeQuoteStore(LicensingDbContext db, Su
                 && persistedRow.QuoteId == quote))
             .AnyAsync(ct);
         if (!exists)
+        {
             return null;
+        }
+
         var rows = await db.Set<CapacityChangeQuoteShopRecord>()
             .AsNoTracking()
             .Where(

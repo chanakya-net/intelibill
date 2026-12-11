@@ -22,11 +22,15 @@ public sealed class ReauthenticationProofs(IEmailOwnershipRepository repository,
     {
         var parts = (proof ?? string.Empty).Split('.', 2);
         if (parts.Length != 2 || !Guid.TryParseExact(parts[0], "N", out var id))
+        {
             return false;
+        }
 
         var token = parts[1];
         if (string.IsNullOrWhiteSpace(token) || token.Length > 100)
+        {
             return false;
+        }
 
         var challenge = await repository.FindAsync(id, ct);
         if (challenge is null ||
@@ -38,7 +42,9 @@ public sealed class ReauthenticationProofs(IEmailOwnershipRepository repository,
             !CryptographicOperations.FixedTimeEquals(
                 Encoding.ASCII.GetBytes(challenge.TokenHash),
                 Encoding.ASCII.GetBytes(Hash(token))))
+        {
             return false;
+        }
 
         challenge.Consume(clock.GetUtcNow());
         return true;

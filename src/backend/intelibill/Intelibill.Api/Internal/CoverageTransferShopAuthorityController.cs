@@ -38,7 +38,10 @@ public sealed class CoverageTransferShopAuthorityController(
         {
             var input = JsonSerializer.Deserialize<CoverageTransferShopAuthorityCheckV1>(request.Body, EntitlementSnapshotsV1.Json);
             if (input?.IsValid() != true)
+            {
                 return Results.BadRequest();
+            }
+
             var answer = await receiver.CheckAsync(input, proof, ct);
             if (answer.IsError)
             {
@@ -52,7 +55,10 @@ public sealed class CoverageTransferShopAuthorityController(
 
             var bytes = JsonSerializer.SerializeToUtf8Bytes(answer.Value, EntitlementSnapshotsV1.Json);
             if (await transport.SignCoverageTransferAuthorityAsync(bytes, ct) is not { } signature)
+            {
                 return Results.StatusCode(503);
+            }
+
             HttpContext.Response.Headers.CacheControl = "no-store";
             HttpContext.Response.Headers[CoverageTransfersV1.ProofHeader] = signature;
             return Results.Bytes(bytes, "application/json");

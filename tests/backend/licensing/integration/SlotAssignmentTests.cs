@@ -14,8 +14,12 @@ public sealed partial class SlotAssignmentTests(LicensingPostgreSqlFixture datab
 
     internal static object Request(Guid shop, Guid key) => new
     {
-        operationKey = key, shopId = shop, observedCapacity = 3, observedPaidThrough = February29,
-        acknowledgedSharedEnd = true, acknowledgedNoNewFee = true,
+        operationKey = key,
+        shopId = shop,
+        observedCapacity = 3,
+        observedPaidThrough = February29,
+        acknowledgedSharedEnd = true,
+        acknowledgedNoNewFee = true,
     };
 
     internal static async Task<(Package Package, Guid Term)> PrepareAsync(SubscriptionRenewalFixture fixture)

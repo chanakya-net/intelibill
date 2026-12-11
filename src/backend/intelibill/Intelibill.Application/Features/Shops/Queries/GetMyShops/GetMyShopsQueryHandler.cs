@@ -13,7 +13,9 @@ public sealed class GetMyShopsQueryHandler(IUserRepository userRepository, IShop
     {
         var user = await userRepository.GetByIdWithDetailsAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.Shop.UserNotFound;
+        }
 
         var registrations = (await directory.ReadRegistrationsAsync(query.UserId, cancellationToken)).ToDictionary(row => row.ShopId);
         var shops = user.ShopMemberships

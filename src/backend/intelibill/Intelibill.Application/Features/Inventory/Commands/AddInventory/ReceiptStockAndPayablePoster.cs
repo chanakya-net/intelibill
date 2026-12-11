@@ -40,7 +40,9 @@ public sealed class ReceiptStockAndPayablePoster(
             command.PurchaseTaxIncluded);
 
         if (batchResult.IsError)
+        {
             return batchResult.Errors;
+        }
 
         var batch = batchResult.Value;
         await inventoryBatchRepository.AddAsync(batch, cancellationToken);
@@ -68,7 +70,9 @@ public sealed class ReceiptStockAndPayablePoster(
             command.ActorUserId);
 
         if (stockTransactionResult.IsError)
+        {
             return stockTransactionResult.Errors;
+        }
 
         var stockTransaction = stockTransactionResult.Value;
         await stockTransactionRepository.AddAsync(stockTransaction, cancellationToken);
@@ -101,7 +105,9 @@ public sealed class ReceiptStockAndPayablePoster(
             shop.SupplierPayableBasis);
 
         if (receiptValueResult.IsError)
+        {
             return receiptValueResult.Errors;
+        }
 
         await purchaseReceiptValueRepository.AddAsync(receiptValueResult.Value, cancellationToken);
 
@@ -133,7 +139,9 @@ public sealed class ReceiptStockAndPayablePoster(
                 command.ActorUserId);
 
             if (ledgerResult.IsError)
+            {
                 return Errors.Inventory.SupplierLedgerEntryInvalid;
+            }
 
             await supplierLedgerEntryRepository.AddAsync(ledgerResult.Value, cancellationToken);
         }

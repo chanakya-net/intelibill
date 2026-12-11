@@ -55,8 +55,13 @@ public sealed partial class ComplimentaryGrantTests
         }
         var results = new List<(HttpStatusCode, string)>();
         foreach (var response in responses)
+        {
             using (response)
+            {
                 results.Add((response.StatusCode, await response.Content.ReadAsStringAsync()));
+            }
+        }
+
         return [.. results];
     }
 
@@ -94,6 +99,8 @@ public sealed partial class ComplimentaryGrantTests
         count.Parameters.AddWithValue(blocker);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         while ((long)(await count.ExecuteScalarAsync(timeout.Token))! != expected)
+        {
             await Task.Delay(15, timeout.Token);
+        }
     }
 }

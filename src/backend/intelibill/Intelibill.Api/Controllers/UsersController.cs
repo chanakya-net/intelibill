@@ -27,7 +27,10 @@ public sealed class UsersController : AuthenticatedControllerBase
     public async Task<IActionResult> GetShopUsers(CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<IReadOnlyList<ShopUserDto>>>(
             new GetShopUsersQuery(UserId!.Value, ActiveShopId!.Value),
@@ -41,7 +44,10 @@ public sealed class UsersController : AuthenticatedControllerBase
     public async Task<IActionResult> UpdateMyProfile([FromBody] UpdateMyProfileRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<UserDto>>(
             new UpdateMyProfileCommand(UserId!.Value, request.Email, request.PhoneNumber, request.FirstName, request.LastName, request.Language, SecurityVersion),
@@ -58,7 +64,10 @@ public sealed class UsersController : AuthenticatedControllerBase
     public async Task<IActionResult> ChangeMyPassword([FromBody] ChangeMyPasswordRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<bool>>(
             new ChangeMyPasswordCommand(UserId!.Value, request.CurrentPassword, request.NewPassword),

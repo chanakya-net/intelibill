@@ -32,13 +32,17 @@ public sealed class LicensingVaultSigningKeys(TimeProvider clock, Func<Uri, stri
     {
         var now = clock.GetUtcNow();
         if (Current(reference, now) is { } current)
+        {
             return current.Signer;
+        }
 
         await _gate.WaitAsync(ct);
         try
         {
             if (Current(reference, now) is { } refreshed)
+            {
                 return refreshed.Signer;
+            }
 
             var next = await ReadAsync(reference, acceptsPublicKey, now, ct);
             _entry = next;
@@ -69,7 +73,9 @@ public sealed class LicensingVaultSigningKeys(TimeProvider clock, Func<Uri, stri
             && rsa.KeySize is >= 2048 and <= 4096
             && acceptsPublicKey(rsa.ExportSubjectPublicKeyInfoPem());
         if (!accepted)
+        {
             return new Entry(reference, client, null, now + RefusedRecheckInterval);
+        }
 
         var signer = previous?.Signer ?? client.GetCryptographyClient(reference.Name, reference.Version);
         return new Entry(reference, client, signer, now + RecheckInterval);

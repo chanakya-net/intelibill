@@ -18,12 +18,18 @@ internal sealed partial class CoverageReplacementStore(LicensingDbContext db, IC
     {
         const int size = CoverageReplacementsV1.PageSize;
         if (page is < 1 or > int.MaxValue / size)
+        {
             return Errors.Coverage.ReplacementInvalid;
+        }
+
         var offset = (page - 1) * size;
         var now = EntitlementSnapshotsV1.Instant(clock);
         var source = await terms.SourceAsync(account, term, now, ct);
         if (source is not { Basis: "Paid", MemberAllowance: { } members })
+        {
             return Errors.Coverage.ReplacementNotFound;
+        }
+
         var covered = source.Shops
             .OrderBy(s => s.Name, StringComparer.Ordinal)
             .ThenBy(s => s.ShopId).Skip(offset)

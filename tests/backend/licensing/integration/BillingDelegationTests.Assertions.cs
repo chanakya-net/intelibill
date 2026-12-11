@@ -42,7 +42,9 @@ public sealed partial class BillingDelegationTests
             claims => claims["email"] = Email,
         ];
         foreach (var change in invalidClaims)
+        {
             await AssertInvalidAsync(client, CreateAssertion(fixture, account, actor, change));
+        }
 
         Action<JsonObject>[] invalidHeaders =
         [
@@ -53,7 +55,9 @@ public sealed partial class BillingDelegationTests
             header => header["jku"] = "https://never-contact.test/key",
         ];
         foreach (var change in invalidHeaders)
+        {
             await AssertInvalidAsync(client, CreateAssertion(fixture, account, actor, mutateHeader: change));
+        }
 
         using var otherKey = RSA.Create(2048);
         await AssertInvalidAsync(client, CreateAssertion(fixture, account, actor, key: otherKey));
@@ -124,11 +128,19 @@ public sealed partial class BillingDelegationTests
         };
         var claims = new JsonObject
         {
-            ["v"] = 1, ["sub"] = actor, ["iss"] = "InteliBill.Merchant.Billing",
-            ["aud"] = "InteliBill.Licensing.Customer", ["verified_identity"] = true,
-            ["account_id"] = account, ["action"] = "billing.account.read",
-            ["request_id"] = request, ["jti"] = Guid.NewGuid(),
-            ["iat"] = now, ["nbf"] = now, ["exp"] = now + 60, ["method"] = "GET",
+            ["v"] = 1,
+            ["sub"] = actor,
+            ["iss"] = "InteliBill.Merchant.Billing",
+            ["aud"] = "InteliBill.Licensing.Customer",
+            ["verified_identity"] = true,
+            ["account_id"] = account,
+            ["action"] = "billing.account.read",
+            ["request_id"] = request,
+            ["jti"] = Guid.NewGuid(),
+            ["iat"] = now,
+            ["nbf"] = now,
+            ["exp"] = now + 60,
+            ["method"] = "GET",
             ["path"] = BillingDelegationFixture.InternalPath(account).OriginalString,
             ["body_sha256"] = Convert.ToHexStringLower(SHA256.HashData([])),
         };
@@ -136,7 +148,9 @@ public sealed partial class BillingDelegationTests
         mutateHeader?.Invoke(header);
         var payload = claims.ToJsonString();
         if (duplicateAudience)
+        {
             payload = payload[..^1] + ",\"aud\":\"InteliBill.Licensing.Customer\"}";
+        }
 
         var input = Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(header)) + "." +
             Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(payload));

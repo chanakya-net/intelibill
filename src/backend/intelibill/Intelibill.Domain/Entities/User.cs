@@ -164,7 +164,10 @@ public sealed class User : BaseEntity
         PhoneNumber = null;
         IsPhoneVerified = false;
         PhoneVerifiedAt = null;
-        if (hadVerifiedPhone) SecurityVersion++;
+        if (hadVerifiedPhone)
+        {
+            SecurityVersion++;
+        }
     }
 
     public void InvalidateSessions() => SecurityVersion++;
@@ -188,7 +191,11 @@ public sealed class User : BaseEntity
     public void SetLoginEnabled(bool isLoginEnabled)
     {
         EnsureNotPendingInvitation();
-        if (IsLoginEnabled != isLoginEnabled) SecurityVersion++;
+        if (IsLoginEnabled != isLoginEnabled)
+        {
+            SecurityVersion++;
+        }
+
         IsLoginEnabled = isLoginEnabled;
     }
 
@@ -198,7 +205,10 @@ public sealed class User : BaseEntity
         // A verified number is a credential, and editing a profile is not proof of holding it.
         // Changing one goes through the phone-change flow, which proves the new number first.
         if (!IsPhoneVerified)
+        {
             PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber.Trim();
+        }
+
         FirstName = firstName.Trim();
         LastName = lastName.Trim();
         SetLanguage(language);
@@ -207,7 +217,9 @@ public sealed class User : BaseEntity
     private void EnsureNotPendingInvitation()
     {
         if (IsPendingInvitation)
+        {
             throw new InvalidOperationException("A pending invitation placeholder must be activated first.");
+        }
     }
 
     public void SetLanguage(string? language)

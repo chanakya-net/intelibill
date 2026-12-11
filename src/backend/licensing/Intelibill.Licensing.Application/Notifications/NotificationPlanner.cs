@@ -79,7 +79,9 @@ public sealed partial class NotificationPlanner(
             cursor = accounts[^1];
             nextCursor = accounts.Count < pageTake ? null : cursor;
             if (accounts.Count < pageTake)
+            {
                 break;
+            }
         }
 
         return new NotificationBatchResult(totals.ToResult(), nextCursor);
@@ -112,11 +114,15 @@ public sealed partial class NotificationPlanner(
     {
         var context = await store.ReadAccountPlanContextAsync(accountId, now, termPageSize, ct);
         if (context is null || context.IsAccountClosed || context.Terms.Count == 0)
+        {
             return (new NotificationPlanCommitResult(0, 0, 0), []);
+        }
 
         var evaluatedTerms = EvaluateTerms(context, now);
         if (evaluatedTerms.Count == 0)
+        {
             return (new NotificationPlanCommitResult(0, 0, 0), []);
+        }
 
         var dueTimes = FutureDueTimes(evaluatedTerms);
         var needsActors = evaluatedTerms.Any(term => term.CommercialThresholds.Count > 0)
@@ -125,7 +131,9 @@ public sealed partial class NotificationPlanner(
             ? await ResolveAccountActorsAsync(accountId, CollectAccountActorIds(context), ct)
             : [];
         if (verifiedActors is null)
+        {
             return (null, dueTimes);
+        }
 
         var commercialRecipients = NotificationRecipientPlanner.BuildCommercialRecipients(context, verifiedActors);
         var commercialUserIds = commercialRecipients
@@ -147,7 +155,9 @@ public sealed partial class NotificationPlanner(
                 writes,
                 ct);
             if (!collected)
+            {
                 return (null, dueTimes);
+            }
         }
 
         var commit = writes.Count == 0
@@ -165,7 +175,9 @@ public sealed partial class NotificationPlanner(
     {
         var key = (shop.ShopId, shop.AffiliationRequestId);
         if (cache.TryGetValue(key, out var existing))
+        {
             return existing;
+        }
 
         var resolved = await ResolveShopMembersAsync(
             accountId,
@@ -194,7 +206,9 @@ public sealed partial class NotificationPlanner(
     {
         var resolved = new Dictionary<Guid, NoticeRecipientActorV1>();
         if (actorIds.Length == 0)
+        {
             return resolved;
+        }
 
         foreach (var batch in actorIds.Chunk(LicenseNoticesV1.MaxActorLookupCount))
         {
@@ -210,10 +224,14 @@ public sealed partial class NotificationPlanner(
                 PageSize: LicenseNoticesV1.MaxRecipientPageSize);
             var response = await merchantAuthority.InspectAsync(request, ct);
             if (response is null)
+            {
                 return null;
+            }
 
             foreach (var actor in response.Actors)
+            {
                 resolved[actor.UserId] = actor;
+            }
         }
 
         return resolved;
@@ -245,20 +263,33 @@ public sealed partial class NotificationPlanner(
                 PageSize: clampedPageSize);
             var response = await merchantAuthority.InspectAsync(request, ct);
             if (response is null)
+            {
                 return null;
+            }
+
             if (!response.AffiliationMatches)
+            {
                 return [];
+            }
 
             foreach (var member in response.ShopMembers)
             {
                 if (seen.Add(member.UserId))
+                {
                     members.Add(member);
+                }
             }
 
             if (response.NextShopMemberCursor is not { } next)
+            {
                 break;
+            }
+
             if (afterUser is { } previous && next.CompareTo(previous) <= 0)
+            {
                 return null;
+            }
+
             afterUser = next;
         }
 
@@ -283,14 +314,19 @@ public sealed partial class NotificationPlanner(
     {
         var at = normalizedEmail.IndexOf('@');
         if (at <= 0 || at >= normalizedEmail.Length - 1)
+        {
             return "***";
+        }
 
         var domain = normalizedEmail[(at + 1)..];
         if (domain.Length > 64)
         {
             var start = domain.Length - 63;
             if (char.IsLowSurrogate(domain[start]))
+            {
                 start++;
+            }
+
             domain = "…" + domain[start..];
         }
 

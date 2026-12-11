@@ -17,10 +17,14 @@ public static class SalesGstPricePolicyCalculator
     {
         var basePrice = decimal.Round(overrideSellingPrice ?? currentSellingPrice, 2, MidpointRounding.AwayFromZero);
         if (taxRatePercent <= 0m)
+        {
             return new EffectivePricing(basePrice, TaxIncluded: false, CustomerFinalPrice: basePrice);
+        }
 
         if (pricePolicy == GstCataloguePricePolicy.KeepSellingPrice)
+        {
             return new EffectivePricing(basePrice, TaxIncluded: true, CustomerFinalPrice: basePrice);
+        }
 
         var customerTotal = decimal.Round(
             basePrice * (1m + (taxRatePercent / 100m)),

@@ -218,7 +218,9 @@ public partial class LicensingPostgreSqlFixture
         var mailer = new AuditHistoryTests.FixtureMailer();
         var settings = BuildTemplateProviderSettings(owner.MfaKey, owner.SessionSigningKey);
         foreach (var (key, value) in CataloguePublicationTests.LocalSettings())
+        {
             settings[key] = value;
+        }
 
         var seeded = await SeedTrialTemplateCatalogueAsync(container, runtime, clock, mailer, settings, owner);
         await FreezeTemplateDatabaseAsync(Bootstrap(container, "bootstrap"), TrialTemplate);

@@ -22,7 +22,10 @@ public sealed partial class PaymentWebhooksTests
         var body = new string(' ', (64 * 1024) + 1);
         using var request = Delivery(body, "oversize", Secret);
         if (streamed)
+        {
             request.Content = new StreamContent(new UnseekableBody(Encoding.UTF8.GetBytes(body)));
+        }
+
         using var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
         Assert.Equal(0L, await rig.Fixture.CountAsync("gateway_inbox_events"));
@@ -95,11 +98,20 @@ public sealed partial class PaymentWebhooksTests
         var scanned = string.Join('\n', [.. logs.Events, plaintext?.ToString(), evidence.GetRawText()]);
         foreach (var marker in new[] { PayerMarker, "fixture-private-868", Secret, retired, FakeRazorpay.KeySecret,
                      Sign(body, retired), Sign(body, Secret), body })
+        {
             Assert.DoesNotContain(marker, scanned, StringComparison.Ordinal);
+        }
+
         await RecordAsync("webhook-redaction.json", new
         {
-            forged = 401, stored = 204, duplicate = 204, unavailable = 503, retainedRows = 1, providerCalls = 0,
-            forbiddenMarkersFound = 0, sealedEvidenceKeys = evidence.EnumerateObject().Select(p => p.Name)
+            forged = 401,
+            stored = 204,
+            duplicate = 204,
+            unavailable = 503,
+            retainedRows = 1,
+            providerCalls = 0,
+            forbiddenMarkersFound = 0,
+            sealedEvidenceKeys = evidence.EnumerateObject().Select(p => p.Name)
         });
     }
 

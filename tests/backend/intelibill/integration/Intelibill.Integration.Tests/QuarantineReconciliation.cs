@@ -69,7 +69,10 @@ internal static class QuarantineReconciliation
         await using var reader = await command.ExecuteReaderAsync();
         var violations = new List<string>();
         while (await reader.ReadAsync())
+        {
             violations.Add($"{reader.GetString(0)}: {reader.GetGuid(1)}");
+        }
+
         Assert.Empty(violations);
     }
 }

@@ -162,12 +162,17 @@ internal static class LicenseNoticeProjections
     private static string[] ReadStringArray(JsonElement root, string name)
     {
         if (!root.TryGetProperty(name, out var prop) || prop.ValueKind != JsonValueKind.Array)
+        {
             return [];
+        }
+
         var values = new List<string>();
         foreach (var item in prop.EnumerateArray())
         {
             if (item.ValueKind == JsonValueKind.String && item.GetString() is { } text)
+            {
                 values.Add(text);
+            }
         }
 
         return [.. values];

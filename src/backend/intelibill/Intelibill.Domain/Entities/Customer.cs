@@ -85,7 +85,9 @@ public sealed class Customer : BaseEntity
     {
         var validation = CustomerGstRegistration.Validate(type, gstin, stateCode, uin);
         if (validation.IsError)
+        {
             return validation.Errors;
+        }
 
         RegistrationType = type;
         var normalized = Common.Gstin.Normalize(uin) ?? Common.Gstin.Normalize(gstin);
@@ -102,13 +104,19 @@ public sealed class Customer : BaseEntity
     public ErrorOr<Success> SetCreditPolicy(CreditPolicyMode mode, int? creditTermsDays)
     {
         if (!Enum.IsDefined(mode))
+        {
             return Errors.CustomerCredit.PolicyModeInvalid;
+        }
 
         if (mode == CreditPolicyMode.Enforced && CreditLimit <= 0m)
+        {
             return Errors.CustomerCredit.EnforcedPolicyRequiresLimit;
+        }
 
         if (creditTermsDays is < 0 or > MaxCreditTermsDays)
+        {
             return Errors.CustomerCredit.TermsDaysInvalid;
+        }
 
         CreditPolicyMode = mode;
         CreditTermsDays = creditTermsDays;
@@ -121,7 +129,9 @@ public sealed class Customer : BaseEntity
     private static string? NormalizeOptional(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
 
         return value.Trim();
     }

@@ -121,7 +121,9 @@ public class ProtectedResponseCacheMiddlewareTests
         await middleware.InvokeAsync(context);
 
         if (fireOnStarting)
+        {
             await response.StartAsync();
+        }
 
         return context;
     }
@@ -139,7 +141,9 @@ public class ProtectedResponseCacheMiddlewareTests
         public async Task StartAsync()
         {
             while (_onStarting.TryPop(out var entry))
+            {
                 await entry.Callback(entry.State);
+            }
 
             _started = true;
         }

@@ -10,7 +10,9 @@ public static class CheckoutQuotePolicy
             extra != Math.Max(0, named - included) || extra > CatalogueDraftRules.MaxCapacity - included ||
             basePrice is not (>= 0 and <= CatalogueDraftRules.MaxPaise) ||
             (extra > 0 && extraPrice is not (>= 0 and <= CatalogueDraftRules.MaxPaise)))
+        {
             return null;
+        }
 
         // Both operands are bounded by the catalogue before multiplying.
         var total = checked(basePrice.Value + extra * (extraPrice ?? 0));

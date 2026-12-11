@@ -104,7 +104,10 @@ public sealed class MerchantRouteInventoryTests(PostgreSqlTestFixture fixture)
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "global.json")))
+        {
             root = root.Parent;
+        }
+
         Assert.NotNull(root);
         return root.FullName;
     }

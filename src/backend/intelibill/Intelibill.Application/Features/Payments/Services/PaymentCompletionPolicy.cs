@@ -21,28 +21,53 @@ public sealed class PaymentCompletionPolicy(
     {
         var decision = lease.CurrentDecision();
         if (!RequiresProof(decision))
+        {
             return Allow(decision);
+        }
 
         var projected = await ReadBalancesAsync(payment.ShopId, payment.PartyType, payment.PartyId, ct);
         var capacity = await RemainingDueAsync(payment.ShopId, projected, payment.BusinessDate, ct);
-        if (capacity.IsError) return capacity.Errors;
+        if (capacity.IsError)
+        {
+            return capacity.Errors;
+        }
 
         decision = lease.CurrentDecision();
-        if (Denial(decision) is { } denial) return denial;
+        if (Denial(decision) is { } denial)
+        {
+            return denial;
+        }
+
         foreach (var allocation in allocations)
+        {
             if (!capacity.Value.EligibleDocuments.Contains(allocation.TargetId))
+            {
                 return Errors.Payment.SettlementSourceIneligible;
+            }
+        }
+
         return payment.Amount <= capacity.Value.Amount ? Result.Success : Errors.Payment.SettlementLimitExceeded;
     }
 
     public async Task<ErrorOr<Success>> CheckReceiptAsync(ShopLicenceLease lease, PaymentReceipt receipt, CancellationToken ct)
     {
         var decision = lease.CurrentDecision();
-        if (!RequiresProof(decision)) return Allow(decision);
+        if (!RequiresProof(decision))
+        {
+            return Allow(decision);
+        }
 
         var shop = await shops.GetByIdAsync(receipt.ShopId, ct);
-        if (shop is null) return Errors.Shop.ShopNotFound;
-        if (Denial(lease.CurrentDecision()) is { } denial) return denial;
+        if (shop is null)
+        {
+            return Errors.Shop.ShopNotFound;
+        }
+
+        if (Denial(lease.CurrentDecision()) is { } denial)
+        {
+            return denial;
+        }
+
         return receipt.ReceivedAt <= clock.UtcNow && receipt.BusinessDate <= clock.Today(shop.BusinessTimeZoneId)
             && receipt.Amount > 0m && receipt.LedgerEntryId != Guid.Empty
             ? Result.Success : Errors.Payment.SettlementSourceIneligible;
@@ -55,7 +80,9 @@ public sealed class PaymentCompletionPolicy(
         var purchases = type == PaymentPartyType.Supplier ? await balances.GetForSupplierAsync(shop, party, null, ct) : [];
         var credit = receipts.Sum(r => r.UnallocatedAmount);
         if (type == PaymentPartyType.Supplier)
+        {
             credit += await balances.GetUnappliedSupplierNoteCreditAsync(shop, party, ct);
+        }
 
         return new PartyBalancesDto(type, party, credit, invoices, purchases, receipts)
         {
@@ -68,7 +95,11 @@ public sealed class PaymentCompletionPolicy(
         DateOnly? paymentDate, CancellationToken ct)
     {
         var shop = await shops.GetByIdAsync(shopId, ct);
-        if (shop is null) return Errors.Shop.ShopNotFound;
+        if (shop is null)
+        {
+            return Errors.Shop.ShopNotFound;
+        }
+
         var now = clock.UtcNow;
         var today = clock.GetBusinessDate(now, shop.BusinessTimeZoneId);
         var through = paymentDate is { } date && date < today ? date : today;

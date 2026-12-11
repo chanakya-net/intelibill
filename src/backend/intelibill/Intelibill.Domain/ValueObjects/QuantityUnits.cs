@@ -31,13 +31,17 @@ public static class QuantityUnits
     public static QuantityUnit? Resolve(string? label)
     {
         if (string.IsNullOrWhiteSpace(label))
+        {
             return null;
+        }
 
         var key = label.Trim().ToUpperInvariant();
         foreach (var unit in All)
         {
             if (unit.Aliases.Contains(key))
+            {
                 return unit;
+            }
         }
 
         return null;
@@ -50,7 +54,9 @@ public static class QuantityUnits
             foreach (var unit in All)
             {
                 if (string.Equals(unit.Code, unitCode, StringComparison.Ordinal))
+                {
                     return unit.DocumentUnit;
+                }
             }
         }
 

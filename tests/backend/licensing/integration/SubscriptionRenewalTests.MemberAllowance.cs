@@ -68,8 +68,10 @@ public sealed partial class SubscriptionRenewalTests
         await delivery.DrainAsync(source: true);
         await delivery.DrainAsync(source: false);
         foreach (var shop in package.Shops)
+        {
             Assert.Equal(expected, await delivery.MerchantScalarAsync($"""
                 SELECT member_allowance FROM shop_license_states WHERE shop_id = '{shop.ShopId:D}'
                 """));
+        }
     }
 }

@@ -48,10 +48,16 @@ internal static class NotificationPlanSourceQueries
         {
             var ids = await ReadCandidateTermsAsync(db, accountId, now, after, termPageSize, filterTermIds, displayActor, ct);
             if (ids.Length == 0)
+            {
                 break;
+            }
+
             sources.AddRange(await ReadTermsByIdAsync(db, factsReader, accountId, ids, now, ct));
             if (ids.Length < termPageSize)
+            {
                 break;
+            }
+
             after = ids[^1];
         }
         return sources;

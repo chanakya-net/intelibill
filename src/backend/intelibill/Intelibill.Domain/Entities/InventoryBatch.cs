@@ -121,7 +121,10 @@ public sealed class InventoryBatch : BaseEntity
         }
 
         if (quantity < QuarantinedQuantity)
+        {
             return Error.Conflict("Expiry.QuarantineProtected", "Physical count cannot be below quarantine.");
+        }
+
         BatchNumber = batchNumber.Trim();
         Quantity = quantity;
         CostPrice = costPrice;
@@ -213,7 +216,11 @@ public sealed class InventoryBatch : BaseEntity
 
     public ErrorOr<Success> RestoreQuarantine(decimal quantity, Guid actor)
     {
-        if (quantity <= 0 || IsVoided) return Error.Conflict("Expiry.RestorationInvalid", "A positive restoration needs a live batch.");
+        if (quantity <= 0 || IsVoided)
+        {
+            return Error.Conflict("Expiry.RestorationInvalid", "A positive restoration needs a live batch.");
+        }
+
         Quantity += quantity;
         QuarantinedQuantity += quantity;
         UpdatedBy = actor;
@@ -222,7 +229,10 @@ public sealed class InventoryBatch : BaseEntity
     public ErrorOr<Success> ReleaseQuarantine(decimal quantity, Guid actor)
     {
         if (quantity <= 0 || quantity > QuarantinedQuantity)
+        {
             return Error.Conflict("Expiry.QuarantineInsufficient", "Not enough quarantined stock.");
+        }
+
         QuarantinedQuantity -= quantity;
         UpdatedBy = actor;
         return Result.Success;
@@ -230,7 +240,11 @@ public sealed class InventoryBatch : BaseEntity
     public ErrorOr<Success> DisposeQuarantine(decimal quantity, Guid actor)
     {
         var released = ReleaseQuarantine(quantity, actor);
-        if (released.IsError) return released.Errors;
+        if (released.IsError)
+        {
+            return released.Errors;
+        }
+
         Quantity -= quantity;
         return Result.Success;
     }

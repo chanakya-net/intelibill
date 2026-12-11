@@ -13,10 +13,15 @@ public sealed class IssueBillingInvitationCommandHandler(IBillingDelegationAcces
     {
         var (delegation, request) = message;
         if (request.OperationKey == Guid.Empty)
+        {
             return Task.FromResult<ErrorOr<BillingInvitationAcknowledgementV1>>(Errors.Billing.OperationKeyInvalid);
+        }
+
         if (request.OwnerRevision < 1 || request.InvitedActorId == Guid.Empty || request.RequestSha256 is not { Length: 64 }
             || !request.RequestSha256.All(c => c is >= 'a' and <= 'f' or >= '0' and <= '9'))
+        {
             return Task.FromResult<ErrorOr<BillingInvitationAcknowledgementV1>>(Errors.Billing.DelegationInvalid);
+        }
 
         return access.ExecuteAsync(delegation, (scope, ct) => store.IssueAsync(new(
             delegation.AccountId!.Value, scope.ActorId, delegation.RequestId, request, delegation.ExpiresAt), ct),

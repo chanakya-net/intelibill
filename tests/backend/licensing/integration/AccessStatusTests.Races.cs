@@ -83,7 +83,10 @@ public sealed partial class AccessStatusTests
         var (account, shop, _) = await SeedProviderCoverageAsync(fixture);
         string seed;
         using (var owner = await fixture.SignInOwnerAsync())
+        {
             seed = await fixture.EnrollOperatorAsync(owner);
+        }
+
         await fixture.GrantAsync(AuditHistoryTests.Invitee, "billing");
         using var billing = await fixture.SignInOperatorAsync(seed);
         var path = $"/api/admin/accounts/{account:D}/shops/{shop:D}/status";
@@ -109,7 +112,9 @@ public sealed partial class AccessStatusTests
         var body = await response.Content.ReadAsStringAsync();
         Assert.DoesNotContain("149900", body);
         if (newGrant == AdminCapability.Support)
+        {
             AssertRedactedShop(await ReadAsync(response));
+        }
         else
         {
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
@@ -143,7 +148,11 @@ public sealed partial class AccessStatusTests
         var elapsed = Stopwatch.StartNew();
         while (elapsed.Elapsed < TimeSpan.FromSeconds(15))
         {
-            if ((long)(await sql.ExecuteScalarAsync())! == reads.Length) return;
+            if ((long)(await sql.ExecuteScalarAsync())! == reads.Length)
+            {
+                return;
+            }
+
             Assert.False(reads.Any(read => read.IsCompleted), $"Status returned before waiting on {queryPattern}.");
             await Task.Delay(10);
         }

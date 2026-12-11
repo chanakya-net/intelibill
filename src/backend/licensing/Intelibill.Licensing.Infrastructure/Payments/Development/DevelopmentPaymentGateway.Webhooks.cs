@@ -13,11 +13,16 @@ internal sealed partial class DevelopmentPaymentGateway
     public GatewayResult<VerifiedGatewayEvent> ValidateWebhook(ReadOnlySpan<byte> body, IReadOnlyDictionary<string, string> headers)
     {
         if (!WebhookSignature.Secret(webhook.WebhookSecret))
+        {
             return GatewayResult.Unsupported<VerifiedGatewayEvent>();
+        }
+
         if (!headers.TryGetValue("X-Intelibill-Event-Id", out var id) || !WebhookSignature.Identifier(id, 120) ||
             !headers.TryGetValue("X-Intelibill-Webhook-Signature", out var signature) ||
             !WebhookSignature.Matches(body, signature, [webhook.WebhookSecret!]))
+        {
             return GatewayResult.Rejected<VerifiedGatewayEvent>();
+        }
 
         try
         {
@@ -41,7 +46,11 @@ internal sealed partial class DevelopmentPaymentGateway
             var refundId = Text(root, "refundReference");
             var receipt = Text(root, "receipt");
             if (!WebhookSignature.Identifier(paymentId, 120) || !WebhookSignature.Identifier(refundId, 120) ||
-                receipt?.Length > 120) return null;
+                receipt?.Length > 120)
+            {
+                return null;
+            }
+
             return new(Pin, id, kind, null, kind, Pin.ProviderAccountId, Refund: new(paymentId!, refundId!, receipt));
         }
         var state = kind switch
@@ -54,7 +63,9 @@ internal sealed partial class DevelopmentPaymentGateway
         var order = Text(root, "orderReference");
         if (state is null || order is null || !order.StartsWith("dev_order_", StringComparison.Ordinal) ||
             !WebhookSignature.Identifier(order, 120))
+        {
             return null;
+        }
 
         var payment = new GatewayEventPayment(order, State: state);
         return new(Pin, id, kind!, payment, kind, Pin.ProviderAccountId);

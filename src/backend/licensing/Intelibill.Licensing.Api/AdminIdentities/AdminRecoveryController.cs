@@ -62,10 +62,16 @@ public sealed partial class AdminRecoveryController(
                 AuditReason.RequestRejected);
             return InvitationRequestGate.Refused(HttpContext);
         }
-        if (Oversized(HttpContext) is { } tooLarge) return tooLarge;
+        if (Oversized(HttpContext) is { } tooLarge)
+        {
+            return tooLarge;
+        }
+
         var now = clock.GetUtcNow();
         if (await budget.TakeAsync(Digest("recovery-review:" + caller.AdminId), now, HttpContext.RequestAborted) is { } retryAt)
+        {
             return BootstrapHttp.Throttled(HttpContext, retryAt, now, Errors.Admin.Throttled);
+        }
 
         var request = await ReadAsync<ReviewRequest>(HttpContext);
         var review = new AdminRecoveryReview(
@@ -76,15 +82,19 @@ public sealed partial class AdminRecoveryController(
             request?.Confirmed);
         var command = new ReviewRecoveryResetCommand(caller, review);
         var result = await bus.InvokeAsync<ErrorOr<IssuedRecoveryReset>>(command, CancellationToken.None);
-        if (result.IsError) return Problem(HttpContext, result.FirstError, logger);
+        if (result.IsError)
+        {
+            return Problem(HttpContext, result.FirstError, logger);
+        }
+
         LogReviewed(logger, result.Value.RecoveryId);
         return Results.Json(
             new
-        {
-            recoveryId = result.Value.RecoveryId,
-            resetToken = result.Value.ResetToken,
-            expiresAt = result.Value.ExpiresAt,
-        },
+            {
+                recoveryId = result.Value.RecoveryId,
+                resetToken = result.Value.ResetToken,
+                expiresAt = result.Value.ExpiresAt,
+            },
             statusCode: StatusCodes.Status201Created);
     }
 
@@ -92,19 +102,35 @@ public sealed partial class AdminRecoveryController(
     {
         var origin = await http.ReadOriginAsync(HttpContext);
         if (origin is null)
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SignInUnavailable);
-        if (!http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
-        if (Oversized(HttpContext) is { } tooLarge) return tooLarge;
+        }
+
+        if (!http.AcceptsMutation(HttpContext, origin))
+        {
+            return InvitationRequestGate.Refused(HttpContext);
+        }
+
+        if (Oversized(HttpContext) is { } tooLarge)
+        {
+            return tooLarge;
+        }
 
         var request = await ReadAsync<RedeemRequest>(HttpContext);
         var now = clock.GetUtcNow();
         var subject = "recovery:" + (BootstrapValidation.NormalizeEmail(request?.Email) ?? "");
         if (await budget.TakeAsync(Digest(subject), now, HttpContext.RequestAborted) is { } retryAt)
+        {
             return BootstrapHttp.Throttled(HttpContext, retryAt, now, Errors.Admin.Throttled);
+        }
 
         // Once accepted, the attempt completes even if the browser disconnects: a consumed proof is never lost.
         var result = await bus.InvokeAsync<ErrorOr<EnrollmentGrant>>(redeem(request), CancellationToken.None);
-        if (result.IsError) return Problem(HttpContext, result.FirstError, logger);
+        if (result.IsError)
+        {
+            return Problem(HttpContext, result.FirstError, logger);
+        }
+
         LogRecovered(logger);
         AdminSignInHttp.ClearSession(HttpContext, origin);
         return BootstrapHttp.Enrollment(HttpContext, origin, result.Value);
@@ -113,9 +139,15 @@ public sealed partial class AdminRecoveryController(
     private static IResult? Oversized(HttpContext context)
     {
         if (context.Request.ContentLength > MaxRequestBytes)
+        {
             return LicensingProblems.Problem(context, 413, Errors.Admin.RequestTooLarge);
+        }
+
         if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
+        {
             size.MaxRequestBodySize = MaxRequestBytes;
+        }
+
         return null;
     }
 
@@ -132,7 +164,11 @@ public sealed partial class AdminRecoveryController(
 
     private static async Task<T?> ReadAsync<T>(HttpContext context) where T : class
     {
-        if (!context.Request.HasJsonContentType()) return null;
+        if (!context.Request.HasJsonContentType())
+        {
+            return null;
+        }
+
         try
         {
             return await context.Request.ReadFromJsonAsync<T>(context.RequestAborted);

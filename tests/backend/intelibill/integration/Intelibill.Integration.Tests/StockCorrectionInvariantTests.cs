@@ -596,7 +596,9 @@ public sealed class StockCorrectionInvariantTests : IAsyncLifetime, IDisposable
         public void Arm(string reason)
         {
             lock (_gate)
+            {
                 _pending.Add(reason);
+            }
         }
 
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
@@ -614,7 +616,9 @@ public sealed class StockCorrectionInvariantTests : IAsyncLifetime, IDisposable
                 foreach (var reason in staged)
                 {
                     if (_pending.Remove(reason))
+                    {
                         throw new InvalidOperationException("Simulated audit failure.");
+                    }
                 }
             }
 

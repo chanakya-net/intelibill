@@ -65,7 +65,10 @@ internal sealed partial class SignedReceiverAnswers : IDisposable
         foreach (var (name, values) in response.Headers.Concat(response.Content.Headers)
                      .Where(header => header.Key is not ("Date" or "Server"))
                      .OrderBy(header => header.Key, StringComparer.OrdinalIgnoreCase))
+        {
             headers[name.ToLowerInvariant()] = string.Join(", ", values);
+        }
+
         return new JsonObject
         {
             ["status"] = (int)response.StatusCode,

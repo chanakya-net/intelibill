@@ -22,7 +22,10 @@ internal sealed class EmailOwnershipChallengeRepository(ApplicationDbContext db,
     {
         var existing = await db.Set<EmailOwnershipChallenge>().Where(x => x.Purpose == purpose && x.ConsumedAt == null &&
             (x.Destination == destination || (userId != null && x.UserId == userId))).ToListAsync(ct);
-        foreach (var challenge in existing) challenge.Consume(now);
+        foreach (var challenge in existing)
+        {
+            challenge.Consume(now);
+        }
     }
     public async Task<bool> HasSendBudgetAsync(string destination, DateTimeOffset now, CancellationToken ct)
     {

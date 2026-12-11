@@ -14,13 +14,17 @@ internal static class Gstr2bJsonAmounts
         if (detail is { } itemTotals)
         {
             if (!totals.AgreesWith(itemTotals) || !AreValid(itemTotals))
+            {
                 throw new Gstr2bJsonFieldException("items.amounts");
+            }
 
             return itemTotals;
         }
 
         if ((totals.Taxable is null && RequiresTaxableValue(section)) || !totals.HasTax)
+        {
             throw new Gstr2bJsonFieldException("amounts");
+        }
 
         return totals.ToAmounts();
     }
@@ -37,15 +41,21 @@ internal static class Gstr2bJsonAmounts
         var flat = Field(document, "items");
         var nested = Field(document, "itms");
         if (flat.ValueKind == JsonValueKind.Undefined && nested.ValueKind == JsonValueKind.Undefined)
+        {
             return null;
+        }
 
         if (flat.ValueKind != JsonValueKind.Undefined && nested.ValueKind != JsonValueKind.Undefined)
+        {
             throw new Gstr2bJsonFieldException("items");
+        }
 
         var items = flat.ValueKind == JsonValueKind.Undefined ? nested : flat;
         var rows = ReadArray(items, "items");
         if (items.GetArrayLength() == 0)
+        {
             return null;
+        }
 
         Gstr2bAmounts sum = default;
         foreach (var item in rows)
@@ -70,11 +80,15 @@ internal static class Gstr2bJsonAmounts
     private static void ValidateItem(JsonElement row, Heads heads, Gstr2bSection section, Heads totals)
     {
         if (heads.Taxable is null && RequiresTaxableValue(section))
+        {
             throw new Gstr2bJsonFieldException("item.txval");
+        }
 
         // Amounts are non-negative, so an explicit zero document total proves that head is zero for each item.
         if (!heads.HasTax && !totals.AllTaxZero && heads.Taxable != 0m && Money(row, "rt") != 0m)
+        {
             throw new Gstr2bJsonFieldException("item.amounts");
+        }
 
         if (section is Gstr2bSection.B2b or Gstr2bSection.B2ba or Gstr2bSection.Cdnr or Gstr2bSection.Cdnra
             && (heads.Cgst > 0m && heads.Sgst is null && totals.Sgst != 0m

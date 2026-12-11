@@ -19,8 +19,11 @@ internal sealed class BillingDocumentStore(LicensingDbContext db) : IBillingDocu
         var query = Rows(account)
             .Where(row => row.OrderId == order);
         if (beforeVersion is { } cursor)
+        {
             query = query
                 .Where(row => row.VersionNumber < cursor);
+        }
+
         var rows = await query
             .OrderByDescending(row => row.VersionNumber)
             .ThenBy(row => row.VersionId)
@@ -127,7 +130,11 @@ internal sealed class BillingDocumentStore(LicensingDbContext db) : IBillingDocu
                 {view.UploadedAt}, {view.SupersessionReason})
             ON CONFLICT DO NOTHING
             """, ct) == 1;
-        if (inserted) await BillingChangeVersions.OrderAsync(db, view.AccountId, view.OrderId, ct);
+        if (inserted)
+        {
+            await BillingChangeVersions.OrderAsync(db, view.AccountId, view.OrderId, ct);
+        }
+
         return inserted;
     }
 

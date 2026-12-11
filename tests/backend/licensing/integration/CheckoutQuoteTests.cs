@@ -26,8 +26,12 @@ public sealed partial class CheckoutQuoteTests(LicensingPostgreSqlFixture databa
         var path = $"/api/billing/accounts/{account:D}/orders";
         using var response = await payer.Client.PostAsJsonAsync(path, new
         {
-            operationKey = Guid.NewGuid(), planVersionId = version, period = "Month", shopIds = shops,
-            extraShops = 1, expectedRevision = 1,
+            operationKey = Guid.NewGuid(),
+            planVersionId = version,
+            period = "Month",
+            shopIds = shops,
+            extraShops = 1,
+            expectedRevision = 1,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);

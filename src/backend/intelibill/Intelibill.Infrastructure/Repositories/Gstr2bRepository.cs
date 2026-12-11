@@ -16,10 +16,14 @@ internal sealed partial class Gstr2bRepository(ApplicationDbContext context, IGs
     public async Task<Gstr2bImport?> GetCurrentForUpdateAsync(Gstr2bPeriodKey key, CancellationToken ct)
     {
         if (!context.Database.IsNpgsql())
+        {
             return await ScopedImports(key).SingleOrDefaultAsync(import => import.IsCurrent, ct);
+        }
 
         if (context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Locking the current GSTR-2B import requires a transaction.");
+        }
 
         var imports = await context.Gstr2bImports
             .Where(row => row.ShopId == key.ShopId
@@ -105,7 +109,9 @@ internal sealed partial class Gstr2bRepository(ApplicationDbContext context, IGs
     {
         var query = ScopedMatches(key, importId);
         if (outcome.HasValue)
+        {
             query = query.Where(match => match.Outcome == outcome.Value);
+        }
 
         if (supplierGstin is not null)
         {

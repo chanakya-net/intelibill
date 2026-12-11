@@ -14,22 +14,31 @@ public static class InvoiceSellerProfileCapture
     public static ErrorOr<InvoiceSellerProfile> Capture(Shop shop, AggregateTurnoverBand? turnoverBand = null)
     {
         if (shop.TaxRegime == TaxRegime.NotDeclared || GstStateCodes.Find(shop.StateCode) is not { } state)
+        {
             return Errors.Invoice.TaxProfileRequired;
+        }
 
         string? gstin = null;
         if (shop.TaxRegime is TaxRegime.Regular or TaxRegime.Composition)
         {
             gstin = Gstin.Normalize(shop.GstNumber);
             if (!Gstin.IsValid(gstin) || !string.Equals(Gstin.StateCodeOf(gstin!), state.Code, StringComparison.Ordinal))
+            {
                 return Errors.Invoice.SellerGstinInvalid;
+            }
         }
 
         if (shop.TaxRegime == TaxRegime.Regular)
         {
             if (shop.EInvoiceStatus == EInvoiceStatus.Required)
+            {
                 return Errors.Invoice.EInvoiceUnsupported;
+            }
+
             if (shop.EInvoiceStatus == EInvoiceStatus.NotAttested)
+            {
                 return Errors.Invoice.TaxProfileRequired;
+            }
         }
 
         var address = string.Join(

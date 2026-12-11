@@ -90,7 +90,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         // Valid live actor sees the commercial licence outcome with zero evidence writes.
         await RefusedAsync(actor.Shop, expectedLiveCode, async () => (await ReserveAsync(host, actor, "offline-permit-issuance-live")).Grant);
         if (grant is { } g && done is { } d)
+        {
             await RefusedAsync(actor.Shop, expectedLiveCode, () => IssueAsync(host, actor, g, d));
+        }
 
         // Revoking the session hides the commercial outcome behind Auth.SessionInvalidated.
         await using var db = Open(Migrator);
@@ -98,7 +100,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
             $"UPDATE auth_sessions SET revoked_at = {_clock.Now}, revocation_reason = 'offline-permit-issuance-r006' WHERE id = {actor.Session}", Ct);
         await RefusedAsync(actor.Shop, "Auth.SessionInvalidated", async () => (await ReserveAsync(host, actor, "offline-permit-issuance-revoked")).Grant);
         if (grant is { } g2 && done is { } d2)
+        {
             await RefusedAsync(actor.Shop, "Auth.SessionInvalidated", () => IssueAsync(host, actor, g2, d2));
+        }
     }
 
     /// <summary>Membership, session, licence and staleness facts known now always win over the stored grant.</summary>
@@ -163,7 +167,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
             scope with { UserId = other.User }, scope with { SessionId = other.Session }, scope with { DeviceId = "offline-permit-issuance-Device" },
             scope with { LeaseId = Guid.NewGuid() },
         })
+        {
             Assert.Equal("OfflinePermit.ScopeMismatch", Code(await VerifyAsync(host, actor, permit.SignedPermit, wrong, at)));
+        }
 
         // Another shop never retained this key and cannot see it.
         Assert.Equal("OfflinePermit.UnknownKey",
@@ -179,7 +185,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         // A signed grant is not a permit, whatever key signed it.
         Assert.Equal("OfflinePermit.Malformed", Code(await VerifyAsync(host, actor, grant.SignedGrant, scope, at)));
         foreach (var malformed in new[] { null, "", "a.b", permit.SignedPermit + ".", permit.SignedPermit + "=", new string('A', 9000) })
+        {
             Assert.Equal("OfflinePermit.Malformed", Code(await VerifyAsync(host, actor, malformed, scope, at)));
+        }
     }
 
     [Fact]

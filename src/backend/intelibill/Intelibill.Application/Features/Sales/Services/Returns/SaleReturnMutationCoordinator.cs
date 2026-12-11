@@ -49,14 +49,26 @@ internal sealed class SaleReturnMutationCoordinator(
         Func<ShopLicenceLease, CancellationToken, Task<ErrorOr<TResult>>> mutation,
         bool ownsTransaction, CancellationToken cancellationToken)
     {
-        if (ownsTransaction) await unitOfWork.BeginTransactionAsync(cancellationToken);
+        if (ownsTransaction)
+        {
+            await unitOfWork.BeginTransactionAsync(cancellationToken);
+        }
+
         var committed = false;
         var failing = false;
         try
         {
             var result = await ExecuteUnderFenceAsync(shopId, resolveSale, beforeBusinessLocks, mutation, cancellationToken);
-            if (result.IsError) return result;
-            if (ownsTransaction) await unitOfWork.CommitTransactionAsync(cancellationToken);
+            if (result.IsError)
+            {
+                return result;
+            }
+
+            if (ownsTransaction)
+            {
+                await unitOfWork.CommitTransactionAsync(cancellationToken);
+            }
+
             committed = true;
             return result;
         }
@@ -108,14 +120,28 @@ internal sealed class SaleReturnMutationCoordinator(
         CancellationToken ct)
     {
         var licence = await licenceFence.EnterAsync(shopId, LicenceAction.SourceCorrection, ct);
-        if (licence.IsError) return licence.Errors;
-        if (SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } denied) return denied;
+        if (licence.IsError)
+        {
+            return licence.Errors;
+        }
+
+        if (SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } denied)
+        {
+            return denied;
+        }
 
         var target = await resolveSale(ct);
-        if (target.IsError) return target.Errors;
+        if (target.IsError)
+        {
+            return target.Errors;
+        }
 
         var shop = await shopRepository.GetByIdAsync(shopId, ct);
-        if (shop is null) return Errors.Shop.ShopNotFound;
+        if (shop is null)
+        {
+            return Errors.Shop.ShopNotFound;
+        }
+
         PostingInstant = businessClock.UtcNow;
         var today = businessClock.GetBusinessDate(PostingInstant.Value, shop.BusinessTimeZoneId);
         var periodError = await AuthorizePeriodsAsync(shopId, today, target.Value.ExtraPostingDates, ct);
@@ -139,24 +165,39 @@ internal sealed class SaleReturnMutationCoordinator(
             }
         }
 
-        if (periodError is { } closed) return closed;
+        if (periodError is { } closed)
+        {
+            return closed;
+        }
 
         var expiry = await expiryFence.AcquireAsync(shopId, false, ct);
-        if (expiry.IsError) return expiry.Errors;
+        if (expiry.IsError)
+        {
+            return expiry.Errors;
+        }
 
         var ready = await beforeBusinessLocks(ct);
-        if (ready.IsError) return ready.Errors;
+        if (ready.IsError)
+        {
+            return ready.Errors;
+        }
 
         var outcome = await saleRepository.LockForReturnMutationAsync(shopId, target.Value.SaleId, ct);
         if (outcome != RowLockOutcome.Acquired)
+        {
             return outcome switch
             {
                 RowLockOutcome.NotFound => Errors.Sale.NotFound(target.Value.SaleId),
                 RowLockOutcome.TimedOut => Errors.Sale.ReturnSaleBusy,
                 _ => throw new InvalidOperationException($"Unknown sale lock outcome '{outcome}'."),
             };
+        }
 
-        if (SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } lockDenial) return lockDenial;
+        if (SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } lockDenial)
+        {
+            return lockDenial;
+        }
+
         var result = await mutation(licence.Value, ct);
         return !result.IsError && SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } writeDenial
             ? writeDenial : result;
@@ -235,7 +276,9 @@ internal sealed class SaleReturnMutationCoordinator(
         for (Exception? current = exception; current is not null; current = current.InnerException)
         {
             if (current is DbException { SqlState: { } sqlState })
+            {
                 return sqlState;
+            }
         }
 
         return null;

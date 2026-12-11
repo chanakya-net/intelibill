@@ -86,7 +86,10 @@ public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture) : IAsync
         var approval = new ExpiryApprovalRequest(seed.Batch, 2, line.Batch!.Version, 2, 2, "inspected by manager");
         var guard = Guard(db);
         foreach (var bad in new[] { approval with { Quantity = 1 }, approval with { BatchVersion = 0 }, approval with { PolicyVersion = 1 }, approval with { CatalogVersion = 1 }, approval with { Reason = " " } })
+        {
             Assert.True((await guard.AuthorizeAsync(seed.Shop, seed.Owner, Date, [line, line], [bad], default)).IsError);
+        }
+
         Assert.True((await guard.AuthorizeAsync(seed.Shop, seed.Staff, Date, [line, line], [approval], default)).IsError);
         Assert.True((await guard.AuthorizeAsync(seed.Shop, seed.Owner, Date, [line, line], [approval, approval], default)).IsError);
         Assert.True((await guard.AuthorizeAsync(seed.Shop, seed.Owner, Date, [line, line], null, default)).IsError);
@@ -134,7 +137,8 @@ public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture) : IAsync
             var line = await Line(db, seed.Batch);
             var service = new BatchExpiryRevisionService(new ExpiryPolicyRepository(db), new BatchExpiryRevisionRepository(db), new ShopRepository(db), new BusinessClock(TimeProvider.System));
             Assert.False((await service.ReviseAsync(line.Batch!, Date.AddDays(1), null, seed.Owner, "label correction", default)).IsError);
-            await db.SaveChangesAsync(); await tx.CommitAsync();
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
         }
         await using (var scoped = Db(runtime: true))
         {
@@ -160,7 +164,11 @@ public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture) : IAsync
         public void Reset() => Reads = 0;
         public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
         {
-            if (command.CommandText.Contains("shop_expiry_states", StringComparison.Ordinal) || command.CommandText.Contains("expiry_policy_revisions", StringComparison.Ordinal)) Reads++;
+            if (command.CommandText.Contains("shop_expiry_states", StringComparison.Ordinal) || command.CommandText.Contains("expiry_policy_revisions", StringComparison.Ordinal))
+            {
+                Reads++;
+            }
+
             return ValueTask.FromResult(result);
         }
     }
@@ -176,11 +184,14 @@ public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture) : IAsync
             for (var index = 0; index < 5; index++)
             {
                 var lot = InventoryBatch.Create(seed.Shop, original.ItemId, $"query-budget-{index}", 10, 1, 2, 2, 0, false, index % 2 == 0 ? Date.AddDays(-1) : Date.AddDays(5), null, null, seed.Owner).Value;
-                seedDb.InventoryBatches.Add(lot); batches.Add(lot.Id);
+                seedDb.InventoryBatches.Add(lot);
+                batches.Add(lot.Id);
             }
             var item = Item.Create(seed.Shop, "Different inherited policy", null, "pcs", Guid.NewGuid().ToString(), true, seed.Owner);
             var overriddenLot = InventoryBatch.Create(seed.Shop, item.Id, "override-lot", 10, 1, 2, 2, 0, false, Date.AddDays(-1), null, null, seed.Owner).Value;
-            overriddenItem = item.Id; seedDb.AddRange(item, overriddenLot); batches.Add(overriddenLot.Id);
+            overriddenItem = item.Id;
+            seedDb.AddRange(item, overriddenLot);
+            batches.Add(overriddenLot.Id);
             await seedDb.SaveChangesAsync();
             var service = new ExpiryPolicyService(new ExpiryPolicyRepository(seedDb), new ShopRepository(seedDb), new ExpiryPolicyFence(seedDb), new UnitOfWork(seedDb), new BusinessClock(TimeProvider.System), ExpirySettingsFixture.Access(seedDb));
             Assert.False((await service.UpdateAsync(seed.Shop, seed.Owner, item.Id, new(2, new(ExpiryMode.Ignore, false, true, 7, false), "different item policy"), ExpirySettingsFixture.Session(seed.Owner, seed.Shop), default)).IsError);
@@ -188,7 +199,11 @@ public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture) : IAsync
         var counter = new PolicyReadCounter();
         await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_database!.MigratorConnectionString).UseSnakeCaseNamingConvention().AddInterceptors(counter).Options);
         var lines = new List<ValidatedSaleLine>();
-        foreach (var batchId in batches) lines.Add(await Line(db, batchId));
+        foreach (var batchId in batches)
+        {
+            lines.Add(await Line(db, batchId));
+        }
+
         var guard = Guard(db);
         await using (var tx = await db.Database.BeginTransactionAsync())
         {

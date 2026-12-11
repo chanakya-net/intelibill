@@ -14,7 +14,7 @@ public sealed class UpdateBankAccountCommandValidator : AbstractValidator<Update
         RuleFor(x => x.ShopId).NotEmpty();
         RuleFor(x => x.BankName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.AccountNumber).NotEmpty().MaximumLength(50);
-        
+
         RuleFor(x => x.IfscCode)
             .Matches(IfscRegex)
             .WithErrorCode(Errors.BankAccount.IfscCodeInvalid.Code)
@@ -27,7 +27,7 @@ public sealed class UpdateBankAccountCommandValidator : AbstractValidator<Update
             .WithErrorCode(Errors.BankAccount.BankAccountTypeInvalid.Code)
             .WithMessage(Errors.BankAccount.BankAccountTypeInvalid.Description)
             .When(x => !string.IsNullOrWhiteSpace(x.AccountType));
-            
+
         RuleFor(x => x.AccountHolderName).MaximumLength(100);
     }
 }

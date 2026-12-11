@@ -25,37 +25,55 @@ public sealed class UpdateShopMembershipCommandHandler(
     {
         var parsed = ParseRequest(command);
         if (parsed.IsError)
+        {
             return parsed.Errors;
+        }
 
         var (role, status) = parsed.Value;
         await using var transaction = await authority.BeginAsync(cancellationToken);
 
         // Establish live authority before entering a target that may differ from the active shop.
         if (await AuthorizeEntryAsync(command, cancellationToken) is { } entryError)
+        {
             return entryError;
+        }
 
         await tenantScope.EnterAsync(command.ShopId, cancellationToken);
         var licence = await fence.EnterAsync(command.ShopId, LicenceAction.OperationalCapacity, cancellationToken);
         if (licence.IsError)
+        {
             return licence.Errors;
+        }
 
         // Authority-lock protocol: accounts in ascending id order, then the shop root, then the
         // membership rows. Every decision below is re-read while those locks are held.
         await authority.LockUsersAsync([command.ActorUserId, command.TargetUserId], cancellationToken);
         if (!await IsLiveAsync(command, cancellationToken))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
+
         if (!await authority.LockShopAsync(command.ShopId, cancellationToken))
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var actorMembership = await authority.LockMembershipAsync(command.ShopId, command.ActorUserId, cancellationToken);
         if (await ValidateLockedActorAsync(actorMembership, command.ActorUserId, cancellationToken) is { } actorError)
+        {
             return actorError;
+        }
 
         var target = await authority.LockMembershipAsync(command.ShopId, command.TargetUserId, cancellationToken);
         if (!await IsLiveAsync(command, cancellationToken))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
+
         if (ValidateTarget(target, command.ExpectedVersion) is { } targetError)
+        {
             return targetError;
+        }
 
         var action = MembershipLicenceActions.For(target!.Status, status, role != target.Role);
         var denial = await ValidateLicenceAndSeatsAsync(
@@ -66,7 +84,9 @@ public sealed class UpdateShopMembershipCommandHandler(
             action,
             cancellationToken);
         if (denial is { } seatOrLicenceDenial)
+        {
             return seatOrLicenceDenial;
+        }
 
         var now = clock.GetUtcNow();
         target.ChangeAuthority(role, status, command.ActorUserId, actorMembership!.Role);
@@ -86,7 +106,9 @@ public sealed class UpdateShopMembershipCommandHandler(
         }
 
         if (!await authority.CommitAsync(cancellationToken))
+        {
             return Errors.Users.MembershipVersionConflict;
+        }
 
         return ToDto(target, action);
     }

@@ -25,7 +25,10 @@ public sealed class TillLatePosting : BaseEntity
     public void AttachEvidenceReason(string reason)
     {
         if (EvidenceReason is not null || string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500)
+        {
             throw new InvalidOperationException("Supplemental evidence requires one immutable reason.");
+        }
+
         EvidenceReason = reason.Trim();
     }
     public static ErrorOr<TillLatePosting> Record(Guid shopId, Guid submissionId, Guid saleId, Guid caseId, Guid? sessionId,
@@ -37,14 +40,33 @@ public sealed class TillLatePosting : BaseEntity
             string.IsNullOrWhiteSpace(managerReason) || managerReason.Trim().Length > 500 ||
             evidenceStatus is not ("Unknown" or "Recorded") || tenderLines.Count > 1 ||
             (evidenceStatus == "Unknown" && tenderLines.Count != 0))
+        {
             return Error.Validation("Till.LatePostingInvalid", "A supplemental posting requires valid references, evidence and a manager reason.");
+        }
+
         foreach (var line in tenderLines)
         {
             var valid = line.Validate();
-            if (valid.IsError) return valid.Errors;
+            if (valid.IsError)
+            {
+                return valid.Errors;
+            }
         }
-        return new TillLatePosting { ShopId = shopId, OfflineSubmissionId = submissionId, SaleId = saleId, CaseId = caseId,
-            SessionId = sessionId, CloseId = closeId, SourceBusinessDate = businessDate, OccurredAt = occurredAt, RecordedAt = recordedAt,
-            CashierId = cashierId, TenderLines = Array.AsReadOnly(tenderLines.ToArray()), EvidenceStatus = evidenceStatus, ManagerReason = managerReason.Trim() };
+        return new TillLatePosting
+        {
+            ShopId = shopId,
+            OfflineSubmissionId = submissionId,
+            SaleId = saleId,
+            CaseId = caseId,
+            SessionId = sessionId,
+            CloseId = closeId,
+            SourceBusinessDate = businessDate,
+            OccurredAt = occurredAt,
+            RecordedAt = recordedAt,
+            CashierId = cashierId,
+            TenderLines = Array.AsReadOnly(tenderLines.ToArray()),
+            EvidenceStatus = evidenceStatus,
+            ManagerReason = managerReason.Trim()
+        };
     }
 }

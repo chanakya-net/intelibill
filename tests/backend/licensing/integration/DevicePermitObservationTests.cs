@@ -138,9 +138,17 @@ public sealed partial class DevicePermitObservationTests(LicensingPostgreSqlFixt
             await fixture.DrainAsync(source: true);
             using var stock = await owner.Client.PostAsJsonAsync("/api/inventory/inbound", new
             {
-                itemName = "Fixture stock", barcode = Guid.NewGuid().ToString("N"), uom = "pcs", batchNumber = "LOT",
-                quantity = 10m, totalPurchaseCost = 10m, mrp = 2m, salesPrice = 2m, taxRatePercent = 0m,
-                taxIncluded = false, purchaseTaxIncluded = false,
+                itemName = "Fixture stock",
+                barcode = Guid.NewGuid().ToString("N"),
+                uom = "pcs",
+                batchNumber = "LOT",
+                quantity = 10m,
+                totalPurchaseCost = 10m,
+                mrp = 2m,
+                salesPrice = 2m,
+                taxRatePercent = 0m,
+                taxIncluded = false,
+                purchaseTaxIncluded = false,
             });
             Assert.True(stock.IsSuccessStatusCode, await stock.Content.ReadAsStringAsync());
             return (owner, billing);
@@ -185,10 +193,21 @@ public sealed partial class DevicePermitObservationTests(LicensingPostgreSqlFixt
         {
             var sales = Enumerable.Range(0, invoices).Select(_ => new
             {
-                clientSaleId = Guid.NewGuid().ToString("N"), invoiceNumber = "A/2627/9" + Random.Shared.Next(10000, 99999),
-                soldAt = MerchantClock.Now, customerName = "Walk-in Meera", paymentMethod = 0, paidAmount = 0m, dueAmount = 0m,
-                subtotalBeforeDiscount = 0m, totalBeforeDiscount = 0m, totalDiscountAmount = 0m, totalTaxAmount = 0m,
-                totalAmount = 0m, saleDiscountOverrideType = 0, saleDiscountOverrideValue = 0m, items = Array.Empty<object>(),
+                clientSaleId = Guid.NewGuid().ToString("N"),
+                invoiceNumber = "A/2627/9" + Random.Shared.Next(10000, 99999),
+                soldAt = MerchantClock.Now,
+                customerName = "Walk-in Meera",
+                paymentMethod = 0,
+                paidAmount = 0m,
+                dueAmount = 0m,
+                subtotalBeforeDiscount = 0m,
+                totalBeforeDiscount = 0m,
+                totalDiscountAmount = 0m,
+                totalTaxAmount = 0m,
+                totalAmount = 0m,
+                saleDiscountOverrideType = 0,
+                saleDiscountOverrideValue = 0m,
+                items = Array.Empty<object>(),
             }).ToArray();
             using var response = await Owner.Client.PostAsJsonAsync("/api/sales/offline-sync", new { deviceId = device, sales });
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
@@ -201,7 +220,10 @@ public sealed partial class DevicePermitObservationTests(LicensingPostgreSqlFixt
         {
             var latest = MerchantClock.Now > Clock.Now ? MerchantClock.Now : Clock.Now;
             if (Fixture.Transport.LeaseClock.Now <= latest)
+            {
                 Fixture.Transport.LeaseClock.Now = latest.AddSeconds(1);
+            }
+
             await Fixture.DrainAsync(source: false);
         }
 
@@ -216,7 +238,10 @@ public sealed partial class DevicePermitObservationTests(LicensingPostgreSqlFixt
             await using var reader = await command.ExecuteReaderAsync();
             var rows = new List<OfflineDeviceObservationV1>();
             while (await reader.ReadAsync())
+            {
                 rows.Add(JsonSerializer.Deserialize<OfflineDeviceObservationV1>((byte[])reader[0], EntitlementSnapshotsV1.Json)!);
+            }
+
             return [.. rows.OrderBy(row => row.ObservedAt)];
         }
 

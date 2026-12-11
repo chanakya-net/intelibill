@@ -57,7 +57,9 @@ public sealed partial class BoundedOfflineAcceptanceTests
         lock (PinnedBuildGate)
         {
             if (SharedPinnedBuild is not null && Directory.Exists(SharedPinnedBuild.BrowserRoot))
+            {
                 return SharedPinnedBuild;
+            }
 
             using var rsa = TestRsaKeys.Create(TestRsaKeyPurpose.General);
             var privatePem = rsa.ExportPkcs8PrivateKeyPem();
@@ -81,7 +83,9 @@ public sealed partial class BoundedOfflineAcceptanceTests
     {
         var start = new ProcessStartInfo("bun")
         {
-            WorkingDirectory = frontend, RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = frontend,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
         start.ArgumentList.Add("-e");
         start.ArgumentList.Add(
@@ -106,7 +110,11 @@ public sealed partial class BoundedOfflineAcceptanceTests
         try
         {
             var browserTarget = Path.Combine(staged.Root, "dist/INVENTORY/browser");
-            if (Directory.Exists(browserTarget)) Directory.Delete(browserTarget, recursive: true);
+            if (Directory.Exists(browserTarget))
+            {
+                Directory.Delete(browserTarget, recursive: true);
+            }
+
             foreach (var file in Directory.EnumerateFiles(pinned.BrowserRoot, "*", SearchOption.AllDirectories))
             {
                 var target = Path.Combine(browserTarget, Path.GetRelativePath(pinned.BrowserRoot, file));
@@ -155,9 +163,17 @@ public sealed partial class BoundedOfflineAcceptanceTests
         var batchNumber = label is null ? "LOT-BoundedOfflineAcceptance" : $"LOT-{label}";
         using var response = await shop.Client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName, barcode, uom = "pcs", batchNumber,
-            quantity = 10m, totalPurchaseCost = 400m, mrp = 60m, salesPrice = 50m,
-            taxRatePercent = 0m, taxIncluded = false, purchaseTaxIncluded = false,
+            itemName,
+            barcode,
+            uom = "pcs",
+            batchNumber,
+            quantity = 10m,
+            totalPurchaseCost = 400m,
+            mrp = 60m,
+            salesPrice = 50m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
+            purchaseTaxIncluded = false,
         });
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         return barcode;
@@ -176,7 +192,9 @@ public sealed partial class BoundedOfflineAcceptanceTests
         var latest = fixture.Hosts.Fixture.Clock.Now > fixture.Hosts.StatusClock.Now
             ? fixture.Hosts.Fixture.Clock.Now : fixture.Hosts.StatusClock.Now;
         if (fixture.Transport.LeaseClock.Now <= latest)
+        {
             fixture.Transport.LeaseClock.Now = latest.AddSeconds(1);
+        }
     }
 
     private static OwnedProcess StartReleaseBrowser(
@@ -184,10 +202,15 @@ public sealed partial class BoundedOfflineAcceptanceTests
     {
         var start = new ProcessStartInfo("bun")
         {
-            WorkingDirectory = frontend, RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = frontend,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", "tests/ui-audit/release/playwright.release.config.ts", "licensing-offline.spec.ts" })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["BOUNDED_OFFLINE_ACCEPTANCE_LIVE_SCENARIO"] = scenario;
         start.Environment["BOUNDED_OFFLINE_ACCEPTANCE_ORIGIN"] = origin;
         start.Environment["BOUNDED_OFFLINE_ACCEPTANCE_EMAIL"] = email;
@@ -215,7 +238,11 @@ public sealed partial class BoundedOfflineAcceptanceTests
         var path = Path.Combine(evidence, $"observations-{phase}.json");
         while (!File.Exists(path))
         {
-            if (browser.HasExited) Assert.Fail(await report);
+            if (browser.HasExited)
+            {
+                Assert.Fail(await report);
+            }
+
             await Task.Delay(50, ct);
         }
         using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(path, ct));
@@ -228,9 +255,17 @@ public sealed partial class BoundedOfflineAcceptanceTests
         var path = Path.Combine(evidence, $"observations-{phase}.json");
         while (!File.Exists(path))
         {
-            if (browser.HasExited) Assert.Fail(await report);
+            if (browser.HasExited)
+            {
+                Assert.Fail(await report);
+            }
+
             var now = DateTimeOffset.UtcNow;
-            if (now > fixture.Hosts.Fixture.Clock.Now) fixture.Hosts.Fixture.Clock.Now = now;
+            if (now > fixture.Hosts.Fixture.Clock.Now)
+            {
+                fixture.Hosts.Fixture.Clock.Now = now;
+            }
+
             await Task.Delay(25, ct);
         }
         using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(path, ct));
@@ -260,7 +295,8 @@ public sealed partial class BoundedOfflineAcceptanceTests
     {
         using var ready = new CountdownEvent(2);
         var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        async Task<T> RunAsync(Func<Task<T>> op) { ready.Signal(); await go.Task.WaitAsync(TimeSpan.FromSeconds(10)); return await op(); }
+        async Task<T> RunAsync(Func<Task<T>> op)
+        { ready.Signal(); await go.Task.WaitAsync(TimeSpan.FromSeconds(10)); return await op(); }
         var t1 = Task.Run(() => RunAsync(first));
         var t2 = Task.Run(() => RunAsync(second));
         Assert.True(ready.Wait(TimeSpan.FromSeconds(10)), "Race participants failed to reach barrier.");
@@ -311,7 +347,11 @@ public sealed partial class BoundedOfflineAcceptanceTests
         cmd.Parameters.AddWithValue(shopId);
         cmd.Parameters.AddWithValue(clientSaleId);
         await using var reader = await cmd.ExecuteReaderAsync();
-        if (!await reader.ReadAsync()) return null;
+        if (!await reader.ReadAsync())
+        {
+            return null;
+        }
+
         return new(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.GetString(2), reader.GetString(3),
             reader.GetString(4), reader.GetFieldValue<DateTimeOffset>(5), reader.GetFieldValue<DateTimeOffset>(6),
             reader.IsDBNull(7) ? null : reader.GetGuid(7), reader.IsDBNull(8) ? null : reader.GetGuid(8), reader.GetString(9));
@@ -328,7 +368,11 @@ public sealed partial class BoundedOfflineAcceptanceTests
         cmd.Parameters.AddWithValue(shopId);
         cmd.Parameters.AddWithValue(clientSaleId);
         await using var reader = await cmd.ExecuteReaderAsync();
-        if (!await reader.ReadAsync()) return null;
+        if (!await reader.ReadAsync())
+        {
+            return null;
+        }
+
         return new(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetFieldValue<DateTimeOffset>(3),
             reader.GetDecimal(4), reader.GetGuid(5), reader.IsDBNull(6) ? null : reader.GetString(6));
     }

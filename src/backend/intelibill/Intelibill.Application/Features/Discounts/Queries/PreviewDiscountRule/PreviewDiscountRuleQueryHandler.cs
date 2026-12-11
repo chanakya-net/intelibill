@@ -20,15 +20,21 @@ public sealed class PreviewDiscountRuleQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.ActorUserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.ActorUserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var preview = await validationService.PreviewAsync(
             query.ShopId,
@@ -43,7 +49,9 @@ public sealed class PreviewDiscountRuleQueryHandler(
             cancellationToken);
 
         if (preview.Errors.Count > 0 && preview.Errors.Any(e => e.Code == "discount.error.unsupported_rule_type"))
+        {
             return Errors.Discount.UnsupportedRuleType(query.RuleType);
+        }
 
         return preview;
     }

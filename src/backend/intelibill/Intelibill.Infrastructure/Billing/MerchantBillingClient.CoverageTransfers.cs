@@ -58,12 +58,18 @@ internal sealed partial class MerchantBillingClient : IMerchantCoverageTransfers
         CancellationToken ct)
     {
         if (action != CoverageTransferShopAction.Read && decision?.IsValid() != true)
+        {
             return MerchantBillingErrors.OperationKeyInvalid;
+        }
+
         try
         {
             // The narrow owner preview is released only to the live owner of the active, named shop.
             if (!await consents.IsOwnerAsync(caller, shop, ct))
+            {
                 return ShopAffiliationConsentErrors.OwnerRequired;
+            }
+
             var terms = await TransferAsync<CoverageTransferOwnerTermsV1>(caller, new(CoverageTransfersV1.OwnerRead,
                     HttpMethod.Get, CoverageTransfersV1.OwnerPath(account, shop, transfer), null, []),
                 row => row.Transfer is { } t && t.TransferId == transfer && t.SourceAccountId == account && t.ShopId == shop

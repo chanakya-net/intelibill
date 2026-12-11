@@ -45,7 +45,9 @@ internal sealed partial class InboundRowExecutor(
         var unitOfWork = services.GetRequiredService<IUnitOfWork>();
         var access = services.GetRequiredService<StockIntakeAccess>();
         if (await access.CheckAuthorityAsync(actorUserId, shopId, session, cancellationToken) is { } denied)
+        {
             return denied;
+        }
 
         ShopLicenceLease lease = default;
 
@@ -88,26 +90,40 @@ internal sealed partial class InboundRowExecutor(
         {
             var admission = await access.EnterAsync(actorUserId, shopId, session, ct);
             if (admission.IsError)
+            {
                 return admission.Errors;
+            }
+
             lease = admission.Value;
 
             // The row's own transaction (the executor's) carries the fence, so each row is authorized
             // against its own business date, not once per manifest.
             var shop = await services.GetRequiredService<IShopRepository>().GetByIdAsync(shopId, ct);
             if (shop is null)
+            {
                 return Errors.Shop.ShopNotFound;
+            }
 
             var clock = services.GetRequiredService<IBusinessClock>();
             var postedAt = (row.PerformedAt ?? clock.UtcNow).ToUniversalTime();
             var fence = await services.GetRequiredService<IPostingPeriodPolicy>().AuthorizeForWriteAsync(
                 shopId, clock.GetBusinessDate(postedAt, shop.BusinessTimeZoneId), ct);
             if (fence.IsError)
+            {
                 return fence.Errors;
+            }
 
             var expiryLock = await services.GetRequiredService<IExpiryPolicyFence>().AcquireAsync(shopId, false, ct);
-            if (expiryLock.IsError) return expiryLock.Errors;
+            if (expiryLock.IsError)
+            {
+                return expiryLock.Errors;
+            }
+
             if (lease.CurrentDecision().EnforcedDenial() is { } denied)
+            {
                 return denied;
+            }
+
             var result = await processor.ProcessAsync(
                 shopId,
                 row,
@@ -117,14 +133,20 @@ internal sealed partial class InboundRowExecutor(
                 ct);
 
             if (result.IsError)
+            {
                 return result.Errors;
+            }
 
             if (await CheckWriteAsync(ct) is { } beforeSave)
+            {
                 return beforeSave;
+            }
 
             await unitOfWork.SaveChangesAsync(ct);
             if (await CheckWriteAsync(ct) is { } beforeCommit)
+            {
                 return beforeCommit;
+            }
 
             return result.Value.ToResultDto();
         }

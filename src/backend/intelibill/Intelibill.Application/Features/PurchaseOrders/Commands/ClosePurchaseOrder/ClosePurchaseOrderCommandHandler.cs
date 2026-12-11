@@ -25,14 +25,20 @@ public sealed class ClosePurchaseOrderCommandHandler(
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var membership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (membership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.PurchaseOrder.UserCannotMutatePurchaseOrder;
+        }
 
         return await PostingTransaction.RunAsync<PurchaseOrderDetailDto>(unitOfWork,
             ct => CompleteAsync(command, ct), cancellationToken);
@@ -42,11 +48,20 @@ public sealed class ClosePurchaseOrderCommandHandler(
     {
         var licence = await licenceFence.EnterForSessionAsync(authority, command.Session, command.ActorUserId,
             command.ActiveShopId, LicenceAction.SourceCorrection, cancellationToken);
-        if (licence.IsError) return licence.Errors;
-        if (licence.Value.CurrentDecision().EnforcedDenial() is { } denial) return denial;
+        if (licence.IsError)
+        {
+            return licence.Errors;
+        }
+
+        if (licence.Value.CurrentDecision().EnforcedDenial() is { } denial)
+        {
+            return denial;
+        }
 
         if (string.IsNullOrWhiteSpace(command.Reason))
+        {
             return Errors.PurchaseOrder.CloseReasonRequired;
+        }
 
         var po = await purchaseOrderRepository.GetReceiptDetailForUpdateAsync(
             command.ActiveShopId,
@@ -54,13 +69,19 @@ public sealed class ClosePurchaseOrderCommandHandler(
             cancellationToken);
 
         if (po is null)
+        {
             return Errors.PurchaseOrder.NotFound;
+        }
 
         if (licence.Value.CurrentDecision().ExistingSourceDenial(po.CreatedAt) is { } sourceDenial)
+        {
             return sourceDenial;
+        }
 
         if (po.Status != PurchaseOrderStatus.PartiallyReceived)
+        {
             return Errors.PurchaseOrder.CannotCloseInvalidStatus;
+        }
 
         po.Close(command.ActorUserId, command.Reason, DateTimeOffset.UtcNow);
         purchaseOrderRepository.Update(po);

@@ -24,10 +24,22 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
     [HttpPost("preview")]
     public async Task<IResult> PreviewAsync([FromRoute] Guid account)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<SuspensionSelection>(HttpContext, MaxRequestBytes);
-        if (body.Refusal is not null) return body.Refusal;
-        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!))
+        {
+            return InvalidSession(HttpContext);
+        }
+
         var command = new PreviewSuspensionCommand(body.Caller!, account, body.Value);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<SuspensionImpact>>(command, HttpContext.RequestAborted));
     }
@@ -35,10 +47,22 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
     [HttpPost]
     public async Task<IResult> SuspendAsync([FromRoute] Guid account)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<SuspendAccessCommand>(HttpContext, MaxRequestBytes);
-        if (body.Refusal is not null) return body.Refusal;
-        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!))
+        {
+            return InvalidSession(HttpContext);
+        }
+
         var command = new ConfirmSuspensionCommand(body.Caller!, account, body.Value);
         // Suspensions and releases complete even if the client disconnects, so a confirmed change is never
         // half-applied: they ignore the request token.
@@ -54,10 +78,22 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
         [FromRoute] Guid account,
         [FromRoute] Guid id)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<ReleasePreviewRequest>(HttpContext, MaxRequestBytes);
-        if (body.Refusal is not null) return body.Refusal;
-        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!))
+        {
+            return InvalidSession(HttpContext);
+        }
+
         var command = new PreviewSuspensionReleaseCommand(body.Caller!, account, id);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ReleaseImpact>>(command, HttpContext.RequestAborted));
     }
@@ -67,10 +103,22 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
         [FromRoute] Guid account,
         [FromRoute] Guid id)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<ReleaseSuspensionCommand>(HttpContext, MaxRequestBytes);
-        if (body.Refusal is not null) return body.Refusal;
-        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!))
+        {
+            return InvalidSession(HttpContext);
+        }
+
         var command = new ConfirmSuspensionReleaseCommand(body.Caller!, account, id, body.Value);
         var result = await bus.InvokeAsync<ErrorOr<SuspensionOutcome>>(command, CancellationToken.None);
         return result.IsError ? LicensingProblems.Problem(
@@ -115,7 +163,11 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
         ErrorOr<T> result,
         int status = 200)
     {
-        if (result.IsError) return LicensingProblems.Problem(context, result.FirstError);
+        if (result.IsError)
+        {
+            return LicensingProblems.Problem(context, result.FirstError);
+        }
+
         context.Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value, statusCode: status);
     }

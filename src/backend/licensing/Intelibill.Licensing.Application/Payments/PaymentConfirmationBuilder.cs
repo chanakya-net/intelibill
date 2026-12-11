@@ -10,7 +10,10 @@ public static class PaymentConfirmationBuilder
     public static byte[] Render(PaymentConfirmationSnapshotV1 snapshot)
     {
         if (snapshot.Policy != PaymentConfirmationsV1.Policy)
+        {
             throw new InvalidOperationException("Unsupported payment confirmation version.");
+        }
+
         var r = snapshot.Receipt;
         var lines = new List<string>
         {
@@ -50,7 +53,9 @@ public static class PaymentConfirmationBuilder
         lines.Add($"Policies: terms {Text(t.CustomerTermsVersion)}; refund {Text(t.RefundPolicyVersion)}; calendar {Text(t.CalendarVersion)}; renewal {Text(t.RenewalPolicyVersion)}");
         lines.Add($"Billing time zone: {t.BillingTimeZone}");
         foreach (var shop in t.Shops)
+        {
             lines.Add($"Covered shop: {shop.ShopId:D} / {Text(shop.Name)}");
+        }
     }
 
     private static string Instant(DateTimeOffset at) =>

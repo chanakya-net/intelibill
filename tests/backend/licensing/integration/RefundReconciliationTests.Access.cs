@@ -80,7 +80,10 @@ public sealed partial class RefundReconciliationTests
         await ApproveEndAsync(finance, package.Account, request, Instant.AddDays(3));
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         while (await fixture.CountAsync("refund_work", "state='Confirmed'") == 0)
+        {
             await Task.Delay(100, deadline.Token);
+        }
+
         Assert.Equal(1L, await fixture.CountAsync("refund_sends"));
         Assert.Equal(1L, await fixture.CountAsync("refund_applications"));
     }

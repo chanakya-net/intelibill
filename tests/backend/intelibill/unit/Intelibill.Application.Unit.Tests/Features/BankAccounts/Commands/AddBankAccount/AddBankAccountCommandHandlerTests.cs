@@ -28,7 +28,8 @@ public class AddBankAccountCommandHandlerTests
             "123456789012",
             "Savings",
             "SBIN0001234",
-            "Chandra Kumar") { Session = _setup.Owner(shopId) }, CancellationToken.None);
+            "Chandra Kumar")
+        { Session = _setup.Owner(shopId) }, CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal("State Bank of India", result.Value.BankName);
@@ -54,7 +55,8 @@ public class AddBankAccountCommandHandlerTests
         var handler = new AddBankAccountCommandHandler(_bankAccountRepository, _setup.Access);
 
         var result = await handler.HandleAsync(new AddBankAccountCommand(
-            shopId, null, null, null, null, null) { Session = _setup.Owner(shopId) }, CancellationToken.None);
+            shopId, null, null, null, null, null)
+        { Session = _setup.Owner(shopId) }, CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("BankAccount.Required", result.FirstError.Code);

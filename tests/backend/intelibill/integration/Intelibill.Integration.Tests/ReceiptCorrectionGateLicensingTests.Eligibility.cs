@@ -25,8 +25,10 @@ public sealed partial class ReceiptCorrectionGateLicensingTests
         await EnforceAsync(source.Shop);
         _clock.Now = _clock.Now.AddMinutes(1);
         if (outage)
+        {
             await AssertProblemAsync(await client.GetAsync($"/api/licensing/shops/{source.Shop}/trading-authority", Ct),
                 HttpStatusCode.ServiceUnavailable, "Licence.VerificationUnavailable");
+        }
 
         var version = await SetReceiptInstantAsync(source.Receipt, _clock.Now.AddSeconds(1));
         await AssertProblemAsync(await CorrectAsync(client, source.Receipt, version, 1100, NewKey()),
@@ -58,7 +60,10 @@ public sealed partial class ReceiptCorrectionGateLicensingTests
         var source = await SeedAsync(client);
         await PostAsync(client, $"/api/suppliers/{source.Supplier}/payments", new
         {
-            amount = 950, paymentDate = BusinessCalendar.DateOf(_clock.Now), operationKey = NewKey(), method = "Cash",
+            amount = 950,
+            paymentDate = BusinessCalendar.DateOf(_clock.Now),
+            operationKey = NewKey(),
+            method = "Cash",
             allocations = new[] { new { targetId = source.Receipt, amount = 950 } },
         });
         await ExpireAsync(client, source);

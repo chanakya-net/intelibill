@@ -50,12 +50,17 @@ internal static class CoverageExceptionActivationGate
                 select 1)).Any())
                 .SingleAsync(ct);
             if (!validOutgoing)
+            {
                 return "Invalid";
+            }
+
             return await ActivatedAsync(db, exceptionId, leg, snapshot.AccountId, snapshot.ShopId, ct) ? "Activated" : "Ready";
         }
 
         if (await ActivatedAsync(db, exceptionId, leg, snapshot.AccountId, snapshot.ShopId, ct))
+        {
             return "Activated";
+        }
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var consentAndDecision = await db.Database.SqlQuery<DecisionCheck?>(
                 $"""
@@ -77,7 +82,10 @@ internal static class CoverageExceptionActivationGate
                             """)
             .SingleOrDefaultAsync(ct);
         if (consentAndDecision is null)
+        {
             return "Invalid";
+        }
+
         if (leg == CoverageReplacementExceptionsV1.IncomingCourtesyLeg)
         {
             if (consentAndDecision.OverlapDisposition != CoverageReplacementExceptionsV1.CourtesyBridgeDisposition
@@ -86,13 +94,19 @@ internal static class CoverageExceptionActivationGate
                     || courtesyStartsAt < consentAndDecision.RequestedEarlyStartAt
                     || courtesyStartsAt >= consentAndDecision.PaidCutoverAt
                     || snapshot.Shop.AccessEndsAt != consentAndDecision.PaidCutoverAt)
+            {
                 return "Invalid";
+            }
+
             return now < courtesyStartsAt ? "Waiting" : "Ready";
         }
 
         if (leg != CoverageReplacementExceptionsV1.IncomingPaidLeg
                 || snapshot.Shop!.Basis != "Paid")
+        {
             return "Invalid";
+        }
+
         var released = await db.ExceptionOutgoingReleased(exceptionId, generation, now)
             .AsNoTracking()
             .Select(persistedRow => (bool)persistedRow.Value!)

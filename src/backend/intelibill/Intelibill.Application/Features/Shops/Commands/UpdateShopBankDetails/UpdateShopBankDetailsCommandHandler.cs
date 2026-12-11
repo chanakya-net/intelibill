@@ -28,18 +28,24 @@ public sealed class UpdateShopBankDetailsCommandHandler(ShopSetupAccess access, 
         var bankName = ToOptional(command.BankName);
         var accountNumber = ToOptional(command.AccountNumber);
         if (bankName is null || accountNumber is null)
+        {
             return Errors.BankAccount.Required;
+        }
 
         var ifscCode = ToOptional(command.IfscCode);
         if (ifscCode is not null && !IfscRegex.IsMatch(ifscCode))
+        {
             return Errors.Shop.IfscCodeInvalid;
+        }
 
         BankAccountType? accountType = null;
         var requestedAccountType = ToOptional(command.AccountType);
         if (requestedAccountType is not null)
         {
             if (!Enum.TryParse<BankAccountType>(requestedAccountType, true, out var parsedAccountType))
+            {
                 return Errors.Shop.BankAccountTypeInvalid;
+            }
 
             accountType = parsedAccountType;
         }
@@ -49,7 +55,10 @@ public sealed class UpdateShopBankDetailsCommandHandler(ShopSetupAccess access, 
         // Load tracked so EF retains database original values for audit diff capture.
         var accounts = await banks.GetByShopIdAsync(shop.Id, ct);
         var decision = lease.CurrentDecision();
-        if (ShopSetupAccess.Denial(decision) is { } denied) return denied;
+        if (ShopSetupAccess.Denial(decision) is { } denied)
+        {
+            return denied;
+        }
 
         var account = accounts.Count > 0 ? accounts[0] : null;
         if (account is null)

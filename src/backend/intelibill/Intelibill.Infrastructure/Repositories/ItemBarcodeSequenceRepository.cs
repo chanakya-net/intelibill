@@ -11,7 +11,9 @@ internal sealed class ItemBarcodeSequenceRepository(ApplicationDbContext context
     public async Task<string> GetNextCodeAsync(Guid shopId, CancellationToken cancellationToken = default)
     {
         if (context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Barcode allocation requires the source transaction.");
+        }
 
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         await context.Database.ExecuteSqlAsync($"""

@@ -23,23 +23,41 @@ internal sealed partial class CoverageTransferStore
     {
         var now = EntitlementSnapshotsV1.Instant(clock);
         if (await ProposalAsync(transfer, now, ct) is not { } p)
+        {
             return Errors.Coverage.TransferNotFound;
+        }
+
         if (account != (purpose == SourceBillingOwner ? p.SourceAccountId : p.DestinationAccountId)
                 || await OwnerAsync(account, actor, ct) is not { } owner)
+        {
             return Errors.Coverage.TransferPurposeDenied;
+        }
+
         var hash = DecisionHash(transfer, purpose, kind, d);
         if (await LookupDecisionAsync(account, actor, d.OperationKey, ct) is { } prior)
+        {
             return Replay(prior, hash, owner) ?? await ViewAsync(transfer, account, actor, now, ct);
+        }
+
         if (p.ApprovalState is "Consuming" or "PendingActivation" or "Applied" or "NeedsReview")
+        {
             return Errors.Coverage.TransferChanged;
+        }
+
         if (d.ExpectedProposalRevision != p.ProposalRevision
                 || d.ExpectedTermsDigest != p.TermsDigest
                 || d.ExpectedAuthorityRevision != owner.Revision)
+        {
             return Errors.Coverage.TransferChanged;
+        }
+
         var status = Status(purpose, await ConsentsAsync(transfer, ct));
         var generation = Generation(kind, status, p.Blocker);
         if (generation.IsError)
+        {
             return generation.Errors;
+        }
+
         var name = await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccount>()
             .AsNoTracking()
             .Where(persistedRow => persistedRow.Id == account)
@@ -65,7 +83,10 @@ internal sealed partial class CoverageTransferStore
     {
         if (await LookupDecisionAsync(account, actor, key, ct) is not { } prior || prior.TransferId != transfer ||
             prior.Purpose != purpose)
+        {
             return Errors.Coverage.TransferNotFound;
+        }
+
         return await OwnerAsync(account, actor, ct) is { } owner && owner.Id == prior.MemberId &&
             owner.Revision == prior.AuthorityRevision
             ? await ViewAsync(transfer, account, actor, EntitlementSnapshotsV1.Instant(clock), ct)

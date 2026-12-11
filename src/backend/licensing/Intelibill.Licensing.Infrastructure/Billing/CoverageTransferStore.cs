@@ -26,10 +26,17 @@ internal sealed partial class CoverageTransferStore(
     {
         var now = EntitlementSnapshotsV1.Instant(clock);
         var facts = await ReadSourceAsync(source, term, actor, query.DestinationAccountId, query.ShopId, now, ct);
-        if (facts.IsError) return facts.Errors;
+        if (facts.IsError)
+        {
+            return facts.Errors;
+        }
+
         var f = facts.Value;
         if (query.CutoverAt is { } cutover && (cutover <= now || cutover >= f.PaidThroughAt))
+        {
             return Errors.Coverage.TransferInvalid;
+        }
+
         return new CoverageTransferPreviewV1(source, query.DestinationAccountId, term, f.Shop.ShopId, f.Shop.Name,
             f.Shop.RequestId, f.PaidThroughAt, f.Owner.Revision, f.PreviewDigest, query.Treatment, query.CutoverAt,
             f.Permits.OutstandingCount, f.Permits.ValidUntil, f.Permits.LastContactAt, now, true,
@@ -49,26 +56,41 @@ internal sealed partial class CoverageTransferStore(
         if (await LookupRequestAsync(source, actor, command.OperationKey, ct) is { } prior)
         {
             if (!prior.Matches(await OwnerAsync(source, actor, ct)))
+            {
                 return Errors.Coverage.TransferAuthorityChanged;
+            }
+
             return prior.Hash == hash ? await ViewAsync(prior.Id, source, actor, now, ct) : Errors.Billing.OperationPayloadMismatch;
         }
 
         var facts = await ReadSourceAsync(source, term, actor, command.DestinationAccountId, command.ShopId, now, ct);
         if (facts.IsError)
+        {
             return facts.Errors;
+        }
+
         var f = facts.Value;
         if (f.Shop.RequestId != command.ExpectedSourceAffiliationId
                 || f.PaidThroughAt != command.ExpectedSourcePaidThroughAt
                 || f.Owner.Revision != command.ExpectedSourceOwnerRevision
                 || f.PreviewDigest != command.ExpectedEvidenceDigest)
+        {
             return Errors.Coverage.TransferChanged;
+        }
+
         if (command.CutoverAt is { } cutover
                 && (cutover <= now
                 || cutover >= f.PaidThroughAt))
+        {
             return Errors.Coverage.TransferInvalid;
+        }
+
         var expires = Expiry(now, command.CutoverAt, f.PaidThroughAt);
         if (expires <= now)
+        {
             return Errors.Coverage.TransferChanged;
+        }
+
         await RetireObsoleteAsync(source, command.ShopId, now, ct);
         var id = Guid.NewGuid();
         var revision = await NextRevisionAsync(source, command.ShopId, ct);
@@ -101,7 +123,10 @@ internal sealed partial class CoverageTransferStore(
                 expires,
                 ct);
         if (inserted != 1)
+        {
             return Errors.Coverage.TransferConflict;
+        }
+
         await db.CoverageTransferFreezeEvidence(id)
             .SingleAsync(ct);
         return await ViewAsync(id, source, actor, now, ct);
@@ -110,7 +135,10 @@ internal sealed partial class CoverageTransferStore(
     public async Task<ErrorOr<CoverageTransferV1>> RecoverAsync(Guid source, Guid term, Guid actor, Guid key, CancellationToken ct)
     {
         if (await LookupRequestAsync(source, actor, key, ct) is not { } prior || prior.TermId != term)
+        {
             return Errors.Coverage.TransferNotFound;
+        }
+
         return prior.Matches(await OwnerAsync(source, actor, ct))
             ? await ViewAsync(prior.Id, source, actor, EntitlementSnapshotsV1.Instant(clock), ct)
             : Errors.Coverage.TransferAuthorityChanged;
@@ -120,7 +148,11 @@ internal sealed partial class CoverageTransferStore(
     private static DateTimeOffset Expiry(DateTimeOffset now, DateTimeOffset? cutover, DateTimeOffset paidThrough)
     {
         var expires = now.AddDays(CoverageTransfersV1.ProposalLifetimeDays);
-        if (cutover is { } c && c < expires) expires = c;
+        if (cutover is { } c && c < expires)
+        {
+            expires = c;
+        }
+
         return paidThrough < expires ? paidThrough : expires;
     }
 
@@ -134,19 +166,30 @@ internal sealed partial class CoverageTransferStore(
         CancellationToken ct)
     {
         if (await OwnerAsync(source, actor, ct) is not { } owner)
+        {
             return Errors.Coverage.TransferPurposeDenied;
+        }
+
         var exists = await db.CoverageTransferAccountExists(destination)
             .AsNoTracking()
             .Select(persistedRow => (bool)persistedRow.Value!)
             .SingleAsync(ct);
         if (!exists)
+        {
             return Errors.Coverage.TransferInvalid;
+        }
+
         var live = await terms.SourceAsync(source, term, now, ct);
         if (live is not { Basis: "Paid", Suspended: false, Closed: false, Superseded: false }
                 || now >= live.EndsAt)
+        {
             return Errors.Coverage.TransferNotFound;
+        }
+
         if (live.Shops.SingleOrDefault(s => s.ShopId == shopId) is not { } shop)
+        {
             return Errors.Coverage.TransferChanged;
+        }
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var row = await db.Database.SqlQuery<Frozen>(
                 $"""
@@ -161,7 +204,9 @@ internal sealed partial class CoverageTransferStore(
                 || paidThrough <= now
                 || row.SourceName is null
                 || row.FundingDigest is null)
+        {
             return Errors.Coverage.TransferNotFound;
+        }
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var permits = await db.Database.SqlQuery<PermitObservation>(
                 $"""

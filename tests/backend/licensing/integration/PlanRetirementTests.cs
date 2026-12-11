@@ -39,7 +39,11 @@ public sealed partial class PlanRetirementTests(LicensingPostgreSqlFixture datab
     private Task<CatalogueAdminFixture> StartAsync(BillingDelegationFixture signing)
     {
         var settings = CataloguePublicationTests.LocalSettings();
-        foreach (var (key, value) in signing.LicensingSettings()) settings[key] = value;
+        foreach (var (key, value) in signing.LicensingSettings())
+        {
+            settings[key] = value;
+        }
+
         settings["LicensingDatabase:MaxPoolSize"] = "4";
         return CatalogueAdminFixture.StartAsync(database, settings);
     }

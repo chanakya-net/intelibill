@@ -79,9 +79,9 @@ public sealed class ItemsCatalogAndBarcodeTests(PostgreSqlTestFixture fixture) :
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/items/stream");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        
+
         var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
-        
+
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/x-ndjson; charset=utf-8", response.Content.Headers.ContentType?.ToString());
     }

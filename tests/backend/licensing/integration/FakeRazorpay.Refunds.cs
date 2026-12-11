@@ -20,7 +20,11 @@ internal sealed partial class FakeRazorpay
             Refunds.Add(row);
             return Json(HttpStatusCode.OK, Copy(row));
         }
-        if (request.Method != HttpMethod.Get) return null;
+        if (request.Method != HttpMethod.Get)
+        {
+            return null;
+        }
+
         if (parts is ["v1", "payments", var original, "refunds"])
         {
             var query = QueryHelpers.ParseQuery(request.RequestUri!.Query);
@@ -36,7 +40,9 @@ internal sealed partial class FakeRazorpay
                 return Json(RefundGetFailure, new JsonObject());
             }
             if (Refunds.SingleOrDefault(r => r["id"]!.GetValue<string>() == reference && r["payment_id"]!.GetValue<string>() == pay) is { } found)
+            {
                 return Json(HttpStatusCode.OK, Copy(found));
+            }
         }
         return null;
     }

@@ -27,23 +27,33 @@ public sealed class AddCustomerCommandHandler(
         var mayChangeCredit = await CustomerCreditSettingsAuthorization.CanChangeAsync(
             userRepository, command.ActorUserId, command.ShopId, cancellationToken);
         if (mayChangeCredit.IsError)
+        {
             return mayChangeCredit.Errors;
+        }
 
         // Staff cannot grant credit: their customers start with none until an owner or manager decides.
         var grantsCredit = command.CreditLimit > 0m
             || command.CreditTermsDays is not null
             || command.CreditPolicyMode != CreditPolicyMode.NoCredit;
         if (!mayChangeCredit.Value && grantsCredit)
+        {
             return Errors.CustomerCredit.SettingsChangeNotPermitted;
+        }
+
         if (command.AlsoAddAsSupplier && command.Session.ActiveShopRole != nameof(ShopRole.Owner))
+        {
             return Errors.Supplier.UserIsNotOwner;
+        }
 
         try
         {
             var result = await transaction.RunAsync<CustomerDto>(command.Session,
                 (lease, ct) => CreateAsync(command, lease, ct), cancellationToken);
             if (!result.IsError)
+            {
                 creation.ClearDraft(command.GstLookupId);
+            }
+
             return result;
         }
         catch (Exception ex) when (unitOfWork.IsUniqueViolation(ex, SupplierConstraints.GstinUnique))
@@ -60,7 +70,9 @@ public sealed class AddCustomerCommandHandler(
         AddCustomerCommand command, ShopLicenceLease lease, CancellationToken cancellationToken)
     {
         if (lease.Decision.EnforcedDenial() is { } denial)
+        {
             return denial;
+        }
 
         var customer = Customer.Create(
             command.ShopId,
@@ -72,22 +84,30 @@ public sealed class AddCustomerCommandHandler(
 
         var registration = customer.SetGstRegistration(command.RegistrationType, command.Gstin, command.StateCode, command.Uin);
         if (registration.IsError)
+        {
             return registration.Errors;
+        }
 
         var policy = customer.SetCreditPolicy(command.CreditPolicyMode, command.CreditTermsDays);
         if (policy.IsError)
+        {
             return policy.Errors;
+        }
 
         var lookup = creation.StageLookup(customer, command.Session, command.GstLookupId);
         if (lookup.IsError)
+        {
             return lookup.Errors;
+        }
 
         if (command.AlsoAddAsSupplier)
         {
             var added = await counterpart.StageSupplierAsync(
                 customer, command.SupplierCity, command.SupplierPin, cancellationToken, lookup.Value?.LegalName);
             if (added.IsError)
+            {
                 return added.Errors;
+            }
         }
 
         await customerRepository.AddAsync(customer, cancellationToken);

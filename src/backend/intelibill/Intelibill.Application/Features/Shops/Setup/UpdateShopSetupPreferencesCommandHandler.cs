@@ -29,7 +29,10 @@ public sealed class UpdateShopSetupPreferencesCommandHandler(
     public async Task<ErrorOr<ShopSetupPreferencesDto>> HandleAsync(UpdateShopSetupPreferencesCommand command, CancellationToken ct)
     {
         if (command.ShopId != command.ActiveShopId || command.Session?.ActiveShopId != command.ShopId)
+        {
             return ShopSetupErrors.Forbidden;
+        }
+
         var result = await access.WriteAsync<ShopSetupPreferencesDto>(command.Session, command.ActorUserId, command.ShopId,
             LicenceAction.BasicShopSetup, (_, lease, token) => WriteAsync(command, lease, token), ct);
         return result.IsError && result.FirstError.Code is "Shop.MembershipNotFound" or "Shop.UserIsNotOwner"
@@ -40,17 +43,25 @@ public sealed class UpdateShopSetupPreferencesCommandHandler(
         ShopLicenceLease lease, CancellationToken ct)
     {
         var saved = await repository.GetAsync(command.ShopId, ct);
-        if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denial) return denial;
+        if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denial)
+        {
+            return denial;
+        }
 
         var preferences = saved ?? ShopSetupPreferences.Create(command.ShopId);
         if (command.ExpectedVersion != preferences.Version)
+        {
             return ShopSetupErrors.VersionConflict;
+        }
 
         var now = timeProvider.GetUtcNow();
         // Keep the first response identical to the timestamp persisted by PostgreSQL.
         now = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
         if (preferences.Change(command.ShowOnStartup, command.AcknowledgeSample, command.ActorUserId, now) && saved is null)
+        {
             repository.Add(preferences);
+        }
+
         return ShopSetupPreferencesDto.From(preferences, canSave: true);
     }
 }

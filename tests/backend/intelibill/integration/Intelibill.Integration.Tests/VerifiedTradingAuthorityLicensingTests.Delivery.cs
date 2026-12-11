@@ -21,9 +21,14 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         await GrantDeliveryWorkerAsync();
         var warm = await SeedAsync();
         await using (var projection = CreateDb())
+        {
             await ApplyAsync(projection, warm, VerifiedAt, VerifiedAt, VerifiedAt.AddDays(10));
+        }
+
         for (var index = 0; index < 20; index++)
+        {
             await SeedAsync();
+        }
 
         await using var owner = CreateDb(owner: true);
         await using (var scoped = CreateDb())

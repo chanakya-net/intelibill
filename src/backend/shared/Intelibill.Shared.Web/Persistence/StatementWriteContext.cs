@@ -28,10 +28,15 @@ public sealed class StatementWriteContext : DbContext
         var transaction = owner.Database.CurrentTransaction ?? throw new InvalidOperationException("A statement write requires the caller's transaction.");
         var builder = new DbContextOptionsBuilder<StatementWriteContext>(options).UseModel(owner.Model);
         if (owner.GetService<IDbContextOptions>().FindExtension<CoreOptionsExtension>()?.LoggerFactory is { } loggerFactory)
+        {
             builder.UseLoggerFactory(loggerFactory);
+        }
         // Raw statements never consumed staged SaveChanges audits. Preserve only the owner's command pipeline.
         if (owner.GetService<IInterceptors>().Aggregate<IDbCommandInterceptor>() is { } commands)
+        {
             builder.AddInterceptors(commands);
+        }
+
         var context = new StatementWriteContext(builder.Options);
         try
         {

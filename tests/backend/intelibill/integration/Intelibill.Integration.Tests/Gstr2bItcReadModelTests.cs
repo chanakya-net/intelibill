@@ -93,14 +93,17 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
 
         var key = new Gstr2bPeriodKey(shop.ShopId, TestTaxProfile.NewGstin(), new GstReturnMonth(202610));
         var monthly = key with { ReturnPeriod = new GstReturnMonth(202611) };
-        var statement = JsonSerializer.Serialize(new { data = new
+        var statement = JsonSerializer.Serialize(new
         {
-            docdata = new { },
-            itcsumm = new Dictionary<string, object>
+            data = new
             {
-                [summaryGroup] = new { nonrevsup = new { b2ba = new { igst = "-20.00", cgst = 0, sgst = 0, cess = 0 } } },
-            },
-        } });
+                docdata = new { },
+                itcsumm = new Dictionary<string, object>
+                {
+                    [summaryGroup] = new { nonrevsup = new { b2ba = new { igst = "-20.00", cgst = 0, sgst = 0, cess = 0 } } },
+                },
+            }
+        });
         var supplierGstin = TestTaxProfile.NewGstin();
         AddAmendment(repository, key, supplierGstin, statement, availability: availability);
         AddAmendment(repository, monthly, supplierGstin, "{}");

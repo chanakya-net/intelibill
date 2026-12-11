@@ -114,7 +114,11 @@ public sealed class InventoryAdjustment : BaseEntity
 
     public ErrorOr<Success> Void(DateTimeOffset voidedAt, Guid voidedBy, string reason, Guid reversalStockTransactionId)
     {
-        if (DispositionChangeId.HasValue) return Error.Conflict("Expiry.DisposalCannotBeVoided", "Disposed quarantine cannot be resurrected.");
+        if (DispositionChangeId.HasValue)
+        {
+            return Error.Conflict("Expiry.DisposalCannotBeVoided", "Disposed quarantine cannot be resurrected.");
+        }
+
         if (IsVoided)
         {
             return Error.Validation("InventoryAdjustment.AlreadyVoided", "Inventory adjustment is already voided.");

@@ -17,12 +17,17 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         var signedAt = _clock.Now;
         var postdated = signedAt.AddDays(1);
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, binding, postdated, postdated, VerifiedAt.AddDays(10));
+        }
 
         _clock.Now = signedAt.AddMinutes(1);
         var corrected = _clock.Now;
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, binding, corrected, corrected, VerifiedAt.AddDays(10), shopRevision: 2, accountRevision: 2);
+        }
+
         var correctedProof = await ReadProofAsync(binding);
         Assert.Equal((corrected, corrected), (correctedProof.AccountAt, correctedProof.ShopAt));
 
@@ -31,7 +36,10 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         var earlier = Snapshot(binding, binding.AccountId, Guid.NewGuid(), binding.RequestId, 3, _clock.Now,
             corrected.AddSeconds(-30));
         await using (var db = CreateDb())
+        {
             Assert.Equal(("NeedsReview", "ConflictingShopScope"), Outcome(await ApplySnapshotAsync(db, earlier)));
+        }
+
         Assert.Equal(correctedProof, await ReadProofAsync(binding));
     }
 
@@ -42,7 +50,10 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         var signedAt = _clock.Now;
         var postdated = signedAt.AddDays(1);
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, binding, postdated, postdated, VerifiedAt.AddDays(10));
+        }
+
         var sourceProof = await ReadProofAsync(binding);
 
         _clock.Now = signedAt.AddMinutes(1);
@@ -50,7 +61,10 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         var transfer = await SeedConsumedTransferAsync(binding, destination, VerifiedAt.AddDays(-1), VerifiedAt.AddDays(10));
         var successor = Snapshot(binding, destination, transfer, transfer, 2, _clock.Now, _clock.Now);
         await using (var db = CreateDb())
+        {
             Assert.Equal(("NeedsReview", "ConflictingShopScope"), Outcome(await ApplySnapshotAsync(db, successor)));
+        }
+
         Assert.Equal(sourceProof, await ReadProofAsync(binding));
     }
 

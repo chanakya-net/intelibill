@@ -34,7 +34,9 @@ internal sealed partial class MerchantBillingDelegationVerifier
         if (token.Length > MerchantBillingDelegationV1.MaximumTokenLength ||
             token.Split('.') is not [var headerPart, var payloadPart, var signaturePart] ||
             !IsBase64Url(headerPart) || !IsBase64Url(payloadPart) || !IsBase64Url(signaturePart))
+        {
             return null;
+        }
 
         try
         {
@@ -42,7 +44,9 @@ internal sealed partial class MerchantBillingDelegationVerifier
             var fields = header.RootElement;
             if (!HasExactFields(fields, HeaderNames) || ReadString(fields, "typ") != type ||
                 ReadString(fields, "alg") != "RS256" || !MerchantBillingDelegationV1.IsKeyId(ReadString(fields, "kid")))
+            {
                 return null;
+            }
 
             var input = headerPart + "." + payloadPart;
             var signature = Base64UrlEncoder.DecodeBytes(signaturePart);
@@ -50,7 +54,9 @@ internal sealed partial class MerchantBillingDelegationVerifier
             if (!settings.PublicKeys.TryGetValue(ReadString(fields, "kid")!, out var pem) || !VerifySignature(pem, input, signature) ||
                 options.CurrentValue.PublicKeys.Values.Concat(options.Get(otherDeliverySection).PublicKeys.Values)
                     .Any(other => VerifySignature(other, input, signature)))
+            {
                 return null;
+            }
 
             using var payload = JsonDocument.Parse(Base64UrlEncoder.DecodeBytes(payloadPart));
             return ReadDelivery(payload.RootElement, clock.GetUtcNow().ToUnixTimeSeconds(), issuer, audience, path);
@@ -72,7 +78,10 @@ internal sealed partial class MerchantBillingDelegationVerifier
             expiry - issued > ShopAffiliationDeliveryV1.LifetimeSeconds ||
             ReadString(fields, "method") != "POST" || ReadString(fields, "path") != path ||
             ReadString(fields, "body_sha256") is not { Length: 64 } digest || !digest.All(char.IsAsciiHexDigitLower))
+        {
             return null;
+        }
+
         return new TrialDeliveryProof(replay, DateTimeOffset.FromUnixTimeSeconds(expiry), digest);
     }
 }

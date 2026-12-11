@@ -128,10 +128,15 @@ public sealed partial class RestrictionReleaseTests(LicensingPostgreSqlFixture d
         var impact = await preview.Content.ReadFromJsonAsync<JsonElement>();
         using var saved = await ComplimentaryGrantFixture.PostAsync(admin, path, new
         {
-            scope, shopId, mode, expectedVersion = impact.GetProperty("version").GetInt64(),
-            impactDigest = impact.GetProperty("impactDigest").GetString(), operationKey = Guid.NewGuid(),
+            scope,
+            shopId,
+            mode,
+            expectedVersion = impact.GetProperty("version").GetInt64(),
+            impactDigest = impact.GetProperty("impactDigest").GetString(),
+            operationKey = Guid.NewGuid(),
             customerExplanation = "Contact support about shop access.",
-            internalReason = "Security review.", reviewReference = "CASE-879"
+            internalReason = "Security review.",
+            reviewReference = "CASE-879"
         });
         Assert.True(saved.StatusCode == HttpStatusCode.Created, await saved.Content.ReadAsStringAsync());
         return (await saved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();

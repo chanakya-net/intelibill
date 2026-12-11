@@ -39,11 +39,17 @@ public sealed partial class ReminderSuppressionTests
         transition.Advance = () =>
         {
             if (boundary == "lease")
+            {
                 lease.Now = lease.Now.AddMinutes(1);
+            }
             else if (boundary == "merchant")
+            {
                 paid.Hosts.Fixture.Clock.Now = paid.Hosts.Fixture.Clock.Now.AddSeconds(15);
+            }
             else
+            {
                 paid.At(boundary == "restriction" ? Due.AddSeconds(1) : Due.AddDays(6));
+            }
         };
         Assert.True(await DeliverAsync(paid));
         Assert.Null(transition.Advance);

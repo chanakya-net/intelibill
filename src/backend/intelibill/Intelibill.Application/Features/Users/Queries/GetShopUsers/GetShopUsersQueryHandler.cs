@@ -14,15 +14,21 @@ public sealed class GetShopUsersQueryHandler(IUserRepository userRepository, ISh
     {
         var caller = await userRepository.GetByIdWithDetailsAsync(query.UserId, cancellationToken);
         if (caller is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var membership = caller.ShopMemberships.FirstOrDefault(sm => sm.ShopId == query.ShopId);
         if (membership is null || !membership.IsActive)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var shop = await shopRepository.GetByIdWithMembersAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         // Only shops this caller owns may appear in a member's shop list. A member's memberships
         // in shops the caller has no authority over — including shops that member owns — are not

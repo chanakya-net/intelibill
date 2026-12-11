@@ -39,8 +39,10 @@ public class OfflineSalesSnapshotStreamingServiceTests
 
     private static IBusinessClock Clock()
     {
-        var clock = Substitute.For<IBusinessClock>(); clock.UtcNow.Returns(DateTimeOffset.UtcNow);
-        clock.GetBusinessDate(Arg.Any<DateTimeOffset>(), Arg.Any<string>()).Returns(DateOnly.FromDateTime(DateTime.UtcNow)); return clock;
+        var clock = Substitute.For<IBusinessClock>();
+        clock.UtcNow.Returns(DateTimeOffset.UtcNow);
+        clock.GetBusinessDate(Arg.Any<DateTimeOffset>(), Arg.Any<string>()).Returns(DateOnly.FromDateTime(DateTime.UtcNow));
+        return clock;
     }
 
     private static async IAsyncEnumerable<T> EmptyAsync<T>()

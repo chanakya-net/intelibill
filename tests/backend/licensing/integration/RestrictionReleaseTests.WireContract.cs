@@ -25,9 +25,14 @@ public sealed partial class RestrictionReleaseTests
         var impact = await previewed.Content.ReadFromJsonAsync<JsonElement>();
         var command = new
         {
-            scope = "Account", shopId = (Guid?)null, mode = "Security", expectedVersion = impact.GetProperty("version").GetInt64(),
-            impactDigest = impact.GetProperty("impactDigest").GetString(), operationKey = Guid.NewGuid(),
-            customerExplanation = "Contact support about shop access.", internalReason = "Security review.",
+            scope = "Account",
+            shopId = (Guid?)null,
+            mode = "Security",
+            expectedVersion = impact.GetProperty("version").GetInt64(),
+            impactDigest = impact.GetProperty("impactDigest").GetString(),
+            operationKey = Guid.NewGuid(),
+            customerExplanation = "Contact support about shop access.",
+            internalReason = "Security review.",
             reviewReference = "CASE-879",
         };
         using var suspended = await ComplimentaryGrantFixture.PostAsync(admin, path, command);

@@ -389,7 +389,10 @@ public class GetCustomerAccountQueryHandlerTests
         var sale = DueSale(fixture.shop.Id, customer, 500m, Intelibill.Domain.Common.BusinessCalendar.StartOf(asOf).AddHours(12));
         DateOnly? dueDate = dueInDays is null ? null : asOf.AddDays(dueInDays.Value);
         if (dueDate is not null)
+        {
             typeof(Sale).GetProperty(nameof(Sale.DueDate))!.SetValue(sale, dueDate);
+        }
+
         Arrange(
             fixture,
             [sale],

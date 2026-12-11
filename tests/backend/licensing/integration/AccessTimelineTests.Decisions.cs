@@ -44,12 +44,22 @@ public sealed partial class AccessTimelineTests
         var account = package.Account;
         var north = package.Shops[2].ShopId;
         var south = package.Shops[3].ShopId;
-        if (capacityIncrease) await IncreaseAsync(f, package, term);
-        else await CancelAndWithdrawAsync(package, term);
+        if (capacityIncrease)
+        {
+            await IncreaseAsync(f, package, term);
+        }
+        else
+        {
+            await CancelAndWithdrawAsync(package, term);
+        }
+
         var before = await FrozenDecisionsAsync(manager, account);
         var expected = package.Shops.Take(3).Select(shop => shop.ShopId).Order().ToArray();
         Assert.All(before, row => Assert.Equal(expected, row.GetProperty("shopIds").EnumerateArray().Select(id => id.GetGuid())));
-        if (!capacityIncrease) await AssertWithdrawalRevisionAsync(manager, account, north, before);
+        if (!capacityIncrease)
+        {
+            await AssertWithdrawalRevisionAsync(manager, account, north, before);
+        }
 
         var permit = await CoverageExceptionTests.IssueRealPermitAsync(f, package.Shops[2], CoverageExceptionTests.EarlyStart, true);
         var id = await CoverageExceptionTests.CreateConsentedExceptionAsync(f, package, term, CoverageExceptionTests.EarlyStart,
@@ -60,7 +70,10 @@ public sealed partial class AccessTimelineTests
         await CoverageExceptionTests.DrainExceptionProtocolAsync(f);
         f.At(permit.ValidUntil);
         foreach (var rows in new[] { await FrozenDecisionsAsync(manager, account), await FrozenDecisionsAsync(manager, account, north) })
+        {
             Assert.Equal(before.Select(row => row.GetRawText()), rows.Select(row => row.GetRawText()));
+        }
+
         var incoming = await ItemsAsync(manager, TimelinePath(account, south));
         Assert.Contains(incoming, row => Kind(row) == "CoverageHandoff" && row.GetProperty("exceptionId").GetGuid() == id);
         Assert.DoesNotContain(incoming, IsFrozenDecision);

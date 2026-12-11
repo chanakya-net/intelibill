@@ -24,9 +24,15 @@ public sealed class ReadCustomerBillingDocumentContentQueryHandler(IBillingDeleg
     {
         var stored = await documents.FindContentAsync(account, order, version, ct);
         if (stored is null)
+        {
             return Errors.Billing.DocumentNotFound;
+        }
+
         if (!MatchesIntegrity(stored, account, order, version))
+        {
             return Errors.Billing.DocumentIntegrityFailed;
+        }
+
         return new BillingDocumentContent(stored.View.VersionId, stored.View.Sha256, stored.Content);
     }
 

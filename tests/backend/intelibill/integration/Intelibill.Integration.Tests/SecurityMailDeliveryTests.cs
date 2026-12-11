@@ -64,7 +64,9 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
     [Fact]
     public async Task ResetRequest_QueuesMailInSameTransaction()
     {
-        using var client = Client(); var email = Email(); await EnrollAsync(client, email);
+        using var client = Client();
+        var email = Email();
+        await EnrollAsync(client, email);
 
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/password-reset/request", new { email })).StatusCode);
 
@@ -98,7 +100,9 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
     [Fact]
     public async Task PasswordResetMail_SupersededToken_IsNotSent()
     {
-        using var client = Client(); var email = Email(); await EnrollAsync(client, email);
+        using var client = Client();
+        var email = Email();
+        await EnrollAsync(client, email);
         await client.PostAsJsonAsync("/api/auth/password-reset/request", new { email });
         await Task.Delay(10); // Distinct created_at so the worker's oldest-first order is the request order.
         await client.PostAsJsonAsync("/api/auth/password-reset/request", new { email });
@@ -116,7 +120,9 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
     [Fact]
     public async Task PasswordResetMail_SmtpFailure_RetriesSameLinkWithoutNewProof()
     {
-        using var client = Client(); var email = Email(); await EnrollAsync(client, email);
+        using var client = Client();
+        var email = Email();
+        await EnrollAsync(client, email);
         await client.PostAsJsonAsync("/api/auth/password-reset/request", new { email });
         var link = await IdentityTestMailbox.ReadPasswordResetLinkAsync(_factory, email);
 
@@ -151,7 +157,9 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
     [Fact]
     public async Task PasswordResetMail_UsedBeforeDelivery_IsNeverSent()
     {
-        using var client = Client(); var email = Email(); await EnrollAsync(client, email);
+        using var client = Client();
+        var email = Email();
+        await EnrollAsync(client, email);
         await client.PostAsJsonAsync("/api/auth/password-reset/request", new { email });
         var link = await IdentityTestMailbox.ReadPasswordResetLinkAsync(_factory, email);
         var token = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(link!).Query)["token"].ToString();
@@ -169,7 +177,9 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
     [Fact]
     public async Task PasswordChanged_NoticeGoesToVerifiedAddress()
     {
-        using var client = Client(); var email = Email(); var auth = await EnrollAsync(client, email);
+        using var client = Client();
+        var email = Email();
+        var auth = await EnrollAsync(client, email);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.GetProperty("accessToken").GetString());
 
         var changed = await client.PostAsJsonAsync("/api/users/me/change-password", new { currentPassword = Password, newPassword = "ChangedPassword!1" });
@@ -187,7 +197,9 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
     [Fact]
     public async Task Readiness_ReflectsIdentityMailQueue()
     {
-        using var client = Client(); var email = Email(); await EnrollAsync(client, email);
+        using var client = Client();
+        var email = Email();
+        await EnrollAsync(client, email);
         Assert.Equal("Healthy", await client.GetStringAsync("/health/ready"));
 
         await client.PostAsJsonAsync("/api/auth/password-reset/request", new { email });
@@ -207,13 +219,27 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
 
         public IReadOnlyList<(string To, string Subject, string Body)> Sent
         {
-            get { lock (_gate) return [.. _sent]; }
+            get
+            {
+                lock (_gate)
+                {
+                    return [.. _sent];
+                }
+            }
         }
 
         public Task SendIdentityAsync(string toEmail, string subject, string body, CancellationToken cancellationToken = default)
         {
-            if (Fail) throw new IOException("Simulated SMTP outage");
-            lock (_gate) _sent.Add((toEmail, subject, body));
+            if (Fail)
+            {
+                throw new IOException("Simulated SMTP outage");
+            }
+
+            lock (_gate)
+            {
+                _sent.Add((toEmail, subject, body));
+            }
+
             return Task.CompletedTask;
         }
     }

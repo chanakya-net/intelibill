@@ -116,7 +116,9 @@ internal sealed class ReconciliationIssueRepository(ApplicationDbContext context
         }
 
         if (Context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("The reconciliation case lock must be taken inside a transaction.");
+        }
 
         // The budget covers this lock and every row the resolution writes at save.
         await Context.SetLocalConfigAsync("lock_timeout", DatabaseLockTimeouts.Value(Context, LockWait.Standard), cancellationToken);
@@ -160,7 +162,9 @@ internal sealed class ReconciliationIssueRepository(ApplicationDbContext context
     {
         var query = DbSet.AsNoTracking().Where(i => i.ShopId == shopId);
         if (createdBy is { } creator)
+        {
             query = query.Where(i => i.CreatedBy == creator);
+        }
 
         query = filter switch
         {
@@ -186,7 +190,9 @@ internal sealed class ReconciliationIssueRepository(ApplicationDbContext context
         var query = DbSet.AsNoTracking()
             .Where(i => i.ShopId == shopId && i.Status != ReconciliationCaseStatus.Resolved);
         if (createdBy is { } creator)
+        {
             query = query.Where(i => i.CreatedBy == creator);
+        }
 
         return await query.CountAsync(cancellationToken);
     }

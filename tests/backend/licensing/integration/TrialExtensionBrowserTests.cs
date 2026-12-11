@@ -109,7 +109,10 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in new[] { "x", "playwright", "test", "--config", Config, "--grep", "@" + phase })
+        {
             start.ArgumentList.Add(argument);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(run.Root, "node_modules");
         start.Environment["ADMIN_RECOVERY_ADMIN_WEB"] = run.Admin;
         start.Environment["ADMIN_RECOVERY_PROOF_FILE"] = Path.Combine(run.Temporary, "proof");
@@ -151,8 +154,11 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
         Assert.Equal(1L, stock);
         await WriteEvidenceAsync(run, "postgres-evidence.json", new
         {
-            environment = "Local Testcontainers PostgreSQL", persisted, originalFactsUnchanged = true,
-            merchantMembershipsUnchanged = true, observeOnlyStockBatchesAtExpiry = stock,
+            environment = "Local Testcontainers PostgreSQL",
+            persisted,
+            originalFactsUnchanged = true,
+            merchantMembershipsUnchanged = true,
+            observeOnlyStockBatchesAtExpiry = stock,
         }, ct);
         await RecordBuildAsync(run, ct);
         var observations = new Dictionary<string, JsonElement>();
@@ -178,7 +184,8 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
         var adminIndex = Path.Combine(run.Root, "dist/ADMIN/browser/index.html");
         await WriteEvidenceAsync(run, "build-evidence.json", new
         {
-            sha, merchantBuildId = worker.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
+            sha,
+            merchantBuildId = worker.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
             adminIndexSha256 = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(adminIndex, ct))),
             lifecycleClock = new { start = ShopTrialFixture.Start, originalEnd = OriginalEnd, extendedEnd = ExtendedEnd },
             provenance = "Local Chromium, shipping web builds, real Kestrel applications and PostgreSQL fixtures.",
@@ -207,6 +214,8 @@ internal sealed class TrialExtensionBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("TRIAL_EXTENSION_RUN_BROWSER") != "1")
+        {
             Skip = "Set TRIAL_EXTENSION_RUN_BROWSER=1 after building both shipping applications.";
+        }
     }
 }

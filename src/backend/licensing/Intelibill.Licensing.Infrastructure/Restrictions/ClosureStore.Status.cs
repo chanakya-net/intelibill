@@ -27,7 +27,10 @@ internal sealed partial class ClosureStore
                 persistedRow.RecordedAt))
             .SingleOrDefaultAsync(ct);
         if (row is null)
+        {
             return null;
+        }
+
         var saved = await ReadSavedAsync(row, ct);
         return new(
                 account,

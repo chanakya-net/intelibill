@@ -43,19 +43,32 @@ internal static class AccessStatusFixture
             try
             {
                 if (OnDispose is not null)
+                {
                     await OnDispose();
+                }
+
                 if (OwnsMerchant)
+                {
                     await Merchant.DisposeAsync();
+                }
+
                 if (OwnsLicensing)
+                {
                     await Licensing.DisposeAsync();
+                }
+
                 await Fixture.DisposeAsync();
                 if (OwnsSlot && Slot?.NestedMerchantDatabaseName is { } nestedMerchant)
+                {
                     await Database.DropDatabaseAsync(nestedMerchant);
+                }
             }
             finally
             {
                 if (OwnsSlot)
+                {
                     Slot?.Dispose();
+                }
             }
         }
     }
@@ -142,9 +155,15 @@ internal static class AccessStatusFixture
         catch
         {
             if (fixture is not null)
+            {
                 await fixture.DisposeAsync();
+            }
+
             if (ownsSlot)
+            {
                 leasedSlot.Dispose();
+            }
+
             throw;
         }
     }
@@ -159,7 +178,9 @@ internal static class AccessStatusFixture
         {
             await using var db = MerchantDb(host);
             if (existingShop is { } shared)
+            {
                 shopId = shared;
+            }
             else
             {
                 var shop = Shop.Create("Status Fixture Shop", "Fixture Road", "Bengaluru", "Karnataka", "560001", null, null, null);
@@ -275,7 +296,10 @@ internal static class AccessStatusFixture
         }
 
         if (seed.Basis is not null)
+        {
             await InsertFactsAsync(connection, account, term, seed);
+        }
+
         return term;
     }
 

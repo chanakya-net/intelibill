@@ -24,11 +24,15 @@ public sealed class GetItemsQueryHandler(
     {
         var caller = await userRepository.GetByIdWithDetailsAsync(query.UserId, cancellationToken);
         if (caller is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var callerMembership = caller.ShopMemberships.FirstOrDefault(sm => sm.ShopId == query.ActiveShopId);
         if (callerMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ActiveShopId, cancellationToken);
         var minimumHsnDigits = await GstGapRules.ResolveMinimumHsnDigitsAsync(

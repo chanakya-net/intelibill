@@ -75,10 +75,15 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
             new(0m, total, [], 0m, 0m, total), [InvoiceDeclaration.NotRegisteredUnderGst], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
             GstReturnMonth.Of(sale.BusinessDate));
         db.AddRange(customer, item, batch, stock, sale);
-        if (paid < total) db.Add(CustomerLedgerEntry.Create(shop, customer.Id, sale.Id, CustomerLedgerEntryType.SaleDue, total - paid, sale.BusinessDate, null, actor).Value);
+        if (paid < total)
+        {
+            db.Add(CustomerLedgerEntry.Create(shop, customer.Id, sale.Id, CustomerLedgerEntryType.SaleDue, total - paid, sale.BusinessDate, null, actor).Value);
+        }
+
         await db.SaveChangesAsync();
         var rollout = factory.Services.GetRequiredService<IOptionsMonitor<SaleCancellationOptions>>().CurrentValue;
-        rollout.Enabled = true; rollout.AllowedShopIds = [shop];
+        rollout.Enabled = true;
+        rollout.AllowedShopIds = [shop];
         return new(client, shop, actor, sale, batch.Id, customer.Id);
     }
     private static object Request(Seed s, string key = "cancel-key", uint? version = null, bool goods = true, bool? cash = null, string reason = "Mistaken entry") => new { operationKey = key, expectedVersion = version ?? s.Sale.Version, reason, goodsRecoveredConfirmed = goods, cashRefundConfirmed = cash ?? s.Sale.PaidAmount > 0m };
@@ -94,7 +99,10 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
     });
     private static Task<HttpResponseMessage> CollectAsync(Seed s, bool allocated) => s.Client.PostAsJsonAsync($"/api/customers/{s.CustomerId}/payments", new
     {
-        operationKey = "collect-key", amount = 20m, paymentDate = s.Sale.BusinessDate, method = "Cash",
+        operationKey = "collect-key",
+        amount = 20m,
+        paymentDate = s.Sale.BusinessDate,
+        method = "Cash",
         allocations = allocated ? new[] { new { targetId = s.Sale.Id, amount = 20m } } : []
     });
     private static bool Cancelling(ChangeTracker t) => t.Entries<SaleCancellation>().Any(e => e.State == EntityState.Added);
@@ -128,9 +136,20 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
             () => cancelFirst ? CancelAsync(s) : CollectAsync(s, allocated),
             () => cancelFirst ? CollectAsync(s, allocated) : CancelAsync(s));
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
-        if (cancelFirst && !allocated) Assert.Equal(HttpStatusCode.OK, second.StatusCode);
-        else Assert.False(second.IsSuccessStatusCode, await second.Content.ReadAsStringAsync());
-        if (!cancelFirst) Assert.Contains("CollectionsRequireReview", await second.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        if (cancelFirst && !allocated)
+        {
+            Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        }
+        else
+        {
+            Assert.False(second.IsSuccessStatusCode, await second.Content.ReadAsStringAsync());
+        }
+
+        if (!cancelFirst)
+        {
+            Assert.Contains("CollectionsRequireReview", await second.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
         await AssertEffectsAsync(s, cancelFirst, cancelFirst ? (allocated ? 0m : -20m) : 180m,
             cancelFirst && allocated ? 0 : 1, !cancelFirst && allocated ? 1 : 0);
     }
@@ -144,7 +163,11 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
         var (first, second) = await RaceAsync(Cancelling, () => CancelAsync(s), () => CancelAsync(s, sameKey ? "cancel-key" : "another-key"));
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(sameKey ? HttpStatusCode.OK : HttpStatusCode.Conflict, second.StatusCode);
-        if (sameKey) Assert.Equal(await first.Content.ReadAsStringAsync(), await second.Content.ReadAsStringAsync());
+        if (sameKey)
+        {
+            Assert.Equal(await first.Content.ReadAsStringAsync(), await second.Content.ReadAsStringAsync());
+        }
+
         await AssertEffectsAsync(s, true, 0m, 0, 0);
         await using var scope = factory.Services.CreateAsyncScope();
         Assert.Single(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().OperationReceipts.ToListAsync());
@@ -207,14 +230,18 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
             // A real stock count commits without the sale lock, changing xmin after cancellation read.
             var count = await s.Client.PostAsJsonAsync($"/api/inventory/batches/{s.BatchId}/count", new
             {
-                expectedVersion = batch.Version, countedQuantity = 7m, reason = "Physical count", operationKey = "count-key",
+                expectedVersion = batch.Version,
+                countedQuantity = 7m,
+                reason = "Physical count",
+                operationKey = "count-key",
             });
             Assert.True(count.IsSuccessStatusCode, await count.Content.ReadAsStringAsync());
         }
         finally { pause.Release(); }
         var response = await pending.WaitAsync(TimeSpan.FromSeconds(20));
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        await using var final = factory.Services.CreateAsyncScope(); var data = final.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var final = factory.Services.CreateAsyncScope();
+        var data = final.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(7m, (await data.InventoryBatches.SingleAsync()).Quantity);
         Assert.Equal(7m, (await data.Inventory.SingleAsync()).Quantity);
         Assert.Equal(SaleStatus.Posted, (await data.Sales.SingleAsync()).Status);
@@ -259,7 +286,8 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
 
     private async Task AssertEffectsAsync(Seed s, bool cancelled, decimal balance, int receipts, int allocations)
     {
-        await using var scope = factory.Services.CreateAsyncScope(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var cancellation = await db.Set<SaleCancellation>().SingleOrDefaultAsync();
         Assert.Equal(cancelled, cancellation is not null);
         var returned = await db.SaleReturns.SingleOrDefaultAsync();
@@ -290,7 +318,8 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
         }
 
         var secondTask = Task.Run(second);
-        try { await WaitForFinishOrLockWaitAsync(secondTask); }
+        try
+        { await WaitForFinishOrLockWaitAsync(secondTask); }
         finally { pause.Release(); }
 
         var responses = await Task.WhenAll(firstTask, secondTask).WaitAsync(TimeSpan.FromSeconds(30));
@@ -305,7 +334,9 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
         while (DateTime.UtcNow < deadline)
         {
             if (competitor.IsCompleted)
+            {
                 return;
+            }
 
             // A backend blocked by another's row lock — the competitor queued behind the held
             // request — rather than anything merely waiting on some lock.
@@ -314,7 +345,9 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
                     "SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend' AND cardinality(pg_blocking_pids(pid)) > 0")
                 .SingleAsync();
             if (waiting > 0)
+            {
                 return;
+            }
 
             await Task.Delay(20);
         }

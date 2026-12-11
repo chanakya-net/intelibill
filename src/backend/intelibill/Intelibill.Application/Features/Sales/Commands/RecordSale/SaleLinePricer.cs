@@ -28,12 +28,16 @@ public sealed class SaleLinePricer(
         var validationResultOrError = await saleLineValidator.ValidateLinesAsync(
             command.ShopId, command.Items, warnings, cancellationToken, mode: mode);
         if (validationResultOrError.IsError)
+        {
             return validationResultOrError.Errors;
+        }
 
         var validatedLines = validationResultOrError.Value.Lines;
         var hsnCheck = SaleLineHsn.CheckClientAgrees(validatedLines, mode);
         if (hsnCheck.IsError)
+        {
             return hsnCheck.Errors;
+        }
 
         var expiryAuthorization = await expiryGuard.AuthorizeAsync(
             command.ShopId,
@@ -42,7 +46,11 @@ public sealed class SaleLinePricer(
             validatedLines,
             command.ExpiryApprovals,
             cancellationToken);
-        if (expiryAuthorization.IsError) return expiryAuthorization.Errors;
+        if (expiryAuthorization.IsError)
+        {
+            return expiryAuthorization.Errors;
+        }
+
         var itemById = validatedLines
             .Where(l => l.Item is not null)
             .Select(l => l.Item!)

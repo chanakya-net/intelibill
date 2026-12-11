@@ -35,8 +35,10 @@ public sealed partial class HistoricalOfflineSyncLicensingTests
         var detail = await client.GetFromJsonAsync<JsonElement>(path, Ct);
         using var resolve = await client.PostAsJsonAsync(path + "/resolve", new
         {
-            operationId = Guid.NewGuid().ToString("N"), expectedVersion = detail.GetProperty("version").GetUInt32(),
-            action = "RetryHistoricalLease", reason = "Original period reopened",
+            operationId = Guid.NewGuid().ToString("N"),
+            expectedVersion = detail.GetProperty("version").GetUInt32(),
+            action = "RetryHistoricalLease",
+            reason = "Original period reopened",
         }, Ct);
         await ReadSuccessAsync(resolve);
         await using var db = Open(Migrator);
@@ -144,8 +146,10 @@ public sealed partial class HistoricalOfflineSyncLicensingTests
             detail.GetProperty("availableActions").EnumerateArray().Select(x => x.GetString()!));
         using var resolve = await client.PostAsJsonAsync(path + "/resolve", new
         {
-            operationId = Guid.NewGuid().ToString("N"), expectedVersion = detail.GetProperty("version").GetUInt32(),
-            action = "RetryHistoricalLease", reason = "Verify original permit",
+            operationId = Guid.NewGuid().ToString("N"),
+            expectedVersion = detail.GetProperty("version").GetUInt32(),
+            action = "RetryHistoricalLease",
+            reason = "Verify original permit",
         }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, resolve.StatusCode);
         var body = await resolve.Content.ReadAsStringAsync(Ct);
@@ -216,8 +220,10 @@ public sealed partial class HistoricalOfflineSyncLicensingTests
         Assert.Contains("RetryHistoricalLease", detail.GetProperty("availableActions").EnumerateArray().Select(x => x.GetString()));
         using var resolve = await client.PostAsJsonAsync(path + "/resolve", new
         {
-            operationId = Guid.NewGuid().ToString("N"), expectedVersion = detail.GetProperty("version").GetUInt32(),
-            action = "RetryHistoricalLease", reason = "Device clock was within skew allowance",
+            operationId = Guid.NewGuid().ToString("N"),
+            expectedVersion = detail.GetProperty("version").GetUInt32(),
+            action = "RetryHistoricalLease",
+            reason = "Device clock was within skew allowance",
         }, Ct);
         await ReadSuccessAsync(resolve);
         await using var db = Open(Migrator);
@@ -250,8 +256,10 @@ public sealed partial class HistoricalOfflineSyncLicensingTests
         var detail = await client.GetFromJsonAsync<JsonElement>(path, Ct);
         using var resolve = await client.PostAsJsonAsync(path + "/resolve", new
         {
-            operationId = Guid.NewGuid().ToString("N"), expectedVersion = detail.GetProperty("version").GetUInt32(),
-            action = "RetryHistoricalLease", reason = "Device clock exceeded skew allowance",
+            operationId = Guid.NewGuid().ToString("N"),
+            expectedVersion = detail.GetProperty("version").GetUInt32(),
+            action = "RetryHistoricalLease",
+            reason = "Device clock exceeded skew allowance",
         }, Ct);
         Assert.Equal(HttpStatusCode.Conflict, resolve.StatusCode);
         var body = await resolve.Content.ReadAsStringAsync(Ct);

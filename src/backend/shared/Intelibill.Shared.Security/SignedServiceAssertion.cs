@@ -41,7 +41,10 @@ public static class SignedServiceAssertion
         byte[] body, TimeProvider clock, Func<string, string?> resolve)
     {
         if (token is null || token.Length > TokenLimit || token.Split('.') is not [var head, var data, var signature])
+        {
             return null;
+        }
+
         try
         {
             var header = JsonSerializer.Deserialize<Header>(Decode(head), EntitlementSnapshotsV1.Json);
@@ -49,15 +52,24 @@ public static class SignedServiceAssertion
             if (header is not { Alg: "RS256" } || header.Typ != purpose.Type ||
                 !MerchantBillingDelegationV1.IsKeyId(header.Kid) || claims is null ||
                 !Matches(claims, purpose, path, Digest(body), clock.GetUtcNow().ToUnixTimeSeconds()))
+            {
                 return null;
+            }
 
             var pem = resolve(header.Kid);
-            if (pem is null) return null;
+            if (pem is null)
+            {
+                return null;
+            }
+
             using var rsa = RSA.Create();
             rsa.ImportFromPem(pem);
             if (rsa.KeySize is < 2048 or > 4096 || !rsa.VerifyData(Encoding.ASCII.GetBytes(head + "." + data),
                 Decode(signature), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
+            {
                 return null;
+            }
+
             return new(claims.Jti, header.Kid, rsa.ExportSubjectPublicKeyInfoPem(),
                 DateTimeOffset.FromUnixTimeSeconds(claims.Iat), DateTimeOffset.FromUnixTimeSeconds(claims.Exp),
                 claims.Digest, token);
@@ -79,9 +91,16 @@ public static class SignedServiceAssertion
     private static byte[] Decode(string text)
     {
         if (text.Length == 0 || text.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_')))
+        {
             throw new FormatException();
+        }
+
         var bytes = Base64Url.DecodeFromChars(text);
-        if (Encode(bytes) != text) throw new FormatException();
+        if (Encode(bytes) != text)
+        {
+            throw new FormatException();
+        }
+
         return bytes;
     }
 

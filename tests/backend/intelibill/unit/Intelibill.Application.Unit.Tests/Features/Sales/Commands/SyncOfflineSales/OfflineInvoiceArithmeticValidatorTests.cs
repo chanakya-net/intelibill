@@ -21,7 +21,10 @@ public class OfflineInvoiceArithmeticValidatorTests
     {
         var names = new TheoryData<string>();
         foreach (var testCase in Version1Cases.Value)
+        {
             names.Add(testCase.GetProperty("name").GetString()!);
+        }
+
         return names;
     }
 

@@ -41,9 +41,17 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) :
         var cancellation = NewCancellation(shop.Id, sale.Id, actor, ledger.Id,
             [new(shop.Id, sale.Id, sale.Items[0].Id, item.Id, batch.Id, movement.Id, 2m, "Sugar", "KGS", 60m, 200m, 120m)]);
         var line = Assert.Single(cancellation.Lines);
-        if (!existingShopId.HasValue) db.Add(shop);
+        if (!existingShopId.HasValue)
+        {
+            db.Add(shop);
+        }
+
         db.AddRange(customer, item, batch, sale, ledger, movement);
-        if (persistCancellation) db.Add(cancellation);
+        if (persistCancellation)
+        {
+            db.Add(cancellation);
+        }
+
         await db.SaveChangesAsync();
         return new(shop, sale, cancellation, line, movement, ledger);
     }
@@ -198,7 +206,9 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) :
             Assert.Equal(true, await policy.ExecuteScalarAsync());
         }
         await using (var read = new NpgsqlCommand($"select count(*) from {table}", connection))
+        {
             Assert.Equal(1L, await read.ExecuteScalarAsync());
+        }
         // RLS applies before uniqueness or FK validation; an invisible row is not copied.
         var id = table == "sale_cancellations" ? foreign.Cancellation.Id : foreign.Line.Id;
         await using (var insert = new NpgsqlCommand($"insert into {table} select * from {table} where id=@id", connection))
@@ -218,7 +228,10 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) :
             Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
         }
         await using (var clear = new NpgsqlCommand("select set_config('app.active_shop_id', '', false)", connection))
+        {
             await clear.ExecuteScalarAsync();
+        }
+
         await using var blankRead = new NpgsqlCommand($"select count(*) from {table}", connection);
         Assert.Equal(0L, await blankRead.ExecuteScalarAsync());
     }

@@ -14,7 +14,11 @@ internal sealed class SmtpEmailService(
     public async Task SendIdentityAsync(string toEmail, string subject, string body, CancellationToken cancellationToken = default)
     {
         var settings = options.Value;
-        if (!settings.Enabled) throw new InvalidOperationException("Email delivery is disabled.");
+        if (!settings.Enabled)
+        {
+            throw new InvalidOperationException("Email delivery is disabled.");
+        }
+
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(settings.FromName, settings.FromEmail));
         message.To.Add(MailboxAddress.Parse(toEmail));
@@ -22,7 +26,11 @@ internal sealed class SmtpEmailService(
         message.Body = new TextPart(TextFormat.Plain) { Text = body };
         await using var client = smtpClientFactory.Create();
         await client.ConnectAsync(settings.Host, settings.Port, SocketOptionsFor(settings), cancellationToken);
-        if (!settings.LocalCapture) await client.AuthenticateAsync(settings.Username, settings.Password, cancellationToken);
+        if (!settings.LocalCapture)
+        {
+            await client.AuthenticateAsync(settings.Username, settings.Password, cancellationToken);
+        }
+
         await client.SendAsync(message, cancellationToken);
         await client.DisconnectAsync(true, cancellationToken);
     }

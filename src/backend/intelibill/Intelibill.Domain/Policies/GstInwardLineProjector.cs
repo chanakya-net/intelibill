@@ -71,7 +71,9 @@ public static class GstInwardLineProjector
         DateTimeOffset at)
     {
         if (originals.Any(line => line.EntryKind is not GstProjectionEntryKind.Original))
+        {
             throw new ArgumentException("A reversal requires original inward lines.", nameof(originals));
+        }
 
         return originals.Select(line => Reverse(line, bookingDate, returnMonth, actor, at)).ToArray();
     }

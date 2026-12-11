@@ -17,15 +17,21 @@ public sealed class GetSaleByReturnNumberQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.UserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var saleReturn = await saleReturnRepository.GetByReturnNumberAsync(
             query.ShopId,

@@ -138,8 +138,15 @@ public sealed class ProfitLossExcelExportRenderer : IProfitLossExcelExportRender
     private static void WriteSummaryRow(IXLWorksheet worksheet, int row, string label, decimal? value, bool currency)
     {
         worksheet.Cell(row, 1).Value = label;
-        if (value.HasValue) worksheet.Cell(row, 2).Value = value.Value;
-        else worksheet.Cell(row, 2).Value = "Not available";
+        if (value.HasValue)
+        {
+            worksheet.Cell(row, 2).Value = value.Value;
+        }
+        else
+        {
+            worksheet.Cell(row, 2).Value = "Not available";
+        }
+
         worksheet.Cell(row, 2).Style.NumberFormat.Format = currency ? "#,##0.00" : "0.##";
     }
 
@@ -198,12 +205,21 @@ public sealed class ProfitLossExcelExportRenderer : IProfitLossExcelExportRender
         worksheet.Cell(rowNumber, 13).Value = string.Join(", ", new[] {
             row.IsReversal ? "Reversal" : null,
             economics.HasUnmodeledServiceCost ? "Service costs unmodeled" : null }.OfType<string>());
-        for (var col = 5; col <= 12; col++) worksheet.Cell(rowNumber, col).Style.NumberFormat.Format = col is 10 or 11 ? "0.##" : "#,##0.00";
+        for (var col = 5; col <= 12; col++)
+        {
+            worksheet.Cell(rowNumber, col).Style.NumberFormat.Format = col is 10 or 11 ? "0.##" : "#,##0.00";
+        }
 
         void Set(int col, decimal? value)
         {
-            if (value.HasValue) worksheet.Cell(rowNumber, col).Value = value.Value;
-            else worksheet.Cell(rowNumber, col).Value = "Not available";
+            if (value.HasValue)
+            {
+                worksheet.Cell(rowNumber, col).Value = value.Value;
+            }
+            else
+            {
+                worksheet.Cell(rowNumber, col).Value = "Not available";
+            }
         }
     }
 

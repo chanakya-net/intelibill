@@ -14,9 +14,15 @@ public sealed class ExpenseRepository(ApplicationDbContext context) : IExpenseRe
     public async Task<RowLockOutcome> LockForCorrectionAsync(Guid shopId, Guid expenseId, CancellationToken ct = default)
     {
         if (!context.Database.IsNpgsql())
+        {
             return RowLockOutcome.Acquired;
+        }
+
         if (context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Expense lock requires a transaction.");
+        }
+
         var previous = await context.ReadLockTimeoutAsync(ct);
         await context.SetLockTimeoutAsync(LockWait.Standard, ct);
         try
@@ -29,7 +35,10 @@ public sealed class ExpenseRepository(ApplicationDbContext context) : IExpenseRe
                 .ToListAsync(ct);
             await context.SetLocalConfigAsync("lock_timeout", previous, ct);
             if (ids.Count == 0)
+            {
                 return RowLockOutcome.NotFound;
+            }
+
             var expense = await context.Expenses
                 .SingleAsync(e => e.Id == expenseId
                     && e.ShopId == shopId, ct);

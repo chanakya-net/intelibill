@@ -37,7 +37,10 @@ public sealed class ReadAccessAttentionQueryHandler(
 
         var validated = ValidateSelectionAndCursor(caller, request, grant.Value);
         if (validated.IsError)
+        {
             return validated.Errors;
+        }
+
         var (selection, cursor) = validated.Value;
 
         var evaluatedAt = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);

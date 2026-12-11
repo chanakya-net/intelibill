@@ -43,7 +43,10 @@ public sealed partial class PaymentReviewTests
 
         var command = await RecoveryCommandAsync(finance, path);
         if (!manual)
+        {
             command = await ExerciseRecoveryFencesAsync(fixture, held, finance, path, command);
+        }
+
         using var accepted = await ComplimentaryGrantFixture.PostAsync(finance, path + "/decisions", command);
         Assert.True(accepted.StatusCode == HttpStatusCode.Created, await accepted.Content.ReadAsStringAsync());
         var applied = await StatusAsync(held.Package.Payer.Client, held.Quote);
@@ -154,7 +157,9 @@ public sealed partial class PaymentReviewTests
     private static void AssertContractShape(JsonElement checkout, string phase)
     {
         foreach (var field in ReviewContract().GetProperty(phase).EnumerateObject())
+        {
             Assert.Equal(field.Value.GetRawText(), checkout.GetProperty(field.Name).GetRawText());
+        }
     }
 
     internal static async Task<HeldRenewal> HoldRenewalAsync(SubscriptionRenewalFixture fixture, bool manual)
@@ -173,7 +178,10 @@ public sealed partial class PaymentReviewTests
                 Grouped: true, Capacity: 3));
         var second = await AccessStatusFixture.SignInAsync(fixture.Hosts, Intelibill.Domain.Enums.ShopRole.Owner);
         foreach (var shop in new[] { payer, second })
+        {
             await EntitlementDeliveryFixture.LinkAsync(account, payer, shop, prior);
+        }
+
         await fixture.Checkout.Delivery.DrainAsync(source: true);
         await fixture.Checkout.Delivery.DrainAsync(source: false);
         var plan = await CheckoutQuoteTests.PublishPlanAsync(fixture.Checkout.Trial);

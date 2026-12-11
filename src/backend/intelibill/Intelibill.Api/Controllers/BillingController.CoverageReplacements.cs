@@ -15,7 +15,11 @@ public sealed partial class BillingController
     public async Task<IActionResult> CoverageReplacements(Guid accountId, Guid termId,
         [FromServices] IMerchantCoverageReplacements replacements, CancellationToken ct, [FromQuery] int page = 1)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await replacements.ReplacementsAsync(caller, accountId, termId, page, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -27,7 +31,11 @@ public sealed partial class BillingController
     public async Task<IActionResult> ScheduleReplacement(Guid accountId, Guid termId, ScheduleCoverageReplacementV1 command,
         [FromServices] IMerchantCoverageReplacements replacements, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await replacements.ScheduleReplacementAsync(caller, accountId, termId, command, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -37,7 +45,11 @@ public sealed partial class BillingController
     public async Task<IActionResult> RecoverReplacement(Guid accountId, Guid termId, Guid key,
         [FromServices] IMerchantCoverageReplacements replacements, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await replacements.RecoverReplacementAsync(caller, accountId, termId, key, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -70,7 +82,11 @@ public sealed partial class BillingController
     private async Task<IActionResult> ReplacementDecisionAsync(Guid account, Guid shop, Guid replacement, ShopAffiliationConsentAction action,
         Guid key, IMerchantCoverageReplacements changes, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await changes.ReplacementConsentAsync(caller, account, shop, replacement, action, key, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }

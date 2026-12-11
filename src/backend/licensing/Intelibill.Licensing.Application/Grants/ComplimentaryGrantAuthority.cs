@@ -22,10 +22,20 @@ internal static class ComplimentaryGrantAuthority
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
+        {
             return Errors.Admin.SessionEnded;
-        if (!actor.Capabilities.HasFlag(AdminCapability.LicensingManager)) return Errors.Grant.AccessDenied;
+        }
+
+        if (!actor.Capabilities.HasFlag(AdminCapability.LicensingManager))
+        {
+            return Errors.Grant.AccessDenied;
+        }
+
         if (recentMfa && !new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))
+        {
             return Errors.Grant.RecentMfaRequired;
+        }
+
         return null;
     }
 }

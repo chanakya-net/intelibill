@@ -44,14 +44,20 @@ public sealed partial class ReviewedShopReopeningTests(LicensingPostgreSqlFixtur
         Assert.Equal(0L, await fixture.Trial.CountAsync("trial_history"));
         foreach (var sql in new[] { "UPDATE operational_closure_reopenings SET reason = 'changed'",
             "DELETE FROM operational_closure_reopenings", "TRUNCATE operational_closure_reopenings" })
+        {
             await AssertAuditCannotBeChangedAsync(fixture, sql);
+        }
     }
 
     internal static async Task<(Merchant Owner, Guid Account, string Route)> CloseAsync(
         EntitlementDeliveryFixture fixture, DateTimeOffset at, bool paid = true, bool till = false)
     {
         var (owner, account) = await OpenShopAsync(fixture, at, paid);
-        if (till) await RestrictionPropagationTests.OpenTillAsync(fixture, owner);
+        if (till)
+        {
+            await RestrictionPropagationTests.OpenTillAsync(fixture, owner);
+        }
+
         return (owner, account, await CloseShopAsync(owner, account));
     }
 
@@ -111,7 +117,10 @@ public sealed partial class ReviewedShopReopeningTests(LicensingPostgreSqlFixtur
         catalogue.Clock.Advance(TimeSpan.FromMilliseconds(10));
         // Invitation and TOTP helpers advance the provider clock. Drain only once that outbox work is due.
         if (fixture.Transport.LeaseClock.Now < catalogue.Clock.GetUtcNow())
+        {
             fixture.Transport.LeaseClock.Now = catalogue.Clock.GetUtcNow();
+        }
+
         return admin;
     }
 
@@ -120,7 +129,10 @@ public sealed partial class ReviewedShopReopeningTests(LicensingPostgreSqlFixtur
         // Closure and provider console share wall time in production. Their fixture hosts use separate clocks.
         var clock = fixture.Trial.Catalogue.Clock;
         var offset = fixture.AuthClock.GetUtcNow() - clock.GetUtcNow();
-        if (offset > TimeSpan.Zero) clock.Advance(offset);
+        if (offset > TimeSpan.Zero)
+        {
+            clock.Advance(offset);
+        }
     }
 
     internal static async Task<JsonElement> PreviewAsync(SessionRefreshCookieBrowser admin, string route)
@@ -135,14 +147,19 @@ public sealed partial class ReviewedShopReopeningTests(LicensingPostgreSqlFixtur
     {
         var closedAt = impact.GetProperty("closedAt").GetDateTimeOffset();
         if (owner.DelegationClock is { } clock && clock.Now <= closedAt)
+        {
             clock.Now = closedAt.AddMilliseconds(1);
+        }
+
         var closure = impact.GetProperty("closureId").GetGuid();
         var path = $"/api/licensing/shops/{owner.ShopId:D}/reopening-requests";
         var available = await owner.Client.GetFromJsonAsync<JsonElement>(path);
         Assert.Contains(available.EnumerateArray(), item => item.GetProperty("closureId").GetGuid() == closure);
         using var issued = await owner.Client.PostAsJsonAsync($"{path}/{closure:D}", new
         {
-            operationKey = Guid.NewGuid(), displayName = "Billing Fixture", confirmed = true,
+            operationKey = Guid.NewGuid(),
+            displayName = "Billing Fixture",
+            confirmed = true,
         });
         Assert.True(issued.IsSuccessStatusCode, await issued.Content.ReadAsStringAsync());
         var receipt = await issued.Content.ReadFromJsonAsync<JsonElement>();

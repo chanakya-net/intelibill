@@ -29,7 +29,8 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         var sourcePid = await barrier.WaitForArrivalAsync();
         var closing = setup.Client.PostAsJsonAsync($"/api/tills/sessions/{setup.Session.Id}/close", new { countedCash = 1000m, expectedVersion = setup.Session.Version, operationKey = "source-before-close" });
         await barrier.WaitForBlockedByAsync(sourcePid);
-        Assert.False(posting.IsCompleted); Assert.False(closing.IsCompleted);
+        Assert.False(posting.IsCompleted);
+        Assert.False(closing.IsCompleted);
         await barrier.ReleaseAsync();
         using var source = await posting.WaitAsync(TimeSpan.FromSeconds(15));
         Assert.True(source.IsSuccessStatusCode, await source.Content.ReadAsStringAsync());
@@ -213,7 +214,10 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         var posting = setup.Client.PostAsJsonAsync("/api/sales", setup.Request());
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         while (!await setup.App.Db.Database.SqlQuery<bool>($"SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type='Lock' AND query LIKE '%FROM till_sessions%' AND pid <> pg_backend_pid()) AS \"Value\"").SingleAsync(timeout.Token))
+        {
             await Task.Delay(10, timeout.Token);
+        }
+
         Assert.False(posting.IsCompleted);
         await tx.CommitAsync();
         using var response = await posting.WaitAsync(TimeSpan.FromSeconds(10));
@@ -267,7 +271,8 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         var client = await OpenShopAsync(factory);
         var (shop, service, actor) = await SeedSaleAsync(factory, client);
         var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true; options.AllowedShopIds = [shop];
+        options.Enabled = true;
+        options.AllowedShopIds = [shop];
         await OptInAsync(factory.MigratorConnectionString, shop);
         var app = new TillTestContext(factory.MigratorConnectionString, shop, new TillTestClock { Now = DateTimeOffset.UtcNow });
         var session = await app.OpenAsync(shop, actor, (await app.CreateAsync(shop, actor)).Id);
@@ -293,7 +298,10 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
 
     private static object Request(Guid service) => new
     {
-        idempotencyKey = Guid.NewGuid().ToString(), paymentMethod = "Cash", paidAmount = 300m, dueAmount = 0m,
+        idempotencyKey = Guid.NewGuid().ToString(),
+        paymentMethod = "Cash",
+        paidAmount = 300m,
+        dueAmount = 0m,
         items = new[] { new { barcode = "SERVICE", batchNumber = "", itemName = "Repair", quantity = 1m, costPrice = 0m,
             salesPrice = 300m, mrp = 0m, taxRatePercent = 0m, isPriceIncludingTax = false,
             inventoryBatchId = Guid.Empty, lineType = "Service", serviceId = service } }

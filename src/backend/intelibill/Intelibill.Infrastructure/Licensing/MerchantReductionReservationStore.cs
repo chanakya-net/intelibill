@@ -36,16 +36,25 @@ internal sealed partial class MerchantReductionReservationStore(
     {
         if (request.ExpiresAt <= transportClock.GetUtcNow()
                 || request.ExpiresAt > proof.ExpiresAt)
+        {
             return Error.Unauthorized("Reduction.Replayed");
+        }
+
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.SetLocalConfigAsync("app.entitlement_account_id", request.AccountId.ToString("D"), ct);
         var shopIds = request.Shops
             .Select(s => s.ShopId).ToArray();
         var entered = await fence.EnterObservationAsync(request.AccountId, shopIds, ct);
         if (entered.IsError)
+        {
             return entered.Errors;
+        }
+
         if (!await projection.ConsumeAsync(proof, ct))
+        {
             return Error.Unauthorized("Reduction.Replayed");
+        }
+
         var rows = await db.ReductionObserveShops(request.AccountId, shopIds)
             .AsNoTracking()
             .Select(
@@ -57,7 +66,10 @@ internal sealed partial class MerchantReductionReservationStore(
                 (bool)persistedRow.HasPendingAffiliation!)).ToDictionaryAsync(r => r.ShopId, ct);
         if (transportClock.GetUtcNow() >= proof.ExpiresAt
                 || transportClock.GetUtcNow() >= request.ExpiresAt)
+        {
             return Error.Unauthorized("Reduction.Replayed");
+        }
+
         await tx.CommitAsync(ct);
         var items = request.Shops
             .Select(
@@ -94,9 +106,15 @@ internal sealed partial class MerchantReductionReservationStore(
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var entered = await projection.EnterAsync(page.AccountId, page.RoutingShopId, ct);
         if (entered.IsError)
+        {
             return entered.Errors;
+        }
+
         if (!await projection.ConsumeAsync(proof, ct))
+        {
             return Error.Unauthorized("Reduction.Replayed");
+        }
+
         var prior = await db.Set<ReductionManifestPageRecord>()
             .AsNoTracking()
             .Where(
@@ -110,17 +128,29 @@ internal sealed partial class MerchantReductionReservationStore(
         {
             if (prior.EventId != page.EventId
                     || prior.Digest != proof.Digest)
+            {
                 return Error.Conflict("Reduction.CommandMismatch");
+            }
+
             if (transportClock.GetUtcNow() >= proof.ExpiresAt)
+            {
                 return Error.Unauthorized("Reduction.Replayed");
+            }
+
             await tx.CommitAsync(ct);
             return Result.Success;
         }
 
         if (!await SaveManifestPageAsync(page, body, proof, ct))
+        {
             return Error.Conflict("Reduction.CommandMismatch");
+        }
+
         if (transportClock.GetUtcNow() >= proof.ExpiresAt)
+        {
             return Error.Unauthorized("Reduction.Replayed");
+        }
+
         await tx.CommitAsync(ct);
         return Result.Success;
     }
@@ -134,15 +164,24 @@ internal sealed partial class MerchantReductionReservationStore(
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var entered = await projection.EnterAsync(c.AccountId, c.RoutingShopId, ct);
         if (entered.IsError)
+        {
             return entered.Errors;
+        }
+
         if (!await projection.ConsumeAsync(proof, ct))
+        {
             return Error.Unauthorized("Reduction.Replayed");
+        }
+
         var prior = await PriorReceiptAsync(c, c.Phase, ct);
         if (prior is not null)
         {
             if (prior.Digest != proof.Digest
                     || prior.EventId != c.EventId)
+            {
                 return Error.Conflict("Reduction.CommandMismatch");
+            }
+
             var statementAt = transportClock.GetUtcNow();
             await db.Set<Intelibill.Infrastructure.Data.Records.EntitlementOutboxRecord>()
                 .Where(
@@ -162,11 +201,16 @@ internal sealed partial class MerchantReductionReservationStore(
         {
             var decided = await DecideAsync(c, body, proof, ct);
             if (decided.IsError)
+            {
                 return decided.Errors;
+            }
         }
 
         if (transportClock.GetUtcNow() >= proof.ExpiresAt)
+        {
             return Error.Unauthorized("Reduction.Replayed");
+        }
+
         await tx.CommitAsync(ct);
         return Result.Success;
     }
@@ -192,7 +236,9 @@ internal sealed partial class MerchantReductionReservationStore(
                 || persistedRow.RetainedBindingDigest != p.RetainedBindingDigest))))
             .AnyAsync(ct);
         if (mismatch)
+        {
             return false;
+        }
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var inserted = await db.Database.ExecuteSqlAsync(
                 $"""
@@ -207,7 +253,9 @@ internal sealed partial class MerchantReductionReservationStore(
                                     """,
                 ct);
         if (inserted != 1)
+        {
             return false;
+        }
         // Raw SQL reason: Multi-array UNNEST binds corresponding rows in one atomic statement without widening the existing snapshot.
         await db.Database.ExecuteSqlAsync(
                 $"""
@@ -247,7 +295,10 @@ internal sealed partial class MerchantReductionReservationStore(
                 && persistedRow.Generation == c.Generation))
             .CountAsync(ct);
         if (pages < c.PageCount)
+        {
             return LicenceErrors.Busy;
+        }
+
         var manifest = await ManifestRows(c)
             .ToArrayAsync(ct);
         var live = await LiveFenceRows(c)
@@ -269,8 +320,12 @@ internal sealed partial class MerchantReductionReservationStore(
                                     """,
                 ct);
         if (inserted != 1)
+        {
             return Error.Conflict("Reduction.CommandMismatch");
+        }
+
         if (outcome == "Applied")
+        {
             // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
             await db.Database.ExecuteSqlAsync(
                     $"""
@@ -284,6 +339,8 @@ internal sealed partial class MerchantReductionReservationStore(
                                             AND generation = {c.Generation} AND retained
                                         """,
                     ct);
+        }
+
         var ack = CreateReceipt(c, proof, outcome, reason, conflicts);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(ack, EntitlementSnapshotsV1.Json);
         await new LeasedHttpOutbox(db).AppendAsync(
@@ -310,11 +367,19 @@ internal sealed partial class MerchantReductionReservationStore(
         string? fenceHash, DateTimeOffset now, CancellationToken ct)
     {
         if (now < c.PriorPaidThrough || now >= c.SuccessorEndsAt)
+        {
             return ("NeedsReview", "ReservationExpired", null);
+        }
+
         if (now >= c.ExpiresAt || businessClock.GetUtcNow() >= c.ExpiresAt)
+        {
             return ("NeedsResolution", "ReservationExpired", null);
+        }
+
         if (await AlreadyAppliedAsync(c, ct) || !SourceMatches(c, manifest, live, sourceRevision))
+        {
             return ("NeedsReview", "SourceChanged", null);
+        }
 
         var liveByShop = live.ToDictionary(r => r.ShopId);
         var conflicts = manifest.Where(m => m.Retained)
@@ -326,18 +391,25 @@ internal sealed partial class MerchantReductionReservationStore(
                 pair.Live.ActiveMembers, c.TargetMembers))
             .ToArray();
         if (conflicts.Length > 0)
+        {
             return ("NeedsResolution", "MemberCapacityExceeded", conflicts);
+        }
 
         if (c.Phase == ReductionTransportV1.ReserveKind)
+        {
             return await HasActiveConflictAsync(c, now, ct)
                 ? ("NeedsResolution", "ReservationBusy", null)
                 : ("Reserved", null, null);
+        }
 
         var reserved = await PriorReceiptAsync(c, ReductionTransportV1.ReserveKind, ct);
         if (reserved is not { Outcome: "Reserved" } || reserved.Digest != c.ReservationDigest ||
             JsonSerializer.Deserialize<ReductionReservationV1>(reserved.Command, EntitlementSnapshotsV1.Json) !=
                 (c with { EventId = reserved.EventId, Phase = ReductionTransportV1.ReserveKind, ReservationDigest = null }))
+        {
             return ("NeedsReview", "ReservationChanged", null);
+        }
+
         return reserved.FenceHash == fenceHash
             ? ("Applied", null, null)
             : ("NeedsResolution", "ReservationChanged", null);

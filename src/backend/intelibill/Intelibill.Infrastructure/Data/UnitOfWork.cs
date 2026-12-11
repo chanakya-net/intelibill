@@ -80,7 +80,9 @@ public class UnitOfWork(
     public async Task ReloadConflictedEntitiesAsync(Exception exception, CancellationToken cancellationToken = default)
     {
         if (PersistenceFailures.GetRowConflict(exception) is not { } concurrencyException)
+        {
             return;
+        }
 
         foreach (var entry in concurrencyException.Entries)
         {

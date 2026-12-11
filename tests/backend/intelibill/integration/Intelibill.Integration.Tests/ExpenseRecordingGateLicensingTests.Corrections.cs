@@ -24,7 +24,10 @@ public sealed partial class ExpenseRecordingGateLicensingTests
 
         using var unrelated = await client.PostAsJsonAsync($"/api/expenses/{original}/correct", new
         {
-            categoryName = "Rent", amount = 60m, paidTo = "Unrelated payee", expenseDate = date,
+            categoryName = "Rent",
+            amount = 60m,
+            paidTo = "Unrelated payee",
+            expenseDate = date,
             operationKey = Guid.NewGuid().ToString(),
         }, Ct);
         await AssertProblemAsync(unrelated, HttpStatusCode.Conflict, "Expense.CorrectionSourceIneligible");
@@ -65,14 +68,24 @@ public sealed partial class ExpenseRecordingGateLicensingTests
         await EnforceAsync(otherShop);
         using var supplierResponse = await owner.PostAsJsonAsync("/api/suppliers", new
         {
-            name = "Supplier", isActive = true, isPreferred = true, contactPersonName = "Sales",
-            contactPersonPhone = "+919111111111", address = "42 MG Road", city = "Bengaluru", stateCode = "29", pin = "560001",
+            name = "Supplier",
+            isActive = true,
+            isPreferred = true,
+            contactPersonName = "Sales",
+            contactPersonPhone = "+919111111111",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            stateCode = "29",
+            pin = "560001",
         }, Ct);
         var supplier = (await ReadSuccessAsync(supplierResponse)).GetProperty("supplierId").GetGuid();
         var date = DateOnly.FromDateTime(_clock.Now.UtcDateTime);
         using var payment = await owner.PostAsJsonAsync($"/api/suppliers/{supplier}/payments", new
         {
-            amount = 100m, paymentDate = date, method = "Cash", operationKey = Guid.NewGuid().ToString(),
+            amount = 100m,
+            paymentDate = date,
+            method = "Cash",
+            operationKey = Guid.NewGuid().ToString(),
         }, Ct);
         var receiptId = (await ReadSuccessAsync(payment)).GetProperty("receiptId").GetGuid();
         Guid expenseId;
@@ -108,6 +121,9 @@ public sealed partial class ExpenseRecordingGateLicensingTests
     private static Task<HttpResponseMessage> CorrectAsync(HttpClient client, Guid id, decimal amount, DateOnly date) =>
         client.PostAsJsonAsync($"/api/expenses/{id}/correct", new
         {
-            categoryName = "Rent", amount, paidTo = "Landlord", expenseDate = date,
+            categoryName = "Rent",
+            amount,
+            paidTo = "Landlord",
+            expenseDate = date,
         }, Ct);
 }

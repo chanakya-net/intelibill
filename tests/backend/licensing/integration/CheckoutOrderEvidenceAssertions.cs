@@ -42,9 +42,13 @@ internal static class CheckoutOrderEvidenceAssertions
         Assert.Equal(snapshot.ShopHash, CheckoutOrdersV1.ShopHash(shops));
         var trials = row.GetProperty("trials").Deserialize<CheckoutTrialSource[]>(Json)!;
         if (snapshot.FreshStart is null)
+        {
             Assert.Empty(trials);
+        }
         else
+        {
             Assert.Equal(snapshot.FreshStart, new CheckoutSource([], null, trials).FreshStart());
+        }
     }
 
     private static void AssertColumns(JsonElement row, CheckoutQuoteV1 snapshot)

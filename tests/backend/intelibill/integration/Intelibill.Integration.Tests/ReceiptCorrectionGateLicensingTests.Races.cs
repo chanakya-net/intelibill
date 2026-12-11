@@ -92,7 +92,11 @@ public sealed partial class ReceiptCorrectionGateLicensingTests
                 SELECT pid AS "Value" FROM pg_stat_activity
                 WHERE wait_event_type = 'Lock' AND {blocker} = ANY(pg_blocking_pids(pid)) LIMIT 1
                 """).SingleOrDefaultAsync(deadline.Token);
-            if (waiter != 0) return waiter;
+            if (waiter != 0)
+            {
+                return waiter;
+            }
+
             await Task.Delay(10, deadline.Token);
         }
 

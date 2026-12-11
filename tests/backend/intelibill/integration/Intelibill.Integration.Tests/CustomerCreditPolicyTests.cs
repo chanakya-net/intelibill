@@ -58,11 +58,19 @@ public sealed class CustomerCreditPolicyTests(PostgreSqlTestFixture fixture) : I
 
         using var create = await SendAsync(shop, HttpMethod.Post, "/api/customers", new
         {
-            name = "No policy", phoneNumber = "+919812300000", address = (string?)null, isActive = true, creditLimit = 100m,
+            name = "No policy",
+            phoneNumber = "+919812300000",
+            address = (string?)null,
+            isActive = true,
+            creditLimit = 100m,
         });
         using var edit = await SendAsync(shop, HttpMethod.Put, $"/api/customers/{customerId}", new
         {
-            name = "No policy", phoneNumber = "+919812300001", address = (string?)null, isActive = true, creditLimit = 100m,
+            name = "No policy",
+            phoneNumber = "+919812300001",
+            address = (string?)null,
+            isActive = true,
+            creditLimit = 100m,
         });
 
         // The validation middleware names the refused field.
@@ -80,7 +88,9 @@ public sealed class CustomerCreditPolicyTests(PostgreSqlTestFixture fixture) : I
         var customerId = await AddCustomerAsync(shop, 100m, "Enforced");
         var batch = await ReceiveStockAsync(shop, quantity: 20m, salesPrice: 10m);
         using (var opening = await SellGoodsAsync(shop, customerId, batch, quantity: 9m))
+        {
             Assert.Equal(HttpStatusCode.Created, opening.StatusCode);
+        }
 
         using var second = await shop.CloneAsync(_factory);
         var responses = await Task.WhenAll(
@@ -100,7 +110,9 @@ public sealed class CustomerCreditPolicyTests(PostgreSqlTestFixture fixture) : I
         finally
         {
             foreach (var response in responses)
+            {
                 response.Dispose();
+            }
         }
 
         var account = await GetAccountAsync(shop, customerId);
@@ -176,10 +188,15 @@ public sealed class CustomerCreditPolicyTests(PostgreSqlTestFixture fixture) : I
             allocations = new[] { new { targetId = later, amount = 100m } },
         }));
         using (var returnResponse = await ReturnServiceAsync(shop, returned, 50m))
+        {
             Assert.True(returnResponse.IsSuccessStatusCode, await returnResponse.Content.ReadAsStringAsync());
+        }
+
         var receiptId = payment.GetProperty("receiptId").GetGuid();
         using (var reversal = await SendAsync(shop, HttpMethod.Post, $"/api/payments/{receiptId}/reversal", new { reason = "Cheque bounced", operationKey = $"rev-{Guid.NewGuid():N}" }))
+        {
             Assert.True(reversal.IsSuccessStatusCode, await reversal.Content.ReadAsStringAsync());
+        }
 
         // 500 + 100 + 50 − 200 − 50 + 200 = 600 on the whole account.
         var account = await GetAccountAsync(shop, customerId);
@@ -262,7 +279,10 @@ public sealed class CustomerCreditPolicyTests(PostgreSqlTestFixture fixture) : I
         using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", shop.Token);
         if (body is not null)
+        {
             request.Content = JsonContent.Create(body);
+        }
+
         return await shop.Client.SendAsync(request);
     }
 

@@ -23,8 +23,14 @@ public sealed partial class CataloguePublicationTests(LicensingPostgreSqlFixture
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.Equal("Catalogue.Incomplete", await CatalogueAdminFixture.CodeAsync(refused));
         using var complete = await manager.SendAsync(HttpMethod.Put, CatalogueAdminFixture.Trial,
-            new { expectedVersion = 1, expectedDraftVersionId = id, activeMemberCap = 5, maxConcurrentTrialShops = 2,
-                trialTermsVersion = "trial-local-1" }, proof);
+            new
+            {
+                expectedVersion = 1,
+                expectedDraftVersionId = id,
+                activeMemberCap = 5,
+                maxConcurrentTrialShops = 2,
+                trialTermsVersion = "trial-local-1"
+            }, proof);
         Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
         using var preview = await manager.SendAsync(HttpMethod.Post, path + "/publish-preview",
             new { expectedVersion = 2, operationKey, reason = "Local verification" }, proof);
@@ -88,10 +94,17 @@ public sealed partial class CataloguePublicationTests(LicensingPostgreSqlFixture
 
     internal static Dictionary<string, object?> PlanFacts(int version, long annualPrice = 120000) => new()
     {
-        ["expectedVersion"] = version, ["kind"] = "multi-shop", ["name"] = "Local growth",
-        ["monthlyPricePaise"] = 0L, ["annualPricePaise"] = annualPrice, ["includedShops"] = 3,
-        ["membersPerShop"] = 5, ["extraShopsOffered"] = true, ["extraShopMonthlyPricePaise"] = 15000L,
-        ["extraShopAnnualPricePaise"] = 150000L, ["customerTermsVersion"] = "customer-local-1",
+        ["expectedVersion"] = version,
+        ["kind"] = "multi-shop",
+        ["name"] = "Local growth",
+        ["monthlyPricePaise"] = 0L,
+        ["annualPricePaise"] = annualPrice,
+        ["includedShops"] = 3,
+        ["membersPerShop"] = 5,
+        ["extraShopsOffered"] = true,
+        ["extraShopMonthlyPricePaise"] = 15000L,
+        ["extraShopAnnualPricePaise"] = 150000L,
+        ["customerTermsVersion"] = "customer-local-1",
         ["refundPolicyVersion"] = "refund-local-1",
     };
 

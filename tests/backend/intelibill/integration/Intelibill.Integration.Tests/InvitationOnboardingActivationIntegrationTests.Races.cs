@@ -35,7 +35,9 @@ public sealed partial class InvitationOnboardingActivationIntegrationTests
             CancellationToken ct)
         {
             if (shouldFault())
+            {
                 throw new InvalidOperationException("Simulated pre-commit failure.");
+            }
 
             return inner.IssueForProvedAccountAsync(user, proof, preferredShopId, ct);
         }
@@ -95,7 +97,9 @@ public sealed partial class InvitationOnboardingActivationIntegrationTests
                     check);
                 var waiting = Convert.ToInt32(await cmd.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
                 if (waiting >= 1)
+                {
                     return;
+                }
 
                 await Task.Delay(25);
             }

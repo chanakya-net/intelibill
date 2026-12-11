@@ -30,7 +30,10 @@ public sealed partial class BillingController
     private async Task<IActionResult> WithTrialCaller<T>(Func<MerchantBillingCaller, Task<ErrorOr<T>>> action)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await action(caller);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }

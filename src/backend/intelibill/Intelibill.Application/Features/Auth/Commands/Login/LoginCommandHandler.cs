@@ -25,10 +25,14 @@ public sealed class LoginCommandHandler(
             : await userRepository.GetByPhoneAsync(trimmedIdentifier, cancellationToken);
 
         if (user is null || user.PasswordHash is null || !passwordHasher.Verify(command.Password, user.PasswordHash))
+        {
             return Errors.Auth.InvalidCredentials;
+        }
 
         if (!user.IsLoginEnabled)
+        {
             return Errors.Auth.UserLoginDisabled;
+        }
 
         // The proof names the account version the password was actually checked against. Password
         // verification is deliberately slow, so a reset or a disablement can commit while it runs;

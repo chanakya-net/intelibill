@@ -37,7 +37,9 @@ public sealed class CustomerCapacityReductionController(IMessageBus bus) : Contr
             proof,
             CapacityReductionsV1.MaxPreviewCreateBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new PreviewCapacityReductionCommand(proof, account, term, request);
         var result = await bus.InvokeAsync<ErrorOr<ReductionPreviewCreation>>(command, ct);
@@ -79,12 +81,17 @@ public sealed class CustomerCapacityReductionController(IMessageBus bus) : Contr
             proof,
             CapacityReductionsV1.MaxScheduleBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new ScheduleCapacityReductionCommand(proof, account, term, request);
         var result = await bus.InvokeAsync<ErrorOr<ReductionScheduleCreation>>(command, ct);
         if (result.IsError)
+        {
             return LicensingProblems.MerchantFailure(HttpContext, result.FirstError);
+        }
+
         var schedule = result.Value.Schedule;
         return result.Value.Created
             ? Results.Created(
@@ -170,7 +177,9 @@ public sealed class CustomerCapacityReductionController(IMessageBus bus) : Contr
             proof,
             CapacityReductionsV1.MaxOrderBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new CreateCapacityReductionOrderCommand(proof, account, term, schedule, request);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CheckoutQuoteV1>>(command, ct));
@@ -195,7 +204,9 @@ public sealed class CustomerCapacityReductionController(IMessageBus bus) : Contr
             proof,
             CapacityReductionsV1.MaxResolveBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new ResolveCapacityReductionCommand(proof, account, term, schedule, request);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ScheduledCapacityReductionV1>>(command, ct));

@@ -25,7 +25,10 @@ public sealed partial class ProviderSwitchTests
         using var transport = new IdentityTransport(first, second, keyA, SecretA + "-api");
         var settings = RazorpayProfiles(accountB, environmentB, versionB, keyA, keyB);
         if (accountB == "acc_a0310" && environmentB == "Test")
+        {
             settings["FixtureCredentials:1:RetiredWebhookSecrets:0"] = SecretA;
+        }
+
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, clock, settings, services =>
             services.AddHttpClient("razorpay-gateway").ConfigurePrimaryHttpMessageHandler(() => transport));
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();
@@ -88,7 +91,11 @@ public sealed partial class ProviderSwitchTests
         var gateway = scope.ServiceProvider.GetRequiredService<IPaymentGatewayResolver>().ForPin(persisted)!;
         Assert.True(gateway.Capabilities.Refunds);
         var intent = new RefundRequest(persisted, payment, 4500, "INR", Guid.NewGuid(), fake.OrderId(), original);
-        for (var i = 0; i < 10; i++) fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 4500));
+        for (var i = 0; i < 10; i++)
+        {
+            fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 4500));
+        }
+
         fake.TruncateWhen = call => call.EndsWith("/refund", StringComparison.Ordinal);
         Assert.Equal(GatewayOutcome.Unavailable, (await gateway.RequestRefundAsync(intent, default)).Outcome);
         var recovered = (await gateway.GetRefundAsync(intent, null, default)).Value;
@@ -154,7 +161,10 @@ public sealed partial class ProviderSwitchTests
             settings[$"Payments:Profiles:{index}:ConfigurationVersion"] = version;
             settings[$"Payments:Profiles:{index}:CredentialReference"] = reference;
             foreach (var (name, value) in FakeRazorpay.Settings().Where(p => p.Key.StartsWith("Payments:Razorpay:", StringComparison.Ordinal)))
+            {
                 settings[reference + ":" + name[18..]] = value;
+            }
+
             settings[reference + ":KeyId"] = key;
             settings[reference + ":KeySecret"] = secret;
             settings[reference + ":AccountId"] = account;
@@ -184,7 +194,8 @@ public sealed partial class ProviderSwitchTests
             (request.Headers.Authorization?.Parameter == Convert.ToBase64String(Encoding.UTF8.GetBytes(key + ":" + secret)) ? a : b).SendAsync(request, ct);
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { a.Dispose(); b.Dispose(); }
+            if (disposing)
+            { a.Dispose(); b.Dispose(); }
             base.Dispose(disposing);
         }
     }

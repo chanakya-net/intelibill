@@ -25,13 +25,19 @@ public static class ReturnAdjustmentProjector
         foreach (var saleReturn in returns)
         {
             if (!salesById.TryGetValue(saleReturn.SaleId, out var sale))
+            {
                 continue;
+            }
 
             if (InRange(saleReturn.BusinessDate, from, to))
+            {
                 entries.Add(Entry(saleReturn, sale, creditNoteCodesById, ReturnAdjustmentEntryKind.Return));
+            }
 
             if (saleReturn.IsVoided && saleReturn.VoidedAt is not null && saleReturn.VoidedBusinessDate is { } voidedOn && InRange(voidedOn, from, to))
+            {
                 entries.Add(Entry(saleReturn, sale, creditNoteCodesById, ReturnAdjustmentEntryKind.VoidReversal));
+            }
         }
 
         return entries
@@ -49,7 +55,9 @@ public static class ReturnAdjustmentProjector
         ReturnAdjustmentEntryKind kind)
     {
         if (saleReturn.AccountingStatus is null)
+        {
             throw new InvalidOperationException($"Sale return {saleReturn.Id} was saved without its accounting snapshot.");
+        }
 
         var sign = kind == ReturnAdjustmentEntryKind.VoidReversal ? -1m : 1m;
         var lineTypes = sale.Items.ToDictionary(i => i.Id, i => i.LineType);

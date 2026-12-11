@@ -17,20 +17,30 @@ public sealed class InviteAdminCommandHandler(IAdminInvitationStore store, Admin
     {
         var (actor, email) = command;
         var authority = await InvitationAuthority.AuthorizeAsync(store, clock.Time, actor, cancellationToken);
-        if (authority.IsError) return authority.Errors;
+        if (authority.IsError)
+        {
+            return authority.Errors;
+        }
 
         var normalized = BootstrapValidation.NormalizeEmail(email);
         if (normalized is null)
+        {
             return Errors.Invitation.InvalidEmail;
+        }
 
         var secret = secrets.Secrets.CreateInvitation();
         var issued = await store.InTransactionAsync(token => IssueAsync(actor, normalized, secret.Digest, token), cancellationToken);
-        if (issued.IsError) return issued.Errors;
+        if (issued.IsError)
+        {
+            return issued.Errors;
+        }
 
         var link = new Uri(authority.Value + "/auth/invitation#token=" + secret.Value);
         var invitation = issued.Value;
         if (await mail.Mailer.TrySendAsync(new AdminInvitationMessage(email!, link, invitation.ExpiresAt), cancellationToken))
+        {
             return new IssuedInvitation(invitation.Id, invitation.ExpiresAt);
+        }
 
         // Nobody received the token, so retiring the row only removes an unusable invitation.
         await store.RetireUndeliveredAsync(invitation.Id, actor.AdminId, clock.Time.GetUtcNow(), CancellationToken.None);
@@ -46,13 +56,24 @@ public sealed class InviteAdminCommandHandler(IAdminInvitationStore store, Admin
         await store.LockEmailAsync(email, cancellationToken);
         var now = clock.Time.GetUtcNow();
         if (owner is not { IsPlatformOwner: true, MfaEnrolledAt: not null, DeactivatedAt: null })
+        {
             return Errors.Admin.InvitationAccessDenied;
+        }
+
         if (caller is not null && (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)))
+        {
             return Errors.Admin.SessionEnded;
+        }
+
         if (!(actor with { MfaVerifiedAt = session?.MfaVerifiedAt ?? actor.MfaVerifiedAt }).HasRecentMfa(now))
+        {
             return Errors.Admin.InvitationRecentMfaRequired;
+        }
+
         if (await store.AdminExistsAsync(email, cancellationToken))
+        {
             return Errors.Invitation.AlreadyAdmin;
+        }
 
         var superseded = await store.SupersedeOpenAsync(email, now, cancellationToken);
         var invitation = new AdminInvitation(Guid.NewGuid(), email, digest, actor.AdminId, now, now + AdminInvitation.Lifetime);

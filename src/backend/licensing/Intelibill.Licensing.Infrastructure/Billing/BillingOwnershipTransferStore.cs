@@ -40,9 +40,15 @@ internal sealed partial class BillingOwnershipTransferStore(LicensingDbContext d
             .Select(persistedRow => (bool)persistedRow.Value!)
             .SingleAsync(ct);
         if (Now >= proof.ExpiresAt)
+        {
             return Errors.Billing.DelegationInvalid;
+        }
+
         if (!saved)
+        {
             return Errors.Billing.OwnershipTransferConflict;
+        }
+
         var previous = await db.Set<BillingOwnershipProposalRecord>()
             .AsNoTracking()
             .Where(
@@ -53,7 +59,10 @@ internal sealed partial class BillingOwnershipTransferStore(LicensingDbContext d
             .SingleOrDefaultAsync(ct);
         if (previous is null
                 || !CryptographicOperations.FixedTimeEquals(previous, hash))
+        {
             return Errors.Billing.OperationPayloadMismatch;
+        }
+
         await SaveSenderLabelAsync(transfer, ct);
         var recipient = await db.Set<BillingOwnershipProposalRecord>()
             .AsNoTracking()
@@ -61,7 +70,10 @@ internal sealed partial class BillingOwnershipTransferStore(LicensingDbContext d
             .Select(persistedRow => (Guid?)persistedRow.RecipientActorId)
             .SingleOrDefaultAsync(ct);
         if (recipient is { } actor)
+        {
             await BillingChangeVersions.ActorAsync(db, actor, ct);
+        }
+
         return new BillingOwnershipAcknowledgementV1(request.OperationKey);
     }
 

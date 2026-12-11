@@ -20,7 +20,11 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
     public async Task<ShopExpiryState?> GetStateAsync(Guid shopId, CancellationToken ct)
     {
         var state = await db.ShopExpiryStates.SingleOrDefaultAsync(x => x.ShopId == shopId, ct);
-        if (state is not null) await db.Entry(state).ReloadAsync(ct);
+        if (state is not null)
+        {
+            await db.Entry(state).ReloadAsync(ct);
+        }
+
         return state;
     }
     public Task<bool> ItemExistsAsync(Guid shopId, Guid itemId, CancellationToken ct) =>
@@ -29,47 +33,86 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
     public Task<ExpiryPolicyRevision?> GetLatestRevisionAsync(Guid shopId, Guid? itemId, DateTimeOffset? asOf, CancellationToken ct)
     {
         var query = db.ExpiryPolicyRevisions.AsNoTracking().Where(x => x.ShopId == shopId && x.ItemId == itemId);
-        if (asOf.HasValue) query = query.Where(x => x.EffectiveAt <= asOf.Value || x.PreFeatureBaseline);
+        if (asOf.HasValue)
+        {
+            query = query.Where(x => x.EffectiveAt <= asOf.Value || x.PreFeatureBaseline);
+        }
+
         return query.OrderByDescending(x => x.CatalogVersion).FirstOrDefaultAsync(ct);
     }
 
     public async Task<EffectiveExpiryPolicy> GetEffectiveAsync(Guid shopId, Guid itemId, DateTimeOffset? asOf, CancellationToken ct)
     {
         var state = await db.ShopExpiryStates.AsNoTracking().SingleOrDefaultAsync(x => x.ShopId == shopId, ct);
-        if (state is null || (asOf.HasValue && asOf.Value < state.InitializedAt) || !await ItemExistsAsync(shopId, itemId, ct)) return new(null, 0, false);
+        if (state is null || (asOf.HasValue && asOf.Value < state.InitializedAt) || !await ItemExistsAsync(shopId, itemId, ct))
+        {
+            return new(null, 0, false);
+        }
+
         var baseline = await db.ExpiryPolicyRevisions.AsNoTracking().SingleOrDefaultAsync(x => x.ShopId == shopId && x.CatalogVersion == 1, ct);
         if (baseline is null || baseline.ItemId is not null || baseline.Policy != ExpiryPolicy.Default || baseline.PreFeatureBaseline != state.PreFeatureBaseline)
+        {
             return new(null, state.CatalogVersion, false);
+        }
         // The retained current default must agree with the state even for historical reads.
         // Otherwise a missing edit could turn its surviving baseline into false Ignore proof.
         var currentDefault = await GetLatestRevisionAsync(shopId, null, null, ct);
         if (currentDefault?.Policy is null || !currentDefault.Policy.IsValid() || currentDefault.CatalogVersion != state.DefaultPolicyVersion)
+        {
             return new(null, state.CatalogVersion, false);
+        }
+
         var defaults = asOf.HasValue ? await GetLatestRevisionAsync(shopId, null, asOf, ct) : currentDefault;
-        if (defaults?.Policy is null || !defaults.Policy.IsValid()) return new(null, state.CatalogVersion, false);
+        if (defaults?.Policy is null || !defaults.Policy.IsValid())
+        {
+            return new(null, state.CatalogVersion, false);
+        }
+
         var item = await GetLatestRevisionAsync(shopId, itemId, asOf, ct);
         var policy = item?.Policy ?? defaults.Policy;
-        if (!policy.IsValid()) return new(null, state.CatalogVersion, false);
+        if (!policy.IsValid())
+        {
+            return new(null, state.CatalogVersion, false);
+        }
+
         var version = asOf.HasValue
             ? await db.ExpiryPolicyRevisions.Where(x => x.ShopId == shopId && (x.EffectiveAt <= asOf.Value || x.PreFeatureBaseline)).MaxAsync(x => (long?)x.CatalogVersion, ct) ?? 0
             : state.CatalogVersion;
-        if (version < policy.Version) return new(null, version, false);
+        if (version < policy.Version)
+        {
+            return new(null, version, false);
+        }
+
         return new(policy, version, true, defaults.PreFeatureBaseline && item is null, item?.EffectiveAt ?? defaults.EffectiveAt);
     }
 
     public async Task<IReadOnlyDictionary<Guid, EffectiveExpiryPolicy>> GetEffectiveForItemsAsync(Guid shopId, IReadOnlyList<Guid> itemIds, CancellationToken ct)
     {
         var ids = itemIds.Distinct().ToArray();
-        if (ids.Length == 0) return new Dictionary<Guid, EffectiveExpiryPolicy>();
+        if (ids.Length == 0)
+        {
+            return new Dictionary<Guid, EffectiveExpiryPolicy>();
+        }
+
         var state = await db.ShopExpiryStates.AsNoTracking().SingleOrDefaultAsync(x => x.ShopId == shopId, ct);
         var result = ids.ToDictionary(id => id, _ => new EffectiveExpiryPolicy(null, state?.CatalogVersion ?? 0, false));
-        if (state is null) return result;
+        if (state is null)
+        {
+            return result;
+        }
+
         var baseline = await GetInitialRevisionAsync(shopId, ct);
         if (baseline is null || baseline.ItemId is not null || baseline.Policy != ExpiryPolicy.Default || baseline.PreFeatureBaseline != state.PreFeatureBaseline)
+        {
             return result;
+        }
+
         var defaults = await GetLatestRevisionAsync(shopId, null, null, ct);
         if (defaults?.Policy is null || !defaults.Policy.IsValid() || defaults.CatalogVersion != state.DefaultPolicyVersion)
+        {
             return result;
+        }
+
         var knownItems = (await db.Items.Where(x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => x.Id).ToListAsync(ct)).ToHashSet();
         knownItems.UnionWith(db.Items.Local.Where(x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => x.Id));
         // NOT EXISTS selects at most the latest retained override/reset per distinct item,
@@ -82,7 +125,11 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
         {
             overrides.TryGetValue(id, out var item);
             var policy = item?.Policy ?? defaults.Policy;
-            if (!policy.IsValid() || state.CatalogVersion < policy.Version) continue;
+            if (!policy.IsValid() || state.CatalogVersion < policy.Version)
+            {
+                continue;
+            }
+
             result[id] = new(policy, state.CatalogVersion, true, defaults.PreFeatureBaseline && item is null, item?.EffectiveAt ?? defaults.EffectiveAt);
         }
         return result;

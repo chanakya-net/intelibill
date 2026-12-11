@@ -77,8 +77,10 @@ public sealed partial class AccessStatusTests
         string[] fields = ["state", "basis", "startsAt", "paidThrough", "graceEndsAt", "accessEndsAt",
             "nextDeadline", "purchasedCapacity", "memberAllowance", "timeZone"];
         foreach (var field in fields)
+        {
             Assert.Equal(support.GetProperty("term").GetProperty(field).GetRawText(),
                 delegated.GetProperty("term").GetProperty(field).GetRawText());
+        }
     }
 
     private static async Task<(Guid Account, Guid Shop, DateTimeOffset Ends)> SeedProviderCoverageAsync(CatalogueAdminFixture fixture)

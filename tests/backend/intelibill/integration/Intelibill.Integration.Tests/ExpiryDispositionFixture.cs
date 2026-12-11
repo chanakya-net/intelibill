@@ -44,7 +44,8 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
     {
         var id = await RecordReturnAsync(shop, sale, ReturnPayoutDestination.Refund, Line(sale.LineId, quantity: quantity));
         var line = (await ReturnAsync(id)).Items.Single();
-        Assert.Equal(quantity, line.QuarantinedQuantity); Assert.NotNull(line.QuarantineChangeId);
+        Assert.Equal(quantity, line.QuarantinedQuantity);
+        Assert.NotNull(line.QuarantineChangeId);
         return (id, line.QuarantineChangeId!.Value, await BatchAsync(sale));
     }
     protected static Task<HttpResponseMessage> DisposeAsync(Shop shop, Guid batchId, Guid root, uint version, decimal quantity = 2m, string? key = null, string action = "Dispose") =>
@@ -52,21 +53,36 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
     protected static async Task AssertCodeAsync(HttpResponseMessage response, string code)
     {
         var content = await response.Content.ReadAsStringAsync();
-        Assert.False(response.IsSuccessStatusCode, content); Assert.Contains(code, content, StringComparison.Ordinal);
+        Assert.False(response.IsSuccessStatusCode, content);
+        Assert.Contains(code, content, StringComparison.Ordinal);
     }
     protected static async Task CorrectDateAsync(Shop shop, InventoryBatch batch)
     {
-        using var response = await SendAsync(shop, HttpMethod.Put, $"/api/inventory/batches/{batch.Id}/prices", new {
-            expectedVersion = batch.Version, batchNumber = batch.BatchNumber, batch.Mrp, batch.SalesPrice, batch.TaxRatePercent, batch.TaxIncluded,
-            expiryDate = Today.AddDays(30), manufacturingDate = (DateOnly?)null, reason = "Corrected from original supplier evidence" });
+        using var response = await SendAsync(shop, HttpMethod.Put, $"/api/inventory/batches/{batch.Id}/prices", new
+        {
+            expectedVersion = batch.Version,
+            batchNumber = batch.BatchNumber,
+            batch.Mrp,
+            batch.SalesPrice,
+            batch.TaxRatePercent,
+            batch.TaxIncluded,
+            expiryDate = Today.AddDays(30),
+            manufacturingDate = (DateOnly?)null,
+            reason = "Corrected from original supplier evidence"
+        });
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
     }
 
     protected static Task<HttpResponseMessage> SellCurrentAsync(Shop shop, InventoryBatch b, decimal quantity) =>
-        SendAsync(shop,HttpMethod.Post,"/api/sales",new { idempotencyKey = Guid.NewGuid().ToString(), paymentMethod = 1,
-            paidAmount = decimal.Round(quantity * 118m,2,MidpointRounding.AwayFromZero), dueAmount = 0m,
+        SendAsync(shop, HttpMethod.Post, "/api/sales", new
+        {
+            idempotencyKey = Guid.NewGuid().ToString(),
+            paymentMethod = 1,
+            paidAmount = decimal.Round(quantity * 118m, 2, MidpointRounding.AwayFromZero),
+            dueAmount = 0m,
             items = new[] { new { barcode = b.Item.Barcode,batchNumber = b.BatchNumber,itemName = b.Item.Name,quantity,costPrice = 80m,salesPrice = 100m,
-                mrp = 120m,taxRatePercent = 18m,isPriceIncludingTax = false,inventoryBatchId = b.Id } } });
+                mrp = 120m,taxRatePercent = 18m,isPriceIncludingTax = false,inventoryBatchId = b.Id } }
+        });
 
     protected async Task<Shop> OpenShopAsync()
     {
@@ -109,7 +125,10 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
         using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", shop.Token);
         if (body is not null)
+        {
             request.Content = JsonContent.Create(body);
+        }
+
         return await shop.Client.SendAsync(request);
     }
 

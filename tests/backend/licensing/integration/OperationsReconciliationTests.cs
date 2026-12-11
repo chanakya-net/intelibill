@@ -223,7 +223,10 @@ public sealed partial class OperationsReconciliationTests(LicensingPostgreSqlFix
             var page = await response.Content.ReadFromJsonAsync<ProviderNotificationsPageV1>();
             var match = page!.Items.FirstOrDefault(item => item.JobId == jobId);
             if (match is not null)
+            {
                 return match;
+            }
+
             after = page.NextCursor;
         } while (after.HasValue);
 

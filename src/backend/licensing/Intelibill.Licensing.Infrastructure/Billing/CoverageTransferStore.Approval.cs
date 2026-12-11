@@ -36,7 +36,10 @@ internal sealed partial class CoverageTransferStore : ICoverageTransferApprovalS
         var now = EntitlementSnapshotsV1.Instant(clock);
         if (await ProposalAsync(transfer, now, ct) is not { } p
                 || p.SourceAccountId != source)
+        {
             return Errors.Coverage.TransferNotFound;
+        }
+
         var rows = await ConsentsAsync(transfer, ct);
         var consents = Purposes
             .Select(purpose => Status(purpose, rows)).ToArray();

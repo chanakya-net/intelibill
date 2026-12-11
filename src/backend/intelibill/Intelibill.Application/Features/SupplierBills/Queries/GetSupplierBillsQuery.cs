@@ -15,11 +15,15 @@ public sealed class GetSupplierBillsQueryHandler(IShopRepository shops, ISupplie
     public async Task<ErrorOr<SupplierBillPageDto>> HandleAsync(GetSupplierBillsQuery query, CancellationToken ct)
     {
         if (await shops.VerifyAsync(query.Actor, query.Shop, ct) is { } denied)
+        {
             return denied;
+        }
 
         var filter = ParseFilter(query.Request);
         if (filter.IsError)
+        {
             return filter.Errors;
+        }
 
         var page = await bills.GetPageAsync(query.Shop, filter.Value, ct);
         var items = page.Take(query.Request.PageSize).Select(bill => new SupplierBillSummaryDto(bill)).ToArray();

@@ -17,7 +17,8 @@ public sealed class RefundReconciliationBrowserTests(LicensingPostgreSqlFixture 
         Directory.CreateDirectory(evidence);
         var scratch = Directory.CreateTempSubdirectory("intelibill-refund-browser-");
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(4));
-        try { await RunAsync(scratch.FullName, evidence, deadline.Token); }
+        try
+        { await RunAsync(scratch.FullName, evidence, deadline.Token); }
         finally { scratch.Delete(true); }
     }
 
@@ -85,7 +86,8 @@ public sealed class RefundReconciliationBrowserTests(LicensingPostgreSqlFixture 
     {
         while (!File.Exists(Path.Combine(directory, signal)))
         {
-            if (browser.IsCompleted) { await browser; Assert.Fail("Browser ended before " + signal); }
+            if (browser.IsCompleted)
+            { await browser; Assert.Fail("Browser ended before " + signal); }
             await Task.Delay(100, ct);
         }
     }
@@ -143,6 +145,9 @@ internal sealed class RefundReconciliationBrowserFactAttribute : FactAttribute
         [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
         : base(sourceFilePath, sourceLineNumber)
     {
-        if (Environment.GetEnvironmentVariable("REFUND_RECONCILIATION_RUN_BROWSER") != "1") Skip = "Requires shipping Chromium fixtures.";
+        if (Environment.GetEnvironmentVariable("REFUND_RECONCILIATION_RUN_BROWSER") != "1")
+        {
+            Skip = "Requires shipping Chromium fixtures.";
+        }
     }
 }

@@ -24,15 +24,28 @@ public sealed class ExpiryPolicyRevision
     public static ExpiryPolicyRevision Create(Guid shopId, Guid? itemId, long version, ExpiryPolicy? policy, Guid actor, string reason, DateTimeOffset now)
     {
         if (version <= 0 || (policy is null && itemId is null) || (policy is not null && !policy.IsValid()))
+        {
             throw new ArgumentException("A valid policy or item inheritance event is required.", nameof(policy));
+        }
+
         if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500)
+        {
             throw new ArgumentException("A reason of 1 to 500 characters is required.", nameof(reason));
+        }
+
         return new()
         {
-            ShopId = shopId, ItemId = itemId, CatalogVersion = version, Mode = policy?.Mode,
-            ExpiryRequired = policy?.ExpiryRequired, SellThroughExpiryDate = policy?.SellThroughExpiryDate,
-            WarningDays = policy?.WarningDays, OverrideAllowed = policy?.OverrideAllowed,
-            ActorUserId = actor, Reason = reason.Trim(), EffectiveAt = now,
+            ShopId = shopId,
+            ItemId = itemId,
+            CatalogVersion = version,
+            Mode = policy?.Mode,
+            ExpiryRequired = policy?.ExpiryRequired,
+            SellThroughExpiryDate = policy?.SellThroughExpiryDate,
+            WarningDays = policy?.WarningDays,
+            OverrideAllowed = policy?.OverrideAllowed,
+            ActorUserId = actor,
+            Reason = reason.Trim(),
+            EffectiveAt = now,
         };
     }
 }

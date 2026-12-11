@@ -31,18 +31,26 @@ public sealed class ReassignBatchSupplierCommandHandler(
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role != ShopRole.Owner)
+        {
             return Errors.Supplier.UserIsNotOwner;
+        }
 
         var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         return await PostingTransaction.RunAsync(
             unitOfWork,
@@ -62,12 +70,21 @@ public sealed class ReassignBatchSupplierCommandHandler(
             command.ActiveShopId,
             LicenceAction.SourceCorrection,
             cancellationToken);
-        if (licence.IsError) return licence.Errors;
-        if (licence.Value.CurrentDecision().EnforcedDenial() is { } denial) return denial;
+        if (licence.IsError)
+        {
+            return licence.Errors;
+        }
+
+        if (licence.Value.CurrentDecision().EnforcedDenial() is { } denial)
+        {
+            return denial;
+        }
 
         var batchOrError = await LoadReassignableBatchAsync(command, cancellationToken);
         if (batchOrError.IsError)
+        {
             return batchOrError.Errors;
+        }
 
         var batch = batchOrError.Value;
 
@@ -78,7 +95,10 @@ public sealed class ReassignBatchSupplierCommandHandler(
             batch.Id,
             cancellationToken);
         if (receiptValue?.SupplierBillId is not null)
+        {
             return Errors.SupplierBill.LotOnBill;
+        }
+
         if (await HasActiveReceiptAllocationsAsync(command, receiptValue, cancellationToken))
         {
             // The allocations belong to the current supplier's payments; moving the payable would strand them.
@@ -98,25 +118,35 @@ public sealed class ReassignBatchSupplierCommandHandler(
             receiptValue,
             cancellationToken);
         if (newSupplierOrError.IsError)
+        {
             return newSupplierOrError.Errors;
+        }
 
         var newSupplier = newSupplierOrError.Value;
 
         var periodFence = await AuthorizePostingPeriodsAsync(command, shop, batchEntries, cancellationToken);
         if (periodFence.IsError)
+        {
             return periodFence.Errors;
+        }
 
         var supplierLock = await TakeReceiptSupplierLockAsync(command, receiptValue, cancellationToken);
         if (supplierLock.IsError)
+        {
             return supplierLock.Errors;
+        }
 
         if (licence.Value.CurrentDecision().ExistingSourceDenial(receiptValue?.ReceivedAt ?? batch.CreatedAt) is { } sourceDenial)
+        {
             return sourceDenial;
+        }
 
         ledgerReassigner.ReassignLedgerEntries(goodsReceivedEntry, batchEntries, newSupplier.Id);
 
         if (receiptValue?.HasSupplierReturns == true)
+        {
             return Error.Conflict("PurchaseReceipt.HasSupplierReturns", "This receipt has supplier shipments; its supplier cannot change.");
+        }
 
         if (receiptValue is not null)
         {
@@ -136,12 +166,16 @@ public sealed class ReassignBatchSupplierCommandHandler(
     {
         var batch = await inventoryBatchRepository.GetByIdAsync(command.BatchId, cancellationToken);
         if (batch is null || batch.ShopId != command.ActiveShopId)
+        {
             return Errors.Inventory.BatchNotFound;
+        }
 
         // A voided receipt's payable was reversed against its supplier; moving part of it would
         // leave the new supplier owing for goods that were never kept.
         if (batch.IsVoided)
+        {
             return Errors.Inventory.BatchAlreadyVoided;
+        }
 
         return batch;
     }
@@ -173,7 +207,9 @@ public sealed class ReassignBatchSupplierCommandHandler(
             [businessClock.Today(shop.BusinessTimeZoneId), .. rewrittenEntries.Select(e => e.EntryDate)],
             cancellationToken);
         if (fence.IsError)
+        {
             return fence.Errors;
+        }
 
         return Result.Success;
     }
@@ -194,7 +230,9 @@ public sealed class ReassignBatchSupplierCommandHandler(
                 Errors.Supplier.SupplierNotFound,
                 cancellationToken);
             if (supplierLock.IsError)
+            {
                 return supplierLock.Errors;
+            }
         }
 
         return Result.Success;

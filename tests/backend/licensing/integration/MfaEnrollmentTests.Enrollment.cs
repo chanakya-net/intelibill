@@ -26,7 +26,10 @@ public sealed partial class MfaEnrollmentTests
         var setupSecret = await SetupSecretAsync(browser, csrf);
         var otp = AuthenticatorCode(setupSecret, clock.GetUtcNow());
         using (var invalid = await VerifyAsync(browser, csrf, "invalid"))
+        {
             Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        }
+
         await AssertStatusAsync(browser, Business, HttpStatusCode.Forbidden);
 
         var secondCsrf = await BindEnrollmentAsync(secondBrowser, cookie);
@@ -66,7 +69,10 @@ public sealed partial class MfaEnrollmentTests
         }
         finally
         {
-            foreach (var response in responses) response.Dispose();
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
         }
     }
 

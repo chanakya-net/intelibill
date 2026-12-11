@@ -40,7 +40,9 @@ public sealed partial class PaymentReviewTests
         fixture.At(March31.AddDays(3));
         await SetRestrictionAsync(fixture, package.Account, released: true);
         if (attempt is { } id)
+        {
             await VerifyAsync(package.Payer.Client, quote, id);
+        }
         else
         {
             using var replay = await ComplimentaryGrantFixture.PostAsync(finance, ManualPaymentTests.Path(quote), command);

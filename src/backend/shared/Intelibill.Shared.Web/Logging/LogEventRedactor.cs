@@ -57,10 +57,14 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
 
         var properties = new List<LogEventProperty>(logEvent.Properties.Count + 4);
         foreach (var (name, value) in logEvent.Properties)
+        {
             properties.Add(new LogEventProperty(name, IsSensitive(name) ? new ScalarValue(Masked) : Redact(value, 0)));
+        }
 
         if (logEvent.Exception is { } exception)
+        {
             AddExceptionDescription(properties, logEvent.Properties, exception);
+        }
 
         return new LogEvent(
             logEvent.Timestamp,
@@ -75,7 +79,9 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
     private LogEventPropertyValue Redact(LogEventPropertyValue value, int depth)
     {
         if (depth >= MaxDepth)
+        {
             return new ScalarValue(Truncated);
+        }
 
         switch (value)
         {
@@ -105,7 +111,10 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
             case SequenceValue sequence:
                 var elements = sequence.Elements.Take(MaxElements).Select(e => Redact(e, depth + 1)).ToList();
                 if (sequence.Elements.Count > MaxElements)
+                {
                     elements.Add(new ScalarValue(Truncated));
+                }
+
                 return new SequenceValue(elements);
 
             case DictionaryValue dictionary:
@@ -145,11 +154,15 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
         // Serilog captures an exception passed as an ordinary value as its ToString() text,
         // which is the message, the inner exceptions and the stack. Keep only its type.
         if (ExceptionText().Match(text) is { Success: true } exceptionText)
+        {
             return new ScalarValue($"{exceptionText.Groups["type"].Value} {DetailsRedacted}");
+        }
 
         // A KeyValuePair captured without destructuring renders as "[Key, Value]".
         if (PairText().Match(text) is { Success: true } pairText && IsSensitive(pairText.Groups["key"].Value))
+        {
             return new ScalarValue($"[{pairText.Groups["key"].Value}, {Masked}]");
+        }
 
         var scrubbed = Scrub(text);
         return original.Value is string && ReferenceEquals(scrubbed, text) ? original : new ScalarValue(scrubbed);
@@ -166,9 +179,14 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
         }
 
         if (result.Contains("Bearer", StringComparison.OrdinalIgnoreCase) || result.Contains("Basic", StringComparison.OrdinalIgnoreCase))
+        {
             result = AuthorizationScheme().Replace(result, match => $"{match.Groups["scheme"].Value} {Masked}");
+        }
+
         if (_maskPersonalData && result.Contains('@', StringComparison.Ordinal))
+        {
             result = EmailAddress().Replace(result, Masked);
+        }
 
         return result == text ? text : result;
     }
@@ -178,7 +196,9 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
         // Text passed where a template belongs ($"..." or ex.ToString() into a logger) is the
         // template itself.
         if (ExceptionText().Match(template.Text) is { Success: true } exceptionText)
+        {
             return new MessageTemplateParser().Parse($"{exceptionText.Groups["type"].Value} {DetailsRedacted}");
+        }
 
         var text = Scrub(template.Text);
         return ReferenceEquals(text, template.Text) ? template : new MessageTemplateParser().Parse(text);
@@ -192,15 +212,22 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
         void Add(string name, LogEventPropertyValue value)
         {
             if (!existing.ContainsKey(name))
+            {
                 properties.Add(new LogEventProperty(name, value));
+            }
         }
 
         Add("ExceptionTypes", new SequenceValue(SafeExceptionDescription.Types(exception).Select(t => new ScalarValue(t))));
         Add("ExceptionFrames", new SequenceValue(SafeExceptionDescription.Frames(exception).Select(f => new ScalarValue(f))));
         if (SafeExceptionDescription.SqlState(exception) is { } sqlState)
+        {
             Add("SqlState", new ScalarValue(sqlState));
+        }
+
         if (SafeExceptionDescription.ProviderStatus(exception) is { } providerStatus)
+        {
             Add("ProviderStatus", new ScalarValue(providerStatus));
+        }
     }
 
     /// <summary>
@@ -232,7 +259,9 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
         foreach (var c in name)
         {
             if (char.IsAsciiLetterOrDigit(c))
+            {
                 buffer[length++] = char.ToLowerInvariant(c);
+            }
         }
 
         return new string(buffer[..length]);

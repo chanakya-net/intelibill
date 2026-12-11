@@ -51,7 +51,9 @@ public static class Gstr2bMatcher
         {
             var candidates = originals[reference.Key].Take(2).ToArray();
             if (candidates.Length == 1)
+            {
                 superseded.Add(candidates[0].Id);
+            }
         }
 
         return superseded;
@@ -70,7 +72,9 @@ public static class Gstr2bMatcher
         foreach (var pair in distinctPairs)
         {
             if (uniqueByLine[pair.Gstr2bLineId].Skip(1).Any() || uniqueByBook[pair.SupplierBillId].Skip(1).Any())
+            {
                 continue;
+            }
 
             if (lines.TryGetValue(pair.Gstr2bLineId, out var line)
                 && books.TryGetValue(pair.SupplierBillId, out var book)
@@ -107,7 +111,9 @@ public static class Gstr2bMatcher
         foreach (var line in lines.Values.ToArray())
         {
             if (uniqueBooks.TryGetValue(line.MatchKey!, out var book))
+            {
                 RecordPair(lines, books, matches, Gstr2bMatchDifferences.Pair(line, book, options, confirmed: false));
+            }
         }
     }
 

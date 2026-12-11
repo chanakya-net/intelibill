@@ -18,13 +18,24 @@ internal sealed partial class CoverageReplacementStore
         var hash = CheckoutOrdersV1.Digest("coverage-replacement/1", term, command);
         var previous = await LookupAsync(account, actor, command.OperationKey, ct);
         if (previous is not null)
+        {
             return previous.Hash == hash ? await Rows(account, now).SingleAsync(r => r.ReplacementId == previous.Id, ct)
                 : Errors.Billing.OperationPayloadMismatch;
+        }
+
         var source = await terms.SourceAsync(account, term, now, ct);
         if (source is null || ScheduledChangeValidator.ValidateSource(source, now, command.ObservedCapacity,
-                command.ObservedMemberAllowance, command.ObservedEffectiveAt) is not null) return Errors.Coverage.ReplacementChanged;
+                command.ObservedMemberAllowance, command.ObservedEffectiveAt) is not null)
+        {
+            return Errors.Coverage.ReplacementChanged;
+        }
+
         var outgoing = source.Shops.SingleOrDefault(s => s.ShopId == command.OutgoingShopId);
-        if (outgoing is null) return Errors.Coverage.ReplacementChanged;
+        if (outgoing is null)
+        {
+            return Errors.Coverage.ReplacementChanged;
+        }
+
         var id = Guid.NewGuid();
         var expires = ScheduledChangeValidator.RenewalWindowEnd(source);
         await RetireObsoleteAsync(account, term, command.IncomingShopId, now, ct);

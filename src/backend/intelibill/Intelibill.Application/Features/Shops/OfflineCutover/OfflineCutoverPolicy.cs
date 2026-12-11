@@ -36,11 +36,19 @@ public static class OfflineCutoverPolicy
         foreach (var lease in activeLeases)
         {
             if (lease.ExpiresAt <= now)
+            {
                 continue;
+            }
+
             if (MatchesTargetProfile(lease, targetRegime, targetGstin))
+            {
                 continue;
+            }
+
             if (latestExpiry is null || lease.ExpiresAt > latestExpiry.Value)
+            {
                 latestExpiry = lease.ExpiresAt;
+            }
         }
 
         return latestExpiry;
@@ -55,12 +63,17 @@ public static class OfflineCutoverPolicy
         foreach (var lease in activeLeases)
         {
             if (lease.ExpiresAt <= now)
+            {
                 continue;
+            }
 
             if (shop.TaxRegime is TaxRegime.Regular or TaxRegime.Composition)
             {
                 if (!MatchesTargetProfile(lease, shop.TaxRegime, shop.GstNumber))
+                {
                     blocking.Add(lease);
+                }
+
                 continue;
             }
 

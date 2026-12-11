@@ -29,24 +29,35 @@ public sealed class SupplierReturnCreditNotes(
         CancellationToken ct)
     {
         if (receipts.Any(receipt => receipt.PayableBasis == SupplierPayableBasis.SupplierBills && receipt.SupplierBillId is null))
+        {
             return Errors.SupplierReturn.ReturnRequiresBill;
+        }
 
         var byReceipt = receipts.ToDictionary(receipt => receipt.Id);
         var groups = shipment.Lines.Where(line => byReceipt[line.ReceiptValueId].SupplierBillId.HasValue)
             .GroupBy(line => byReceipt[line.ReceiptValueId].SupplierBillId!.Value)
             .ToDictionary(group => group.Key, group => group.ToArray());
         if (!groups.Keys.ToHashSet().SetEquals(inputs.Select(input => input.OriginalBillId)))
+        {
             return Errors.SupplierReturn.CreditNoteRequired;
+        }
+
         if (groups.Count == 0)
+        {
             return new PostedCreditNotes([], [], []);
+        }
 
         var originals = await bills.GetDetailsAsync(shop.Id, groups.Keys, ct);
         if (originals.Count != groups.Count || originals.Any(bill => bill.Status != SupplierBillStatus.Recorded))
+        {
             return BillErrors.OriginalBillInvalid;
+        }
 
         var supplier = await suppliers.GetByIdAsync(shipment.SupplierId, ct);
         if (supplier is null || supplier.ShopId != shop.Id)
+        {
             return Errors.Supplier.SupplierNotFound;
+        }
 
         var acceptedByLine = accepted.ToDictionary(line => line.ReturnLineId, line => line.AcceptedAmount);
         var entries = new Dictionary<Guid, Guid>();
@@ -59,18 +70,27 @@ public sealed class SupplierReturnCreditNotes(
             var lines = groups[input.OriginalBillId];
             var month = reporting.For(original.RecipientGstin);
             if (month.IsError)
+            {
                 return month.Errors;
+            }
 
             var recorded = Record(shipment, supplier, original, lines, acceptedByLine, input, credit, month.Value);
             if (recorded.IsError)
+            {
                 return recorded.Errors;
+            }
 
             if (await locks.LockDocumentAndCheckExpenseAsync(recorded.Value, ct))
+            {
                 return Errors.SupplierBill.DuplicateDocument;
+            }
 
             var staged = await poster.StageAsync(recorded.Value, [], ct);
             if (staged.IsError)
+            {
                 return staged.Errors;
+            }
+
             if (staged.Value.LedgerEntryId is { } ledger)
             {
                 var billed = SourceLimits(original);
@@ -99,7 +119,10 @@ public sealed class SupplierReturnCreditNotes(
             cumulative += line.LineTotal;
             var roundOff = total == 0m ? 0m : Round(original.RoundOff * cumulative / total);
             if (line.ReceiptValueId is { } lot)
+            {
                 result.Add(lot, line.LineTotal + roundOff - previousRoundOff);
+            }
+
             previousRoundOff = roundOff;
         }
 
@@ -148,17 +171,25 @@ public sealed class SupplierReturnCreditNotes(
         {
             var billed = original.Lines.SingleOrDefault(item => item.ReceiptValueId == line.ReceiptValueId);
             if (billed is null)
+            {
                 return BillErrors.OriginalBillInvalid;
+            }
 
             var result = ProjectLine(line, original, billed, byId[line.Id]);
             if (result.IsError)
+            {
                 return result.Errors;
+            }
+
             lines.Add(result.Value);
         }
 
         var note = SupplierBill.Record(supplier, input, lines, original, credit.CreatedBy, credit.AcceptedAt);
         if (note.IsError && note.FirstError == BillErrors.TotalMismatch)
+        {
             return Errors.SupplierReturn.CreditNoteTotalMismatch;
+        }
+
         return note;
     }
 
@@ -166,13 +197,17 @@ public sealed class SupplierReturnCreditNotes(
         SupplierReturnLine line, SupplierBill original, SupplierBillLine billed, SupplierReturnCreditNoteLineInput entered)
     {
         if (entered.TaxableValue is < 0m or > SupplierBill.MaxAmount)
+        {
             return BillErrors.LineInvalid;
+        }
 
         var computedGst = Round(entered.TaxableValue * billed.RatePercent / 100m);
         var tax = entered.TaxOverride ?? computedGst;
         var cess = entered.Cess ?? Round(entered.TaxableValue * billed.CessRatePercent / 100m);
         if (tax is < 0m or > SupplierBill.MaxAmount || cess is < 0m or > SupplierBill.MaxAmount)
+        {
             return BillErrors.TaxComponentsInvalid;
+        }
 
         var split = GstComponentSplitter.SplitTax(entered.TaxableValue, billed.RatePercent, tax, original.IsInterstate, billed.IsUtgst);
         return new SupplierBillLineInput(

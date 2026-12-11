@@ -51,7 +51,10 @@ public sealed class CustomerPaymentController(IMessageBus bus) : ControllerBase
             CheckoutPaymentsV1.ConfirmationDocument,
             CheckoutPaymentsV1.ConfirmationDocumentPath(account, order, id));
         if (proof is null)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
+
         var result = await bus.InvokeAsync<ErrorOr<PaymentConfirmationDocument>>(
 
             new ReadCheckoutPaymentConfirmationDocumentQuery(proof, account, order, id),
@@ -76,7 +79,9 @@ public sealed class CustomerPaymentController(IMessageBus bus) : ControllerBase
             proof,
             CheckoutPaymentsV1.MaxStartBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var result = await bus.InvokeAsync<ErrorOr<CheckoutPaymentStart>>(
 
@@ -105,7 +110,9 @@ public sealed class CustomerPaymentController(IMessageBus bus) : ControllerBase
             proof,
             CheckoutPaymentsV1.MaxVerifyBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         return MerchantDelegationRequest.Respond(
             HttpContext,
@@ -131,7 +138,9 @@ public sealed class CustomerPaymentController(IMessageBus bus) : ControllerBase
             proof,
             CheckoutPaymentsV1.MaxVerifyBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         return MerchantDelegationRequest.Respond(
             HttpContext,

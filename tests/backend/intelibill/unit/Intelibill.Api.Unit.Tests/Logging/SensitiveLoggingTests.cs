@@ -146,7 +146,9 @@ public sealed class SensitiveLoggingTests
         using var log = new CapturedLog();
         object deep = new { Leaf = "bottom" };
         for (var i = 0; i < 40; i++)
+        {
             deep = new { Child = deep };
+        }
 
         log.Logger.Information("Deep {@Value}", deep);
         log.Logger.Information("Wide {Values}", Enumerable.Range(0, 10_000).ToArray());
@@ -309,7 +311,9 @@ public sealed class SensitiveLoggingTests
     private static void AssertNone(string text, params string[] sentinels)
     {
         foreach (var sentinel in sentinels)
+        {
             Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal);
+        }
     }
 
     private sealed record LoginAttempt(string Login, string Password);
@@ -321,7 +325,10 @@ public sealed class SensitiveLoggingTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.Content is not null)
+            {
                 Bodies.Add(await request.Content.ReadAsByteArrayAsync(cancellationToken));
+            }
+
             return new HttpResponseMessage(System.Net.HttpStatusCode.OK);
         }
     }

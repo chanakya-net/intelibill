@@ -78,7 +78,9 @@ internal sealed class PurchaseOrderRepository(ApplicationDbContext context)
             .SingleOrDefaultAsync(cancellationToken);
 
         if (purchaseOrder is null)
+        {
             return null;
+        }
 
         await _context.PurchaseOrderLines.Where(row => row.PurchaseOrderId == purchaseOrderId).ForUpdate()
             .LoadAsync(cancellationToken);
@@ -103,7 +105,9 @@ internal sealed class PurchaseOrderRepository(ApplicationDbContext context)
             .AsQueryable();
 
         if (filter.Status is not null)
+        {
             query = query.Where(po => po.Status == filter.Status);
+        }
 
         if (filter.CreatedWindow is { } window)
         {

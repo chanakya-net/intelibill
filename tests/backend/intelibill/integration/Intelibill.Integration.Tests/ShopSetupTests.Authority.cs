@@ -38,7 +38,9 @@ public sealed partial class ShopSetupTests
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
         using var tax = await member.PutAsJsonAsync($"/api/shops/{shop}/tax-profile", new
         {
-            taxRegime = "Unregistered", stateCode = "29", invoiceSeriesCode = "B"
+            taxRegime = "Unregistered",
+            stateCode = "29",
+            invoiceSeriesCode = "B"
         });
         Assert.Equal(HttpStatusCode.Forbidden, tax.StatusCode);
 

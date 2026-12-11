@@ -16,7 +16,9 @@ public static class PrivateIntegrationRequest
             !AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var authorization) ||
             !authorization.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(authorization.Parameter) ||
             request.ContentLength > limit)
+        {
             return null;
+        }
 
         var buffer = new byte[limit + 1];
         var read = await request.Body.ReadAtLeastAsync(buffer, buffer.Length, false,

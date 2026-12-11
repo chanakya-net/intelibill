@@ -19,11 +19,15 @@ public sealed class SetDefaultShopCommandHandler(
     {
         var user = await userRepository.GetByIdWithDetailsAsync(command.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.Shop.UserNotFound;
+        }
 
         var targetMembership = user.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ShopId);
         if (targetMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         // One transaction, because clearing the old default and setting the new one are two writes
         // the partial unique index cannot see at once — and the account row is locked inside it, so
@@ -33,12 +37,16 @@ public sealed class SetDefaultShopCommandHandler(
 
         var authority = await sessions.LockUserAuthorityAsync(command.UserId, cancellationToken);
         if (authority is null || !authority.CanHoldSession || authority.SecurityVersion != command.SecurityVersion)
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         if (!targetMembership.IsDefault)
         {
             foreach (var membership in user.ShopMemberships.Where(sm => sm.IsDefault))
+            {
                 membership.SetDefault(false);
+            }
 
             await unitOfWork.SaveChangesAsync(cancellationToken);
 

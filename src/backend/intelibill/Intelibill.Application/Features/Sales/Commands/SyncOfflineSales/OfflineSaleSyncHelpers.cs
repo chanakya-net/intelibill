@@ -35,11 +35,30 @@ internal static class OfflineSaleSyncHelpers
         clientSaleId = string.IsNullOrWhiteSpace(sale.ClientSaleId) ? string.Empty : sale.ClientSaleId.Trim();
         invoiceNumber = (sale.InvoiceNumber ?? string.Empty).Trim();
 
-        if (clientSaleId.Length == 0) return Errors.Sale.ClientSaleIdRequired;
-        if (clientSaleId.Length > MaxClientSaleIdLength) return Errors.Sale.ClientSaleIdTooLong;
-        if (invoiceNumber.Length == 0) return Errors.Sale.InvoiceNumberRequired;
-        if (invoiceNumber.Length > MaxInvoiceNumberLength) return Errors.Sale.InvoiceNumberTooLong;
-        if (ContainsUnstorableText(sale)) return Errors.Sale.OfflineTextInvalid;
+        if (clientSaleId.Length == 0)
+        {
+            return Errors.Sale.ClientSaleIdRequired;
+        }
+
+        if (clientSaleId.Length > MaxClientSaleIdLength)
+        {
+            return Errors.Sale.ClientSaleIdTooLong;
+        }
+
+        if (invoiceNumber.Length == 0)
+        {
+            return Errors.Sale.InvoiceNumberRequired;
+        }
+
+        if (invoiceNumber.Length > MaxInvoiceNumberLength)
+        {
+            return Errors.Sale.InvoiceNumberTooLong;
+        }
+
+        if (ContainsUnstorableText(sale))
+        {
+            return Errors.Sale.OfflineTextInvalid;
+        }
 
         return null;
     }
@@ -52,7 +71,9 @@ internal static class OfflineSaleSyncHelpers
     {
         var arithmetic = OfflineInvoiceArithmeticValidator.Validate(sale);
         if (arithmetic.IsConsistent)
+        {
             return null;
+        }
 
         var error = arithmetic.IsUnsupportedVersion ? Errors.Sale.OfflineCalculationVersionUnsupported : Errors.Sale.OfflineArithmeticMismatch;
         return new OfflineSalePostingOutcome.Held(
@@ -157,7 +178,9 @@ internal static class OfflineSaleSyncHelpers
         List<ReconciliationIssue> issues)
     {
         if (resolvedCustomer is null)
+        {
             return;
+        }
 
         if (!resolvedCustomer.IsActive)
         {
@@ -182,7 +205,9 @@ internal static class OfflineSaleSyncHelpers
             && !string.Equals(printedPhone, resolvedCustomer.PhoneNumber, StringComparison.Ordinal);
 
         if (!nameChanged && !phoneChanged)
+        {
             return;
+        }
 
         var changedMessage = "Offline customer details changed at sync time; printed customer details were preserved.";
         warnings.Add(changedMessage);
@@ -206,12 +231,20 @@ internal static class OfflineSaleSyncHelpers
         foreach (var validated in validatedLines.Where(v => v.LineType == SaleLineType.Goods))
         {
             if (validated.Command.ClientLineKey is not { } key || !lineByKey.TryGetValue(key, out var frozen))
+            {
                 continue;
+            }
+
             var cost = SaleEconomicsCalculator.RecordedCost(frozen.Quantity, frozen.CostPrice);
             if (frozen.TaxableAmount < cost)
+            {
                 Add("offline_sync.below_recorded_cost", FormattableString.Invariant($"Issued offline invoice retained: net revenue {frozen.TaxableAmount:0.00}, recorded cost {cost:0.00}, loss {cost - frozen.TaxableAmount:0.00}."));
+            }
+
             if (frozen.CostPrice != validated.Batch!.CostPrice)
+            {
                 Add("offline_sync.recorded_cost_variance", "Current recorded batch cost differs from the frozen invoice cost; the issued cost snapshot was preserved.");
+            }
 
             void Add(string code, string message)
             {
@@ -236,10 +269,14 @@ internal static class OfflineSaleSyncHelpers
         foreach (var validated in validatedLines)
         {
             if (validated.LineType == SaleLineType.Service)
+            {
                 continue;
+            }
 
             if (!validated.HasPriceMismatch)
+            {
                 continue;
+            }
 
             var printedLine = !string.IsNullOrWhiteSpace(validated.Command.ClientLineKey)
                 && lineByKey.TryGetValue(validated.Command.ClientLineKey, out var line)
@@ -292,7 +329,9 @@ internal static class OfflineSaleSyncHelpers
         foreach (var line in lines)
         {
             if (line.IsServiceLine)
+            {
                 continue;
+            }
 
             if (!line.ConfiguredBatchRuleId.HasValue
                 || !IsBatchDiscountRuleVariance(line, activeDiscountRulesById))
@@ -326,7 +365,9 @@ internal static class OfflineSaleSyncHelpers
         foreach (var warning in validationWarnings)
         {
             if (warning.StartsWith("Price mismatch", StringComparison.Ordinal))
+            {
                 continue;
+            }
 
             issues.Add(ReconciliationIssue.Create(
                 shopId,
@@ -407,7 +448,9 @@ internal static class OfflineSaleSyncHelpers
         for (var current = exception; current is not null; current = current.InnerException)
         {
             if (current.Message.Contains(text, StringComparison.OrdinalIgnoreCase))
+            {
                 return true;
+            }
         }
 
         return false;

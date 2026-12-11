@@ -13,12 +13,18 @@ public sealed class PreviewCoverageTransferCommandHandler(ICoverageTransferAppro
         {
             if ((await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(transactions, clock.Time, caller, false, token)).Error
                 is { } denied)
+            {
                 return denied;
+            }
+
             await transactions.EnterAdminAsync(caller.AdminId, caller.SessionId, source, token);
             var result = await store.ReviewAsync(source, transfer, token);
             if ((await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(transactions, clock.Time, caller, false, token)).Error
                 is { } ended)
+            {
                 return ended;
+            }
+
             return result;
         }, ct);
     }

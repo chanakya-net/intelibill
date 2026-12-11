@@ -78,31 +78,53 @@ public sealed class CataloguePublicationOperation(
             ct => CheckConfirmationStateAsync(caller, planId, versionId, request, ct),
             token);
         if (precheck.IsError)
+        {
             return precheck.Errors;
+        }
+
         if (precheck.Value is not null)
+        {
             return precheck.Value;
+        }
 
         // Consume TOTP in its own transaction so failed attempts persist for throttling and never nest transactions.
         var proof = await mfaVerifier.ConsumeTotpAsync(caller.AdminId, request.Otp, token);
         if (proof.IsError)
+        {
             return proof.Errors;
+        }
 
         return await drafts.InTransactionAsync<CataloguePublicationView>(async ct =>
         {
             if (await AuthorizeAsync(caller, ct) is { } denied)
+            {
                 return denied;
+            }
+
             await store.LockOperationAsync(caller.AdminId, request.OperationKey, ct);
             var prepared = await store.ReadPreparationAsync(caller.AdminId, request.OperationKey, ct);
             if (ValidatePrepared(prepared, planId, versionId, request) is { } invalid)
+            {
                 return invalid;
+            }
+
             if (await AuthorizeAsync(caller, ct) is { } expired)
+            {
                 return expired;
+            }
+
             var existing = await store.ReadPublicationAsync(versionId, ct);
             var replay = CheckExistingPublication(caller, prepared!, request, existing);
             if (replay.IsError)
+            {
                 return replay.Errors;
+            }
+
             if (replay.Value is not null)
+            {
                 return replay.Value;
+            }
+
             var result = await publish(prepared!, ct);
             return result.IsError ? result.Errors : View(prepared!, result.Value);
         }, token);
@@ -116,10 +138,16 @@ public sealed class CataloguePublicationOperation(
         CancellationToken token)
     {
         if (await AuthorizeAsync(caller, token) is { } denied)
+        {
             return denied;
+        }
+
         var prepared = await store.ReadPreparationAsync(caller.AdminId, request.OperationKey, token);
         if (ValidatePrepared(prepared, planId, versionId, request) is { } invalid)
+        {
             return invalid;
+        }
+
         var existing = await store.ReadPublicationAsync(versionId, token);
         return CheckExistingPublication(caller, prepared!, request, existing);
     }
@@ -182,10 +210,18 @@ public sealed class CataloguePublicationOperation(
     private async Task<ErrorOr<CataloguePublicationView>> ReplayPreviewAsync(AdminSessionCaller caller,
         CataloguePreparation candidate, CataloguePreparation existing, CancellationToken token)
     {
-        if (await AuthorizeAsync(caller, token) is { } denied) return denied;
+        if (await AuthorizeAsync(caller, token) is { } denied)
+        {
+            return denied;
+        }
+
         if (existing.PlanId != candidate.PlanId || existing.VersionId != candidate.VersionId
             || existing.ExpectedVersion != candidate.ExpectedVersion || existing.TrialPolicyVersionId != candidate.TrialPolicyVersionId
-            || existing.Reason != candidate.Reason) return Errors.Catalogue.PublicationConflict;
+            || existing.Reason != candidate.Reason)
+        {
+            return Errors.Catalogue.PublicationConflict;
+        }
+
         return await ReadViewAsync(store, existing, token);
     }
 

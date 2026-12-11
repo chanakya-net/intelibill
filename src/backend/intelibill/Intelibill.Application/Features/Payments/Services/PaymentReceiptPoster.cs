@@ -61,7 +61,9 @@ public sealed class PaymentReceiptPoster(
     {
         await paymentReceiptRepository.AddAsync(receipt, cancellationToken);
         foreach (var allocation in allocations)
+        {
             await paymentReceiptRepository.AddAllocationAsync(allocation, cancellationToken);
+        }
     }
 
     internal async Task<ErrorOr<Success>> AppendTillMovementAsync(

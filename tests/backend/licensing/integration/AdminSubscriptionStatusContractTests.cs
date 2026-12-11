@@ -65,7 +65,10 @@ public sealed class AdminSubscriptionStatusContractTests(
         var held = billing.SnapshotCookies();
         using (var signOut = await billing.SendAsync(HttpMethod.Post, "/api/admin/auth/sign-out",
                    csrf: await CatalogueAdminFixture.ProofAsync(billing)))
+        {
             await goldens.Store.MatchAsync("billing sign-out", signOut);
+        }
+
         using var signedOut = SessionRefreshCookieBrowser.FromSnapshot(AuditHistoryTests.RawClient(fixture.Api), held);
         await MatchAllAsync(signedOut, seeded, "signed-out");
 
@@ -91,7 +94,11 @@ public sealed class AdminSubscriptionStatusContractTests(
     {
         var unreachable = new NpgsqlConnectionStringBuilder
         {
-            Host = "127.0.0.1", Port = 1, Database = "fixture", Username = "fixture", Password = "fixture",
+            Host = "127.0.0.1",
+            Port = 1,
+            Database = "fixture",
+            Username = "fixture",
+            Password = "fixture",
         };
         await using var api = new LicensingApiFactory(unreachable, configure: ClaimsOnlyProviderSession.Use);
         using var client = AuditHistoryTests.RawClient(api);
@@ -120,7 +127,9 @@ public sealed class AdminSubscriptionStatusContractTests(
     private async Task MatchAllAsync(SessionRefreshCookieBrowser browser, Seeded seeded, string caller)
     {
         foreach (var (name, path) in seeded.Routes())
+        {
             await MatchAsync(browser, caller + " " + name, path);
+        }
     }
 
     private async Task MatchAsync(SessionRefreshCookieBrowser browser, string caseName, string path)

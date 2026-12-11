@@ -50,7 +50,10 @@ public sealed class CataloguePublicationController(
     public async Task<IResult> ReadHistoryAsync([FromQuery] Guid? after)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new ReadCatalogueHistoryQuery(caller, after);
         var page = await bus.InvokeAsync<ErrorOr<CatalogueHistoryPage>>(query, HttpContext.RequestAborted);
         return page.IsError ? LicensingProblems.Problem(HttpContext, page.FirstError) : Results.Ok(page.Value);
@@ -60,7 +63,10 @@ public sealed class CataloguePublicationController(
     public async Task<IResult> RecoverAsync([FromRoute] Guid operationKey)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
+        {
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new RecoverCataloguePublicationQuery(caller, operationKey);
         return Respond(await bus.InvokeAsync<ErrorOr<CataloguePublicationView>>(query, HttpContext.RequestAborted));
     }
@@ -68,9 +74,16 @@ public sealed class CataloguePublicationController(
     private async Task<IResult> MutateAsync<T>(Func<AdminSessionCaller, T?, object> message)
         where T : class
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<T>(HttpContext);
-        if (body.Refusal is not null) return body.Refusal;
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
         // Publication attempts persist their outcome even if the client disconnects. Previews retain the same
         // cancellation policy for contract parity, but publish nothing.
         var command = message(body.Caller!, body.Value);
@@ -79,10 +92,17 @@ public sealed class CataloguePublicationController(
 
     private IResult Respond(ErrorOr<CataloguePublicationView> result)
     {
-        if (!result.IsError) return Results.Ok(result.Value);
+        if (!result.IsError)
+        {
+            return Results.Ok(result.Value);
+        }
+
         var error = result.FirstError;
         if (error.NumericType == 429 && error.Metadata?["retryAt"] is DateTimeOffset retryAt)
+        {
             return BootstrapHttp.Throttled(HttpContext, retryAt, clock.GetUtcNow(), error);
+        }
+
         return LicensingProblems.Problem(HttpContext, error);
     }
 }

@@ -28,7 +28,11 @@ public sealed class ProfitEconomicsTests(PostgreSqlTestFixture fixture) : IAsync
     {
         using var request = new HttpRequestMessage(method, url);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        if (body is not null) request.Content = JsonContent.Create(body);
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+
         return await client.SendAsync(request);
     }
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
@@ -40,8 +44,16 @@ public sealed class ProfitEconomicsTests(PostgreSqlTestFixture fixture) : IAsync
     {
         using var enrolled = await client.EnrollAsync(new { email = $"economics-{Guid.NewGuid():N}@test.com", password = "Pass123!Aa", firstName = "Profit", lastName = "Tester", phoneNumber = $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}" });
         var identity = await ReadAsync(enrolled);
-        var shop = await ReadAsync(await SendAsync(client, identity.GetProperty("accessToken").GetString()!, HttpMethod.Post, "/api/shops", new {
-            name = $"Economics {Guid.NewGuid():N}", address = "42 Market Road", city = "Bengaluru", state = "Karnataka", pincode = "560001", gstNumber = TestTaxProfile.NewGstin(), taxProfile = TestTaxProfile.Regular }));
+        var shop = await ReadAsync(await SendAsync(client, identity.GetProperty("accessToken").GetString()!, HttpMethod.Post, "/api/shops", new
+        {
+            name = $"Economics {Guid.NewGuid():N}",
+            address = "42 Market Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
+            gstNumber = TestTaxProfile.NewGstin(),
+            taxProfile = TestTaxProfile.Regular
+        }));
         return (shop.GetProperty("activeShopId").GetGuid(), shop.GetProperty("accessToken").GetString()!);
     }
     private static async Task<JsonElement> EconomicsAsync(HttpClient client, string token, string? range = null)
@@ -60,19 +72,54 @@ public sealed class ProfitEconomicsTests(PostgreSqlTestFixture fixture) : IAsync
     {
         using var client = Client();
         var shop = await ShopAsync(client);
-        var supplier = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/suppliers", new {
-            name = "Supplier", contactPerson = "Contact", contactPhone = "+919876543211", address = "Market", city = "Bengaluru", stateCode = "29", pin = "560002", isPreferred = true }));
+        var supplier = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/suppliers", new
+        {
+            name = "Supplier",
+            contactPerson = "Contact",
+            contactPhone = "+919876543211",
+            address = "Market",
+            city = "Bengaluru",
+            stateCode = "29",
+            pin = "560002",
+            isPreferred = true
+        }));
         var supplierId = supplier.GetProperty("supplierId").GetGuid();
         var barcode = "ECON-" + Guid.NewGuid().ToString("N");
         await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/items", new { name = "Goods", barcode, hsnCode = "1006", uom = "KG", quantityScale = 3, supplierId, isActive = true }));
-        var intake = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/inventory/inbound", new {
-            itemName = "Goods", barcode, hsnCode = "1006", uom = "KG", batchNumber = "ECON", quantity = 10m, totalPurchaseCost = 1000m,
-            salesPrice = 236m, mrp = 250m, taxRatePercent = 18m, taxIncluded = true, purchaseTaxIncluded = true, supplierId,
-            referenceNumber = "Economic stock", performedAt = DateTimeOffset.UtcNow }));
+        var intake = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/inventory/inbound", new
+        {
+            itemName = "Goods",
+            barcode,
+            hsnCode = "1006",
+            uom = "KG",
+            batchNumber = "ECON",
+            quantity = 10m,
+            totalPurchaseCost = 1000m,
+            salesPrice = 236m,
+            mrp = 250m,
+            taxRatePercent = 18m,
+            taxIncluded = true,
+            purchaseTaxIncluded = true,
+            supplierId,
+            referenceNumber = "Economic stock",
+            performedAt = DateTimeOffset.UtcNow
+        }));
         var batchId = intake.GetProperty("inventoryBatchId").GetGuid();
-        object Line(decimal discount) => new { barcode, batchNumber = "ECON", itemName = "Goods", quantity = 1m,
-            costPrice = 0m, salesPrice = 236m, mrp = 250m, taxRatePercent = 18m, isPriceIncludingTax = true,
-            inventoryBatchId = batchId, itemDiscount = new { type = discount == 0m ? 0 : 2, value = discount }, clientLineKey = "one" };
+        object Line(decimal discount) => new
+        {
+            barcode,
+            batchNumber = "ECON",
+            itemName = "Goods",
+            quantity = 1m,
+            costPrice = 0m,
+            salesPrice = 236m,
+            mrp = 250m,
+            taxRatePercent = 18m,
+            isPriceIncludingTax = true,
+            inventoryBatchId = batchId,
+            itemDiscount = new { type = discount == 0m ? 0 : 2, value = discount },
+            clientLineKey = "one"
+        };
         using var refused = await SendAsync(client, shop.Token, HttpMethod.Post, "/api/sales/preview", new { saleDiscount = new { type = 0, value = 0m }, items = new[] { Line(110m) } });
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.Contains("90.00", await refused.Content.ReadAsStringAsync());
@@ -81,23 +128,52 @@ public sealed class ProfitEconomicsTests(PostgreSqlTestFixture fixture) : IAsync
         var previewEconomics = preview.GetProperty("lines")[0].GetProperty("economics");
         Assert.Equal(100m, previewEconomics.GetProperty("economicCost").GetDecimal());
         Assert.Equal(100m, previewEconomics.GetProperty("grossProfit").GetDecimal());
-        var sale = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/sales", new {
-            idempotencyKey = Guid.NewGuid().ToString("N"), paymentMethod = 1, paidAmount = 236m, dueAmount = 0m, items = new[] { Line(0m) } }));
+        var sale = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/sales", new
+        {
+            idempotencyKey = Guid.NewGuid().ToString("N"),
+            paymentMethod = 1,
+            paidAmount = 236m,
+            dueAmount = 0m,
+            items = new[] { Line(0m) }
+        }));
         var saleId = sale.GetProperty("saleId").GetGuid();
         var saleItem = await QueryAsync(db => db.SaleItems.Where(i => i.SaleId == saleId).SingleAsync());
         Assert.Equal(100m, saleItem.CostPrice);
         Assert.Equal(200m, saleItem.TaxableAmount);
-        var expense = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/expenses", new {
-            categoryName = "Rent", amount = 20m, paidTo = "Landlord", expenseDate = Today, treatment = "Operating" }));
-        await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/expenses", new {
-            categoryName = "Equipment", amount = 50m, paidTo = "Vendor", expenseDate = Today, treatment = "CapitalOrOtherExcluded" }));
-        var paid = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, $"/api/suppliers/{supplierId}/payments", new {
-            amount = 100m, paymentDate = Today, operationKey = Guid.NewGuid().ToString("N"), method = "Cash" }));
+        var expense = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/expenses", new
+        {
+            categoryName = "Rent",
+            amount = 20m,
+            paidTo = "Landlord",
+            expenseDate = Today,
+            treatment = "Operating"
+        }));
+        await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/expenses", new
+        {
+            categoryName = "Equipment",
+            amount = 50m,
+            paidTo = "Vendor",
+            expenseDate = Today,
+            treatment = "CapitalOrOtherExcluded"
+        }));
+        var paid = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, $"/api/suppliers/{supplierId}/payments", new
+        {
+            amount = 100m,
+            paymentDate = Today,
+            operationKey = Guid.NewGuid().ToString("N"),
+            method = "Cash"
+        }));
         var receiptId = paid.GetProperty("receiptId").GetGuid();
         var linkedExpense = (await QueryAsync(db => db.PaymentReceipts.Where(r => r.Id == receiptId).Select(r => r.ExpenseId).SingleAsync()))!.Value;
         // A supplier settlement is never corrected as an expense, only reversed with its receipt.
-        using (var correctionRefused = await SendAsync(client, shop.Token, HttpMethod.Post, $"/api/expenses/{linkedExpense}/correct", new {
-            categoryName = "Misleading category", amount = 100m, paidTo = "Supplier", description = "Corrected description", expenseDate = Today }))
+        using (var correctionRefused = await SendAsync(client, shop.Token, HttpMethod.Post, $"/api/expenses/{linkedExpense}/correct", new
+        {
+            categoryName = "Misleading category",
+            amount = 100m,
+            paidTo = "Supplier",
+            description = "Corrected description",
+            expenseDate = Today
+        }))
         {
             Assert.Equal(HttpStatusCode.BadRequest, correctionRefused.StatusCode);
             Assert.Contains("Expense.SupplierSettlementCorrectionRefused", await correctionRefused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
@@ -144,13 +220,22 @@ public sealed class ProfitEconomicsTests(PostgreSqlTestFixture fixture) : IAsync
         Assert.True(await QueryAsync(db => db.Expenses.Where(e => e.Id == linkedExpense).Select(e => e.IsVoided).SingleAsync()));
         Assert.Equal(80m, (await EconomicsAsync(client, shop.Token)).GetProperty("operatingProfit").GetDecimal());
         // Replacement expense facts change only their own amount; supplier settlement remains excluded.
-        await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, $"/api/expenses/{expense.GetProperty("id").GetGuid()}/correct", new {
-            categoryName = "Rent", amount = 30m, paidTo = "Landlord", expenseDate = Today }));
+        await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, $"/api/expenses/{expense.GetProperty("id").GetGuid()}/correct", new
+        {
+            categoryName = "Rent",
+            amount = 30m,
+            paidTo = "Landlord",
+            expenseDate = Today
+        }));
         Assert.Equal(70m, (await EconomicsAsync(client, shop.Token)).GetProperty("operatingProfit").GetDecimal());
         foreach (var condition in new[] { 1, 2 })
         {
-            await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, $"/api/sales/{saleId}/returns", new {
-                payoutDestination = 2, notes = "Return half", items = new[] { new { saleItemId = saleItem.Id, quantity = .5m, condition, approvedRefundAmount = 118m, notes = "Returned half: damaged if wastage" } } }));
+            await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, $"/api/sales/{saleId}/returns", new
+            {
+                payoutDestination = 2,
+                notes = "Return half",
+                items = new[] { new { saleItemId = saleItem.Id, quantity = .5m, condition, approvedRefundAmount = 118m, notes = "Returned half: damaged if wastage" } }
+            }));
         }
         economics = await EconomicsAsync(client, shop.Token);
         Assert.Equal(0m, economics.GetProperty("netSalesExcludingTax").GetDecimal());
@@ -158,18 +243,41 @@ public sealed class ProfitEconomicsTests(PostgreSqlTestFixture fixture) : IAsync
         Assert.Equal(50m, economics.GetProperty("returnedGoodsWastageIncludedInCogs").GetDecimal());
         Assert.Equal(0m, economics.GetProperty("stockLoss").GetDecimal());
         Assert.Equal(-50m, economics.GetProperty("grossTradingProfit").GetDecimal());
-        var adjustment = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, $"/api/inventory/batches/{batchId}/adjust", new {
-            direction = "Decrease", reason = "Damaged", quantity = 1m, notes = "Independent loss", performedAt = new DateTimeOffset(2026, 6, 30, 18, 29, 59, TimeSpan.Zero) }));
+        var adjustment = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, $"/api/inventory/batches/{batchId}/adjust", new
+        {
+            direction = "Decrease",
+            reason = "Damaged",
+            quantity = 1m,
+            notes = "Independent loss",
+            performedAt = new DateTimeOffset(2026, 6, 30, 18, 29, 59, TimeSpan.Zero)
+        }));
         await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, $"/api/inventory/adjustments/{adjustment.GetProperty("adjustmentId").GetGuid()}/void", new { reason = "Count corrected" }));
         Assert.Equal(100m, (await EconomicsAsync(client, shop.Token, "?from=2026-06-01&to=2026-06-30")).GetProperty("stockLoss").GetDecimal());
         Assert.Equal(-100m, (await EconomicsAsync(client, shop.Token)).GetProperty("stockLoss").GetDecimal());
-        var fractionalStock = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/inventory/inbound", new {
-            itemName = "Goods", barcode, uom = "KG", batchNumber = "FRACTION", quantity = 10m, totalPurchaseCost = 1000.50m,
-            salesPrice = 236m, mrp = 250m, taxRatePercent = 18m, taxIncluded = true, supplierId, performedAt = DateTimeOffset.UtcNow }));
-        var fractionalSale = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/sales", new {
-            idempotencyKey = Guid.NewGuid().ToString("N"), paymentMethod = 1, paidAmount = 354m, dueAmount = 0m,
+        var fractionalStock = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/inventory/inbound", new
+        {
+            itemName = "Goods",
+            barcode,
+            uom = "KG",
+            batchNumber = "FRACTION",
+            quantity = 10m,
+            totalPurchaseCost = 1000.50m,
+            salesPrice = 236m,
+            mrp = 250m,
+            taxRatePercent = 18m,
+            taxIncluded = true,
+            supplierId,
+            performedAt = DateTimeOffset.UtcNow
+        }));
+        var fractionalSale = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/sales", new
+        {
+            idempotencyKey = Guid.NewGuid().ToString("N"),
+            paymentMethod = 1,
+            paidAmount = 354m,
+            dueAmount = 0m,
             items = new[] { new { barcode, batchNumber = "FRACTION", itemName = "Goods", quantity = 1.5m, costPrice = 0m, salesPrice = 236m,
-                mrp = 250m, taxRatePercent = 18m, isPriceIncludingTax = true, inventoryBatchId = fractionalStock.GetProperty("inventoryBatchId").GetGuid() } } }));
+                mrp = 250m, taxRatePercent = 18m, isPriceIncludingTax = true, inventoryBatchId = fractionalStock.GetProperty("inventoryBatchId").GetGuid() } }
+        }));
         var fractionalSearch = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Get, $"/api/sales/profit-loss?from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}&search=150.08"));
         Assert.Equal(1, fractionalSearch.GetProperty("totalCount").GetInt32());
         Assert.Equal(150.08m, fractionalSearch.GetProperty("items")[0].GetProperty("economics").GetProperty("cogs").GetDecimal());

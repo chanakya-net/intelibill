@@ -31,13 +31,22 @@ internal sealed partial class CoverageExceptionConsentStore(
     {
         var leg = shopId == row.OutgoingShopId ? CoverageReplacementExceptionsV1.OutgoingLeg : shopId == row.IncomingShopId ? CoverageReplacementExceptionsV1.IncomingLeg : null;
         if (leg is null)
+        {
             return ShopAffiliationConsentErrors.OwnerRequired;
+        }
+
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var entered = await fence.EnterProjectionAsync(row.AccountId, shopId, ct);
         if (entered.IsError)
+        {
             return entered.Errors;
+        }
+
         if (await authority.LockOwnerAsync(caller, shopId, ct) is not { } owner)
+        {
             return ShopAffiliationConsentErrors.OwnerRequired;
+        }
+
         var now = EntitlementSnapshotsV1.Instant(businessClock);
         var events = await db.Set<CoverageExceptionConsentEventRecord>()
             .AsNoTracking()
@@ -63,7 +72,10 @@ internal sealed partial class CoverageExceptionConsentStore(
                 && e.Leg == leg).ToArray();
         var status = Status(prior, owner, row, now);
         if (action == ShopAffiliationConsentAction.Read)
+        {
             return View(row, leg, shopId, status);
+        }
+
         var kind = action switch
         {
             ShopAffiliationConsentAction.Grant => "Granted",
@@ -73,12 +85,15 @@ internal sealed partial class CoverageExceptionConsentStore(
         };
         if (events.SingleOrDefault(e => e.ActorId == owner.ActorId
                 && e.OperationKey == key) is { } replay)
+        {
             return replay.ExceptionId == row.ExceptionId
                     && replay.Leg == leg
                     && replay.Kind == kind
                     && replay.ProposalRevision == row.ProposalRevision
                     && replay.TermsDigest == row.TermsDigest
                     && replay.Matches(owner) ? View(row, leg, shopId, status) : MerchantBillingErrors.PayloadMismatch;
+        }
+
         var consumed = await ConsumedAsync(row.ExceptionId, ct);
         var allowed = kind switch
         {
@@ -97,15 +112,24 @@ internal sealed partial class CoverageExceptionConsentStore(
                 || (kind != "Revoked"
                 && (now >= row.ExpiresAt
                 || now >= row.PaidCutoverAt)))
+        {
             return ShopAffiliationConsentErrors.ConsentInvalid;
+        }
+
         var affiliationId = leg == CoverageReplacementExceptionsV1.OutgoingLeg ? row.OutgoingAffiliationId : row.IncomingAffiliationId;
         var seats = await ReadSeatsAsync(row, shopId, affiliationId, leg, now, kind == "Revoked", ct);
         if (seats is null)
+        {
             return ShopAffiliationConsentErrors.ConsentInvalid;
+        }
+
         if (kind == "Accepted"
                 && leg == CoverageReplacementExceptionsV1.IncomingLeg
                 && seats.ActiveMembers > row.MemberAllowance)
+        {
             return Error.Conflict("Coverage.MemberCapacityExceeded");
+        }
+
         await SaveAsync(row, leg, shopId, affiliationId, owner, kind, key, now, seats, ct);
         await tx.CommitAsync(ct);
         return View(row, leg, shopId, kind);
@@ -177,7 +201,10 @@ internal sealed partial class CoverageExceptionConsentStore(
         }
 
         if (kind == "Granted")
+        {
             return;
+        }
+
         var receipt = new CoverageReplacementExceptionConsentV1(
                 CoverageReplacementExceptionsV1.SchemaVersion,
                 id,
@@ -215,10 +242,26 @@ internal sealed partial class CoverageExceptionConsentStore(
 
     private static string Status(ConsentEvent[] events, Owner owner, CoverageReplacementExceptionV1 row, DateTimeOffset now)
     {
-        if (events.Any(e => e.Kind == "Revoked")) return "Revoked";
-        if (events.Any(e => e.Kind == "Accepted")) return "Accepted";
-        if (row.State is "Blocked" or "Refused") return row.State;
-        if (now >= row.ExpiresAt || now >= row.PaidCutoverAt) return "Expired";
+        if (events.Any(e => e.Kind == "Revoked"))
+        {
+            return "Revoked";
+        }
+
+        if (events.Any(e => e.Kind == "Accepted"))
+        {
+            return "Accepted";
+        }
+
+        if (row.State is "Blocked" or "Refused")
+        {
+            return row.State;
+        }
+
+        if (now >= row.ExpiresAt || now >= row.PaidCutoverAt)
+        {
+            return "Expired";
+        }
+
         var grant = events.SingleOrDefault(e => e.Kind == "Granted");
         return grant is null ? "AwaitingConsent"
             : grant.Matches(owner) && grant.ProposalRevision == row.ProposalRevision && grant.TermsDigest == row.TermsDigest

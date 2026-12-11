@@ -106,11 +106,19 @@ public sealed class TransactionPoolerTenantIsolationTests(PostgreSqlTestFixture 
                 {
                     var listed = await ListAsync(client);
                     if (!listed.Contains(tag, StringComparison.Ordinal))
+                    {
                         failures.Enqueue($"{tag} worker {worker} round {round}: its own items were missing.");
+                    }
+
                     if (listed.Contains(other.Tag, StringComparison.Ordinal))
+                    {
                         failures.Enqueue($"{tag} worker {worker} round {round}: it read the other shop's items.");
+                    }
+
                     if (round % 4 == 0)
+                    {
                         await CreateItemAsync(client);
+                    }
                 }
                 catch (HttpRequestException refused)
                 {

@@ -36,7 +36,10 @@ internal sealed class PaymentGatewayResolver(IServiceProvider services, IOptions
     {
         var matches = registry.Profiles.Where(profile => profile.Pin == pin).ToArray();
         if (matches.Length != 0)
+        {
             return matches is [var profile] && Failure(profile) is null ? Create(profile) : null;
+        }
+
         var legacy = pin == DevelopmentPaymentGateway.LocalPin ? (IPaymentGateway?)Simulator()
             : pin.ProviderId == RazorpayConfiguration.ProviderId && Razorpay() is { } gateway && gateway.Pin == pin ? gateway : null;
         return legacy is not null && !bindings.IsRegistered(pin) ? legacy : null;
@@ -48,7 +51,10 @@ internal sealed class PaymentGatewayResolver(IServiceProvider services, IOptions
             .Select(Create).OfType<IPaymentGateway>().ToList();
         var legacy = providerId == DevelopmentPaymentGateway.ProviderId ? (IPaymentGateway?)Simulator() : Razorpay();
         if (legacy?.Pin.ProviderId == providerId && configured.All(g => g.Pin != legacy.Pin) && ForPin(legacy.Pin) is { } retained)
+        {
             configured.Add(retained);
+        }
+
         return configured.Where(g => g.Capabilities.Webhooks).ToArray();
     }
 
@@ -57,36 +63,55 @@ internal sealed class PaymentGatewayResolver(IServiceProvider services, IOptions
         var profiles = registry.Profiles.Select(p => new PaymentProviderProfileStatus(p.Id, p.Pin,
             Failure(p) is null, Failure(p))).ToList();
         if (Simulator() is { } simulator)
+        {
             profiles.Add(new(PaymentProviderConfiguration.LegacySimulatorProfileId, simulator.Pin, ForPin(simulator.Pin) is not null,
                 ForPin(simulator.Pin) is null ? "InvalidProfile" : null));
+        }
+
         if (Razorpay() is { } razorpayGateway)
+        {
             profiles.Add(new(PaymentProviderConfiguration.LegacyRazorpayProfileId, razorpayGateway.Pin, ForPin(razorpayGateway.Pin) is not null,
                 ForPin(razorpayGateway.Pin) is null ? "InvalidProfile" : null));
+        }
+
         return profiles;
     }
 
     private string? Failure(PaymentProviderProfile profile)
     {
-        if (registry.Failure(profile) is { } invalid) return invalid;
+        if (registry.Failure(profile) is { } invalid)
+        {
+            return invalid;
+        }
+
         if (profile.ProviderId == RazorpayConfiguration.ProviderId &&
             RazorpayConfiguration.From(razorpay.Value) is { } legacy && legacy.Pin == profile.Pin &&
             registry.Razorpay(profile) is { } retained && !legacy.SameConfiguration(retained))
+        {
             return "InvalidProfile";
+        }
+
         return bindings.Matches(profile) ? null : "ConfigurationReused";
     }
 
     private IPaymentGateway? Create(PaymentProviderProfile profile)
     {
         if (profile.ProviderId == DevelopmentPaymentGateway.ProviderId)
+        {
             return new DevelopmentPaymentGateway(services.GetRequiredService<Data.LicensingDbContext>(),
                 services.GetRequiredKeyedService<TimeProvider>(CheckoutOrdersV1.Policy), registry.Webhook(profile), profile.Pin);
+        }
+
         return registry.Razorpay(profile) is { } config && config.Pin == profile.Pin ? CreateRazorpay(config) : null;
     }
 
     private RazorpayGateway? Razorpay()
     {
         if (RazorpayConfiguration.From(razorpay.Value) is not { } config)
+        {
             return null;
+        }
+
         return CreateRazorpay(config);
     }
 

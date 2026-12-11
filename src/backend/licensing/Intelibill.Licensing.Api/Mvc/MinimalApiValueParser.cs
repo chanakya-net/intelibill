@@ -42,7 +42,9 @@ internal static class MinimalApiValueParser
     {
         var underlying = Nullable.GetUnderlyingType(type) ?? type;
         if (underlying.IsEnum)
+        {
             return Enum.TryParse(underlying, text, ignoreCase: false, out value);
+        }
 
         value = Parsers[underlying](text);
         return value is not null;

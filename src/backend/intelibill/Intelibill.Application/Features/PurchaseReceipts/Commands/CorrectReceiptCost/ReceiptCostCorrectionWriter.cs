@@ -24,7 +24,10 @@ public sealed class ReceiptCostCorrectionWriter(
         batch.MarkUpdatedBy(command.ActorUserId);
         inventoryBatchRepository.Update(batch);
         if (ledgerEntry is not null)
+        {
             await supplierLedgerEntryRepository.AddAsync(ledgerEntry, cancellationToken);
+        }
+
         await costAdjustmentRepository.AddAsync(adjustment, cancellationToken);
     }
 }

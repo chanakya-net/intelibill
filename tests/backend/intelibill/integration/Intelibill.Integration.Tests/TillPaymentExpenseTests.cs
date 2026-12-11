@@ -30,7 +30,8 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
         var sourcePid = await barrier.WaitForArrivalAsync();
         var closing = setup.Client.PostAsJsonAsync($"/api/tills/sessions/{setup.Session.Id}/close", new { countedCash = 1000m, expectedVersion = setup.Session.Version, operationKey = "source-before-close" });
         await barrier.WaitForBlockedByAsync(sourcePid);
-        Assert.False(posting.IsCompleted); Assert.False(closing.IsCompleted);
+        Assert.False(posting.IsCompleted);
+        Assert.False(closing.IsCompleted);
         await barrier.ReleaseAsync();
         using var source = await posting.WaitAsync(TimeSpan.FromSeconds(15));
         Assert.True(source.IsSuccessStatusCode, await source.Content.ReadAsStringAsync());
@@ -90,7 +91,8 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
         using var reversed = await setup.Client.PostAsJsonAsync($"/api/payments/{id}/reversal", new { reason = "Refund received", operationKey = "reverse", till = new { sessionId = setup.Session.Id }, settlementEvidence = new { disposition = "MoneyPaid", reason = "Refund via UPI", tender = new { method = "Upi", appliedAmount = 200m } } });
         reversed.EnsureSuccessStatusCode();
         var movement = await setup.App.Db.TillMovements.SingleAsync(x => x.ShopId == setup.Shop && x.SourceType == TillMovementSource.CustomerPaymentReversal);
-        Assert.Equal(-200m, movement.SignedAmount); Assert.Equal(ReceiptTenderMethod.Upi, movement.Method);
+        Assert.Equal(-200m, movement.SignedAmount);
+        Assert.Equal(ReceiptTenderMethod.Upi, movement.Method);
     }
 
     [Fact]
@@ -101,7 +103,10 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
         using var posted = await setup.Client.PostAsJsonAsync("/api/expenses", request);
         posted.EnsureSuccessStatusCode();
         var id = (await posted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-        request.Remove("tenderLine"); request.Remove("till"); request["amount"] = 50m; request["operationKey"] = "correct";
+        request.Remove("tenderLine");
+        request.Remove("till");
+        request["amount"] = 50m;
+        request["operationKey"] = "correct";
         using var corrected = await setup.Client.PostAsJsonAsync($"/api/expenses/{id}/correct", request);
         Assert.Contains("Till.SettlementEvidenceRequired", await corrected.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.False((await setup.App.Db.Expenses.SingleAsync(x => x.Id == id)).IsVoided);
@@ -116,7 +121,9 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
         using var posted = await setup.Client.PostAsJsonAsync("/api/expenses", setup.Expense());
         posted.EnsureSuccessStatusCode();
         var id = (await posted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-        var request = setup.Expense(); request.Remove("tenderLine"); request["amount"] = amount;
+        var request = setup.Expense();
+        request.Remove("tenderLine");
+        request["amount"] = amount;
         request["settlementEvidence"] = new JsonObject { ["disposition"] = disposition, ["reason"] = "Actual delta settlement", ["tender"] = new JsonObject { ["method"] = "Cash", ["appliedAmount"] = 49m } };
         using var invalid = await setup.Client.PostAsJsonAsync($"/api/expenses/{id}/correct", request);
         Assert.Contains("Till.TenderAmountMismatch", await invalid.Content.ReadAsStringAsync(), StringComparison.Ordinal);
@@ -132,7 +139,8 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
     {
         await using var setup = await ArrangeAsync();
         var supplier = Supplier.Create(setup.Shop, "Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
-        setup.App.Db.Suppliers.Add(supplier); await setup.App.Db.SaveChangesAsync();
+        setup.App.Db.Suppliers.Add(supplier);
+        await setup.App.Db.SaveChangesAsync();
         using var posted = await setup.Client.PostAsJsonAsync($"/api/suppliers/{supplier.Id}/payments", setup.Payment());
         posted.EnsureSuccessStatusCode();
         var id = (await posted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("receiptId").GetGuid();
@@ -141,13 +149,15 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
         Assert.Equal(ExpenseTreatment.SupplierSettlement, expense.Treatment);
         Assert.Null(expense.SettlementEvidence);
         var movement = Assert.Single(await setup.App.Db.TillMovements.Where(x => x.ShopId == setup.Shop).ToArrayAsync());
-        Assert.Equal(-200m, movement.SignedAmount); Assert.Equal(id, movement.SourceId);
+        Assert.Equal(-200m, movement.SignedAmount);
+        Assert.Equal(id, movement.SourceId);
         using var correction = await setup.Client.PostAsJsonAsync($"/api/expenses/{expense.Id}/correct", setup.Expense());
         Assert.Contains("Expense.SupplierSettlementCorrectionRefused", await correction.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         using var reversed = await setup.Client.PostAsJsonAsync($"/api/payments/{id}/reversal", new { reason = "Supplier returned funds", operationKey = "recover", till = new { sessionId = setup.Session.Id }, settlementEvidence = new { disposition = "MoneyReceived", reason = "Recovered via UPI", tender = new { method = "Upi", appliedAmount = 200m } } });
         reversed.EnsureSuccessStatusCode();
         var recovery = await setup.App.Db.TillMovements.SingleAsync(x => x.ShopId == setup.Shop && x.SourceType == TillMovementSource.SupplierPaymentReversal);
-        Assert.Equal(200m, recovery.SignedAmount); Assert.Equal(ReceiptTenderMethod.Upi, recovery.Method);
+        Assert.Equal(200m, recovery.SignedAmount);
+        Assert.Equal(ReceiptTenderMethod.Upi, recovery.Method);
         Assert.Equal(2, await setup.App.Db.TillMovements.CountAsync(x => x.ShopId == setup.Shop));
         setup.App.Db.ChangeTracker.Clear();
         Assert.True((await setup.App.Db.Expenses.SingleAsync(x => x.Id == expense.Id)).IsVoided);
@@ -163,7 +173,11 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
         using var posted = await setup.Client.PostAsJsonAsync($"/api/customers/{setup.Customer}/payments", setup.Payment());
         var id = (await posted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("receiptId").GetGuid();
         var request = new JsonObject { ["reason"] = "Correction", ["operationKey"] = "reverse", ["till"] = new JsonObject { ["sessionId"] = setup.Session.Id } };
-        if (disposition is not null) request["settlementEvidence"] = new JsonObject { ["disposition"] = disposition, ["reason"] = "Physical refund", ["tender"] = new JsonObject { ["method"] = "Cash", ["appliedAmount"] = amount } };
+        if (disposition is not null)
+        {
+            request["settlementEvidence"] = new JsonObject { ["disposition"] = disposition, ["reason"] = "Physical refund", ["tender"] = new JsonObject { ["method"] = "Cash", ["appliedAmount"] = amount } };
+        }
+
         using var reversed = await setup.Client.PostAsJsonAsync($"/api/payments/{id}/reversal", request);
         Assert.Contains(code, await reversed.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.False(await setup.App.Db.PaymentReversals.AnyAsync(x => x.ShopId == setup.Shop));
@@ -175,7 +189,9 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
     public async Task Expense_NoMovementPersistsHistoricalEvidence_AndMetadataCorrectionAddsNoCash()
     {
         await using var setup = await ArrangeAsync();
-        var request = setup.Expense(); request.Remove("tenderLine"); request.Remove("till");
+        var request = setup.Expense();
+        request.Remove("tenderLine");
+        request.Remove("till");
         request["expenseDate"] = "2026-10-15";
         request["settlementEvidence"] = new JsonObject { ["disposition"] = "NoPhysicalMovement", ["reason"] = "Historical bookkeeping only" };
         using var posted = await setup.Client.PostAsJsonAsync("/api/expenses", request);
@@ -183,7 +199,8 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
         var id = (await posted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         var expense = await setup.App.Db.Expenses.SingleAsync(x => x.Id == id);
         Assert.Equal("Historical bookkeeping only", expense.SettlementEvidence!.Reason);
-        request["operationKey"] = "metadata"; request["paidTo"] = "Corrected landlord name";
+        request["operationKey"] = "metadata";
+        request["paidTo"] = "Corrected landlord name";
         using var corrected = await setup.Client.PostAsJsonAsync($"/api/expenses/{id}/correct", request);
         corrected.EnsureSuccessStatusCode();
         using var replay = await setup.Client.PostAsJsonAsync($"/api/expenses/{id}/correct", request);
@@ -199,7 +216,8 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
     public async Task PaymentAndExpenseReplay_AfterCloseAndDisable_ReturnsSavedOutcome_AndChangedPayloadConflicts()
     {
         await using var setup = await ArrangeAsync();
-        var payment = setup.Payment(); var expense = setup.Expense();
+        var payment = setup.Payment();
+        var expense = setup.Expense();
         using var postedPayment = await setup.Client.PostAsJsonAsync($"/api/customers/{setup.Customer}/payments", payment);
         postedPayment.EnsureSuccessStatusCode();
         using var postedExpense = await setup.Client.PostAsJsonAsync("/api/expenses", expense);
@@ -215,7 +233,8 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
         Assert.Equal(await postedExpense.Content.ReadAsStringAsync(), await replayExpense.Content.ReadAsStringAsync());
         using var recovery = await setup.Client.GetAsync($"/api/financial-operations/expense-record/{expense["operationKey"]!.GetValue<string>()}");
         recovery.EnsureSuccessStatusCode();
-        payment["till"]!["overrideReason"] = "changed"; expense["tenderLine"]!["method"] = "Upi";
+        payment["till"]!["overrideReason"] = "changed";
+        expense["tenderLine"]!["method"] = "Upi";
         using var conflictPayment = await setup.Client.PostAsJsonAsync($"/api/customers/{setup.Customer}/payments", payment);
         using var conflictExpense = await setup.Client.PostAsJsonAsync("/api/expenses", expense);
         Assert.Contains("Operation.PayloadMismatch", await conflictPayment.Content.ReadAsStringAsync(), StringComparison.Ordinal);
@@ -229,7 +248,8 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
     public async Task PaymentRollback_RollsBackReceiptLedgerTillAndOperation_ThenSameKeyRetries()
     {
         await using var setup = await ArrangeAsync();
-        var request = setup.Payment(); request["operationKey"] = "till-payment-rollback-test";
+        var request = setup.Payment();
+        request["operationKey"] = "till-payment-rollback-test";
         await setup.App.Db.Database.ExecuteSqlRawAsync("CREATE FUNCTION fail_payment_till_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.operation_key = 'till-payment-rollback-test' THEN RAISE EXCEPTION 'test rollback'; END IF; RETURN NEW; END $$; CREATE TRIGGER fail_payment_till_test AFTER INSERT ON till_movements FOR EACH ROW EXECUTE FUNCTION fail_payment_till_test();");
         try
         {
@@ -256,10 +276,12 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
         Success(await blocker.Periods.AuthorizeForWriteAsync(setup.Shop, setup.Session.BusinessDate));
         var session = Success(await blocker.Posting.AcquireAsync(setup.Shop, setup.Actor, new(setup.Session.Id), setup.Session.BusinessDate))!;
         var close = Success(session.Close(Intelibill.Domain.ValueObjects.TillTotals.From([], []), 1000m, setup.Actor, DateTimeOffset.UtcNow, setup.Session.BusinessDate, null, false, false));
-        blocker.Db.TillCloses.Add(close); await blocker.Db.SaveChangesAsync();
+        blocker.Db.TillCloses.Add(close);
+        await blocker.Db.SaveChangesAsync();
         var pending = setup.Client.PostAsJsonAsync($"/api/customers/{setup.Customer}/payments", setup.Payment());
         await WaitForLockAsync(setup, "%FROM till_sessions%");
-        Assert.False(pending.IsCompleted); await tx.CommitAsync();
+        Assert.False(pending.IsCompleted);
+        await tx.CommitAsync();
         using var response = await pending.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Contains("Till.SessionClosed", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.False(await setup.App.Db.PaymentReceipts.AnyAsync(x => x.ShopId == setup.Shop));
@@ -276,7 +298,8 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
         await blocker.Db.Database.ExecuteSqlAsync($"UPDATE posting_periods SET state={(int)PostingPeriodState.Closed} WHERE id={period.Id}");
         var pending = setup.Client.PostAsJsonAsync($"/api/customers/{setup.Customer}/payments", setup.Payment());
         await WaitForLockAsync(setup, "%posting_periods%");
-        Assert.False(pending.IsCompleted); await tx.CommitAsync();
+        Assert.False(pending.IsCompleted);
+        await tx.CommitAsync();
         using var response = await pending.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Contains("PostingPeriod.Closed", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.False(await setup.App.Db.PaymentReceipts.AnyAsync(x => x.ShopId == setup.Shop));
@@ -293,7 +316,9 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
         using var posted = await setup.Client.PostAsJsonAsync("/api/expenses", setup.Expense());
         posted.EnsureSuccessStatusCode();
         var id = (await posted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-        var request = setup.Expense(); request.Remove("tenderLine"); request["amount"] = correctedAmount;
+        var request = setup.Expense();
+        request.Remove("tenderLine");
+        request["amount"] = correctedAmount;
         request["settlementEvidence"] = new JsonObject { ["disposition"] = disposition, ["reason"] = "Claimed settlement", ["tender"] = new JsonObject { ["method"] = "Cash", ["appliedAmount"] = tenderAmount } };
         using var corrected = await setup.Client.PostAsJsonAsync($"/api/expenses/{id}/correct", request);
         Assert.Contains("Till.SettlementDirectionInvalid", await corrected.Content.ReadAsStringAsync(), StringComparison.Ordinal);
@@ -305,13 +330,17 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
     public async Task HistoricalCorrection_UsesTodaysDrawer_AndFencesAllThreeDates()
     {
         await using var setup = await ArrangeAsync();
-        var request = setup.Expense(); request.Remove("tenderLine"); request.Remove("till");
+        var request = setup.Expense();
+        request.Remove("tenderLine");
+        request.Remove("till");
         request["expenseDate"] = "2026-10-15";
         request["settlementEvidence"] = new JsonObject { ["disposition"] = "NoPhysicalMovement", ["reason"] = "Historical original" };
         using var posted = await setup.Client.PostAsJsonAsync("/api/expenses", request);
         posted.EnsureSuccessStatusCode();
         var id = (await posted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-        request["operationKey"] = "historical-correction"; request["expenseDate"] = "2026-09-15"; request["amount"] = 150m;
+        request["operationKey"] = "historical-correction";
+        request["expenseDate"] = "2026-09-15";
+        request["amount"] = 150m;
         request["till"] = new JsonObject { ["sessionId"] = setup.Session.Id };
         request["settlementEvidence"] = new JsonObject { ["disposition"] = "MoneyPaid", ["reason"] = "Actual additional payment today", ["tender"] = new JsonObject { ["method"] = "Cash", ["appliedAmount"] = 50m } };
         using var corrected = await setup.Client.PostAsJsonAsync($"/api/expenses/{id}/correct", request);
@@ -320,9 +349,11 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
         var saved = await setup.App.Db.Expenses.SingleAsync(x => x.Id == correctedId);
         Assert.Equal(new DateOnly(2026, 9, 15), saved.ExpenseDate);
         var movement = Assert.Single(await setup.App.Db.TillMovements.Where(x => x.ShopId == setup.Shop).ToArrayAsync());
-        Assert.Equal(setup.Session.Id, movement.SessionId); Assert.Equal(-50m, movement.SignedAmount);
+        Assert.Equal(setup.Session.Id, movement.SessionId);
+        Assert.Equal(-50m, movement.SignedAmount);
         Assert.Equal(3, await setup.App.Db.PostingPeriods.CountAsync(x => x.ShopId == setup.Shop));
-        setup.App.Db.ChangeTracker.Clear(); setup.App.Time.Now = DateTimeOffset.UtcNow;
+        setup.App.Db.ChangeTracker.Clear();
+        setup.App.Time.Now = DateTimeOffset.UtcNow;
         var current = Success(await setup.App.Reads.SessionAsync(setup.Shop, setup.Actor, setup.Session.Id, 1, 20, default)).Session;
         Success(await setup.App.Lifecycle.CloseAsync(new(setup.Shop, setup.Actor, current.Id, 950m, null, current.Version, "close-historical"), default));
         setup.Factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.Enabled = false;
@@ -334,7 +365,9 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         while (!await setup.App.Db.Database.SqlQuery<bool>($"SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type='Lock' AND query LIKE {queryPattern} AND pid <> pg_backend_pid()) AS \"Value\"").SingleAsync(timeout.Token))
+        {
             await Task.Delay(10, timeout.Token);
+        }
     }
 
     private async Task<Setup> ArrangeAsync()
@@ -347,9 +380,11 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
         var shop = await db.Shops.SingleAsync(x => x.Name == "Till Payments");
         var actor = (await db.ShopMemberships.SingleAsync(x => x.ShopId == shop.Id)).UserId;
         var customer = Customer.Create(shop.Id, "Customer", "+919222222222", null);
-        db.Customers.Add(customer); await db.SaveChangesAsync();
+        db.Customers.Add(customer);
+        await db.SaveChangesAsync();
         var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true; options.AllowedShopIds = [shop.Id];
+        options.Enabled = true;
+        options.AllowedShopIds = [shop.Id];
         await OptInAsync(factory.MigratorConnectionString, shop.Id);
         var app = new TillTestContext(factory.MigratorConnectionString, shop.Id, new TillTestClock { Now = DateTimeOffset.UtcNow });
         var session = await app.OpenAsync(shop.Id, actor, (await app.CreateAsync(shop.Id, actor)).Id);

@@ -55,13 +55,17 @@ internal static class ReferenceInsert
     private static void DetachFailedInsert(Exception error, string table)
     {
         if (error is not DbUpdateException update)
+        {
             return;
+        }
         // Only the failed Added row is discarded; unrelated tracked work must survive a reference retry.
         foreach (var entry in update.Entries
             .Where(
                 entry => entry.State == EntityState.Added
                 && entry.Metadata.GetTableName() == table))
+        {
             entry.State = EntityState.Detached;
+        }
     }
 
 }

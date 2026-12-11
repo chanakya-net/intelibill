@@ -19,7 +19,11 @@ public sealed class MfaEnrollmentGate(IBootstrapStore bootstrap, IAntiforgery an
     internal async Task<bool> IsValidRequestAsync(HttpContext context)
     {
         var origin = context.Request.Headers.Origin.ToString();
-        if (!BootstrapHttp.MatchesHost(context, origin, environment)) return false;
+        if (!BootstrapHttp.MatchesHost(context, origin, environment))
+        {
+            return false;
+        }
+
         var state = await bootstrap.ReadAsync(context.RequestAborted);
         return string.Equals(origin, state.AdminOrigin, StringComparison.Ordinal)
             && await antiforgery.IsRequestValidAsync(context);

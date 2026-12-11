@@ -17,14 +17,20 @@ public sealed class ErrorOrResultMiddleware
     /// </summary>
     public static void After(IErrorOr result)
     {
-        if (!result.IsError) return;
+        if (!result.IsError)
+        {
+            return;
+        }
 
         var activity = Activity.Current;
         var traceId = activity?.TraceId.ToString();
         var spanId = activity?.SpanId.ToString();
 
         var errors = result.Errors;
-        if (errors is null || errors.Count == 0) return;
+        if (errors is null || errors.Count == 0)
+        {
+            return;
+        }
 
         var firstErrorType = errors[0].Type;
 

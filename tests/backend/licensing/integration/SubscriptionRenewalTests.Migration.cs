@@ -23,7 +23,9 @@ public sealed partial class SubscriptionRenewalTests
             "UPDATE public.payment_fulfilments SET grace_days_included = 0",
             "DELETE FROM public.payment_fulfilments WHERE predecessor_term_id IS NOT NULL",
         })
+        {
             Assert.Equal("55000", (await Assert.ThrowsAsync<PostgresException>(() =>
                 LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, statement))).SqlState);
+        }
     }
 }

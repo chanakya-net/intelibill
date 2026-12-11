@@ -25,7 +25,11 @@ public sealed partial class PaidCapacityIncreaseTests
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var receipt = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("receiptId").GetGuid();
         await ExchangeAsync(delivery);
-        if (expire) fixture.At(February14.AddMinutes(5));
+        if (expire)
+        {
+            fixture.At(February14.AddMinutes(5));
+        }
+
         await delivery.DrainAsync(true);
         await delivery.DeliverAsync(false);
         using var read = await finance.SendAsync(HttpMethod.Get, receipts);
@@ -36,7 +40,8 @@ public sealed partial class PaidCapacityIncreaseTests
         using var reviews = await finance.SendAsync(HttpMethod.Get, $"/api/admin/accounts/{package.Account}/payment-reviews");
         reviews.EnsureSuccessStatusCode();
         var cases = (await reviews.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().ToArray();
-        if (!expire) { Assert.Empty(cases); return; }
+        if (!expire)
+        { Assert.Empty(cases); return; }
         var item = Assert.Single(cases);
         Assert.Equal(order.OrderId, item.GetProperty("orderId").GetGuid());
         Assert.Equal(receipt, item.GetProperty("manualReceiptId").GetGuid());

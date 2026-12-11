@@ -22,7 +22,10 @@ internal static class PaymentFulfilmentEvidenceReader
     {
         var fulfilment = await ReadFulfilmentAsync(db, account, order, ct);
         if (fulfilment is null)
+        {
             return null;
+        }
+
         var payment = await ReadPaymentAsync(db, account, order, fulfilment, ct);
         var fresh = await db.Set<PaidFreshStartRecord>()
             .AsNoTracking()
@@ -65,7 +68,9 @@ internal static class PaymentFulfilmentEvidenceReader
         {
             var funding = await PlanSwitchFunding.ReadAsync(db, account, predecessor, order, ct);
             if (funding?.HasRecordedAllocations(credit) == true)
+            {
                 funded = funding.AmountPaise;
+            }
         }
 
         return new(fulfilment, payment, fresh, hold, conversions, prior, reduction, funded);

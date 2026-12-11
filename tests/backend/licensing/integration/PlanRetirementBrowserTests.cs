@@ -104,6 +104,8 @@ internal sealed class PlanRetirementBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("PLAN_RETIREMENT_RUN_BROWSER") != "1")
+        {
             Skip = "Set PLAN_RETIREMENT_RUN_BROWSER=1 after building both shipping applications.";
+        }
     }
 }

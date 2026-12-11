@@ -47,7 +47,10 @@ internal sealed class CataloguePublicationStore(LicensingDbContext context) : IC
     public Task MarkPublicCatalogueChangedAsync(bool developmentFixture, CancellationToken ct)
     {
         if (context.Database.CurrentTransaction is not null)
+        {
             BillingChangeVersions.CatalogueChanged(context);
+        }
+
         return context.Set<Intelibill.Licensing.Infrastructure.Data.Records.BillingCatalogueChangeVersionRecord>()
             .Where(row => row.DevelopmentFixture == developmentFixture)
             .ExecuteUpdateAsync(setters => setters

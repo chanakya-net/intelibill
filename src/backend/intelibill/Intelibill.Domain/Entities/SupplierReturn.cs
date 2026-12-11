@@ -27,7 +27,9 @@ public sealed class SupplierReturn : BaseEntity
     public ErrorOr<Success> AttachDebitNote(IssuedPurchaseDebitNoteSnapshot note)
     {
         if (DebitNoteDocument is not null)
+        {
             return Errors.SupplierReturn.DebitNoteAlreadyIssued;
+        }
 
         DebitNoteDocument = note;
         return Result.Success;
@@ -79,16 +81,25 @@ public sealed class SupplierReturn : BaseEntity
     public ErrorOr<Success> AddLine(SupplierReturnLine line)
     {
         if (line.ShopId != ShopId || line.SupplierReturnId != Id || Lines.Any(l => l.ReceiptValueId == line.ReceiptValueId))
+        {
             return Error.Validation("SupplierReturn.DuplicateLine", "Each receipt lot must appear exactly once in its own shop.");
+        }
+
         Lines.Add(line);
         return Result.Success;
     }
     public ErrorOr<Success> AcceptCredit(SupplierReturnCredit? credit = null)
     {
         if (Status == SupplierReturnStatus.CreditAccepted)
+        {
             return Errors.SupplierReturn.CreditAlreadyAccepted;
+        }
+
         if (credit is not null && (credit.SupplierReturnId != Id || credit.ShopId != ShopId))
+        {
             return Error.Validation("SupplierReturn.CreditInvalid", "Credit must belong to this shipment.");
+        }
+
         Credit = credit;
         Status = SupplierReturnStatus.CreditAccepted;
         var acceptedAmount = credit?.Lines.Sum(line => line.AcceptedAmount) ?? 0m;

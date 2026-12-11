@@ -118,7 +118,10 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
             foreach (var name in _databases.Keys.ToArray())
             {
                 if (!_databases.TryRemove(name, out _))
+                {
                     continue;
+                }
+
                 ClearLicensingPools(name);
                 var identifier = commands.QuoteIdentifier(name);
                 try
@@ -132,7 +135,9 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
             }
 
             if (failures.Count > 0)
+            {
                 throw new AggregateException("Could not clean up all licensing test databases.", failures);
+            }
         }
         finally
         {
@@ -149,11 +154,17 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
     private string DatabaseName(string name, LicensingSlotLease? slot = null)
     {
         if (_isolated)
+        {
             return name;
+        }
+
         if (name == MerchantDatabase)
         {
             if (slot?.NestedMerchantDatabaseName is { } nestedMerchant)
+            {
                 return nestedMerchant;
+            }
+
             return slot is { Slot: { } executionSlot }
                 ? executionSlot.MerchantDatabaseName
                 : throw new InvalidOperationException(
@@ -191,7 +202,10 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
     internal async Task DropDatabaseAsync(string name)
     {
         if (_isolated || !_databases.TryRemove(name, out _))
+        {
             return;
+        }
+
         ClearLicensingPools(name);
         using var commands = new NpgsqlCommandBuilder();
         var identifier = commands.QuoteIdentifier(name);
@@ -234,7 +248,10 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
             .Options;
         // Fixture connections are unpooled. Disposing the context leaves no session attached to the template.
         await using (var context = new LicensingDbContext(options))
+        {
             await context.Database.MigrateAsync();
+        }
+
         await ExecuteAsync(admin, $"ALTER DATABASE {LicensingTemplate} WITH ALLOW_CONNECTIONS false IS_TEMPLATE true");
     }
 
@@ -342,7 +359,9 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
             .UseSnakeCaseNamingConvention()
             .Options;
         await using (var context = new ApplicationDbContext(options))
+        {
             await context.Database.MigrateAsync();
+        }
 
         await ExecuteAsync(owner, """
             REVOKE ALL ON SCHEMA public FROM PUBLIC;

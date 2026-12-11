@@ -19,7 +19,10 @@ public sealed class EmailOwnershipController(IEmailOwnershipService ownership) :
     private IActionResult AcceptedRequest(ErrorOr<Guid> result)
     {
         if (result.IsError && result.FirstError.Type == ErrorType.Failure)
+        {
             return Problem(statusCode: 503, title: result.FirstError.Code, detail: result.FirstError.Description);
+        }
+
         return result.ToActionResult(_ => Accepted(new { message = "If this address is eligible, a verification email will arrive shortly." }));
     }
     [HttpPost("enrollment/email/request")]

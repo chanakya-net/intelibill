@@ -35,7 +35,10 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
                 .ToListAsync(ct)).SingleOrDefault();
             var session = await AdminAuthorityLocks.LockSessionAsync(db, caller, ct);
             if (Authority(caller, actor, session, selection) is { } denied)
+            {
                 return denied;
+            }
+
             await db.SetLocalConfigsAsync(
                     [
                     (LicensingSessionSetting.ProviderAdminId, caller.AdminId.ToString("D")),
@@ -43,9 +46,15 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
                     ct);
             var result = await operation(session!.MfaVerifiedAt, ct);
             if (result.IsError)
+            {
                 return result;
+            }
+
             if (Authority(caller, actor, session, selection) is { } expired)
+            {
                 return expired;
+            }
+
             await transaction.CommitAsync(ct);
             return result;
         }
@@ -60,11 +69,18 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
     {
         var now = clock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now) ||
-            actor is not { DeactivatedAt: null, MfaEnrolledAt: not null }) return Errors.Admin.SessionEnded;
+            actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
+        {
+            return Errors.Admin.SessionEnded;
+        }
+
         var grants = actor.Capabilities;
         if (selection ? !actor.IsPlatformOwner
             : (grants & (AdminCapability.PlatformOwner | AdminCapability.Billing | AdminCapability.Support)) == 0)
+        {
             return Errors.PaymentProvider.Denied;
+        }
+
         return selection && !new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now)
             ? Errors.PaymentProvider.RecentMfaRequired : null;
     }
@@ -94,13 +110,22 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
                 persistedRow => new RoutingRow((long)persistedRow.Revision, persistedRow.ProfileId, persistedRow.Pin))
             .ToListAsync(ct)).SingleOrDefault();
         if (initialized is not null)
+        {
             return initialized.Selection();
+        }
+
         var locked = await LockSelectionAsync(ct);
         if (locked.Revision != 0)
+        {
             return locked;
+        }
+
         var bootstrap = Bootstrap();
         if (bootstrap.Pin is null)
+        {
             return locked;
+        }
+
         await SaveBootstrapAsync(bootstrap, ct);
         return bootstrap with
         {
@@ -139,7 +164,10 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
     {
         foreach (var profile in registry.Profiles
             .Where(p => gateways.ForPin(p.Pin) is not null))
+        {
             await bindings.RetainAsync(profile, ct, bootstrap: true);
+        }
+
         var pin = JsonSerializer.Serialize(bootstrap.Pin);
         {
             var statementRow = CreatePaymentProviderSelectionRecordForSaveBootstrap(bootstrap, pin, clock);
@@ -158,7 +186,10 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
     private async Task AdvanceRoutingAsync(long from, long to, string? profileId, string pin, CancellationToken ct)
     {
         if (to != from + 1)
+        {
             throw new InvalidOperationException("A provider selection must advance the routing revision by one.");
+        }
+
         var updated = await db.Set<PaymentProviderRoutingRecord>()
             .Where(persistedRow => (persistedRow.Id == 1
                 && persistedRow.Revision == from))
@@ -169,7 +200,9 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
             .SetProperty(persistedRow => persistedRow.Pin, pin),
                 ct);
         if (updated != 1)
+        {
             throw new InvalidOperationException("The locked provider selector was not at the expected revision.");
+        }
     }
 
     public async Task<StoredProviderSelection?> OperationAsync(Guid key, CancellationToken ct)
@@ -191,9 +224,16 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
         PaymentProviderSelectionReceipt receipt, CancellationToken ct)
     {
         var profile = registry.Profiles.SingleOrDefault(p => p.Id == receipt.ProfileId && p.Pin == receipt.Pin);
-        if (profile is not null && !await bindings.RetainAsync(profile, ct)) return false;
+        if (profile is not null && !await bindings.RetainAsync(profile, ct))
+        {
+            return false;
+        }
+
         foreach (var retained in registry.Profiles.Where(p => p.Id != receipt.ProfileId && gateways.ForPin(p.Pin) is not null))
+        {
             await bindings.RetainAsync(retained, ct);
+        }
+
         var pin = JsonSerializer.Serialize(receipt.Pin);
         // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         await db.Database.ExecuteSqlAsync($"""

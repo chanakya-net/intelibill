@@ -51,8 +51,13 @@ public class EmailOptionsTests
 
     private static EmailOptions Smtp() => new()
     {
-        Enabled = true, Host = "smtp.example.com", Port = 587, Username = "user", Password = "smtp-secret-value",
-        FromEmail = "from@example.com", FromName = "Intelibill",
+        Enabled = true,
+        Host = "smtp.example.com",
+        Port = 587,
+        Username = "user",
+        Password = "smtp-secret-value",
+        FromEmail = "from@example.com",
+        FromName = "Intelibill",
     };
 
     private static EmailOptionsValidator Validator(string environment, string? baseUrl = "https://app.example.com", string? outboxKey = OutboxKey) =>

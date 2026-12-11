@@ -44,7 +44,9 @@ public sealed class PurchaseReceiptReversal : BaseEntity
         if (reason?.Trim() is not { Length: >= 3 and <= 255 } normalized
             || quantity <= 0m || amount < 0m || amount > PurchaseReceiptValue.MaxTotalCost
             || decimal.Round(amount, 2) != amount || requiresLedger != ledgerId.HasValue)
+        {
             return Errors.PurchaseReceiptReversal.Invalid;
+        }
 
         var reversal = new PurchaseReceiptReversal
         {

@@ -71,7 +71,10 @@ public sealed partial class RazorpayCheckoutTestsProviderContract(LicensingPostg
     {
         var settings = provider == "razorpay" ? FakeRazorpay.Settings() : new Dictionary<string, string?> { ["Payments:Mode"] = "Off" };
         if (provider == "razorpay")
+        {
             settings["Payments:Razorpay:AllowPartialPayment"] = "true";
+        }
+
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(
             database,
             new BillingDelegationClock { Now = ShopTrialFixture.Start },
@@ -120,17 +123,25 @@ public sealed partial class RazorpayCheckoutTestsProviderContract(LicensingPostg
         internal async Task CaptureAsync()
         {
             if (razorpay is { } rig)
+            {
                 CapturedPayment = rig.Fake.AddPayment(rig.Fake.OrderId(), "captured");
+            }
             else
+            {
                 await SimulatorPurchaseFixture.CaptureAsync(Payer.Client, Quote, attempt);
+            }
         }
 
         internal async Task PendAsync()
         {
             if (razorpay is { } rig)
+            {
                 rig.Fake.AddPayment(rig.Fake.OrderId(), "authorized");
+            }
             else
+            {
                 await SimulatorPurchaseFixture.PostAsync(Payer.Client, CapturePath(Quote, attempt), new { outcome = "Delayed" });
+            }
         }
 
         internal async Task CaptureWrongAmountAsync()

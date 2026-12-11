@@ -21,7 +21,9 @@ public static partial class GstCatalogueEvidenceEvaluator
             .Where(e => e.Hsn is not null && HsnCode.HasAtLeastDigits(e.Hsn, target.MinHsnDigits))
             .ToList();
         if (validSupplierLines.Count == 0)
+        {
             return null;
+        }
 
         var distinctPairs = validSupplierLines.Select(e => (e.Hsn!, e.Rate)).Distinct().ToList();
         if (distinctPairs.Count != 1)
@@ -120,7 +122,9 @@ public static partial class GstCatalogueEvidenceEvaluator
             {
                 var candidate = (normalizedHsn, parsedRate);
                 if (!validCandidates.Contains(candidate))
+                {
                     validCandidates.Add(candidate);
+                }
             }
         }
 
@@ -239,7 +243,9 @@ public static partial class GstCatalogueEvidenceEvaluator
     {
         rate = 0m;
         if (string.IsNullOrWhiteSpace(raw))
+        {
             return false;
+        }
 
         var trimmed = raw.Trim().TrimEnd('%').Trim();
         return decimal.TryParse(

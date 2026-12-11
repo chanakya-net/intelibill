@@ -33,11 +33,22 @@ public sealed partial class BillingController
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> ShopClosureProposal(Guid shopId, [FromServices] IMerchantShopClosures closures, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await closures.ReadOwnerProposalAsync(caller, shopId, ct);
-        if (result.IsError) return ClosureResponse(result);
+        if (result.IsError)
+        {
+            return ClosureResponse(result);
+        }
+
         if (HttpContext.Features.Get<IHttpResponseBodyFeature>() is SuspensionResponseBodyFeature guarded)
+        {
             guarded.RequireOwner(caller.AccessExpiry, result.Value.OwnerVersion);
+        }
+
         return ClosureResponse<OwnerClosureProposalV1>(result.Value.Proposal);
     }
 

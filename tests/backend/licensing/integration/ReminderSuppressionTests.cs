@@ -25,9 +25,14 @@ public sealed partial class ReminderSuppressionTests(LicensingPostgreSqlFixture 
         Assert.Equal("Pending", await StateAsync(paid, stale));
         paid.At(Due);
         if (renew)
+        {
             SimulatorPurchaseFixture.AssertStatus((await RenewAsync(stale, term, "Month")).Status, "Verified", "Fulfilled", "Applying");
+        }
         else
+        {
             await ReviewedShopReopeningTests.CloseShopAsync(stale.Shops[0], stale.Account);
+        }
+
         await DrainMailAsync(paid);
         Assert.Equal("SmtpAccepted", await StateAsync(paid, control));
         Assert.Single(await mailpit.ReadAsync(control.Payer.Email));
@@ -43,7 +48,10 @@ public sealed partial class ReminderSuppressionTests(LicensingPostgreSqlFixture 
     {
         var settings = mail.BillingSettings();
         foreach (var pair in SimulatorPurchaseFixture.SimulatorSettings)
+        {
             settings[pair.Key] = pair.Value;
+        }
+
         settings["Notifications:PlanInBackground"] = "false";
         return settings;
     }
@@ -58,8 +66,13 @@ public sealed partial class ReminderSuppressionTests(LicensingPostgreSqlFixture 
     internal static async Task DrainMailAsync(SubscriptionRenewalFixture paid)
     {
         for (var pass = 0; pass < 100; pass++)
+        {
             if (!await DeliverAsync(paid))
+            {
                 return;
+            }
+        }
+
         Assert.Fail("Dispatcher did not drain the fixture queue.");
     }
 

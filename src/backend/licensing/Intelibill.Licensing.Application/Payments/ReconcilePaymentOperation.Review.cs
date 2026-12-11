@@ -18,9 +18,15 @@ public sealed partial class ReconcilePaymentOperation
         {
             var classification = UnmatchedPaymentClassification.Discrepancy(attempt, payment, attempt.ProviderOrderReference);
             if (classification is null && (ambiguous || existing is not null))
+            {
                 classification = "DuplicateFunds";
+            }
+
             if (classification is null)
+            {
                 continue;
+            }
+
             await reviews.RecordCaptureAsync(attempt, payment, classification, now, inbox, ct);
             retained = true;
         }

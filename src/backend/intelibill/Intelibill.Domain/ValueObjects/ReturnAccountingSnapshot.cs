@@ -58,30 +58,44 @@ public sealed class ReturnAccountingSnapshot
         IReadOnlyList<ReturnSettlementInput> settlements)
     {
         if (string.IsNullOrWhiteSpace(policyVersion) || policyVersion.Trim().Length > MaxPolicyVersionLength)
+        {
             return Errors.Sale.ReturnAccountingPolicyRequired;
+        }
 
         if (lines.Count == 0 || lines.Select(l => l.SaleItemId).Distinct().Count() != lines.Count)
+        {
             return Errors.Sale.ReturnAccountingLineMismatch;
+        }
 
         if (lines.Any(l => !IsMoney(l.TaxableAmount) || !IsMoney(l.TaxAmount) || !IsMoney(l.NonTaxAmount)))
+        {
             return Errors.Sale.ReturnAccountingAmountInvalid;
+        }
 
         foreach (var settlement in settlements)
         {
             if (!IsMoney(settlement.Amount) || settlement.Amount == 0m || !Enum.IsDefined(settlement.Kind))
+            {
                 return Errors.Sale.ReturnAccountingSettlementInvalid;
+            }
 
             var referencesCreditNote = settlement.CreditNoteId.HasValue;
             if (referencesCreditNote != (settlement.Kind == ReturnSettlementKind.StoreCreditIssued))
+            {
                 return Errors.Sale.ReturnAccountingSettlementInvalid;
+            }
 
             if (settlement.CustomerLedgerEntryId.HasValue && settlement.Kind != ReturnSettlementKind.ReceivableReduction)
+            {
                 return Errors.Sale.ReturnAccountingSettlementInvalid;
+            }
         }
 
         var snapshot = new ReturnAccountingSnapshot(policyVersion.Trim(), lines.ToList(), settlements.ToList());
         if (snapshot.SettledAmount != snapshot.FinancialAdjustment)
+        {
             return Errors.Sale.ReturnAccountingSettlementMismatch;
+        }
 
         return snapshot;
     }

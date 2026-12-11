@@ -46,16 +46,22 @@ public sealed class SupplierReturnCreditPoster(
         }
 
         if (document.Status == SupplierReturnStatus.CreditAccepted)
+        {
             return ReturnErrors.CreditAlreadyAccepted;
+        }
 
         var created = SupplierReturnCredit.Create(shop.Id, document.Id, actor, now, date, shop.BusinessTimeZoneId, reason, reference);
         if (created.IsError)
+        {
             return created.Errors;
+        }
 
         var credit = created.Value;
         var notes = await creditNotes.StageAsync(document, shop, rows, inputs, noteInputs, credit, reporting, ct);
         if (notes.IsError)
+        {
             return notes.Errors;
+        }
 
         var history = await returns.GetByReceiptsAsync(shop.Id, rows.Select(row => row.Id).ToArray(), ct);
         var byLot = history.Where(shipment => shipment.Credit is not null).SelectMany(shipment => shipment.Credit!.Lines)
@@ -69,12 +75,16 @@ public sealed class SupplierReturnCreditPoster(
             var remaining = sourceLimit - byLot.GetValueOrDefault(receipt.Id);
             var posted = await StageLineAsync(document, credit, line, receipt, input.AcceptedAmount, remaining, notes.Value, ct);
             if (posted.IsError)
+            {
                 return posted.Errors;
+            }
         }
 
         var accepted = document.AcceptCredit(credit);
         if (accepted.IsError)
+        {
             return accepted.Errors;
+        }
 
         await returns.AddCreditAsync(credit, ct);
         return notes.Value;
@@ -91,7 +101,9 @@ public sealed class SupplierReturnCreditPoster(
         CancellationToken ct)
     {
         if (amount < 0 || decimal.Round(amount, 2) != amount || amount > remaining)
+        {
             return Errors.SupplierReturn.CreditLimitExceeded;
+        }
 
         Guid? ledgerId = null;
         if (amount > 0m && notes.LedgerByReturnLine.TryGetValue(line.Id, out var sharedEntry))
@@ -110,7 +122,9 @@ public sealed class SupplierReturnCreditPoster(
                 document.ReturnNumber,
                 credit.CreatedBy);
             if (result.IsError)
+            {
                 return result.Errors;
+            }
 
             ledgerId = result.Value.Id;
             await ledger.AddAsync(result.Value, ct);
@@ -118,7 +132,9 @@ public sealed class SupplierReturnCreditPoster(
 
         var fact = SupplierReturnCreditLine.Create(credit.ShopId, credit.Id, line.Id, receipt.Id, amount, ledgerId);
         if (fact.IsError)
+        {
             return fact.Errors;
+        }
 
         credit.AddLine(fact.Value);
         return Result.Success;

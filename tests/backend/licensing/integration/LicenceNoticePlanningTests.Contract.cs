@@ -82,19 +82,25 @@ public sealed partial class LicenceNoticePlanningTests
             AccessStatusFixture.Utc("2028-02-12T04:30:00Z"), AccessStatusFixture.Utc("2028-02-15T04:30:00Z"), BillingCalendar.Zone, "en-IN", "North Shop");
         using var serializedShop = JsonDocument.Parse(JsonSerializer.Serialize(sampleShop));
         foreach (var forbidden in root.GetProperty("forbiddenOperationalFields").EnumerateArray())
+        {
             Assert.False(serializedShop.RootElement.TryGetProperty(forbidden.GetString()!, out _));
+        }
 
         var sampleContact = new BillingContactV1(
             Guid.NewGuid(), Guid.NewGuid(), null, "***@example.test", "en-IN",
             AccessStatusFixture.Utc("2028-02-01T04:30:00Z"), null, null, null, 1, false);
         using var serializedContact = JsonDocument.Parse(JsonSerializer.Serialize(sampleContact));
         foreach (var forbidden in root.GetProperty("forbiddenContactFields").EnumerateArray())
+        {
             Assert.False(serializedContact.RootElement.TryGetProperty(forbidden.GetString()!, out _));
+        }
 
         var sampleActor = new NoticeRecipientActorV1(Guid.NewGuid(), true, false, null, true, "en-IN", "Staff", 1);
         using var serializedActor = JsonDocument.Parse(JsonSerializer.Serialize(sampleActor));
         foreach (var forbidden in root.GetProperty("forbiddenAuthorityWireFields").EnumerateArray())
+        {
             Assert.False(serializedActor.RootElement.TryGetProperty(forbidden.GetString()!, out _));
+        }
     }
 
     private static void AssertContractTimeVectors(JsonElement vectors)
@@ -264,7 +270,9 @@ public sealed partial class LicenceNoticePlanningTests
         }
 
         await using (var unscopedRead = new NpgsqlCommand("SELECT count(*) FROM public.notification_jobs", rt))
+        {
             Assert.Equal(0L, (long)(await unscopedRead.ExecuteScalarAsync())!);
+        }
 
         await Assert.ThrowsAsync<PostgresException>(async () =>
         {

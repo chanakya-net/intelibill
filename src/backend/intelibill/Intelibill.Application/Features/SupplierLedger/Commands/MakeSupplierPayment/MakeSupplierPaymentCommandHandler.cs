@@ -38,7 +38,9 @@ public sealed class MakeSupplierPaymentCommandHandler(
     {
         var subjects = await subjectReader.CheckAsync(command, cancellationToken);
         if (subjects.IsError)
+        {
             return subjects.Errors;
+        }
 
         var allocations = command.Allocations ?? [];
         var operationKey = FinancialOperationHasher.NormalizeKey(command.OperationKey)
@@ -79,20 +81,34 @@ public sealed class MakeSupplierPaymentCommandHandler(
         CancellationToken cancellationToken)
     {
         var licence = await licenceFence.EnterAsync(command.ActiveShopId, LicenceAction.DueSettlement, cancellationToken);
-        if (licence.IsError) return licence.Errors;
-        if (PaymentCompletionPolicy.Denial(licence.Value.CurrentDecision()) is { } denied) return denied;
+        if (licence.IsError)
+        {
+            return licence.Errors;
+        }
+
+        if (PaymentCompletionPolicy.Denial(licence.Value.CurrentDecision()) is { } denied)
+        {
+            return denied;
+        }
 
         // The payment is dated by the caller; its month must be open, and stays so until this commits.
         var fence = await postingPeriodPolicy.AuthorizeForWriteAsync(command.ActiveShopId, command.PaymentDate, cancellationToken);
         if (fence.IsError)
+        {
             return fence.Errors;
+        }
 
         var acquired = await AcquireTillSessionAsync(command, cancellationToken);
-        if (acquired.IsError) return acquired.Errors;
+        if (acquired.IsError)
+        {
+            return acquired.Errors;
+        }
 
         var locked = await LockSupplierAndTargetsAsync(command, allocationRequests, cancellationToken);
         if (locked.IsError)
+        {
             return locked.Errors;
+        }
 
         var entryOrError = SupplierLedgerEntry.Create(
             command.ActiveShopId,
@@ -105,7 +121,9 @@ public sealed class MakeSupplierPaymentCommandHandler(
             command.ActorUserId);
 
         if (entryOrError.IsError)
+        {
             return entryOrError.Errors;
+        }
 
         var (category, newCategory) = await expensePoster.ResolveExpenseCategoryAsync(command.ActiveShopId, cancellationToken);
 
@@ -121,22 +139,32 @@ public sealed class MakeSupplierPaymentCommandHandler(
 
         var receiptResult = RecordReceipt(command, entry, expense);
         if (receiptResult.IsError)
+        {
             return receiptResult.Errors;
+        }
 
         var receipt = receiptResult.Value;
         var allocations = await receiptPoster.PlanAllocationsAsync(receipt, allocationRequests, command.ActorUserId, cancellationToken);
         if (allocations.IsError)
+        {
             return allocations.Errors;
+        }
 
         var permitted = await completionPolicy.CheckSettlementAsync(licence.Value, receipt, allocationRequests, cancellationToken);
-        if (permitted.IsError) return permitted.Errors;
+        if (permitted.IsError)
+        {
+            return permitted.Errors;
+        }
 
         await StagePaymentAsync(category, newCategory, entry, expense, receipt, allocations.Value, cancellationToken);
 
         if (acquired.Value is { } session)
         {
             var appended = await AppendTillMovementAsync(session, command, receipt, cancellationToken);
-            if (appended.IsError) return appended.Errors;
+            if (appended.IsError)
+            {
+                return appended.Errors;
+            }
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -150,9 +178,16 @@ public sealed class MakeSupplierPaymentCommandHandler(
         CancellationToken cancellationToken)
     {
         var gate = await tillPosting.GateAsync(command.ActiveShopId, cancellationToken);
-        if (gate.IsError) return gate.Errors;
+        if (gate.IsError)
+        {
+            return gate.Errors;
+        }
+
         if (gate.Value && command.Method is (null or ReceiptTenderMethod.UnknownRecordedMethod))
+        {
             return Errors.Till.TenderRequired;
+        }
+
         return await tillPosting.AcquireAsync(
             command.ActiveShopId,
             command.ActorUserId,

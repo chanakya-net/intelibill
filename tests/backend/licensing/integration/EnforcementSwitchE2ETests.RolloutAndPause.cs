@@ -92,7 +92,10 @@ public sealed partial class EnforcementSwitchE2ETests
         await DrainAsync(fixture);
         var purchaseNow = BillingAccountsFixture.WholeSecondNow();
         if (purchaseNow < clock.Now)
+        {
             purchaseNow = clock.Now;
+        }
+
         clock.Now = purchaseNow;
         fixture.Hosts.Fixture.Clock.Now = purchaseNow;
         fixture.Transport.LeaseClock.Now = purchaseNow.AddMinutes(1);
@@ -204,11 +207,17 @@ public sealed partial class EnforcementSwitchE2ETests
 
         // Committed outcomes, billing documents, refund history, audit logs and historical/offline recovery stay accessible.
         using (var committed = await restartedA.GetAsync($"/api/sales/{saleId:D}"))
+        {
             Assert.Equal(HttpStatusCode.OK, committed.StatusCode);
+        }
+
         Assert.Equal(confirmationId, await RefundRequestTests.ConfirmationIdAsync(restartedA, account, orderId));
         using (var doc = await restartedA.GetAsync(
             $"/api/billing/accounts/{account:D}/orders/{orderId:D}/payment/confirmations/{confirmationId:D}/document"))
+        {
             Assert.Equal(HttpStatusCode.OK, doc.StatusCode);
+        }
+
         using (var refunds = await restartedA.GetAsync(RefundRequestTests.RefundsPath(account)))
         {
             Assert.Equal(HttpStatusCode.OK, refunds.StatusCode);
@@ -220,7 +229,10 @@ public sealed partial class EnforcementSwitchE2ETests
             Assert.Equal(HttpStatusCode.OK, sync.StatusCode);
         }
         using (var overview = await security.SendAsync(HttpMethod.Get, AccessTimelineTests.OverviewPath(account)))
+        {
             Assert.Equal(HttpStatusCode.OK, overview.StatusCode);
+        }
+
         Assert.True((long)(await fixture.SourceScalarAsync("SELECT count(*) FROM provider_audit_events"))! > 0);
     }
 
@@ -293,7 +305,9 @@ public sealed partial class EnforcementSwitchE2ETests
         foreach (var entry in config.GetSection(prefix).AsEnumerable(makePathsRelative: false))
         {
             if (entry.Value is not null)
+            {
                 target[entry.Key] = entry.Value;
+            }
         }
     }
 
@@ -327,7 +341,9 @@ public sealed partial class EnforcementSwitchE2ETests
         {
             await using var scope = merchant.Services.CreateAsyncScope();
             if (!await scope.ServiceProvider.GetRequiredService<LeasedHttpDeliveryPump>().DeliverOneAsync(CancellationToken.None))
+            {
                 return;
+            }
         }
         Assert.Fail("Restarted merchant delivery queue did not drain.");
     }

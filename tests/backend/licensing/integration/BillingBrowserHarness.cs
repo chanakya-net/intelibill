@@ -35,7 +35,8 @@ internal static class BillingBrowserHarness
 
     internal static ProcessStartInfo NodeStart(string root, Uri origin) => new("node")
     {
-        WorkingDirectory = root, RedirectStandardOutput = true,
+        WorkingDirectory = root,
+        RedirectStandardOutput = true,
         Environment = { ["PORT"] = "0", ["API_ORIGIN"] = origin.GetLeftPart(UriPartial.Authority) },
     };
 
@@ -104,7 +105,10 @@ internal static class BillingBrowserHarness
             using (Process)
             {
                 if (!Process.HasExited)
+                {
                     Process.Kill(entireProcessTree: true);
+                }
+
                 await Process.WaitForExitAsync();
             }
         }
@@ -125,13 +129,21 @@ internal static class BillingBrowserHarness
             {
                 var path = context.Request.Path;
                 if (path.StartsWithSegments(BillingChangeStampsV1.Root))
+                {
                     Interlocked.Increment(ref _observations);
+                }
                 else if (path.StartsWithSegments("/internal/licensing/v1/customer"))
+                {
                     Interlocked.Increment(ref _requests);
+                }
+
                 if (path.StartsWithSegments(MerchantBillingDelegationV1.AccountsPath, out var remainder) &&
                     (!remainder.HasValue || remainder.StartsWithSegments("/after") ||
                         remainder.Value?.EndsWith("/access", StringComparison.Ordinal) == true))
+                {
                     Interlocked.Increment(ref _accountRequests);
+                }
+
                 return pipeline(context);
             });
             next(app);

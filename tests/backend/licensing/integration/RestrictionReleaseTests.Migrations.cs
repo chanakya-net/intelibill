@@ -55,10 +55,16 @@ public sealed partial class RestrictionReleaseTests
         var account = release.GetProperty("replacementAccount");
         var updated = old with
         {
-            Shop = old.Shop! with { Revision = shop.GetProperty("revision").GetInt64(),
-                ReleasedRevision = shop.GetProperty("releasedRevision").GetInt64() },
-            Account = old.Account! with { Revision = account.GetProperty("revision").GetInt64(),
-                PreviousReleaseRevision = account.GetProperty("previousReleaseRevision").GetInt64() },
+            Shop = old.Shop! with
+            {
+                Revision = shop.GetProperty("revision").GetInt64(),
+                ReleasedRevision = shop.GetProperty("releasedRevision").GetInt64()
+            },
+            Account = old.Account! with
+            {
+                Revision = account.GetProperty("revision").GetInt64(),
+                PreviousReleaseRevision = account.GetProperty("previousReleaseRevision").GetInt64()
+            },
         };
         Assert.Equal(updated, JsonSerializer.Deserialize<EntitlementSnapshotV1>(
             JsonSerializer.SerializeToUtf8Bytes(updated, EntitlementSnapshotsV1.Json), EntitlementSnapshotsV1.Json));

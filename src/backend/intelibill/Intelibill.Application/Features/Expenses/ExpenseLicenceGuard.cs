@@ -22,13 +22,21 @@ internal static class ExpenseLicenceGuard
     {
         var lease = await fence.EnterAsync(shopId, LicenceAction.SourceCorrection, ct);
         if (lease.IsError)
+        {
             return lease.Errors;
+        }
+
         if (lease.Value.SuspensionDenial() is { } suspended)
+        {
             return suspended;
+        }
 
         var decision = lease.Value.CurrentDecision();
         if (decision is { Enforced: true, Outcome: LicenceOutcome.Blocked })
+        {
             return decision.Denial ?? Errors.Licence.VerificationUnavailable;
+        }
+
         return lease.Value;
     }
 
@@ -38,20 +46,34 @@ internal static class ExpenseLicenceGuard
     public static Error? ProveSource(Expense original, decimal amount, DateOnly expenseDate, string paidTo, string? description)
     {
         if (original.Treatment == ExpenseTreatment.SupplierSettlement || original.SupplierLedgerEntryId.HasValue)
+        {
             return Errors.Expense.CorrectionSourceIneligible("supplier settlements are corrected through their payment receipt.");
+        }
+
         if (expenseDate != original.ExpenseDate)
+        {
             return Errors.Expense.CorrectionSourceIneligible("the expense date must stay the original date.");
+        }
+
         if (amount > original.Amount)
+        {
             return Errors.Expense.CorrectionSourceIneligible("the amount cannot exceed the original amount.");
+        }
+
         if (!SameText(original.PaidTo, paidTo) || !SameText(original.Description, description))
+        {
             return Errors.Expense.CorrectionSourceIneligible("the payee and obligation must match the original expense.");
+        }
+
         return null;
     }
 
     internal static Error? ProveGstSource(GstInwardLine? original, ExpenseGstDetail? replacement)
     {
         if (original is null && replacement is null)
+        {
             return null;
+        }
 
         if (original is null || replacement is null
             || original.DocNumberKey != replacement.BillNumberKey

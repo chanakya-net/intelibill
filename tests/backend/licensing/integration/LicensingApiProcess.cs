@@ -50,7 +50,10 @@ internal static class LicensingApiProcess
         internal async Task<Outcome> StopAsync()
         {
             if (!_process.HasExited)
+            {
                 _process.Kill(entireProcessTree: true);
+            }
+
             await _process.WaitForExitAsync().WaitAsync(TimeSpan.FromMinutes(1));
             return new Outcome(_process.ExitCode, await _output, await _errors);
         }
@@ -72,12 +75,20 @@ internal static class LicensingApiProcess
         };
         start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "Intelibill.Licensing.Api.dll"));
         foreach (var argument in arguments)
+        {
             start.ArgumentList.Add(argument);
+        }
         // Nothing from the test process's own configuration may reach the child: only what locates the runtime.
         foreach (var key in start.Environment.Keys.Where(key => !RuntimeVariables.Contains(key)).ToArray())
+        {
             start.Environment.Remove(key);
+        }
+
         foreach (var (key, value) in environment)
+        {
             start.Environment[key] = value;
+        }
+
         return start;
     }
 

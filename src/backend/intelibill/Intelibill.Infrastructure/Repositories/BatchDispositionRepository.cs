@@ -29,7 +29,10 @@ internal sealed class BatchDispositionRepository(ApplicationDbContext db) : IBat
         CancellationToken ct)
     {
         if (db.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Disposition requires the source transaction.");
+        }
+
         var previousTimeout = await db.ReadLockTimeoutAsync(ct);
         await db.SetLockTimeoutAsync(LockWait.Standard, ct);
         // Read without locking: a batch never moves to another item, and an item has one total row.
@@ -58,7 +61,9 @@ internal sealed class BatchDispositionRepository(ApplicationDbContext db) : IBat
             if (stockEntry is not null
                     && stockEntry.State != EntityState.Modified
                     && stocks.Count > 0)
+            {
                 await stockEntry.ReloadAsync(ct);
+            }
         }
 
         var locked = new List<InventoryBatch>(wanted.Length);
@@ -75,9 +80,14 @@ internal sealed class BatchDispositionRepository(ApplicationDbContext db) : IBat
             if (batch is not null
                     && tracked is not null
                     && !changed)
+            {
                 await db.Entry(batch).ReloadAsync(ct);
+            }
+
             if (batch is not null)
+            {
                 locked.Add(batch);
+            }
         }
 
         await db.SetLocalConfigAsync("lock_timeout", previousTimeout, ct);

@@ -81,7 +81,10 @@ internal sealed partial class RefundApprovalStore(LicensingDbContext db, Subscri
             .SingleAsync(ct);
         if (funded is not { } term
                 || await reader.ReadTermAsync(account, term, ct) is not { } row)
+        {
             return null;
+        }
+
         var shops = await db.RefundTargetShops(account, term, at)
             .AsNoTracking()
             .OrderBy(persistedRow => persistedRow.ShopId)
@@ -193,7 +196,10 @@ internal sealed partial class RefundApprovalStore(LicensingDbContext db, Subscri
         }
 
         if (await InsertAttemptAsync(receipt, access, source.AttemptId.Value, ct) != 1)
+        {
             return false;
+        }
+
         {
             var statementRow = CreateRefundWorkRecordForSave(receipt);
             await using (var statementWrite = await db.CreateStatementWriteAsync(ct))

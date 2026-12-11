@@ -15,7 +15,11 @@ public sealed partial class BillingController
     public async Task<IActionResult> ListBillingDocuments(Guid accountId, Guid orderId,
         [FromServices] IMerchantBillingDocuments service, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         Response.Headers.CacheControl = "no-store";
         return CheckoutResponse(await service.ListDocumentsAsync(caller, accountId, orderId, ct));
     }
@@ -25,7 +29,11 @@ public sealed partial class BillingController
     public async Task<IActionResult> ListBillingDocumentsBefore(Guid accountId, Guid orderId, int beforeVersion,
         [FromServices] IMerchantBillingDocuments service, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         Response.Headers.CacheControl = "no-store";
         return CheckoutResponse(await service.ListDocumentsAsync(caller, accountId, orderId, ct, beforeVersion));
     }
@@ -41,9 +49,17 @@ public sealed partial class BillingController
     public async Task<IActionResult> DownloadBillingDocument(Guid accountId, Guid orderId, Guid versionId,
         [FromServices] IMerchantBillingDocuments service, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await service.DownloadDocumentAsync(caller, accountId, orderId, versionId, ct);
-        if (result.IsError) return Failure(result.FirstError);
+        if (result.IsError)
+        {
+            return Failure(result.FirstError);
+        }
+
         Response.Headers.CacheControl = "no-store";
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";

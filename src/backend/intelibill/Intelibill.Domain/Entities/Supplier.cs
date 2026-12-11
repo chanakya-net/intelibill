@@ -97,7 +97,9 @@ public sealed class Supplier : BaseEntity
     private static string? NormalizeOptional(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
 
         return value.Trim();
     }

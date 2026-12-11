@@ -50,7 +50,9 @@ internal sealed class GstCataloguePreparationRepository(ApplicationDbContext db)
             .Where(r => r.ShopId == shopId && r.ScanId == scanId);
 
         if (status.HasValue)
+        {
             query = query.Where(r => r.Status == status.Value);
+        }
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -84,7 +86,9 @@ internal sealed class GstCataloguePreparationRepository(ApplicationDbContext db)
         CancellationToken ct = default)
     {
         if (rowIds.Count == 0)
+        {
             return [];
+        }
 
         return await db.GstCatalogueScanRows
             .Where(r => r.ShopId == shopId && r.ScanId == scanId && rowIds.Contains(r.Id))
@@ -174,7 +178,9 @@ internal sealed class GstCataloguePreparationRepository(ApplicationDbContext db)
             .Where(i => i.ShopId == shopId && i.IsActive);
 
         if (afterItemId.HasValue)
+        {
             query = query.Where(i => i.Id.CompareTo(afterItemId.Value) > 0);
+        }
 
         return await query
             .OrderBy(i => i.Id)
@@ -193,7 +199,9 @@ internal sealed class GstCataloguePreparationRepository(ApplicationDbContext db)
             .Where(s => s.ShopId == shopId && s.IsActive);
 
         if (afterServiceId.HasValue)
+        {
             query = query.Where(s => s.Id.CompareTo(afterServiceId.Value) > 0);
+        }
 
         return await query
             .OrderBy(s => s.Id)
@@ -207,7 +215,9 @@ internal sealed class GstCataloguePreparationRepository(ApplicationDbContext db)
         CancellationToken ct = default)
     {
         if (itemIds.Count == 0)
+        {
             return [];
+        }
 
         return await db.InventoryBatches
             .AsNoTracking()
@@ -223,7 +233,9 @@ internal sealed class GstCataloguePreparationRepository(ApplicationDbContext db)
         CancellationToken ct = default)
     {
         if (itemIds.Count == 0)
+        {
             return [];
+        }
 
         return await (
             from line in db.SupplierBillLines.AsNoTracking()

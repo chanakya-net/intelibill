@@ -93,13 +93,20 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
 
         // Cross-shop refusal + security suspension refusal.
         using (var crossBundle = await PostRawRecoveryBundleAsync(otherShopOwner, "legacy-queue-recovery-replay-op", literalBundle))
+        {
             await AssertProblemAsync(crossBundle, HttpStatusCode.BadRequest, "Recovery.BundleShopMismatch");
+        }
 
         await ApplyAsync(actor.Binding, accessEnd.AddDays(5), revision: 2, restriction: "Security");
         using (var secSync = await owner1.PostAsJsonAsync("/api/sales/offline-sync", new { deviceId = LegacyDevice, sales = new[] { literalSyncNode } }, Ct))
+        {
             await AssertProblemAsync(secSync, HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
+        }
+
         using (var secBundle = await PostRawRecoveryBundleAsync(owner1, "legacy-queue-recovery-replay-op", literalBundle))
+        {
             await AssertProblemAsync(secBundle, HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
+        }
 
         await ApplySuspensionReleaseAsync(actor.Binding, accessEnd.AddDays(10), revision: 3, releasedRevision: 2);
         await AssertRevocationAndRoleLossRefusalsAsync(host, owner1, owner2, actor, literalSyncNode, literalBundle);
@@ -182,11 +189,20 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
     private async Task AssertRevocationAndRoleLossRefusalsAsync(ApiWebApplicationFactory host, HttpClient owner1, HttpClient owner2, Actor actor, JsonNode syncNode, string literalBundle)
     {
         await using (var db = Open(Migrator))
+        {
             await db.Database.ExecuteSqlAsync($"UPDATE auth_sessions SET revoked_at = {_clock.Now} WHERE id = {actor.Session}", Ct);
+        }
+
         using (var revSync = await owner1.PostAsJsonAsync("/api/sales/offline-sync", new { deviceId = LegacyDevice, sales = new[] { syncNode } }, Ct))
+        {
             Assert.Equal(HttpStatusCode.Unauthorized, revSync.StatusCode);
+        }
+
         using (var revBundle = await PostRawRecoveryBundleAsync(owner1, "legacy-queue-recovery-replay-op", literalBundle))
+        {
             Assert.Equal(HttpStatusCode.Unauthorized, revBundle.StatusCode);
+        }
+
         Assert.Equal("AlreadyPosted", (await SubmitRawRecoveryBundleAsync(owner2, "legacy-queue-recovery-replay-op", literalBundle)).GetProperty("results")[0].GetProperty("status").GetString());
 
         await using (var db = Open(Migrator))
@@ -196,10 +212,15 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
             await db.SaveChangesAsync(Ct);
         }
         using (var staleOwner = await PostRawRecoveryBundleAsync(owner2, "legacy-queue-recovery-replay-op", literalBundle))
+        {
             Assert.Contains(staleOwner.StatusCode, new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden });
+        }
+
         using var staffClient = await CreateSecondSessionClientAsync(host, actor, _clock.Now.AddDays(400));
         using (var staffBundle = await PostRawRecoveryBundleAsync(staffClient, "legacy-queue-recovery-replay-op", literalBundle))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, staffBundle.StatusCode);
+        }
 
         await using (var db = Open(Migrator))
         {
@@ -208,7 +229,9 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
             await db.SaveChangesAsync(Ct);
         }
         using (var suspSync = await staffClient.PostAsJsonAsync("/api/sales/offline-sync", new { deviceId = LegacyDevice, sales = new[] { syncNode } }, Ct))
+        {
             Assert.Contains(suspSync.StatusCode, new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden });
+        }
     }
 
     private async Task ApplySuspensionReleaseAsync(Binding binding, DateTimeOffset endsAt, long revision, long releasedRevision)

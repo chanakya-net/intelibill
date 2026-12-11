@@ -16,7 +16,10 @@ public sealed class TillCloseReview : BaseEntity
     public static ErrorOr<TillCloseReview> Record(TillClose close, Guid actorId, DateTimeOffset now, string reason)
     {
         if (actorId == Guid.Empty || now < close.ClosedAt || string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500)
+        {
             return Error.Validation("Till.ReviewInvalid", "A reviewer and reason are required after the count.");
+        }
+
         var trimmedReason = reason.Trim();
         var review = new TillCloseReview
         {

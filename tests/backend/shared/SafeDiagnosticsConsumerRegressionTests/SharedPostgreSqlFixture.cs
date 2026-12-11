@@ -51,7 +51,9 @@ public sealed class SharedPostgreSqlFixture : IAsyncLifetime
             .UseSnakeCaseNamingConvention()
             .Options;
         await using (var context = new ApplicationDbContext(options))
+        {
             await context.Database.MigrateAsync();
+        }
 
         await ExecuteAsync(owner, """
             REVOKE ALL ON SCHEMA public FROM PUBLIC;

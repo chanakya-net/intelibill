@@ -32,11 +32,16 @@ public sealed partial class BillingManagerRemovalBrowserTests(LicensingPostgreSq
         var evidence = Directory.CreateTempSubdirectory("intelibill-billing-manager-removal-browser-").FullName;
         await RunPlaywrightAsync(new Dictionary<string, string?>
         {
-            ["WEB"] = web.Origin, ["LICENSING"] = licensingClient.BaseAddress.AbsoluteUri,
-            ["OWNER"] = scenario.OwnerEmail, ["MANAGER"] = scenario.ManagerEmail,
-            ["PASSWORD"] = BillingDelegationTests.Password, ["ACCOUNT"] = scenario.Account.ToString("D"),
-            ["MEMBER"] = scenario.Member.ToString("D"), ["SHOP"] = scenario.Shop.ToString("D"),
-            ["OTHER"] = otherAccount.ToString("D"), ["EVIDENCE"] = evidence,
+            ["WEB"] = web.Origin,
+            ["LICENSING"] = licensingClient.BaseAddress.AbsoluteUri,
+            ["OWNER"] = scenario.OwnerEmail,
+            ["MANAGER"] = scenario.ManagerEmail,
+            ["PASSWORD"] = BillingDelegationTests.Password,
+            ["ACCOUNT"] = scenario.Account.ToString("D"),
+            ["MEMBER"] = scenario.Member.ToString("D"),
+            ["SHOP"] = scenario.Shop.ToString("D"),
+            ["OTHER"] = otherAccount.ToString("D"),
+            ["EVIDENCE"] = evidence,
         }, deadline.Token);
 
         Assert.Equal(1L, await scenario.CountAsync("SELECT count(*) FROM billing_member_removals WHERE after_revision = 2"));
@@ -52,13 +57,20 @@ public sealed partial class BillingManagerRemovalBrowserTests(LicensingPostgreSq
         var adminRoot = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
         var start = new ProcessStartInfo("bun")
         {
-            WorkingDirectory = adminRoot, RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = adminRoot,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.billing-manager-removal.config.ts" })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(adminRoot, "node_modules");
         foreach (var (name, value) in settings)
+        {
             start.Environment["BillingInvitationB_" + name] = value;
+        }
 
         await using var run = new OwnedProcess(start);
         var stdout = run.Process.StandardOutput.ReadToEndAsync(ct);
@@ -67,7 +79,10 @@ public sealed partial class BillingManagerRemovalBrowserTests(LicensingPostgreSq
         var evidence = settings["EVIDENCE"]!;
         var playwrightOutput = Path.Combine(evidence, "browser");
         if (Directory.Exists(playwrightOutput))
+        {
             Directory.Delete(playwrightOutput, recursive: true);
+        }
+
         var file = Path.Combine(evidence, "observations.json");
         var diagnostics = CredentialLine().Replace((await stdout) + (await stderr), "[fixture credential redacted]");
         Assert.True(run.Process.ExitCode == 0 && File.Exists(file), diagnostics);
@@ -89,7 +104,9 @@ public sealed partial class BillingManagerRemovalBrowserTests(LicensingPostgreSq
         : base(sourceFilePath, sourceLineNumber)
         {
             if (Environment.GetEnvironmentVariable("BillingInvitationB_RUN_BROWSER") != "1")
+            {
                 Skip = "Set BillingInvitationB_RUN_BROWSER=1 after building the shipping merchant web application.";
+            }
         }
     }
 }

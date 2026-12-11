@@ -53,10 +53,18 @@ public sealed partial class RazorpayCheckoutTestsRecovery(LicensingPostgreSqlFix
             case "paid-order-empty-collection":
                 (entity["status"], entity["amount_paid"], entity["amount_due"]) = ("paid", rig.Quote.AmountPaise, 0);
                 break;
-            case "amount-paid-without-payment": entity["amount_paid"] = rig.Quote.AmountPaise; break;
-            case "authorized-payment": rig.Fake.AddPayment(order, "authorized"); break;
-            case "in-flight-payment": rig.Fake.AddPayment(order, "created"); break;
-            default: entity.Remove("amount_due"); break;
+            case "amount-paid-without-payment":
+                entity["amount_paid"] = rig.Quote.AmountPaise;
+                break;
+            case "authorized-payment":
+                rig.Fake.AddPayment(order, "authorized");
+                break;
+            case "in-flight-payment":
+                rig.Fake.AddPayment(order, "created");
+                break;
+            default:
+                entity.Remove("amount_due");
+                break;
         }
 
         foreach (var status in new[] { await rig.VerifyAsync(attempt, null, null), await StatusAsync(rig.Payer.Client, rig.Quote) })
@@ -90,7 +98,9 @@ public sealed partial class RazorpayCheckoutTestsRecovery(LicensingPostgreSqlFix
         var order = rig.Fake.OrderId();
         var forged = new Dictionary<string, string>
         {
-            ["razorpay_payment_id"] = "pay_forged000001", ["razorpay_order_id"] = order, ["razorpay_signature"] = new('c', 64),
+            ["razorpay_payment_id"] = "pay_forged000001",
+            ["razorpay_order_id"] = order,
+            ["razorpay_signature"] = new('c', 64),
         };
 
         AssertStatus(await rig.VerifyAsync(attempt, "Success", forged), "PendingVerification", "NotFulfilled", "NotApplicable");

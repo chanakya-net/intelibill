@@ -33,7 +33,9 @@ public sealed partial class Shop : BaseEntity
     public ErrorOr<Success> SwitchToSupplierBills(DateOnly businessDate)
     {
         if (SupplierPayableBasis == SupplierPayableBasis.SupplierBills)
+        {
             return Errors.ShopPurchaseBasis.PayableBasisAlreadySwitched;
+        }
 
         SupplierPayableBasis = SupplierPayableBasis.SupplierBills;
         SupplierPayableBasisSince = businessDate;
@@ -48,9 +50,14 @@ public sealed partial class Shop : BaseEntity
     public ErrorOr<Success> ExcludeRecoverableGstFromCost(DateOnly effectiveFrom)
     {
         if (TaxRegime != TaxRegime.Regular)
+        {
             return Errors.ShopPurchaseBasis.RegularShopRequired;
+        }
+
         if (InventoryCostBasis == InventoryCostBasis.ExcludeRecoverableGst)
+        {
             return Errors.ShopPurchaseBasis.CostBasisAlreadySet;
+        }
 
         InventoryCostBasis = InventoryCostBasis.ExcludeRecoverableGst;
         InventoryCostBasisSince = effectiveFrom;
@@ -167,7 +174,9 @@ public sealed partial class Shop : BaseEntity
         {
             gstin = Gstin.Normalize(gstin) ?? GstNumber;
             if (!string.Equals(gstin, GstNumber, StringComparison.Ordinal))
+            {
                 return Errors.TaxProfile.GstinManagedByTaxProfile;
+            }
         }
 
         Name = name.Trim();
@@ -190,7 +199,9 @@ public sealed partial class Shop : BaseEntity
     private static string? NormalizeOptional(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
 
         return value.Trim();
     }

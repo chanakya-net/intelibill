@@ -39,16 +39,21 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
 
         // The stored envelope stays parseable but no longer agrees with the hash saved at first receipt.
         await using (var db = Open(Migrator))
+        {
             Assert.Equal(1, await db.Database.ExecuteSqlRawAsync(
                 "UPDATE offline_submissions SET payload_json = jsonb_set(payload_json, '{{customerName}}', '\"Tampered Legacy Customer\"') WHERE shop_id = {0}",
                 [actor.Shop], Ct));
+        }
+
         var before = await ReadEconomicFactsAsync(actor.Shop);
 
         await AssertProblemAsync(
             await owner.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
             {
-                operationId = "legacy-queue-recovery-tamper-approve", expectedVersion = opened.GetProperty("version").GetUInt32(),
-                action = "RetryHistoricalLease", reason = "Approve a changed envelope",
+                operationId = "legacy-queue-recovery-tamper-approve",
+                expectedVersion = opened.GetProperty("version").GetUInt32(),
+                action = "RetryHistoricalLease",
+                reason = "Approve a changed envelope",
             }, Ct),
             HttpStatusCode.Conflict, "Reconciliation.ReplayRejected");
 
@@ -73,16 +78,21 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
 
         var serviceJson = setServiceId ? $"\"{serviceId:D}\"" : "null";
         await using (var db = Open(Migrator))
+        {
             Assert.Equal(1, await db.Database.ExecuteSqlRawAsync(
                 "UPDATE offline_submissions SET payload_json = jsonb_set(jsonb_set(payload_json, '{{items,0,lineType}}', {1}::jsonb), '{{items,0,serviceId}}', {2}::jsonb) WHERE shop_id = {0}",
                 [actor.Shop, JsonSerializer.Serialize(mutatedLineType), serviceJson], Ct));
+        }
+
         var before = await ReadEconomicFactsAsync(actor.Shop);
 
         await AssertProblemAsync(
             await owner.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
             {
-                operationId = $"legacy-queue-recovery-line-sem-{mutatedLineType}-{setServiceId}", expectedVersion = version,
-                action = "RetryHistoricalLease", reason = "Approve envelope with mutated omitted line fields",
+                operationId = $"legacy-queue-recovery-line-sem-{mutatedLineType}-{setServiceId}",
+                expectedVersion = version,
+                action = "RetryHistoricalLease",
+                reason = "Approve envelope with mutated omitted line fields",
             }, Ct),
             HttpStatusCode.Conflict, "Reconciliation.ReplayRejected");
 
@@ -103,9 +113,12 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         var (actor, caseId, version, savedHash, _) = await OpenLegacyGoodsRecoveryCaseAsync(host, owner);
 
         await using (var db = Open(Migrator))
+        {
             Assert.Equal(1, await db.Database.ExecuteSqlRawAsync(
                 "UPDATE offline_submissions SET payload_json = (payload_json #- '{{items,0,lineType}}') #- '{{items,0,serviceId}}' WHERE shop_id = {0}",
                 [actor.Shop], Ct));
+        }
+
         var before = await ReadEconomicFactsAsync(actor.Shop);
 
         var resolved = await ResolveCaseAsync(owner, caseId, version,

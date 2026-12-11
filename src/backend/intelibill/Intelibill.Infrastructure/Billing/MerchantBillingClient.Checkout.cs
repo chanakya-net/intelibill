@@ -130,7 +130,10 @@ internal sealed partial class MerchantBillingClient
     internal static bool IsCheckoutPageValid(CheckoutShopPageV1 page, Guid account, Guid? order, Guid? after)
     {
         if (page.AccountId != account || page.OrderId != order || page.Items is not { Length: <= CheckoutOrdersV1.PageSize } shops)
+        {
             return false;
+        }
+
         var prior = after ?? Guid.Empty;
         foreach (var shop in shops)
         {
@@ -140,7 +143,10 @@ internal sealed partial class MerchantBillingClient
                 (shop.ShopReference is not null && !BusinessReferences.IsValid(shop.ShopReference, "SHP")) ||
                 (shop.TermReference is not null && (shop.TermId is null || !BusinessReferences.IsValid(shop.TermReference, "TRM"))) ||
                 ((shop.TermStartsAt is not null || shop.TermEndsAt is not null) && shop.TermId is null))
+            {
                 return false;
+            }
+
             prior = shop.ShopId;
         }
         return page.NextCursor is null || (shops.Length == CheckoutOrdersV1.PageSize && page.NextCursor == prior);

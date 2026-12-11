@@ -17,14 +17,20 @@ public sealed class RecoverCoverageTransferApprovalQueryHandler(ICoverageTransfe
         {
             if ((await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(transactions, clock.Time, caller, true, token)).Error
                 is { } denied)
+            {
                 return denied;
+            }
+
             await transactions.EnterAdminAsync(caller.AdminId, caller.SessionId, source, token);
             ErrorOr<TransferApproval> result = await store.LookupAsync(source, key, token) is { } prior
                 && prior.Actor == caller.AdminId && prior.Approval.TransferId == transfer
                     ? prior.Approval : Errors.Coverage.TransferNotFound;
             if ((await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(transactions, clock.Time, caller, true, token)).Error
                 is { } ended)
+            {
                 return ended;
+            }
+
             return result;
         }, ct);
     }

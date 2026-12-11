@@ -29,7 +29,10 @@ public sealed partial class ManualPaymentTests
             command with { Reference = "" }, command with { Evidence = "invalid" }, command with { Reason = "" },
             command with { ReceivedAt = now.AddSeconds(1) },
         })
+        {
             await AssertCodeAsync(billing, path, invalid, "ManualPayment.Invalid");
+        }
+
         var overrideShops = JsonSerializer.SerializeToNode(command, JsonSerializerOptions.Web)!.AsObject();
         overrideShops["shopIds"] = new JsonArray();
         await AssertCodeAsync(billing, path, overrideShops, "ManualPayment.Invalid");

@@ -23,7 +23,10 @@ public sealed class BillingUpdatesHub(
         if (account == Guid.Empty || SessionClaims.TryRead(Context.User) is not { } session ||
             !long.TryParse(Context.User?.FindFirst(JwtRegisteredClaimNames.Exp)?.Value, NumberStyles.None,
                 CultureInfo.InvariantCulture, out var expiry))
+        {
             throw new HubException("Billing.SessionInvalid");
+        }
+
         using var seat = seats.Enter(session.UserId, Context.ConnectionId);
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(Context.ConnectionAborted, cancellationToken);
         var caller = new MerchantBillingCaller(session, expiry);
@@ -39,7 +42,10 @@ public sealed class BillingUpdatesHub(
                 current = await billing.ReadStampsAsync(caller, account, lifetime.Token);
             }
             if (current.IsError && current.FirstError.Type is ErrorType.Forbidden or ErrorType.Unauthorized or ErrorType.NotFound)
+            {
                 throw new HubException("Billing.AccessDenied");
+            }
+
             if (!current.IsError && last != current.Value)
             {
                 last = current.Value;
@@ -54,7 +60,9 @@ public sealed class BillingUpdatesHub(
     private TimeSpan NextReadIn(bool failed)
     {
         if (failed)
+        {
             return TimeSpan.FromSeconds(5);
+        }
 
         return signals.Connected ? hints.Value.IdleRecheck : TimeSpan.FromSeconds(2);
     }
@@ -71,7 +79,9 @@ public sealed class BillingStreamSeats
         {
             if (connections.Count >= 256 || connections.Values.Count(value => value == user) >= 6 ||
                 !connections.TryAdd(connection, user))
+            {
                 throw new HubException("Billing.SubscriptionLimit");
+            }
         }
         return new Lease(this, connection);
     }
@@ -80,7 +90,10 @@ public sealed class BillingStreamSeats
     {
         public void Dispose()
         {
-            lock (seats.connections) seats.connections.Remove(connection);
+            lock (seats.connections)
+            {
+                seats.connections.Remove(connection);
+            }
         }
     }
 }

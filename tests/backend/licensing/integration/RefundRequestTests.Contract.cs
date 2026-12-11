@@ -42,14 +42,19 @@ public sealed partial class RefundRequestTests
         var sample = new RefundRequestV1(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
             RefundRequestsV1.Requested, 4500L, 12000L, "INR", "Sample reason",
             AccessStatusFixture.Utc("2028-01-31T04:30:00Z"))
-            { Reference = "REF-8M7P-K9V2", ConfirmationReference = "RCT-8M7P-K9V2" };
+        { Reference = "REF-8M7P-K9V2", ConfirmationReference = "RCT-8M7P-K9V2" };
         using var sampleDoc = JsonDocument.Parse(JsonSerializer.Serialize(sample, JsonSerializerOptions.Web));
         var actualFields = sampleDoc.RootElement.EnumerateObject().Select(p => p.Name).Order().ToArray();
         var expectedFields = root.GetProperty("customerFields").EnumerateArray()
             .Select(item => item.GetString()!).Order().ToArray();
         Assert.Equal(expectedFields, actualFields);
-        var settled = sample with { Status = RefundRequestsV1.Confirmed, ApprovedAmountPaise = 2000,
-            AccessDisposition = "Applied", ProviderState = "Confirmed" };
+        var settled = sample with
+        {
+            Status = RefundRequestsV1.Confirmed,
+            ApprovedAmountPaise = 2000,
+            AccessDisposition = "Applied",
+            ProviderState = "Confirmed"
+        };
         using var settledDoc = JsonDocument.Parse(JsonSerializer.Serialize(settled, JsonSerializerOptions.Web));
         var extra = settledDoc.RootElement.EnumerateObject().Select(field => field.Name).Except(actualFields).Order();
         Assert.Equal(root.GetProperty("optionalOutcomeFields").EnumerateArray().Select(value => value.GetString()!).Order(), extra);
@@ -65,10 +70,13 @@ public sealed partial class RefundRequestTests
             Guid.NewGuid(), account, Guid.NewGuid(), Guid.NewGuid(), RefundRequestsV1.Pending,
             CheckoutOrdersV1.MaxPaise, CheckoutOrdersV1.MaxPaise, "INR", maxReason,
             AccessStatusFixture.Utc("9998-12-31T23:59:59.999999Z"))
-            {
-                ApprovedAmountPaise = CheckoutOrdersV1.MaxPaise, ProviderState = "Reserved", AccessDisposition = "AwaitingConfirmation",
-                Reference = "REF-8M7P-K9V2", ConfirmationReference = "RCT-8M7P-K9V2",
-            }).ToArray();
+        {
+            ApprovedAmountPaise = CheckoutOrdersV1.MaxPaise,
+            ProviderState = "Reserved",
+            AccessDisposition = "AwaitingConfirmation",
+            Reference = "REF-8M7P-K9V2",
+            ConfirmationReference = "RCT-8M7P-K9V2",
+        }).ToArray();
         var page = new RefundRequestPageV1(account, items, items[^1].RefundRequestId);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(page, JsonSerializerOptions.Web);
         Assert.InRange(bytes.Length, 1, RefundRequestsV1.MaxPageBytes);

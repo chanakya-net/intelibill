@@ -71,7 +71,9 @@ public sealed partial class FreshPaidStartTests(LicensingPostgreSqlFixture datab
         fixture.At(attemptAt);
         var attempt = await StartPaymentAsync(package, quote);
         if (provider is null)
+        {
             await SimulatorPurchaseFixture.CaptureAsync(package.Payer.Client, quote, attempt);
+        }
         else
         {
             provider.AddPayment(provider.OrderId(), "captured", createdAt: attemptAt.ToUnixTimeSeconds());

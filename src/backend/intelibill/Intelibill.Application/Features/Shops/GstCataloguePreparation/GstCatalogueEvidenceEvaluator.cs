@@ -46,7 +46,9 @@ public static partial class GstCatalogueEvidenceEvaluator
     public static string ComputeLotsVersionHash(IReadOnlyList<InventoryBatch> batches)
     {
         if (batches.Count == 0)
+        {
             return "empty";
+        }
 
         var builder = new StringBuilder();
         foreach (var batch in batches.OrderBy(b => b.Id))
@@ -74,7 +76,9 @@ public static partial class GstCatalogueEvidenceEvaluator
         DateTimeOffset evaluatedAt)
     {
         if (target.ActiveConversionRevision is { } rev && service.SalesGstApprovedRevision >= rev)
+        {
             return AlreadyApplied(service.HsnCode, service.SupplyClass, service.TaxRatePercent, evaluatedAt);
+        }
 
         if (target.TaxRegime == TaxRegime.Composition)
         {
@@ -92,28 +96,36 @@ public static partial class GstCatalogueEvidenceEvaluator
 
         var normalizedSac = HsnCode.Normalize(service.HsnCode);
         if (service.SupplyClass != GstSupplyClass.NonGst && normalizedSac is null)
+        {
             return NeedsReview(null, service.SupplyClass, service.TaxRatePercent, "SavedCatalogue",
                 "Service has no SAC code. Enter an applicable SAC code manually.",
                 evaluatedAt, ReasonServiceSacRequired,
                 BuildGroupKey(GstCatalogueSellableKind.Service, ReasonServiceSacRequired, null, "NA", service.TaxRatePercent));
+        }
 
         if (service.SupplyClass != GstSupplyClass.NonGst && normalizedSac is not null && !HsnCode.HasAtLeastDigits(normalizedSac, target.MinHsnDigits))
+        {
             return NeedsReview(normalizedSac, service.SupplyClass, service.TaxRatePercent, "SavedCatalogue",
                 $"Saved SAC {normalizedSac} has fewer than {target.MinHsnDigits} digits.",
                 evaluatedAt, ReasonShortHsn,
                 BuildGroupKey(GstCatalogueSellableKind.Service, ReasonShortHsn, normalizedSac, "NA", service.TaxRatePercent));
+        }
 
         if (service.TaxRatePercent == 0m && service.SupplyClass == GstSupplyClass.Taxable)
+        {
             return NeedsReview(normalizedSac, null, 0m, "SavedCatalogue",
                 "0% GST rate requires choosing Nil-rated, Exempt or Non-GST.",
                 evaluatedAt, ReasonAmbiguousZeroRate,
                 BuildGroupKey(GstCatalogueSellableKind.Service, ReasonAmbiguousZeroRate, normalizedSac, "NA", 0m));
+        }
 
         if (service.TaxRatePercent > 0m && service.SupplyClass != GstSupplyClass.Taxable)
+        {
             return NeedsReview(normalizedSac, GstSupplyClass.Taxable, service.TaxRatePercent, "SavedCatalogue",
                 "Saved supply class conflicts with the positive tax rate.",
                 evaluatedAt, ReasonMultipleRateConditions,
                 BuildGroupKey(GstCatalogueSellableKind.Service, ReasonMultipleRateConditions, normalizedSac, "NA", service.TaxRatePercent));
+        }
 
         return new GstCatalogueEvaluationOutcome(
             GstCatalogueScanRowStatus.ReadyToApply,
@@ -138,7 +150,9 @@ public static partial class GstCatalogueEvidenceEvaluator
         DateTimeOffset evaluatedAt)
     {
         if (target.ActiveConversionRevision is { } rev && item.SalesGstApprovedRevision >= rev)
+        {
             return AlreadyApplied(item.HsnCode, item.SupplyClass, item.DefaultTaxRatePercent, evaluatedAt);
+        }
 
         if (target.TaxRegime == TaxRegime.Composition)
         {
@@ -188,7 +202,9 @@ public static partial class GstCatalogueEvidenceEvaluator
         }
 
         if (TryBuildSupplierReady(supplierEvidence, item, target, barcodeInfo, hsnSuggestions, evaluatedAt) is { } supplierReady)
+        {
             return supplierReady;
+        }
 
         return EvaluateFromSuggestionsOrFallback(
             item,
@@ -209,13 +225,19 @@ public static partial class GstCatalogueEvidenceEvaluator
         int minHsnDigits)
     {
         if (supplyClass == GstSupplyClass.NonGst && observedRate == 0m)
+        {
             return true;
+        }
 
         if (savedHsn is null || !HsnCode.HasAtLeastDigits(savedHsn, minHsnDigits))
+        {
             return false;
+        }
 
         if (observedRate == 0m)
+        {
             return supplyClass is GstSupplyClass.NilRated or GstSupplyClass.Exempt or GstSupplyClass.NonGst;
+        }
 
         return supplyClass == GstSupplyClass.Taxable && observedRate > 0m;
     }

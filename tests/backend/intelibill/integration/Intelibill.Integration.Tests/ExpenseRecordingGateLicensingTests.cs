@@ -20,7 +20,9 @@ public sealed partial class ExpenseRecordingGateLicensingTests
         _clock.Now = end;
         using var response = await client.PostAsJsonAsync("/api/expenses", new
         {
-            categoryName = "Rent", amount = 100m, paidTo = "Landlord",
+            categoryName = "Rent",
+            amount = 100m,
+            paidTo = "Landlord",
             expenseDate = DateOnly.FromDateTime(_clock.Now.UtcDateTime),
         }, Ct);
         await AssertProblemAsync(response, HttpStatusCode.Forbidden, "Licence.Expired");
@@ -56,7 +58,9 @@ public sealed partial class ExpenseRecordingGateLicensingTests
     private Task<HttpResponseMessage> CreateExpenseAsync(HttpClient client) =>
         client.PostAsJsonAsync("/api/expenses", new
         {
-            categoryName = "Rent", amount = 100m, paidTo = "Landlord",
+            categoryName = "Rent",
+            amount = 100m,
+            paidTo = "Landlord",
             expenseDate = DateOnly.FromDateTime(_clock.Now.UtcDateTime),
         }, Ct);
 
@@ -71,8 +75,14 @@ public sealed partial class ExpenseRecordingGateLicensingTests
         var end = _clock.Now.AddDays(1);
         await ApplyAsync(binding, end);
         await EnforceAsync(shop);
-        var payload = new { categoryName = "Rent", amount = 100m, paidTo = "Landlord",
-            expenseDate = DateOnly.FromDateTime(_clock.Now.UtcDateTime), operationKey = Guid.NewGuid().ToString() };
+        var payload = new
+        {
+            categoryName = "Rent",
+            amount = 100m,
+            paidTo = "Landlord",
+            expenseDate = DateOnly.FromDateTime(_clock.Now.UtcDateTime),
+            operationKey = Guid.NewGuid().ToString()
+        };
         using var created = await client.PostAsJsonAsync("/api/expenses", payload, Ct);
         var id = (await ReadSuccessAsync(created)).GetProperty("id").GetGuid();
         await ApplyAsync(binding, end, 2, "Trading");

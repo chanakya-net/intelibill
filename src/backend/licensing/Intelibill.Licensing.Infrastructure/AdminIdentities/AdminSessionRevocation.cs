@@ -10,7 +10,11 @@ internal static class AdminSessionRevocation
         DateTimeOffset now, BootstrapAuditAction action, AuditReason reason, CancellationToken token,
         AuditActor actor = AuditActor.Administrator)
     {
-        if (session.RevokedAt is not null) return;
+        if (session.RevokedAt is not null)
+        {
+            return;
+        }
+
         var before = new AuditReference(AuditTarget.Session, session.Id, session.IsLiveAt(now) ? AuditState.Active : AuditState.Expired,
             session.Version, session.CreatedAt);
         session.Revoke(now);

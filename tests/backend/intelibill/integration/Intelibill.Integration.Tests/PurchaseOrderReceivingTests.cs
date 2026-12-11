@@ -79,8 +79,12 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
             saleRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             saleRequest.Content = JsonContent.Create(new
             {
-                idempotencyKey = $"lot-sale-{Guid.NewGuid():N}", customerId = (Guid?)null,
-                customerName = "Walk-in", paymentMethod = (int)PaymentMethod.Cash, paidAmount = 42m, dueAmount = 0m,
+                idempotencyKey = $"lot-sale-{Guid.NewGuid():N}",
+                customerId = (Guid?)null,
+                customerName = "Walk-in",
+                paymentMethod = (int)PaymentMethod.Cash,
+                paidAmount = 42m,
+                dueAmount = 0m,
                 items = new[] { new { barcode = lots[0].Barcode, batchNumber = "A", itemName = "Lineage",
                     quantity = 2m, costPrice = 10m, salesPrice = 20m, mrp = 30m,
                     taxRatePercent = 5m, isPriceIncludingTax = false, inventoryBatchId = batchA } },
@@ -91,8 +95,13 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         using (var correctionRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/inventory/receipts/{valueId}/cost-corrections"))
         {
             correctionRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            correctionRequest.Content = JsonContent.Create(new { expectedVersion = version, revisedTotalCost = 44m,
-                reason = "Supplier invoice correction", operationKey = $"lot-correction-{Guid.NewGuid():N}" });
+            correctionRequest.Content = JsonContent.Create(new
+            {
+                expectedVersion = version,
+                revisedTotalCost = 44m,
+                reason = "Supplier invoice correction",
+                operationKey = $"lot-correction-{Guid.NewGuid():N}"
+            });
             var correctionResponse = await client.SendAsync(correctionRequest);
             Assert.True(correctionResponse.IsSuccessStatusCode, await correctionResponse.Content.ReadAsStringAsync());
         }
@@ -110,12 +119,20 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
             foreach (var property in before.EnumerateObject())
             {
                 // These are current commercial projections added after immutable receiving.
-                if (property.Name is "receiptValueId" or "receiptVersion" or "batchVersion" or "returnedQuantity" or "reversedQuantity" or "netRetainedQuantity") continue;
+                if (property.Name is "receiptValueId" or "receiptVersion" or "batchVersion" or "returnedQuantity" or "reversedQuantity" or "netRetainedQuantity")
+                {
+                    continue;
+                }
+
                 var current = after.GetProperty(property.Name);
                 if (property.Value.ValueKind == JsonValueKind.Number)
+                {
                     Assert.Equal(property.Value.GetDecimal(), current.GetDecimal());
+                }
                 else
+                {
                     Assert.Equal(property.Value.GetRawText(), current.GetRawText());
+                }
             }
         }
         await using var verifyScope = _factory.Services.CreateAsyncScope();
@@ -313,7 +330,10 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         {
             var rows = problem.GetProperty("rowErrors").EnumerateArray().ToArray();
             Assert.Contains(rows, row => row.GetProperty("clientLineId").GetGuid() == b.ClientLineId && row.GetProperty("lineIndex").GetInt32() == 1);
-            if (scenario == "duplicate-lot") Assert.Equal(2, rows.Length);
+            if (scenario == "duplicate-lot")
+            {
+                Assert.Equal(2, rows.Length);
+            }
         }
         await AssertPostingAsync(poId, supplier, 0, 0, 0, 0, 0);
     }

@@ -259,7 +259,10 @@ public sealed class ProductsControllerTests
         {
             WasCalled = true;
             if (ThrowOnGetByBarcode is not null)
+            {
                 throw ThrowOnGetByBarcode;
+            }
+
             return Task.FromResult(OnGetByBarcode?.Invoke(barcode));
         }
     }

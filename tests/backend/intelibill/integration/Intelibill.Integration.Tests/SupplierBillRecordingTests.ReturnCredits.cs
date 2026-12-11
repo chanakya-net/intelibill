@@ -29,7 +29,9 @@ public sealed partial class SupplierBillRecordingTests
         var source = await JsonAsync(await client.GetAsync($"/api/purchase-receipts/{lot}"));
         var shipped = await JsonAsync(await client.PostAsJsonAsync("/api/supplier-returns", new
         {
-            operationKey = Guid.NewGuid().ToString(), supplierId = supplier, reason = "Returned one damaged unit",
+            operationKey = Guid.NewGuid().ToString(),
+            supplierId = supplier,
+            reason = "Returned one damaged unit",
             lines = new[]
             {
                 new
@@ -51,7 +53,9 @@ public sealed partial class SupplierBillRecordingTests
 
         var request = new
         {
-            operationKey = Guid.NewGuid().ToString(), expectedVersion = version, reason = "Supplier accepted the return",
+            operationKey = Guid.NewGuid().ToString(),
+            expectedVersion = version,
+            reason = "Supplier accepted the return",
             lines = new[] { new { returnLineId = lineId, acceptedAmount = 59 } },
         };
         using var missing = await client.PostAsJsonAsync($"/api/supplier-returns/{id}/credit", request);
@@ -60,7 +64,10 @@ public sealed partial class SupplierBillRecordingTests
 
         var accepted = await JsonAsync(await client.PostAsJsonAsync($"/api/supplier-returns/{id}/credit", new
         {
-            request.operationKey, request.expectedVersion, request.reason, request.lines,
+            request.operationKey,
+            request.expectedVersion,
+            request.reason,
+            request.lines,
             creditNotes = new[]
             {
                 new
@@ -109,7 +116,9 @@ public sealed partial class SupplierBillRecordingTests
 
         var accept = new
         {
-            operationKey = Guid.NewGuid().ToString(), expectedVersion, reason = "Supplier accepted both returns",
+            operationKey = Guid.NewGuid().ToString(),
+            expectedVersion,
+            reason = "Supplier accepted both returns",
             lines = lines.Select(line => new { returnLineId = line.GetProperty("returnLineId").GetGuid(), acceptedAmount = 59m }).ToArray(),
             creditNotes = lines.Select(line =>
             {
@@ -193,7 +202,9 @@ public sealed partial class SupplierBillRecordingTests
         var sources = await Task.WhenAll(lotIds.Select(async id => await JsonAsync(await client.GetAsync($"/api/purchase-receipts/{id}"))));
         var shipped = await JsonAsync(await client.PostAsJsonAsync("/api/supplier-returns", new
         {
-            operationKey = Guid.NewGuid().ToString(), supplierId = supplier, reason = "Returned one damaged unit from each lot",
+            operationKey = Guid.NewGuid().ToString(),
+            supplierId = supplier,
+            reason = "Returned one damaged unit from each lot",
             lines = sources.Select(source => new
             {
                 receiptValueId = source.GetProperty("receiptValueId").GetGuid(),

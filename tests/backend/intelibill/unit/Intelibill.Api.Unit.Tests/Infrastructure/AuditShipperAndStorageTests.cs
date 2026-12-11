@@ -271,8 +271,15 @@ public sealed class AuditShipperAndStorageTests
                 {
                     if (tag.Key == "stage")
                     {
-                        if (tag.Value?.ToString() == "blob") blobFailures += value;
-                        if (tag.Value?.ToString() == "table") tableFailures += value;
+                        if (tag.Value?.ToString() == "blob")
+                        {
+                            blobFailures += value;
+                        }
+
+                        if (tag.Value?.ToString() == "table")
+                        {
+                            tableFailures += value;
+                        }
                     }
                 }
             }

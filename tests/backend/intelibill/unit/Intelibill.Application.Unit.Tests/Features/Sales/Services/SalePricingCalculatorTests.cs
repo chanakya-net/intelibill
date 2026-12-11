@@ -21,7 +21,10 @@ public class SalePricingCalculatorTests
             ShopId, SaleTime, [Line(costPrice: 100m, salesPrice: 141.60m, taxRatePercent: 18m, taxIncluded: true,
                 itemDiscount: new InstantDiscount(InstantDiscountType.Flat, discount))], None()));
         Assert.Equal(rejected, result.IsError);
-        if (!rejected) Assert.Equal(100m, result.Value.Lines[0].TaxableAmount);
+        if (!rejected)
+        {
+            Assert.Equal(100m, result.Value.Lines[0].TaxableAmount);
+        }
     }
 
     [Theory]

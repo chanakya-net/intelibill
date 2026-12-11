@@ -75,7 +75,9 @@ internal sealed class PaymentTransactionRunner(
         {
             var result = await action(cancellationToken);
             if (result.IsError)
+            {
                 return result;
+            }
 
             await unitOfWork.CommitTransactionAsync(cancellationToken);
             committed = true;
@@ -97,7 +99,9 @@ internal sealed class PaymentTransactionRunner(
         for (Exception? current = exception; current is not null; current = current.InnerException)
         {
             if (current is DbException { SqlState: { } sqlState })
+            {
                 return sqlState;
+            }
         }
 
         return null;

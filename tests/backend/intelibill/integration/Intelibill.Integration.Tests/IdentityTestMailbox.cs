@@ -25,8 +25,13 @@ internal static class IdentityTestMailbox
             values.GetProperty("firstName").GetString()!, values.GetProperty("lastName").GetString()!, values.GetProperty("phoneNumber").GetString());
         user.VerifyEmail(email);
         var role = Enum.Parse<Intelibill.Domain.Enums.ShopRole>(values.GetProperty("role").GetString()!);
-        foreach (var shop in values.GetProperty("shopIds").EnumerateArray()) user.AddShopMembership(ShopMembership.Create(shop.GetGuid(), user.Id, role, false));
-        db.Users.Add(user); await db.SaveChangesAsync();
+        foreach (var shop in values.GetProperty("shopIds").EnumerateArray())
+        {
+            user.AddShopMembership(ShopMembership.Create(shop.GetGuid(), user.Id, role, false));
+        }
+
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
         return new HttpResponseMessage(System.Net.HttpStatusCode.Created) { Content = JsonContent.Create(new { userId = user.Id, email }) };
     }
     // Public fixture key only; not a deployment secret.
@@ -67,7 +72,11 @@ internal static class IdentityTestMailbox
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var mail = await db.Set<IdentityMail>().Where(x => x.PasswordResetTokenId != null && x.Destination == email)
             .OrderByDescending(x => x.CreatedAt).FirstOrDefaultAsync();
-        if (mail is null) return null;
+        if (mail is null)
+        {
+            return null;
+        }
+
         var body = ReadBody(mail, email);
         return body.Split('\n').Single(line => line.Contains("/reset-password?", StringComparison.Ordinal)).Trim();
     }
@@ -81,7 +90,8 @@ internal static class IdentityTestMailbox
 
     internal static string ReadBody(IdentityMail mail, string destination)
     {
-        var data = Convert.FromBase64String(mail.EncryptedContent); var plain = new byte[data.Length - 28];
+        var data = Convert.FromBase64String(mail.EncryptedContent);
+        var plain = new byte[data.Length - 28];
         using var aes = new AesGcm(Convert.FromBase64String(Key), 16);
         aes.Decrypt(data.AsSpan(0, 12), data.AsSpan(28), data.AsSpan(12, 16), plain, Encoding.UTF8.GetBytes(destination));
         using var json = JsonDocument.Parse(plain);
@@ -96,8 +106,11 @@ internal static class IdentityTestMailbox
         var (id, token) = await ReadAsync(factory, email);
         return await client.PostAsJsonAsync("/api/auth/enrollment/email/confirm", new
         {
-            challengeId = id, token, password = json.GetProperty("password").GetString(),
-            firstName = json.GetProperty("firstName").GetString(), lastName = json.GetProperty("lastName").GetString()
+            challengeId = id,
+            token,
+            password = json.GetProperty("password").GetString(),
+            firstName = json.GetProperty("firstName").GetString(),
+            lastName = json.GetProperty("lastName").GetString()
         });
     }
 }

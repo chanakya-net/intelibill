@@ -540,7 +540,10 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
         using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", shop.Token);
         if (body is not null)
+        {
             request.Content = JsonContent.Create(body);
+        }
+
         return await shop.Client.SendAsync(request);
     }
 
@@ -754,7 +757,9 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
     private static async Task AssertOkAsync(HttpResponseMessage response)
     {
         using (response)
+        {
             await ReadAsync(response);
+        }
     }
 
     private static async Task AssertRefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code)

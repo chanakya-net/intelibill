@@ -456,7 +456,10 @@ public class PurchaseOrdersControllerTests
         var clientId = Guid.NewGuid();
         var error = Error.Validation("Inventory.Invalid", "Invalid lot", new Dictionary<string, object>
         {
-            ["clientLineId"] = clientId, ["lineIndex"] = 1, ["field"] = "quantity", ["secret"] = "hidden"
+            ["clientLineId"] = clientId,
+            ["lineIndex"] = 1,
+            ["field"] = "quantity",
+            ["secret"] = "hidden"
         });
         _bus.InvokeAsync<ErrorOr<PurchaseOrderDetailDto>>(Arg.Any<object>(), Arg.Any<CancellationToken>()).Returns(error);
         var result = Assert.IsType<ObjectResult>(await _controller.ReceivePurchaseOrder(Guid.NewGuid(), null));

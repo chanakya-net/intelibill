@@ -56,9 +56,13 @@ public sealed class LicensingHostRegistrationTests
     {
         var services = new ServiceCollection();
         if (keyed)
+        {
             services.AddKeyedSingleton<object>("probe", (_, _) => new RateLimitPolicyResolver(null!));
+        }
         else
+        {
             services.AddSingleton<object>(_ => new RateLimitPolicyResolver(null!));
+        }
 
         var types = RegistrationFactoryTypes.For(Assert.Single(services));
 

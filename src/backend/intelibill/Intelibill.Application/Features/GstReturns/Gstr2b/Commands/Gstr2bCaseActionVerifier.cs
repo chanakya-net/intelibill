@@ -16,11 +16,19 @@ public sealed class Gstr2bCaseActionVerifier(IGstr2bRepository repository)
         TakeGstr2bCaseActionCommand command, Gstr2bImport import, Gstr2bMatchCase item, DateTimeOffset now, CancellationToken ct)
     {
         if (!item.IsCurrent)
+        {
             return CaseErrors.ActionNotAllowed;
+        }
+
         if (item.Status != Gstr2bCaseStatus.Open)
+        {
             return CaseErrors.CaseAlreadyResolved;
+        }
+
         if (!Gstr2bCaseActionPolicy.IsAllowed(item.CurrentOutcome, command.Action))
+        {
             return CaseErrors.ActionNotAllowed;
+        }
 
         var (action, actor, reason) = (command.Action, command.Actor.UserId, command.Reason ?? string.Empty);
         return action switch
@@ -45,40 +53,68 @@ public sealed class Gstr2bCaseActionVerifier(IGstr2bRepository repository)
     {
         var lineId = command.Gstr2bLineId ?? item.Gstr2bLineId;
         if (lineId is not { } selectedLine)
+        {
             return Errors.Gstr2b.LineNotInCurrentImport;
+        }
+
         var bookId = command.SupplierBillId ?? item.SupplierBillId;
         if (bookId is not { } selectedBook)
+        {
             return Errors.Gstr2b.BillNotFound;
+        }
 
         var lines = await repository.ListLinesByIdsAsync(item.Key, import.Id, [selectedLine], ct);
         var line = lines.SingleOrDefault();
         if (line?.MatchKey is null || !AllowsLine(item, line))
+        {
             return Errors.Gstr2b.LineNotInCurrentImport;
+        }
 
         var book = await repository.GetBookAsync(item.Key, selectedBook, ct);
         if (book is null)
+        {
             return Errors.Gstr2b.BillNotFound;
+        }
+
         if (book.DocumentKind != line.DocumentKind)
+        {
             return Errors.Gstr2b.BillKindMismatch;
+        }
+
         if (line.SupplierGstin != book.SupplierGstin && item.CurrentOutcome != Gstr2bMatchOutcome.GstinMismatch)
+        {
             return Errors.Gstr2b.BillSupplierMismatch;
+        }
+
         if (command.Action == Gstr2bCaseAction.BookNewBill && book.RecordedAt <= item.CreatedAt)
+        {
             return Errors.Gstr2b.BillNotNew;
+        }
+
         if (item.SupplierBillId is { } original && original != selectedBook)
+        {
             return CaseErrors.ActionNotAllowed;
+        }
 
         var matches = await repository.ListMatchesForSubjectsAsync(item.Key, import.Id, line.Id, book.SupplierBillId, ct);
         if (!matches.Any(match => match.Gstr2bLineId == line.Id))
+        {
             return Errors.Gstr2b.LineNotInCurrentImport;
+        }
+
         if (matches.Any(match => match.Gstr2bLineId.HasValue && match.SupplierBillId.HasValue
             && (match.Gstr2bLineId != line.Id || match.SupplierBillId != book.SupplierBillId)))
+        {
             return Errors.Gstr2b.BillAlreadyPaired;
+        }
 
         var keys = matches.Select(match => match.MatchKey).Distinct(StringComparer.Ordinal).ToArray();
         var subjects = new Gstr2bReviewSubjects(keys, [line.Id], [book.SupplierBillId]);
         var reviewed = await repository.ListCasesForReviewAsync(item.Key, subjects, ct);
         if (reviewed.Any(candidate => candidate.Resolution is Gstr2bCaseAction.MarkIneligible or Gstr2bCaseAction.Defer))
+        {
             return Errors.Gstr2b.SubjectAlreadyReviewed;
+        }
 
         var evidence = Gstr2bEvidence.Of(line);
         return command.Action == Gstr2bCaseAction.BookNewBill

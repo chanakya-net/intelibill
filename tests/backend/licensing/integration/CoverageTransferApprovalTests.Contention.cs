@@ -159,6 +159,8 @@ public sealed partial class CoverageTransferApprovalTests
             SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()
                 AND wait_event='advisory' AND cardinality(pg_blocking_pids(pid))>0
             """))! < count)
+        {
             await Task.Delay(10, timeout.Token);
+        }
     }
 }

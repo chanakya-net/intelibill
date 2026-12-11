@@ -70,8 +70,16 @@ public sealed class CataloguePublicationBrowserTests(LicensingPostgreSqlFixture 
     {
         var settings = MfaEnrollmentTests.SignInMfaSettings();
         settings["AdminSessions:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        foreach (var (key, value) in signing.LicensingSettings()) settings[key] = value;
-        foreach (var (key, value) in CataloguePublicationTests.LocalSettings()) settings[key] = value;
+        foreach (var (key, value) in signing.LicensingSettings())
+        {
+            settings[key] = value;
+        }
+
+        foreach (var (key, value) in CataloguePublicationTests.LocalSettings())
+        {
+            settings[key] = value;
+        }
+
         return settings;
     }
 
@@ -103,7 +111,11 @@ public sealed class CataloguePublicationBrowserTests(LicensingPostgreSqlFixture 
         Assert.False(proof.IsError);
         var path = Path.Combine(evidence, "proof");
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(path, options);
         await using var writer = new StreamWriter(file);
         await writer.WriteAsync(proof.Value.Value.AsMemory(), token);
@@ -115,10 +127,15 @@ public sealed class CataloguePublicationBrowserTests(LicensingPostgreSqlFixture 
     {
         var start = new ProcessStartInfo("bun")
         {
-            WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = root,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/" + config })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(root, "node_modules");
         start.Environment["ADMIN_RECOVERY_ADMIN_WEB"] = admin;
         start.Environment["ADMIN_RECOVERY_PROOF_FILE"] = proof;
@@ -132,7 +149,11 @@ public sealed class CataloguePublicationBrowserTests(LicensingPostgreSqlFixture 
         var stderr = browser.Process.StandardError.ReadToEndAsync(token);
         await browser.Process.WaitForExitAsync(token);
         var raw = Path.Combine(evidence, "browser");
-        if (Directory.Exists(raw)) Directory.Delete(raw, recursive: true);
+        if (Directory.Exists(raw))
+        {
+            Directory.Delete(raw, recursive: true);
+        }
+
         var report = await stdout;
         output.WriteLine(report);
         Assert.True(browser.Process.ExitCode == 0 && File.Exists(Path.Combine(evidence, "observations.json")),
@@ -148,6 +169,8 @@ internal sealed class CataloguePublicationBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("CATALOGUE_PUBLICATION_RUN_BROWSER") != "1")
+        {
             Skip = "Set CATALOGUE_PUBLICATION_RUN_BROWSER=1 after building both shipping applications.";
+        }
     }
 }

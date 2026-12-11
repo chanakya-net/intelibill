@@ -76,11 +76,31 @@ public sealed partial class InvoiceAttachmentTests(LicensingPostgreSqlFixture da
             _ => valid,
         };
         var command = Command(metadata, new string('a', 64));
-        if (invalid == "hash") command["sha256"] = new string('b', 64);
-        if (invalid == "length") command["byteLength"] = valid.Length + 1;
-        if (invalid == "filename") command["fileName"] = "../invoice.pdf";
-        if (invalid == "issuer") command["issuerName"] = "Fixture\nIssuer";
-        if (invalid == "unconfirmed") command["confirmed"] = false;
+        if (invalid == "hash")
+        {
+            command["sha256"] = new string('b', 64);
+        }
+
+        if (invalid == "length")
+        {
+            command["byteLength"] = valid.Length + 1;
+        }
+
+        if (invalid == "filename")
+        {
+            command["fileName"] = "../invoice.pdf";
+        }
+
+        if (invalid == "issuer")
+        {
+            command["issuerName"] = "Fixture\nIssuer";
+        }
+
+        if (invalid == "unconfirmed")
+        {
+            command["confirmed"] = false;
+        }
+
         using var response = await UploadAsync(billing, path, command, bytes, invalid == "media" ? "text/html" : "application/pdf");
         Assert.Equal(code, (await ReadAsync(response, (HttpStatusCode)status)).GetProperty("code").GetString());
         Assert.Equal(0L, await fixture.CountAsync("billing_document_versions"));
@@ -108,9 +128,14 @@ public sealed partial class InvoiceAttachmentTests(LicensingPostgreSqlFixture da
 
     internal static Dictionary<string, object> Metadata(byte[] bytes) => new()
     {
-        ["kind"] = "AccountingInvoice", ["fileName"] = "fixture-invoice.pdf", ["mediaType"] = "application/pdf",
-        ["byteLength"] = bytes.Length, ["sha256"] = Hash(bytes), ["issuerName"] = Issuer,
-        ["issuerReference"] = Reference, ["issuedOn"] = IssueDate,
+        ["kind"] = "AccountingInvoice",
+        ["fileName"] = "fixture-invoice.pdf",
+        ["mediaType"] = "application/pdf",
+        ["byteLength"] = bytes.Length,
+        ["sha256"] = Hash(bytes),
+        ["issuerName"] = Issuer,
+        ["issuerReference"] = Reference,
+        ["issuedOn"] = IssueDate,
     };
 
     private static Dictionary<string, object> Command(Dictionary<string, object> metadata, string digest) =>
@@ -177,7 +202,11 @@ public sealed partial class InvoiceAttachmentTests(LicensingPostgreSqlFixture da
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 240 160] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>", $"<< /Length {drawing.Length} >>\nstream\n{drawing}\nendstream"];
         var pdf = new StringBuilder("%PDF-1.7\n");
-        if (length is { } size) pdf.Append('%').Append(' ', PaddingForSize(size)).Append('\n');
+        if (length is { } size)
+        {
+            pdf.Append('%').Append(' ', PaddingForSize(size)).Append('\n');
+        }
+
         List<int> offsets = [];
         foreach (var body in bodies)
         {
@@ -186,7 +215,11 @@ public sealed partial class InvoiceAttachmentTests(LicensingPostgreSqlFixture da
         }
         var start = pdf.Length;
         pdf.Append("xref\n0 6\n0000000000 65535 f \n");
-        foreach (var offset in offsets) pdf.Append(System.Globalization.CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n");
+        foreach (var offset in offsets)
+        {
+            pdf.Append(System.Globalization.CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n");
+        }
+
         pdf.Append(System.Globalization.CultureInfo.InvariantCulture,
             $"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n");
         return Encoding.ASCII.GetBytes(pdf.ToString());

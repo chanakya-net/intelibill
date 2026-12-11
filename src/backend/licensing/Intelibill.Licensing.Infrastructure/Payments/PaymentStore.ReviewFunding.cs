@@ -71,12 +71,17 @@ internal sealed partial class PaymentStore
     public async Task UseReviewFundingAsync(UnmatchedPayment review, CancellationToken ct)
     {
         if (review.AttemptId is { } attempt)
+        {
             await UseAttemptAsync(attempt, ct);
+        }
+
         if (review.ManualReceiptId is { } receipt)
+        {
             await db.SetLocalConfigsAsync(
                     [
                     (LicensingSessionSetting.ManualOrderId, review.OrderId.ToString("D")),
                     (LicensingSessionSetting.ManualReceiptId, receipt.ToString("D"))],
                     ct);
+        }
     }
 }

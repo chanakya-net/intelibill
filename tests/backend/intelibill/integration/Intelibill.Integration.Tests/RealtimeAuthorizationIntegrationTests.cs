@@ -280,7 +280,7 @@ public sealed class RealtimeAuthorizationIntegrationTests(PostgreSqlTestFixture 
         }
     }
 
-/// <summary>
+    /// <summary>
     /// The next ProductAdded payload, armed before the mutation that should produce it. Disposable,
     /// because a negative case never completes the wait and an undisposed handler would still be
     /// attached when the next one is armed on the same hub.
@@ -460,7 +460,10 @@ public sealed class RealtimeAuthorizationIntegrationTests(PostgreSqlTestFixture 
         while (DateTimeOffset.UtcNow < deadline)
         {
             if (await condition())
+            {
                 return;
+            }
+
             await Task.Delay(50);
         }
 
@@ -487,7 +490,10 @@ public sealed class RealtimeAuthorizationIntegrationTests(PostgreSqlTestFixture 
         using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         if (body is not null)
+        {
             request.Content = JsonContent.Create(body);
+        }
+
         return await client.SendAsync(request);
     }
 }

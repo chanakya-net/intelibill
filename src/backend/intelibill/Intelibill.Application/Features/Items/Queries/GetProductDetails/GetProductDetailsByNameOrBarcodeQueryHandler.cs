@@ -27,11 +27,15 @@ public sealed class GetProductDetailsByNameOrBarcodeQueryHandler(
     {
         var caller = await userRepository.GetByIdWithDetailsAsync(query.UserId, cancellationToken);
         if (caller is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var callerMembership = caller.ShopMemberships.FirstOrDefault(sm => sm.ShopId == query.ActiveShopId);
         if (callerMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         // Try to find by product name first, then by barcode
         var item = !string.IsNullOrWhiteSpace(query.ProductName)
@@ -42,7 +46,10 @@ public sealed class GetProductDetailsByNameOrBarcodeQueryHandler(
         {
             var lookup = await FindOrImportAsync(query, query.Barcode.Trim(), cancellationToken);
             if (lookup.IsError)
+            {
                 return lookup.Errors;
+            }
+
             item = lookup.Value;
         }
 
@@ -56,14 +63,21 @@ public sealed class GetProductDetailsByNameOrBarcodeQueryHandler(
     {
         var existing = await itemRepository.GetByBarcodeAsync(query.ActiveShopId, barcode, ct);
         if (existing is not null)
+        {
             return existing;
+        }
 
         // The catalogue can be slow. Hold neither the database transaction nor the licence fence here.
         var external = await externalProductLookupService.LookupByBarcodeAsync(barcode, query.AuthorizationHeader, ct);
         if (external.IsError)
+        {
             return external.Errors;
+        }
+
         if (external.Value is not { } product || string.IsNullOrWhiteSpace(product.ProductName))
+        {
             return (Item?)null;
+        }
 
         return await ImportAsync(query, barcode, product, ct);
     }
@@ -83,7 +97,10 @@ public sealed class GetProductDetailsByNameOrBarcodeQueryHandler(
             var winner = await creation.RunAsync<Item?>(query.Session, (lease, token) =>
                 ReadOrStageImportAsync(query, barcode, null, lease, token), ct);
             if (winner.IsError || winner.Value is not null)
+            {
                 return winner;
+            }
+
             throw;
         }
     }
@@ -98,9 +115,14 @@ public sealed class GetProductDetailsByNameOrBarcodeQueryHandler(
             return denial is { } error ? error : existing;
         }
         if (lease.Decision.EnforcedDenial() is { } blocked)
+        {
             return blocked;
+        }
+
         if (product is null)
+        {
             return (Item?)null;
+        }
 
         var uom = string.IsNullOrWhiteSpace(product.Uom) ? "Unit" : product.Uom.Trim();
         var item = Item.Create(query.ActiveShopId, product.ProductName.Trim(), product.Description,

@@ -21,14 +21,20 @@ public sealed class ApplyCapacityIncreaseOperation(ICapacityIncreaseStore store,
             latest < earliest || latest > now || now >= order.PreviewEndsAt ||
             await store.InFlightAsync(order.AccountId, term, ct) ||
             await store.ReadAsync(order, ct) is not { } sealedChange)
+        {
             return null;
+        }
+
         var (q, revision) = sealedChange;
         var source = await quotes.SourceAsync(order.AccountId, term, now, ct);
         // The order charges exactly the payable quote it was converted from, on the revision that quote read.
         if (order.Increase?.SourceRevision != revision || q.AmountPaise != order.AmountPaise ||
             source is not { CompleteEvidence: true, Superseded: false, Closed: false } ||
             source.Hash() != q.SourceHash || source.Suspended != q.SuspensionDisclosed || q.SnapshotHash != order.Increase?.QuoteHash)
+        {
             return null;
+        }
+
         var bindings = string.Join(',', source.Shops.OrderBy(s => s.ShopId).Select(s => $"{s.ShopId:D}/{s.RequestId:D}"));
         var digest = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(bindings)));
         return new(1, Guid.NewGuid(), CapacityReservationV1.Reserve, order.OrderId, order.AccountId, term,

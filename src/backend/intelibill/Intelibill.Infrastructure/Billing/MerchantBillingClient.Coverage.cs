@@ -26,11 +26,17 @@ internal sealed partial class MerchantBillingClient
         Guid request, ShopAffiliationConsentAction action, Guid operation, CancellationToken ct)
     {
         if (action != ShopAffiliationConsentAction.Read && operation == Guid.Empty)
+        {
             return MerchantBillingErrors.OperationKeyInvalid;
+        }
+
         try
         {
             if (!await consents.IsOwnerAsync(caller, shop, ct))
+            {
                 return ShopAffiliationConsentErrors.OwnerRequired;
+            }
+
             var detail = await ReadAffiliationAsync<ShopAffiliationRequestV1>(caller, new(ShopAffiliationsV1.OwnerRead,
                 HttpMethod.Get, ShopAffiliationsV1.OwnerPath(account, shop, request), null, []),
                 result => result.AccountId == account && result.ShopId == shop && result.RequestId == request, ct);

@@ -16,8 +16,15 @@ public sealed class PreviewCoverageExceptionCommandHandler(ICoverageReplacementE
         {
             if (await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(store, clocks.Session, caller, recentMfa: false, token)
                 is { Error: { } denied })
+            {
                 return denied;
-            if (account == Guid.Empty || exceptionId == Guid.Empty) return Errors.Coverage.ExceptionInvalid;
+            }
+
+            if (account == Guid.Empty || exceptionId == Guid.Empty)
+            {
+                return Errors.Coverage.ExceptionInvalid;
+            }
+
             await store.EnterAdminAsync(caller.AdminId, caller.SessionId, account, token);
             var now = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
             return await store.PreviewAdminAsync(account, exceptionId, now, token);

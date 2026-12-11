@@ -23,16 +23,23 @@ public static class RefundAccessPolicy
         var current = facts is { Evidence: TermEvidenceState.Complete, Basis: SubscriptionBasis.Paid }
             ? SubscriptionAccessPolicy.Evaluate(facts, now) : null;
         if (treatment == RefundApprovalRules.Preserve)
+        {
             return effectiveAt is null ? new(treatment, target?.Term.TermId, shops, null, current?.PaidThrough,
                 current?.AccessEndsAt, current?.PaidThrough, current?.AccessEndsAt) : null;
+        }
 
         if (target is null || current is not { AccessEndsAt: { } accessEnds } || target.Committed || shops.Length == 0
             || effectiveAt is not { } requested || requested != BillingAccountRules.StorageInstant(requested))
+        {
             return null;
+        }
+
         var at = requested.ToUniversalTime();
         var ends = treatment == RefundApprovalRules.EndAt;
         if (at <= now || at <= target.Term.StartsAt || (ends ? at > accessEnds : at >= current.PaidThrough))
+        {
             return null;
+        }
         // Judged against the access already in force: EndAt keeps nothing after its instant, grace included; a term
         // adjustment replaces paid-through and an eligible term keeps its ordinary grace, never past the current end.
         var graced = at + GracePolicy.EligiblePaidGrace;

@@ -69,7 +69,10 @@ public static class BillingDocumentsV1
     {
         for (var i = 1; i < rows.Length; i++)
         {
-            if (rows[i].Version >= rows[i - 1].Version) return false;
+            if (rows[i].Version >= rows[i - 1].Version)
+            {
+                return false;
+            }
         }
         return true;
     }

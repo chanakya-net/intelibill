@@ -9,7 +9,11 @@ public static class SuspensionFence
         CancellationToken ct)
     {
         var lease = await fence.EnterAsync(shop, action, ct);
-        if (lease.IsError) return lease.FirstError;
+        if (lease.IsError)
+        {
+            return lease.FirstError;
+        }
+
         return lease.Value.SuspensionDenial();
     }
 

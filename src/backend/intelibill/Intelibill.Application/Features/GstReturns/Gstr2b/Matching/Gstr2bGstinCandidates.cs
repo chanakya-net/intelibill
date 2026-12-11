@@ -11,7 +11,9 @@ internal static class Gstr2bGstinCandidates
         decimal tolerance)
     {
         if (!books.Any())
+        {
             yield break;
+        }
 
         var lineIndex = new TaxableIndex<Gstr2bLine>(lines, line => line.SupplierGstin!, line => Rounded(line.TaxableValue));
         var bookIndex = new TaxableIndex<Gstr2bBookDocument>(
@@ -77,9 +79,13 @@ internal static class Gstr2bGstinCandidates
             {
                 var middle = start + (end - start) / 2;
                 if (entries[middle].Amount < target || includeEqual && entries[middle].Amount == target)
+                {
                     start = middle + 1;
+                }
                 else
+                {
                     end = middle;
+                }
             }
 
             return start;
@@ -89,7 +95,9 @@ internal static class Gstr2bGstinCandidates
         {
             var sums = new long[sortedEntries.Length + 1];
             for (var index = 0; index < sortedEntries.Length; index++)
+            {
                 sums[index + 1] = sums[index] + sortedEntries[index].Index;
+            }
 
             return sums;
         }

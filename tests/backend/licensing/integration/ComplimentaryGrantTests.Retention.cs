@@ -58,8 +58,13 @@ public sealed partial class ComplimentaryGrantTests
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         if (scope.Length > 0)
+        {
             await using (var set = new NpgsqlCommand(scope, connection, transaction))
+            {
                 await set.ExecuteNonQueryAsync();
+            }
+        }
+
         await using var count = new NpgsqlCommand(sql, connection, transaction);
         return (long)(await count.ExecuteScalarAsync())!;
     }

@@ -19,7 +19,9 @@ public sealed class StockCorrectionAccess(
         if (commandSession is { } session &&
             (session.UserId != actorUserId || session.ActiveShopId != activeShopId ||
              !await sessions.IsValidAsync(session, ct)))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         return await shopRepository.GetActiveRoleAsync(actorUserId, activeShopId, ct) switch
         {
@@ -38,12 +40,20 @@ public sealed class StockCorrectionAccess(
     {
         var licence = await licenceFence.EnterAsync(activeShopId, LicenceAction.GeneralStock, cancellationToken);
         if (licence.IsError)
+        {
             return licence.Errors;
+        }
+
         retainLease?.Invoke(licence.Value);
         if (licence.Value.CurrentDecision().EnforcedDenial() is { } denied)
+        {
             return denied;
+        }
+
         if (await CheckAuthorityAsync(actorUserId, activeShopId, session, cancellationToken) is { } admissionDenied)
+        {
             return admissionDenied;
+        }
 
         return licence;
     }

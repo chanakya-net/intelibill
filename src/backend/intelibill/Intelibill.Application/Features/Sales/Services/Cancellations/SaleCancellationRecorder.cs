@@ -34,7 +34,11 @@ public sealed class SaleCancellationRecorder(
                 day.Date,
                 request.Reason.Trim(),
                 actorUserId);
-            if (credit.IsError) return credit.Errors;
+            if (credit.IsError)
+            {
+                return credit.Errors;
+            }
+
             ledgerId = credit.Value.Id;
             await ledger.AddAsync(credit.Value, token);
         }
@@ -62,7 +66,11 @@ public sealed class SaleCancellationRecorder(
                 true,
                 request.CashRefundConfirmed,
                 lines));
-        if (fact.IsError) return fact.Errors;
+        if (fact.IsError)
+        {
+            return fact.Errors;
+        }
+
         return fact.Value;
     }
 
@@ -70,7 +78,11 @@ public sealed class SaleCancellationRecorder(
     internal async Task<ErrorOr<Success>> MarkCancelledAndAddAsync(Sale sale, SaleCancellation fact, CancellationToken token)
     {
         var cancelled = sale.MarkCancelled();
-        if (cancelled.IsError) return cancelled.Errors;
+        if (cancelled.IsError)
+        {
+            return cancelled.Errors;
+        }
+
         sales.Update(sale);
         await cancellations.AddAsync(fact, token);
         return Result.Success;

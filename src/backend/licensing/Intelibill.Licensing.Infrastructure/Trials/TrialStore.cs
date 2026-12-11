@@ -35,13 +35,21 @@ internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider aut
 
             await db.AcquireHashedAdvisoryXactLockAsync('t' + consent.ShopId.ToString("D"), ct);
             if (authClock.GetUtcNow() >= proof.ExpiresAt || !await ConsumeAsync(consent, proof, ct))
+            {
                 return Errors.Billing.DelegationReplayed;
+            }
 
             var result = await apply(affiliation, ct);
             if (authClock.GetUtcNow() >= proof.ExpiresAt)
+            {
                 return Errors.Billing.DelegationInvalid;
+            }
+
             if (!result.IsError)
+            {
                 await tx.CommitAsync(ct);
+            }
+
             return result;
         }
         catch (Exception error) when (error is NpgsqlException or TimeoutException)

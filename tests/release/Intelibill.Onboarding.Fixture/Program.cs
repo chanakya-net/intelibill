@@ -64,5 +64,7 @@ static async Task SeedLegacyBatchRateAsync(string connectionString, Guid shopId,
     command.Parameters.AddWithValue("shop", shopId);
     command.Parameters.AddWithValue("batch", batchId);
     if (await command.ExecuteNonQueryAsync() != 1)
+    {
         throw new InvalidOperationException("The browser lot was not found.");
+    }
 }

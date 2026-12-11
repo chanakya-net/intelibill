@@ -53,7 +53,10 @@ public sealed class TrialPolicyVersion
         DateTimeOffset now)
     {
         if (Status == CatalogueVersionStatus.Draft || versionNumber <= VersionNumber)
+        {
             throw new InvalidOperationException("A successor retains its published source.");
+        }
+
         var version = new TrialPolicyVersion(id, versionNumber, now, adminId)
         {
             Source = Source,
@@ -67,7 +70,10 @@ public sealed class TrialPolicyVersion
     public void Revise(TrialPolicyFacts facts, Guid adminId, DateTimeOffset now)
     {
         if (Status != CatalogueVersionStatus.Draft)
+        {
             throw new InvalidOperationException("Only a draft trial policy version can be revised.");
+        }
+
         ActiveMemberCap = facts.ActiveMemberCap;
         MaxConcurrentTrialShops = facts.MaxConcurrentTrialShops;
         TrialTermsVersion = facts.TrialTermsVersion;
@@ -82,7 +88,10 @@ public sealed class TrialPolicyVersion
     {
         if (Source == CatalogueSource.Unknown || prepared.VersionId != Id || prepared.PlanId is not null
             || prepared.ExpectedVersion != Revision)
+        {
             throw new InvalidOperationException("Publication requires matching confirmation evidence.");
+        }
+
         Transition(CatalogueVersionStatus.Draft, CatalogueVersionStatus.Published, prepared.AdminId, now);
         return new CataloguePublication(Id, prepared.AdminId, prepared.OperationKey, now);
     }
@@ -91,20 +100,31 @@ public sealed class TrialPolicyVersion
     public void RetireFor(TrialPolicyVersion successor, Guid adminId, DateTimeOffset now)
     {
         if (successor.VersionNumber <= VersionNumber || successor.Status != CatalogueVersionStatus.Draft)
+        {
             throw new InvalidOperationException("A trial policy is retired only by a published successor.");
+        }
+
         Transition(CatalogueVersionStatus.Published, CatalogueVersionStatus.Retired, adminId, now);
     }
 
     private void Transition(CatalogueVersionStatus from, CatalogueVersionStatus to, Guid adminId, DateTimeOffset now)
     {
-        if (Status != from) throw new InvalidOperationException("Invalid catalogue lifecycle transition.");
+        if (Status != from)
+        {
+            throw new InvalidOperationException("Invalid catalogue lifecycle transition.");
+        }
+
         Status = to;
         Touch(adminId, now);
     }
 
     private void Touch(Guid adminId, DateTimeOffset now)
     {
-        if (now < UpdatedAt) throw new InvalidOperationException("A catalogue version is never updated in the past.");
+        if (now < UpdatedAt)
+        {
+            throw new InvalidOperationException("A catalogue version is never updated in the past.");
+        }
+
         Revision++;
         UpdatedAt = now;
         UpdatedByAdminId = adminId;

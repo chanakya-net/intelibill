@@ -30,16 +30,23 @@ internal sealed class ClaimsOnlyProviderSession(
         services.PostConfigure<AuthenticationOptions>(authentication =>
         {
             foreach (var scheme in authentication.Schemes.Where(scheme => scheme.Name == "ProviderSession"))
+            {
                 scheme.HandlerType = typeof(ClaimsOnlyProviderSession);
+            }
         });
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var kind = Request.Headers[Header].ToString();
         if (kind is WithoutBusinessClaim)
+        {
             return Task.FromResult(Authenticated([new Claim(ClaimTypes.NameIdentifier, AdminId.ToString())]));
+        }
+
         if (kind is not (WithoutSessionClaims or UnknownSession))
+        {
             return Task.FromResult(AuthenticateResult.NoResult());
+        }
 
         var claims = new List<Claim>
         {

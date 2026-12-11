@@ -31,9 +31,14 @@ public sealed class InviteShopMemberCommandHandler(
         CancellationToken cancellationToken)
     {
         if (!MembershipAuthority.TryParseAssignableRole(command.Role, out var role))
+        {
             return Errors.Users.RoleNotSupported;
+        }
+
         if (!mail.Enabled)
+        {
             return Errors.Users.InvitationDeliveryUnavailable;
+        }
 
         var email = command.Email.Trim().ToLowerInvariant();
         var now = clock.GetUtcNow();
@@ -51,18 +56,24 @@ public sealed class InviteShopMemberCommandHandler(
 
         await authority.LockUsersAsync(CollectUsersToLock(command.ActorUserId, existingUser, pendingUser), cancellationToken);
         if (!await authority.LockShopAsync(command.ShopId, cancellationToken))
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var actorMembership = await authority.LockMembershipAsync(command.ShopId, command.ActorUserId, cancellationToken);
         if (ValidateActorOwnership(actorMembership) is { } actorError)
+        {
             return actorError;
+        }
 
         // Enter the target shop's transaction-local RLS scope before emitting shop audit rows.
         await tenantScope.EnterAsync(command.ShopId, cancellationToken);
 
         var shop = await shopRepository.GetByIdWithMembersAsync(command.ShopId, cancellationToken);
         if (await ValidateInvitationEligibilityAsync(shop, command.ShopId, email, now, cancellationToken) is { } eligibilityError)
+        {
             return eligibilityError;
+        }
 
         // A resend supersedes: at most one link for this shop and address is ever redeemable.
         await authority.RevokePendingInvitationsAsync(
@@ -78,7 +89,9 @@ public sealed class InviteShopMemberCommandHandler(
         var invitation = CreateAndQueueInvitation(command, shop!, email, role, actorMembership, pendingUserId, now);
 
         if (!await authority.CommitAsync(cancellationToken))
+        {
             return Errors.Users.InvitationAlreadyMember;
+        }
 
         return ToDto(invitation, now);
     }

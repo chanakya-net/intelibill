@@ -31,7 +31,8 @@ public sealed class TillSessionConcurrencyTests(PostgreSqlTestFixture fixture) :
         var firstPid = await barrier.WaitForArrivalAsync();
         var two = OpenAsync();
         await barrier.WaitForBlockedByAsync(firstPid);
-        Assert.False(one.IsCompleted); Assert.False(two.IsCompleted);
+        Assert.False(one.IsCompleted);
+        Assert.False(two.IsCompleted);
         await barrier.ReleaseAsync();
         var results = await Task.WhenAll(one, two).WaitAsync(TimeSpan.FromSeconds(15));
         Assert.Single(results, x => !x.IsError);
@@ -55,7 +56,8 @@ public sealed class TillSessionConcurrencyTests(PostgreSqlTestFixture fixture) :
         var firstPid = await barrier.WaitForArrivalAsync();
         var two = CloseAsync();
         await barrier.WaitForBlockedByAsync(firstPid);
-        Assert.False(one.IsCompleted); Assert.False(two.IsCompleted);
+        Assert.False(one.IsCompleted);
+        Assert.False(two.IsCompleted);
         await barrier.ReleaseAsync();
         var results = await Task.WhenAll(one, two).WaitAsync(TimeSpan.FromSeconds(15));
         Assert.Single(results, x => !x.IsError);
@@ -157,6 +159,8 @@ public sealed class TillSessionConcurrencyTests(PostgreSqlTestFixture fixture) :
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         while (!await observer.Db.Database.SqlQuery<bool>($"SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid={pid} AND wait_event_type='Lock') AS \"Value\"").SingleAsync(timeout.Token))
+        {
             await Task.Delay(10, timeout.Token);
+        }
     }
 }

@@ -14,13 +14,24 @@ public sealed partial class TrialExtensionTests
         var path = Path(account, owner.ShopId);
         var command = Confirm(await PreviewAsync(manager, path), Guid.NewGuid());
         using (var changed = await ComplimentaryGrantFixture.PostAsync(manager, path, command with { Reason = "Changed explanation" }))
+        {
             Assert.Equal("TrialExtension.VersionConflict", await CatalogueAdminFixture.CodeAsync(changed));
+        }
+
         using (var written = await ComplimentaryGrantFixture.PostAsync(manager, path, command))
+        {
             Assert.Equal(HttpStatusCode.Created, written.StatusCode);
+        }
+
         using (var different = await ComplimentaryGrantFixture.PostAsync(manager, path, command with { ReviewReference = "EVAL-858" }))
+        {
             Assert.Equal("TrialExtension.PayloadMismatch", await CatalogueAdminFixture.CodeAsync(different));
+        }
+
         using (var stale = await ComplimentaryGrantFixture.PostAsync(manager, path, command with { OperationKey = Guid.NewGuid() }))
+        {
             Assert.Equal("TrialExtension.VersionConflict", await CatalogueAdminFixture.CodeAsync(stale));
+        }
 
         var next = await ApproveAsync(fixture, account, owner.ShopId, End.AddDays(1));
         Assert.Equal(2, next.GetProperty("extendedVersion").GetInt64());
@@ -62,8 +73,15 @@ public sealed partial class TrialExtensionTests
         Assert.Contains(HttpStatusCode.Created, new[] { first.StatusCode, last.StatusCode });
         var duplicate = first.StatusCode == HttpStatusCode.Created ? last : first;
         Assert.Equal(sameKey ? HttpStatusCode.OK : HttpStatusCode.Conflict, duplicate.StatusCode);
-        if (sameKey) Assert.Equal(await first.Content.ReadAsStringAsync(), await last.Content.ReadAsStringAsync());
-        else Assert.Equal("TrialExtension.VersionConflict", await CatalogueAdminFixture.CodeAsync(duplicate));
+        if (sameKey)
+        {
+            Assert.Equal(await first.Content.ReadAsStringAsync(), await last.Content.ReadAsStringAsync());
+        }
+        else
+        {
+            Assert.Equal("TrialExtension.VersionConflict", await CatalogueAdminFixture.CodeAsync(duplicate));
+        }
+
         Assert.Equal(1L, await fixture.CountAsync("trial_extension_receipts"));
     }
 }

@@ -232,7 +232,9 @@ public class ExceptionHandlingMiddlewareTests
     private static void AssertNoSentinel(string text)
     {
         foreach (var sentinel in new[] { BearerSentinel, DatabasePasswordSentinel, EmailSentinel, InnerSentinel, DataSentinel })
+        {
             Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal);
+        }
     }
 
     private static string? Scalar(LogEvent logEvent, string name) =>

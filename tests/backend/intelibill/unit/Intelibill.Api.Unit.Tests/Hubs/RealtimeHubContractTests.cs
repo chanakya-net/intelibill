@@ -31,7 +31,10 @@ public abstract class RealtimeHubContractTests<THub>
             {
                 var ct = call.Arg<CancellationToken>();
                 if (call.ArgAt<Func<CancellationToken, Task>?>(5) is { } prepare)
+                {
                     await prepare(ct);
+                }
+
                 await call.ArgAt<Func<CancellationToken, Task>>(2)(ct);
                 return (ErrorOr.Error?)null;
             });

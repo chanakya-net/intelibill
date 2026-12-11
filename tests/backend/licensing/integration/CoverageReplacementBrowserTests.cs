@@ -65,9 +65,21 @@ public sealed class CoverageReplacementBrowserTests(LicensingPostgreSqlFixture d
             SELECT jsonb_agg(jsonb_build_object('shop',l.shop_id,'term',l.term_id,'coverageFrom',l.coverage_from,
                 'replacement',l.replacement_id) ORDER BY l.term_id,l.shop_id)::text FROM payment_fulfilment_shops l WHERE account_id='{p.Account}'
             """))!;
-        var payload = new { sha, originalHistoryDigest, links = JsonSerializer.Deserialize<JsonElement>(links), buildId = manifest.RootElement.GetProperty("appData").GetProperty("buildId"), term,
-            outgoing = p.Shops[2].ShopId, incoming = p.Shops[3].ShopId, boundary = CapacityIncreaseQuoteTests.February29,
-            localSimulator = true, confirmedPayments = 2, retainedAffiliations = 4, ack };
+        var payload = new
+        {
+            sha,
+            originalHistoryDigest,
+            links = JsonSerializer.Deserialize<JsonElement>(links),
+            buildId = manifest.RootElement.GetProperty("appData").GetProperty("buildId"),
+            term,
+            outgoing = p.Shops[2].ShopId,
+            incoming = p.Shops[3].ShopId,
+            boundary = CapacityIncreaseQuoteTests.February29,
+            localSimulator = true,
+            confirmedPayments = 2,
+            retainedAffiliations = 4,
+            ack
+        };
         await File.WriteAllTextAsync(Path.Combine(evidence, "postgres.json"), JsonSerializer.Serialize(payload), ct);
     }
 
@@ -75,14 +87,26 @@ public sealed class CoverageReplacementBrowserTests(LicensingPostgreSqlFixture d
     {
         async Task<bool> WaitAsync(string marker)
         {
-            while (!process.HasExited && !File.Exists(Path.Combine(dir, marker + ".txt"))) await Task.Delay(50, ct);
+            while (!process.HasExited && !File.Exists(Path.Combine(dir, marker + ".txt")))
+            {
+                await Task.Delay(50, ct);
+            }
+
             return !process.HasExited;
         }
         Task Signal(string marker) => File.WriteAllTextAsync(Path.Combine(dir, marker + ".txt"), marker, ct);
-        if (!await WaitAsync("accepted")) return;
+        if (!await WaitAsync("accepted"))
+        {
+            return;
+        }
+
         await f.Checkout.Delivery.DrainAsync(false);
         await Signal("scheduled");
-        if (!await WaitAsync("paid")) return;
+        if (!await WaitAsync("paid"))
+        {
+            return;
+        }
+
         await f.Checkout.Delivery.DrainAsync(true);
         await f.Checkout.Delivery.DrainAsync(false);
         var boundary = CapacityIncreaseQuoteTests.February29;
@@ -91,7 +115,11 @@ public sealed class CoverageReplacementBrowserTests(LicensingPostgreSqlFixture d
         await CoverageReplacementTests.VerifyTradingAsync(f, p, boundary, "Licence.Expired", "Allowed");
         Assert.Equal(1L, await f.Checkout.Delivery.MerchantScalarAsync("SELECT count(*) FROM coverage_replacement_activations"));
         await Signal("merchant-committed");
-        if (!await WaitAsync("applying")) return;
+        if (!await WaitAsync("applying"))
+        {
+            return;
+        }
+
         var sessionClock = f.Hosts.Fixture.Clock;
         var original = sessionClock.Now;
         try
@@ -107,7 +135,10 @@ public sealed class CoverageReplacementBrowserTests(LicensingPostgreSqlFixture d
     {
         var run = new ProcessStartInfo("bun") { WorkingDirectory = frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.coverage-replacement.config.ts" })
+        {
             run.ArgumentList.Add(arg);
+        }
+
         run.Environment["COVERAGE_REPLACEMENT_EVIDENCE_DIR"] = evidence;
         run.Environment["COVERAGE_REPLACEMENT_WEB"] = origin;
         run.Environment["COVERAGE_REPLACEMENT_PAYER"] = p.Payer.Email;
@@ -131,6 +162,8 @@ internal sealed class ReplacementBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("COVERAGE_REPLACEMENT_RUN_BROWSER") != "1")
+        {
             Skip = "Set COVERAGE_REPLACEMENT_RUN_BROWSER=1 after building the shipping merchant app.";
+        }
     }
 }

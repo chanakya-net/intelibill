@@ -10,7 +10,11 @@ public sealed record AdminDeviceSessionSeek(DateTimeOffset CreatedAt, Guid Id)
 {
     internal static AdminDeviceSessionSeek? Parse(string cursor)
     {
-        if (cursor.Length is < 34 or > 52) return null;
+        if (cursor.Length is < 34 or > 52)
+        {
+            return null;
+        }
+
         var parts = cursor.Split('.');
         return parts.Length == 2 && Guid.TryParseExact(parts[1], "N", out var id) && id != Guid.Empty
             && long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks)

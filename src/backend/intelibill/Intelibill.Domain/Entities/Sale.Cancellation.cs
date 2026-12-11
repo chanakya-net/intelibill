@@ -11,7 +11,9 @@ public sealed partial class Sale
     public ErrorOr<Success> MarkCancelled()
     {
         if (Status == SaleStatus.Cancelled)
+        {
             return Error.Conflict("SaleCancellation.AlreadyCancelled", "This sale has already been cancelled.");
+        }
 
         Status = SaleStatus.Cancelled;
         return Result.Success;

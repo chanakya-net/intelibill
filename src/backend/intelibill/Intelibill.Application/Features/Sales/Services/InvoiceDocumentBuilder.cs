@@ -52,21 +52,32 @@ public static class InvoiceDocumentBuilder
         var profile = context.SellerProfile;
         var seller = profile.Seller;
         if (seller.TaxRegime == TaxRegime.NotDeclared)
+        {
             return Errors.Invoice.TaxProfileRequired;
+        }
+
         if (seller.TaxRegime == TaxRegime.Regular && profile.EInvoiceStatus == EInvoiceStatus.Required)
+        {
             return Errors.Invoice.EInvoiceUnsupported;
+        }
 
         var lines = sale.Items;
         if (!Reconciles(sale))
+        {
             return Errors.Invoice.AmountsDoNotReconcile;
+        }
 
         var buyer = context.FrozenBuyer ?? BuildBuyer(context.Customer, sale);
         if (buyer is null)
+        {
             return Errors.Invoice.BuyerDetailsRequired;
+        }
 
         var resolvedPlace = ResolvePlaceOfSupply(context.PlaceOfSupplyStateCode, seller, buyer, lines);
         if (resolvedPlace.IsError)
+        {
             return resolvedPlace.Errors;
+        }
 
         var placeOfSupply = resolvedPlace.Value;
         var isInterstate = !string.Equals(placeOfSupply.Code, seller.StateCode, StringComparison.Ordinal);
@@ -74,11 +85,15 @@ public static class InvoiceDocumentBuilder
 
         var supplyClassCheck = InvoiceSupplyClassRules.Check(seller, lines, context.SupplyClasses);
         if (supplyClassCheck.IsError)
+        {
             return supplyClassCheck.Errors;
+        }
 
         var classification = ClassifyDocument(profile, buyer, sale, isInterstate, collectsTax, context.SupplyClasses);
         if (classification.IsError)
+        {
             return classification.Errors;
+        }
 
         var documentLines = BuildDocumentLines(
             context,
@@ -125,16 +140,25 @@ public static class InvoiceDocumentBuilder
         {
             case TaxRegime.Composition:
                 if (collectsTax)
+                {
                     return Errors.Invoice.CompositionCannotCollectTax.WithAffectedLines(TaxedLinesOf(lines));
+                }
+
                 if (isInterstate)
+                {
                     return Errors.Invoice.CompositionInterstateUnsupported;
+                }
+
                 documentType = InvoiceDocumentType.BillOfSupply;
                 declarations.Add(InvoiceDeclaration.CompositionTaxablePerson);
                 break;
 
             case TaxRegime.Unregistered:
                 if (collectsTax)
+                {
                     return Errors.Invoice.UnregisteredCannotCollectTax.WithAffectedLines(TaxedLinesOf(lines));
+                }
+
                 documentType = InvoiceDocumentType.Receipt;
                 declarations.Add(InvoiceDeclaration.NotRegisteredUnderGst);
                 break;
@@ -148,13 +172,21 @@ public static class InvoiceDocumentBuilder
                 // Rule 46A allows one invoice-cum-bill only to an unregistered recipient; a
                 // registered one needs a tax invoice and a separate bill of supply.
                 if (documentType == InvoiceDocumentType.InvoiceCumBillOfSupply && buyer.IsRegistered)
+                {
                     return Errors.Invoice.MixedSupplyToRegisteredBuyer;
+                }
 
                 var regularCheck = InvoiceRegularParticulars.Check(profile, documentType, buyer, sale, supplyClasses);
                 if (regularCheck.IsError)
+                {
                     return regularCheck.Errors;
+                }
+
                 if (profile.EInvoiceStatus == EInvoiceStatus.Exempt)
+                {
                     declarations.Add(InvoiceDeclaration.EInvoiceExemption);
+                }
+
                 break;
 
             default:
@@ -171,7 +203,9 @@ public static class InvoiceDocumentBuilder
         {
             var line = lines[i];
             if (line.TaxAmount != 0m || line.TaxRatePercent != 0m)
+            {
                 taxed.Add(new AffectedSaleLine(i + 1, line.LineName, line.LineCode));
+            }
         }
 
         return taxed;
@@ -246,13 +280,17 @@ public static class InvoiceDocumentBuilder
         IReadOnlyList<SaleItem> lines)
     {
         if (statedStateCode is not null)
+        {
             return GstStateCodes.Find(statedStateCode) is { } stated ? stated : Errors.Invoice.PlaceOfSupplyInvalid;
+        }
 
         var hasServices = lines.Any(line => line.LineType == SaleLineType.Service);
         var hasGoods = lines.Any(line => line.LineType != SaleLineType.Service);
         var servicesStateCode = buyer.StateCode ?? seller.StateCode;
         if (hasServices && hasGoods && !string.Equals(servicesStateCode, seller.StateCode, StringComparison.Ordinal))
+        {
             return Errors.Invoice.PlaceOfSupplyRequired;
+        }
 
         return GstStateCodes.Find(hasServices ? servicesStateCode : seller.StateCode) is { } place
             ? place
@@ -269,7 +307,9 @@ public static class InvoiceDocumentBuilder
     {
         var gstin = Gstin.Normalize(customer?.Gstin);
         if (gstin is not null && !Gstin.IsValid(gstin))
+        {
             return null;
+        }
 
         var state = GstStateCodes.Find(customer?.StateCode ?? (gstin is null ? null : Gstin.StateCodeOf(gstin)));
         return new InvoiceBuyer(

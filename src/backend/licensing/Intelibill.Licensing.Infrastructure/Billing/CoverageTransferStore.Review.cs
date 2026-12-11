@@ -36,7 +36,10 @@ internal sealed partial class CoverageTransferStore
         CancellationToken ct)
     {
         if (db.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Coverage transfer review requires an open licensing transaction.");
+        }
+
         await db.SetLocalConfigAsync(LicensingSessionSetting.CoverageTransferId, transferId.ToString("D"), ct);
         var parties = await db.Set<CoverageTransferProposalRecord>()
             .AsNoTracking()
@@ -45,7 +48,9 @@ internal sealed partial class CoverageTransferStore
                 persistedRow => new Parties(persistedRow.SourceAccountId, persistedRow.DestinationAccountId))
             .SingleOrDefaultAsync(ct);
         if (parties is null)
+        {
             return CoverageTransferReviewCheck.Of(Outcome.Stale, "NotFound");
+        }
         // Canonical pair order before any proposal or membership fact is trusted; facts are re-read after the waits.
         foreach (var account in new[]
         {
@@ -53,23 +58,38 @@ internal sealed partial class CoverageTransferStore
             parties.DestinationAccountId
         }
             .OrderBy(id => id.ToString("D"), StringComparer.Ordinal))
+        {
             await BillingAccountLock.TakeAsync(db, account, ct);
+        }
+
         var now = EntitlementSnapshotsV1.Instant(clock);
         if (await ProposalAsync(transferId, now, ct, merchant) is not { } p
                 || p.ProposalRevision != expectedRevision
                 || p.TermsDigest != termsDigest)
+        {
             return CoverageTransferReviewCheck.Of(Outcome.Stale, "ProposalChanged");
+        }
+
         if (p.Blocker is { } blocker)
+        {
             return CoverageTransferReviewCheck.Of(blocker == "Expired" ? Outcome.Expired : Outcome.Stale, blocker);
+        }
+
         var rows = await ConsentsAsync(transferId, ct);
         var bindings = new List<CoverageTransferConsentBinding>(Purposes.Length);
         foreach (var purpose in Purposes)
         {
             var status = Status(purpose, rows).Status;
             if (status == Stale)
+            {
                 return CoverageTransferReviewCheck.Of(Outcome.Stale, purpose + "AuthorityChanged");
+            }
+
             if (status != Accepted)
+            {
                 return CoverageTransferReviewCheck.Of(Outcome.Incomplete, purpose + status);
+            }
+
             var row = Current(purpose, rows)!;
             bindings.Add(
                     new(

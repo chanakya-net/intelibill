@@ -35,8 +35,16 @@ public sealed class AdminManualPaymentController(IMessageBus bus, AdminSignInHtt
         [FromRoute] Guid account,
         [FromRoute] Guid order)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
+        if (Caller(HttpContext) is not { } caller)
+        {
+            return SessionEnded(HttpContext);
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<ConfirmManualPayment>(HttpContext, 4096);
         return body.Refusal
             ?? Respond(
@@ -52,17 +60,32 @@ public sealed class AdminManualPaymentController(IMessageBus bus, AdminSignInHtt
         [FromRoute] Guid account,
         [FromRoute] Guid order)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
+        if (Caller(HttpContext) is not { } caller)
+        {
+            return SessionEnded(HttpContext);
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<ConfirmManualPayment>(HttpContext, 4096);
-        if (body.Refusal is not null) return body.Refusal;
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
         // A started confirmation completes even if the client disconnects, so a confirmed change is never half-applied:
         // it ignores the request token.
         var result = await bus.InvokeAsync<ErrorOr<ManualPaymentOutcome>>(
 
             new ConfirmManualPaymentCommand(caller, account, order, body.Value),
             CancellationToken.None);
-        if (result.IsError) return LicensingProblems.Problem(HttpContext, result.FirstError);
+        if (result.IsError)
+        {
+            return LicensingProblems.Problem(HttpContext, result.FirstError);
+        }
+
         return Respond<ManualPaymentReceipt>(HttpContext, result.Value.Receipt, result.Value.Created ? 201 : 200);
     }
 

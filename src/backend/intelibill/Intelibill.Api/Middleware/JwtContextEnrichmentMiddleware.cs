@@ -58,7 +58,9 @@ public sealed class JwtContextEnrichmentMiddleware(RequestDelegate next)
         finally
         {
             foreach (var d in disposables)
+            {
                 d.Dispose();
+            }
         }
     }
 }

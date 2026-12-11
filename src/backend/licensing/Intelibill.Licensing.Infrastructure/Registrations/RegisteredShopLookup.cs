@@ -22,10 +22,18 @@ public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionSta
         WithReaderAsync<RegisteredShopPage>(caller, async token =>
         {
             if (request is null || request.Query?.Length > 100 || request.Query?.Any(char.IsControl) == true
-                || request.After is { Length: 0 or > 2048 }) return Errors.ShopRegistration.InvalidLookup;
+                || request.After is { Length: 0 or > 2048 })
+            {
+                return Errors.ShopRegistration.InvalidLookup;
+            }
+
             var filter = request.Query?.Trim() ?? "";
             var cursor = Decode(caller, filter, request.After);
-            if (request.After is not null && cursor is null) return Errors.ShopRegistration.InvalidLookup;
+            if (request.After is not null && cursor is null)
+            {
+                return Errors.ShopRegistration.InvalidLookup;
+            }
+
             return await FetchAsync(caller, filter, cursor, token);
         }, ct);
 
@@ -53,9 +61,15 @@ public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionSta
                 || session is null
                 || !session.IsLiveAt(now)
                 || caller.AccessExpiresAt <= now)
+        {
             return Errors.Admin.SessionEnded;
+        }
+
         if (!actor.Capabilities.HasFlag(AdminCapability.ShopRegistrationsRead))
+        {
             return Errors.ShopRegistration.AccessDenied;
+        }
+
         await db.SetLocalConfigsAsync(
                 [
                 (LicensingSessionSetting.RegistrationReader, caller.AdminId.ToString("D")),
@@ -87,11 +101,14 @@ public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionSta
                 "\\")
                 || shop.ShopReference == LicensingDbContext.Upper(filter));
         if (after is not null)
+        {
             query = query
                 .Where(
                     shop => EF.Functions.GreaterThan(
                     ValueTuple.Create(shop.NormalizedName, shop.ShopId),
                     ValueTuple.Create(after.Name, after.Id)));
+        }
+
         var rows = await query
             .OrderBy(shop => shop.NormalizedName)
             .ThenBy(shop => shop.ShopId)
@@ -112,7 +129,11 @@ public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionSta
 
     private Cursor? Decode(AdminSessionCaller caller, string filter, string? encoded)
     {
-        if (encoded is null || cursors.Unprotect("shop-registrations", caller.SessionId, encoded) is not { } data) return null;
+        if (encoded is null || cursors.Unprotect("shop-registrations", caller.SessionId, encoded) is not { } data)
+        {
+            return null;
+        }
+
         var decoded = JsonSerializer.Deserialize<Cursor>(data);
         return decoded?.Filter == filter ? decoded : null;
     }

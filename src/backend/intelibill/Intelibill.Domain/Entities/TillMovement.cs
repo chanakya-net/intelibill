@@ -34,12 +34,23 @@ public sealed class TillMovement : BaseEntity
         decimal direction, Guid actorId, DateTimeOffset recordedAt, Guid? reversesMovementId)
     {
         var valid = tender.Validate();
-        if (valid.IsError) return valid.Errors;
+        if (valid.IsError)
+        {
+            return valid.Errors;
+        }
+
         if (source.ShopId != session.ShopId || source.SessionId != session.Id || lineNumber != 1 || direction is not (1m or -1m) ||
             actorId == Guid.Empty || actorId != source.ActorUserId || reversesMovementId == Guid.Empty || recordedAt < source.OccurredAt)
+        {
             return Error.Validation("Till.MovementInvalid", "A movement must belong to this session and have one signed external tender.");
+        }
+
         var sequence = session.NextSequence();
-        if (sequence.IsError) return sequence.Errors;
+        if (sequence.IsError)
+        {
+            return sequence.Errors;
+        }
+
         var movement = new TillMovement
         {
             ShopId = session.ShopId,

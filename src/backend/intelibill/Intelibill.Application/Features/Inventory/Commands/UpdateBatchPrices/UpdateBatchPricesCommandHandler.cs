@@ -53,40 +53,68 @@ public sealed class UpdateBatchPricesCommandHandler(
 
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Inventory.UserIsNotOwnerOrManager;
+        }
 
         InventoryBatchPricingChangedDomainEvent? pricingChanged = null;
         var result = await PostingTransaction.RunAsync<BatchPriceUpdateResultDto>(unitOfWork, async ct =>
         {
             var licence = await licenceFence.EnterForSessionAsync(authority, command.Session, command.ActorUserId,
                 command.ActiveShopId, LicenceAction.OperationalCapacity, ct);
-            if (licence.IsError) return licence.Errors;
-            if (licence.Value.SuspensionDenial() is { } suspension) return suspension;
+            if (licence.IsError)
+            {
+                return licence.Errors;
+            }
+
+            if (licence.Value.SuspensionDenial() is { } suspension)
+            {
+                return suspension;
+            }
 
             var expiryLock = await expiryFence.AcquireAsync(command.ActiveShopId, true, ct);
-            if (expiryLock.IsError) return expiryLock.Errors;
+            if (expiryLock.IsError)
+            {
+                return expiryLock.Errors;
+            }
+
             var batch = await inventoryBatchRepository.GetByIdAsync(command.BatchId, cancellationToken);
             if (batch is null || batch.ShopId != command.ActiveShopId)
+            {
                 return Errors.Inventory.BatchNotFound;
+            }
 
             if (batch.IsVoided)
+            {
                 return Errors.Inventory.BatchAlreadyVoided;
+            }
 
             if (batch.Version != command.ExpectedVersion)
+            {
                 return Errors.Inventory.BatchVersionConflict;
+            }
 
-            if (licence.Value.CurrentDecision().EnforcedDenial() is { } denial) return denial;
+            if (licence.Value.CurrentDecision().EnforcedDenial() is { } denial)
+            {
+                return denial;
+            }
 
             var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, ct);
             if (shop is null)
+            {
                 return Errors.Shop.ShopNotFound;
+            }
 
             var noGst = SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
             var targetTaxRate = noGst ? batch.TaxRatePercent : command.TaxRatePercent;
@@ -116,7 +144,9 @@ public sealed class UpdateBatchPricesCommandHandler(
                 command.ActorUserId,
                 cancellationToken);
             if (revision.IsError)
+            {
                 return revision.Errors;
+            }
 
             if (parentItemToInvalidate is not null)
             {
@@ -134,12 +164,17 @@ public sealed class UpdateBatchPricesCommandHandler(
             }
 
             if (revision.Value.PricingChanged)
+            {
                 pricingChanged = new InventoryBatchPricingChangedDomainEvent(command.ActiveShopId, batch.ItemId, batch.Id);
+            }
 
             return new BatchPriceUpdateResultDto(batch.Id, batch.Version, revision.Value.PriceRevision?.Id);
         }, cancellationToken);
         if (!result.IsError && pricingChanged is not null)
+        {
             await messageBus.PublishAsync(pricingChanged);
+        }
+
         return result;
     }
 }

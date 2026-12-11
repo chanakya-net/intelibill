@@ -37,7 +37,9 @@ public sealed class CustomerCoverageSlotController(IMessageBus bus) : Controller
             proof,
             RequestBodyBytes,
             ct) is not { } body)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new AssignCoverageSlotCommand(proof, account, term, body);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageSlotAssignmentV1>>(command, ct));

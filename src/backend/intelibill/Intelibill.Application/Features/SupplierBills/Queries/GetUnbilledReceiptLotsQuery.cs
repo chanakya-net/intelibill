@@ -21,19 +21,27 @@ public sealed class GetUnbilledReceiptLotsQueryHandler(
     public async Task<ErrorOr<UnbilledLotPage>> HandleAsync(GetUnbilledReceiptLotsQuery query, CancellationToken ct)
     {
         if (await shops.VerifyAsync(query.Actor, query.Shop, ct) is { } denied)
+        {
             return denied;
+        }
 
         var shop = await shops.GetByIdAsync(query.Shop, ct);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var supplier = await suppliers.GetByIdAsync(query.SupplierId, ct);
         if (supplier is null || supplier.ShopId != shop.Id)
+        {
             return Errors.Supplier.SupplierNotFound;
+        }
 
         var requested = query.ReceiptValueIds?.Split(',', StringSplitOptions.TrimEntries) ?? [];
         if (requested.Length > 200 || query.PageSize is < 1 or > 200 || requested.Any(id => !Guid.TryParse(id, out _)))
+        {
             return Errors.SupplierBill.ListInvalid;
+        }
 
         var ids = requested.Select(Guid.Parse).Distinct().ToArray();
         var size = ids.Length > 0 ? ids.Length : query.PageSize;

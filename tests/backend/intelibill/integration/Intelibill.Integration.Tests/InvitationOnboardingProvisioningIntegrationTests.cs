@@ -126,7 +126,9 @@ public sealed class InvitationOnboardingProvisioningIntegrationTests(PostgreSqlT
             var hasMore = await db.Set<IdentityMail>().AsNoTracking()
                 .AnyAsync(x => x.CompletedAt == null && x.NextAttemptAt <= now && x.Attempts < 5);
             if (!hasMore)
+            {
                 break;
+            }
 
             await worker.DeliverOneAsync(CancellationToken.None);
         }

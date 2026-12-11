@@ -94,7 +94,9 @@ public sealed partial class MemberSeatCapacityLicensingTests
         await AssertOneAdmittedAsync(responses);
         Assert.Equal(3, await CountActiveAsync(merchant.Shop));
         if (!responses[0].IsSuccessStatusCode)
+        {
             Assert.Null(await AcceptedAtAsync(offer.Id));
+        }
     }
 
     [Fact]

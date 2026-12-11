@@ -41,16 +41,24 @@ public sealed class PurchaseReceiptCostAdjustment : BaseEntity
         Guid performedBy)
     {
         if (priorTotalCost < 0 || revisedTotalCost < 0)
+        {
             return Error.Validation("PurchaseReceipt.TotalCostInvalid", "Receipt totals cannot be negative.");
+        }
 
         if (priorTotalCost == revisedTotalCost)
+        {
             return Error.Validation("PurchaseReceipt.CostUnchanged", "The revised total equals the current receipt total.");
+        }
 
         if (string.IsNullOrWhiteSpace(reason))
+        {
             return Error.Validation("PurchaseReceipt.ReasonRequired", "A reason is required for a receipt cost correction.");
+        }
 
         if (reason.Trim().Length > MaxReasonLength)
+        {
             return Error.Validation("PurchaseReceipt.ReasonTooLong", $"Reason cannot exceed {MaxReasonLength} characters.");
+        }
 
         var adjustment = new PurchaseReceiptCostAdjustment
         {

@@ -21,8 +21,15 @@ public sealed partial class ShopAccountClosureTests
         var path = $"/api/licensing/shops/{owner.ShopId:D}/closure";
         var command = ConfirmShopCommand(await owner.Client.GetFromJsonAsync<JsonElement>(path + "-preview"));
         var delivery = ShopClosuresV1.ShopPath(owner.ShopId);
-        if (committed) LoseReply(fixture, delivery);
-        else InterruptDelivery(fixture, delivery);
+        if (committed)
+        {
+            LoseReply(fixture, delivery);
+        }
+        else
+        {
+            InterruptDelivery(fixture, delivery);
+        }
+
         using var lost = await owner.Client.PostAsJsonAsync(path, command);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, lost.StatusCode);
         fixture.Transport.AfterCommit = null;

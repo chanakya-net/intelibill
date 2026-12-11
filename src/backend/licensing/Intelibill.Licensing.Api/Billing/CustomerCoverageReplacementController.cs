@@ -59,7 +59,9 @@ public sealed class CustomerCoverageReplacementController(IMessageBus bus) : Con
             proof,
             RequestBodyBytes,
             ct) is not { } body)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new ScheduleCoverageReplacementCommand(proof, account, term, body);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageReplacementV1>>(command, ct));

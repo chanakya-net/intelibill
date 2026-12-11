@@ -48,7 +48,8 @@ public class GetProfitLossReportQueryHandlerTests
     [InlineData(ExpenseTreatment.Unclassified, null)]
     public async Task Economics_SeparatesTradingFromClassifiedOperatingCosts(ExpenseTreatment treatment, int? operatingProfit)
     {
-        var user = MakeUser(); var shop = MakeShop();
+        var user = MakeUser();
+        var shop = MakeShop();
         _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
         _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(MakeMembership(shop.Id, user.Id));

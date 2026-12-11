@@ -26,7 +26,9 @@ public sealed class RevokeBillingContactByHolderCommandHandler(
         }
 
         if (request.OperationKey == Guid.Empty)
+        {
             return Task.FromResult<ErrorOr<BillingContactV1>>(Errors.Notifications.ContactInvalid);
+        }
 
         return access.ExecuteAsync(
             delegation,

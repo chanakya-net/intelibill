@@ -28,9 +28,17 @@ public sealed partial class BillingController
     public async Task<IActionResult> DownloadConfirmation(Guid accountId, Guid orderId, Guid id,
         [FromServices] IMerchantPaymentConfirmations service, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await service.DownloadConfirmationAsync(caller, accountId, orderId, id, ct);
-        if (result.IsError) return Failure(result.FirstError);
+        if (result.IsError)
+        {
+            return Failure(result.FirstError);
+        }
+
         Response.Headers.CacheControl = "no-store";
         Response.Headers.XContentTypeOptions = "nosniff";
         return File(result.Value.Bytes, PaymentConfirmationsV1.MediaType, result.Value.FileName);

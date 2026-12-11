@@ -64,7 +64,10 @@ internal sealed class DelegatedCalls : IDisposable
     {
         var path = request.RequestUri!.AbsolutePath;
         if (!path.StartsWith(MerchantBillingDelegationV1.InternalPrefix + "/", StringComparison.Ordinal))
+        {
             return;
+        }
+
         await response.Content.LoadIntoBufferAsync(ct);
         var route = request.Method.Method + " " + DelegationAnswers.Route(path);
         var answer = await DelegationAnswers.CaptureAsync(response);
@@ -75,7 +78,9 @@ internal sealed class DelegatedCalls : IDisposable
             request.Content?.Headers.ContentType?.ToString());
         var call = new DelegatedCall(route, answer, await DelegationAnswers.ExactAsync(response), recorded);
         lock (_gate)
+        {
             _calls.Add(call);
+        }
     }
 }
 
@@ -95,12 +100,17 @@ internal sealed record RecordedDelegatedRequest(HttpMethod Method, Uri Uri, (str
     {
         var request = new HttpRequestMessage(Method, Uri.PathAndQuery);
         foreach (var (name, values) in Headers)
+        {
             request.Headers.TryAddWithoutValidation(name, values);
+        }
+
         if (Body is not null)
         {
             request.Content = new ByteArrayContent(Body);
             if (ContentType is not null)
+            {
                 request.Content.Headers.TryAddWithoutValidation("Content-Type", ContentType);
+            }
         }
 
         return request;

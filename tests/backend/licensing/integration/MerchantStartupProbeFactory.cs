@@ -57,17 +57,25 @@ internal sealed class MerchantStartupProbeFactory(
                     : "https://audit-probe.table.core.windows.net",
             });
             configuration.AddInMemoryCollection(TestDatabaseBudgets.Merchant);
-            if (settings is not null) configuration.AddInMemoryCollection(settings);
+            if (settings is not null)
+            {
+                configuration.AddInMemoryCollection(settings);
+            }
         });
         builder.ConfigureServices(services =>
         {
             foreach (var name in ExporterNames)
+            {
                 services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => new LocalTelemetrySink());
+            }
 
             var mailWorkers = services.Where(service => service.ServiceType == typeof(IHostedService)
                 && service.ImplementationType?.Name is "IdentityMailWorker" or "IdentitySmsWorker" or "AuditShipperWorker").ToArray();
             foreach (var worker in mailWorkers)
+            {
                 services.Remove(worker);
+            }
+
             if (PregeneratedHandlers.Enabled)
             {
                 services.CritterStackDefaults(options =>
@@ -92,7 +100,9 @@ internal sealed class MerchantStartupProbeFactory(
             // Lamar resolves unkeyed TimeProvider to the last descriptor; fail fast if a fixture registers a keyed clock last.
             var lastTimeProvider = services.LastOrDefault(service => service.ServiceType == typeof(TimeProvider));
             if (lastTimeProvider is { IsKeyedService: true })
+            {
                 throw new InvalidOperationException("Unkeyed TimeProvider must be registered after all keyed TimeProvider services.");
+            }
         });
     }
 

@@ -16,7 +16,10 @@ internal sealed class AdminMfaStore(LicensingDbContext context, AuditEvidenceFac
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.SetLockTimeoutAsync(LockWait.Brief, cancellationToken);
         var admin = await LockAdminAsync(context, adminId, cancellationToken);
-        if (admin is null) return Errors.Mfa.Unavailable;
+        if (admin is null)
+        {
+            return Errors.Mfa.Unavailable;
+        }
 
         var result = await operation(admin);
         await context.SaveChangesAsync(cancellationToken);
@@ -38,7 +41,9 @@ internal sealed class AdminMfaStore(LicensingDbContext context, AuditEvidenceFac
             .ToListAsync(cancellationToken);
         var admin = rows.SingleOrDefault();
         if (admin is null)
+        {
             return Errors.Mfa.Unavailable;
+        }
 
         var result = await operation(admin);
         await context.SaveChangesAsync(cancellationToken);
@@ -53,7 +58,11 @@ internal sealed class AdminMfaStore(LicensingDbContext context, AuditEvidenceFac
         // A caller can verify more than once per scope. Discard any snapshot loaded by
         // the preceding transaction before reading under the new lock.
         var tracked = context.Set<AdminIdentity>().Local.FindEntry(adminId);
-        if (tracked is not null) tracked.State = EntityState.Detached;
+        if (tracked is not null)
+        {
+            tracked.State = EntityState.Detached;
+        }
+
         var rows = await context.Set<AdminIdentity>().Where(row => row.Id == adminId).ForUpdate()
             .ToListAsync(cancellationToken);
         return rows.SingleOrDefault();
@@ -63,7 +72,10 @@ internal sealed class AdminMfaStore(LicensingDbContext context, AuditEvidenceFac
     {
         var tracked = context.Set<AdminTotp>().Local.FindEntry(adminId);
         if (tracked is not null)
+        {
             tracked.State = EntityState.Detached;
+        }
+
         var rows = await context.Set<AdminTotp>().Where(row => row.AdminId == adminId).ForUpdate()
             .ToListAsync(cancellationToken);
         return rows.SingleOrDefault();
@@ -72,7 +84,11 @@ internal sealed class AdminMfaStore(LicensingDbContext context, AuditEvidenceFac
     internal Task<AdminTotp?> ReadTotpAsync(Guid adminId, CancellationToken cancellationToken)
     {
         var tracked = context.Set<AdminTotp>().Local.FindEntry(adminId);
-        if (tracked is not null) tracked.State = EntityState.Detached;
+        if (tracked is not null)
+        {
+            tracked.State = EntityState.Detached;
+        }
+
         return context.Set<AdminTotp>().SingleOrDefaultAsync(totp => totp.AdminId == adminId, cancellationToken);
     }
 

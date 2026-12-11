@@ -37,8 +37,15 @@ public sealed partial class RefundApprovalTests
                 { ("expectedVersion", null), ("confirmed", false), ("confirmed", null), ("effectiveAt", Boundary.AddTicks(1)) })
             {
                 var changed = new Dictionary<string, object?>(original);
-                if (value is null) changed.Remove(field);
-                else changed[field] = value;
+                if (value is null)
+                {
+                    changed.Remove(field);
+                }
+                else
+                {
+                    changed[field] = value;
+                }
+
                 using var response = await ApproveAsync(billing, package.Account, request, changed);
                 Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             }
@@ -76,8 +83,11 @@ public sealed partial class RefundApprovalTests
         var attempt = await StartPaymentAsync(paid, quote);
         await SimulatorPurchaseFixture.CaptureAsync(paid.Payer.Client, quote, attempt);
         for (var delivery = 0; delivery < 2; delivery++)
+        {
             SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.VerifyAsync(paid.Payer.Client, quote, attempt),
                 "Verified", "Fulfilled", "Applying");
+        }
+
         Assert.Equal(1L, await fixture.CountAsync("payment_fulfilments", $"predecessor_term_id = '{term:D}'"));
         Assert.Equal(restoredAt, (await TermAsync(paid.Shops[0])).GetProperty("startsAt").GetDateTimeOffset());
         Assert.Equal(untouched, (await TermAsync(independent.Shops[0])).GetRawText());

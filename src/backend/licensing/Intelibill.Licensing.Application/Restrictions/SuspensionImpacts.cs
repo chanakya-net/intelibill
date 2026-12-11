@@ -10,13 +10,28 @@ internal static class SuspensionImpacts
         SuspensionSelection selection, CancellationToken ct)
     {
         var name = await store.ReadAccountNameAsync(account, ct);
-        if (name is null) return Errors.Suspension.NotFound;
+        if (name is null)
+        {
+            return Errors.Suspension.NotFound;
+        }
+
         var shops = await store.ReadShopsAsync(account, selection.ShopId, ct);
-        if (selection.ShopId is not null && shops.Count != 1) return Errors.Suspension.NotFound;
+        if (selection.ShopId is not null && shops.Count != 1)
+        {
+            return Errors.Suspension.NotFound;
+        }
+
         var (version, active) = await store.ReadVersionAsync(account, selection.ShopId, ct);
         // Preserve the impact digest while keeping the validation property off the preview wire.
-        var digest = RestrictionDigests.Hash(new { account, name, selection = new { selection.Scope, selection.ShopId, selection.IsValid },
-            version, active, shops });
+        var digest = RestrictionDigests.Hash(new
+        {
+            account,
+            name,
+            selection = new { selection.Scope, selection.ShopId, selection.IsValid },
+            version,
+            active,
+            shops
+        });
         return new SuspensionImpact(account, name, selection, version, active, shops, digest);
     }
 }

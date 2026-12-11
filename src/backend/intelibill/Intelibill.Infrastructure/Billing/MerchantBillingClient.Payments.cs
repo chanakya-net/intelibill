@@ -60,7 +60,10 @@ internal sealed partial class MerchantBillingClient : IMerchantCheckoutPayments
         IHostEnvironment environment)
     {
         if (!IsPaymentValid(payment, account, order))
+        {
             return null;
+        }
+
         var launch = payment.Launch is { } offered &&
             (offered.Flow != CheckoutPaymentsV1.SimulatorFlow || MerchantBillingDelegationOptions.AllowsLocalCredentials(environment))
             ? new CheckoutLaunchV1(offered.Flow, new Dictionary<string, string>(offered.Parameters)) : null;

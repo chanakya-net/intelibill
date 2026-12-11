@@ -69,7 +69,10 @@ public sealed class BatchDispositionChange : BaseEntity
         Guid? movementId, Guid? adjustmentId, DateOnly date, Guid actor, DateTimeOffset now)
     {
         if (!root.IsQuarantineRoot)
+        {
             throw new InvalidOperationException("A disposition must consume an original quarantine root.");
+        }
+
         return ConsumeRoot(root, action, quantity, reason, movementId, adjustmentId, date, actor, now);
     }
 

@@ -16,13 +16,17 @@ internal sealed partial class MerchantBillingClient : IMerchantLicenseNotices
         CancellationToken ct)
     {
         if (shopId == Guid.Empty || after == Guid.Empty)
+        {
             return MerchantSubscriptionStatusErrors.ShopScope;
+        }
 
         try
         {
             // Verify live active-shop membership before signing and again before returning.
             if (!await IsLiveShopMemberAsync(caller, shopId, ct))
+            {
                 return MerchantSubscriptionStatusErrors.ShopScope;
+            }
 
             var result = await RunAsync<ShopLicenseNoticesV1>(
                 caller,
@@ -42,10 +46,14 @@ internal sealed partial class MerchantBillingClient : IMerchantLicenseNotices
                 },
                 ct);
             if (result.IsError)
+            {
                 return result;
+            }
 
             if (!await IsLiveShopMemberAsync(caller, shopId, ct))
+            {
                 return MerchantSubscriptionStatusErrors.ShopScope;
+            }
 
             return result;
         }
@@ -63,7 +71,9 @@ internal sealed partial class MerchantBillingClient : IMerchantLicenseNotices
         CancellationToken ct)
     {
         if (accountId == Guid.Empty || after == Guid.Empty)
+        {
             return Task.FromResult<ErrorOr<AccountLicenseNoticesV1>>(MerchantBillingErrors.Denied);
+        }
 
         return RunAsync<AccountLicenseNoticesV1>(
             caller,
@@ -91,7 +101,9 @@ internal sealed partial class MerchantBillingClient : IMerchantLicenseNotices
         CancellationToken ct)
     {
         if (accountId == Guid.Empty || after == Guid.Empty)
+        {
             return Task.FromResult<ErrorOr<BillingContactsPageV1>>(MerchantBillingErrors.Denied);
+        }
 
         return RunAsync<BillingContactsPageV1>(
             caller,
@@ -119,7 +131,9 @@ internal sealed partial class MerchantBillingClient : IMerchantLicenseNotices
         CancellationToken ct)
     {
         if (accountId == Guid.Empty)
+        {
             return Task.FromResult<ErrorOr<BillingContactV1>>(MerchantBillingErrors.Denied);
+        }
 
         var body = JsonSerializer.SerializeToUtf8Bytes(request, Json);
         return RunAsync<BillingContactV1>(
@@ -149,7 +163,9 @@ internal sealed partial class MerchantBillingClient : IMerchantLicenseNotices
         CancellationToken ct)
     {
         if (accountId == Guid.Empty || contactId == Guid.Empty)
+        {
             return Task.FromResult<ErrorOr<BillingContactV1>>(MerchantBillingErrors.Denied);
+        }
 
         var body = JsonSerializer.SerializeToUtf8Bytes(request, Json);
         return RunAsync<BillingContactV1>(
@@ -178,14 +194,18 @@ internal sealed partial class MerchantBillingClient : IMerchantLicenseNotices
         CancellationToken ct)
     {
         if (contactId == Guid.Empty || request.OperationKey == Guid.Empty)
+        {
             return Errors.Notifications.ContactInvalid;
+        }
 
         var actor = await db.Users.AsNoTracking()
             .Where(user => user.Id == caller.Session.UserId)
             .Select(user => new { user.IsLoginEnabled, user.IsEmailVerified, user.Email, user.Language })
             .SingleOrDefaultAsync(ct);
         if (actor is not { IsLoginEnabled: true, IsEmailVerified: true } || string.IsNullOrWhiteSpace(actor.Email))
+        {
             return Errors.Notifications.VerifiedEmailRequired;
+        }
 
         // Bind self-consent to the live verified merchant email rather than any caller-supplied value.
         var boundRequest = new ConfirmBillingContactConsentRequestV1(
@@ -221,7 +241,9 @@ internal sealed partial class MerchantBillingClient : IMerchantLicenseNotices
         CancellationToken ct)
     {
         if (contactId == Guid.Empty || request.OperationKey == Guid.Empty)
+        {
             return Task.FromResult<ErrorOr<BillingContactV1>>(Errors.Notifications.ContactInvalid);
+        }
 
         var body = JsonSerializer.SerializeToUtf8Bytes(request, Json);
         return RunAsync<BillingContactV1>(

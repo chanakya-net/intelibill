@@ -25,11 +25,18 @@ public sealed class ReconciliationSaleLinker(
 {
     internal async Task<InvoiceLease?> ResolveLeaseAsync(Guid shopId, OfflineSubmission? submission, CancellationToken ct)
     {
-        if (submission is null) return null;
+        if (submission is null)
+        {
+            return null;
+        }
+
         if (submission.OriginalLeaseId is { } leaseId)
         {
             var byId = await invoiceLeaseRepository.GetByIdAsync(leaseId, ct);
-            if (byId is not null && byId.ShopId == shopId) return byId;
+            if (byId is not null && byId.ShopId == shopId)
+            {
+                return byId;
+            }
         }
         return await invoiceLeaseRepository.FindReservedRangeAsync(shopId, submission.DeviceId, submission.InvoiceNumber, ct);
     }
@@ -44,17 +51,23 @@ public sealed class ReconciliationSaleLinker(
     {
         var command = request.Command;
         if (command.LinkedOperationId is not { } saleId)
+        {
             return Errors.Reconciliation.LinkedOperationRequired;
+        }
 
         var sale = await saleRepository.GetByIdAsync(saleId, command.ShopId, cancellationToken);
         if (sale is null)
+        {
             return Errors.Reconciliation.SaleIdentityMismatch;
+        }
 
         var linkError = isHistoryCase
             ? await ReconciliationLinkRules.CheckHistorySaleAsync(issue, submission, sale, submissionRepository, cancellationToken)
             : await ReconciliationLinkRules.CheckSaleAsync(issue, submission, sale, submissionRepository, cancellationToken);
         if (linkError is { } refusedLink)
+        {
             return refusedLink;
+        }
 
         if (issue.IssueType == ReconciliationIssueType.ExpiryReview
             && (submission is null || !await expiryAuthority.VerifiesPostedSaleAsync(submission, sale, cancellationToken)))
@@ -63,7 +76,9 @@ public sealed class ReconciliationSaleLinker(
         }
 
         if (submission is not null && !ReconciliationLinkRules.IsIdempotencyConflict(issue) && submission.LinkSale(sale.Id).IsError)
+        {
             return Errors.Reconciliation.SaleIdentityMismatch;
+        }
 
         issue.LinkSale(sale.Id);
         return Close(issue, request, now, sale.Id, stockTransactionId: null);
@@ -85,13 +100,20 @@ public sealed class ReconciliationSaleLinker(
     {
         var command = request.Command;
         if (submission is null)
+        {
             return Errors.Reconciliation.EnvelopeMissing;
+        }
+
         if (submission.AttributableUserId is not { } issuer)
+        {
             return Errors.Reconciliation.ProvenanceUnverified;
+        }
 
         var lease = resolvedLease ?? await invoiceLeaseRepository.FindReservedRangeAsync(command.ShopId, submission.DeviceId, submission.InvoiceNumber, cancellationToken);
         if (lease is null)
+        {
             return Errors.Sale.InvoiceLeaseNotFound;
+        }
 
         var existing = await saleRepository.GetByClientSaleIdAsync(command.ShopId, submission.DeviceId, submission.ClientSaleId, cancellationToken);
         if (existing is not null)
@@ -99,7 +121,9 @@ public sealed class ReconciliationSaleLinker(
             if (isHistoryCase)
             {
                 if (await ReconciliationLinkRules.CheckHistorySaleAsync(issue, submission, existing, submissionRepository, cancellationToken) is { } mismatch)
+                {
                     return mismatch;
+                }
             }
             else if (!string.Equals(existing.RequestHash, submission.PayloadHash, StringComparison.Ordinal))
             {
@@ -107,17 +131,24 @@ public sealed class ReconciliationSaleLinker(
             }
 
             if (issue.IssueType == ReconciliationIssueType.ExpiryReview && !await expiryAuthority.VerifiesPostedSaleAsync(submission, existing, cancellationToken))
+            {
                 return Errors.Reconciliation.ReplayRejected;
+            }
+
             return LinkPostedSale(issue, submission, request, now, existing.Id);
         }
 
         if (await saleRepository.GetByInvoiceNumberAsync(command.ShopId, submission.InvoiceNumber, cancellationToken) is not null)
+        {
             return Errors.Sale.InvoiceNumberAlreadyUsed;
+        }
 
         // Every replay that creates a sale re-proves the stored command against the hash saved at first receipt.
         var payload = OfflineSubmissionPayload.TryReadValidated(command.ShopId, submission);
         if (payload is null)
+        {
             return Errors.Reconciliation.ReplayRejected;
+        }
 
         if ((isHistoryCase || request.Action == ReconciliationAction.ReconcileTillSale)
             && (payload.ClientSaleId.Trim() != submission.ClientSaleId
@@ -130,7 +161,11 @@ public sealed class ReconciliationSaleLinker(
         ReviewedTillContext? reviewedTill = null;
         if (request.Action == ReconciliationAction.ReconcileTillSale)
         {
-            if (command.TillReconciliationEvidence is not { } evidence) return Errors.Till.SettlementEvidenceRequired;
+            if (command.TillReconciliationEvidence is not { } evidence)
+            {
+                return Errors.Till.SettlementEvidenceRequired;
+            }
+
             reviewedTill = new ReviewedTillContext(issue.Id, request.Reason, evidence);
         }
 
@@ -176,7 +211,9 @@ public sealed class ReconciliationSaleLinker(
         Guid saleId)
     {
         if (submission.LinkSale(saleId).IsError)
+        {
             return Errors.Reconciliation.SaleIdentityMismatch;
+        }
 
         issue.LinkSale(saleId);
         return Close(issue, request, now, saleId, stockTransactionId: null);

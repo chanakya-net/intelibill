@@ -43,14 +43,19 @@ internal sealed class MerchantEntitlementDelivery(
         };
         if (transport.Origin is not { } origin || path is null ||
             await transport.SignAsync(path, message.Payload, ct) is not { } assertion)
+        {
             return "Unavailable";
+        }
 
         using var client = clients.CreateClient(LeasedHttpDeliveryPump.ClientName);
         using var response = await LeasedHttpDeliveryPump.PostAsync(client, origin, path, message.Payload, assertion, ct);
         if (response.StatusCode == HttpStatusCode.NoContent)
         {
             if (message.Kind == "Acknowledgement")
+            {
                 await acknowledgements.RecordAsync(message, ct);
+            }
+
             return null;
         }
 
@@ -71,16 +76,24 @@ internal sealed class MerchantEntitlementDelivery(
                 (Guid)persistedRow.AffiliationRequestId!))
             .ToListAsync(ct);
         foreach (var binding in due)
+        {
             await QueueAsync(binding, now, ct);
+        }
     }
 
     private async Task QueueAsync(Binding binding, DateTimeOffset now, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         if ((await projection.EnterAsync(binding.AccountId, binding.ShopId, ct)).IsError)
+        {
             return;
+        }
+
         if (!await StillDueAsync(binding, now, ct))
+        {
             return;
+        }
+
         var shop = await db.Set<ShopLicenseState>().AsNoTracking().SingleOrDefaultAsync(row => row.ShopId == binding.ShopId, ct);
         var account = await db.Set<AccountLicenseRestriction>().AsNoTracking()
             .SingleOrDefaultAsync(row => row.AccountId == binding.AccountId, ct);

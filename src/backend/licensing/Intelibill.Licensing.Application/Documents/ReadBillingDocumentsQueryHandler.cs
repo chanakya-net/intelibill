@@ -14,9 +14,17 @@ public sealed class ReadBillingDocumentsQueryHandler(IManualPaymentStore authori
         var (caller, account, order, beforeVersion) = message;
         return authority.InManualScopeAsync<BillingDocumentList>(caller, account, order, false, false, async (_, token) =>
         {
-            if (beforeVersion is <= 1) return Errors.BillingDocument.Invalid;
+            if (beforeVersion is <= 1)
+            {
+                return Errors.BillingDocument.Invalid;
+            }
+
             var accepted = await BillingDocumentRules.AcceptedOrderAsync(orders, account, order, token);
-            if (accepted is null) return Errors.BillingDocument.OrderNotFound;
+            if (accepted is null)
+            {
+                return Errors.BillingDocument.OrderNotFound;
+            }
+
             return new BillingDocumentList(account, order, accepted,
                 await documents.CountConfirmationsAsync(account, order, token),
                 await documents.ListAsync(account, order, beforeVersion, BillingDocumentsV1.PageSize, token));

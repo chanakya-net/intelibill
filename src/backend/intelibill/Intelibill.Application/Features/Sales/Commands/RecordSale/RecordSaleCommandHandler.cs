@@ -81,7 +81,10 @@ public sealed class RecordSaleCommandHandler
     {
         // A saved outcome is recoverable after close/disablement, but never after losing shop authority.
         if (command.ShopId == Guid.Empty || !await sessionAuthority.IsValidAsync(command.Session, cancellationToken))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
+
         var warnings = new List<string>();
         var normalizedIdempotencyKey = command.IdempotencyKey.Trim();
         var requestHash = RecordSaleIdempotencyHasher.ComputeHash(command);
@@ -89,7 +92,9 @@ public sealed class RecordSaleCommandHandler
         var existing = await replayReader.TryGetReplayForIdempotentSaleAsync(
             command, normalizedIdempotencyKey, requestHash, cancellationToken);
         if (existing.HasValue)
+        {
             return existing.Value;
+        }
 
         var transactionStarted = false;
         var transactionCommitted = false;
@@ -104,15 +109,22 @@ public sealed class RecordSaleCommandHandler
             await saleRepository.LockIdempotencyKeyAsync(command.ShopId, command.ActorUserId, normalizedIdempotencyKey, cancellationToken);
             var committed = await replayReader.RecheckSessionThenReplayAsync(command, normalizedIdempotencyKey, requestHash, cancellationToken);
             if (committed.HasValue)
+            {
                 return committed.Value;
+            }
 
             // Lock order: idempotency key -> licence fence -> shop profile (FOR SHARE) -> posting period -> expiry -> till -> customer -> sequence.
             if (await licenceFence.ReadTradingDenialAsync(command.ShopId, cancellationToken) is { } denied)
+            {
                 return denied;
+            }
 
             var contextOrError = await postingContextReader.LockShopAndCapturePostingContextAsync(command, cancellationToken);
             if (contextOrError.IsError)
+            {
                 return contextOrError.Errors;
+            }
+
             var context = contextOrError.Value;
 
             // A closed month refuses posting before a credit lock or invoice number is taken.
@@ -122,23 +134,37 @@ public sealed class RecordSaleCommandHandler
                 context.BusinessDay.Date,
                 cancellationToken);
             if (periodOrError.IsError)
+            {
                 return periodOrError.Errors;
+            }
 
             var expiryLock = await expiryFence.AcquireAsync(command.ShopId, false, cancellationToken);
-            if (expiryLock.IsError) return expiryLock.Errors;
+            if (expiryLock.IsError)
+            {
+                return expiryLock.Errors;
+            }
 
             var tillOrError = await AcquireTillAndValidateTenderAsync(command, context.BusinessDay.Date, cancellationToken);
-            if (tillOrError.IsError) return tillOrError.Errors;
+            if (tillOrError.IsError)
+            {
+                return tillOrError.Errors;
+            }
+
             var tillSession = tillOrError.Value;
 
             var linesOrError = await saleLinePricer.ValidateLinesAndExpiryAsync(
                 command, context.BusinessDay.Date, context.SalesGstMode, warnings, cancellationToken);
             if (linesOrError.IsError)
+            {
                 return linesOrError.Errors;
+            }
+
             var lines = linesOrError.Value;
 
             if (SaleLineGstReview.Check(context.GstConversionRevision, context.SalesGstMode, lines.ValidatedLines) is { } gstReviewError)
+            {
                 return gstReviewError;
+            }
 
             var effectiveSaleDiscount = command.SaleDiscount ?? new InstantDiscount(InstantDiscountType.None, 0m);
             var pricingOrError = await saleLinePricer.PriceLinesAsync(
@@ -149,12 +175,18 @@ public sealed class RecordSaleCommandHandler
                 context.SalesGstMode,
                 cancellationToken);
             if (pricingOrError.IsError)
+            {
                 return pricingOrError.Errors;
+            }
+
             var pricing = pricingOrError.Value;
 
             var buyerOrError = await ResolveBuyerAsync(command, cancellationToken);
             if (buyerOrError.IsError)
+            {
                 return buyerOrError.Errors;
+            }
+
             var buyer = buyerOrError.Value;
             var resolvedCustomer = buyer.Customer;
 
@@ -169,17 +201,23 @@ public sealed class RecordSaleCommandHandler
             {
                 var creditOrError = await creditDecider.LockCustomerAndDecideCreditAsync(command, resolvedCustomer.Id, cancellationToken);
                 if (creditOrError.IsError)
+                {
                     return creditOrError.Errors;
+                }
 
                 if (creditOrError.Value.Replay is { } replay)
+                {
                     return replay;
+                }
 
                 creditCheck = creditOrError.Value;
             }
 
             var invoiceNumberOrError = await invoiceNumberAllocator.AllocateAsync(context.Series, cancellationToken);
             if (invoiceNumberOrError.IsError)
+            {
                 return invoiceNumberOrError.Errors;
+            }
 
             var invoiceNumber = invoiceNumberOrError.Value;
             var saleOrError = IssueSale(
@@ -197,7 +235,10 @@ public sealed class RecordSaleCommandHandler
                 warnings,
                 creditCheck);
             if (saleOrError.IsError)
+            {
                 return saleOrError.Errors;
+            }
+
             var sale = saleOrError.Value;
 
             var creditNoteRedemptionsOrError = await creditNoteRedeemer.LockAndRedeemCreditNotesAsync(
@@ -219,12 +260,16 @@ public sealed class RecordSaleCommandHandler
 
             var stockOrError = await stockAndDuePoster.DeductStockAsync(command, lines.ValidatedLines, invoiceNumber, context.SoldAt, cancellationToken);
             if (stockOrError.IsError)
+            {
                 return stockOrError.Errors;
+            }
 
             await saleRepository.AddAsync(sale, cancellationToken);
             var dueOrError = await stockAndDuePoster.PostCustomerDueAsync(command, sale, cancellationToken);
             if (dueOrError.IsError)
+            {
                 return dueOrError.Errors;
+            }
 
             var tillPostingOrError = await AppendTillSettlementAsync(
                 command,
@@ -233,7 +278,9 @@ public sealed class RecordSaleCommandHandler
                 normalizedIdempotencyKey,
                 cancellationToken);
             if (tillPostingOrError.IsError)
+            {
                 return tillPostingOrError.Errors;
+            }
 
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await unitOfWork.CommitTransactionAsync(cancellationToken);
@@ -260,7 +307,9 @@ public sealed class RecordSaleCommandHandler
                 cancellationToken);
 
             if (replayResult.HasValue)
+            {
                 return replayResult.Value;
+            }
 
             throw;
         }
@@ -288,13 +337,24 @@ public sealed class RecordSaleCommandHandler
         // Acquisition is local to this transaction. Every new attempt reacquires/reloads; never
         // reuse the posting service's cached tracked session after commit or rollback.
         var tillOrError = await tillPosting.AcquireAsync(command.ShopId, command.ActorUserId, command.Till, businessDate, cancellationToken);
-        if (tillOrError.IsError) return tillOrError.Errors;
+        if (tillOrError.IsError)
+        {
+            return tillOrError.Errors;
+        }
+
         var tillSession = tillOrError.Value;
-        if (tillSession is null && command.TenderLines is not null) return Errors.Till.Disabled;
+        if (tillSession is null && command.TenderLines is not null)
+        {
+            return Errors.Till.Disabled;
+        }
+
         if (tillSession is not null)
         {
             var tenderCheck = SaleTenderPolicy.Validate(command.PaymentMethod, command.PaidAmount, command.TenderLines);
-            if (tenderCheck.IsError) return tenderCheck.Errors;
+            if (tenderCheck.IsError)
+            {
+                return tenderCheck.Errors;
+            }
         }
 
         return tillOrError;
@@ -313,12 +373,16 @@ public sealed class RecordSaleCommandHandler
             command.PaymentMethod,
             cancellationToken);
         if (resolvedCustomerOrError.IsError)
+        {
             return resolvedCustomerOrError.Errors;
+        }
 
         var resolvedCustomer = resolvedCustomerOrError.Value;
         var creditNoteRedemptions = command.CreditNoteRedemptions ?? [];
         if (command.CreditNoteAppliedAmount > 0m && creditNoteRedemptions.Count == 0)
+        {
             return Errors.Sale.CreditNoteRedemptionsSplitMismatch;
+        }
 
         var requestedCreditNoteAppliedAmount = command.CreditNoteAppliedAmount;
         var creditNoteAppliedAmount = creditNoteRedemptions.Count > 0
@@ -373,7 +437,9 @@ public sealed class RecordSaleCommandHandler
             warnings,
             buyer.CreditNoteAppliedAmount);
         if (saleOrError.IsError)
+        {
             return saleOrError.Errors;
+        }
 
         var sale = saleOrError.Value;
         sale.AttachExpiryDecisions(lines.ExpiryDecisions);
@@ -388,7 +454,9 @@ public sealed class RecordSaleCommandHandler
             ValidatedSaleLines.SupplyClassesOf(lines.ValidatedLines));
         var documentOrError = InvoiceDocumentBuilder.Build(issueContext, sale);
         if (documentOrError.IsError)
+        {
             return documentOrError.Errors;
+        }
 
         var document = documentOrError.Value;
         sale.AttachInvoiceDocument(document, gstReporting.For(document.Buyer.IsRegistered));
@@ -396,7 +464,9 @@ public sealed class RecordSaleCommandHandler
         {
             sale.ApplyCreditTerms(creditCheck.CreditTermsDays);
             if (creditCheck.Decision is { Kind: CreditDecisionKind.Overridden, Override: { } approved })
+            {
                 sale.RecordCreditOverride(approved.Reason, command.ActorUserId, approved.ObservedExposure, creditCheck.Decision.CreditLimit);
+            }
         }
 
         return sale;
@@ -412,7 +482,11 @@ public sealed class RecordSaleCommandHandler
         if (tillSession is not null)
         {
             var evidence = sale.AttachTillSettlement(tillSession.Id, command.Till?.OverrideReason, command.TenderLines ?? []);
-            if (evidence.IsError) return evidence.Errors;
+            if (evidence.IsError)
+            {
+                return evidence.Errors;
+            }
+
             var source = new TillSourcePosting(
                 TillMovementSource.OnlineSale,
                 sale.Id,
@@ -425,7 +499,10 @@ public sealed class RecordSaleCommandHandler
                 StoreCreditRedeemed: sale.CreditNoteAppliedAmount,
                 ReceivableChange: sale.DueAmount);
             var appended = await tillPosting.AppendAsync(tillSession, source, command.ActorUserId, cancellationToken);
-            if (appended.IsError) return appended.Errors;
+            if (appended.IsError)
+            {
+                return appended.Errors;
+            }
         }
 
         return Result.Success;
@@ -436,7 +513,9 @@ public sealed class RecordSaleCommandHandler
         Exception exception)
     {
         if (command.CreditNoteRedemptions is not { Count: > 0 })
+        {
             return false;
+        }
 
         var entities = unitOfWork.ConflictedEntities(exception);
         return entities.Count == 0 || entities.Any(entity => entity is CreditNote);

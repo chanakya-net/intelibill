@@ -40,14 +40,22 @@ internal sealed class TillPostgresBarrier : IAsyncDisposable
             await using var command = new NpgsqlCommand("SELECT pid FROM pg_stat_activity WHERE wait_event_type='Lock' AND @blocker=ANY(pg_blocking_pids(pid)) LIMIT 1", _connection);
             command.Parameters.AddWithValue("blocker", blockerPid);
             var value = await command.ExecuteScalarAsync(timeout.Token);
-            if (value is int pid) return pid;
+            if (value is int pid)
+            {
+                return pid;
+            }
+
             await Task.Delay(10, timeout.Token);
         }
     }
 
     public async Task ReleaseAsync()
     {
-        if (_released) return;
+        if (_released)
+        {
+            return;
+        }
+
         await using var command = new NpgsqlCommand($"SELECT pg_advisory_unlock({_key})", _connection);
         await command.ExecuteNonQueryAsync();
         _released = true;

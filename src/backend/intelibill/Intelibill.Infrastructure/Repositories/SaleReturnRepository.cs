@@ -34,7 +34,9 @@ internal sealed class SaleReturnRepository(ApplicationDbContext context)
             .FirstOrDefaultAsync(cancellationToken);
 
         if (row is null)
+        {
             return null;
+        }
 
         DateOnly? noteMonthStart = row.CreditNoteReturnPeriod is { } period
             ? new GstReturnMonth(period).FirstDay
@@ -74,7 +76,9 @@ internal sealed class SaleReturnRepository(ApplicationDbContext context)
         {
             var entry = Context.Entry(line);
             if (entry.State == EntityState.Detached)
+            {
                 entry.State = EntityState.Added;
+            }
         }
     }
 

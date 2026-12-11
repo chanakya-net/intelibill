@@ -32,10 +32,16 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
     public async Task<bool> IncreaseStillCurrentAsync(CheckoutQuoteV1 quote, DateTimeOffset now, CancellationToken ct)
     {
         if (quote.Increase is null)
+        {
             return true;
+        }
+
         if (quote.TermId is not { } term
                 || await changes.SourceAsync(quote.AccountId, term, now, ct) is not { CompleteEvidence: true, Superseded: false, Closed: false } live)
+        {
             return false;
+        }
+
         var hash = live.Hash();
         return await db.SelectScalar(
                 () => ((
@@ -81,10 +87,16 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
                 (({byOperation} AND q.operation_key = {id}) OR (NOT {byOperation} AND q.order_id = {id}))
             """).SingleOrDefaultAsync(ct);
         if (row is null)
+        {
             return null;
+        }
+
         var quote = JsonSerializer.Deserialize<CheckoutQuoteV1>(row.Snapshot, Json)! with { Reference = row.BusinessReference };
         if (row.AcceptKey is { } key && row.AcceptedAt is { } acceptedAt)
+        {
             quote = quote with { Acceptance = new(key, quote.Revision, quote.SnapshotHash, acceptedAt) };
+        }
+
         return new(quote, row.ActorId, row.RequestHash);
     }
 
@@ -211,19 +223,30 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
         CancellationToken ct)
     {
         if (!CheckoutOrderEvidence.IsComplete(q, source))
+        {
             return false;
+        }
+
         if (q.PlanSwitch is not null
                 && source.Prior is { CapacityRevision: > 0 }
                 && !await IncreaseFixturesMatchAsync(q, ct))
+        {
             return false;
+        }
         // Children first, header last: the deferred key on (account_id, order_id, replay_id) ties every shop row to
         // the header written with the same delegation use, which only this transaction consumed.
         var shops = source.OrderShops(q.Replacement);
         if (await SaveShopsAsync(q, shops, replay, ct) != shops.Length)
+        {
             return false;
+        }
+
         if (q.FreshStart is not null
                 && !await SaveTrialSourcesAsync(q, shops, source.Trials ?? [], ct))
+        {
             return false;
+        }
+
         await ReferenceInsert.RunAsync(
                 db,
                 "checkout_orders",
@@ -289,7 +312,10 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
                             """,
                 ct);
         if (frozen != trials.Length)
+        {
             return false;
+        }
+
         return quote.TermId is not null
                 || await CountTrialShopsAsync(quote.AccountId, shops, ct) == trials.Length;
     }
@@ -387,7 +413,10 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
                             """,
                 ct);
         if (rows == 1)
+        {
             await BillingChangeVersions.OrderAsync(db, quote.AccountId, quote.OrderId, ct);
+        }
+
         return rows;
     }
 

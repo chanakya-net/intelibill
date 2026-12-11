@@ -16,11 +16,20 @@ internal sealed partial class RazorpayGateway
             Convert.ToBase64String(Encoding.UTF8.GetBytes($"{config.KeyId}:{config.KeySecret}")));
         using var response = await http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, ct);
         if (response.StatusCode == HttpStatusCode.NotFound)
+        {
             return (GatewayOutcome.NotFound, default);
+        }
+
         if ((int)response.StatusCode >= 500 || response.StatusCode == HttpStatusCode.TooManyRequests)
+        {
             return (GatewayOutcome.Unavailable, default);
+        }
+
         if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > MaxBodyBytes)
+        {
             return (GatewayOutcome.Rejected, default);
+        }
+
         byte[]? bytes;
         try
         {
@@ -32,7 +41,10 @@ internal sealed partial class RazorpayGateway
             return (GatewayOutcome.Unavailable, default);
         }
         if (bytes is null)
+        {
             return (GatewayOutcome.Rejected, default);
+        }
+
         try
         {
             using var document = JsonDocument.Parse(bytes);
@@ -54,7 +66,10 @@ internal sealed partial class RazorpayGateway
         {
             var read = await stream.ReadAsync(buffer.AsMemory(total), ct);
             if (read == 0)
+            {
                 return buffer.AsSpan(0, total).ToArray();
+            }
+
             total += read;
         }
         return null;

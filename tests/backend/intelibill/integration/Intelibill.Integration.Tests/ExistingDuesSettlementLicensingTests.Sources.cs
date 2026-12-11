@@ -102,8 +102,15 @@ public sealed partial class ExistingDuesSettlementLicensingTests
         var binding = await BindAsync(shop);
         var end = _clock.Now.AddMinutes(1);
         await ApplyAsync(binding, end, restriction: restriction, state: state);
-        if (enrolled) await EnforceAsync(shop);
-        if (expired) _clock.Now = end;
+        if (enrolled)
+        {
+            await EnforceAsync(shop);
+        }
+
+        if (expired)
+        {
+            _clock.Now = end;
+        }
 
         using var preview = await client.GetAsync($"/api/payments/balances?partyType=Customer&partyId={customer}", Ct);
         var limit = (await ReadSuccessAsync(preview)).GetProperty("remainingSettlementDue");

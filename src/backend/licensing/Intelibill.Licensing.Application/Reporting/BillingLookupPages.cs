@@ -20,14 +20,20 @@ internal static class BillingLookupPages
         CancellationToken ct)
     {
         if (!request.IsValid())
+        {
             return scope.Provider ? Errors.Reporting.InvalidPage : Errors.Billing.CheckoutInvalid;
+        }
+
         request = request with { Query = request.Query?.Trim() ?? "", Purpose = scope.Purpose };
         var kind = "billing-lookup-" + scope.Kind;
         var account = scope.Account ?? Guid.Empty;
         var fingerprint = CheckoutOrdersV1.Digest(scope, request with { After = null });
         var decoded = ReportingCursor.Decode(cursors, request.After, kind, account, null);
         if (decoded.IsError || decoded.Value is { } prior && prior.Fingerprint != fingerprint)
+        {
             return scope.Provider ? Errors.Reporting.InvalidPage : Errors.Billing.CheckoutInvalid;
+        }
+
         var at = clock.Time.GetUtcNow();
         var rows = await reader.PageAsync(scope, request, decoded.Value, at, ct);
         var items = rows.Take(BillingLookupsV1.PageSize).ToArray();

@@ -23,7 +23,11 @@ internal sealed partial class ExportReadSnapshot
     public async Task<ExportPage> ReadPageAsync(Guid shopId, ExportWindow window, string level, ExportCursor? cursor, int pageSize, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (pageSize is < 1 or > ExportReadLimits.PageSize) throw new ArgumentOutOfRangeException(nameof(pageSize));
+        if (pageSize is < 1 or > ExportReadLimits.PageSize)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageSize));
+        }
+
         var stream = cursor?.Stream ?? ExportSource.Sales;
         return stream switch
         {
@@ -38,7 +42,10 @@ internal sealed partial class ExportReadSnapshot
     {
         var query = PeriodSales(shopId, window);
         if (cursor?.Timestamp is { } timestamp && cursor.DocumentId is { } id)
+        {
             query = query.Where(s => s.SoldAt < timestamp || (s.SoldAt == timestamp && s.Id.CompareTo(id) < 0));
+        }
+
         var sales = await query.OrderByDescending(s => s.SoldAt).ThenByDescending(s => s.Id).Take(size).ToListAsync(ct);
         var ids = sales.Select(s => s.Id).ToArray();
         await PopulateSaleItemsAsync(shopId, sales, ct);
@@ -54,7 +61,8 @@ internal sealed partial class ExportReadSnapshot
         var cancellations = cancellationFacts.ToDictionary(c => c.SaleId);
         var summaryRows = sales.Select(s => SalesExportRowProjector.BuildSummaryRow(s, []) with
         {
-            Status = s.Status.ToString(), CancellationReference = cancellations.GetValueOrDefault(s.Id)?.ReferenceNumber,
+            Status = s.Status.ToString(),
+            CancellationReference = cancellations.GetValueOrDefault(s.Id)?.ReferenceNumber,
             CancellationBusinessDate = cancellations.GetValueOrDefault(s.Id)?.BusinessDate
         }).ToList();
         List<SalesExportLineItemRowDto> lines = [];
@@ -63,10 +71,10 @@ internal sealed partial class ExportReadSnapshot
             // Group the quantities in SQL; read only the bounded labels needed for each line,
             // rather than materializing the current physical return entity histories.
             var physicalQuery = from returned in db.SaleReturns.AsNoTracking()
-                join item in db.SaleReturnItems.AsNoTracking() on returned.Id equals item.SaleReturnId
-                where returned.ShopId == shopId && item.ShopId == shopId && ids.Contains(returned.SaleId) && !returned.IsVoided
-                group item by new { returned.Id, returned.ReturnNumber, returned.ProcessedAt, item.SaleItemId } into grouped
-                select new { ReturnId = grouped.Key.Id, grouped.Key.SaleItemId, grouped.Key.ReturnNumber, grouped.Key.ProcessedAt, Quantity = grouped.Sum(i => i.Quantity) };
+                                join item in db.SaleReturnItems.AsNoTracking() on returned.Id equals item.SaleReturnId
+                                where returned.ShopId == shopId && item.ShopId == shopId && ids.Contains(returned.SaleId) && !returned.IsVoided
+                                group item by new { returned.Id, returned.ReturnNumber, returned.ProcessedAt, item.SaleItemId } into grouped
+                                select new { ReturnId = grouped.Key.Id, grouped.Key.SaleItemId, grouped.Key.ReturnNumber, grouped.Key.ProcessedAt, Quantity = grouped.Sum(i => i.Quantity) };
             var physical = await ReadRecordsAsync(physicalQuery, r => r.ReturnId, r => r.SaleItemId, ct);
             var byItem = physical.GroupBy(r => r.SaleItemId).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.ProcessedAt).ThenByDescending(r => r.ReturnId).ToList());
             var fallbackIds = sales.SelectMany(s => s.Items).Where(i => string.IsNullOrWhiteSpace(i.LineName) && i.ItemId.HasValue).Select(i => i.ItemId!.Value).Distinct().ToArray();
@@ -82,7 +90,9 @@ internal sealed partial class ExportReadSnapshot
                     var numbers = string.Join(", ", returned.Select(r => r.ReturnNumber));
                     lines.Add(SalesExportRowProjector.BuildLineItemRow(sale, item, returned.Sum(r => r.Quantity), numbers, names) with
                     {
-                        Status = sale.Status.ToString(), CancellationReference = cancellation?.ReferenceNumber, CancellationBusinessDate = cancellation?.BusinessDate
+                        Status = sale.Status.ToString(),
+                        CancellationReference = cancellation?.ReferenceNumber,
+                        CancellationBusinessDate = cancellation?.BusinessDate
                     });
                 }
             }
@@ -98,7 +108,10 @@ internal sealed partial class ExportReadSnapshot
     {
         var query = PeriodReturns(shopId, window);
         if (cursor?.Timestamp is { } timestamp && cursor.DocumentId is { } id)
+        {
             query = query.Where(r => r.ProcessedAt > timestamp || (r.ProcessedAt == timestamp && r.Id.CompareTo(id) > 0));
+        }
+
         var returns = await query.OrderBy(r => r.ProcessedAt).ThenBy(r => r.Id).Take(size).ToListAsync(ct);
         var ids = returns.Select(r => r.Id).ToArray();
         await PopulateReturnItemsAsync(shopId, returns, ct);
@@ -131,7 +144,10 @@ internal sealed partial class ExportReadSnapshot
     {
         var query = PeriodCancellations(shopId, window);
         if (cursor?.Timestamp is { } timestamp && cursor.DocumentId is { } id)
+        {
             query = query.Where(c => c.CancelledAt > timestamp || (c.CancelledAt == timestamp && c.Id.CompareTo(id) > 0));
+        }
+
         var facts = await query.OrderBy(c => c.CancelledAt).ThenBy(c => c.Id).Take(size).ToListAsync(ct);
         var ids = facts.Select(c => c.Id).ToArray();
         var lines = await ReadChildrenAsync(db.SaleCancellationLines.AsNoTracking().Where(l => l.ShopId == shopId && ids.Contains(l.SaleCancellationId)), l => l.SaleCancellationId, ct);
@@ -201,7 +217,11 @@ internal sealed partial class ExportReadSnapshot
 
     private async Task PopulateSaleItemsAsync(Guid shopId, List<Sale> sales, CancellationToken ct)
     {
-        if (sales.Count == 0) return;
+        if (sales.Count == 0)
+        {
+            return;
+        }
+
         var ids = sales.Select(s => s.Id).ToArray();
         var items = await ReadChildrenAsync(db.SaleItems.AsNoTracking().Where(i => i.ShopId == shopId && ids.Contains(i.SaleId)), i => i.SaleId, ct);
         Attach(sales, items, nameof(Sale.Items), i => i.SaleId);
@@ -209,7 +229,11 @@ internal sealed partial class ExportReadSnapshot
 
     private async Task PopulateReturnItemsAsync(Guid shopId, List<SaleReturn> returns, CancellationToken ct)
     {
-        if (returns.Count == 0) return;
+        if (returns.Count == 0)
+        {
+            return;
+        }
+
         var ids = returns.Select(r => r.Id).ToArray();
         var items = await ReadChildrenAsync(db.SaleReturnItems.AsNoTracking().Where(i => i.ShopId == shopId && ids.Contains(i.SaleReturnId)), i => i.SaleReturnId, ct);
         Attach(returns, items, nameof(SaleReturn.Items), i => i.SaleReturnId);
@@ -222,7 +246,10 @@ internal sealed partial class ExportReadSnapshot
     {
         var byId = parents.ToDictionary(p => p.Id);
         var accessor = db.Model.FindEntityType(typeof(TParent))!.FindNavigation(navigation)!.GetCollectionAccessor()!;
-        foreach (var child in children) accessor.Add(byId[parentId(child)], child, forMaterialization: true);
+        foreach (var child in children)
+        {
+            accessor.Add(byId[parentId(child)], child, forMaterialization: true);
+        }
     }
 
     private static Task<List<T>> ReadChildrenAsync<T>(IQueryable<T> query, Expression<Func<T, Guid>> parentId, CancellationToken ct) where T : BaseEntity =>
@@ -251,7 +278,11 @@ internal sealed partial class ExportReadSnapshot
             }
             var page = await pageQuery.OrderBy(parentId).ThenBy(childId).Take(ExportReadLimits.PageSize).ToListAsync(ct);
             result.AddRange(page);
-            if (page.Count < ExportReadLimits.PageSize) break;
+            if (page.Count < ExportReadLimits.PageSize)
+            {
+                break;
+            }
+
             lastParent = readParent(page[^1]);
             lastId = readChild(page[^1]);
         }

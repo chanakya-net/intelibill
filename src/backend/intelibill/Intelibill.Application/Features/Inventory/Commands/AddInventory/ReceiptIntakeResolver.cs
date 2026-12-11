@@ -39,12 +39,16 @@ public sealed class ReceiptIntakeResolver(
             cancellationToken);
 
         if (itemByBarcode is not null && itemByName is not null && itemByBarcode.Id != itemByName.Id)
+        {
             return Errors.Inventory.ItemIdentityConflict;
+        }
 
         if (itemByBarcode is not null)
         {
             if (!string.Equals(itemByBarcode.Name, normalizedName, StringComparison.Ordinal))
+            {
                 return Errors.Inventory.ItemNameBarcodeMismatch;
+            }
 
             return new ResolvedItem(itemByBarcode, IsNew: false);
         }
@@ -52,7 +56,9 @@ public sealed class ReceiptIntakeResolver(
         if (itemByName is not null)
         {
             if (!string.Equals(itemByName.Barcode, normalizedBarcode, StringComparison.Ordinal))
+            {
                 return Errors.Inventory.ItemNameBarcodeMismatch;
+            }
 
             return new ResolvedItem(itemByName, IsNew: false);
         }
@@ -87,7 +93,9 @@ public sealed class ReceiptIntakeResolver(
         }
 
         if (isNewItem)
+        {
             await itemRepository.AddAsync(item, cancellationToken);
+        }
 
         var dates = await expiryDates.ValidateReceiptAsync(
             command.ActiveShopId,
@@ -96,10 +104,14 @@ public sealed class ReceiptIntakeResolver(
             command.ManufacturingDate,
             cancellationToken);
         if (dates.IsError)
+        {
             return dates.Errors;
+        }
 
         if (salesGstMode == SalesGstMode.NoGst)
+        {
             return Result.Success;
+        }
 
         var hsnCode = string.IsNullOrWhiteSpace(command.HsnCode) ? item.HsnCode : command.HsnCode;
         item.UpdateTaxDefaults(hsnCode, command.TaxRatePercent, command.TaxIncluded);
@@ -118,7 +130,9 @@ public sealed class ReceiptIntakeResolver(
         }
 
         if (!isNewItem)
+        {
             itemRepository.Update(item);
+        }
 
         return Result.Success;
     }

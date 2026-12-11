@@ -45,13 +45,17 @@ internal sealed class ResolveReconciliationCaseCommandValidator : AbstractValida
     internal static ReconciliationAction? ParseAction(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
+        {
             return null;
+        }
 
         var trimmed = name.Trim();
         foreach (var action in Enum.GetValues<ReconciliationAction>())
         {
             if (string.Equals(action.ToString(), trimmed, StringComparison.OrdinalIgnoreCase))
+            {
                 return action;
+            }
         }
 
         return null;

@@ -23,11 +23,15 @@ public sealed class GetPostingPeriodsQueryHandler(
     {
         var role = await shopRepository.GetActiveRoleAsync(query.UserId, query.ShopId, cancellationToken);
         if (role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.PostingPeriod.OwnerOrManagerRequired;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var fiscalYear = query.FiscalYearStart;
         if (fiscalYear == 0)
@@ -37,7 +41,9 @@ public sealed class GetPostingPeriodsQueryHandler(
         }
 
         if (fiscalYear is < 2000 or > 2999)
+        {
             return Errors.PostingPeriod.FiscalYearInvalid;
+        }
 
         var first = new DateOnly(fiscalYear, 4, 1);
         var last = first.AddYears(1).AddDays(-1);

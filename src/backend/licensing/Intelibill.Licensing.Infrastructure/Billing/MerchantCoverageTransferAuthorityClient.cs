@@ -42,7 +42,9 @@ internal sealed class MerchantCoverageTransferAuthorityClient(LicensingEntitleme
         const string path = CoverageTransfersV1.ShopAuthorityPath;
         var body = JsonSerializer.SerializeToUtf8Bytes(check, EntitlementSnapshotsV1.Json);
         if (transport.Origin is not { } origin || await transport.SignAsync(body, ct, path) is not { } signature)
+        {
             return null;
+        }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(origin, path)) { Content = new ByteArrayContent(body) };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", signature);
@@ -52,7 +54,9 @@ internal sealed class MerchantCoverageTransferAuthorityClient(LicensingEntitleme
         if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentType?.MediaType != "application/json" ||
             !response.Headers.TryGetValues(CoverageTransfersV1.ProofHeader, out var signatures) ||
             signatures.ToArray() is not [var proof])
+        {
             return null;
+        }
 
         await response.Content.LoadIntoBufferAsync(BodyLimit, ct);
         var bytes = await response.Content.ReadAsByteArrayAsync(ct);

@@ -45,12 +45,21 @@ public sealed partial class MoneyReportingTests
         var summary = report.GetProperty("summary");
         AssertNames(summary, "summaryFields");
         foreach (var (section, fields) in SummarySections)
+        {
             AssertNames(summary.GetProperty(section), fields);
+        }
+
         foreach (var total in summary.GetProperty("uncertainRefunds").EnumerateArray()
                      .Concat(summary.GetProperty("unpaidOrders").GetProperty("byStatus").EnumerateArray()))
+        {
             AssertNames(total, "statusTotalFields");
+        }
+
         foreach (var item in report.GetProperty("items").EnumerateArray())
+        {
             AssertNames(item, "itemFields");
+        }
+
         using var contract = OpenContract();
         var pinned = contract.RootElement.GetProperty("settlement");
         var settlement = summary.GetProperty("bankSettlement");

@@ -152,7 +152,10 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
         }
 
         if (saved.ShopId is null)
+        {
             await AdvanceAccountAsync(saved, ct);
+        }
+
         foreach (var shop in shops)
         {
             var snapshot = await publisher.PublishSuspensionAsync(saved.AccountId, shop.ShopId, saved.RecordedAt, ct);

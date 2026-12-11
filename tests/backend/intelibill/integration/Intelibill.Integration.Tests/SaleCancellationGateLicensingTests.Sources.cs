@@ -30,7 +30,9 @@ public sealed partial class SaleCancellationGateLicensingTests
         _clock.Now = Deadline;
         await AssertEligiblePreviewAsync(client, receipt, sourceOnly: true);
         await using (var db = Open(Migrator))
+        {
             Assert.Empty(await db.PostingPeriods.Where(x => x.ShopId == receipt.Shop).ToListAsync(Ct));
+        }
 
         var command = receipt.Command();
         using var result = await client.PostAsJsonAsync(receipt.Path + "/cancellations", command, Ct);
@@ -64,7 +66,11 @@ public sealed partial class SaleCancellationGateLicensingTests
             soldAt: soldAt, service: variant == "service", offline: variant == "offline",
             tax: variant == "tax-amount" ? 5m : 0m);
         await ExpireAsync(receipt);
-        if (variant == "closed") await CloseMonthAsync(receipt);
+        if (variant == "closed")
+        {
+            await CloseMonthAsync(receipt);
+        }
+
         using var result = await client.PostAsync(receipt.Path + "/cancellation-preview", null, Ct);
         var preview = await ReadSuccessAsync(result);
         Assert.True(preview.GetProperty("sourceCompletionOnly").GetBoolean());

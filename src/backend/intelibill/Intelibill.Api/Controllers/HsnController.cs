@@ -22,7 +22,10 @@ public sealed class HsnController : AuthenticatedControllerBase
     public async Task<IActionResult> LookupHsn([FromBody] LookupHsnRequest request, CancellationToken cancellationToken)
     {
         var authCheck = CheckAuthAndShop();
-        if (authCheck is not null) return authCheck;
+        if (authCheck is not null)
+        {
+            return authCheck;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<LookupHsnResult>>(
             new LookupHsnQuery(request.ProductName, UserId!.Value, ActiveShopId!.Value),

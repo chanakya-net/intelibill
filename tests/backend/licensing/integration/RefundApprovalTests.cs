@@ -151,7 +151,11 @@ public sealed partial class RefundApprovalTests(LicensingPostgreSqlFixture datab
     /// <summary>Retains one named observation under <c>REFUND_APPROVAL_POSTGRES_EVIDENCE_DIR</c>; a no-op when it is unset.</summary>
     internal static async Task RecordAsync(string name, object observation)
     {
-        if (Environment.GetEnvironmentVariable("REFUND_APPROVAL_POSTGRES_EVIDENCE_DIR") is not { Length: > 0 } directory) return;
+        if (Environment.GetEnvironmentVariable("REFUND_APPROVAL_POSTGRES_EVIDENCE_DIR") is not { Length: > 0 } directory)
+        {
+            return;
+        }
+
         Directory.CreateDirectory(directory);
         await File.WriteAllTextAsync(Path.Combine(directory, name + ".json"),
             JsonSerializer.Serialize(observation, Indented));

@@ -452,9 +452,13 @@ public class PreviewSaleReturnQueryHandlerTests
         var result = await CreateHandler().Handle(query, CancellationToken.None);
 
         if (expectedError is null)
+        {
             Assert.False(result.IsError);
+        }
         else
+        {
             Assert.Contains(result.Errors, e => e.Code == expectedError);
+        }
     }
 
     private SalePreviewFixture ArrangeSale(
@@ -612,7 +616,9 @@ public class PreviewSaleReturnQueryHandlerTests
             [line]).Value;
 
         if (voided)
+        {
             saleReturn.Void(DateTimeOffset.UtcNow, global::Intelibill.Domain.Common.BusinessCalendar.DateOf(DateTimeOffset.UtcNow), Guid.NewGuid(), "Mistake");
+        }
 
         return saleReturn;
     }

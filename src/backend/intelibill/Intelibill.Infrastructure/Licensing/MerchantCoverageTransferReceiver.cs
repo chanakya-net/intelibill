@@ -44,12 +44,18 @@ internal sealed class MerchantCoverageTransferReceiver(
             c.SourceAccountId,
             c.DestinationAccountId
         }.Order())
+        {
             await db.TakeMerchantLicenceFence(id, null, false)
                 .SingleAsync(ct);
+        }
+
         await db.TakeMerchantLicenceFence(null, c.ShopId, false)
             .SingleAsync(ct);
         if (!await projection.ConsumeAsync(proof, ct))
+        {
             return Error.Unauthorized();
+        }
+
         var prior = await PriorAsync(c.TransferId, c.Phase, ct);
         if (prior is null)
         {
@@ -59,7 +65,10 @@ internal sealed class MerchantCoverageTransferReceiver(
         else
         {
             if (prior.Digest != proof.Digest)
+            {
                 return Error.Conflict("Coverage.TransferCommandMismatch");
+            }
+
             var statementAt = transportClock.GetUtcNow();
             await db.Set<Intelibill.Infrastructure.Data.Records.EntitlementOutboxRecord>()
                 .Where(row => row.EventId == c.EventId
@@ -74,7 +83,10 @@ internal sealed class MerchantCoverageTransferReceiver(
         }
 
         if (transportClock.GetUtcNow() >= proof.ExpiresAt)
+        {
             return Error.Unauthorized();
+        }
+
         await tx.CommitAsync(ct);
         return Result.Success;
     }
@@ -86,7 +98,10 @@ internal sealed class MerchantCoverageTransferReceiver(
         {
             if (prepared?.Outcome != "Prepared"
                     || c.PrepareDigest != prepared.Digest)
+            {
                 return "PrepareChanged";
+            }
+
             var original = JsonSerializer.Deserialize<TransferCommandV1>(prepared.Command, EntitlementSnapshotsV1.Json);
             if (c with
             {
@@ -96,16 +111,24 @@ internal sealed class MerchantCoverageTransferReceiver(
             }
 
             != original)
+            {
                 return "PrepareChanged";
+            }
+
             if (c.Phase == Abort)
+            {
                 return await db.Set<Intelibill.Domain.Entities.ShopLicenseState>()
                     .AsNoTracking()
                     .Where(
                         persistedRow => (persistedRow.ShopId == c.ShopId
                         && persistedRow.AffiliationRequestId == c.TransferId))
                     .AnyAsync(ct) ? "AlreadyActivated" : null;
+            }
+
             if (await PriorAsync(c.TransferId, Abort, ct) is not null)
+            {
                 return "AlreadyAborted";
+            }
         }
 
         await sessions.LockUserAuthorityAsync(c.ShopOwner, ct);
@@ -118,7 +141,10 @@ internal sealed class MerchantCoverageTransferReceiver(
                 && (now < c.CutoverAt
                 || c.Treatment == CoverageTransfersV1.ReviewedAllocation
                 && now >= c.PaidThroughAt))
+        {
             return "CutoverElapsed";
+        }
+
         var observed = await db.CoverageTransferShopInspect(
                 c.SourceAccountId,
                 c.ShopId,
@@ -136,9 +162,15 @@ internal sealed class MerchantCoverageTransferReceiver(
                 persistedRow => new Inspection(persistedRow.Reason, persistedRow.PermitDigest!))
             .SingleAsync(ct);
         if (observed.Reason is not null)
+        {
             return observed.Reason;
+        }
+
         if (observed.PermitDigest != c.PermitDigest)
+        {
             return "PermitEvidenceChanged";
+        }
+
         return await CheckCapacityAsync(c, ct);
     }
 

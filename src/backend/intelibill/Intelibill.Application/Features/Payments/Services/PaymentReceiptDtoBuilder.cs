@@ -90,7 +90,9 @@ public sealed class PaymentReceiptDtoBuilder(
                 _ => [],
             };
             foreach (var doc in docs)
+            {
                 labels[(group.Key, doc.Id)] = doc.Label;
+            }
         }
 
         return labels;

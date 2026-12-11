@@ -36,12 +36,18 @@ public sealed partial class ReminderSuppressionTests
         {
             var proposal = await ShopAccountClosureTests.ProposeAsync(package.Payer, package.Account);
             foreach (var shop in package.Shops)
+            {
                 await ShopAccountClosureTests.ConsentAsync(shop, proposal.GetProperty("id").GetGuid());
+            }
+
             using var confirmation = await ShopAccountClosureTests.ConfirmAccountAsync(package.Payer, package.Account, proposal);
             confirmation.EnsureSuccessStatusCode();
         }
         else
+        {
             await ReviewedShopReopeningTests.CloseShopAsync(other, package.Account);
+        }
+
         await DrainMailAsync(paid);
         Assert.Equal(wholeAccount ? "Suppressed" : "SmtpAccepted", await StateAsync(paid, package));
         Assert.Equal("Suppressed", await paid.ScalarAsync($"""

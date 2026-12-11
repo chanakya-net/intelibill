@@ -22,13 +22,24 @@ internal sealed class AdminMfaEnrollmentService(AdminMfaStore store, IBootstrapS
     /// <summary>Creates a new secret, replacing one a recovery retired; the retired secret is never shown again.</summary>
     private ErrorOr<AdminMfaSetup> CreateSetup(AdminIdentity admin, AdminTotp? retired)
     {
-        if (keys.ActiveKeyId is not { Length: > 0 } keyId) return Errors.Mfa.KeyUnavailable;
+        if (keys.ActiveKeyId is not { Length: > 0 } keyId)
+        {
+            return Errors.Mfa.KeyUnavailable;
+        }
+
         Span<byte> secret = stackalloc byte[AdminTotpAlgorithm.SecretBytes];
         RandomNumberGenerator.Fill(secret);
         try
         {
-            if (retired is null) store.Add(keys.Encrypt(admin.Id, keyId, secret));
-            else retired.Replace(keyId, keys.EncryptSecret(admin.Id, keyId, secret));
+            if (retired is null)
+            {
+                store.Add(keys.Encrypt(admin.Id, keyId, secret));
+            }
+            else
+            {
+                retired.Replace(keyId, keys.EncryptSecret(admin.Id, keyId, secret));
+            }
+
             return BuildSetup(admin.Email, secret);
         }
         finally
@@ -42,7 +53,11 @@ internal sealed class AdminMfaEnrollmentService(AdminMfaStore store, IBootstrapS
         Span<byte> secret = stackalloc byte[AdminTotpAlgorithm.SecretBytes];
         try
         {
-            if (!keys.TryDecrypt(totp, secret)) return Errors.Mfa.KeyUnavailable;
+            if (!keys.TryDecrypt(totp, secret))
+            {
+                return Errors.Mfa.KeyUnavailable;
+            }
+
             return BuildSetup(admin.Email, secret);
         }
         finally
@@ -62,9 +77,17 @@ internal sealed class AdminMfaEnrollmentService(AdminMfaStore store, IBootstrapS
         store.WithAdminAsync<T>(adminId, async admin =>
         {
             var now = clock.GetUtcNow();
-            if (admin.MfaEnrolledAt is not null || admin.DeactivatedAt is not null) return Errors.Mfa.Unavailable;
+            if (admin.MfaEnrolledAt is not null || admin.DeactivatedAt is not null)
+            {
+                return Errors.Mfa.Unavailable;
+            }
+
             var enrollment = await bootstrap.FindEnrollmentAsync(digest, now, cancellationToken);
-            if (enrollment?.OwnerId != adminId) return Errors.Mfa.Unavailable;
+            if (enrollment?.OwnerId != adminId)
+            {
+                return Errors.Mfa.Unavailable;
+            }
+
             return await operation(admin, now);
         }, cancellationToken);
 
@@ -73,8 +96,16 @@ internal sealed class AdminMfaEnrollmentService(AdminMfaStore store, IBootstrapS
         WithPendingAsync<AdminMfaCompletion>(adminId, credentialDigest, async (admin, now) =>
         {
             var totp = await store.ReadTotpAsync(adminId, cancellationToken);
-            if (totp is null || totp.RetiredAt is not null) return Errors.Mfa.Unavailable;
-            if (totp.TakeAttempt(now) is { } retryAt) return Errors.Mfa.Throttled(retryAt);
+            if (totp is null || totp.RetiredAt is not null)
+            {
+                return Errors.Mfa.Unavailable;
+            }
+
+            if (totp.TakeAttempt(now) is { } retryAt)
+            {
+                return Errors.Mfa.Throttled(retryAt);
+            }
+
             var result = VerifyStep(keys, totp, otp, now);
             if (result.IsError)
             {
@@ -100,7 +131,11 @@ internal sealed class AdminMfaEnrollmentService(AdminMfaStore store, IBootstrapS
         Span<byte> secret = stackalloc byte[AdminTotpAlgorithm.SecretBytes];
         try
         {
-            if (!keys.TryDecrypt(totp, secret)) return Errors.Mfa.KeyUnavailable;
+            if (!keys.TryDecrypt(totp, secret))
+            {
+                return Errors.Mfa.KeyUnavailable;
+            }
+
             return AdminTotpAlgorithm.Match(secret, otp, now, totp.LastAcceptedStep) is { } step ? step : Errors.Mfa.InvalidProof;
         }
         finally

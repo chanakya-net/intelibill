@@ -72,6 +72,8 @@ public static class LicensingObservabilityExtensions
     private static void DropQuery(Activity activity, HttpRequestMessage request)
     {
         if (request.RequestUri is { IsAbsoluteUri: true } address)
+        {
             activity.SetTag("url.full", address.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped));
+        }
     }
 }

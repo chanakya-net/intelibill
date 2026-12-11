@@ -16,7 +16,11 @@ public sealed partial class BillingController
     public async Task<IActionResult> CoverageReplacementExceptions(Guid accountId, Guid termId,
         [FromServices] IMerchantCoverageReplacementExceptions exceptions, CancellationToken ct, [FromQuery] int page = 1)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await exceptions.CoverageExceptionsAsync(caller, accountId, termId, page, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -29,7 +33,11 @@ public sealed partial class BillingController
         RequestCoverageReplacementExceptionV1 command,
         [FromServices] IMerchantCoverageReplacementExceptions exceptions, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await exceptions.RequestCoverageExceptionAsync(caller, accountId, termId, command, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -39,7 +47,11 @@ public sealed partial class BillingController
     public async Task<IActionResult> RecoverCoverageReplacementException(Guid accountId, Guid termId, Guid key,
         [FromServices] IMerchantCoverageReplacementExceptions exceptions, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await exceptions.RecoverCoverageExceptionAsync(caller, accountId, termId, key, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -73,7 +85,11 @@ public sealed partial class BillingController
     private async Task<IActionResult> ExceptionConsentDecisionAsync(Guid account, Guid shop, Guid exceptionId,
         ShopAffiliationConsentAction action, Guid key, IMerchantCoverageReplacementExceptions exceptions, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await exceptions.CoverageExceptionConsentAsync(caller, account, shop, exceptionId, action, key, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }

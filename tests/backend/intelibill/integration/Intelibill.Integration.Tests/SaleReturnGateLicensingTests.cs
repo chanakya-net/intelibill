@@ -44,7 +44,10 @@ public sealed partial class SaleReturnGateLicensingTests
         finally
         {
             await period.RollbackAsync(Ct);
-            if (projection is not null) await projection;
+            if (projection is not null)
+            {
+                await projection;
+            }
         }
 
         // The transaction commits first. The queued projection takes the fence before
@@ -91,7 +94,10 @@ public sealed partial class SaleReturnGateLicensingTests
         using var posted = await ReturnAsync(client, sale, ReturnInput(sale.Line, Guid.NewGuid().ToString()));
         var after = await ReadSuccessAsync(posted);
         foreach (var field in new[] { "invoiceNumber", "document", "soldAt", "totalAmount", "paidAmount", "dueAmount" })
+        {
             Assert.True(JsonElement.DeepEquals(before.GetProperty(field), after.GetProperty(field)), field);
+        }
+
         Assert.Equal(1m, after.GetProperty("items")[0].GetProperty("returnableQuantity").GetDecimal());
         Assert.Equal(document, await db.Database.SqlQuery<string>(
             $"SELECT to_jsonb(s)::text AS \"Value\" FROM sales s WHERE s.id = {sale.Id}").SingleAsync(Ct));
@@ -158,8 +164,11 @@ public sealed partial class SaleReturnGateLicensingTests
         await EnforceAsync(shop);
 
         foreach (var missing in new[] { external, sale with { Id = Guid.NewGuid() } })
+        {
             await AssertProblemAsync(await ReturnAsync(owner, missing, ReturnInput(missing.Line, Guid.NewGuid().ToString())),
                 HttpStatusCode.NotFound, "Sale.NotFound");
+        }
+
         await AssertProblemAsync(await ReturnAsync(owner, sale, ReturnInput(unrelated.Line)), HttpStatusCode.BadRequest, "SaleReturn.SaleItemNotFound");
         await AssertProblemAsync(await ReturnAsync(owner, sale, new
         {
@@ -307,7 +316,11 @@ public sealed partial class SaleReturnGateLicensingTests
         var binding = await BindAsync(shop);
         var end = _clock.Now.AddMinutes(5);
         await ApplyAsync(binding, end);
-        if (enrolled) await EnforceAsync(shop);
+        if (enrolled)
+        {
+            await EnforceAsync(shop);
+        }
+
         _clock.Now = end;
 
         await using var db = Open(Migrator);
@@ -317,7 +330,9 @@ public sealed partial class SaleReturnGateLicensingTests
         var input = new { payoutDestination = "Refund", items = new[] { line } };
         await AssertProblemAsync(await ReturnAsync(client, source, new
         {
-            payoutDestination = "Refund", refundConfirmed = true, items = new[] { line },
+            payoutDestination = "Refund",
+            refundConfirmed = true,
+            items = new[] { line },
         }), HttpStatusCode.Conflict, "Till.Disabled");
 
         await db.Database.ExecuteSqlAsync($"UPDATE posting_periods SET state = {(int)PostingPeriodState.Closed} WHERE shop_id = {shop}", Ct);
@@ -336,12 +351,15 @@ public sealed partial class SaleReturnGateLicensingTests
     private async Task<SoldSale> SellServiceAsync(HttpClient client)
     {
         using var created = await client.PostAsJsonAsync("/api/services", new
-            { name = "Repair", price = 100m, taxRatePercent = 0m, taxIncluded = false, isActive = true }, Ct);
+        { name = "Repair", price = 100m, taxRatePercent = 0m, taxIncluded = false, isActive = true }, Ct);
         var service = (await ReadSuccessAsync(created)).GetProperty("serviceId").GetGuid();
         using var sold = await client.PostAsJsonAsync("/api/sales", new
         {
-            idempotencyKey = $"sale-{Guid.NewGuid():N}", customerName = "Walk in",
-            paymentMethod = (int)PaymentMethod.Cash, paidAmount = 100m, dueAmount = 0m,
+            idempotencyKey = $"sale-{Guid.NewGuid():N}",
+            customerName = "Walk in",
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 100m,
+            dueAmount = 0m,
             items = new[] { new { barcode = "REPAIR", batchNumber = "", itemName = "Repair", quantity = 1m,
                 costPrice = 0m, salesPrice = 100m, mrp = 0m, taxRatePercent = 0m, isPriceIncludingTax = false,
                 inventoryBatchId = Guid.Empty, lineType = "Service", serviceId = service } },
@@ -379,14 +397,24 @@ public sealed partial class SaleReturnGateLicensingTests
         var itemName = $"Item {barcode}";
         using var inbound = await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName, barcode, uom = "pcs", batchNumber = "SourceCorrectionGateA", quantity = 10m,
-            totalPurchaseCost = 400m, mrp = 120m, salesPrice = 100m, taxRatePercent = 0m,
+            itemName,
+            barcode,
+            uom = "pcs",
+            batchNumber = "SourceCorrectionGateA",
+            quantity = 10m,
+            totalPurchaseCost = 400m,
+            mrp = 120m,
+            salesPrice = 100m,
+            taxRatePercent = 0m,
         }, Ct);
         var batch = (await ReadSuccessAsync(inbound)).GetProperty("inventoryBatchId").GetGuid();
         using var response = await client.PostAsJsonAsync("/api/sales", new
         {
-            idempotencyKey = $"sale-{Guid.NewGuid():N}", customerName = "Walk in",
-            paymentMethod = (int)PaymentMethod.Cash, paidAmount = 200m, dueAmount = 0m,
+            idempotencyKey = $"sale-{Guid.NewGuid():N}",
+            customerName = "Walk in",
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 200m,
+            dueAmount = 0m,
             items = new[] { new { barcode, batchNumber = "SourceCorrectionGateA", itemName, quantity = 2m,
                 costPrice = 40m, salesPrice = 100m, mrp = 120m, taxRatePercent = 0m, isPriceIncludingTax = false,
                 inventoryBatchId = batch, lineType = "Goods" } },

@@ -20,7 +20,9 @@ public sealed class ShopPurchaseBasisController(IMessageBus bus) : Authenticated
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denial)
+        {
             return denial;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopPurchaseBasisDto>>(
             new GetShopPurchaseBasisQuery(ActiveShopId!.Value, UserId!.Value),
@@ -45,7 +47,9 @@ public sealed class ShopPurchaseBasisController(IMessageBus bus) : Authenticated
     private async Task<IActionResult> SwitchAsync(FinancialOperationType operation, DateOnly? date, string key, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denial)
+        {
             return denial;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopPurchaseBasisDto>>(
             new SwitchShopPurchaseBasisCommand(ActiveShopId!.Value, UserId!.Value, operation, date, key, SessionClaims.TryRead(User)),

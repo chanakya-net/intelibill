@@ -115,7 +115,9 @@ public sealed partial class AccessTimelineTests
             Assert.Equal(after, (later.State, later.Basis));
             Assert.Equal(instant, later.EvaluatedAt);
             if (later.Next.ValueKind == JsonValueKind.Object)
+            {
                 Assert.True(later.Next.GetProperty("at").GetDateTimeOffset() > instant);
+            }
         }
     }
 
@@ -189,9 +191,14 @@ public sealed partial class AccessTimelineTests
             next.GetProperty("causes").GetRawText(), next.GetProperty("stateAfter").GetString()));
         // The evaluation instant may coincide with the restriction start; only the reported facts must not name it.
         if (hidden)
+        {
             Assert.DoesNotContain(JsonSerializer.Serialize(restrictionStart).Trim('"'), item.GetRawText(), StringComparison.Ordinal);
+        }
+
         if (hidden)
+        {
             Assert.False(overview.GetProperty("account").TryGetProperty("restrictions", out _));
+        }
     }
 
     private static async Task<Guid> SuspendFromAsync(SessionRefreshCookieBrowser security, Guid account, DateTimeOffset effectiveAt)
@@ -201,10 +208,16 @@ public sealed partial class AccessTimelineTests
         var impact = await preview.Content.ReadFromJsonAsync<JsonElement>();
         using var saved = await ComplimentaryGrantFixture.PostAsync(security, path, new
         {
-            scope = "Account", shopId = (Guid?)null, mode = "Trading", effectiveAt,
-            expectedVersion = impact.GetProperty("version").GetInt64(), impactDigest = impact.GetProperty("impactDigest").GetString(),
-            operationKey = Guid.NewGuid(), customerExplanation = "Trading pauses for a scheduled review.",
-            internalReason = "Scheduled review.", reviewReference = "CASE-927",
+            scope = "Account",
+            shopId = (Guid?)null,
+            mode = "Trading",
+            effectiveAt,
+            expectedVersion = impact.GetProperty("version").GetInt64(),
+            impactDigest = impact.GetProperty("impactDigest").GetString(),
+            operationKey = Guid.NewGuid(),
+            customerExplanation = "Trading pauses for a scheduled review.",
+            internalReason = "Scheduled review.",
+            reviewReference = "CASE-927",
         });
         Assert.True(saved.StatusCode == System.Net.HttpStatusCode.Created, await saved.Content.ReadAsStringAsync());
         return (await saved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();

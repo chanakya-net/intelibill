@@ -43,9 +43,13 @@ public sealed partial class MoneyReportingTests
                 """);
             var name = $"created {created}, MFA {mfa}, last seen {lastSeen}";
             if (allowed)
+            {
                 Assert.IsType<long>(await facts.ExecuteScalarAsync());
+            }
             else
+            {
                 Assert.True((await Assert.ThrowsAsync<PostgresException>(() => facts.ExecuteScalarAsync())).SqlState == "42501", name);
+            }
         }
     }
 
@@ -95,7 +99,10 @@ public sealed partial class MoneyReportingTests
         await monitor.OpenAsync();
         await using var barrier = await gate.BeginTransactionAsync();
         await using (var hold = new NpgsqlCommand("LOCK TABLE public.refund_observations IN ACCESS EXCLUSIVE MODE", gate, barrier))
+        {
             await hold.ExecuteNonQueryAsync();
+        }
+
         var read = billing.SendAsync(HttpMethod.Get, full);
         await AccessStatusTests.WaitForStatusLocksAsync(monitor, "%billing_money_facts%", read);
         fixture.Checkout.Trial.Catalogue.Clock.Advance(TimeSpan.FromMinutes(2));

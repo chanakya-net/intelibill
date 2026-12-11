@@ -296,7 +296,9 @@ public static class DependencyInjection
         {
             var phoneOptions = sp.GetRequiredService<IOptions<PhoneAuthOptions>>().Value;
             if (phoneOptions.LocalCapture)
+            {
                 return new LocalCaptureSmsSender(sp.GetRequiredService<ILogger<LocalCaptureSmsSender>>());
+            }
 
             return phoneOptions.Enabled && !string.IsNullOrWhiteSpace(phoneOptions.AccountSid)
                 ? new TwilioSmsSender(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<IOptions<PhoneAuthOptions>>())

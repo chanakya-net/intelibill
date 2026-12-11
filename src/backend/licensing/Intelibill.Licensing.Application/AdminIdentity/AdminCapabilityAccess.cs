@@ -16,8 +16,15 @@ internal static class AdminCapabilityAccess
     {
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
+        {
             return (Errors.Admin.SessionEnded, AuditReason.ScopeUnavailable);
-        if (!actor.IsPlatformOwner) return (Errors.Admin.CapabilityAccessDenied, AuditReason.CapabilityRequired);
+        }
+
+        if (!actor.IsPlatformOwner)
+        {
+            return (Errors.Admin.CapabilityAccessDenied, AuditReason.CapabilityRequired);
+        }
+
         return null;
     }
 

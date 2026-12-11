@@ -49,8 +49,15 @@ public sealed class ProfitLossExcelExportRendererTests
         Assert.Equal(100m, Value("Gross trading profit"));
         Assert.Equal(20m, Value("Operating expenses"));
         var operating = sheet.RowsUsed().Single(r => r.Cell(1).GetString() == "Operating profit").Cell(2);
-        if (unavailable) Assert.Equal("Not available", operating.GetString());
-        else Assert.Equal(80m, operating.GetValue<decimal>());
+        if (unavailable)
+        {
+            Assert.Equal("Not available", operating.GetString());
+        }
+        else
+        {
+            Assert.Equal(80m, operating.GetValue<decimal>());
+        }
+
         Assert.Equal(50m, Value("Gross margin %"));
         Assert.Equal(100m, Value("Markup %"));
         Assert.DoesNotContain(sheet.CellsUsed(), c => c.GetString() == "Net Profit After Tax");

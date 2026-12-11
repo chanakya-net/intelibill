@@ -27,45 +27,69 @@ public sealed class AcceptShopInvitationCommandHandler(
         // Unlocked read first, only to learn which accounts and shop the lock protocol covers.
         var offer = await authority.PeekInvitationAsync(command.InvitationId, cancellationToken);
         if (ValidatePeekedOffer(offer, command.Token, now) is { } offerError)
+        {
             return offerError;
+        }
 
         await tenantScope.EnterAsync(offer!.ShopId, cancellationToken);
         var licence = await fence.EnterAsync(offer.ShopId, LicenceAction.OperationalCapacity, cancellationToken);
 
         await authority.LockUsersAsync([command.ActorUserId, offer.InvitedByUserId], cancellationToken);
         if (!await IsLiveAsync(command, cancellationToken))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
+
         if (!await authority.LockShopAsync(offer.ShopId, cancellationToken))
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var actor = await authority.FindUserAsync(command.ActorUserId, cancellationToken);
         if (actor is null || !actor.IsLoginEnabled)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var invitation = await authority.LockInvitationAsync(command.InvitationId, cancellationToken);
         if (ValidateLockedInvitation(actor, invitation, command, now) is { } invitationError)
+        {
             return invitationError;
+        }
 
         var inviter = await authority.LockMembershipAsync(invitation!.ShopId, invitation.InvitedByUserId, cancellationToken);
         if (!IsInviterAuthorityCurrent(inviter, invitation))
+        {
             return Errors.Users.InvitationNotAcceptable;
+        }
 
         if (licence.IsError)
+        {
             return licence.Errors;
+        }
+
         if (licence.Value.SuspensionDenial() is { } denied)
+        {
             return denied;
+        }
 
         var membership = await authority.LockMembershipAsync(invitation.ShopId, command.ActorUserId, cancellationToken);
         if (!await IsLiveAsync(command, cancellationToken))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         var decidedAt = clock.GetUtcNow();
         if (!invitation.IsPending(decidedAt))
+        {
             return Errors.Users.InvitationNotAcceptable;
+        }
 
         if (membership is not { IsActive: true }
             && await SeatDenialAsync(licence.Value, invitation.ShopId, cancellationToken) is { } full)
+        {
             return full;
+        }
 
         var wasInactive = membership is { IsActive: false };
         membership = await SeatMemberAsync(command, actor, invitation, membership, cancellationToken);
@@ -78,7 +102,9 @@ public sealed class AcceptShopInvitationCommandHandler(
             reinstated: wasInactive);
 
         if (!await authority.CommitAsync(cancellationToken))
+        {
             return Errors.Users.InvitationNotAcceptable;
+        }
 
         return ToDto(actor, membership);
     }
@@ -86,7 +112,9 @@ public sealed class AcceptShopInvitationCommandHandler(
     private static Error? ValidatePeekedOffer(ShopInvitation? offer, string token, DateTimeOffset now)
     {
         if (offer is null)
+        {
             return Errors.Users.InvitationNotFound;
+        }
 
         return offer.IsPending(now) && InvitationTokens.Matches(offer.TokenHash, token)
             ? null
@@ -100,7 +128,9 @@ public sealed class AcceptShopInvitationCommandHandler(
         DateTimeOffset now)
     {
         if (invitation is null)
+        {
             return Errors.Users.InvitationNotFound;
+        }
 
         return InvitationRefusal(actor, invitation, command, now);
     }
@@ -114,13 +144,19 @@ public sealed class AcceptShopInvitationCommandHandler(
         // Ownership of the account comes before ownership of the offer: the token alone proves
         // nothing without the verified address the offer was sent to.
         if (actor.Email is null || !actor.IsEmailVerified)
+        {
             return Errors.Users.InvitationRequiresVerifiedEmail;
+        }
 
         if (!string.Equals(actor.Email, invitation.Email, StringComparison.OrdinalIgnoreCase))
+        {
             return Errors.Users.InvitationWrongAccount;
+        }
 
         if (!invitation.IsPending(now) || !InvitationTokens.Matches(invitation.TokenHash, command.Token))
+        {
             return Errors.Users.InvitationNotAcceptable;
+        }
 
         return null;
     }

@@ -88,11 +88,16 @@ internal static class ReturnAccountingFixtures
                 Notes: approved == 118m ? null : "Adjusted refund")]).Value;
 
         if (!post)
+        {
             return saleReturn;
+        }
 
         var settlements = new List<ReturnSettlementInput>();
         if (dueReduction > 0m)
+        {
             settlements.Add(new ReturnSettlementInput(ReturnSettlementKind.ReceivableReduction, dueReduction, sale.CustomerId));
+        }
+
         if (payout > 0m)
         {
             settlements.Add(destination == ReturnPayoutDestination.CreditNote
@@ -106,7 +111,9 @@ internal static class ReturnAccountingFixtures
             settlements).Value;
         var posted = saleReturn.PostAccounting(snapshot);
         if (posted.IsError)
+        {
             throw new InvalidOperationException(posted.FirstError.Description);
+        }
 
         return saleReturn;
     }
@@ -124,7 +131,10 @@ internal static class ReturnAccountingFixtures
 
         var settlements = new List<ReturnSettlementInput>();
         if (saleReturn.DueReductionAmount > 0m)
+        {
             settlements.Add(new ReturnSettlementInput(ReturnSettlementKind.ReceivableReduction, saleReturn.DueReductionAmount, customerId));
+        }
+
         if (saleReturn.PayoutAmount > 0m)
         {
             settlements.Add(saleReturn.PayoutDestination == ReturnPayoutDestination.CreditNote
@@ -134,7 +144,9 @@ internal static class ReturnAccountingFixtures
 
         var posted = saleReturn.PostAccounting(ReturnAccountingSnapshot.Create("proportional-line-tax/1", lines, settlements).Value);
         if (posted.IsError)
+        {
             throw new InvalidOperationException(posted.FirstError.Description);
+        }
 
         return saleReturn;
     }

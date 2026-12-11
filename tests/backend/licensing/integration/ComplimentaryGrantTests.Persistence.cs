@@ -131,8 +131,11 @@ public sealed partial class ComplimentaryGrantTests
         // An explicit already-started interval keeps its recorded start; offsets normalize to the same instant.
         var started = await PreviewAsync(manager, account, new
         {
-            shopIds = shops, startsAt = "2027-02-20T05:30:00+05:30", endsAt = "2027-03-31T18:30:00.000001Z",
-            memberAllowance = 2, reason = "Already started",
+            shopIds = shops,
+            startsAt = "2027-02-20T05:30:00+05:30",
+            endsAt = "2027-03-31T18:30:00.000001Z",
+            memberAllowance = 2,
+            reason = "Already started",
         });
         Assert.Equal("2027-02-20T00:00:00.000000Z", started.GetProperty("startsAt").GetString());
         Assert.Equal("2027-03-31T18:30:00.000001Z", started.GetProperty("endsAt").GetString());

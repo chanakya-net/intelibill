@@ -5,7 +5,7 @@ namespace Intelibill.Domain.Unit.Tests.Entities;
 
 public sealed class SupplierReturnTests
 {
-    private static SupplierReturn Create() => SupplierReturn.Create(Guid.NewGuid(), Guid.NewGuid(), "SR-1", "Damaged goods", Guid.NewGuid(), DateTimeOffset.UtcNow, new DateOnly(2026,11,7), "Asia/Kolkata", "Shop", "Supplier").Value;
+    private static SupplierReturn Create() => SupplierReturn.Create(Guid.NewGuid(), Guid.NewGuid(), "SR-1", "Damaged goods", Guid.NewGuid(), DateTimeOffset.UtcNow, new DateOnly(2026, 11, 7), "Asia/Kolkata", "Shop", "Supplier").Value;
 
     [Fact]
     public void PendingShipment_HasNoCredit()

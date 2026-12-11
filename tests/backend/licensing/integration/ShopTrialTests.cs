@@ -88,7 +88,10 @@ public sealed partial class ShopTrialTests(LicensingPostgreSqlFixture database) 
         {
             var result = await owner.Client.GetFromJsonAsync<ShopTrialOperationV1>(path, timeout.Token);
             if (result is { Status: not "Pending" })
+            {
                 return result;
+            }
+
             await Task.Delay(TimeSpan.FromMilliseconds(200), timeout.Token);
         }
     }

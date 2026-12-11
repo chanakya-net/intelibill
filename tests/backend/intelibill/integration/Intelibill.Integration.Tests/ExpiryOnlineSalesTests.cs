@@ -58,9 +58,14 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
         public async Task<ErrorOr<Success>> AcquireAsync(Guid shopId, bool exclusive, CancellationToken ct)
         {
             var sale = barrier.Enabled && !exclusive && context.HttpContext?.Request.Path == "/api/sales";
-            if (sale) barrier.Entered.TrySetResult();
+            if (sale)
+            {
+                barrier.Entered.TrySetResult();
+            }
+
             var result = await inner.AcquireAsync(shopId, exclusive, ct);
-            if (sale && !result.IsError) { barrier.Acquired.TrySetResult(); await barrier.Release.Task.WaitAsync(ct); }
+            if (sale && !result.IsError)
+            { barrier.Acquired.TrySetResult(); await barrier.Release.Task.WaitAsync(ct); }
             return result;
         }
     }
@@ -197,11 +202,16 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task ExpiryBoundary_UsesShopBusinessDateAcrossBarcodeSearchPreviewAndPost()
     {
-        var seed = await Shop(); using var client = seed.Client;
-        var barcode = Guid.NewGuid().ToString("N"); var batch = await Receive(client, barcode, new(2026, 10, 21));
+        var seed = await Shop();
+        using var client = seed.Client;
+        var barcode = Guid.NewGuid().ToString("N");
+        var batch = await Receive(client, barcode, new(2026, 10, 21));
         await Policy(client, "Block");
         foreach (var route in new[] { $"/api/inventory/batches/available?barcode={barcode}", $"/api/inventory/batches/available?searchTerm={barcode}", $"/api/sales/sellables?barcode={barcode}", $"/api/sales/sellables?searchTerm={barcode}" })
+        {
             Assert.Single((await client.GetFromJsonAsync<JsonElement>(route)).EnumerateArray());
+        }
+
         using var previewBefore = await client.PostAsJsonAsync("/api/sales/preview", new { saleDiscount = new { type = "None", value = 0 }, items = new[] { Line(batch, barcode) } });
         Assert.True(previewBefore.IsSuccessStatusCode, await previewBefore.Content.ReadAsStringAsync());
         Assert.True((await previewBefore.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("expiryDecisions")[0].GetProperty("decision").GetProperty("allowed").GetBoolean());
@@ -209,7 +219,10 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
         _time.Now = _time.Now.AddSeconds(1);
         foreach (var route in new[] { $"/api/inventory/batches/available?barcode={barcode}", $"/api/inventory/batches/available?searchTerm={barcode}", $"/api/sales/sellables?barcode={barcode}", $"/api/sales/sellables?searchTerm={barcode}" })
+        {
             Assert.Empty((await client.GetFromJsonAsync<JsonElement>(route)).EnumerateArray());
+        }
+
         var diagnostic = await client.GetFromJsonAsync<JsonElement>($"/api/inventory/batches/available?barcode={barcode}&includeUnavailable=true");
         Assert.Equal(0m, diagnostic[0].GetProperty("availableQuantity").GetDecimal());
         Assert.Equal("Expiry.Expired", diagnostic[0].GetProperty("sellability").GetProperty("reasonCode").GetString());
@@ -231,8 +244,10 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
     [InlineData("Warn", false, "Expiry.OverrideDisabled")]
     public async Task DirectBatchId_HardBlockCannotBeOverriddenAndHasNoPartialEffects(string mode, bool required, string error)
     {
-        var seed = await Shop(); using var client = seed.Client;
-        var barcode = Guid.NewGuid().ToString("N"); var batch = await Receive(client, barcode, required ? null : new DateOnly(2020, 1, 1));
+        var seed = await Shop();
+        using var client = seed.Client;
+        var barcode = Guid.NewGuid().ToString("N");
+        var batch = await Receive(client, barcode, required ? null : new DateOnly(2020, 1, 1));
         await Policy(client, mode, required);
         var before = await Facts(seed.Shop, batch);
         using var result = await client.PostAsJsonAsync("/api/sales", Sale(batch, barcode, approvals: new[] { new { inventoryBatchId = batch, quantity = 1, batchVersion = 1, policyVersion = 2, catalogVersion = 2, reason = "forged permission", actorUserId = seed.Actor, approved = true } }));
@@ -243,8 +258,10 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task WarningOverride_ExactSummedBindingAndPersistedActorReasonAndReplay()
     {
-        var seed = await Shop(); using var client = seed.Client;
-        var barcode = Guid.NewGuid().ToString("N"); var batch = await Receive(client, barcode, new(2020, 1, 1));
+        var seed = await Shop();
+        using var client = seed.Client;
+        var barcode = Guid.NewGuid().ToString("N");
+        var batch = await Receive(client, barcode, new(2020, 1, 1));
         await Policy(client, "Warn", overrides: true);
         var diagnostic = await client.GetFromJsonAsync<JsonElement>($"/api/inventory/batches/available?barcode={barcode}");
         var version = diagnostic[0].GetProperty("version").GetUInt32();
@@ -283,11 +300,13 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
         var staffId = (await staffSeed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("userId").GetGuid();
         await LoginAgain(staffClient, staffId, seed.Shop);
         var forged = JsonSerializer.SerializeToNode(Sale(batch, barcode, approvals: new[] { approval }, duplicate: 2))!;
-        forged["expiryApprovals"]![0]!["approved"] = true; forged["expiryApprovals"]![0]!["actorUserId"] = seed.Actor;
+        forged["expiryApprovals"]![0]!["approved"] = true;
+        forged["expiryApprovals"]![0]!["actorUserId"] = seed.Actor;
         using var staff = await staffClient.PostAsJsonAsync("/api/sales", forged);
         Assert.Equal(HttpStatusCode.Forbidden, staff.StatusCode);
         Assert.Equal(before, await Facts(seed.Shop, batch));
-        var key = Guid.NewGuid().ToString(); var payload = Sale(batch, barcode, key, new[] { approval }, 2);
+        var key = Guid.NewGuid().ToString();
+        var payload = Sale(batch, barcode, key, new[] { approval }, 2);
         using var posted = await client.PostAsJsonAsync("/api/sales", payload);
         Assert.Equal(HttpStatusCode.Created, posted.StatusCode);
         var body = await posted.Content.ReadFromJsonAsync<JsonElement>();
@@ -309,7 +328,8 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task ReceiptPaths_ValidateRequiredAndDatePairsAndBulkRowsRemainIndependent()
     {
-        var seed = await Shop(); using var client = seed.Client;
+        var seed = await Shop();
+        using var client = seed.Client;
         await Policy(client, "Ignore", required: true);
         var barcode = Guid.NewGuid().ToString("N");
         using var missing = await client.PostAsJsonAsync("/api/inventory/inbound", Intake(barcode, "missing", null));
@@ -345,8 +365,10 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task DateOnlyEdit_RequiresCasAndReasonAndRetainsImmutableHistory()
     {
-        var seed = await Shop(); using var client = seed.Client;
-        var barcode = Guid.NewGuid().ToString("N"); var batch = await Receive(client, barcode, null);
+        var seed = await Shop();
+        using var client = seed.Client;
+        var barcode = Guid.NewGuid().ToString("N");
+        var batch = await Receive(client, barcode, null);
         var diagnostic = await client.GetFromJsonAsync<JsonElement>($"/api/inventory/batches/available?barcode={barcode}");
         var version = diagnostic[0].GetProperty("version").GetUInt32();
         object Edit(uint? expected, string? reason, DateOnly? expiry, DateOnly? manufacturing = null) => new { mrp = 2m, salesPrice = 2m, taxRatePercent = 0m, taxIncluded = false, expiryDate = expiry, manufacturingDate = manufacturing, expectedVersion = expected, reason };
@@ -364,9 +386,12 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var revision = await db.BatchExpiryRevisions.SingleAsync(x => x.ShopId == seed.Shop);
-        Assert.Null(revision.PreviousExpiryDate); Assert.Equal(new DateOnly(2030, 1, 1), revision.NewExpiryDate);
-        Assert.Equal(seed.Actor, revision.ActorUserId); Assert.Equal("Read original label", revision.Reason);
-        Assert.Equal(version, revision.PreviousBatchVersion); Assert.Equal(2, revision.CatalogVersion);
+        Assert.Null(revision.PreviousExpiryDate);
+        Assert.Equal(new DateOnly(2030, 1, 1), revision.NewExpiryDate);
+        Assert.Equal(seed.Actor, revision.ActorUserId);
+        Assert.Equal("Read original label", revision.Reason);
+        Assert.Equal(version, revision.PreviousBatchVersion);
+        Assert.Equal(2, revision.CatalogVersion);
         Assert.Empty(await db.BatchPriceRevisions.Where(x => x.ShopId == seed.Shop).ToListAsync());
         await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Database.ExecuteSqlAsync($"DELETE FROM batch_expiry_revisions WHERE id = {revision.Id}"));
         var updated = await db.InventoryBatches.SingleAsync(x => x.Id == batch);
@@ -377,7 +402,8 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task Fefo_EligibleDatesThenUndatedStableIdentityAndQuarantineConservation()
     {
-        var seed = await Shop(); using var client = seed.Client;
+        var seed = await Shop();
+        using var client = seed.Client;
         var barcode = Guid.NewGuid().ToString("N");
         var undated = await Receive(client, barcode, null, "undated");
         var later = await Receive(client, barcode, new(2031, 1, 1), "later");
@@ -385,7 +411,10 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
         var blocked = await Receive(client, barcode, new(2020, 1, 1), "blocked");
         await Policy(client, "Block");
         using (var scope = _factory.Services.CreateScope())
+        {
             await QuarantineFixture.SeedAsync(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), early, 9m);
+        }
+
         var goods = await client.GetFromJsonAsync<JsonElement>($"/api/inventory/batches/available?barcode={barcode}");
         Assert.Equal(new[] { early, later, undated }, goods.EnumerateArray().Select(x => x.GetProperty("inventoryBatchId").GetGuid()));
         Assert.Equal(10m, goods[0].GetProperty("quantity").GetDecimal());
@@ -398,7 +427,8 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
         using var verify = _factory.Services.CreateScope();
         var db = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var physical = await db.InventoryBatches.SingleAsync(x => x.Id == early);
-        Assert.Equal(10m, physical.Quantity); Assert.Equal(9m, physical.QuarantinedQuantity);
+        Assert.Equal(10m, physical.Quantity);
+        Assert.Equal(9m, physical.QuarantinedQuantity);
     }
     private async Task WaitForFenceWaiter(CancellationToken cancellationToken = default)
     {
@@ -408,7 +438,11 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
         while (DateTimeOffset.UtcNow < timeout)
         {
             var count = await db.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%shop_expiry_states%'").SingleAsync(cancellationToken);
-            if (count > 0) return;
+            if (count > 0)
+            {
+                return;
+            }
+
             await Task.Delay(20, cancellationToken);
         }
         Assert.Fail("Expected a real PostgreSQL expiry-fence waiter.");
@@ -416,16 +450,21 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task SaleSharedFence_PolicyEditWaitsThenSaleRetainsOriginalDecision()
     {
-        var seed = await Shop(); using var client = seed.Client;
-        var barcode = Guid.NewGuid().ToString("N"); var batch = await Receive(client, barcode, new(2020, 1, 1));
+        var seed = await Shop();
+        using var client = seed.Client;
+        var barcode = Guid.NewGuid().ToString("N");
+        var batch = await Receive(client, barcode, new(2020, 1, 1));
         _barrier.Enabled = true;
         var sale = client.PostAsJsonAsync("/api/sales", Sale(batch, barcode));
         await _barrier.Acquired.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var edit = client.PutAsJsonAsync("/api/expiry-policies", new { expectedCatalogVersion = 1, policy = new { mode = "Block", expiryRequired = false, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false }, reason = "change during sale" });
-        try { await WaitForFenceWaiter(); Assert.False(edit.IsCompleted); }
+        try
+        { await WaitForFenceWaiter(); Assert.False(edit.IsCompleted); }
         finally { _barrier.Release.TrySetResult(); }
-        using var posted = await sale; Assert.Equal(HttpStatusCode.Created, posted.StatusCode);
-        using var changed = await edit; Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        using var posted = await sale;
+        Assert.Equal(HttpStatusCode.Created, posted.StatusCode);
+        using var changed = await edit;
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
         var evidence = (await posted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("expiryDecisions")[0];
         Assert.Equal("Ignore", evidence.GetProperty("policy").GetProperty("mode").GetString());
         Assert.Equal(9m, (await Facts(seed.Shop, batch)).Quantity);
@@ -433,8 +472,10 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task PolicyExclusiveFence_WinningEditMakesWaitingSaleSeeBlock()
     {
-        var seed = await Shop(); using var client = seed.Client;
-        var barcode = Guid.NewGuid().ToString("N"); var batch = await Receive(client, barcode, new(2020, 1, 1));
+        var seed = await Shop();
+        using var client = seed.Client;
+        var barcode = Guid.NewGuid().ToString("N");
+        var batch = await Receive(client, barcode, new(2020, 1, 1));
         var before = await Facts(seed.Shop, batch);
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -447,7 +488,8 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
         _barrier.Enabled = true;
         var sale = client.PostAsJsonAsync("/api/sales", Sale(batch, barcode));
         await _barrier.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await WaitForFenceWaiter(); Assert.False(_barrier.Acquired.Task.IsCompleted);
+        await WaitForFenceWaiter();
+        Assert.False(_barrier.Acquired.Task.IsCompleted);
         await tx.CommitAsync();
         _barrier.Release.TrySetResult();
         using var refused = await sale;
@@ -458,10 +500,13 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task PurchaseOrderReceipt_AnyInvalidDateRollsBackWholeGroup()
     {
-        var seed = await Shop(); using var client = seed.Client;
-        var barcode = Guid.NewGuid().ToString("N"); var original = await Receive(client, barcode, new(2030, 1, 1));
+        var seed = await Shop();
+        using var client = seed.Client;
+        var barcode = Guid.NewGuid().ToString("N");
+        var original = await Receive(client, barcode, new(2030, 1, 1));
         await Policy(client, "Block", required: true);
-        Guid orderId; Guid lineId;
+        Guid orderId;
+        Guid lineId;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -469,7 +514,11 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
             var supplierId = await db.Suppliers.Where(x => x.ShopId == seed.Shop && x.IsSystem).Select(x => x.Id).SingleAsync();
             var order = PurchaseOrder.CreateDraft(seed.Shop, $"PO-{Guid.NewGuid():N}"[..24], supplierId, null, null, null, null);
             var line = order.AddLine(batch.ItemId, "Expiry product", 2, 1);
-            order.Place(supplierId); db.PurchaseOrders.Add(order); await db.SaveChangesAsync(); orderId = order.Id; lineId = line.Id;
+            order.Place(supplierId);
+            db.PurchaseOrders.Add(order);
+            await db.SaveChangesAsync();
+            orderId = order.Id;
+            lineId = line.Id;
         }
         foreach (var dates in new[] { (Expiry: (DateOnly?)null, Manufacturing: (DateOnly?)null), (Expiry: (DateOnly?)new DateOnly(2030, 1, 1), Manufacturing: (DateOnly?)new DateOnly(2031, 1, 1)) })
         {
@@ -485,7 +534,8 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
             });
             Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
             Assert.Contains(dates.Expiry is null ? "Expiry.RequiredDateMissing" : "Expiry.InvalidDateOrder", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-            using var scope = _factory.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             Assert.Empty(await db.PurchaseOrderReceipts.Where(x => x.ShopId == seed.Shop).ToListAsync());
             Assert.Single(await db.InventoryBatches.Where(x => x.ShopId == seed.Shop).ToListAsync());
             Assert.Single(await db.PurchaseReceiptValues.Where(x => x.ShopId == seed.Shop).ToListAsync());
@@ -496,18 +546,22 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task HardBlock_WithActiveTillLeavesSessionVersionAndMoneyUnchanged()
     {
-        var seed = await Shop(); using var client = seed.Client;
-        var barcode = Guid.NewGuid().ToString("N"); var batch = await Receive(client, barcode, new(2020, 1, 1));
+        var seed = await Shop();
+        using var client = seed.Client;
+        var barcode = Guid.NewGuid().ToString("N");
+        var batch = await Receive(client, barcode, new(2020, 1, 1));
         await Policy(client, "Block");
         var options = _factory.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Intelibill.Infrastructure.Options.TillSessionOptions>>().Value;
-        options.Enabled = true; options.AllowedShopIds = [seed.Shop];
+        options.Enabled = true;
+        options.AllowedShopIds = [seed.Shop];
         await TillTestContext.OptInAsync(_factory.MigratorConnectionString, seed.Shop);
         using var tillResponse = await client.PostAsJsonAsync("/api/tills", new { name = "Expiry test till", operationKey = Guid.NewGuid().ToString() });
         Assert.True(tillResponse.IsSuccessStatusCode, await tillResponse.Content.ReadAsStringAsync());
         var tillId = (await tillResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         using var opened = await client.PostAsJsonAsync($"/api/tills/{tillId}/sessions", new { cashierId = seed.Actor, openingFloat = 100, operationKey = Guid.NewGuid().ToString() });
         Assert.True(opened.IsSuccessStatusCode, await opened.Content.ReadAsStringAsync());
-        var session = await opened.Content.ReadFromJsonAsync<JsonElement>(); var sessionId = session.GetProperty("id").GetGuid();
+        var session = await opened.Content.ReadFromJsonAsync<JsonElement>();
+        var sessionId = session.GetProperty("id").GetGuid();
         var payload = JsonSerializer.SerializeToNode(Sale(batch, barcode))!;
         payload["till"] = JsonSerializer.SerializeToNode(new { sessionId });
         payload["tenderLines"] = JsonSerializer.SerializeToNode(new[] { new { method = "Cash", appliedAmount = 2, cashTendered = 2, change = 0 } });
@@ -516,16 +570,20 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         Assert.Contains("Expiry.Expired", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(before, await Facts(seed.Shop, batch));
-        using var scope = _factory.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var persisted = await db.TillSessions.SingleAsync(x => x.Id == sessionId);
-        Assert.Equal(session.GetProperty("version").GetUInt32(), persisted.Version); Assert.Equal(0, persisted.SourceCount);
+        Assert.Equal(session.GetProperty("version").GetUInt32(), persisted.Version);
+        Assert.Equal(0, persisted.SourceCount);
         Assert.Empty(await db.TillMovements.Where(x => x.ShopId == seed.Shop).ToListAsync());
     }
     [Fact]
     public async Task SaleSharedFence_DateEditWaitsAndThenRequiresFreshBatchVersion()
     {
-        var seed = await Shop(); using var client = seed.Client;
-        var barcode = Guid.NewGuid().ToString("N"); var batch = await Receive(client, barcode, new(2030, 1, 1));
+        var seed = await Shop();
+        using var client = seed.Client;
+        var barcode = Guid.NewGuid().ToString("N");
+        var batch = await Receive(client, barcode, new(2030, 1, 1));
         var initial = await client.GetFromJsonAsync<JsonElement>($"/api/inventory/batches/available?barcode={barcode}");
         var version = initial[0].GetProperty("version").GetUInt32();
         object Edit(uint v) => new { expectedVersion = v, mrp = 2, salesPrice = 2, taxRatePercent = 0, taxIncluded = false, expiryDate = new DateOnly(2020, 1, 1), reason = "correct date after sale" };
@@ -533,23 +591,29 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
         var sale = client.PostAsJsonAsync("/api/sales", Sale(batch, barcode));
         await _barrier.Acquired.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var edit = client.PutAsJsonAsync($"/api/inventory/batches/{batch}/prices", Edit(version));
-        try { await WaitForFenceWaiter(); Assert.False(edit.IsCompleted); }
+        try
+        { await WaitForFenceWaiter(); Assert.False(edit.IsCompleted); }
         finally { _barrier.Release.TrySetResult(); }
-        using var posted = await sale; Assert.Equal(HttpStatusCode.Created, posted.StatusCode);
-        using var stale = await edit; Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        using var posted = await sale;
+        Assert.Equal(HttpStatusCode.Created, posted.StatusCode);
+        using var stale = await edit;
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         var evidence = (await posted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("expiryDecisions")[0];
         Assert.Equal("2030-01-01", evidence.GetProperty("expiryDate").GetString());
         var current = await client.GetFromJsonAsync<JsonElement>($"/api/inventory/batches/available?barcode={barcode}");
         using var retried = await client.PutAsJsonAsync($"/api/inventory/batches/{batch}/prices", Edit(current[0].GetProperty("version").GetUInt32()));
         Assert.True(retried.IsSuccessStatusCode, await retried.Content.ReadAsStringAsync());
-        using var scope = _factory.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Single(await db.BatchExpiryRevisions.Where(x => x.ShopId == seed.Shop).ToListAsync());
     }
     [Fact]
     public async Task InformationalNearExpiry_WarnsWithoutRequiringApproval()
     {
-        var seed = await Shop(); using var client = seed.Client;
-        var barcode = Guid.NewGuid().ToString("N"); var batch = await Receive(client, barcode, new(2026, 10, 22));
+        var seed = await Shop();
+        using var client = seed.Client;
+        var barcode = Guid.NewGuid().ToString("N");
+        var batch = await Receive(client, barcode, new(2026, 10, 22));
         await Policy(client, "Block");
         var projected = await client.GetFromJsonAsync<JsonElement>($"/api/sales/sellables?barcode={barcode}");
         Assert.True(projected[0].GetProperty("sellability").GetProperty("warning").GetBoolean());
@@ -564,10 +628,16 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task ItemOverride_BlocksInheritedIgnoreThenResetRestoresCompatibility()
     {
-        var seed = await Shop(); using var client = seed.Client;
-        var barcode = Guid.NewGuid().ToString("N"); var batch = await Receive(client, barcode, new(2020, 1, 1));
+        var seed = await Shop();
+        using var client = seed.Client;
+        var barcode = Guid.NewGuid().ToString("N");
+        var batch = await Receive(client, barcode, new(2020, 1, 1));
         Guid itemId;
-        using (var scope = _factory.Services.CreateScope()) itemId = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().InventoryBatches.Where(x => x.Id == batch).Select(x => x.ItemId).SingleAsync();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            itemId = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().InventoryBatches.Where(x => x.Id == batch).Select(x => x.ItemId).SingleAsync();
+        }
+
         using var changed = await client.PutAsJsonAsync($"/api/expiry-policies/items/{itemId}", new { expectedCatalogVersion = 1, policy = new { mode = "Block", expiryRequired = false, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false }, reason = "item requires blocking" });
         Assert.True(changed.IsSuccessStatusCode, await changed.Content.ReadAsStringAsync());
         Assert.Empty((await client.GetFromJsonAsync<JsonElement>($"/api/sales/sellables?barcode={barcode}")).EnumerateArray());
@@ -578,15 +648,18 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
         using var posted = await client.PostAsJsonAsync("/api/sales", Sale(batch, barcode));
         Assert.Equal(HttpStatusCode.Created, posted.StatusCode);
         var evidence = (await posted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("expiryDecisions")[0];
-        Assert.Equal(3, evidence.GetProperty("catalogVersion").GetInt64()); Assert.Equal(1, evidence.GetProperty("policy").GetProperty("version").GetInt64());
+        Assert.Equal(3, evidence.GetProperty("catalogVersion").GetInt64());
+        Assert.Equal(1, evidence.GetProperty("policy").GetProperty("version").GetInt64());
     }
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ExpiryReadSnapshot_DateCorrectionCannotMixOldBatchWithNewCatalog(bool administrative)
     {
-        var seed = await Shop(); using var client = seed.Client;
-        var barcode = Guid.NewGuid().ToString("N"); var batch = await Receive(client, barcode, new(2030, 1, 1));
+        var seed = await Shop();
+        using var client = seed.Client;
+        var barcode = Guid.NewGuid().ToString("N");
+        var batch = await Receive(client, barcode, new(2030, 1, 1));
         await Policy(client, "Block");
         var initial = await client.GetFromJsonAsync<JsonElement>($"/api/inventory/batches/available?barcode={barcode}");
         var version = initial[0].GetProperty("version").GetUInt32();
@@ -601,14 +674,20 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
             // Before the fix, the edit commits while the SELECT is paused. Afterwards it waits
             // behind the read's shared fence. Both schedules must return a complete old snapshot.
             await Task.WhenAny(edit, waiting).WaitAsync(TimeSpan.FromSeconds(5));
-            if (waiting.IsCompleted) await waiting;
-            else { using var prematurelyCommitted = await edit; Assert.True(prematurelyCommitted.IsSuccessStatusCode, await prematurelyCommitted.Content.ReadAsStringAsync()); }
+            if (waiting.IsCompleted)
+            {
+                await waiting;
+            }
+            else
+            { using var prematurelyCommitted = await edit; Assert.True(prematurelyCommitted.IsSuccessStatusCode, await prematurelyCommitted.Content.ReadAsStringAsync()); }
         }
         finally
         {
             waitCancellation.Cancel();
             _projectionRead.Release.TrySetResult();
-            try { await waiting; } catch (OperationCanceledException) { }
+            try
+            { await waiting; }
+            catch (OperationCanceledException) { }
         }
         using var projected = await read;
         Assert.True(projected.IsSuccessStatusCode, await projected.Content.ReadAsStringAsync());
@@ -617,12 +696,16 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
         Assert.Equal(2, decision.GetProperty("catalogVersion").GetInt64());
         Assert.True(decision.GetProperty("allowed").GetBoolean());
         Assert.Equal(version, (administrative ? body[0].GetProperty("version") : body.GetProperty("expiryDecisions")[0].GetProperty("batchVersion")).GetUInt32());
-        using var changed = await edit; Assert.True(changed.IsSuccessStatusCode, await changed.Content.ReadAsStringAsync());
+        using var changed = await edit;
+        Assert.True(changed.IsSuccessStatusCode, await changed.Content.ReadAsStringAsync());
         using var reread = administrative ? await client.GetAsync("/api/inventory/batches") : await client.PostAsJsonAsync("/api/sales/preview", new { saleDiscount = new { type = "None", value = 0 }, items = new[] { Line(batch, barcode) } });
         var current = await reread.Content.ReadFromJsonAsync<JsonElement>();
         var currentDecision = administrative ? current[0].GetProperty("sellability") : current.GetProperty("expiryDecisions")[0].GetProperty("decision");
         Assert.Equal(3, currentDecision.GetProperty("catalogVersion").GetInt64());
         Assert.False(currentDecision.GetProperty("allowed").GetBoolean());
-        if (administrative) Assert.Equal("2020-01-01", current[0].GetProperty("expiryDate").GetString());
+        if (administrative)
+        {
+            Assert.Equal("2020-01-01", current[0].GetProperty("expiryDate").GetString());
+        }
     }
 }

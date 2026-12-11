@@ -45,7 +45,10 @@ public sealed partial class AccessTimelineTests
         var preview = await CoverageExceptionTests.AdminPreviewAsync(manager, p.Account, id);
         using (var approved = await CoverageExceptionTests.AdminApproveAsync(manager, p.Account, id, Guid.NewGuid(), preview,
                    "Approved mid-term branch handover with auditable courtesy bridge"))
+        {
             Assert.Equal(HttpStatusCode.Created, approved.StatusCode);
+        }
+
         await CoverageExceptionTests.DrainExceptionProtocolAsync(f);
 
         var south = p.Shops[3].ShopId;
@@ -112,7 +115,10 @@ public sealed partial class AccessTimelineTests
         using var billing = await SignInRoleAsync(fixture.Checkout.Delivery, platform, "billing", "access-timeline-manual-billing@example.test");
         using var support = await SignInRoleAsync(fixture.Checkout.Delivery, platform, "support", "access-timeline-manual-support@example.test");
         using (var confirmed = await ComplimentaryGrantFixture.PostAsync(billing, ManualPaymentTests.Path(order), ManualPaymentTests.Receipt(order, receivedAt)))
+        {
             Assert.Equal(HttpStatusCode.Created, confirmed.StatusCode);
+        }
+
         await FreshPaidStartTests.DrainAsync(fixture);
         await FreshPaidStartTests.DrainAsync(fixture);
         Assert.Equal(1L, await fixture.CountAsync("capacity_increases",

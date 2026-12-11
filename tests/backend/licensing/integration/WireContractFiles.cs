@@ -111,7 +111,10 @@ internal sealed class ScenarioGoldens(string name, string folder = "scenarios", 
         Assert.NotEmpty(_recorded);
         var content = new JsonObject();
         foreach (var (key, value) in _recorded)
+        {
             content[key] = value;
+        }
+
         await WireContractFiles.WriteAsync(_relative, content);
     }
 }

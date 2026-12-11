@@ -35,9 +35,13 @@ internal static class TallyOpeningBalanceXmlWriter
         if (element.Name.LocalName == "LEDGER" && element.Attribute("NAME")?.Value is { } name)
         {
             if (parties[name].FirstOrDefault() is { } party)
+            {
                 AddPartyBalance(element, party);
+            }
             else if (name == cash || banks.Contains(name))
+            {
                 element.Add(new XElement("OPENINGBALANCE", Money(name == cash ? -amount : 0m)));
+            }
         }
 
         return TallyStockMasterXmlWriter.Message(element);

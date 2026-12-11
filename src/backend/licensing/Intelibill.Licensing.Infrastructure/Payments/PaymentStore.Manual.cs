@@ -37,7 +37,10 @@ internal sealed partial class PaymentStore
                 .ToListAsync(ct)).SingleOrDefault();
             var session = await AdminAuthorityLocks.LockSessionAsync(db, caller, ct);
             if (ManualAuthority(caller, actor, session, recentMfa) is { } denied)
+            {
                 return denied;
+            }
+
             await db.SetLocalConfigsAsync(
                     [
                     (LicensingSessionSetting.BillingAccountId, account.ToString("D")),
@@ -46,14 +49,26 @@ internal sealed partial class PaymentStore
                     (LicensingSessionSetting.ManualOrderId, order.ToString("D"))],
                     ct);
             if (lockAccount)
+            {
                 await BillingAccountLock.TakeAsync(db, account, ct);
+            }
+
             if (ManualAuthority(caller, actor, session, recentMfa) is { } expired)
+            {
                 return expired;
+            }
+
             var result = await operation(session!.MfaVerifiedAt, ct);
             if (result.IsError)
+            {
                 return result;
+            }
+
             if (ManualAuthority(caller, actor, session, recentMfa) is { } lost)
+            {
                 return lost;
+            }
+
             await transaction.CommitAsync(ct);
             return result;
         }
@@ -78,10 +93,20 @@ internal sealed partial class PaymentStore
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
+        {
             return Errors.Admin.SessionEnded;
-        if (!actor.Capabilities.HasFlag(AdminCapability.Billing)) return Errors.ManualPayment.AccessDenied;
+        }
+
+        if (!actor.Capabilities.HasFlag(AdminCapability.Billing))
+        {
+            return Errors.ManualPayment.AccessDenied;
+        }
+
         if (recentMfa && !new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))
+        {
             return Errors.ManualPayment.RecentMfaRequired;
+        }
+
         return null;
     }
 

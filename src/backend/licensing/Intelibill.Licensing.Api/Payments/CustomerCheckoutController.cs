@@ -30,7 +30,9 @@ public sealed class CustomerCheckoutController(IMessageBus bus) : ControllerBase
             proof,
             CheckoutOrdersV1.MaxCreateBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var result = await bus.InvokeAsync<ErrorOr<CheckoutQuoteCreation>>(
 
@@ -69,7 +71,9 @@ public sealed class CustomerCheckoutController(IMessageBus bus) : ControllerBase
             proof,
             CheckoutOrdersV1.MaxAcceptBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         return MerchantDelegationRequest.Respond(
             HttpContext,

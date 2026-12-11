@@ -25,26 +25,43 @@ public sealed class CreateCapacityChangeQuoteCommandHandler(IBillingDelegationAc
         return access.ExecuteAsync<CapacityChangeQuoteCreation>(proof, async (_, token) =>
         {
             if (!request.IsValid())
+            {
                 return Errors.Billing.CapacityChangeInvalid;
+            }
+
             var hash = CapacityChangeQuotesV1.CreateHash(term, request);
             if (await store.FindAsync(account, request.OperationKey, token) is { } prior)
+            {
                 return prior.ActorId == proof.ActorId && prior.RequestHash == hash && prior.Quote.TermId == term
                     ? new CapacityChangeQuoteCreation(prior.Quote, false) : Errors.Billing.OperationPayloadMismatch;
+            }
 
             var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             var source = await store.SourceAsync(account, term, now, token);
             var refusal = Refuse(source, request);
             if (refusal is { } error)
+            {
                 return error;
+            }
+
             if (await TargetAsync(proof, request.TargetPlanVersionId, token) is not { } offer)
+            {
                 return Errors.Billing.CapacityChangeInvalid;
+            }
+
             var built = await BuildAsync(account, source!, offer, request, now, token);
             if (built.IsError)
+            {
                 return built.Errors;
+            }
+
             var (quote, pin, revision) = built.Value;
             if (!await store.SaveAsync(quote, source!, pin, revision, proof.ActorId, request.OperationKey, hash, proof.ReplayId,
                     token))
+            {
                 return Errors.Billing.CapacityChangeSourceChanged;
+            }
+
             var saved = await store.FindAsync(account, request.OperationKey, token);
             return saved is null ? Errors.Billing.DelegationUnavailable : new CapacityChangeQuoteCreation(saved.Quote, true);
         }, ct);
@@ -53,12 +70,21 @@ public sealed class CreateCapacityChangeQuoteCommandHandler(IBillingDelegationAc
     private static Error? Refuse(CapacityChangeSource? source, CreateCapacityChangeQuoteV1 request)
     {
         if (source is null)
+        {
             return Errors.Billing.CapacityChangeNotFound;
+        }
+
         if (source.Superseded || source.Capacity != request.ObservedCapacity || source.EndsAt != request.ObservedPaidThrough)
+        {
             return Errors.Billing.CapacityChangeSourceChanged;
+        }
+
         if (!source.CompleteEvidence || source.Closed || source.Shops.Length is 0 || source.Shops.Length > source.Capacity ||
             source.Shops.Any(s => s.Name.Length is 0 or > CheckoutOrdersV1.MaxShopName))
+        {
             return Errors.Billing.CapacityChangeNeedsReview;
+        }
+
         return source.Trial || source is { MemberAllowance: > 0, PricePaise: >= 0, Currency: "INR", PlanVersionId: not null }
             ? null : Errors.Billing.CapacityChangeNeedsReview;
     }
@@ -66,7 +92,7 @@ public sealed class CreateCapacityChangeQuoteCommandHandler(IBillingDelegationAc
     private async Task<PublishedPlanTermsV1?> TargetAsync(VerifiedBillingDelegation proof, Guid version, CancellationToken ct) =>
         approval.PublicFixtureFilter is { } filter &&
         await catalogue.ReadVersionAsync(proof.ReplayId, version, filter, true, ct) is
-            { AvailableForNewPurchase: true, Terms: { Kind: "single-shop" or "multi-shop" } offer }
+        { AvailableForNewPurchase: true, Terms: { Kind: "single-shop" or "multi-shop" } offer }
             ? offer : null;
 
     private async Task<ErrorOr<(CapacityChangeQuoteV1, PaymentProviderPin?, long?)>> BuildAsync(Guid account,
@@ -81,17 +107,27 @@ public sealed class CreateCapacityChangeQuoteCommandHandler(IBillingDelegationAc
             ? request.TargetCapacity >= source.Capacity && offer.MembersPerShop >= priorAllowance
             : CapacityChangeQuotePolicy.IsIncrease(source.Capacity, request.TargetCapacity, priorAllowance, offer.MembersPerShop);
         if (target is null || offer.Currency != "INR" || !grows)
+        {
             return Errors.Billing.CapacityChangeInvalid;
+        }
 
         var timing = CapacityChangeQuotePolicy.Timing(source.StartsAt, source.EndsAt, now, source.Trial, GraceEligible(source));
         if (timing == CapacityChangeTiming.NotStarted)
+        {
             return Errors.Billing.CapacityChangeSourceChanged;
+        }
+
         var draft = new CapacityChangeDraft(account, source, offer, period, request.TargetCapacity, target.Value, now);
         if (CapacityChangeQuotePolicy.ForTiming(timing) is { } deferred)
+        {
             return (CapacityChangeQuoteFactory.Build(draft, deferred, null), null, null);
+        }
+
         if (source.PricePaise is not { } purchased || ProrationPolicy.Prorate(new(purchased, target.Value, source.StartsAt,
                 source.EndsAt, now)) is not { } proration)
+        {
             return Errors.Billing.CapacityChangeNeedsReview;
+        }
 
         var (decision, pin, revision) = await ProviderAsync(proration, ct);
         return (CapacityChangeQuoteFactory.Build(draft, CapacityChangeQuotePolicy.ForCharge(proration, decision), proration),
@@ -115,13 +151,22 @@ public sealed class CreateCapacityChangeQuoteCommandHandler(IBillingDelegationAc
         CancellationToken ct)
     {
         if (proration.ChargePaise <= 0)
+        {
             return (ProviderAmountDecision.Unavailable, null, null);
+        }
+
         var selected = await selection.SelectedAsync(false, ct);
         if (selected.Pin is not { } pin || gateways.ForPin(pin) is not { } gateway || gateway.Pin != pin ||
             !gateway.Capabilities.FullPaymentOnly)
+        {
             return (ProviderAmountDecision.Unavailable, null, null);
+        }
+
         if (gateway.SupportsAmount(proration.ChargePaise, "INR"))
+        {
             return (ProviderAmountDecision.Supported, pin, selected.Revision);
+        }
+
         var decision = gateway.MinimumAmountPaise("INR") is { } minimum && proration.ChargePaise < minimum
             ? ProviderAmountDecision.BelowMinimum : ProviderAmountDecision.Unsupported;
         return (decision, null, null);

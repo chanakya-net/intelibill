@@ -29,7 +29,11 @@ public sealed class TillSessionTests(PostgreSqlTestFixture fixture)
         var (shop, owner, _, _) = await SeedAsync(db.MigratorConnectionString);
         await using var app = new TillTestContext(db.MigratorConnectionString, shop);
         var session = await app.OpenAsync(shop, owner, (await app.CreateAsync(shop, owner)).Id);
-        if (overdue) app.Time.Now = app.Time.Now.AddDays(1);
+        if (overdue)
+        {
+            app.Time.Now = app.Time.Now.AddDays(1);
+        }
+
         var command = new Intelibill.Application.Features.Tills.Commands.CloseTill.CloseTillCommand(shop, owner, session.Id, 1000m,
             overdue ? "Forgotten drawer counted" : null, session.Version, "role-replay", FinalizeOverdue: overdue);
         Success(await app.Lifecycle.CloseAsync(command, default));
@@ -37,8 +41,14 @@ public sealed class TillSessionTests(PostgreSqlTestFixture fixture)
         app.Db.ChangeTracker.Clear();
         app.Time.Now = app.Time.Now.AddDays(1);
         var replay = await app.Lifecycle.CloseAsync(command, default);
-        if (overdue) Assert.Equal("Till.Forbidden", replay.FirstError.Code);
-        else Assert.Equal(session.Id, Success(replay).Id);
+        if (overdue)
+        {
+            Assert.Equal("Till.Forbidden", replay.FirstError.Code);
+        }
+        else
+        {
+            Assert.Equal(session.Id, Success(replay).Id);
+        }
     }
 
     [Theory]
@@ -264,8 +274,11 @@ public sealed class TillSessionTests(PostgreSqlTestFixture fixture)
                 (TillMovementSource.ManualCash, 300m, -1m, ReceiptTenderMethod.Cash),
                 (TillMovementSource.OnlineSale, 700m, 1m, ReceiptTenderMethod.Upi)
             })
+            {
                 Success(await app.Posting.AppendAsync(session, new(type, Guid.NewGuid(), type.ToString(),
                     [new(method, amount, null, null, null, null)], direction, app.Clock.UtcNow, Guid.NewGuid().ToString(), "count fixture"), cashier));
+            }
+
             await app.Db.SaveChangesAsync();
             await tx.CommitAsync();
         }
@@ -347,7 +360,8 @@ public sealed class TillSessionTests(PostgreSqlTestFixture fixture)
         var shopId = scope.GetProperty("activeShopId").GetGuid();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", scope.GetProperty("accessToken").GetString());
         var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true; options.AllowedShopIds = [shopId];
+        options.Enabled = true;
+        options.AllowedShopIds = [shopId];
         using var settingsEnabled = await client.PutAsJsonAsync($"/api/shops/{shopId}/till-settings", new { enabled = true, expectedVersion = 0, reason = "Start daily counts", confirmed = true });
         settingsEnabled.EnsureSuccessStatusCode();
         using var dbScope = factory.Services.CreateScope();

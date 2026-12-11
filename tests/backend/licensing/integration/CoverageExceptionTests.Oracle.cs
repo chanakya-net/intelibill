@@ -119,9 +119,16 @@ public sealed partial class CoverageExceptionTests
             for (var i = 0; i < ordered.Length; i++)
             {
                 Assert.True(ordered[i].Start < ordered[i].End);
-                if (i > 0) Assert.Equal(ordered[i - 1].End, ordered[i].Start);
+                if (i > 0)
+                {
+                    Assert.Equal(ordered[i - 1].End, ordered[i].Start);
+                }
+
                 for (var j = i + 1; j < ordered.Length; j++)
+                {
                     Assert.False(ordered[i].Start < ordered[j].End && ordered[j].Start < ordered[i].End);
+                }
+
                 sum += ordered[i].End - ordered[i].Start;
             }
             Assert.Equal(expectedSpan, sum);

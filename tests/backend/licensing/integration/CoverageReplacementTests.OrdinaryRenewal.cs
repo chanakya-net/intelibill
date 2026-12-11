@@ -73,7 +73,11 @@ public sealed partial class CoverageReplacementTests
         await f.Checkout.Delivery.DrainAsync(false);
         Assert.Equal(1L, await f.CountAsync("coverage_replacements",
             $"replacement_id='{id}' AND consent_event IS NOT NULL AND state='Blocked' AND reason='SourceChanged'"));
-        if (!alreadyFulfilled) await SimulatorPurchaseFixture.CaptureAsync(p.Payer.Client, quote, attempt);
+        if (!alreadyFulfilled)
+        {
+            await SimulatorPurchaseFixture.CaptureAsync(p.Payer.Client, quote, attempt);
+        }
+
         var paid = await SimulatorPurchaseFixture.VerifyAsync(p.Payer.Client, quote, attempt);
         await AssertOrdinarySuccessorAsync(f, p, quote, paid);
     }
@@ -105,6 +109,8 @@ public sealed partial class CoverageReplacementTests
         Assert.Equal(1L, await f.CountAsync("payment_fulfilments", $"order_id='{quote.OrderId}' AND term_id='{term}'"));
         Assert.Equal(3L, await f.CountAsync("payment_fulfilment_shops", $"term_id='{term}'"));
         foreach (var shop in p.Shops[..3])
+        {
             Assert.Equal(1L, await f.CountAsync("payment_fulfilment_shops", $"term_id='{term}' AND shop_id='{shop.ShopId}' AND replacement_id IS NULL"));
+        }
     }
 }

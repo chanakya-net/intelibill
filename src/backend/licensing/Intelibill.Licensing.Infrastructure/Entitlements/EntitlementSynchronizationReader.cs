@@ -14,7 +14,9 @@ internal sealed class EntitlementSynchronizationReader(LicensingDbContext db, Li
         CancellationToken ct)
     {
         if (shops.Length == 0 || transport.Origin is null)
+        {
             return new Dictionary<Guid, EntitlementSynchronizationV1>();
+        }
 
         // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         var rows = await db.Database.SqlQuery<DeliveryRow>($"""
@@ -62,7 +64,9 @@ internal sealed class EntitlementSynchronizationReader(LicensingDbContext db, Li
     public async Task<bool> HasEnforcedShopAsync(Guid account, CancellationToken ct)
     {
         if (transport.Origin is null)
+        {
             return false;
+        }
 
         // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         var payloads = await db.Database.SqlQuery<byte[]>($"""
@@ -134,8 +138,13 @@ internal sealed class EntitlementSynchronizationReader(LicensingDbContext db, Li
 
     private static EntitlementAcknowledgementV1? ReadReceipt(byte[]? payload)
     {
-        if (payload is null) return null;
-        try { return JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(payload, EntitlementSnapshotsV1.Json); }
+        if (payload is null)
+        {
+            return null;
+        }
+
+        try
+        { return JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(payload, EntitlementSnapshotsV1.Json); }
         catch (JsonException) { return null; }
     }
 

@@ -19,11 +19,15 @@ internal sealed class GstCatalogueLookupClient(
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(barcode))
+        {
             return (null, false);
+        }
 
         var key = barcode.Trim();
         if (cache.TryGetValue(key, out var cached))
+        {
             return cached;
+        }
 
         var response = await productLookup.LookupByBarcodeAsync(key, authorizationHeader: null, ct);
         var entry = response.IsError ? ((ExternalProductLookupResult?)null, true) : (response.Value, false);
@@ -38,10 +42,14 @@ internal sealed class GstCatalogueLookupClient(
     {
         var key = productName.Trim();
         if (string.IsNullOrWhiteSpace(key))
+        {
             return ([], false);
+        }
 
         if (cache.TryGetValue(key, out var cached))
+        {
             return cached;
+        }
 
         var cachedEntry = await hsnCache.GetByProductNameAsync(key, ct);
         if (cachedEntry is { Suggestions.Count: > 0 })

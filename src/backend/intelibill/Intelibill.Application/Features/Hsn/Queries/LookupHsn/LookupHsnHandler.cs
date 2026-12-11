@@ -17,7 +17,9 @@ public sealed class LookupHsnHandler(
     public async Task<ErrorOr<LookupHsnResult>> HandleAsync(LookupHsnQuery query, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(query.ProductName))
+        {
             return Errors.Hsn.EmptyProductName;
+        }
 
         var normalizedName = query.ProductName.Trim();
 
@@ -29,10 +31,14 @@ public sealed class LookupHsnHandler(
 
         var external = await externalHsnLookupService.LookupAsync(normalizedName, cancellationToken);
         if (external.IsError)
+        {
             return external.Errors;
+        }
 
         if (!external.Value.Success || external.Value.Data is null)
+        {
             return Errors.Hsn.LookupFailed;
+        }
 
         var suggestions = ExternalHsnSuggestionReader.Read(external.Value.Data);
 

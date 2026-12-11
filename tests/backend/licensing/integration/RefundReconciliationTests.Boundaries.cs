@@ -47,7 +47,11 @@ public sealed partial class RefundReconciliationTests
 
             // Replay the signed snapshot and drain acknowledgements: deadline, revision and application remain single.
             var (http, ack) = await delivery.SendAsync(snapshot);
-            using (http) Assert.True(http.IsSuccessStatusCode, $"{(int)http.StatusCode}");
+            using (http)
+            {
+                Assert.True(http.IsSuccessStatusCode, $"{(int)http.StatusCode}");
+            }
+
             Assert.Equal("Applied", ack!.Outcome);
             await RefundRequestTests.DrainAsync(fixture);
             await AssertMerchantDeadlineAndAckAsync(fixture, shop.ShopId, snapshot, expectedAccess);
@@ -120,8 +124,10 @@ public sealed partial class RefundReconciliationTests
         Assert.Equal(0L, await fixture.CountAsync("refund_approvals"));
         Assert.Equal(0L, await fixture.CountAsync("refund_attempts"));
         foreach (var shop in package.Shops)
+        {
             Assert.Equal(originalDeadline.UtcDateTime,
                 (await ReadMerchantLicenseStateAsync(fixture.Checkout.Delivery.MerchantDb, shop.ShopId)).AccessEndsAt);
+        }
 
         var refreshed = Command(await PreviewAsync(finance, package.Account, request, 4500, "EndAt", boundary),
             4500, "EndAt", boundary);

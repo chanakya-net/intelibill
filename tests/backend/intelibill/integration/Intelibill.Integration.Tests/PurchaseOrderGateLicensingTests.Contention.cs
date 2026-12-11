@@ -73,7 +73,10 @@ public sealed partial class PurchaseOrderGateLicensingTests
         {
             var duplicatePid = await barrier.WaitForBlockedByAsync(firstPid);
             _output.WriteLine($"Duplicate PID {duplicatePid} waited on original PID {firstPid}.");
-            if (revoke) await RevokeSessionAsync(second);
+            if (revoke)
+            {
+                await RevokeSessionAsync(second);
+            }
         }
         finally
         {
@@ -84,9 +87,14 @@ public sealed partial class PurchaseOrderGateLicensingTests
         var committed = await ReadSuccessAsync(response);
         using var retry = await duplicate;
         if (revoke)
+        {
             await AssertProblemAsync(retry, HttpStatusCode.Unauthorized, "Auth.SessionInvalidated");
+        }
         else
+        {
             Assert.True(JsonElement.DeepEquals(committed, await ReadSuccessAsync(retry)));
+        }
+
         using var facts = JsonDocument.Parse(await ReadFactsAsync(shop, order));
         Assert.Equal(1, facts.RootElement.GetProperty("receipts").GetArrayLength());
         Assert.Equal(1, facts.RootElement.GetProperty("operations").GetArrayLength());
@@ -120,8 +128,15 @@ public sealed partial class PurchaseOrderGateLicensingTests
         var firstPid = await barrier.WaitForArrivalAsync();
         try
         {
-            if (projectionFirst) receipt = PostAsync("FIRST");
-            else projection = RestrictAsync();
+            if (projectionFirst)
+            {
+                receipt = PostAsync("FIRST");
+            }
+            else
+            {
+                projection = RestrictAsync();
+            }
+
             var secondPid = await barrier.WaitForBlockedByAsync(firstPid);
             _output.WriteLine($"Projection first={projectionFirst}: waiter {secondPid}, holder {firstPid}.");
         }
@@ -132,12 +147,20 @@ public sealed partial class PurchaseOrderGateLicensingTests
 
         await projection!;
         if (projectionFirst)
+        {
             await AssertProblemAsync(await receipt!, HttpStatusCode.Forbidden, "Licence.TradingRestricted");
+        }
         else
+        {
             await ReadSuccessAsync(await receipt!);
+        }
 
         var after = await ReadFactsAsync(shop, order);
-        if (projectionFirst) Assert.Equal(before, after);
+        if (projectionFirst)
+        {
+            Assert.Equal(before, after);
+        }
+
         await AssertProblemAsync(await PostAsync("LATER"), HttpStatusCode.Forbidden, "Licence.TradingRestricted");
         Assert.Equal(after, await ReadFactsAsync(shop, order));
     }

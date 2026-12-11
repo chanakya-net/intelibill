@@ -24,7 +24,10 @@ public sealed partial class MoneyReportingTests
         var review = await PreviewAsync(billing, first.Account, request, 4500, "Preserve");
         await ReadAsync(await ApproveAsync(billing, first.Account, request, Command(review, 4500, "Preserve")), HttpStatusCode.Created);
         using (var timeout = await ComplimentaryGrantFixture.PostAsync(billing, path + "/simulator", new { outcome = "Timeout" }))
+        {
             Assert.Equal(HttpStatusCode.OK, timeout.StatusCode);
+        }
+
         await RefundReconciliationTests.PumpRefundsAsync(fixture);
         await PurchaseAsync(second, "Month");
         var full = Window(Instant.AddDays(-1), Instant.AddDays(1));
@@ -43,7 +46,10 @@ public sealed partial class MoneyReportingTests
         // Confirmed after the frozen cutoff: the walk stays on its snapshot and still sees the refund as unknown.
         fixture.At(Instant.AddMinutes(2));
         using (var processed = await ComplimentaryGrantFixture.PostAsync(billing, path + "/simulator", new { outcome = "Processed" }))
+        {
             Assert.Equal(HttpStatusCode.OK, processed.StatusCode);
+        }
+
         await RefundReconciliationTests.PumpRefundsAsync(fixture);
         var rows = await WalkAsync(billing, full, page);
         Assert.Equal(3, rows.Count);

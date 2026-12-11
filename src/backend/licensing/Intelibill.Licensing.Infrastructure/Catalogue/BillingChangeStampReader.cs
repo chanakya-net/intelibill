@@ -29,7 +29,10 @@ public sealed class BillingChangeStampReader(LicensingDbContext db, ICataloguePu
                 || now < proof.IssuedAt
                 || now >= proof.ExpiresAt
                 || proof.ExpiresAt - proof.IssuedAt > TimeSpan.FromSeconds(BillingChangeStampsV1.LifetimeSeconds))
+        {
             return Errors.Billing.DelegationInvalid;
+        }
+
         try
         {
             await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -56,9 +59,15 @@ public sealed class BillingChangeStampReader(LicensingDbContext db, ICataloguePu
                 .SingleOrDefaultAsync(ct) ?? Guid.Empty : (Guid?)null;
             if (proof.AccountId.HasValue
                     && stamp is null)
+            {
                 return Errors.Billing.AccountAccessDenied;
+            }
+
             if (clock.GetUtcNow() >= proof.ExpiresAt)
+            {
                 return Errors.Billing.DelegationInvalid;
+            }
+
             await tx.CommitAsync(ct);
             return new BillingChangeStampsV1(catalogue, stamp?.ToString("N"), memberships?.ToString("N"));
         }

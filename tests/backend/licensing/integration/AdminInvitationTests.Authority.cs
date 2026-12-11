@@ -22,21 +22,40 @@ public sealed partial class AdminInvitationTests
 
         await using var api = Host(provider);
         using (var anonymous = Browser(api))
+        {
             Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(anonymous, InvitationsPath + "/context"));
+        }
+
         using (var forged = Browser(api, provider.Session + "x"))
+        {
             Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(forged, InvitationsPath + "/context"));
+        }
+
         using var owner = Browser(api, provider.Session);
         using (var foreign = await InviteAsync(owner, invitee, "https://elsewhere.test"))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
+        }
+
         using (var csrf = await InviteAsync(owner, invitee, csrf: "forged"))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, csrf.StatusCode);
+        }
 
         // MFA just under five minutes old is honored; at five minutes it is not.
         var token = await ReadTokenAsync(owner, InvitationsPath + "/context");
         provider.Clock.Advance(TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(1));
-        using (var recent = await InviteAsync(owner, invitee, csrf: token)) Assert.Equal(HttpStatusCode.Created, recent.StatusCode);
+        using (var recent = await InviteAsync(owner, invitee, csrf: token))
+        {
+            Assert.Equal(HttpStatusCode.Created, recent.StatusCode);
+        }
+
         provider.Clock.Advance(TimeSpan.FromSeconds(1));
-        using (var stale = await InviteAsync(owner, invitee, csrf: token)) Assert.Equal(HttpStatusCode.Forbidden, stale.StatusCode);
+        using (var stale = await InviteAsync(owner, invitee, csrf: token))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, stale.StatusCode);
+        }
+
         Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(owner, InvitationsPath + "/context"));
         Assert.Single(await mail.ReadAsync(invitee));
     }
@@ -48,11 +67,17 @@ public sealed partial class AdminInvitationTests
         var invitee = NewInvitee();
         await using var api = Host(provider);
         using var owner = Browser(api, provider.Session);
-        using (var issued = await InviteAsync(owner, invitee)) Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
+        using (var issued = await InviteAsync(owner, invitee))
+        {
+            Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
+        }
+
         var token = (await ReadLinkTokensAsync(invitee)).Single();
         using var enrolled = Browser(api);
         using (var accepted = await AcceptAsync(enrolled, token, invitee, NewPassword()))
+        {
             Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        }
 
         // The MFA-pending invitee holds no invitation authority, by cookie, bearer or header.
         Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(enrolled, InvitationsPath + "/context"));
@@ -64,7 +89,9 @@ public sealed partial class AdminInvitationTests
         request.Content = System.Net.Http.Json.JsonContent.Create(new { email = NewInvitee() });
         using (var anonymous = Browser(api))
         using (var refused = await anonymous.SendAsync(request))
+        {
             Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        }
 
         // The owner's synthesized MFA is the fixture's only enrolled identity; without it, issuance fails closed.
         var csrf = await ReadTokenAsync(owner, InvitationsPath + "/context");
@@ -72,7 +99,10 @@ public sealed partial class AdminInvitationTests
             "UPDATE admin_identities SET mfa_enrolled_at = NULL");
         Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(owner, InvitationsPath + "/context"));
         using (var unenrolled = await InviteAsync(owner, NewInvitee(), csrf: csrf))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, unenrolled.StatusCode);
+        }
+
         Assert.Equal(1L, await ScalarAsync(provider.Runtime, "SELECT count(*) FROM admin_invitations"));
     }
 
@@ -90,7 +120,9 @@ public sealed partial class AdminInvitationTests
         {
             // Compose passes the unset fixture as empty values.
             foreach (var key in settings.Keys.Where(key => key.StartsWith("AdminFixtures:", StringComparison.Ordinal)).ToArray())
+            {
                 settings[key] = "";
+            }
         }, environment: "Production");
         using var browser = Browser(unconfigured, provider.Session);
         Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(browser, InvitationsPath + "/context"));

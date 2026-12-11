@@ -29,7 +29,9 @@ public sealed partial class ReminderSuppressionTests
         var deadline = expected.StartsWith("Grace", StringComparison.Ordinal) ? Start.AddMonths(1).AddDays(7) : Start.AddMonths(1);
         Assert.Contains($"IST ({deadline:O} UTC)", body);
         if (ticks != 0)
+        {
             Assert.DoesNotContain("before paid term ends", body, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -99,9 +101,14 @@ public sealed partial class ReminderSuppressionTests
         Assert.Empty(await mailpit.ReadAsync(package.Shops[1].Email));
         var messages = await mailpit.ReadAsync(package.Payer.Email);
         if (allShops)
+        {
             Assert.Empty(messages);
+        }
         else
+        {
             Assert.Contains("renewing does not lift a suspension", Assert.Single(messages));
+        }
+
         var reason = await paid.ScalarAsync($"""
             SELECT e.reason FROM notification_email_events e JOIN notification_email_deliveries d ON d.id = e.delivery_id
                 JOIN notification_jobs j ON j.id = d.job_id

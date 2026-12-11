@@ -8,7 +8,9 @@ public sealed partial class RefundApprovalBrowserTests
         Guid confirmation, Dictionary<string, string> targets)
     {
         foreach (var (key, amount) in new[] { ("FIRST_HOLD", 3500), ("LAST_HOLD", 4000) })
+        {
             targets[key] = (await RefundApprovalTests.RequestRefundAsync(package, order, confirmation, amount)).ToString("D");
+        }
         // Fill the intervening intake pages using the verified receipt and the persisted request shape.
         await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, $"""
             INSERT INTO public.refund_requests

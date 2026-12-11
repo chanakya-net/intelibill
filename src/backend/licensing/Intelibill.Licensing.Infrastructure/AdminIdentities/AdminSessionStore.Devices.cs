@@ -15,7 +15,11 @@ internal sealed partial class AdminSessionStore
         await using var transaction = await context.Database.BeginTransactionAsync(token);
         await context.SetLockTimeoutAsync(LockWait.Brief, token);
         var scope = await LockDevicesAsync(caller, caller.SessionId, token);
-        if (scope.Caller is null) return Errors.Admin.SessionEnded;
+        if (scope.Caller is null)
+        {
+            return Errors.Admin.SessionEnded;
+        }
+
         var rows = await ReadLiveDevicesAsync(caller, scope.Now, pageSize, seek, token);
         context.Add(audit.Create(BootstrapAuditAction.DeviceSessionsInspected, scope.Now,
             AuditActor.Administrator, AuditReason.DeviceSessionsInspected, caller.AdminId));
@@ -33,8 +37,11 @@ internal sealed partial class AdminSessionStore
             session.AdminId == caller.AdminId && session.RevokedAt == null && session.MfaVerifiedAt <= now
             && session.CreatedAt > now - AdminSession.AbsoluteLifetime && session.LastSeenAt > now - AdminSession.IdleLifetime);
         if (seek is not null)
+        {
             rows = rows.Where(session => EF.Functions.LessThan(
                 ValueTuple.Create(session.CreatedAt, session.Id), ValueTuple.Create(seek.CreatedAt, seek.Id)));
+        }
+
         return rows.OrderByDescending(session => session.CreatedAt).ThenByDescending(session => session.Id)
             .Take(pageSize + 1).Select(session => new AdminDeviceSession(session.Id, session.Id == caller.SessionId,
                 session.CreatedAt, session.LastSeenAt, session.CreatedAt + AdminSession.AbsoluteLifetime)).ToListAsync(token);
@@ -46,7 +53,10 @@ internal sealed partial class AdminSessionStore
         await using var transaction = await context.Database.BeginTransactionAsync(token);
         await context.SetLockTimeoutAsync(LockWait.Brief, token);
         var scope = await LockDevicesAsync(caller, targetId, token);
-        if (scope.Caller is null) return Errors.Admin.SessionEnded;
+        if (scope.Caller is null)
+        {
+            return Errors.Admin.SessionEnded;
+        }
 
         var outcome = await RevokeLockedDeviceAsync(caller, scope, reason, token);
         await context.SaveChangesAsync(token);
@@ -59,7 +69,11 @@ internal sealed partial class AdminSessionStore
         await using var transaction = await context.Database.BeginTransactionAsync(token);
         await context.SetLockTimeoutAsync(LockWait.Brief, token);
         var scope = await LockDevicesAsync(caller, caller.SessionId, token);
-        if (scope.Caller is null) return;
+        if (scope.Caller is null)
+        {
+            return;
+        }
+
         await AdminSessionRevocation.StageAsync(context, audit, scope.Caller, scope.Now,
             BootstrapAuditAction.DeviceSignedOut, AuditReason.SignedOut, token);
         await context.SaveChangesAsync(token);
@@ -70,9 +84,15 @@ internal sealed partial class AdminSessionStore
         AuditReason reason, CancellationToken token)
     {
         if (scope.Target is null)
+        {
             return Denied(caller, scope.Now, AuditReason.ScopeUnavailable, Errors.Admin.SessionNotFound);
+        }
+
         if (scope.Target.Id != caller.SessionId && !new ProviderActor(caller.AdminId, scope.Caller!.MfaVerifiedAt).HasRecentMfa(scope.Now))
+        {
             return Denied(caller, scope.Now, AuditReason.RecentMfaRequired, Errors.Admin.DeviceSessionRecentMfaRequired);
+        }
+
         await AdminSessionRevocation.StageAsync(context, audit, scope.Target, scope.Now,
             BootstrapAuditAction.DeviceSessionRevoked, reason, token);
         return Result.Success;
@@ -89,7 +109,9 @@ internal sealed partial class AdminSessionStore
     {
         var admins = await context.Set<AdminIdentity>().Where(row => row.Id == caller.AdminId).ForUpdate().ToListAsync(token);
         if (admins.SingleOrDefault() is not { DeactivatedAt: null, MfaEnrolledAt: not null })
+        {
             return new(null, null, clock.GetUtcNow());
+        }
 
         var devices = await context
             .Set<AdminSession>()

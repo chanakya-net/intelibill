@@ -32,13 +32,19 @@ internal sealed class FakeSessionAuthority : ILiveSessionAuthority
         Calls++;
 
         if (Failure is not null && Calls > FailAfter)
+        {
             return Task.FromException<bool>(Failure);
+        }
 
         if (!LiveSessions.Contains(claims.SessionId))
+        {
             return Task.FromResult(false);
+        }
 
         if (claims.ActiveShopId is null)
+        {
             return Task.FromResult(true);
+        }
 
         return Task.FromResult(
             LiveMemberships.Contains((claims.UserId, claims.ActiveShopId.Value, claims.ActiveShopRole ?? string.Empty)));

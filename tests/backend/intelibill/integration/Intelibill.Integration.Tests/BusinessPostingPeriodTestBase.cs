@@ -182,7 +182,10 @@ public abstract class BusinessPostingPeriodTestBase(
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters)
+        {
             command.Parameters.AddWithValue(name, value);
+        }
+
         var scalar = (await command.ExecuteScalarAsync())!;
         return scalar is DateTime instant && typeof(T) == typeof(DateTimeOffset)
             ? (T)(object)new DateTimeOffset(DateTime.SpecifyKind(instant, DateTimeKind.Utc))
@@ -225,7 +228,9 @@ public abstract class BusinessPostingPeriodTestBase(
                 """,
                 ("lockStatement", lockStatement));
             if (waiting > 0)
+            {
                 return;
+            }
 
             await Task.Delay(50);
         }
@@ -315,7 +320,9 @@ public abstract class BusinessPostingPeriodTestBase(
         public async ValueTask DisposeAsync()
         {
             if (!_finished)
+            {
                 await _transaction.RollbackAsync();
+            }
 
             await _transaction.DisposeAsync();
             await _scope.DisposeAsync();
@@ -417,7 +424,10 @@ public abstract class BusinessPostingPeriodTestBase(
         using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", shop.Token);
         if (body is not null)
+        {
             request.Content = JsonContent.Create(body);
+        }
+
         return await shop.Client.SendAsync(request);
     }
 
@@ -583,7 +593,10 @@ public abstract class BusinessPostingPeriodTestBase(
         var column = header.CellsUsed().First(c => c.GetString() == "Invoice #").Address.ColumnNumber;
         var numbers = new List<string>();
         for (var row = header.RowNumber() + 1; !sheet.Cell(row, column).IsEmpty(); row++)
+        {
             numbers.Add(sheet.Cell(row, column).GetString());
+        }
+
         return numbers.Where(n => n != "Returns on earlier sales").ToList();
     }
 
@@ -594,7 +607,10 @@ public abstract class BusinessPostingPeriodTestBase(
         var header = sheet.RowsUsed().First(r => r.Cell(1).GetString() == "Posting Date").RowNumber();
         var rows = new List<AdjustmentRow>();
         for (var row = header + 1; !sheet.Cell(row, 3).IsEmpty(); row++)
+        {
             rows.Add(new AdjustmentRow(sheet.Cell(row, 2).GetString(), sheet.Cell(row, 4).GetString()));
+        }
+
         return rows;
     }
 

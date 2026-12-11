@@ -137,7 +137,10 @@ public sealed partial class AuditHistoryTests
         using var owner = await SignInOwnerAsync(api, clock);
         foreach (var query in new[] { "?pageSize=101", "?pageSize=0", "?action=unknown", "?cursor=!", "?fromUtc=2026-11-14T12:00:00",
                      "?fromUtc=2026-11-14T12:00:00Z&toUtc=2026-11-14T12:00:00Z" })
+        {
             await AssertStatusAsync(owner, Audit + query, HttpStatusCode.BadRequest);
+        }
+
         foreach (var method in new[] { HttpMethod.Post, HttpMethod.Delete, HttpMethod.Patch, HttpMethod.Put })
         {
             using var response = await owner.SendAsync(method, Audit);

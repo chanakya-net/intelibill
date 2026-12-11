@@ -45,7 +45,10 @@ public class ExpiryPolicyTests
     {
         var decision = ExpiryPolicyEvaluator.Evaluate(Facts(Today), Policy(inclusive: inclusive), 2, Today.AddDays(elapsed));
         Assert.Equal(allowed, decision.Allowed);
-        if (!allowed) Assert.Equal("Expiry.Expired", decision.ReasonCode);
+        if (!allowed)
+        {
+            Assert.Equal("Expiry.Expired", decision.ReasonCode);
+        }
     }
 
     [Theory]

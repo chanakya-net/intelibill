@@ -30,19 +30,27 @@ public sealed class PreviewSaleQueryHandler(
         CancellationToken cancellationToken)
     {
         if (query.Items is null || query.Items.Count == 0)
+        {
             return Errors.Sale.ItemsRequired;
+        }
 
         var user = await userRepository.GetByIdAsync(query.ActorUserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.ActorUserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var mode = SalesGstPolicy.From(shop.TaxRegime);
         var recordSaleItems = MapToRecordSaleItems(query);
@@ -50,7 +58,11 @@ public sealed class PreviewSaleQueryHandler(
         return await PostingTransaction.RunAsync<SalePreviewDto>(unitOfWork, async ct =>
         {
             var locked = await expiryFence.AcquireAsync(query.ShopId, false, ct);
-            if (locked.IsError) return locked.Errors;
+            if (locked.IsError)
+            {
+                return locked.Errors;
+            }
+
             var evaluatedAt = businessClock.UtcNow;
             var businessDate = businessClock.GetBusinessDate(evaluatedAt, shop.BusinessTimeZoneId);
             var validationWarnings = new List<string>();
@@ -62,19 +74,25 @@ public sealed class PreviewSaleQueryHandler(
                 mode: mode);
 
             if (validationOrError.IsError)
+            {
                 return validationOrError.Errors;
+            }
 
             var validatedLines = validationOrError.Value.Lines;
             var hsnCheck = SaleLineHsn.CheckClientAgrees(validatedLines, mode);
             if (hsnCheck.IsError)
+            {
                 return hsnCheck.Errors;
+            }
 
             var pricingRequest = RecordSaleLineMapping.BuildPricingRequest(
                 query.ShopId, evaluatedAt, validatedLines, query.SaleDiscount, mode);
 
             var pricingOrError = await pricingCalculator.CalculateAsync(pricingRequest, cancellationToken);
             if (pricingOrError.IsError)
+            {
                 return pricingOrError.Errors;
+            }
 
             var pricing = pricingOrError.Value;
 

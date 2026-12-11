@@ -37,30 +37,38 @@ internal sealed class MerchantBillingDelegationIssuer(
     {
         using var key = await keys.ResolveAsync(cancellationToken);
         if (key is null)
+        {
             return MerchantBillingErrors.Unavailable;
+        }
 
         var session = caller.Session;
         if (!await authority.IsValidAsync(session, cancellationToken))
+        {
             return MerchantBillingErrors.SessionInvalid;
+        }
 
         var sessionExpiry = await (from current in db.AuthSessions.AsNoTracking()
-            join actor in db.Users.AsNoTracking() on current.UserId equals actor.Id
-            where current.Id == session.SessionId && actor.Id == session.UserId
-                && current.RevokedAt == null && current.ActiveShopId == session.ActiveShopId
-                && current.SecurityVersion == session.SecurityVersion && actor.SecurityVersion == session.SecurityVersion
-                && actor.IsLoginEnabled && ((actor.Email != null && actor.IsEmailVerified) ||
-                    (actor.PhoneNumber != null && actor.IsPhoneVerified))
-            select (DateTimeOffset?)current.ExpiresAt).SingleOrDefaultAsync(cancellationToken);
+                                   join actor in db.Users.AsNoTracking() on current.UserId equals actor.Id
+                                   where current.Id == session.SessionId && actor.Id == session.UserId
+                                       && current.RevokedAt == null && current.ActiveShopId == session.ActiveShopId
+                                       && current.SecurityVersion == session.SecurityVersion && actor.SecurityVersion == session.SecurityVersion
+                                       && actor.IsLoginEnabled && ((actor.Email != null && actor.IsEmailVerified) ||
+                                           (actor.PhoneNumber != null && actor.IsPhoneVerified))
+                                   select (DateTimeOffset?)current.ExpiresAt).SingleOrDefaultAsync(cancellationToken);
 
         if (sessionExpiry is null)
+        {
             return MerchantBillingErrors.SessionInvalid;
+        }
 
         var issued = clock.GetUtcNow().ToUnixTimeSeconds();
         var lifetime = BillingChangeStampsV1.IsObservation(intent.Action) ? BillingChangeStampsV1.LifetimeSeconds : MerchantBillingDelegationV1.LifetimeSeconds;
         var expiry = Math.Min(Math.Min(sessionExpiry.Value.ToUnixTimeSeconds(), caller.AccessExpiry),
             issued + lifetime);
         if (expiry <= issued)
+        {
             return MerchantBillingErrors.SessionInvalid;
+        }
 
         var signingInput = EncodeSigningInput(key.Id, session.UserId, intent, requestId, issued, expiry);
         var signature = await key.SignAsync(Encoding.ASCII.GetBytes(signingInput), cancellationToken);
@@ -78,7 +86,10 @@ internal sealed class MerchantBillingDelegationIssuer(
             ? JsonSerializer.SerializeToUtf8Bytes(new MerchantBillingAssertionV1(
                 actorId, account, requestId, Guid.NewGuid(), issued, expiry)
             {
-                Action = intent.Action, Method = intent.Method.Method, Path = intent.Path, BodySha256 = intent.BodySha256,
+                Action = intent.Action,
+                Method = intent.Method.Method,
+                Path = intent.Path,
+                BodySha256 = intent.BodySha256,
             })
             : JsonSerializer.SerializeToUtf8Bytes(new MerchantBillingActorAssertionV1(actorId, intent.Action,
                 intent.Method.Method, intent.Path, intent.BodySha256, requestId, Guid.NewGuid(), issued, expiry));

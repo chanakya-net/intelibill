@@ -18,12 +18,19 @@ public sealed partial class ReviewedShopReopeningTests
         var (owner, account, route) = await CloseAsync(fixture, clock.Now, till: true);
         var closed = await fixture.LatestSnapshotAsync(owner.ShopId);
         await fixture.DrainAsync(source: false);
-        if (activated) await ActivateAsync(fixture, owner);
+        if (activated)
+        {
+            await ActivateAsync(fixture, owner);
+        }
+
         if (!reordered)
         {
             await fixture.DrainAsync(source: true);
             await AssertUnprovedReopeningRejectedAsync(fixture, closed);
-            if (activated) await AssertTradingHeldAsync(owner);
+            if (activated)
+            {
+                await AssertTradingHeldAsync(owner);
+            }
         }
         using var admin = await SignInAsync(fixture);
         var impact = await PreviewAsync(admin, route);
@@ -67,10 +74,16 @@ public sealed partial class ReviewedShopReopeningTests
     {
         foreach (var cutoff in new long?[] { null, closed.Shop!.Revision - 1 })
         {
-            var forged = closed with { EventId = Guid.NewGuid(), Shop = closed.Shop with
+            var forged = closed with
             {
-                Revision = closed.Shop.Revision + 1, State = "Active", ReopenedRevision = cutoff,
-            } };
+                EventId = Guid.NewGuid(),
+                Shop = closed.Shop with
+                {
+                    Revision = closed.Shop.Revision + 1,
+                    State = "Active",
+                    ReopenedRevision = cutoff,
+                }
+            };
             var (http, receipt) = await fixture.SendAsync(forged);
             http.Dispose();
             Assert.Equal("ConflictingShopScope", receipt?.Disposition);
@@ -104,7 +117,10 @@ public sealed partial class ReviewedShopReopeningTests
         Assert.Equal(partial || enforced.HasValue ? false : true, status.GetProperty("observeOnly").GetBoolean());
         Assert.Equal(received && !partial, status.TryGetProperty("reopenedVersion", out _));
         Assert.False(status.TryGetProperty("reopeningRequiredRevision", out _));
-        if (partial) Assert.True(status.GetProperty("closureEnforced").GetBoolean());
+        if (partial)
+        {
+            Assert.True(status.GetProperty("closureEnforced").GetBoolean());
+        }
     }
 
     private static async Task AssertPropagationAsync(SessionRefreshCookieBrowser admin, Guid account, string expected)

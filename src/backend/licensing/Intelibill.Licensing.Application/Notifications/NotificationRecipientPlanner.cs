@@ -202,7 +202,9 @@ internal static class NotificationRecipientPlanner
         HashSet<Guid> commercialUserIds)
     {
         if (!member.IsLoginEnabled || (!member.IsEmailVerified && !member.IsPhoneVerified))
+        {
             return null;
+        }
 
         var isShopOwner = string.Equals(member.ShopRole, "Owner", StringComparison.Ordinal);
         var audience = isShopOwner
@@ -258,9 +260,14 @@ internal static class NotificationRecipientPlanner
         foreach (var member in context.ActiveMembers.OrderBy(item => item.MerchantUserId))
         {
             if (!verifiedActors.TryGetValue(member.MerchantUserId, out var actor))
+            {
                 continue;
+            }
+
             if (!actor.IsLoginEnabled || (!actor.IsEmailVerified && !actor.IsPhoneVerified))
+            {
                 continue;
+            }
 
             var verifiedEmail = actor.IsEmailVerified && !string.IsNullOrWhiteSpace(actor.VerifiedEmail)
                 ? NotificationPlanner.NormalizeEmail(actor.VerifiedEmail)
@@ -273,7 +280,9 @@ internal static class NotificationRecipientPlanner
 
             coveredUsers.Add(member.MerchantUserId);
             if (verifiedEmail is not null)
+            {
                 coveredEmails.Add(verifiedEmail);
+            }
 
             recipients.Add(new ResolvedCommercialRecipient(
                 NotificationPlanner.UserRecipientKey(member.MerchantUserId),
@@ -303,7 +312,9 @@ internal static class NotificationRecipientPlanner
                 ? TryResolveIdentityContact(contact, userId, verifiedActors, coveredUsers, coveredEmails)
                 : TryResolveStandaloneContact(contact, coveredEmails);
             if (resolved is not null)
+            {
                 recipients.Add(resolved);
+            }
         }
     }
 
@@ -316,7 +327,10 @@ internal static class NotificationRecipientPlanner
     {
         var normalizedEmail = NotificationPlanner.NormalizeEmail(contact.NormalizedEmail);
         if (coveredUsers.Contains(userId) || coveredEmails.Contains(normalizedEmail))
+        {
             return null;
+        }
+
         if (!verifiedActors.TryGetValue(userId, out var actor)
             || !actor.IsLoginEnabled
             || !actor.IsEmailVerified
@@ -352,7 +366,9 @@ internal static class NotificationRecipientPlanner
     {
         var normalizedEmail = NotificationPlanner.NormalizeEmail(contact.NormalizedEmail);
         if (!coveredEmails.Add(normalizedEmail))
+        {
             return null;
+        }
 
         return new ResolvedCommercialRecipient(
             NotificationPlanner.EmailRecipientKey(normalizedEmail),

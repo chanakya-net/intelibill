@@ -26,7 +26,9 @@ public sealed partial class SlotAssignmentTests
         await delivery.DrainAsync(false);
         var staff = new List<Guid>();
         for (var i = 0; i < 5; i++)
+        {
             staff.Add((await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, shop.ShopId)).UserId);
+        }
 
         // Deliveries are signed and judged at the licensing instant; member sessions stay on the session clock.
         var clock = fixture.Hosts.Fixture.Clock;

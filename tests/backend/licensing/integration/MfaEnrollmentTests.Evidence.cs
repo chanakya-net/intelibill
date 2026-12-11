@@ -87,7 +87,10 @@ public sealed partial class MfaEnrollmentTests
             var value = alphabet.IndexOf(setup[character], StringComparison.Ordinal) << 10
                 | alphabet.IndexOf(setup[character + 1], StringComparison.Ordinal) << 5;
             if (character + 2 < setup.Length)
+            {
                 value |= alphabet.IndexOf(setup[character + 2], StringComparison.Ordinal);
+            }
+
             return (byte)(value >> (7 - bit % 5));
         }).ToArray();
     }

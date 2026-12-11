@@ -122,24 +122,24 @@ public abstract class GstReturnTestBase(
         DateTimeOffset soldAt,
         Guid issuer,
         Guid? customerId = null) => new
-    {
-        clientSaleId,
-        invoiceNumber,
-        customerId,
-        soldAt,
-        paymentMethod = (int)PaymentMethod.Cash,
-        paidAmount = 118m,
-        dueAmount = 0m,
-        subtotalBeforeDiscount = 100m,
-        totalBeforeDiscount = 118m,
-        totalDiscountAmount = 0m,
-        totalTaxAmount = 18m,
-        totalAmount = 118m,
-        saleDiscountOverrideType = (int)InstantDiscountType.None,
-        saleDiscountOverrideValue = 0m,
-        calculationVersion = 1,
-        issuedByUserId = issuer,
-        items = new[]
+        {
+            clientSaleId,
+            invoiceNumber,
+            customerId,
+            soldAt,
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 118m,
+            dueAmount = 0m,
+            subtotalBeforeDiscount = 100m,
+            totalBeforeDiscount = 118m,
+            totalDiscountAmount = 0m,
+            totalTaxAmount = 18m,
+            totalAmount = 118m,
+            saleDiscountOverrideType = (int)InstantDiscountType.None,
+            saleDiscountOverrideValue = 0m,
+            calculationVersion = 1,
+            issuedByUserId = issuer,
+            items = new[]
         {
             new
             {
@@ -164,7 +164,7 @@ public abstract class GstReturnTestBase(
                 itemDiscountOverrideValue = 0m,
             },
         },
-    };
+        };
 
     private protected static void AssertOfflineSynced(JsonElement syncResult)
     {

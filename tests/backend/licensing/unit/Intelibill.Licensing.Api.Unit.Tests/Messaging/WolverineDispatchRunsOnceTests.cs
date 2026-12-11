@@ -90,7 +90,9 @@ public sealed partial class WolverineDispatchRunsOnceTests
                 finally
                 {
                     if (Guid.TryParse(context.Request.Query["id"], out var id))
+                    {
                         recorder.For(id).Finished.TrySetResult(context.Response.StatusCode);
+                    }
                 }
             });
             next(app);
@@ -126,7 +128,9 @@ public sealed partial class WolverineDispatchRunsOnceTests
                 Func<TState, Exception?, string> formatter)
             {
                 if (IsEnabled(logLevel))
+                {
                     events.Enqueue($"{name} {logLevel} {eventId.Name} {exception?.GetType().Name}");
+                }
             }
         }
     }

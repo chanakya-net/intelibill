@@ -57,9 +57,15 @@ internal sealed class IdentityMailReadinessCheck(IIdentityMailOutbox outbox, Npg
             ["oldestPendingSeconds"] = (long)oldestPending.TotalSeconds,
         };
         if (exhausted > 0)
+        {
             return HealthCheckResult.Degraded("Identity mail has messages that exhausted their delivery attempts.", data: data);
+        }
+
         if (oldestPending > BacklogThreshold)
+        {
             return HealthCheckResult.Degraded("Identity mail delivery is behind.", data: data);
+        }
+
         return HealthCheckResult.Healthy(data: data);
     }
 }

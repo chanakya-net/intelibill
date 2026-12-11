@@ -42,8 +42,12 @@ public sealed partial class EnforcementAcceptanceLicensingTests
     {
         using var response = await client.PostAsJsonAsync("/api/suppliers", new
         {
-            name = "Purchase supplier", address = "42 MG Road", city = "Bengaluru", stateCode = "29",
-            pin = "560001", isActive = true,
+            name = "Purchase supplier",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            stateCode = "29",
+            pin = "560001",
+            isActive = true,
         }, Ct);
         return (await ReadSuccessAsync(response)).GetProperty("supplierId").GetGuid();
     }
@@ -56,22 +60,28 @@ public sealed partial class EnforcementAcceptanceLicensingTests
             .Select(row => new { row.ItemId, row.Item.Barcode }).SingleAsync(Ct);
         using var created = await client.PostAsJsonAsync("/api/purchase-orders", new
         {
-            supplierId = supplier, notes = "Existing order",
+            supplierId = supplier,
+            notes = "Existing order",
             lines = new[] { new { item.ItemId, description = "Existing item", expectedQuantity = 10, unitCost = 1m } },
         }, Ct);
         var draft = await ReadSuccessAsync(created);
         var id = draft.GetProperty("purchaseOrderId").GetGuid();
         if (action == "purchase-draft-delete")
+        {
             return (id, () => client.DeleteAsync($"/api/purchase-orders/{id:D}", Ct));
+        }
 
         using var placed = await client.PostAsync($"/api/purchase-orders/{id:D}/place", null, Ct);
         await ReadSuccessAsync(placed);
         if (action == "purchase-order-cancel")
+        {
             return (id, () => client.PostAsJsonAsync($"/api/purchase-orders/{id:D}/cancel", new { reason = "Order withdrawn" }, Ct));
+        }
 
         using var receipt = await client.PostAsJsonAsync($"/api/purchase-orders/{id:D}/receipts", new
         {
-            operationId = Guid.NewGuid(), receivedAt = _clock.Now,
+            operationId = Guid.NewGuid(),
+            receivedAt = _clock.Now,
             lines = new[] { new
             {
                 purchaseOrderLineId = draft.GetProperty("lines")[0].GetProperty("lineId").GetGuid(),

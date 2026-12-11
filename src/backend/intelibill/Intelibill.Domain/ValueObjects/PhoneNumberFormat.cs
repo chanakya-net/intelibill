@@ -26,24 +26,32 @@ public static class PhoneNumberFormat
     {
         e164 = string.Empty;
         if (string.IsNullOrWhiteSpace(input))
+        {
             return false;
+        }
 
         var compact = Compact(input);
         if (compact.Length == 0)
+        {
             return false;
+        }
 
         if (compact[0] == '+')
         {
             var digits = compact[1..];
             if (!IsDigits(digits) || digits.Length < MinDigits || digits.Length > MaxDigits || digits[0] == '0')
+            {
                 return false;
+            }
 
             e164 = "+" + digits;
             return true;
         }
 
         if (!IsDigits(compact))
+        {
             return false;
+        }
 
         return TryNational(compact, defaultCountryCode?.Trim(), out e164);
     }
@@ -55,10 +63,14 @@ public static class PhoneNumberFormat
     public static string Mask(string e164)
     {
         if (string.IsNullOrEmpty(e164))
+        {
             return string.Empty;
+        }
 
         if (e164.Length <= 6)
+        {
             return new string('•', e164.Length);
+        }
 
         return string.Concat(e164.AsSpan(0, 3), new string('•', e164.Length - 6), e164.AsSpan(e164.Length - 3));
     }
@@ -92,7 +104,9 @@ public static class PhoneNumberFormat
         foreach (var character in input)
         {
             if (char.IsWhiteSpace(character) || character is '-' or '(' or ')' or '.' or ' ')
+            {
                 continue;
+            }
 
             buffer[length++] = character;
         }
@@ -103,14 +117,18 @@ public static class PhoneNumberFormat
     private static bool IsDigits(string value)
     {
         if (value.Length == 0)
+        {
             return false;
+        }
 
         foreach (var character in value)
         {
             // Only ASCII digits: a Devanagari or Arabic-Indic digit parses as a number but is not
             // what a carrier will dial.
             if (character is < '0' or > '9')
+            {
                 return false;
+            }
         }
 
         return true;

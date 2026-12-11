@@ -1,5 +1,6 @@
 using Intelibill.Domain.Entities;
 namespace Intelibill.Domain.Interfaces.Repositories;
+
 public interface IOfflineExpiryEvidenceRepository
 {
     Task<OfflineExpiryEvidence?> GetAsync(Guid shopId, Guid evidenceId, CancellationToken ct);

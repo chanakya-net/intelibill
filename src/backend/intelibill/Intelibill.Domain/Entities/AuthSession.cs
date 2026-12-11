@@ -72,7 +72,9 @@ public sealed class AuthSession : BaseEntity
         Touch(now);
 
         if (ActiveShopId == activeShopId)
+        {
             return;
+        }
 
         ActiveShopId = activeShopId;
         ScopeVersion++;
@@ -81,7 +83,9 @@ public sealed class AuthSession : BaseEntity
     public void Touch(DateTimeOffset now)
     {
         if (now > LastSeenAt)
+        {
             LastSeenAt = now;
+        }
     }
 
     /// <summary>
@@ -92,7 +96,9 @@ public sealed class AuthSession : BaseEntity
     public void ExtendTo(DateTimeOffset expiresAt)
     {
         if (RevokedAt is not null || expiresAt <= ExpiresAt)
+        {
             return;
+        }
 
         ExpiresAt = expiresAt;
     }
@@ -104,7 +110,9 @@ public sealed class AuthSession : BaseEntity
     public void Revoke(string reason, DateTimeOffset now)
     {
         if (RevokedAt is not null)
+        {
             return;
+        }
 
         RevokedAt = now;
         RevocationReason = reason;

@@ -33,7 +33,10 @@ internal sealed class PhoneChallengeRepository(ApplicationDbContext db, IUnitOfW
                 (x.Destination == destination || (userId != null && x.UserId == userId)))
             .ToListAsync(ct);
 
-        foreach (var challenge in open) challenge.Consume(now);
+        foreach (var challenge in open)
+        {
+            challenge.Consume(now);
+        }
     }
 
     public async Task<bool> HasSendBudgetAsync(

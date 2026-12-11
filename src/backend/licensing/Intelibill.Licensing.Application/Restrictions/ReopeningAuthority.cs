@@ -23,10 +23,20 @@ internal static class ReopeningAuthority
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now) ||
             actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
+        {
             return Errors.Admin.SessionEnded;
-        if (!actor.Capabilities.HasFlag(AdminCapability.LicensingManager)) return Errors.Reopening.AccessDenied;
+        }
+
+        if (!actor.Capabilities.HasFlag(AdminCapability.LicensingManager))
+        {
+            return Errors.Reopening.AccessDenied;
+        }
+
         if (recentMfa && !new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))
+        {
             return Errors.Reopening.RecentMfaRequired;
+        }
+
         return session.MfaVerifiedAt;
     }
 }

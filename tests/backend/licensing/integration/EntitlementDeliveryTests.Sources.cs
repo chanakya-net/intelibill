@@ -45,9 +45,13 @@ public sealed partial class EntitlementDeliveryTests
         var preview = await CatalogueAdminFixture.BodyAsync(previewResponse);
         var operation = new
         {
-            operationKey = Guid.NewGuid(), endsAt = end, reason, reviewReference = reference,
+            operationKey = Guid.NewGuid(),
+            endsAt = end,
+            reason,
+            reviewReference = reference,
             currentVersion = preview.GetProperty("currentVersion").GetInt64(),
-            sourceHash = preview.GetProperty("sourceHash").GetString(), confirmed = true,
+            sourceHash = preview.GetProperty("sourceHash").GetString(),
+            confirmed = true,
         };
         using var created = await ComplimentaryGrantFixture.PostAsync(manager, path, operation);
         Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync());

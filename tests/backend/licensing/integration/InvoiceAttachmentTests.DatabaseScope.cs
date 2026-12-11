@@ -82,7 +82,10 @@ public sealed partial class InvoiceAttachmentTests
                 """, connection, transaction);
             foreach (var value in new[] { account.ToString("D"), quote.OrderId.ToString("D"),
                 actor?.Admin.ToString("D") ?? "", actor?.Session.ToString("D") ?? "" })
+            {
                 scope.Parameters.AddWithValue(value);
+            }
+
             await scope.ExecuteNonQueryAsync();
             return new(connection, transaction);
         }
@@ -108,7 +111,10 @@ public sealed partial class InvoiceAttachmentTests
             foreach (var value in new object[] { quote.AccountId, quote.OrderId, fault == "version" ? 2 : 1,
                 bytes.Length + (fault == "length" ? 1 : 0), fault == "hash" ? new string('b', 64) : Hash(bytes),
                 bytes, IssueDate, actor.Admin, actor.Session, actor.Mfa, Instant })
+            {
                 insert.Parameters.AddWithValue(value);
+            }
+
             Assert.Equal(1, await insert.ExecuteNonQueryAsync());
         }
 

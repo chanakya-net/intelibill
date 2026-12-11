@@ -49,7 +49,11 @@ public sealed partial class SaleCancellationGateLicensingTests(PostgreSqlTestFix
         await RegisterAsync(client);
         using var created = await client.PostAsJsonAsync("/api/shops", new
         {
-            name = "SaleCancellationGate merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name = "SaleCancellationGate merchant",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         }, Ct);
         var token = (await ReadSuccessAsync(created)).GetProperty("accessToken").GetString()!;
@@ -59,8 +63,13 @@ public sealed partial class SaleCancellationGateLicensingTests(PostgreSqlTestFix
 
     private static async Task RegisterAsync(HttpClient client, string? email = null)
     {
-        using var enroll = await client.EnrollAsync(new { email = email ?? $"sale-cancellation-gate-{Guid.NewGuid():N}@fixture.test",
-            password = "Pass123!Aa", firstName = "Test", lastName = "Owner" });
+        using var enroll = await client.EnrollAsync(new
+        {
+            email = email ?? $"sale-cancellation-gate-{Guid.NewGuid():N}@fixture.test",
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "Owner"
+        });
         client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString());
     }
 
@@ -87,6 +96,7 @@ public sealed partial class SaleCancellationGateLicensingTests(PostgreSqlTestFix
         var binding = new Binding(shop, account ?? Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -95,6 +105,8 @@ public sealed partial class SaleCancellationGateLicensingTests(PostgreSqlTestFix
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {binding.Term}, {"SaleCancellationGate merchant"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
+        }
+
         return binding;
     }
 
@@ -169,7 +181,11 @@ public sealed partial class SaleCancellationGateLicensingTests(PostgreSqlTestFix
         var total = 200m + 2 * tax;
         var soldService = service ? Service.Create(shop, "SUGAR", "Frozen sugar", null, 100m, null,
             tax, false, true, actor) : null;
-        if (soldService is not null) db.Add(soldService);
+        if (soldService is not null)
+        {
+            db.Add(soldService);
+        }
+
         var line = new SaleLineInput(shop, service ? SaleLineType.Service : SaleLineType.Goods,
             service ? null : item.Id, service ? null : batch.Id, soldService?.Id, "Frozen sugar", "SUGAR",
             1m, service ? 0m : cost, 100m, service ? 0m : 100m, tax, false, false);
@@ -181,8 +197,16 @@ public sealed partial class SaleCancellationGateLicensingTests(PostgreSqlTestFix
             new(0m, 200m, [], 2 * tax, 0m, total), [InvoiceDeclaration.NotRegisteredUnderGst], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
             GstReturnMonth.Of(sale.BusinessDate));
         db.AddRange(customer, item, batch, stock, sale);
-        if (offline) db.Entry(sale).Property(x => x.Source).CurrentValue = SaleSource.Offline;
-        if (paid < total) db.Add(CustomerLedgerEntry.Create(shop, customer.Id, sale.Id, CustomerLedgerEntryType.SaleDue, total - paid, sale.BusinessDate, null, actor).Value);
+        if (offline)
+        {
+            db.Entry(sale).Property(x => x.Source).CurrentValue = SaleSource.Offline;
+        }
+
+        if (paid < total)
+        {
+            db.Add(CustomerLedgerEntry.Create(shop, customer.Id, sale.Id, CustomerLedgerEntryType.SaleDue, total - paid, sale.BusinessDate, null, actor).Value);
+        }
+
         await db.SaveChangesAsync();
         var rollout = Rollout(host);
         rollout.Enabled = true;
@@ -194,8 +218,14 @@ public sealed partial class SaleCancellationGateLicensingTests(PostgreSqlTestFix
         public string Path => $"/api/sales/{Sale.Id}";
         public object Command(string key = "cancel-892", bool goods = true, bool cash = true, uint? version = null,
             string reason = "Recovered all goods") =>
-            new { operationKey = key, expectedVersion = version ?? Sale.Version, reason,
-                goodsRecoveredConfirmed = goods, cashRefundConfirmed = cash };
+            new
+            {
+                operationKey = key,
+                expectedVersion = version ?? Sale.Version,
+                reason,
+                goodsRecoveredConfirmed = goods,
+                cashRefundConfirmed = cash
+            };
     }
 
     private sealed record Binding(Guid Shop, Guid Account, Guid Request, Guid Term);

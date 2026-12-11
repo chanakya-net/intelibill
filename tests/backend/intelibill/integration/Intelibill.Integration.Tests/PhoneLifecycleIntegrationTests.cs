@@ -113,7 +113,9 @@ public sealed class PhoneLifecycleIntegrationTests(PostgreSqlTestFixture fixture
         var live = await IdentityTestPhone.ReadCodeAsync(_factory, guessedPhone);
 
         for (var attempt = 0; attempt < 5; attempt++)
+        {
             Assert.Equal(HttpStatusCode.BadRequest, (await Confirm(client, live.Id, WrongCode(live.Code))).StatusCode);
+        }
 
         // The budget is spent, so even the right code is refused now.
         Assert.Equal(HttpStatusCode.BadRequest, (await Confirm(client, live.Id, live.Code)).StatusCode);

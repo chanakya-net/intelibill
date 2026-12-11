@@ -33,7 +33,9 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
         CancellationToken cancellationToken = default)
     {
         if (receiptIds.Count == 0)
+        {
             return [];
+        }
 
         return await Context.PaymentAllocations
             .AsNoTracking()
@@ -48,7 +50,9 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
         CancellationToken cancellationToken = default)
     {
         if (receiptIds.Count == 0)
+        {
             return [];
+        }
 
         return await Context.PaymentReversals
             .AsNoTracking()
@@ -63,7 +67,9 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
         CancellationToken cancellationToken = default)
     {
         if (targetIds.Count == 0)
+        {
             return new Dictionary<Guid, decimal>();
+        }
 
         var rows = await ActiveAllocations(shopId, targetType)
             .Where(a => targetIds.Contains(a.TargetId))
@@ -96,10 +102,14 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
         CancellationToken cancellationToken = default)
     {
         if (!Context.Database.IsNpgsql())
+        {
             return RowLockOutcome.Acquired;
+        }
 
         if (Context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Payment locks must be taken inside a transaction.");
+        }
 
         await Context.SetLocalConfigAsync("lock_timeout", DatabaseLockTimeouts.Value(Context, LockWait.Standard), cancellationToken);
 
@@ -124,7 +134,9 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
                     .Select(row => row.Id)
                     .ToListAsync(cancellationToken);
             if (party.Count == 0)
+            {
                 return RowLockOutcome.NotFound;
+            }
 
             if (partyType == PaymentPartyType.Supplier && supplierBillIds.Count > 0)
             {

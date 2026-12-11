@@ -53,7 +53,9 @@ public sealed class SharedPostgreSqlFixture : IAsyncLifetime
     {
         var owner = Bootstrap("merchant");
         await using (var context = MerchantOwnerContext())
+        {
             await context.Database.MigrateAsync();
+        }
 
         await ExecuteAsync(owner, """
             REVOKE ALL ON SCHEMA public FROM PUBLIC;

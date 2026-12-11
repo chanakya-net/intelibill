@@ -12,7 +12,10 @@ public sealed partial class CataloguePublicationTests
         var mfaSettings = MfaEnrollmentTests.SignInMfaSettings();
         var bootstrapSettings = LocalSettings();
         foreach (var (key, value) in mfaSettings)
+        {
             bootstrapSettings[key] = value;
+        }
+
         bootstrapSettings["AdminSessions:SigningKey"] = signingKey;
         await using var fixture = await CatalogueAdminFixture.StartAsync(database, bootstrapSettings);
         var (manager, _) = await fixture.ManagerAsync();

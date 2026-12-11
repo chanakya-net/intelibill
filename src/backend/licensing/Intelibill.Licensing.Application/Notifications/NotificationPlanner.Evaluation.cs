@@ -16,7 +16,9 @@ public sealed partial class NotificationPlanner
         {
             var facts = SubscriptionStatusProjection.ToFacts(termSource.Term);
             if (facts.Evidence != TermEvidenceState.Complete || facts.Basis is null)
+            {
                 continue;
+            }
 
             var activeShops = termSource.Shops.Where(shop => !shop.IsClosed).ToArray();
             var allShopsClosed = termSource.Shops.Count > 0 && activeShops.Length == 0;
@@ -60,7 +62,9 @@ public sealed partial class NotificationPlanner
                 : NoticeRestrictionScope.None;
             var thresholds = NotificationSchedulePolicy.PlanThresholds(shopFacts, now, restriction, isClosed: false);
             if (thresholds.Count > 0)
+            {
                 plans.Add(new EvaluatedShopPlan(shop, shopFacts, restriction, thresholds));
+            }
         }
 
         return plans;
@@ -101,9 +105,14 @@ public sealed partial class NotificationPlanner
                 shopMembersCache,
                 ct);
             if (members is null)
+            {
                 return false;
+            }
+
             if (members.Count == 0)
+            {
                 continue;
+            }
 
             NotificationRecipientPlanner.AddOperationalShopWrites(
                 context.AccountId,
@@ -127,7 +136,10 @@ public sealed partial class NotificationPlanner
     {
         suspendedShopCount = activeShops.Count(shop => isAccountSuspended || shop.IsSuspended);
         if (isAccountSuspended || (activeShops.Count > 0 && suspendedShopCount == activeShops.Count))
+        {
             return NoticeRestrictionScope.Full;
+        }
+
         return suspendedShopCount > 0 ? NoticeRestrictionScope.Partial : NoticeRestrictionScope.None;
     }
 

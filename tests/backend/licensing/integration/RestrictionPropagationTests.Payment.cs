@@ -112,10 +112,16 @@ public sealed partial class RestrictionPropagationTests
         var impact = await preview.Content.ReadFromJsonAsync<JsonElement>();
         using var saved = await ComplimentaryGrantFixture.PostAsync(security, path, new
         {
-            scope, shopId, mode, operationKey = Guid.NewGuid(), expectedVersion = 0,
+            scope,
+            shopId,
+            mode,
+            operationKey = Guid.NewGuid(),
+            expectedVersion = 0,
             impactDigest = impact.GetProperty("impactDigest").GetString(),
             customerExplanation = "Contact support about shop access.",
-            internalReason = "Internal review detail.", reviewReference = "CASE-878", effectiveAt,
+            internalReason = "Internal review detail.",
+            reviewReference = "CASE-878",
+            effectiveAt,
         });
         Assert.True(saved.StatusCode == HttpStatusCode.Created, await saved.Content.ReadAsStringAsync());
         return (await saved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();

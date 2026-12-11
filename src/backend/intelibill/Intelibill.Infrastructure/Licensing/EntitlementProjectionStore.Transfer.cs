@@ -14,7 +14,10 @@ public sealed partial class EntitlementProjectionStore
     private async Task<ErrorOr<Success>> EnterSnapshotAsync(EntitlementSnapshotV1 s, CancellationToken ct)
     {
         if (s.EventId != s.AffiliationRequestId)
+        {
             return await EnterAsync(s.AccountId, s.ShopId, ct);
+        }
+
         await db.SetLocalConfigsAsync(
                 [
                 ("lock_timeout", DatabaseLockTimeouts.Value(db, LockWait.Brief)),
@@ -31,14 +34,20 @@ public sealed partial class EntitlementProjectionStore
             .Select(persistedRow => (Guid?)persistedRow.SourceAccountId)
             .SingleOrDefaultAsync(ct);
         if (source is null)
+        {
             return await EnterAsync(s.AccountId, s.ShopId, ct);
+        }
+
         foreach (var id in new[]
         {
             source.Value,
             s.AccountId
         }.Order())
+        {
             await db.TakeMerchantLicenceFence(id, null, false)
                 .SingleAsync(ct);
+        }
+
         await db.TakeMerchantLicenceFence(null, s.ShopId, false)
             .SingleAsync(ct);
         return Result.Success;
@@ -49,7 +58,10 @@ public sealed partial class EntitlementProjectionStore
         if (s.EventId != s.AffiliationRequestId
                 || s.Shop is not { } next
                 || next.Revision <= predecessor.Revision)
+        {
             return false;
+        }
+
         var bytes = await (
             from persistedRow22 in db.Set<Intelibill.Infrastructure.Data.Records.MerchantTransferDecisionRecord>()
             .AsNoTracking()
@@ -68,14 +80,19 @@ public sealed partial class EntitlementProjectionStore
             select persistedRow22.Command)
             .SingleOrDefaultAsync(ct);
         if (bytes is null)
+        {
             return false;
+        }
+
         var c = JsonSerializer.Deserialize<TransferCommandV1>(bytes, EntitlementSnapshotsV1.Json)!;
         var now = EntitlementSnapshotsV1.Instant(businessClock ?? clock);
         if (now < c.CutoverAt
                 || next.StartsAt < c.CutoverAt
                 || next.AccessEndsAt > c.PaidThroughAt
                 || next.MemberAllowance > c.MemberAllowance)
+        {
             return false;
+        }
         // Owner consent, owner epoch, permits and active members were verified under the same fence at Consume.
         // Once licensing commits on that receipt, later local owner changes must not veto successor activation.
         return true;

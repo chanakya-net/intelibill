@@ -35,11 +35,17 @@ internal sealed partial class MerchantBillingClient : IMerchantCoverageReplaceme
         Guid account, Guid shop, Guid exceptionId, ShopAffiliationConsentAction action, Guid key, CancellationToken ct)
     {
         if (action != ShopAffiliationConsentAction.Read && key == Guid.Empty)
+        {
             return MerchantBillingErrors.OperationKeyInvalid;
+        }
+
         try
         {
             if (!await consents.IsOwnerAsync(caller, shop, ct))
+            {
                 return ShopAffiliationConsentErrors.OwnerRequired;
+            }
+
             var detail = await ReadAffiliationAsync<CoverageReplacementExceptionV1>(caller,
                 new(CoverageReplacementExceptionsV1.OwnerRead, HttpMethod.Get,
                     CoverageReplacementExceptionsV1.OwnerPath(account, shop, exceptionId), null, []),

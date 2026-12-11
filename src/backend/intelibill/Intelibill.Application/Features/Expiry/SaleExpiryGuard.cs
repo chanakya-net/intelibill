@@ -26,32 +26,60 @@ public sealed class SaleExpiryGuard(IExpiryPolicyRepository policies, IShopRepos
         var evaluation = await BeginEvaluationAsync(shopId, businessDate, lines.Where(x => x.Batch is not null).Select(x => x.Batch!.ItemId), ct);
         var decisions = evaluation.EvaluateLines(lines);
         var blocked = decisions.FirstOrDefault(x => !x.Decision.Allowed);
-        if (blocked is not null) return Error.Conflict(blocked.Decision.ReasonCode!, "This lot cannot be sold under its expiry policy.");
+        if (blocked is not null)
+        {
+            return Error.Conflict(blocked.Decision.ReasonCode!, "This lot cannot be sold under its expiry policy.");
+        }
+
         var role = await shops.GetActiveRoleAsync(actor, shopId, ct);
-        if (role is null) return Errors.Expiry.MembershipRequired;
+        if (role is null)
+        {
+            return Errors.Expiry.MembershipRequired;
+        }
+
         var required = decisions.Where(x => x.Decision.RequiresApproval).GroupBy(x => x.InventoryBatchId).ToDictionary(x => x.Key, x => x.ToList());
         var supplied = new Dictionary<Guid, ExpiryApprovalRequest>();
         foreach (var approval in approvals ?? [])
         {
             if (approval is null || !supplied.TryAdd(approval.InventoryBatchId, approval) || !required.ContainsKey(approval.InventoryBatchId))
+            {
                 return Errors.Expiry.ApprovalInvalid;
+            }
         }
         foreach (var (batchId, group) in required)
         {
-            if (role is not (ShopRole.Owner or ShopRole.Manager)) return Errors.Expiry.ApprovalRoleRequired;
-            if (!supplied.TryGetValue(batchId, out var approval)) return Error.Conflict("Expiry.ApprovalRequired", "An expiry warning approval is required.");
-            if (string.IsNullOrWhiteSpace(approval.Reason) || approval.Reason.Trim().Length > 500) return Errors.Expiry.ReasonRequired;
+            if (role is not (ShopRole.Owner or ShopRole.Manager))
+            {
+                return Errors.Expiry.ApprovalRoleRequired;
+            }
+
+            if (!supplied.TryGetValue(batchId, out var approval))
+            {
+                return Error.Conflict("Expiry.ApprovalRequired", "An expiry warning approval is required.");
+            }
+
+            if (string.IsNullOrWhiteSpace(approval.Reason) || approval.Reason.Trim().Length > 500)
+            {
+                return Errors.Expiry.ReasonRequired;
+            }
+
             var current = group[0];
             if (approval.Quantity != group.Sum(x => x.Quantity) || approval.BatchVersion == 0 || approval.BatchVersion != current.BatchVersion ||
                 approval.PolicyVersion != current.Decision.PolicyVersion || approval.CatalogVersion != current.Decision.CatalogVersion)
+            {
                 return Errors.Expiry.ApprovalStale;
+            }
         }
         var evidence = new List<SaleExpiryDecision>();
         foreach (var line in lines.Where(x => x.Batch is not null))
         {
             var batch = line.Batch!;
             var policy = evaluation.PolicyFor(batch.ItemId);
-            if (!policy.HistoryKnown || policy.Policy is null) return Errors.Expiry.HistoryUnknown;
+            if (!policy.HistoryKnown || policy.Policy is null)
+            {
+                return Errors.Expiry.HistoryUnknown;
+            }
+
             var decision = decisions[evidence.Count].Decision;
             supplied.TryGetValue(batch.Id, out var approval);
             evidence.Add(new(Guid.Empty, batch.ItemId, batch.Id, line.Command.Quantity, batch.ExpiryDate, batch.ManufacturingDate,

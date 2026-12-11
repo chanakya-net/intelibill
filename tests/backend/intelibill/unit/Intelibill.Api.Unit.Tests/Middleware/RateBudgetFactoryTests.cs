@@ -185,7 +185,10 @@ public sealed class RateBudgetFactoryTests
     {
         var httpContext = new DefaultHttpContext();
         if (user is not null)
+        {
             httpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, user)], authenticationType: "Test"));
+        }
+
         httpContext.Connection.RemoteIpAddress = IPAddress.Parse(address);
         httpContext.Request.Method = "GET";
         httpContext.Request.Path = path;
@@ -193,7 +196,9 @@ public sealed class RateBudgetFactoryTests
         var descriptor = new ActionDescriptor { AttributeRouteInfo = new AttributeRouteInfo { Template = template } };
         var arguments = new Dictionary<string, object?>();
         if (argument is not null)
+        {
             arguments["request"] = argument;
+        }
 
         return new ActionExecutingContext(
             new ActionContext(httpContext, new RouteData(), descriptor),

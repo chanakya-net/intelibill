@@ -32,7 +32,9 @@ internal sealed partial class NotificationPlanStore
         var operational = new Dictionary<(Guid TermId, Guid ShopId, Guid AffiliationId), LiveShopCheck>();
 
         foreach (var termSource in terms)
+        {
             CollectLiveTermCheck(isAccountSuspended, termSource, plannedAt, commercial, operational);
+        }
 
         return new LiveCommitSnapshot(commercial, operational);
     }
@@ -46,7 +48,9 @@ internal sealed partial class NotificationPlanStore
     {
         var facts = SubscriptionStatusProjection.ToFacts(termSource.Term);
         if (facts.Evidence != TermEvidenceState.Complete || facts.Basis is null)
+        {
             return;
+        }
 
         var sourceKind = facts.Basis.Value.ToString();
         var cancelVersion = SubscriptionStatusProjection.ActiveCancellation(termSource.Term)?.Version ?? 0L;
@@ -101,7 +105,9 @@ internal sealed partial class NotificationPlanStore
                 : NoticeRestrictionScope.None;
             var shopThresholds = NotificationSchedulePolicy.PlanThresholds(shopFacts, plannedAt, shopRestriction, false);
             if (shopThresholds.Count == 0)
+            {
                 continue;
+            }
 
             var opRev = NotificationSchedulePolicy.BuildOperationalSourceRevision(
                 sourceKind,
@@ -169,7 +175,9 @@ internal sealed partial class NotificationPlanStore
                 .ForShare()
                 .ToListAsync(ct);
             if (rows is [var found])
+            {
                 active[found.MerchantUserId] = found.Revision;
+            }
         }
 
         if (userIds.Length > 0)
@@ -206,7 +214,9 @@ internal sealed partial class NotificationPlanStore
                 .ForShare()
                 .ToListAsync(ct);
             if (rows is [var found])
+            {
                 eligible[found.Id] = found.Revision;
+            }
         }
 
         return eligible;
@@ -222,7 +232,10 @@ internal sealed partial class NotificationPlanStore
         if (write.ScopeKind == LicenseNoticesV1.ScopeAccount)
         {
             if (!IsCommercialRecipientStillValid(write, validMembers, validContacts))
+            {
                 return false;
+            }
+
             return live.Commercial.TryGetValue(write.SourceId, out var check)
                 && string.Equals(check.SourceRevision, write.SourceRevision, StringComparison.Ordinal)
                 && check.Restriction == write.ExpectedRestriction

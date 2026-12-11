@@ -20,7 +20,10 @@ public sealed partial class ManualPaymentTests
         {
             var candidate = JsonNode.Parse(original.GetRawText())!.AsObject();
             foreach (var change in item.GetProperty("patch").EnumerateObject())
+            {
                 candidate[change.Name] = JsonNode.Parse(change.Value.GetRawText());
+            }
+
             var status = candidate.Deserialize<CheckoutPaymentV1>(JsonSerializerOptions.Web)!;
             Assert.Equal(item.GetProperty("valid").GetBoolean(), CheckoutPaymentsV1.HasValidPaymentSource(status));
             Assert.InRange(JsonSerializer.SerializeToUtf8Bytes(status, JsonSerializerOptions.Web).Length, 1, CheckoutPaymentsV1.MaxStatusBytes);
@@ -54,7 +57,7 @@ public sealed partial class ManualPaymentTests
         AssertStatus(failed, "Failed", "Fulfilled", "Applying");
         Assert.Equal(attempt, failed.GetProperty("attemptId").GetGuid());
         AssertVerifiedSummary(failed, command);
-        using var newAttempt = await payer.Client.PostAsJsonAsync( AttemptsPath(quote), Start(quote));
+        using var newAttempt = await payer.Client.PostAsJsonAsync(AttemptsPath(quote), Start(quote));
         Assert.Equal(HttpStatusCode.Conflict, newAttempt.StatusCode);
         Assert.Equal(1L, await fixture.CountAsync("payment_attempts"));
     }

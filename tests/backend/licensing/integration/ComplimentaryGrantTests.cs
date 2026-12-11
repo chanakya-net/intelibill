@@ -22,7 +22,9 @@ public sealed partial class ComplimentaryGrantTests(LicensingPostgreSqlFixture d
 
         // Authentication control: the same session reads provider status for the account.
         using (var control = await manager.SendAsync(HttpMethod.Get, $"/api/admin/accounts/{account:D}/status"))
+        {
             Assert.Equal(HttpStatusCode.OK, control.StatusCode);
+        }
 
         var preview = await PreviewAsync(manager, account, Draft(named));
         Assert.Equal(1, preview.GetProperty("schemaVersion").GetInt32());
@@ -89,8 +91,15 @@ public sealed partial class ComplimentaryGrantTests(LicensingPostgreSqlFixture d
 
         using var unconfirmed = await PostAsync(manager, Base(account), new
         {
-            operationKey = Guid.NewGuid(), shopIds = shops, startsAt = Starts.ToString("O"), endsAt = Ends.ToString("O"),
-            memberAllowance = 3, reason = "Courtesy", expectedVersion = 0, sourceHash = new string('a', 64), confirmed = false,
+            operationKey = Guid.NewGuid(),
+            shopIds = shops,
+            startsAt = Starts.ToString("O"),
+            endsAt = Ends.ToString("O"),
+            memberAllowance = 3,
+            reason = "Courtesy",
+            expectedVersion = 0,
+            sourceHash = new string('a', 64),
+            confirmed = false,
         });
         Assert.Equal(HttpStatusCode.BadRequest, unconfirmed.StatusCode);
         Assert.Equal("Grant.Invalid", await CatalogueAdminFixture.CodeAsync(unconfirmed));

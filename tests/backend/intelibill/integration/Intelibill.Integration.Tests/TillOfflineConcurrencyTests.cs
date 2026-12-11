@@ -37,7 +37,8 @@ public sealed partial class TillOfflineReconciliationTests
             close = CloseDrawerAsync();
             await barrier.WaitForBlockedByAsync(firstPid);
         }
-        Assert.False(sync.IsCompleted); Assert.False(close.IsCompleted);
+        Assert.False(sync.IsCompleted);
+        Assert.False(close.IsCompleted);
         await barrier.ReleaseAsync();
         var synced = await sync.WaitAsync(TimeSpan.FromSeconds(15));
         using var closed = await close.WaitAsync(TimeSpan.FromSeconds(15));
@@ -53,7 +54,8 @@ public sealed partial class TillOfflineReconciliationTests
             using var reviewed = await ResolveTillAsync(client, owner, detail.GetProperty("caseId").GetGuid(), detail.GetProperty("version").GetUInt32(), payload);
             Assert.True(reviewed.IsSuccessStatusCode, await reviewed.Content.ReadAsStringAsync());
             var late = await app.Db.TillLatePostings.SingleAsync(x => x.ShopId == owner.ShopId);
-            Assert.Equal(originalClose.Id, late.CloseId); Assert.False(late.IncludedInCount);
+            Assert.Equal(originalClose.Id, late.CloseId);
+            Assert.False(late.IncludedInCount);
             Assert.Equal(118m, Assert.Single(late.TenderLines).AppliedAmount);
             Assert.False(await app.Db.TillMovements.AnyAsync(x => x.ShopId == owner.ShopId));
             Assert.Equal(frozen, JsonSerializer.Serialize(await app.Db.TillCloses.AsNoTracking().SingleAsync(x => x.SessionId == session.Id)));
@@ -70,7 +72,8 @@ public sealed partial class TillOfflineReconciliationTests
             app.Db.ChangeTracker.Clear();
             var current = Success(await app.Reads.SessionAsync(owner.ShopId, owner.UserId, session.Id, 1, 20, default)).Session;
             var saved = Success(await app.Lifecycle.CloseAsync(new(owner.ShopId, owner.UserId, session.Id, 1118m, null, current.Version, "fresh-close"), default));
-            Assert.Equal(1118m, saved.Close!.ExpectedCash); Assert.Equal(1, saved.Close.Totals.MovementCount);
+            Assert.Equal(1118m, saved.Close!.ExpectedCash);
+            Assert.Equal(1, saved.Close.Totals.MovementCount);
         }
         var sale = await app.Db.Sales.AsNoTracking().SingleAsync(x => x.ShopId == owner.ShopId);
         Assert.Equal(payload["invoiceNumber"]!.GetValue<string>(), sale.InvoiceNumber);
@@ -94,10 +97,12 @@ public sealed partial class TillOfflineReconciliationTests
         var issue = ReconciliationIssue.Create(owner.ShopId, null, envelope.ClientSaleId, Device,
             ReconciliationIssueType.TillReview, "Till.ReviewRequired", "Independent earlier review", owner.UserId);
         issue.AttachEvidence(envelope.InvoiceNumber, envelope.Id);
-        app.Db.ReconciliationIssues.Add(issue); await app.Db.SaveChangesAsync();
+        app.Db.ReconciliationIssues.Add(issue);
+        await app.Db.SaveChangesAsync();
         var review = ResolveTillAsync(client, owner, issue.Id, issue.Version, payload);
         await barrier.WaitForBlockedByAsync(syncPid);
-        Assert.False(sync.IsCompleted); Assert.False(review.IsCompleted);
+        Assert.False(sync.IsCompleted);
+        Assert.False(review.IsCompleted);
         await barrier.ReleaseAsync();
         var result = await sync.WaitAsync(TimeSpan.FromSeconds(15));
         using var reviewed = await review.WaitAsync(TimeSpan.FromSeconds(15));
@@ -110,7 +115,8 @@ public sealed partial class TillOfflineReconciliationTests
         Assert.False(await app.Db.TillLatePostings.AnyAsync(x => x.ShopId == owner.ShopId));
         Assert.Equal(originalBytes, (await app.Db.OfflineSubmissions.AsNoTracking().SingleAsync(x => x.Id == envelope.Id)).PayloadJson);
         var sale = await app.Db.Sales.SingleAsync(x => x.ShopId == owner.ShopId);
-        Assert.Equal(envelope.InvoiceNumber, sale.InvoiceNumber); AssertSameInstant(envelope.ClaimedSoldAt, sale.SoldAt);
+        Assert.Equal(envelope.InvoiceNumber, sale.InvoiceNumber);
+        AssertSameInstant(envelope.ClaimedSoldAt, sale.SoldAt);
         Assert.Equal(session.BusinessDate, sale.BusinessDate);
         Assert.Equal(9m, (await app.Db.InventoryBatches.SingleAsync(x => x.ShopId == owner.ShopId)).Quantity);
     }
@@ -132,7 +138,8 @@ public sealed partial class TillOfflineReconciliationTests
         // The review owns the envelope/case/session and has staged its real sale + late fact.
         var resending = SyncAsync(client, owner.Token, payload);
         await barrier.WaitForBlockedByAsync(reviewPid);
-        Assert.False(resending.IsCompleted); Assert.False(review.IsCompleted);
+        Assert.False(resending.IsCompleted);
+        Assert.False(review.IsCompleted);
         await barrier.ReleaseAsync();
         var resend = await resending.WaitAsync(TimeSpan.FromSeconds(15));
         Assert.Equal("duplicate", resend.GetProperty("status").GetString());
@@ -141,12 +148,15 @@ public sealed partial class TillOfflineReconciliationTests
         Assert.Equal("duplicate", (await SyncAsync(client, owner.Token, payload)).GetProperty("status").GetString());
         var sale = await app.Db.Sales.AsNoTracking().SingleAsync(x => x.ShopId == owner.ShopId);
         var late = await app.Db.TillLatePostings.SingleAsync(x => x.ShopId == owner.ShopId);
-        Assert.Equal(sale.Id, late.SaleId); Assert.Equal(caseId, late.CaseId); Assert.False(late.IncludedInCount);
+        Assert.Equal(sale.Id, late.SaleId);
+        Assert.Equal(caseId, late.CaseId);
+        Assert.False(late.IncludedInCount);
         Assert.False(await app.Db.TillSourceRecords.AnyAsync(x => x.ShopId == owner.ShopId));
         Assert.False(await app.Db.TillMovements.AnyAsync(x => x.ShopId == owner.ShopId));
         Assert.Equal(frozenClose, JsonSerializer.Serialize(await app.Db.TillCloses.AsNoTracking().SingleAsync(x => x.SessionId == session.Id)));
         Assert.Equal(envelope.PayloadJson, (await app.Db.OfflineSubmissions.AsNoTracking().SingleAsync(x => x.Id == envelope.Id)).PayloadJson);
-        Assert.Equal(envelope.InvoiceNumber, sale.InvoiceNumber); AssertSameInstant(envelope.ClaimedSoldAt, sale.SoldAt);
+        Assert.Equal(envelope.InvoiceNumber, sale.InvoiceNumber);
+        AssertSameInstant(envelope.ClaimedSoldAt, sale.SoldAt);
         Assert.Equal(session.BusinessDate, sale.BusinessDate);
         Assert.Equal(9m, (await app.Db.InventoryBatches.SingleAsync(x => x.ShopId == owner.ShopId)).Quantity);
     }

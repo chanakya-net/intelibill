@@ -34,7 +34,11 @@ public sealed partial class EnforcementAcceptanceTests
             foreach (var method in route.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods)
             {
                 using var request = new HttpRequestMessage(HttpMethod.Parse(method), target);
-                if (request.Method != HttpMethod.Get) request.Content = JsonContent.Create(new { });
+                if (request.Method != HttpMethod.Get)
+                {
+                    request.Content = JsonContent.Create(new { });
+                }
+
                 using var response = await client.SendAsync(request);
                 var problem = await ReadAsync(response, HttpStatusCode.Forbidden);
                 Assert.True(response.Headers.CacheControl?.NoStore, $"{method} {template}");
@@ -55,7 +59,9 @@ public sealed partial class EnforcementAcceptanceTests
                 or LicenceAction.InternalService or LicenceAction.MemberRemoval ||
             route.Metadata.GetMetadata<IHttpMethodMetadata>() is null ||
             route.Metadata.GetMetadata<SuspensionAtSourceAttribute>() is { CheckRecovery: false })
+        {
             return false;
+        }
 
         return mode == "Security" || route.Metadata.GetMetadata<SuspensionAtSourceAttribute>() is null &&
             action is LicenceAction.NewTrading or LicenceAction.OperationalCapacity or LicenceAction.GeneralStock;

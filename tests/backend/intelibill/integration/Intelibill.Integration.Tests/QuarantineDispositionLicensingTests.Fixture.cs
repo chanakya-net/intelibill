@@ -40,6 +40,7 @@ public sealed partial class QuarantineDispositionLicensingTests
         var membership = await migrator.ShopMemberships.SingleAsync(x => x.ShopId == shopId && x.Role == ShopRole.Owner);
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await migrator.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -48,6 +49,8 @@ public sealed partial class QuarantineDispositionLicensingTests
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {term}, {"Fixture Shop"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """);
+        }
+
         await using var db = Open(Factory.RuntimeConnectionString);
         var proofTime = verified ?? now;
         var snapshot = new EntitlementSnapshotV1(1, EntitlementSnapshotsV1.PolicyVersion, Guid.NewGuid(),
@@ -62,9 +65,11 @@ public sealed partial class QuarantineDispositionLicensingTests
         Assert.False(result.IsError, result.IsError ? result.FirstError.Code : null);
         Assert.Equal("Applied", JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(result.Value, EntitlementSnapshotsV1.Json)?.Outcome);
         if (enforced)
+        {
             Assert.Equal(1, await migrator.Database.ExecuteSqlAsync($"""
                 UPDATE public.shop_license_states SET enforcement_activated_at = {now} WHERE shop_id = {shopId}
                 """));
+        }
     }
 
     private static Guid ShopId(Shop shop) =>

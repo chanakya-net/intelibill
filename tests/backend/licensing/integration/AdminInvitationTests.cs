@@ -83,7 +83,11 @@ public sealed partial class AdminInvitationTests(LicensingPostgreSqlFixture data
     private static HttpClient Browser(LicensingApiFactory api, string? session = null)
     {
         var cookies = new CookieContainer();
-        if (session is not null) cookies.Add(new Uri(Origin), new Cookie(SessionCookie, session));
+        if (session is not null)
+        {
+            cookies.Add(new Uri(Origin), new Cookie(SessionCookie, session));
+        }
+
         return api.CreateDefaultClient(new Uri(Origin), new CookieContainerHandler(cookies));
     }
 
@@ -125,7 +129,10 @@ public sealed partial class AdminInvitationTests(LicensingPostgreSqlFixture data
         for (var attempt = 0; attempt < 50 && bodies.Length < expectedMessages; attempt++)
         {
             bodies = await mail.ReadAsync(recipient);
-            if (bodies.Length < expectedMessages) await Task.Delay(100);
+            if (bodies.Length < expectedMessages)
+            {
+                await Task.Delay(100);
+            }
         }
         Assert.Equal(expectedMessages, bodies.Length);
         return [.. bodies.Select(body =>
@@ -156,9 +163,17 @@ public sealed partial class AdminInvitationTests(LicensingPostgreSqlFixture data
 
     private static (string Pair, string Attributes)? EnrollmentCookieOf(HttpResponseMessage response)
     {
-        if (!response.Headers.TryGetValues("Set-Cookie", out var values)) return null;
+        if (!response.Headers.TryGetValues("Set-Cookie", out var values))
+        {
+            return null;
+        }
+
         var value = values.SingleOrDefault(header => header.StartsWith(EnrollmentCookie + "=", StringComparison.Ordinal));
-        if (value is null) return null;
+        if (value is null)
+        {
+            return null;
+        }
+
         var separator = value.IndexOf(';', StringComparison.Ordinal);
         return (value[..separator], value[separator..]);
     }
@@ -178,7 +193,11 @@ public sealed partial class AdminInvitationTests(LicensingPostgreSqlFixture data
             ArgumentNullException.ThrowIfNull(logEvent);
             using var text = new StringWriter(CultureInfo.InvariantCulture);
             logEvent.RenderMessage(text, CultureInfo.InvariantCulture);
-            foreach (var property in logEvent.Properties) text.Write($" {property.Key}={property.Value}");
+            foreach (var property in logEvent.Properties)
+            {
+                text.Write($" {property.Key}={property.Value}");
+            }
+
             text.Write(logEvent.Exception?.ToString());
             _events.Enqueue(text.ToString());
         }
@@ -189,7 +208,11 @@ public sealed partial class AdminInvitationTests(LicensingPostgreSqlFixture data
         {
             for (var attempt = 0; attempt < 100; attempt++)
             {
-                if (_events.Any(entry => entry.Contains(fragment, StringComparison.Ordinal))) return;
+                if (_events.Any(entry => entry.Contains(fragment, StringComparison.Ordinal)))
+                {
+                    return;
+                }
+
                 await Task.Delay(50);
             }
 

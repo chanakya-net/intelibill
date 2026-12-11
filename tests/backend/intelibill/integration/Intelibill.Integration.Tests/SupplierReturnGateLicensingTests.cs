@@ -74,8 +74,13 @@ public sealed partial class SupplierReturnGateLicensingTests
         var shop = await CreateShopAsync(client);
         var supplier = (await PostAsync(client, "/api/suppliers", new
         {
-            name = "Source supplier", address = "42 MG Road", city = "Bengaluru", stateCode = "29",
-            pin = "560001", isActive = true, isPreferred = false,
+            name = "Source supplier",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            stateCode = "29",
+            pin = "560001",
+            isActive = true,
+            isPreferred = false,
         })).GetProperty("supplierId").GetGuid();
         var barcode = $"SR-{Guid.NewGuid():N}";
         var batch = (await PostAsync(client, "/api/inventory/inbound", Inbound(supplier, barcode)))
@@ -87,8 +92,15 @@ public sealed partial class SupplierReturnGateLicensingTests
 
     private static object Inbound(Guid supplier, string barcode) => new
     {
-        itemName = "Source goods", barcode, uom = "pcs", batchNumber = $"LOT-{Guid.NewGuid():N}",
-        quantity = 10, totalPurchaseCost = 1000, mrp = 150, salesPrice = 120, supplierId = supplier,
+        itemName = "Source goods",
+        barcode,
+        uom = "pcs",
+        batchNumber = $"LOT-{Guid.NewGuid():N}",
+        quantity = 10,
+        totalPurchaseCost = 1000,
+        mrp = 150,
+        salesPrice = 120,
+        supplierId = supplier,
     };
 
     private static async Task<(string Route, object Body)> PrepareAsync(HttpClient client, Source source, string operation)
@@ -104,14 +116,22 @@ public sealed partial class SupplierReturnGateLicensingTests
         var detail = await DetailAsync(client, source.Receipt);
         var versions = ReversalLine(detail);
         if (operation == "receipt")
+        {
             return ($"/api/purchase-receipts/{source.Receipt}/reversal", new
             {
-                operationKey = NewKey(), reason = "Reverse incorrect receipt",
-                versions.ExpectedReceiptVersion, versions.ExpectedBatchVersion,
+                operationKey = NewKey(),
+                reason = "Reverse incorrect receipt",
+                versions.ExpectedReceiptVersion,
+                versions.ExpectedBatchVersion,
             });
+        }
 
         var shipment = Shipment(source, detail, NewKey());
-        if (operation == "shipment") return ("/api/supplier-returns", shipment);
+        if (operation == "shipment")
+        {
+            return ("/api/supplier-returns", shipment);
+        }
+
         var pending = await PostAsync(client, "/api/supplier-returns", shipment);
         return ($"/api/supplier-returns/{pending.GetProperty("returnId").GetGuid()}/credit", Credit(pending, NewKey()));
     }
@@ -120,7 +140,8 @@ public sealed partial class SupplierReturnGateLicensingTests
     {
         var order = await PostAsync(client, "/api/purchase-orders", new
         {
-            supplierId = source.Supplier, lines = new[] { new { itemId = source.Item, description = "Goods", expectedQuantity = 12, unitCost = 100 } },
+            supplierId = source.Supplier,
+            lines = new[] { new { itemId = source.Item, description = "Goods", expectedQuantity = 12, unitCost = 100 } },
         });
         var po = order.GetProperty("purchaseOrderId").GetGuid();
         var line = order.GetProperty("lines")[0].GetProperty("lineId").GetGuid();
@@ -137,15 +158,26 @@ public sealed partial class SupplierReturnGateLicensingTests
         operationId = Guid.NewGuid(),
         lines = quantities.Select(quantity => new
         {
-            clientLineId = Guid.NewGuid(), purchaseOrderLineId = line, source.Barcode,
-            batchNumber = $"PO-{Guid.NewGuid():N}", quantity, totalPurchaseCost = quantity * 100,
-            mrp = 150, salesPrice = 120, taxRatePercent = 0, taxIncluded = false, purchaseTaxIncluded = false,
+            clientLineId = Guid.NewGuid(),
+            purchaseOrderLineId = line,
+            source.Barcode,
+            batchNumber = $"PO-{Guid.NewGuid():N}",
+            quantity,
+            totalPurchaseCost = quantity * 100,
+            mrp = 150,
+            salesPrice = 120,
+            taxRatePercent = 0,
+            taxIncluded = false,
+            purchaseTaxIncluded = false,
         }).ToArray(),
     };
 
     private static object Shipment(Source source, JsonElement detail, string key, decimal quantity = 3, bool accepted = false) => new
     {
-        operationKey = key, supplierId = source.Supplier, reason = "Damaged goods", creditAccepted = accepted,
+        operationKey = key,
+        supplierId = source.Supplier,
+        reason = "Damaged goods",
+        creditAccepted = accepted,
         lines = new[] { new
         {
             receiptValueId = source.Receipt, expectedReceiptVersion = detail.GetProperty("receiptVersion").GetUInt32(),
@@ -155,7 +187,9 @@ public sealed partial class SupplierReturnGateLicensingTests
 
     private static object Credit(JsonElement pending, string key) => new
     {
-        operationKey = key, expectedVersion = pending.GetProperty("version").GetUInt32(), reason = "Supplier agreed",
+        operationKey = key,
+        expectedVersion = pending.GetProperty("version").GetUInt32(),
+        reason = "Supplier agreed",
         lines = new[] { new { returnLineId = pending.GetProperty("lines")[0].GetProperty("returnLineId").GetGuid(), acceptedAmount = 300 } },
     };
 

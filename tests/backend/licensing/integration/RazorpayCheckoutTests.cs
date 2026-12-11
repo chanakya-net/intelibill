@@ -38,7 +38,8 @@ public sealed partial class RazorpayCheckoutTests(LicensingPostgreSqlFixture dat
         var payment = rig.Fake.AddPayment(rig.Fake.OrderId(), "captured");
         var proof = new Dictionary<string, string>
         {
-            ["razorpay_payment_id"] = payment, ["razorpay_order_id"] = rig.Fake.OrderId(),
+            ["razorpay_payment_id"] = payment,
+            ["razorpay_order_id"] = rig.Fake.OrderId(),
             ["razorpay_signature"] = FakeRazorpay.Sign(rig.Fake.OrderId(), payment),
         };
 
@@ -58,7 +59,9 @@ public sealed partial class RazorpayCheckoutTests(LicensingPostgreSqlFixture dat
 
         var forged = new Dictionary<string, string>
         {
-            ["razorpay_payment_id"] = authorized, ["razorpay_order_id"] = order, ["razorpay_signature"] = new('a', 64),
+            ["razorpay_payment_id"] = authorized,
+            ["razorpay_order_id"] = order,
+            ["razorpay_signature"] = new('a', 64),
         };
         AssertStatus(await rig.VerifyAsync(attempt, "Success", forged), "PendingVerification", "NotFulfilled", "NotApplicable");
         var genuine = Tweak(forged, "razorpay_signature", FakeRazorpay.Sign(order, authorized));
@@ -226,18 +229,32 @@ public sealed partial class RazorpayCheckoutTests(LicensingPostgreSqlFixture dat
             fake.Clock = () => clock.Now;
             var settings = FakeRazorpay.Settings();
             if (account is not null)
+            {
                 settings["Payments:Razorpay:AccountId"] = account;
+            }
+
             if (methods is not null)
             {
                 settings.Remove("Payments:Razorpay:Methods:0");
                 settings.Remove("Payments:Razorpay:Methods:1");
                 for (var index = 0; index < methods.Length; index++)
+                {
                     settings[$"Payments:Razorpay:Methods:{index}"] = methods[index];
+                }
             }
             if (maxAmountPaise is { } max)
+            {
                 settings["Payments:Razorpay:MaxAmountPaise"] = max.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+
             if (extraSettings is not null)
-                foreach (var (key, value) in extraSettings) settings[key] = value;
+            {
+                foreach (var (key, value) in extraSettings)
+                {
+                    settings[key] = value;
+                }
+            }
+
             var fixture = await SimulatorPurchaseFixture.StartAsync(
                 database,
                 clock,

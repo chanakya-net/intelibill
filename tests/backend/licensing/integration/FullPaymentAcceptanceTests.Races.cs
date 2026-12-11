@@ -66,7 +66,11 @@ public sealed partial class FullPaymentAcceptanceTests
         Assert.Equal(HttpStatusCode.Created, manual.StatusCode);
         var body = await CatalogueAdminFixture.BodyAsync(manual);
         Assert.Equal(manualWins ? "Fulfilled" : "NeedsReview", body.GetProperty("fulfilment").GetString());
-        if (!manualWins) Assert.Equal("DuplicateFunds", body.GetProperty("reviewReason").GetString());
+        if (!manualWins)
+        {
+            Assert.Equal("DuplicateFunds", body.GetProperty("reviewReason").GetString());
+        }
+
         Assert.Equal(HttpStatusCode.OK, online.StatusCode);
         return new { fencePid = fence.Pid, firstPid, blockedPids = chain };
     }

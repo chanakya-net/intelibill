@@ -95,7 +95,11 @@ public sealed partial class SalePostingGateLicensingTests(PostgreSqlTestFixture 
         await RegisterAsync(client);
         using var created = await client.PostAsJsonAsync("/api/shops", new
         {
-            name = "SalePostingGate merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name = "SalePostingGate merchant",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             taxProfile = hasTaxProfile ? new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" } : null,
         }, Ct);
         var token = (await ReadSuccessAsync(created)).GetProperty("accessToken").GetString()!;
@@ -105,8 +109,13 @@ public sealed partial class SalePostingGateLicensingTests(PostgreSqlTestFixture 
 
     private static async Task RegisterAsync(HttpClient client)
     {
-        using var enroll = await client.EnrollAsync(new { email = $"sale-posting-gate-{Guid.NewGuid():N}@fixture.test",
-            password = "Pass123!Aa", firstName = "Test", lastName = "Owner" });
+        using var enroll = await client.EnrollAsync(new
+        {
+            email = $"sale-posting-gate-{Guid.NewGuid():N}@fixture.test",
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "Owner"
+        });
         client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString());
     }
 
@@ -117,6 +126,7 @@ public sealed partial class SalePostingGateLicensingTests(PostgreSqlTestFixture 
         var binding = new Binding(shop, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -125,6 +135,8 @@ public sealed partial class SalePostingGateLicensingTests(PostgreSqlTestFixture 
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {binding.Term}, {"SalePostingGate merchant"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
+        }
+
         return binding;
     }
 
@@ -163,9 +175,17 @@ public sealed partial class SalePostingGateLicensingTests(PostgreSqlTestFixture 
         var barcode = Guid.NewGuid().ToString("N");
         using var response = await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = "Fixture stock", barcode, uom = "pcs", batchNumber = "LOT", quantity = 10m,
-            totalPurchaseCost = 10m, mrp = price, salesPrice = price,
-            taxRatePercent = tax, taxIncluded = included, purchaseTaxIncluded = false,
+            itemName = "Fixture stock",
+            barcode,
+            uom = "pcs",
+            batchNumber = "LOT",
+            quantity = 10m,
+            totalPurchaseCost = 10m,
+            mrp = price,
+            salesPrice = price,
+            taxRatePercent = tax,
+            taxIncluded = included,
+            purchaseTaxIncluded = false,
         }, Ct);
         var batchId = (await ReadSuccessAsync(response)).GetProperty("inventoryBatchId").GetGuid();
         return new(barcode, "LOT", "Fixture stock", 1m, price, price, batchId, "Goods", null,
@@ -191,7 +211,9 @@ public sealed partial class SalePostingGateLicensingTests(PostgreSqlTestFixture 
         Assert.False(await db.TillSourceRecords.AnyAsync(x => x.ShopId == shop, Ct));
         Assert.False(await db.TillMovements.AnyAsync(x => x.ShopId == shop, Ct));
         if (batch is { } id)
+        {
             Assert.Equal(10m, await db.InventoryBatches.Where(x => x.Id == id).Select(x => x.Quantity).SingleAsync(Ct));
+        }
     }
 
     private static SalePayload SaleRequest(params Line[] lines) =>

@@ -82,7 +82,10 @@ public sealed partial class ShopAffiliationTests
         {
             var result = await owner.GetFromJsonAsync<JsonElement>(path, deadline.Token);
             if (result.GetProperty("status").GetString() == status)
+            {
                 return;
+            }
+
             await Task.Delay(TimeSpan.FromMilliseconds(10), deadline.Token);
         }
     }
@@ -95,7 +98,9 @@ public sealed partial class ShopAffiliationTests
         {
             if (request.RequestUri?.AbsolutePath != ShopAffiliationsV1.DeliveryPath ||
                 Interlocked.Increment(ref _deliveryAttempts) != 1)
+            {
                 return await base.SendAsync(request, cancellationToken);
+            }
 
             started.SetResult();
             await resume.Task.WaitAsync(cancellationToken);
@@ -120,7 +125,10 @@ public sealed partial class ShopAffiliationTests
         {
             var list = await payer.GetFromJsonAsync<JsonElement>(path, deadline.Token);
             if (list.GetProperty("requests").EnumerateArray().Any(row => row.GetProperty("status").GetString() == expected))
+            {
                 return;
+            }
+
             await Task.Delay(TimeSpan.FromMilliseconds(50), deadline.Token);
         }
         Assert.Fail($"No affiliation reached {expected}.");

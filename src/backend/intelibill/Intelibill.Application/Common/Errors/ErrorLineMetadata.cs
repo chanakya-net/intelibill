@@ -12,7 +12,9 @@ public static class ErrorLineMetadata
     public static Error WithAffectedLines(this Error error, IReadOnlyList<AffectedSaleLine> lines)
     {
         if (lines.Count == 0)
+        {
             return error;
+        }
 
         var metadata = new Dictionary<string, object>(StringComparer.Ordinal)
         {

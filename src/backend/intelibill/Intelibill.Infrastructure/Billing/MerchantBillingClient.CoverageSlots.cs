@@ -26,10 +26,18 @@ internal sealed partial class MerchantBillingClient : IMerchantCoverageSlots
     public async Task<ErrorOr<CoverageSlotOwnerV1>> SlotConsentAsync(MerchantBillingCaller caller, Guid account, Guid shop,
         Guid assignment, ShopAffiliationConsentAction action, Guid key, CancellationToken ct)
     {
-        if (action != ShopAffiliationConsentAction.Read && key == Guid.Empty) return MerchantBillingErrors.OperationKeyInvalid;
+        if (action != ShopAffiliationConsentAction.Read && key == Guid.Empty)
+        {
+            return MerchantBillingErrors.OperationKeyInvalid;
+        }
+
         try
         {
-            if (!await consents.IsOwnerAsync(caller, shop, ct)) return ShopAffiliationConsentErrors.OwnerRequired;
+            if (!await consents.IsOwnerAsync(caller, shop, ct))
+            {
+                return ShopAffiliationConsentErrors.OwnerRequired;
+            }
+
             var detail = await ReadAffiliationAsync<CoverageSlotAssignmentV1>(caller, new(CoverageSlotsV1.OwnerRead, HttpMethod.Get,
                 CoverageSlotsV1.OwnerPath(account, shop, assignment), null, []), r => r.AccountId == account && r.ShopId == shop &&
                     r.AssignmentId == assignment, ct);

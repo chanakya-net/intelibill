@@ -35,8 +35,13 @@ public sealed partial class BillingContactProofContractTests(LicensingPostgreSql
         var api = fixture.LicensingApi;
         var confirmation = new
         {
-            accountId = account, contactId = contact.ContactId, operationKey = Guid.NewGuid(), verifiedEmail = address,
-            proofToken = proof, optedIn = false, locale = "ta-IN",
+            accountId = account,
+            contactId = contact.ContactId,
+            operationKey = Guid.NewGuid(),
+            verifiedEmail = address,
+            proofToken = proof,
+            optedIn = false,
+            locale = "ta-IN",
         };
 
         await MatchAsync(goldens, "page", await api.GetAsync(Path + "?lang=ta-IN"));
@@ -65,7 +70,9 @@ public sealed partial class BillingContactProofContractTests(LicensingPostgreSql
     private static async Task MatchAsync(ScenarioGoldens goldens, string caseName, HttpResponseMessage response)
     {
         using (response)
+        {
             await goldens.MatchAsync(caseName, (JsonObject)ScrubNonce(await WireResponseSnapshot.CaptureAsync(response))!);
+        }
     }
 
     private static JsonNode? ScrubNonce(JsonNode? node)
@@ -74,7 +81,10 @@ public sealed partial class BillingContactProofContractTests(LicensingPostgreSql
         {
             case JsonObject obj:
                 foreach (var (name, value) in obj.ToArray())
+                {
                     obj[name] = ScrubNonce(value?.DeepClone());
+                }
+
                 return obj;
             case JsonValue value when value.TryGetValue<string>(out var text):
                 return JsonValue.Create(Nonce().Replace(text, "{nonce}"));

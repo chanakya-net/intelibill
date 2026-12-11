@@ -33,7 +33,9 @@ internal static class BillingAccountLock
                 SELECT pg_try_advisory_lock_shared(hashtextextended({Key(account)}, 0)) AS "Value"
                 """).SingleAsync(ct);
             if (taken)
+            {
                 return new PinnedLock(db, account);
+            }
         }
         catch
         {

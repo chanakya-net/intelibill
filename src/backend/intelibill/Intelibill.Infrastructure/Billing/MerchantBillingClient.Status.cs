@@ -16,7 +16,10 @@ internal sealed partial class MerchantBillingClient
         {
             // Live shop scope before signing, and again before releasing the answer (a switch may land in flight).
             if (!await IsLiveShopMemberAsync(caller, shop, ct))
+            {
                 return MerchantSubscriptionStatusErrors.ShopScope;
+            }
+
             var result = await RunAsync<ShopSubscriptionStatusV1>(caller,
                 new(SubscriptionStatusV1.ShopRead, HttpMethod.Get, SubscriptionStatusV1.ShopPath(shop), null, []),
                 SubscriptionStatusV1.ShopResponseLimit, async (response, token) =>
@@ -25,10 +28,17 @@ internal sealed partial class MerchantBillingClient
                     return status is not null && SubscriptionStatusContract.IsValidShop(status, shop)
                         ? status : Unavailable("InvalidStatusContract");
                 }, ct);
-            if (result.IsError) return result;
+            if (result.IsError)
+            {
+                return result;
+            }
+
             var heads = await SuspensionAccessReader.ReadHeadsAsync(db, shop, ct);
             if (!await IsLiveShopMemberAsync(caller, shop, ct))
+            {
                 return MerchantSubscriptionStatusErrors.ShopScope;
+            }
+
             var local = heads?.Shop;
             var enforcementEnabled = enforcementOptions.CurrentValue.EnforcementEnabled;
             var activated = local?.EnforcementActivatedAt is not null || enforcementEnabled;
@@ -66,7 +76,10 @@ internal sealed partial class MerchantBillingClient
         Guid? after, CancellationToken ct)
     {
         if (account == Guid.Empty || after == Guid.Empty)
+        {
             return MerchantBillingErrors.Denied;
+        }
+
         var result = await RunAsync<AccountSubscriptionStatusV1>(caller, new(SubscriptionStatusV1.AccountRead, HttpMethod.Get,
             SubscriptionStatusV1.AccountPath(account, after), account, []), SubscriptionStatusV1.AccountResponseLimit,
             async (response, token) =>
@@ -76,13 +89,19 @@ internal sealed partial class MerchantBillingClient
                     ? status : Unavailable("InvalidStatusContract");
             }, ct);
         if (result.IsError || !result.Value.ObserveOnly)
+        {
             return result;
+        }
 
         if (enforcementOptions.CurrentValue.EnforcementEnabled)
+        {
             return result.Value with { ObserveOnly = false };
+        }
 
         if (caller.Session.ActiveShopId is not { } activeShopId)
+        {
             return result;
+        }
 
         try
         {

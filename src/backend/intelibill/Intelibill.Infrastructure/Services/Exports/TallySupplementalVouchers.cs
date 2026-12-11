@@ -29,9 +29,14 @@ public sealed partial class TallySupplementalVouchers(ApplicationDbContext db, I
         var shops = await budget.LoadAsync(db.Shops.Where(shop => shop.Id == shopId)
             .Select(shop => new { shop.Id, shop.BusinessTimeZoneId }), shop => shop.Id);
         if (budget.Exceeded)
+        {
             return budget.LimitError;
+        }
+
         if (shops.Count == 0)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var timeZoneId = shops[0].BusinessTimeZoneId;
         var zone = BusinessTimeZones.Resolve(timeZoneId);
@@ -40,19 +45,34 @@ public sealed partial class TallySupplementalVouchers(ApplicationDbContext db, I
         var vouchers = new VoucherCollector(ledgers);
         var payments = await ReadPaymentsAsync(window, budget, vouchers);
         if (RefuseProjection(payments, budget, ledgers))
+        {
             return payments.Errors;
+        }
+
         var purchases = await ReadPurchasesAsync(window, budget, vouchers);
         if (RefuseProjection(purchases, budget, ledgers))
+        {
             return purchases.Errors;
+        }
+
         var expenses = await ReadExpensesAsync(window, budget, vouchers);
         if (RefuseProjection(expenses, budget, ledgers))
+        {
             return expenses.Errors;
+        }
+
         var till = await ReadTillAsync(window, budget, vouchers);
         if (RefuseProjection(till, budget, ledgers))
+        {
             return till.Errors;
+        }
+
         var credit = await ReadStoreCreditAsync(window, budget, vouchers);
         if (RefuseProjection(credit, budget, ledgers))
+        {
             return credit.Errors;
+        }
+
         return new TallySupplementalResult(vouchers.Rows, vouchers.Voided, budget.Consumed);
     }
 
@@ -90,7 +110,10 @@ public sealed partial class TallySupplementalVouchers(ApplicationDbContext db, I
         string number)
     {
         if (method == ReceiptTenderMethod.Cash)
+        {
             return Cash(ledgers);
+        }
+
         if (method == ReceiptTenderMethod.UnknownRecordedMethod)
         {
             var mapping = ledgers.Mapping("UnknownTender", "");
@@ -100,7 +123,9 @@ public sealed partial class TallySupplementalVouchers(ApplicationDbContext db, I
         }
 
         if (bankId is { } id)
+        {
             return SelectedBankLedger(ledgers, banks, id, source, number);
+        }
 
         return method switch
         {
@@ -121,7 +146,10 @@ public sealed partial class TallySupplementalVouchers(ApplicationDbContext db, I
     {
         var qualifier = id.ToString("D");
         if (banks.TryGetValue(id, out var bank))
+        {
             return ledgers.Ledger("Bank", qualifier, TallyExportCatalog.BankName(bank.Name, bank.LastFour), "Bank Accounts");
+        }
+
         var mapping = ledgers.Mapping("Bank", qualifier);
         return mapping is null
             ? ledgers.UnresolvedTender(source, number)
@@ -135,7 +163,10 @@ public sealed partial class TallySupplementalVouchers(ApplicationDbContext db, I
     {
         var ids = bankIds.OfType<Guid>().Distinct().ToArray();
         if (ids.Length == 0)
+        {
             return [];
+        }
+
         var rows = await budget.LoadAsync(db.BankAccounts.Where(bank => bank.ShopId == shopId && ids.Contains(bank.Id))
             .Select(bank => new
             {
@@ -182,7 +213,10 @@ public sealed partial class TallySupplementalVouchers(ApplicationDbContext db, I
         public async Task<IReadOnlyList<T>> LoadAsync<T>(IQueryable<T> query, Expression<Func<T, Guid>> byId) where T : class
         {
             if (Exceeded)
+            {
                 return [];
+            }
+
             var rows = new List<T>();
             Func<T, Guid>? rowId = null;
             Guid? cursor = null;
@@ -198,7 +232,10 @@ public sealed partial class TallySupplementalVouchers(ApplicationDbContext db, I
 
                 rows.AddRange(page.Value);
                 if (page.Value.Count < ExportReadLimits.PageSize)
+                {
                     return rows;
+                }
+
                 rowId ??= byId.Compile();
                 cursor = rowId(page.Value[^1]);
             }

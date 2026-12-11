@@ -23,12 +23,17 @@ public sealed class RegisteredShopDirectoryBrowserTests(LicensingPostgreSqlFixtu
         fixture.Transport.BeforeSend = request =>
         {
             if (request.RequestUri!.AbsolutePath == ShopRegistrationV1.Path)
+            {
                 request.RequestUri = new Uri(replica.BaseAddress!, ShopRegistrationV1.Path);
+            }
         };
         fixture.Transport.AfterCommit = (request, response, _) =>
         {
             if (request.RequestUri!.AbsolutePath == ShopRegistrationV1.Path)
+            {
                 output.WriteLine($"Registration delivery HTTP {(int)response.StatusCode}");
+            }
+
             return Task.CompletedTask;
         };
         var person = await AccessStatusFixture.SignInAsync(fixture.Hosts);
@@ -59,6 +64,8 @@ internal sealed class RegisteredShopBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SHOP_REGISTRATION_EVIDENCE_DIR")))
+        {
             Skip = "Set SHOP_REGISTRATION_EVIDENCE_DIR after building both web applications.";
+        }
     }
 }

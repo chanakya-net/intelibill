@@ -35,9 +35,14 @@ internal sealed class SupplierReturnMutationLock(ApplicationDbContext context) :
             .Select(row => row.Id)
             .ToListAsync(ct);
         if (supplier.Count == 0)
+        {
             return RowLockOutcome.NotFound;
+        }
+
         if (ids.Count == 0)
+        {
             return RowLockOutcome.Acquired;
+        }
 
         var selected = ids.ToArray();
         // Resolve the receipt's current original after taking the supplier lock. Bill posting and void use the same order.
@@ -66,9 +71,15 @@ internal sealed class SupplierReturnMutationLock(ApplicationDbContext context) :
     private async Task<RowLockOutcome> WithTimeoutAsync(Func<Task<RowLockOutcome>> action, CancellationToken ct)
     {
         if (!context.Database.IsNpgsql())
+        {
             return RowLockOutcome.Acquired;
+        }
+
         if (context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Supplier return locks require a transaction.");
+        }
+
         var prior = await context.ReadLockTimeoutAsync(ct);
         await context.SetLockTimeoutAsync(LockWait.Standard, ct);
         try

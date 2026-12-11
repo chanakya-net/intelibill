@@ -24,8 +24,11 @@ public sealed class SupplierReturnLine : BaseEntity
     private SupplierReturnLine() { }
     public static ErrorOr<SupplierReturnLine> Create(Guid shopId, Guid returnId, Guid receiptId, Guid batchId, Guid itemId, Guid? poLineId, decimal quantity, decimal proposed, decimal received, decimal effective, string item, string uqc, string? reference, Guid movement, string? batchNumberSnapshot = null)
     {
-        if (quantity <= 0 || decimal.Round(quantity,3) != quantity || quantity > received || proposed < 0 || proposed > PurchaseReceiptValue.MaxTotalCost || decimal.Round(proposed,2) != proposed)
+        if (quantity <= 0 || decimal.Round(quantity, 3) != quantity || quantity > received || proposed < 0 || proposed > PurchaseReceiptValue.MaxTotalCost || decimal.Round(proposed, 2) != proposed)
+        {
             return Error.Validation("SupplierReturn.LineInvalid", "Quantity and proposed credit must be within receipt limits and precision.");
-        return new SupplierReturnLine { ShopId=shopId, SupplierReturnId=returnId, ReceiptValueId=receiptId, InventoryBatchId=batchId, ItemId=itemId, PurchaseOrderReceiptLineId=poLineId, Quantity=quantity, ProposedCreditAmount=proposed, ReceivedQuantity=received, EffectiveTotalCost=effective, ItemName=item, Uqc=uqc, SourceReference=reference, StockTransactionId=movement, BatchNumberSnapshot=batchNumberSnapshot };
+        }
+
+        return new SupplierReturnLine { ShopId = shopId, SupplierReturnId = returnId, ReceiptValueId = receiptId, InventoryBatchId = batchId, ItemId = itemId, PurchaseOrderReceiptLineId = poLineId, Quantity = quantity, ProposedCreditAmount = proposed, ReceivedQuantity = received, EffectiveTotalCost = effective, ItemName = item, Uqc = uqc, SourceReference = reference, StockTransactionId = movement, BatchNumberSnapshot = batchNumberSnapshot };
     }
 }

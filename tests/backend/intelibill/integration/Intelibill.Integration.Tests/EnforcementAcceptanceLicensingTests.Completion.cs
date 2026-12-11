@@ -19,7 +19,10 @@ public sealed partial class EnforcementAcceptanceLicensingTests
         var remove = await PrepareCapacityWriteAsync(client, "supplier-delete");
         await using var db = Open(Migrator);
         var system = await db.Suppliers.Where(x => x.ShopId == binding.Shop && x.IsSystem).Select(x => x.Id).SingleAsync(Ct);
-        if (expired) _clock.Now = end;
+        if (expired)
+        {
+            _clock.Now = end;
+        }
 
         var before = await CountSourceFactsAsync(binding.Shop);
         var unowned = await ObserveAsync(await client.DeleteAsync($"/api/suppliers/{Guid.NewGuid():D}", Ct));

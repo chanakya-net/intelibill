@@ -85,7 +85,10 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             c.TermId == Guid.Empty || c.ShopId == Guid.Empty || c.AffiliationRequestId == Guid.Empty || c.ActorId == Guid.Empty ||
             c.MembershipId == Guid.Empty || c.AuthorityVersion < 0 || c.ActiveMembers < 1 || c.MemberAllowance < 1 ||
             !EntitlementSnapshotsV1.IsDigest(c.SeatHash) || !EntitlementSnapshotsV1.IsInstant(c.RecordedAt))
+        {
             return Task.FromResult<ErrorOr<Success>>(Errors.Coverage.ReplacementInvalid);
+        }
+
         return InEventAsync(c.AccountId, c.EventId, CoverageReplacementsV1.Kind, body, proof,
             token => replacements.ApplyAsync(c, token), ct);
     }
@@ -97,7 +100,10 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             c.TermId == Guid.Empty || c.ShopId == Guid.Empty || c.AffiliationRequestId == Guid.Empty || c.ActorId == Guid.Empty ||
             c.MembershipId == Guid.Empty || c.AuthorityVersion < 0 || c.ActiveMembers < 1 || c.MemberAllowance < 1 ||
             !EntitlementSnapshotsV1.IsDigest(c.SeatHash) || !EntitlementSnapshotsV1.IsInstant(c.AcceptedAt))
+        {
             return Task.FromResult<ErrorOr<Success>>(Errors.Coverage.SlotInvalid);
+        }
+
         return InEventAsync(c.AccountId, c.EventId, CoverageSlotsV1.Kind, body, proof, token => slots.ApplyAsync(c, token), ct);
     }
 
@@ -118,7 +124,10 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
         if (!valid || ack.SchemaVersion != 1 || ack.EventId == Guid.Empty || ack.ScheduleId == Guid.Empty ||
             ack.AccountId == Guid.Empty || ack.TermId == Guid.Empty || ack.OrderId == Guid.Empty ||
             ack.Generation <= 0 || !EntitlementSnapshotsV1.IsDigest(ack.CommandDigest))
+        {
             return Task.FromResult<ErrorOr<Success>>(Errors.Reduction.InvalidReceipt);
+        }
+
         return InEventAsync(ack.AccountId, ack.EventId, ReductionTransportV1.ReceiptKind, body, proof,
             token => reductions.ApplyAsync(ack, token), ct);
     }
@@ -136,7 +145,10 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
         };
         if (!valid || ack.SchemaVersion != 1 || ack.EventId == Guid.Empty || ack.AccountId == Guid.Empty ||
             ack.TermId == Guid.Empty || ack.OrderId == Guid.Empty || !EntitlementSnapshotsV1.IsDigest(ack.CommandDigest))
+        {
             return Task.FromResult<ErrorOr<Success>>(Errors.Capacity.InvalidReceipt);
+        }
+
         return InEventAsync(ack.AccountId, ack.EventId, CapacityReservationV1.Receipt, body, proof,
             token => increases.ApplyAsync(ack, token), ct);
     }
@@ -145,7 +157,10 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
         CancellationToken ct)
     {
         if (!ValidAck(ack))
+        {
             return Task.FromResult<ErrorOr<Success>>(Errors.Entitlement.InvalidMerchantEvent);
+        }
+
         return InEventAsync(ack.AccountId, ack.EventId, "Acknowledgement", body, proof,
             token => SaveAcknowledgementAsync(ack, token), ct);
     }
@@ -156,7 +171,10 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
         if (request.SchemaVersion != 1 || request.EventId == Guid.Empty || request.AccountId == Guid.Empty ||
             request.ShopId == Guid.Empty || request.AffiliationRequestId == Guid.Empty ||
             request.AccountRevision is <= 0 || request.ShopRevision is <= 0)
+        {
             return Task.FromResult<ErrorOr<Success>>(Errors.Entitlement.InvalidMerchantEvent);
+        }
+
         return InEventAsync(request.AccountId, request.EventId, "Reconciliation", body, proof,
             token => SaveReconciliationAsync(request, token), ct);
     }
@@ -169,7 +187,10 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
         CancellationToken ct)
     {
         if (!seen.IsValid())
+        {
             return Task.FromResult<ErrorOr<Success>>(Errors.Entitlement.InvalidMerchantEvent);
+        }
+
         return InEventAsync(seen.AccountId, seen.EventId, OfflineDeviceObservationsV1.Kind, body, proof,
             token => SaveObservationAsync(seen, token), ct);
     }
@@ -208,11 +229,19 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (counterparty is { } other)
+        {
             await CoverageTransferAcknowledgements.EnterPairAsync(db, account, other, ct);
+        }
         else
+        {
             await EnterAccountAsync(db, account, ct);
+        }
+
         if (!await ConsumeAsync(proof, ct))
+        {
             return Errors.Entitlement.Replayed;
+        }
+
         var prior = await db.Set<EntitlementMerchantInboxRecord>()
             .AsNoTracking()
             .Where(persistedRow => (persistedRow.EventId == id
@@ -222,10 +251,16 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
         var matched = prior is not null ? prior == proof.Digest : await SaveInboxAsync(id, kind, account, body, proof, ct)
                 && await apply(ct);
         if (clock.GetUtcNow() >= proof.ExpiresAt)
+        {
             return Errors.Entitlement.Replayed;
+        }
+
         if (matched
                 || prior is not null)
+        {
             await tx.CommitAsync(ct);
+        }
+
         return matched ? Result.Success : Errors.Entitlement.EventMismatch;
     }
 
@@ -249,7 +284,10 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
                             """)
             .SingleAsync(ct);
         if (!matches)
+        {
             return false;
+        }
+
         var updated = await db.Set<EntitlementOutboxRecord>()
             .Where(
                 persistedRow => (persistedRow.EventId == ack.EventId
@@ -262,7 +300,10 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             .SetProperty(persistedRow => persistedRow.LastFailure, (string?)null),
                 ct) == 1;
         if (updated)
+        {
             await BillingChangeVersions.AccountWithoutPlanningAsync(db, ack.AccountId, ct);
+        }
+
         return updated;
     }
 
@@ -294,7 +335,10 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
     private async Task<bool> ConsumeAsync(VerifiedServiceAssertion proof, CancellationToken ct)
     {
         if (clock.GetUtcNow() >= proof.ExpiresAt)
+        {
             return false;
+        }
+
         await db.SetLocalConfigAsync(LicensingSessionSetting.EntitlementReplayId, proof.ReplayId.ToString("D"), ct);
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var inserted = await db.Database.ExecuteSqlAsync(

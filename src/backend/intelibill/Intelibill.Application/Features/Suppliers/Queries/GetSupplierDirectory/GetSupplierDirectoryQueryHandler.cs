@@ -12,8 +12,16 @@ public sealed class GetSupplierDirectoryQueryHandler(IUserRepository users, ISup
     public async Task<ErrorOr<SupplierDirectoryDto>> HandleAsync(GetSupplierDirectoryQuery query, CancellationToken cancellationToken)
     {
         var user = await users.GetByIdWithDetailsAsync(query.UserId, cancellationToken);
-        if (user is null) return Errors.Auth.UserNotFound;
-        if (!user.ShopMemberships.Any(m => m.ShopId == query.ShopId && m.IsActive)) return Errors.Shop.MembershipNotFound;
+        if (user is null)
+        {
+            return Errors.Auth.UserNotFound;
+        }
+
+        if (!user.ShopMemberships.Any(m => m.ShopId == query.ShopId && m.IsActive))
+        {
+            return Errors.Shop.MembershipNotFound;
+        }
+
         var page = await suppliers.GetDirectoryAsync(query.ShopId, query.Filter, query.IncludeSystem, cancellationToken);
         var items = await SupplierReadMapping.EnrichAsync(query.ShopId, page.Items, ledger, cancellationToken);
         var summary = await suppliers.GetDirectorySummaryAsync(query.ShopId, query.IncludeSystem, cancellationToken);

@@ -45,13 +45,20 @@ public sealed class ReversePaymentCommandHandler(
     {
         var role = await PaymentAuthorization.RoleAsync(userRepository, command.ActorUserId, command.ActiveShopId, cancellationToken);
         if (role.IsError)
+        {
             return role.Errors;
+        }
+
         if (role.Value != ShopRole.Owner)
+        {
             return Errors.Payment.UserIsNotOwner;
+        }
 
         var receipt = await receiptRepository.GetByShopAndIdAsync(command.ActiveShopId, command.ReceiptId, cancellationToken);
         if (receipt is null)
+        {
             return Errors.Payment.ReceiptNotFound;
+        }
 
         var operationKey = FinancialOperationHasher.NormalizeKey(command.OperationKey)
             ?? throw new InvalidOperationException("The validator requires an operation key.");
@@ -74,18 +81,29 @@ public sealed class ReversePaymentCommandHandler(
         CancellationToken cancellationToken)
     {
         var licence = await licenceFence.EnterAsync(receipt.ShopId, LicenceAction.ExistingPayment, cancellationToken);
-        if (licence.IsError) return licence.Errors;
-        if (PaymentCompletionPolicy.Denial(licence.Value.CurrentDecision()) is { } denied) return denied;
+        if (licence.IsError)
+        {
+            return licence.Errors;
+        }
+
+        if (PaymentCompletionPolicy.Denial(licence.Value.CurrentDecision()) is { } denied)
+        {
+            return denied;
+        }
 
         var actorUserId = command.ActorUserId;
         var shop = await shopRepository.GetByIdAsync(receipt.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var businessDate = businessClock.Today(shop.BusinessTimeZoneId);
         var expensesToVoid = await AuthorizeReversalPeriodsAsync(receipt, businessDate, cancellationToken);
         if (expensesToVoid.IsError)
+        {
             return expensesToVoid.Errors;
+        }
 
         var acquired = await settlement.AcquireAsync(
             receipt.ShopId,
@@ -96,18 +114,28 @@ public sealed class ReversePaymentCommandHandler(
             receipt.PartyType == PaymentPartyType.Customer ? -receipt.Amount : receipt.Amount,
             businessDate,
             cancellationToken);
-        if (acquired.IsError) return acquired.Errors;
+        if (acquired.IsError)
+        {
+            return acquired.Errors;
+        }
 
         var ids = new[] { receipt.Id };
         var locked = await LockPartyAndSettledTargetsAsync(receipt, ids, cancellationToken);
         if (locked.IsError)
+        {
             return locked.Errors;
+        }
 
         if ((await receiptRepository.GetReversalsAsync(receipt.ShopId, ids, cancellationToken)).Count > 0)
+        {
             return Errors.Payment.AlreadyReversed;
+        }
 
         var permitted = await completionPolicy.CheckReceiptAsync(licence.Value, receipt, cancellationToken);
-        if (permitted.IsError) return permitted.Errors;
+        if (permitted.IsError)
+        {
+            return permitted.Errors;
+        }
 
         var ledgerEntryId = await ledgerEntryPoster.PostReversalLedgerEntryAsync(
             receipt,
@@ -117,7 +145,9 @@ public sealed class ReversePaymentCommandHandler(
             expensesToVoid.Value,
             cancellationToken);
         if (ledgerEntryId.IsError)
+        {
             return ledgerEntryId.Errors;
+        }
 
         var reversal = PaymentReversal.Create(
             receipt,
@@ -128,7 +158,9 @@ public sealed class ReversePaymentCommandHandler(
             command.SettlementEvidence,
             locked.Value);
         if (reversal.IsError)
+        {
             return reversal.Errors;
+        }
 
         var appended = await settlement.AppendAsync(
             acquired.Value,
@@ -140,7 +172,11 @@ public sealed class ReversePaymentCommandHandler(
             command.OperationKey,
             command.SettlementEvidence,
             cancellationToken);
-        if (appended.IsError) return appended.Errors;
+        if (appended.IsError)
+        {
+            return appended.Errors;
+        }
+
         await receiptRepository.AddReversalAsync(reversal.Value, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return await dtoBuilder.BuildAsync(receipt, cancellationToken);
@@ -176,7 +212,9 @@ public sealed class ReversePaymentCommandHandler(
         }
 
         if (fenceErrors is not null)
+        {
             return fenceErrors;
+        }
 
         return expensesToVoid;
     }

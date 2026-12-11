@@ -250,9 +250,13 @@ public class SalesServicesTests
             .ValidateLinesAsync(shopId, [line], [], CancellationToken.None);
 
         if (expectedError is null)
+        {
             Assert.False(result.IsError);
+        }
         else
+        {
             Assert.Equal(expectedError, result.FirstError.Code);
+        }
     }
 
     [Fact]

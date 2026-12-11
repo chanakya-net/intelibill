@@ -88,7 +88,10 @@ public sealed partial class SlotAssignmentTests
         // Exceed member allowance -> deliver snapshot -> merchant rejects (NeedsReview).
         var extra = new List<Guid>();
         for (var i = 0; i < 5; i++)
+        {
             extra.Add((await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, shop.ShopId)).UserId);
+        }
+
         await delivery.DrainAsync(true);
 
         // Even BEFORE return receipt reaches licensing, owner sees NeedsReview (not Accepted indefinitely).

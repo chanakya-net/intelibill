@@ -24,10 +24,22 @@ public sealed class ComplimentaryGrantController(IMessageBus bus, AdminSignInHtt
     [HttpPost("preview")]
     public async Task<IResult> PreviewAsync([FromRoute] Guid account)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<ComplimentaryGrantDraftV1>(HttpContext, MaxRequestBytes);
-        if (body.Refusal is not null) return body.Refusal;
-        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!))
+        {
+            return Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var command = new PreviewComplimentaryGrantCommand(body.Caller!, account, body.Value);
         // Previews and grants ignore the request token, as these routes always did: a confirmed grant completes even if
         // the client disconnects, and a preview confirms nothing.
@@ -37,13 +49,29 @@ public sealed class ComplimentaryGrantController(IMessageBus bus, AdminSignInHtt
     [HttpPost]
     public async Task<IResult> GrantAsync([FromRoute] Guid account)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<ConfirmComplimentaryGrantV1>(HttpContext, MaxRequestBytes);
-        if (body.Refusal is not null) return body.Refusal;
-        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!))
+        {
+            return Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var command = new GrantComplimentaryAccessCommand(body.Caller!, account, body.Value);
         var result = await bus.InvokeAsync<ErrorOr<ComplimentaryGrantOutcome>>(command, CancellationToken.None);
-        if (result.IsError) return Problem(HttpContext, result.FirstError);
+        if (result.IsError)
+        {
+            return Problem(HttpContext, result.FirstError);
+        }
+
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value.Result, statusCode: result.Value.Created ? 201 : 200);
     }
@@ -54,7 +82,10 @@ public sealed class ComplimentaryGrantController(IMessageBus bus, AdminSignInHtt
         [FromRoute] Guid operationKey)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !ProviderConsoleRequests.MatchesSession(HttpContext, caller))
+        {
             return Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new RecoverComplimentaryGrantQuery(caller, account, operationKey);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ComplimentaryGrantResultV1>>(query, HttpContext.RequestAborted));
     }
@@ -63,7 +94,11 @@ public sealed class ComplimentaryGrantController(IMessageBus bus, AdminSignInHtt
         HttpContext context,
         ErrorOr<T> result)
     {
-        if (result.IsError) return Problem(context, result.FirstError);
+        if (result.IsError)
+        {
+            return Problem(context, result.FirstError);
+        }
+
         context.Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value);
     }

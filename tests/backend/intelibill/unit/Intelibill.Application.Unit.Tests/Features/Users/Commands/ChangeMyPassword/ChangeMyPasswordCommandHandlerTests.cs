@@ -32,7 +32,9 @@ public class ChangeMyPasswordCommandHandlerTests
     private void AccountIs(User? user, long? securityVersion = null)
     {
         if (user is null)
+        {
             return;
+        }
 
         _sessions.LockUserAuthorityAsync(user.Id, Arg.Any<CancellationToken>()).Returns(
             new UserAuthority(user.Id, securityVersion ?? user.SecurityVersion, true, user.Email is not null, user.IsEmailVerified));

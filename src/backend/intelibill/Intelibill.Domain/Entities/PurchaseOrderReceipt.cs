@@ -27,7 +27,9 @@ public sealed class PurchaseOrderReceipt : BaseEntity
         Guid createdBy)
     {
         if (string.IsNullOrWhiteSpace(receiptNumber))
+        {
             throw new ArgumentException("Receipt number is required.", nameof(receiptNumber));
+        }
 
         return new PurchaseOrderReceipt
         {

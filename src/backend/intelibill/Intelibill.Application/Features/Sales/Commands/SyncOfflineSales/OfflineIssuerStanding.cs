@@ -31,7 +31,9 @@ internal static class OfflineIssuerVerification
     {
         var memberships = await shopRepository.GetMembershipsForUsersInShopsAsync([issuerUserId], [shopId], cancellationToken);
         if (memberships.Count == 0)
+        {
             return OfflineIssuerStanding.NeverMember;
+        }
 
         return await submissionRepository.HasDeviceHistoryAsync(shopId, deviceId, issuerUserId, cancellationToken)
             ? OfflineIssuerStanding.Verified

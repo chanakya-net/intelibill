@@ -40,7 +40,10 @@ public sealed partial class FullPaymentAcceptanceTests(LicensingPostgreSqlFixtur
             using var failed = await purchase.Payer.Client.PostAsJsonAsync(VerifyPath(purchase.Quote, attempt), new { launcherOutcome = "Success" });
             Assert.Equal(CheckoutPaymentsV1.Unavailable, await CatalogueAdminFixture.CodeAsync(failed));
             foreach (var table in new[] { "verified_payments", "payment_fulfilments", "payment_fulfilment_shops", "payment_confirmations" })
+            {
                 Assert.Equal(0L, await fixture.CountAsync(table));
+            }
+
             Assert.Equal(0L, await fixture.CountAsync("subscription_term_facts", "basis = 'Paid'"));
             Assert.Equal(outbox, await fixture.CountAsync("entitlement_outbox"));
             Assert.Equal(1L, await fixture.CountAsync("development_gateway_payments", "state = 'Captured'"));

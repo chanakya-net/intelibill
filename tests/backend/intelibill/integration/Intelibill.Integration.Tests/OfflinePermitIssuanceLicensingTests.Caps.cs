@@ -145,10 +145,15 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         var reserveAt = cap == "FreshnessTie" ? verified : verified.AddHours(1);
         var actor = await OpenShopAsync(client, verified, cap == LicenceEnd ? verified.AddHours(10) : verified.AddDays(30));
         if (cap == "ScheduledSuspension")
+        {
             await ApplyAsync(actor.Binding, verified.AddDays(30), revision: 2, restriction: "Trading",
                 suspensionEffectiveAt: verified.AddHours(5));
+        }
+
         if (cap == AuthDeadline)
+        {
             await PinAuthEndAsync(actor.Session, reserveAt.AddHours(2), reserveAt.AddMinutes(90));
+        }
 
         _clock.Now = reserveAt;
         var till = cap == TillDayEnd ? await OpenTillAsync(host, actor) : (Guid?)null;
@@ -168,8 +173,10 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
             await ApplyAsync(actor.Binding, reserveAt.AddHours(3), revision: 2);
         }
         if (cap == AuthDeadline)
+        {
             // Extending the session later does not move the end frozen at reservation.
             await PinAuthEndAsync(actor.Session, reserveAt.AddDays(30));
+        }
 
         var (validUntil, reason) = cap switch
         {
@@ -194,9 +201,13 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
 
         await using var db = Open(Migrator);
         if (await db.Set<ShopTillSetting>().AnyAsync(x => x.ShopId == actor.Shop, Ct))
+        {
             await db.Database.ExecuteSqlAsync($"UPDATE shop_till_settings SET enabled = true WHERE shop_id = {actor.Shop}", Ct);
+        }
         else
+        {
             db.Add(ShopTillSetting.Create(actor.Shop, enabled: true));
+        }
 
         var now = _clock.Now;
         var zone = await db.Shops.Where(x => x.Id == actor.Shop).Select(x => x.BusinessTimeZoneId).SingleAsync(Ct);

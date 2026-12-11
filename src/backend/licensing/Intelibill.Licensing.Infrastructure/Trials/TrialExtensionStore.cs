@@ -29,7 +29,11 @@ internal sealed partial class TrialExtensionStore(
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             await db.SetLockTimeoutAsync(LockWait.Brief, ct);
             var result = await operation(ct);
-            if (!result.IsError) await transaction.CommitAsync(ct);
+            if (!result.IsError)
+            {
+                await transaction.CommitAsync(ct);
+            }
+
             return result;
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected)

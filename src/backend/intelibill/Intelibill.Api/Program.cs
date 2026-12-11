@@ -133,7 +133,9 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
                 if (claims is null ||
                     !await context.HttpContext.RequestServices.GetRequiredService<ILiveSessionAuthority>()
                         .IsValidAsync(claims, context.HttpContext.RequestAborted))
+                {
                     context.Fail("The session is no longer valid. Sign in again.");
+                }
             },
             OnMessageReceived = context =>
             {

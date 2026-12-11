@@ -105,7 +105,9 @@ public static class OpenTelemetryServiceCollectionExtensions
                     .AddMeter(ApplicationMeterName);
 
                 if (metricsOpts.EnableRuntimeMetrics)
+                {
                     builder.AddRuntimeInstrumentation();
+                }
 
                 builder.AddOtlpExporter(o =>
                 {

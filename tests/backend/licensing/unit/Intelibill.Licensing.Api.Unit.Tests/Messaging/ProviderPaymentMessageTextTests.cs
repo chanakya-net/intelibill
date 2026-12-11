@@ -21,14 +21,25 @@ public sealed class ProviderPaymentMessageTextTests
 
     private static readonly UploadBillingDocument Upload = new()
     {
-        Kind = Secret, FileName = Secret, MediaType = Secret, Sha256 = Secret, IssuerName = Secret,
-        IssuerReference = Secret, PreviewDigest = Secret,
+        Kind = Secret,
+        FileName = Secret,
+        MediaType = Secret,
+        Sha256 = Secret,
+        IssuerName = Secret,
+        IssuerReference = Secret,
+        PreviewDigest = Secret,
     };
 
     private static readonly SupersedeBillingDocument Correction = new()
     {
-        Kind = Secret, FileName = Secret, MediaType = Secret, Sha256 = Secret, IssuerName = Secret,
-        IssuerReference = Secret, Reason = Secret, PreviewDigest = Secret,
+        Kind = Secret,
+        FileName = Secret,
+        MediaType = Secret,
+        Sha256 = Secret,
+        IssuerName = Secret,
+        IssuerReference = Secret,
+        Reason = Secret,
+        PreviewDigest = Secret,
     };
 
     private static readonly Dictionary<string, Func<object>> Messages = new(StringComparer.Ordinal)

@@ -62,7 +62,9 @@ public sealed class GetPurchaseOrdersQueryHandler(
     {
         var shop = await shopRepository.GetByIdAsync(query.ActiveShopId, cancellationToken);
         if (shop is null)
+        {
             return null;
+        }
 
         var start = query.OrderDateFrom is { } from
             ? businessClock.GetUtcWindow(from, from, shop.BusinessTimeZoneId).StartInclusive

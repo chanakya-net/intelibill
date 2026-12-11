@@ -131,7 +131,9 @@ public sealed class GstCatalogueScan : BaseEntity
         Status = GstCatalogueScanStatus.Queued;
         LeaseExpiresAt = null;
         if (AttemptCount > 0)
+        {
             AttemptCount--;
+        }
     }
 
     public void Fail(string errorCode)

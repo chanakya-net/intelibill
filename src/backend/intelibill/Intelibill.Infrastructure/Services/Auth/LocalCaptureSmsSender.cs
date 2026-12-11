@@ -15,7 +15,9 @@ internal sealed partial class LocalCaptureSmsSender(ILogger<LocalCaptureSmsSende
     public Task SendIdentityAsync(string destination, string body, CancellationToken ct)
     {
         if (!logger.IsEnabled(LogLevel.Information))
+        {
             return Task.CompletedTask;
+        }
 
         var maskedDestination = PhoneNumberFormat.Mask(destination);
         LogCapturedMessage(logger, maskedDestination, body);

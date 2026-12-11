@@ -24,9 +24,17 @@ public sealed class PublishPlanVersionCommandHandler(ICatalogueDraftStore drafts
         var planId = prepared.PlanId!.Value;
         var (plan, draft) = await drafts.LockPlanAsync(planId, token);
         var previous = await store.LockPublishedPlanAsync(planId, token);
-        if (await operation.AuthorizeAsync(caller, token) is { } expired) return expired;
+        if (await operation.AuthorizeAsync(caller, token) is { } expired)
+        {
+            return expired;
+        }
+
         var snapshot = PlanPublicationSnapshots.Snapshot(approval, prepared, plan, draft, trial);
-        if (snapshot.IsError || snapshot.Value.Json != prepared.Snapshot) return Errors.Catalogue.PublicationConflict;
+        if (snapshot.IsError || snapshot.Value.Json != prepared.Snapshot)
+        {
+            return Errors.Catalogue.PublicationConflict;
+        }
+
         var now = clock.Time.GetUtcNow();
         previous?.RetireFor(draft!, caller.AdminId, now);
         await store.FlushAsync(token);

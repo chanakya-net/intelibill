@@ -14,7 +14,9 @@ internal sealed class BarcodeLabelRepository(ApplicationDbContext context) : IBa
         CancellationToken cancellationToken)
     {
         if (items.Count == 0)
+        {
             return [];
+        }
 
         var shopName = await _context.Shops
             .AsNoTracking()
@@ -23,7 +25,9 @@ internal sealed class BarcodeLabelRepository(ApplicationDbContext context) : IBa
             .SingleOrDefaultAsync(cancellationToken);
 
         if (string.IsNullOrWhiteSpace(shopName))
+        {
             return [];
+        }
 
         var rows = new List<BarcodeLabelPrintRow>(items.Count);
 

@@ -29,15 +29,21 @@ public sealed class GetDashboardQueryHandler(
     public async Task<ErrorOr<DashboardDto>> HandleAsync(GetDashboardQuery query, CancellationToken cancellationToken)
     {
         if (!IsAllowedRole(query.Role))
+        {
             return Errors.Dashboard.UserIsNotOwnerOrManager;
+        }
 
         var validationResult = ValidateDateRange(query.From, query.To);
         if (validationResult.IsError)
+        {
             return validationResult.Errors;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var today = businessClock.Today(shop.BusinessTimeZoneId);
         var appliedTo = query.To ?? today;
@@ -222,7 +228,9 @@ public sealed class GetDashboardQueryHandler(
     private static decimal? CalculatePercentChange(decimal currentValue, decimal previousValue)
     {
         if (previousValue == 0m)
+        {
             return null;
+        }
 
         return decimal.Round((currentValue - previousValue) * 100m / Math.Abs(previousValue), 2, MidpointRounding.AwayFromZero);
     }
@@ -258,15 +266,21 @@ public sealed class GetDashboardQueryHandler(
     private static ErrorOr<Success> ValidateDateRange(DateOnly? from, DateOnly? to)
     {
         if (from.HasValue != to.HasValue)
+        {
             return Errors.Dashboard.PartialDateRange;
+        }
 
         if (from.HasValue && to.HasValue)
         {
             if (from.Value > to.Value)
+            {
                 return Errors.Dashboard.InvalidDateRange;
+            }
 
             if (to.Value.DayNumber - from.Value.DayNumber >= MaxRangeDays)
+            {
                 return Errors.Dashboard.DateRangeTooLarge;
+            }
         }
 
         return Result.Success;

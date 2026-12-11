@@ -154,7 +154,10 @@ public sealed class LicensingLogSafetyTests(LicensingPostgreSqlFixture database,
             Content = new StringContent($$"""{"name":"{{Sentinel}}","token":"{{Sentinel}}"}""", Encoding.UTF8, "application/json"),
         };
         foreach (var (name, value) in headers)
+        {
             request.Headers.TryAddWithoutValidation(name, value);
+        }
+
         return request;
     }
 
@@ -233,7 +236,10 @@ public sealed class LicensingLogSafetyTests(LicensingPostgreSqlFixture database,
         internal async Task AssertNotWrittenAsync(string secret, params Sent[] requests)
         {
             foreach (var request in requests)
+            {
                 Assert.DoesNotContain(secret, await Exported.WaitForServerSpanAsync(request.TraceId), StringComparison.Ordinal);
+            }
+
             Assert.NotEmpty(Logs.Events);
             Assert.All(Logs.Events, entry => Assert.DoesNotContain(secret, entry, StringComparison.Ordinal));
         }

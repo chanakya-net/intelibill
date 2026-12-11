@@ -61,7 +61,9 @@ public sealed partial class RefundReconciliationTests
         const string liveScope = "reservation_id IN (SELECT reservation_id FROM refund_attempts WHERE environment='Live')";
         while (await fixture.CountAsync("refund_work", "state='Confirmed' AND NOT (" + liveScope + ")") < 2
             || await fixture.CountAsync("refund_observations", liveScope) < 1)
+        {
             await Task.Delay(100, deadline.Token);
+        }
 
         Assert.Equal(0, RefundPosts(liveFake));
         Assert.DoesNotContain(liveFake.Calls, c => c.Contains("/refund", StringComparison.Ordinal));
@@ -86,7 +88,10 @@ public sealed partial class RefundReconciliationTests
             WHERE reservation_id IN (SELECT reservation_id FROM public.refund_attempts WHERE environment='Live');
             """);
         while (await fixture.CountAsync("refund_work", "state='Confirmed'") < 3)
+        {
             await Task.Delay(100, ct);
+        }
+
         Assert.Equal(0, RefundPosts(liveFake));
         Assert.Equal(3L, await fixture.CountAsync("refund_work", "state='Confirmed'"));
     }
@@ -241,7 +246,10 @@ public sealed partial class RefundReconciliationTests
         settings[$"Payments:Profiles:{index}:ConfigurationVersion"] = version;
         settings[$"Payments:Profiles:{index}:CredentialReference"] = reference;
         foreach (var (name, value) in FakeRazorpay.Settings().Where(p => p.Key.StartsWith("Payments:Razorpay:", StringComparison.Ordinal)))
+        {
             settings[reference + ":" + name[18..]] = value;
+        }
+
         settings[reference + ":KeyId"] = keyId;
         settings[reference + ":KeySecret"] = secret;
         settings[reference + ":AccountId"] = account;
@@ -258,7 +266,8 @@ public sealed partial class RefundReconciliationTests
             (request.Headers.Authorization?.Parameter == liveAuth ? liveInvoker : testInvoker).SendAsync(request, ct);
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { liveInvoker.Dispose(); testInvoker.Dispose(); }
+            if (disposing)
+            { liveInvoker.Dispose(); testInvoker.Dispose(); }
             base.Dispose(disposing);
         }
     }

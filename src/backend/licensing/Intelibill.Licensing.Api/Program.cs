@@ -26,13 +26,17 @@ public sealed class Program
         try
         {
             if (args is ["bootstrap-admin", ..])
+            {
                 return await BootstrapAdminCommand.RunAsync(args);
+            }
 
             var app = BuildApplication(args);
             // Only code generation goes through the JasperFx command line. Its run command would write a failed
             // start's exception text to the console and return 1 itself, bypassing the safe line below.
             if (args is ["codegen", ..])
+            {
                 return await app.RunJasperFxCommands(args);
+            }
 
             await app.RunAsync();
             return 0;
@@ -71,7 +75,10 @@ public sealed class Program
         builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AdminAuditAccessDeniedHandler>();
         var protection = builder.Services.AddDataProtection().SetApplicationName("InteliBill.Licensing.Admin");
         if (builder.Configuration["AdminBootstrap:DataProtectionKeyDirectory"] is { Length: > 0 } keyDirectory)
+        {
             protection.PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
+        }
+
         builder.Services.AddAntiforgery(options =>
         {
             options.HeaderName = "X-Bootstrap-CSRF";

@@ -40,7 +40,10 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
         if (await ClosureStore.AccountClosedAsync(db, account, ct)
                 || request.TermId is { } term
                 && !await CanAssignAsync(account, term, now, ct))
+        {
             return Errors.Billing.AffiliationConflict;
+        }
+
         var id = Guid.NewGuid();
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         var inserted = await db.Database.ExecuteSqlAsync(
@@ -57,7 +60,10 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
                 ct);
         if (inserted != 1
                 || await ReadAsync(account, id, ct) is not { } created)
+        {
             return Errors.Billing.AccountAccessDenied;
+        }
+
         await BillingChangeVersions.AccountAsync(db, account, ct);
         return created;
     }
@@ -70,7 +76,10 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
             .Select(persistedRow => persistedRow.Name)
             .SingleOrDefaultAsync(ct);
         if (name is null)
+        {
             return Errors.Billing.AccountAccessDenied;
+        }
+
         var now = Now;
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var terms = await db.Database.SqlQuery<SubscriptionCoverageV1>(

@@ -14,8 +14,15 @@ public sealed class RecoverComplimentaryGrantQueryHandler(IComplimentaryGrantSto
         {
             if (await ComplimentaryGrantAuthority.LockProviderAndAuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token)
                 is { } denied)
+            {
                 return denied;
-            if (account == Guid.Empty || operationKey == Guid.Empty) return Errors.Grant.OperationNotFound;
+            }
+
+            if (account == Guid.Empty || operationKey == Guid.Empty)
+            {
+                return Errors.Grant.OperationNotFound;
+            }
+
             await store.EnterAsync(caller.AdminId, account, token);
             var previous = await store.ReadAsync(account, operationKey, token);
             return previous is not null && previous.AdminId == caller.AdminId

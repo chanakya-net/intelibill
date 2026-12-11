@@ -48,7 +48,10 @@ public sealed partial class LicenceNoticePlanningTests
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
         {
             if (command.CommandText.Contains("CROSS JOIN LATERAL public.term_effective_roster", StringComparison.Ordinal))
+            {
                 TermPages.Add(command.Parameters.Cast<DbParameter>().Select(p => p.Value).OfType<Guid[]>().First());
+            }
+
             return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
         }
     }

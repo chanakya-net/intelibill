@@ -29,9 +29,14 @@ public sealed partial class AccessStatusTests
         }
 
         foreach (var row in contract.GetProperty("access").EnumerateArray())
+        {
             AssertAccess(contract, row);
+        }
+
         foreach (var row in contract.GetProperty("renewal").EnumerateArray())
+        {
             AssertRenewal(contract, row);
+        }
     }
 
     [Fact]
@@ -123,16 +128,29 @@ public sealed partial class AccessStatusTests
         Assert.True(expect.GetProperty("start").GetString() == decision.Start.ToString(), $"{name}: {decision}");
         AssertOptional(expect, "startsAt", decision.StartsAt, name);
         AssertOptional(expect, "endsAt", decision.EndsAt, name);
-        if (expect.TryGetProperty("ordinal", out var ordinal)) Assert.True(ordinal.GetInt32() == decision.Ordinal, $"{name}: {decision}");
+        if (expect.TryGetProperty("ordinal", out var ordinal))
+        {
+            Assert.True(ordinal.GetInt32() == decision.Ordinal, $"{name}: {decision}");
+        }
+
         if (expect.TryGetProperty("includedGraceDays", out var days))
+        {
             Assert.True(days.GetInt32() == decision.IncludedGraceDays, $"{name}: {decision}");
+        }
+
         if (expect.TryGetProperty("anchorLocal", out var local))
+        {
             Assert.True(LocalAnchor(local) == decision.Anchor?.LocalStart, $"{name}: {decision}");
+        }
     }
 
     private static void AssertOptional(JsonElement expect, string field, DateTimeOffset? actual, string? name)
     {
-        if (!expect.TryGetProperty(field, out var value)) return;
+        if (!expect.TryGetProperty(field, out var value))
+        {
+            return;
+        }
+
         var expected = value.ValueKind == JsonValueKind.Null ? (DateTimeOffset?)null : Instant(value);
         Assert.True(expected == actual, $"{name}.{field}: expected {expected:O}, actual {actual:O}");
     }

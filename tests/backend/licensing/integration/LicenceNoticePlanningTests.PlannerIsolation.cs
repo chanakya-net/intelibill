@@ -51,7 +51,9 @@ public sealed partial class LicenceNoticePlanningTests
             ("app.coverage_transfer_id", Guid.NewGuid().ToString()), ("app.trial_delivery_id", Guid.NewGuid().ToString()),
             ("app.manual_order_id", Guid.NewGuid().ToString()), ("app.slot_assignment_id", Guid.NewGuid().ToString()),
         })
+        {
             Assert.Empty(await DiscoverInScopeAsync(rt, now, setting, value));
+        }
 
         Assert.Empty(await DiscoverInScopeAsync(rt, now, "app.billing_actor_id", Guid.NewGuid().ToString("D")));
         Assert.Empty(await DiscoverInScopeAsync(rt, now, "app.billing_account_id", accountId.ToString("D")));
@@ -88,7 +90,9 @@ public sealed partial class LicenceNoticePlanningTests
         await using var tx = await rt.BeginTransactionAsync();
         await SetScopeGucAsync(rt, tx, "app.notification_planner", "on");
         if (gucName is not null && gucValue is not null)
+        {
             await SetScopeGucAsync(rt, tx, gucName, gucValue);
+        }
 
         await using var cmd = new NpgsqlCommand("SELECT account_id FROM public.due_notification_planning($1, NULL, 20)", rt, tx);
         cmd.Parameters.AddWithValue(now);
@@ -96,7 +100,9 @@ public sealed partial class LicenceNoticePlanningTests
         await using (var reader = await cmd.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
+            {
                 list.Add(reader.GetGuid(0));
+            }
         }
 
         await tx.RollbackAsync();

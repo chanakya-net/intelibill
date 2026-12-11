@@ -35,14 +35,21 @@ public sealed class AdminMfaEnrollmentController(
         var adminOrigin = await gate.ReadAdminOriginAsync(HttpContext);
         var tokens = antiforgery.GetTokens(HttpContext);
         if (tokens.CookieToken is { } cookie)
+        {
             Response.Cookies.Append(BootstrapHttp.CsrfCookieName, cookie, BootstrapHttp.Cookie(adminOrigin!, BootstrapHttp.Path));
+        }
+
         return Results.Ok(new { requestToken = tokens.RequestToken });
     }
 
     [HttpPost("start")]
     public async Task<IResult> StartAsync()
     {
-        if (!await gate.IsValidRequestAsync(HttpContext)) return MfaEnrollmentGate.Rejected(HttpContext);
+        if (!await gate.IsValidRequestAsync(HttpContext))
+        {
+            return MfaEnrollmentGate.Rejected(HttpContext);
+        }
+
         var (admin, digest) = Enrollment();
         var command = new StartMfaEnrollmentCommand(admin, digest);
         var result = await bus.InvokeAsync<ErrorOr<AdminMfaSetup>>(command, HttpContext.RequestAborted);
@@ -52,11 +59,21 @@ public sealed class AdminMfaEnrollmentController(
     [HttpPost("verify")]
     public async Task<IResult> VerifyAsync()
     {
-        if (!await gate.IsValidRequestAsync(HttpContext)) return MfaEnrollmentGate.Rejected(HttpContext);
+        if (!await gate.IsValidRequestAsync(HttpContext))
+        {
+            return MfaEnrollmentGate.Rejected(HttpContext);
+        }
+
         if (Request.ContentLength > MaxVerifyBytes)
+        {
             return LicensingProblems.Problem(HttpContext, 413, Errors.Mfa.RequestTooLarge);
+        }
+
         if (HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
+        {
             size.MaxRequestBodySize = MaxVerifyBytes;
+        }
+
         var otp = await ReadOtpAsync(HttpContext);
         var (admin, digest) = Enrollment();
         // Once the body and request context are accepted, persist the attempt even if the browser disconnects.
@@ -66,7 +83,10 @@ public sealed class AdminMfaEnrollmentController(
         {
             var error = result.FirstError;
             if (error.NumericType == 429 && error.Metadata?["retryAt"] is DateTimeOffset retryAt)
+            {
                 return BootstrapHttp.Throttled(HttpContext, retryAt, clock.GetUtcNow(), error);
+            }
+
             return Problem(HttpContext, error);
         }
 
@@ -97,11 +117,11 @@ public sealed class AdminMfaEnrollmentController(
         LicensingProblems.Problem(
             context,
             error.Type switch
-        {
-            ErrorType.Unauthorized => 401,
-            ErrorType.Failure => 503,
-            _ => 400,
-        },
+            {
+                ErrorType.Unauthorized => 401,
+                ErrorType.Failure => 503,
+                _ => 400,
+            },
             error.Code,
             error.Description);
 

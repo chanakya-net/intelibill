@@ -115,7 +115,9 @@ public class InvoiceErrorLineMetadataTests
             for (var i = 0; i < lines.Length && i < supplyClasses.Length; i++)
             {
                 if (lines[i].ItemId is { } id)
+                {
                     classMap[id] = supplyClasses[i];
+                }
             }
         }
 

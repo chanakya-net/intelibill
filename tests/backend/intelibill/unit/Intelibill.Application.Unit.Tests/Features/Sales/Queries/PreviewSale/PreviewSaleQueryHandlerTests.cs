@@ -34,7 +34,10 @@ public class PreviewSaleQueryHandlerTests
 
         var batch = result.Value;
         if (voided)
+        {
             batch.Void(Guid.NewGuid());
+        }
+
         return batch;
     }
 

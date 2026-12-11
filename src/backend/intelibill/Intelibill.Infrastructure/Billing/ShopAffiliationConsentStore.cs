@@ -19,11 +19,16 @@ internal sealed partial class ShopAffiliationConsentStore(ApplicationDbContext d
         if (action != ShopAffiliationConsentAction.Read && request.Term is not null)
         {
             var entered = await fence.EnterProjectionAsync(request.AccountId, request.ShopId, ct);
-            if (entered.IsError) return entered.Errors;
+            if (entered.IsError)
+            {
+                return entered.Errors;
+            }
         }
         var owner = await LockOwnerAsync(caller, request.ShopId, ct);
         if (owner is null)
+        {
             return ShopAffiliationConsentErrors.OwnerRequired;
+        }
 
         var now = clock.GetUtcNow();
         now = new DateTimeOffset(now.UtcTicks - now.UtcTicks % 10, TimeSpan.Zero);
@@ -31,7 +36,9 @@ internal sealed partial class ShopAffiliationConsentStore(ApplicationDbContext d
         {
             var changed = await RecordAsync(request, owner, action, operation, now, ct);
             if (changed.IsError)
+            {
                 return changed.Errors;
+            }
         }
 
         var status = await StatusAsync(request, owner, now, ct);
@@ -48,18 +55,29 @@ internal sealed partial class ShopAffiliationConsentStore(ApplicationDbContext d
     {
         var claim = caller.Session;
         if (claim.ActiveShopId != shop)
+        {
             return null;
+        }
+
         var user = await sessions.LockUserAuthorityAsync(claim.UserId, ct);
         if (user is not { IsLoginEnabled: true } || user.SecurityVersion != claim.SecurityVersion)
+        {
             return null;
+        }
+
         var session = await sessions.LockAsync(claim.UserId, claim.SessionId, ct);
         if (session is null || session.ScopeVersion != claim.ScopeVersion || session.ActiveShopId != shop ||
             session.SecurityVersion != claim.SecurityVersion || !await membership.LockShopAsync(shop, ct))
+        {
             return null;
+        }
+
         await membership.LockMembershipAsync(shop, claim.UserId, ct);
         var now = clock.GetUtcNow();
         if (!session.IsActive(now) || now.ToUnixTimeSeconds() >= caller.AccessExpiry)
+        {
             return null;
+        }
 
         return await (from m in db.ShopMemberships.AsNoTracking()
                       join s in db.Shops.AsNoTracking() on m.ShopId equals s.Id
@@ -94,21 +112,30 @@ internal sealed partial class ShopAffiliationConsentStore(ApplicationDbContext d
             .ToArrayAsync(ct);
         if (events.SingleOrDefault(row => row.ActorId == owner.ActorId
                 && row.OperationKey == operation) is { } replay)
+        {
             return replay.RequestId == request.RequestId
                     && replay.Kind == kind
                     && replay.Matches(owner) ? Result.Success : MerchantBillingErrors.PayloadMismatch;
+        }
+
         var prior = events
             .Where(row => row.RequestId == request.RequestId).ToArray();
         if (events.Any(row => row.Kind == "Accepted")
                 || prior.Any(row => row.Kind is "Revoked"))
+        {
             return ShopAffiliationConsentErrors.ConsentInvalid;
+        }
+
         var grant = prior.SingleOrDefault(row => row.Kind == "Granted");
         if ((kind != "Revoked"
                 && now >= request.ExpiresAt)
                 || (kind == "Granted" ? grant is not null : grant is null
                 || !grant.Matches(owner)
                 || !grant.Covers(request, now)))
+        {
             return ShopAffiliationConsentErrors.ConsentInvalid;
+        }
+
         {
             var statementRow = CreateShopAffiliationConsentEventRecordForRecord(request, owner, operation, kind, now);
             await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
@@ -125,11 +152,20 @@ internal sealed partial class ShopAffiliationConsentStore(ApplicationDbContext d
     {
         var rows = await Events(request.ShopId).Where(row => row.RequestId == request.RequestId).ToArrayAsync(ct);
         if (rows.SingleOrDefault(row => row.Kind == "Accepted") is { } accepted)
+        {
             return accepted.Outcome ?? "Accepted";
+        }
+
         if (rows.Any(row => row.Kind == "Revoked"))
+        {
             return "Revoked";
+        }
+
         if (now >= request.ExpiresAt)
+        {
             return "Expired";
+        }
+
         var grant = rows.SingleOrDefault(row => row.Kind == "Granted");
         return grant is null ? "AwaitingConsent" : grant.Matches(owner) ? "Granted" : "Stale";
     }

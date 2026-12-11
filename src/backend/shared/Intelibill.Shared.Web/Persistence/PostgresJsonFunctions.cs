@@ -46,7 +46,10 @@ public static class PostgresJsonFunctions
         foreach (var method in typeof(PostgresJsonFunctions).GetMethods(BindingFlags.Public | BindingFlags.Static))
         {
             if (method.GetCustomAttribute<DbFunctionAttribute>() is null)
+            {
                 continue;
+            }
+
             var function = modelBuilder.HasDbFunction(method);
             if (method.GetParameters()[0].Name == "json")
             {
@@ -55,7 +58,9 @@ public static class PostgresJsonFunctions
             }
 
             if (method.Name == nameof(Json))
+            {
                 function.HasStoreType("jsonb");
+            }
         }
     }
 
@@ -64,11 +69,14 @@ public static class PostgresJsonFunctions
         var jsonType = new StringTypeMapping("jsonb", DbType.String);
         var json = new SqlUnaryExpression(ExpressionType.Convert, arguments[0], typeof(string), jsonType);
         if (arguments.Count == 1)
+        {
             return new SqlUnaryExpression(
                     ExpressionType.Convert,
                     json,
                     typeof(string),
                     new StringTypeMapping("text", DbType.String));
+        }
+
         var functionArguments = new[]
         {
             json

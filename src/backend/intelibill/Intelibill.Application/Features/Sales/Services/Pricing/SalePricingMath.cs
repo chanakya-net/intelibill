@@ -10,7 +10,9 @@ internal static class SalePricingMath
     {
         var gross = quantity * salesPrice;
         if (taxRatePercent <= 0m)
+        {
             return gross;
+        }
 
         return isPriceIncludingTax
             ? gross * 100m / (100m + taxRatePercent)
@@ -20,7 +22,10 @@ internal static class SalePricingMath
     internal static decimal CalculateTaxAmount(decimal taxableAmount, decimal taxRatePercent)
     {
         if (taxRatePercent <= 0m)
+        {
             return 0m;
+        }
+
         return RoundMoney(taxableAmount * taxRatePercent / 100m);
     }
 
@@ -33,10 +38,14 @@ internal static class SalePricingMath
         decimal totalPreTaxDiscount)
     {
         if (!isPriceIncludingTax)
+        {
             return RoundMoney(taxableAmount + CalculateTaxAmount(taxableAmount, taxRatePercent));
+        }
 
         if (taxRatePercent <= 0m)
+        {
             return taxableAmount;
+        }
 
         var grossBeforeDiscount = RoundMoney(quantity * salesPrice);
         var grossDiscount = RoundMoney(totalPreTaxDiscount * (100m + taxRatePercent) / 100m);
@@ -71,7 +80,9 @@ internal static class SalePricingMath
     internal static decimal CalculateSaleDiscountAmount(InstantDiscount discount, decimal eligibleSubtotal)
     {
         if (eligibleSubtotal <= 0m)
+        {
             return 0m;
+        }
 
         return discount.Type switch
         {
@@ -128,7 +139,9 @@ internal static class SalePricingMath
         decimal eligibleSubtotal)
     {
         if (saleRules.Count == 0)
+        {
             return null;
+        }
 
         var eligibleRules = saleRules
             .Where(r => r.RuleType == DiscountRuleType.SalePercentage
@@ -138,7 +151,9 @@ internal static class SalePricingMath
             .ToList();
 
         if (eligibleRules.Count == 0)
+        {
             return null;
+        }
 
         return eligibleRules
             .OrderByDescending(r => CalculatePercentDiscount(r.Percentage, eligibleSubtotal))
@@ -151,7 +166,10 @@ internal static class SalePricingMath
     internal static decimal CalculatePercentDiscount(decimal percent, decimal baseAmount)
     {
         if (percent <= 0m)
+        {
             return 0m;
+        }
+
         return RoundMoney(baseAmount * percent / 100m);
     }
 
@@ -163,12 +181,16 @@ internal static class SalePricingMath
     {
         var result = new decimal[totalLines];
         if (saleDiscountAmount <= 0m || eligibleDrafts.Count == 0 || eligibleSubtotal <= 0m || totalLines <= 0)
+        {
             return result;
+        }
 
         var totalCents = ToCents(saleDiscountAmount);
         var subtotalCents = ToCents(eligibleSubtotal);
         if (totalCents <= 0 || subtotalCents <= 0)
+        {
             return result;
+        }
 
         var allocations = new long[eligibleDrafts.Count];
         var remainders = new decimal[eligibleDrafts.Count];
@@ -213,16 +235,25 @@ internal static class SalePricingMath
                 }
 
                 idx++;
-                if (idx >= candidates.Count) idx = 0;
+                if (idx >= candidates.Count)
+                {
+                    idx = 0;
+                }
 
                 if (idx == 0 && candidates.All(j => allocations[j] >= capacities[j]))
+                {
                     break;
+                }
             }
         }
 
         for (var i = 0; i < eligibleDrafts.Count; i++)
         {
-            if (allocations[i] <= 0) continue;
+            if (allocations[i] <= 0)
+            {
+                continue;
+            }
+
             result[eligibleDrafts[i].LineIndex] = FromCents(allocations[i]);
         }
 
@@ -232,13 +263,19 @@ internal static class SalePricingMath
     internal static decimal ComputeSafeMaxPercent(decimal preTaxAmount, decimal maxDiscountAmount)
     {
         if (preTaxAmount <= 0m)
+        {
             return 0m;
+        }
 
         if (maxDiscountAmount >= preTaxAmount)
+        {
             return 100m;
+        }
 
         if (maxDiscountAmount <= 0m)
+        {
             return 0m;
+        }
 
         return Math.Floor(maxDiscountAmount / preTaxAmount * 10000m) / 100m;
     }

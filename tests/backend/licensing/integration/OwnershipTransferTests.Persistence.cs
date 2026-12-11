@@ -38,7 +38,10 @@ public sealed partial class OwnershipTransferTests
         await QueueAtAccountFenceAsync(connection, fence, primaryArrival, replicaArrival);
         await using (var owners = new NpgsqlCommand(
             "SELECT count(*) FROM billing_account_members WHERE role = 1 AND status = 1", connection, fence))
+        {
             Assert.Equal(1L, await owners.ExecuteScalarAsync());
+        }
+
         await fence.CommitAsync();
 
         using var answerA = await resultA;

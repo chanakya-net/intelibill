@@ -31,7 +31,10 @@ public sealed partial class ReviewedShopReopeningTests
         var route = $"/api/admin/accounts/{account:D}/closures/{id:D}/shops/{owner.ShopId:D}/reopening";
         using var reopened = await ComplimentaryGrantFixture.PostAsync(manager, route, await CommandAsync(await PreviewAsync(manager, route), owner));
         Assert.True(reopened.StatusCode == HttpStatusCode.Created, await reopened.Content.ReadAsStringAsync());
-        if (!deliveryBehind) await fixture.DrainAsync(source: true);
+        if (!deliveryBehind)
+        {
+            await fixture.DrainAsync(source: true);
+        }
 
         using var staleAccount = await ShopAccountClosureTests.ConfirmAccountAsync(owner, account, proposal);
         Assert.Equal(HttpStatusCode.Conflict, staleAccount.StatusCode);
@@ -142,7 +145,11 @@ public sealed partial class ReviewedShopReopeningTests
         await delivery.DrainAsync(source: true);
         var proposal = await ShopAccountClosureTests.ProposeAsync(package.Payer, package.Account);
         var proposalId = proposal.GetProperty("id").GetGuid();
-        foreach (var shop in package.Shops) await ShopAccountClosureTests.ConsentAsync(shop, proposalId);
+        foreach (var shop in package.Shops)
+        {
+            await ShopAccountClosureTests.ConsentAsync(shop, proposalId);
+        }
+
         using var closed = await ShopAccountClosureTests.ConfirmAccountAsync(package.Payer, package.Account, proposal);
         Assert.True(closed.IsSuccessStatusCode, await closed.Content.ReadAsStringAsync());
         var closureId = (await closed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
@@ -181,8 +188,11 @@ public sealed partial class ReviewedShopReopeningTests
         await AssertMerchantStatusAsync(owner, received: true, enforced: null, partial: true);
         await AssertTradingHeldAsync(owner);
 
-        await AssertSnapshotDispositionAsync(delivery, partial with { EventId = Guid.NewGuid(),
-            Shop = partial.Shop with { Revision = partial.Shop.Revision + 1, State = "Active" } }, "ConflictingShopScope");
+        await AssertSnapshotDispositionAsync(delivery, partial with
+        {
+            EventId = Guid.NewGuid(),
+            Shop = partial.Shop with { Revision = partial.Shop.Revision + 1, State = "Active" }
+        }, "ConflictingShopScope");
         await AssertAfterMerchantRestartAsync(delivery, owner);
 
         using var stale = await ComplimentaryGrantFixture.PostAsync(manager, second.Route, await CommandAsync(second.Impact, owner));
@@ -206,7 +216,9 @@ public sealed partial class ReviewedShopReopeningTests
     {
         var (http, receipt) = await delivery.SendAsync(snapshot);
         using (http)
+        {
             Assert.Equal(disposition, receipt?.Disposition);
+        }
     }
 
     private static async Task AssertAfterMerchantRestartAsync(EntitlementDeliveryFixture delivery, Merchant owner)

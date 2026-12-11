@@ -172,7 +172,10 @@ public sealed class RefreshRotationConcurrencyTests(PostgreSqlTestFixture fixtur
                     "SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
                 .SingleAsync();
             if (waiting > 0)
+            {
                 return;
+            }
+
             await Task.Delay(20);
         }
 
@@ -509,13 +512,17 @@ public sealed class RefreshRotationConcurrencyTests(PostgreSqlTestFixture fixtur
         public Pause HoldBeforeLock(int parties = 1)
         {
             lock (_gate)
+            {
                 return _beforeLock = new Pause(parties);
+            }
         }
 
         public Pause HoldBeforeCommit()
         {
             lock (_gate)
+            {
                 return _beforeCommit = new Pause(1);
+            }
         }
 
         public Task AtLockAsync() => Arrive(ref _beforeLock);
@@ -529,9 +536,14 @@ public sealed class RefreshRotationConcurrencyTests(PostgreSqlTestFixture fixtur
             {
                 pause = slot;
                 if (pause is null)
+                {
                     return Task.CompletedTask;
+                }
+
                 if (pause.ArriveAndCheckFull())
+                {
                     slot = null;
+                }
             }
 
             return pause.WaitAsync();
@@ -551,7 +563,10 @@ public sealed class RefreshRotationConcurrencyTests(PostgreSqlTestFixture fixtur
         {
             _remaining--;
             if (_remaining > 0)
+            {
                 return false;
+            }
+
             Reached.TrySetResult();
             return true;
         }

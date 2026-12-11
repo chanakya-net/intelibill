@@ -58,9 +58,14 @@ public sealed class SaleReturnCreditIssuer(
         CancellationToken cancellationToken)
     {
         if (returnCredit is not null)
+        {
             await customerLedgerEntryRepository.AddAsync(returnCredit, cancellationToken);
+        }
+
         if (creditNote is not null)
+        {
             await creditNoteRepository.AddAsync(creditNote, cancellationToken);
+        }
     }
 
     private static string ResolveCreditNoteReason(RecordSaleReturnCommand command, string returnNumber)

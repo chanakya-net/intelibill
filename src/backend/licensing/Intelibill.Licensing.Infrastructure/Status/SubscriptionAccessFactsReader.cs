@@ -115,7 +115,10 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
 
         if (term is null
                 && binding.TrialTermId is null)
+        {
             term = await ReadTransferAllocationAsync(shop, binding, ct);
+        }
+
         var predecessors = term is { Basis: "Paid", PeriodOrdinal: > 0 } ? await ReadPaidPredecessorsAsync(shop, term, ct) : [];
         if (term is not null)
         {
@@ -129,12 +132,14 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
             if (paidFrom is not null
                     || slotAssignmentId is not null
                     || handoffEndsAt is not null)
+            {
                 term = term with
                 {
                     PaidFrom = paidFrom,
                     SlotAssignmentId = slotAssignmentId,
                     HandoffEndsAt = handoffEndsAt
                 };
+            }
         }
 
         return new ShopCoverage(
@@ -189,7 +194,10 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
     {
         var facts = SubscriptionStatusProjection.ToFacts(tail);
         if (facts.Evidence != TermEvidenceState.Complete)
+        {
             return [];
+        }
+
         var rows = await Terms(tail.AccountId, null, null, null, paidShop: shop)
             .ToListAsync(ct);
         var byId = rows
@@ -244,7 +252,10 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
 
             if (previous is null
                     || !seen.Add(previous.TermId))
+            {
                 break;
+            }
+
             periods.Add(previous);
             successor = previous;
         }
@@ -275,7 +286,10 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
     {
         var at = SubscriptionStatusProjection.EvaluationInstant(clock);
         var terms = await Terms(account, null, after, take).ToListAsync(ct);
-        if (terms.Count == 0) return [];
+        if (terms.Count == 0)
+        {
+            return [];
+        }
 
         var ids = terms.Select(term => term.TermId).ToArray();
         // Raw SQL reason: Multi-array UNNEST binds corresponding rows in one atomic statement without widening the existing snapshot.

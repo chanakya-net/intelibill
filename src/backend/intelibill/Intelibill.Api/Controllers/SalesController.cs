@@ -196,9 +196,17 @@ public sealed partial class SalesController : AuthenticatedControllerBase
     public async Task<IActionResult> RecordSale([FromBody] RecordSaleRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var session = SessionClaims.TryRead(User);
-        if (session is null) return Unauthorized();
+        if (session is null)
+        {
+            return Unauthorized();
+        }
+
         var creditNoteRedemptions = (request.CreditNoteRedemptions ?? []).Select(redemption =>
             new RecordSaleCreditNoteRedemptionCommand(redemption.Code, redemption.Amount)).ToList();
         var creditNoteAppliedAmount = creditNoteRedemptions.Count > 0
@@ -261,7 +269,11 @@ public sealed partial class SalesController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var result = await Bus.InvokeAsync<ErrorOr<SalesHistoryResultDto>>(
             new GetSalesQuery(UserId!.Value, ActiveShopId!.Value, from, to, search, status, page, pageSize),
             cancellationToken);
@@ -277,13 +289,18 @@ public sealed partial class SalesController : AuthenticatedControllerBase
         [FromQuery] bool includeUnavailable = false)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var isBarcodeLookup = string.IsNullOrWhiteSpace(searchTerm) && !string.IsNullOrWhiteSpace(barcode);
         var effectiveSearchTerm = isBarcodeLookup ? barcode : searchTerm;
 
         if (string.IsNullOrWhiteSpace(effectiveSearchTerm))
+        {
             return new List<Error> { Errors.Inventory.SearchTermRequired }.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<IReadOnlyList<SellableDto>>>(
             new SearchSellablesQuery(UserId!.Value, ActiveShopId!.Value, effectiveSearchTerm, isBarcodeLookup, includeUnavailable),
@@ -306,7 +323,11 @@ public sealed partial class SalesController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var result = await Bus.InvokeAsync<ErrorOr<ProfitLossReportResultDto>>(
             new GetProfitLossReportQuery(UserId!.Value, ActiveShopId!.Value, from, to, type, search, page, pageSize),
             cancellationToken);
@@ -318,7 +339,11 @@ public sealed partial class SalesController : AuthenticatedControllerBase
     public async Task<IActionResult> GetSaleDetail(Guid saleId, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var result = await Bus.InvokeAsync<ErrorOr<SaleDto>>(
             new GetSaleDetailQuery(UserId!.Value, ActiveShopId!.Value, saleId),
             cancellationToken);
@@ -331,12 +356,19 @@ public sealed partial class SalesController : AuthenticatedControllerBase
     public async Task<IActionResult> GetSaleByIdempotencyKey(string idempotencyKey, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var saleIdResult = await Bus.InvokeAsync<ErrorOr<Guid>>(
             new GetSaleByIdempotencyKeyQuery(UserId!.Value, ActiveShopId!.Value, idempotencyKey),
             cancellationToken);
         if (saleIdResult.IsError)
+        {
             return saleIdResult.ToActionResult(_ => NoContent());
+        }
+
         var saleResult = await Bus.InvokeAsync<ErrorOr<SaleDto>>(
             new GetSaleDetailQuery(UserId!.Value, ActiveShopId!.Value, saleIdResult.Value),
             cancellationToken);
@@ -348,12 +380,19 @@ public sealed partial class SalesController : AuthenticatedControllerBase
     public async Task<IActionResult> GetSaleByReturnNumber(string returnNumber, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var saleIdResult = await Bus.InvokeAsync<ErrorOr<Guid>>(
             new GetSaleByReturnNumberQuery(UserId!.Value, ActiveShopId!.Value, returnNumber),
             cancellationToken);
         if (saleIdResult.IsError)
+        {
             return saleIdResult.ToActionResult(_ => NoContent());
+        }
+
         var saleResult = await Bus.InvokeAsync<ErrorOr<SaleDto>>(
             new GetSaleDetailQuery(UserId!.Value, ActiveShopId!.Value, saleIdResult.Value),
             cancellationToken);

@@ -22,26 +22,59 @@ public sealed class TillSourceSettlementService(ITillSessionPolicy policy, ITill
         string? operationKey, TillSettlementEvidence? evidence, decimal actualDelta, DateOnly sourceDate, CancellationToken ct)
     {
         var gate = await posting.GateAsync(shopId, ct);
-        if (gate.IsError) return gate.Errors;
+        if (gate.IsError)
+        {
+            return gate.Errors;
+        }
+
         var enabled = gate.Value;
         if (!enabled)
+        {
             return context is null && evidence is null ? (TillSession?)null : Errors.Till.Disabled;
-        if (FinancialOperationHasher.NormalizeKey(operationKey) is null) return Errors.Operation.InvalidKey;
-        if (evidence is null) return Errors.Till.SettlementEvidenceRequired;
+        }
+
+        if (FinancialOperationHasher.NormalizeKey(operationKey) is null)
+        {
+            return Errors.Operation.InvalidKey;
+        }
+
+        if (evidence is null)
+        {
+            return Errors.Till.SettlementEvidenceRequired;
+        }
+
         var valid = evidence.Validate();
-        if (valid.IsError) return valid.Errors;
-        if (evidence.Disposition == TillSettlementDisposition.NoPhysicalMovement) return (TillSession?)null;
+        if (valid.IsError)
+        {
+            return valid.Errors;
+        }
+
+        if (evidence.Disposition == TillSettlementDisposition.NoPhysicalMovement)
+        {
+            return (TillSession?)null;
+        }
+
         if (actualDelta == 0 || (actualDelta > 0 ? TillSettlementDisposition.MoneyReceived : TillSettlementDisposition.MoneyPaid) != evidence.Disposition)
+        {
             return Errors.Till.SettlementDirectionInvalid;
+        }
+
         if (evidence.Tender!.AppliedAmount != Math.Abs(actualDelta))
+        {
             return Errors.Till.TenderAmountMismatch;
+        }
+
         return await posting.AcquireAsync(shopId, actorId, context, sourceDate, ct);
     }
 
     public async Task<ErrorOr<Success>> AppendAsync(TillSession? session, TillMovementSource type, Guid sourceId,
         Guid actorId, string? key, TillSettlementEvidence? evidence, CancellationToken ct)
     {
-        if (session is null) return Result.Success;
+        if (session is null)
+        {
+            return Result.Success;
+        }
+
         return await posting.AppendAsync(session, new(type, sourceId, "settlement", [evidence!.Tender!],
             evidence.Disposition == TillSettlementDisposition.MoneyReceived ? 1m : -1m,
             clock.UtcNow, key!.Trim(), evidence.Reason), actorId, ct);

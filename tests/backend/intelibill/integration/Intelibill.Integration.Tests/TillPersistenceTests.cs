@@ -121,7 +121,8 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
             read.Parameters.AddWithValue("shop", shop.Id);
             var row = (string)(await read.ExecuteScalarAsync())!;
             var forged = System.Text.Json.Nodes.JsonNode.Parse(row)!.AsObject();
-            forged["id"] = Guid.NewGuid(); forged["shop_id"] = Guid.NewGuid();
+            forged["id"] = Guid.NewGuid();
+            forged["shop_id"] = Guid.NewGuid();
             await using var write = new NpgsqlCommand($"INSERT INTO {table} SELECT (json_populate_record(NULL::{table}, @row::json)).*", runtime);
             write.Parameters.AddWithValue("row", forged.ToJsonString());
             var refused = await Assert.ThrowsAsync<PostgresException>(() => write.ExecuteNonQueryAsync());

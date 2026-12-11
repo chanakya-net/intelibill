@@ -24,7 +24,9 @@ public sealed class ReadCustomerShopStatusQueryHandler(
     {
         var (delegation, shop) = message;
         if (delegation.AccountId is not null || delegation.Action != SubscriptionStatusV1.ShopRead || shop == Guid.Empty)
+        {
             return Task.FromResult<ErrorOr<ShopSubscriptionStatusV1>>(Errors.Billing.DelegationInvalid);
+        }
 
         return access.ExecuteAsync<ShopSubscriptionStatusV1>(delegation, async (scope, token) =>
         {
@@ -32,7 +34,9 @@ public sealed class ReadCustomerShopStatusQueryHandler(
             await store.UseShopAsync(shop, token);
             var coverage = await reader.ReadShopAsync(shop, token, at);
             if (coverage is null)
+            {
                 return SubscriptionStatusProjection.Shop(shop, at, null, commercial: false);
+            }
 
             await scope.UseAccountAsync(coverage.AccountId, token);
             var commercial = await store.HoldsCommercialRoleAsync(coverage.AccountId, scope.ActorId, token);

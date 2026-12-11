@@ -48,7 +48,9 @@ public sealed class BatchVoidPoster(
             command.ActorUserId);
 
         if (stockTransactionResult.IsError)
+        {
             return stockTransactionResult.Errors;
+        }
 
         await stockTransactionRepository.AddAsync(stockTransactionResult.Value, cancellationToken);
 
@@ -82,7 +84,9 @@ public sealed class BatchVoidPoster(
                 command.ActorUserId);
 
             if (ledgerResult.IsError)
+            {
                 return Errors.Inventory.SupplierLedgerEntryInvalid;
+            }
 
             reversalLedgerId = ledgerResult.Value.Id;
             await supplierLedgerEntryRepository.AddAsync(ledgerResult.Value, cancellationToken);
@@ -117,7 +121,9 @@ public sealed class BatchVoidPoster(
             $"RR-{Guid.NewGuid():N}",
             receiptValue.PayableBasis);
         if (fact.IsError)
+        {
             return fact.Errors;
+        }
 
         await receiptReversals.AddAsync(fact.Value, cancellationToken);
 
@@ -133,11 +139,15 @@ public sealed class BatchVoidPoster(
         // Written against the version it was read at, like the batch: a cost correction committing in
         // between fails this save, so the void never reverses a stale total.
         if (receiptValue is not null)
+        {
             purchaseReceiptValueRepository.Update(receiptValue);
+        }
 
         var subtractResult = inventory.SubtractQuantity(remainingQuantity, command.ActorUserId);
         if (subtractResult.IsError)
+        {
             return subtractResult.Errors;
+        }
 
         inventoryRepository.Update(inventory);
 

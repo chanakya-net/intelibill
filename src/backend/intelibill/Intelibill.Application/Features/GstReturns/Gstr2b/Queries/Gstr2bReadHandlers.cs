@@ -15,7 +15,9 @@ public sealed class GetGstr2bImportsQueryHandler(Gstr2bReadService reader, IGstr
     {
         var shop = await reader.AuthorizeAsync(query.ShopId, query.Actor, ct);
         if (shop.IsError)
+        {
             return shop.Errors;
+        }
 
         var versions = await repository.ListVersionsAsync(shop.Value.Period(query.Period), 200, ct);
         return versions.Select(version => Gstr2bImportDto.From(version, query.Period)).ToArray();
@@ -30,7 +32,9 @@ public sealed class GetGstr2bSummaryQueryHandler(Gstr2bReadService reader, IGstR
         await using var snapshot = await snapshots.OpenSnapshotAsync(ct);
         var shop = await reader.AuthorizeAsync(query.ShopId, query.Actor, ct);
         if (shop.IsError)
+        {
             return shop.Errors;
+        }
 
         var report = await reader.ReadReportAsync(shop.Value, query.Period, ct);
         return report.IsError ? report.Errors : report.Value.Summary;
@@ -44,17 +48,23 @@ public sealed class GetGstr2bMatchesQueryHandler(
     public async Task<ErrorOr<Gstr2bPageDto<Gstr2bMatchDto>>> HandleAsync(GetGstr2bMatchesQuery query, CancellationToken ct)
     {
         if (!Gstr2bPaging.Valid(query.Page, query.PageSize) || query.Outcome.HasValue && !Enum.IsDefined(query.Outcome.Value))
+        {
             return Gstr2bErrors.ReadFilterInvalid;
+        }
 
         await using var snapshot = await snapshots.OpenSnapshotAsync(ct);
         var shop = await reader.AuthorizeAsync(query.ShopId, query.Actor, ct);
         if (shop.IsError)
+        {
             return shop.Errors;
+        }
 
         var key = shop.Value.Period(query.Period);
         var current = await repository.GetCurrentAsync(key, ct);
         if (current is null)
+        {
             return new Gstr2bPageDto<Gstr2bMatchDto>([], 0, query.Page, query.PageSize);
+        }
 
         var matches = await repository.ListMatchesAsync(
             key, current.Id, query.Outcome, null, Gstr2bPaging.Offset(query.Page, query.PageSize), query.PageSize, ct);
@@ -74,12 +84,16 @@ public sealed class GetGstr2bCasesQueryHandler(
             || (query.Status.HasValue && !Enum.IsDefined(query.Status.Value))
             || (query.Outcome.HasValue && !Enum.IsDefined(query.Outcome.Value))
             || (supplier is not null && !Gstin.IsValid(supplier)))
+        {
             return Gstr2bErrors.ReadFilterInvalid;
+        }
 
         await using var snapshot = await snapshots.OpenSnapshotAsync(ct);
         var shop = await reader.AuthorizeAsync(query.ShopId, query.Actor, ct);
         if (shop.IsError)
+        {
             return shop.Errors;
+        }
 
         var key = shop.Value.Period(query.Period);
         var page = await repository.ListCasesAsync(key, query.Status, query.Outcome, supplier,
@@ -97,19 +111,27 @@ public sealed class GetGstr2bCaseQueryHandler(
         await using var snapshot = await snapshots.OpenSnapshotAsync(ct);
         var shop = await reader.AuthorizeAsync(query.ShopId, query.Actor, ct);
         if (shop.IsError)
+        {
             return shop.Errors;
+        }
 
         var key = await repository.GetCasePeriodAsync(query.ShopId, shop.Value.Gstin, query.CaseId, ct);
         if (key is null)
+        {
             return Gstr2bErrors.CaseNotFound;
+        }
 
         var item = await repository.GetCaseAsync(key, query.CaseId, ct);
         if (item is null)
+        {
             return Gstr2bErrors.CaseNotFound;
+        }
 
         var imported = await repository.GetCurrentAsync(key, ct);
         if (imported is null)
+        {
             return Gstr2bErrors.NotImported;
+        }
 
         return await reader.ReadCaseAsync(shop.Value, item, imported, ct);
     }

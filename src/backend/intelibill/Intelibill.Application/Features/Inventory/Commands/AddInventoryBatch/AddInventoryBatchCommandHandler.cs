@@ -45,21 +45,31 @@ public sealed class AddInventoryBatchCommandHandler(
     public async Task<ErrorOr<AddInventoryBatchResultDto>> HandleAsync(AddInventoryBatchCommand command, CancellationToken cancellationToken)
     {
         if (command.Items.Count == 0)
+        {
             return Errors.Inventory.BatchEmpty;
+        }
 
         if (command.Items.Count > MaxBatchSize)
+        {
             return Errors.Inventory.BatchLimitExceeded;
+        }
 
         var shapeError = ValidateShape(command);
         if (shapeError is not null)
+        {
             return shapeError.Value;
+        }
 
         var auth = await AuthorizeAsync(command, cancellationToken);
         if (auth.IsError)
+        {
             return auth.Errors;
+        }
 
         if (await CheckAuthorityAsync(command, cancellationToken) is { } denied)
+        {
             return denied;
+        }
 
         var operationKey = FinancialOperationHasher.NormalizeKey(command.OperationKey)
             ?? throw new InvalidOperationException("The shape check requires an operation key.");
@@ -67,7 +77,9 @@ public sealed class AddInventoryBatchCommandHandler(
 
         var manifest = await ReserveManifestAsync(command, operationKey, rowHashes, cancellationToken);
         if (manifest.IsError)
+        {
             return manifest.Errors;
+        }
 
         return await ReceiveRowsAsync(command, operationKey, rowHashes, cancellationToken);
     }
@@ -105,7 +117,10 @@ public sealed class AddInventoryBatchCommandHandler(
             if (rowResult.IsError)
             {
                 if (IsRecoveryRefusal(rowResult.FirstError))
+                {
                     return rowResult.Errors;
+                }
+
                 failed.Add(ToFailedRow(row, rowResult.Errors));
                 continue;
             }
@@ -114,9 +129,14 @@ public sealed class AddInventoryBatchCommandHandler(
         }
 
         if (await suspension.ReadActiveShopDenialAsync(command.ActiveShopId, LicenceAction.Recovery, cancellationToken) is { } restricted)
+        {
             return restricted;
+        }
+
         if (await CheckAuthorityAsync(command, cancellationToken) is { } revoked)
+        {
             return revoked;
+        }
 
         return new AddInventoryBatchResultDto(
             command.Items.Count,
@@ -143,16 +163,22 @@ public sealed class AddInventoryBatchCommandHandler(
     private static Error? ValidateShape(AddInventoryBatchCommand command)
     {
         if (FinancialOperationHasher.NormalizeKey(command.OperationKey) is not { Length: <= MaxOperationKeyLength })
+        {
             return Errors.Inventory.BatchOperationKeyInvalid;
+        }
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var row in command.Items)
         {
             if (string.IsNullOrWhiteSpace(row.ClientRowId) || row.ClientRowId.Length > MaxClientRowIdLength)
+            {
                 return Errors.Inventory.ClientRowIdInvalid;
+            }
 
             if (!seen.Add(row.ClientRowId))
+            {
                 return Errors.Inventory.DuplicateClientRowId;
+            }
         }
 
         return null;
@@ -162,14 +188,20 @@ public sealed class AddInventoryBatchCommandHandler(
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Inventory.UserIsNotOwnerOrManager;
+        }
 
         return Result.Success;
     }
@@ -205,7 +237,9 @@ public sealed class AddInventoryBatchCommandHandler(
         {
             var admission = await access.EnterAsync(command.ActorUserId, command.ActiveShopId, command.Session, ct);
             if (admission.IsError)
+            {
                 return admission.Errors;
+            }
 
             lease = admission.Value;
             return new BulkIntakeManifestDto(command.Items.Count);

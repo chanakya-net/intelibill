@@ -18,27 +18,46 @@ public sealed partial class TrialExtensionTests
         var recovery = $"{path}/operations/{command.OperationKey:D}";
 
         using (var platform = await fixture.Catalogue.SignInOwnerAsync())
+        {
             await AssertDeniedAsync(platform, path, command);
+        }
+
         using (var transport = await ComplimentaryGrantFixture.PostAsync(manager, path, command, "https://foreign.example"))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, transport.StatusCode);
+        }
+
         using (var noCsrf = await manager.SendAsync(HttpMethod.Post, path, command))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, noCsrf.StatusCode);
+        }
+
         await AssertOtherSchemesDeniedAsync(fixture, path, command);
 
         using (var created = await ComplimentaryGrantFixture.PostAsync(manager, path, command))
+        {
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        }
+
         fixture.Catalogue.Clock.Advance(TimeSpan.FromMinutes(5));
         using (var stale = await ComplimentaryGrantFixture.PostAsync(manager, path, command))
+        {
             Assert.Equal("TrialExtension.RecentMfaRequired", await CatalogueAdminFixture.CodeAsync(stale));
+        }
+
         using (var staleRecovery = await manager.SendAsync(HttpMethod.Get, recovery))
+        {
             Assert.Equal("TrialExtension.RecentMfaRequired", await CatalogueAdminFixture.CodeAsync(staleRecovery));
+        }
 
         const string otherEmail = "other.manager@example.test";
         using var platformOwner = await fixture.Catalogue.SignInOwnerAsync();
         var seed = await fixture.Catalogue.EnrollOperatorAsync(platformOwner, otherEmail);
         await fixture.Catalogue.GrantAsync(otherEmail, "support", "billing", "security-administrator");
         using (var support = await fixture.Catalogue.SignInOperatorAsync(seed, otherEmail))
+        {
             await AssertDeniedAsync(support, path, command);
+        }
 
         fixture.Catalogue.Clock.Advance(TimeSpan.FromMinutes(10));
         await fixture.Catalogue.GrantAsync(otherEmail, CatalogueAdminFixture.Manager);

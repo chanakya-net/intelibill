@@ -196,7 +196,10 @@ public sealed partial class BillingManagerRemovalTests
             // A request that already answered (for example 503 after its own lock budget) never
             // queues; say what was seen instead of surfacing a bare cancellation.
             if (TimeProvider.System.GetElapsedTime(started) > ceiling)
+            {
                 throw new TimeoutException($"Expected {waiters} waiting {type} lock(s) within {ceiling.TotalSeconds:0} s; saw {seen}.");
+            }
+
             await Task.Delay(10);
         }
     }

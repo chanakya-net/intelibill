@@ -29,7 +29,9 @@ public sealed class OfflineSaleStockAndDuePoster(
         await PersistReviewIssuesAsync(request, saleEntity, invoiceNumber, pendingIssues, cancellationToken);
 
         if (dueEntry is not null)
+        {
             await customerLedgerEntryRepository.AddAsync(dueEntry, cancellationToken);
+        }
     }
 
     private async Task DeductStockAsync(
@@ -43,8 +45,16 @@ public sealed class OfflineSaleStockAndDuePoster(
         for (var i = 0; i < vLines.Count; i++)
         {
             var consumed = consumption[i].ConsumedQuantity;
-            if (consumed <= 0) continue;
-            if (vLines[i].LineType == SaleLineType.Service) continue;
+            if (consumed <= 0)
+            {
+                continue;
+            }
+
+            if (vLines[i].LineType == SaleLineType.Service)
+            {
+                continue;
+            }
+
             var stockOut = await stockOutPoster.PostStockOutAsync(
                 request.ShopId,
                 vLines[i].Item!.Id,
@@ -56,7 +66,10 @@ public sealed class OfflineSaleStockAndDuePoster(
                 request.AttributedUserId,
                 recordedBy,
                 cancellationToken);
-            if (stockOut.IsError) throw new InvalidOperationException(stockOut.FirstError.Description);
+            if (stockOut.IsError)
+            {
+                throw new InvalidOperationException(stockOut.FirstError.Description);
+            }
         }
     }
 
@@ -68,7 +81,10 @@ public sealed class OfflineSaleStockAndDuePoster(
         CancellationToken cancellationToken)
     {
         foreach (var issue in pendingIssues)
+        {
             issue.AttachEvidence(invoiceNumber, request.OfflineSubmissionId);
+        }
+
         await varianceAnalyzer.PersistReviewIssuesAsync(saleEntity.Id, pendingIssues, cancellationToken);
     }
 }

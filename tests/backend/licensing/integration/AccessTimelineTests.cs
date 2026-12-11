@@ -33,7 +33,9 @@ public sealed partial class AccessTimelineTests(LicensingPostgreSqlFixture datab
         var (owner, account) = await OpenPaidShopAsync(fixture);
         using var anonymous = fixture.Hosts.Licensing.CreateClient();
         foreach (var path in Paths(account))
+        {
             Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(path)).StatusCode);
+        }
 
         using var platform = await SignInPlatformAsync(fixture);
         foreach (var path in Paths(account))
@@ -59,10 +61,15 @@ public sealed partial class AccessTimelineTests(LicensingPostgreSqlFixture datab
             "tests/contracts/licensing/access-reporting-v1.json")));
         var partitions = contract.RootElement.GetProperty("partitions");
         foreach (var (role, expected) in Expected)
+        {
             Assert.Equal(expected, partitions.GetProperty(role).EnumerateArray().Select(item => item.GetString()));
+        }
+
         var fields = contract.RootElement.GetProperty("shopFields");
         foreach (var (partition, field) in ItemFields)
+        {
             Assert.Equal(field, fields.GetProperty(partition).GetString());
+        }
     }
 
     private static async Task AssertPartitionsAsync(SessionRefreshCookieBrowser admin, Guid account, Guid shop, string[] partitions)
@@ -78,7 +85,10 @@ public sealed partial class AccessTimelineTests(LicensingPostgreSqlFixture datab
         var known = partitions.Contains("Access") && partitions.Contains("Closures");
         Assert.Equal(known ? "Allowed" : "Unknown", item.GetProperty("trading").GetString());
         foreach (var (partition, field) in ItemFields)
+        {
             Assert.True(partitions.Contains(partition) == item.TryGetProperty(field, out _), $"{field}: {item}");
+        }
+
         AssertSectionFields(item, partitions);
         var commercial = partitions.Contains("Commercial");
         Assert.Equal(commercial, overview.GetRawText().Contains("149900", StringComparison.Ordinal));
@@ -98,13 +108,24 @@ public sealed partial class AccessTimelineTests(LicensingPostgreSqlFixture datab
     {
         var commercial = partitions.Contains("Commercial");
         if (item.TryGetProperty("access", out var access))
+        {
             AssertFields(access, "accessFields", [], commercial ? ["commercial"] : []);
+        }
+
         if (item.TryGetProperty("propagation", out var propagation))
+        {
             AssertFields(propagation, "propagationFields", []);
+        }
+
         if (item.TryGetProperty("devices", out var devices))
+        {
             AssertFields(devices, "deviceFields", []);
+        }
+
         if (item.TryGetProperty("closure", out var closure))
+        {
             AssertFields(closure, "closureFields", []);
+        }
     }
 
     private static void AssertTimelineItemFields(JsonElement row, bool commercial)
@@ -114,7 +135,10 @@ public sealed partial class AccessTimelineTests(LicensingPostgreSqlFixture datab
         var optional = Contract("timelineItemOptionalFields");
         Assert.Superset(required.ToHashSet(), names);
         Assert.Subset(required.Concat(optional).ToHashSet(), names);
-        if (!commercial) Assert.DoesNotContain("commercial", names);
+        if (!commercial)
+        {
+            Assert.DoesNotContain("commercial", names);
+        }
     }
 
     private static async Task AssertUnrelatedScopesAsync(SessionRefreshCookieBrowser admin, Guid account, Guid shop)
@@ -128,12 +152,14 @@ public sealed partial class AccessTimelineTests(LicensingPostgreSqlFixture datab
             Assert.Equal("Reporting.NotFound", await CatalogueAdminFixture.CodeAsync(missing));
         }
         foreach (var query in new[] { "?limit=0", "?limit=101", "?after=not-a-cursor" })
+        {
             foreach (var path in Paths(account))
             {
                 using var invalid = await admin.SendAsync(HttpMethod.Get, path + query);
                 Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
                 Assert.Equal("Reporting.InvalidPage", await CatalogueAdminFixture.CodeAsync(invalid));
             }
+        }
     }
 
     /// <summary>A grant narrowed while the read waits on the identity lock is honoured by that same read.</summary>
@@ -192,7 +218,11 @@ public sealed partial class AccessTimelineTests(LicensingPostgreSqlFixture datab
     {
         var catalogue = fixture.Trial.Catalogue;
         var offset = fixture.AuthClock.GetUtcNow() - catalogue.Clock.GetUtcNow();
-        if (offset > TimeSpan.Zero) catalogue.Clock.Advance(offset);
+        if (offset > TimeSpan.Zero)
+        {
+            catalogue.Clock.Advance(offset);
+        }
+
         return catalogue.SignInOwnerAsync();
     }
 
@@ -205,7 +235,10 @@ public sealed partial class AccessTimelineTests(LicensingPostgreSqlFixture datab
         await CatalogueAdminFixture.GrantAsync(platform, email, role);
         var admin = await catalogue.SignInOperatorAsync(seed, email);
         if (fixture.Transport.LeaseClock.Now < catalogue.Clock.GetUtcNow())
+        {
             fixture.Transport.LeaseClock.Now = catalogue.Clock.GetUtcNow();
+        }
+
         return admin;
     }
 
@@ -236,6 +269,8 @@ public sealed partial class AccessTimelineTests(LicensingPostgreSqlFixture datab
     internal static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
     {
         using (response)
+        {
             return await AccessStatusFixture.ReadAsync(response);
+        }
     }
 }

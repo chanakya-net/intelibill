@@ -26,7 +26,10 @@ public sealed class OfflineSaleCustomerReviewer(
             sale.DueAmount > 0,
             sale.PaymentMethod,
             cancellationToken);
-        if (customerRes.IsError) return customerRes;
+        if (customerRes.IsError)
+        {
+            return customerRes;
+        }
 
         OfflineSaleSyncHelpers.AddCustomerVarianceWarnings(
             request.ShopId,

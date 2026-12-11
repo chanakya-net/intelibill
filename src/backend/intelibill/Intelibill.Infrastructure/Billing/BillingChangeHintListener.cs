@@ -33,7 +33,9 @@ internal sealed partial class BillingChangeHintListener(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!options.Value.Enabled)
+        {
             return;
+        }
 
         var failures = 0;
         while (!stoppingToken.IsCancellationRequested)
@@ -51,7 +53,9 @@ internal sealed partial class BillingChangeHintListener(
         {
             await using var connection = await BuildAsync(ct);
             if (connection is null)
+            {
                 return false;
+            }
 
             var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             connection.Closed += _ =>
@@ -92,7 +96,9 @@ internal sealed partial class BillingChangeHintListener(
         await using var scope = scopes.CreateAsyncScope();
         var transport = scope.ServiceProvider.GetRequiredService<MerchantEntitlementTransport>();
         if (transport.Origin is not { } origin || await transport.SignAsync(BillingChangeHintV1.Path, [], ct) is not { } assertion)
+        {
             return null;
+        }
 
         return new HubConnectionBuilder()
             .WithUrl(new Uri(origin, BillingChangeHintV1.Path), http =>
@@ -100,7 +106,9 @@ internal sealed partial class BillingChangeHintListener(
                 http.Headers["Authorization"] = "Bearer " + assertion;
                 http.HttpMessageHandlerFactory = _ => handlers.CreateHandler(LeasedHttpDeliveryPump.ClientName);
                 if (Enum.TryParse<HttpTransportType>(options.Value.Transports, ignoreCase: true, out var allowed))
+                {
                     http.Transports = allowed;
+                }
             })
             .Build();
     }

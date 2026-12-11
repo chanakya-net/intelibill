@@ -39,19 +39,34 @@ public sealed partial class ReceiptCorrectionGateLicensingTests
         var shop = await CreateShopAsync(client);
         var supplier = (await PostAsync(client, "/api/suppliers", new
         {
-            name = "Source supplier", address = "42 MG Road", city = "Bengaluru", stateCode = "29",
-            pin = "560001", isActive = true, isPreferred = false,
+            name = "Source supplier",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            stateCode = "29",
+            pin = "560001",
+            isActive = true,
+            isPreferred = false,
         })).GetProperty("supplierId").GetGuid();
         var barcode = $"RC-{Guid.NewGuid():N}";
         const string lot = "LOT";
         var batch = (await PostAsync(client, "/api/inventory/inbound", new
         {
-            itemName = "Source goods", barcode, uom = "pcs", batchNumber = lot, quantity = 10,
-            totalPurchaseCost = 1000, mrp = 150, salesPrice = 120, supplierId = supplier,
+            itemName = "Source goods",
+            barcode,
+            uom = "pcs",
+            batchNumber = lot,
+            quantity = 10,
+            totalPurchaseCost = 1000,
+            mrp = 150,
+            salesPrice = 120,
+            supplierId = supplier,
         })).GetProperty("inventoryBatchId").GetGuid();
         await PostAsync(client, "/api/sales", new
         {
-            idempotencyKey = NewKey(), paymentMethod = (int)PaymentMethod.Cash, paidAmount = 480, dueAmount = 0,
+            idempotencyKey = NewKey(),
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 480,
+            dueAmount = 0,
             items = new[] { new { barcode, batchNumber = lot, itemName = "Source goods", quantity = 4,
                 costPrice = 100, salesPrice = 120, mrp = 150, taxRatePercent = 0, isPriceIncludingTax = false,
                 inventoryBatchId = batch } },

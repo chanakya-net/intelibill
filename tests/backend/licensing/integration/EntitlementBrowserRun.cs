@@ -36,7 +36,10 @@ internal sealed record EntitlementBrowserRun(string Suite, ITestOutputHelper Out
         var start = new ProcessStartInfo("bun") { WorkingDirectory = Root, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", $"../../../tests/backend/licensing/browser/playwright.{Suite}.config.ts",
             "--grep", "@" + phase })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(Root, "node_modules");
         start.Environment["ADMIN_RECOVERY_ADMIN_WEB"] = Admin;
         start.Environment["ENTITLEMENT_DELIVERY_MERCHANT_WEB"] = MerchantOrigin;

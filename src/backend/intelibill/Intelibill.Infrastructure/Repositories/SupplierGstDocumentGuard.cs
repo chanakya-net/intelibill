@@ -19,7 +19,9 @@ internal sealed class SupplierGstDocumentGuard(ApplicationDbContext db) : ISuppl
         CancellationToken ct)
     {
         if (supplierGstin is null)
+        {
             return false;
+        }
 
         await LockAsync(shopId, supplierGstin, fiscalYearStart, documentNumberKey, ct);
 
@@ -36,7 +38,9 @@ internal sealed class SupplierGstDocumentGuard(ApplicationDbContext db) : ISuppl
         CancellationToken ct)
     {
         if (supplierGstin is null)
+        {
             return false;
+        }
 
         await LockAsync(shopId, supplierGstin, fiscalYearStart, documentNumberKey, ct);
 
@@ -52,9 +56,15 @@ internal sealed class SupplierGstDocumentGuard(ApplicationDbContext db) : ISuppl
         CancellationToken ct)
     {
         if (!db.Database.IsNpgsql())
+        {
             return;
+        }
+
         if (db.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("A GST supplier document lock requires a transaction.");
+        }
+
         var key = FormattableString.Invariant($"{shopId:D}/{gstin}/{fiscalYearStart:yyyy-MM-dd}/{numberKey}");
         var previous = await db.ReadLockTimeoutAsync(ct);
         await db.SetLockTimeoutAsync(LockWait.Standard, ct);

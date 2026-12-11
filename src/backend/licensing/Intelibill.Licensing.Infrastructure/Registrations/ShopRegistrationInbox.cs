@@ -26,7 +26,10 @@ public sealed partial class ShopRegistrationInbox(LicensingDbContext db) : IShop
         var receipt = new ShopRegistrationReceiptV1(shop.EventId, shop.ShopId, shop.Revision, digest);
         if (prior.Count == 1
                 && prior[0] == receipt)
+        {
             return receipt;
+        }
+
         var current = await db.Set<RegisteredShopRecord>()
             .AsNoTracking()
             .Where(
@@ -81,7 +84,9 @@ public sealed partial class ShopRegistrationInbox(LicensingDbContext db) : IShop
     {
         // Every contender locks event, shop and reference in the same order, including cross-shop event collisions.
         foreach (var key in new[] { $"reg-event:{shop.EventId:D}", $"reg-shop:{shop.ShopId:D}", $"reg-code:{shop.ShopReference}" })
+        {
             await db.AcquireHashedAdvisoryXactLockAsync(key, ct);
+        }
     }
 
     private sealed record Current(Guid ShopId, string ShopReference, long Revision);

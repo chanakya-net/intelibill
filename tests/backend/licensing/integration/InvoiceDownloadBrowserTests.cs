@@ -23,7 +23,8 @@ public sealed class InvoiceDownloadBrowserTests(LicensingPostgreSqlFixture datab
         Assert.False(string.IsNullOrWhiteSpace(evidence), "Set INVOICE_DOWNLOAD_EVIDENCE_DIR.");
         Directory.CreateDirectory(evidence);
         var scratch = Directory.CreateTempSubdirectory("intelibill-invoice-download-");
-        try { await RunAsync(evidence, scratch.FullName); }
+        try
+        { await RunAsync(evidence, scratch.FullName); }
         finally { scratch.Delete(recursive: true); }
     }
 
@@ -64,8 +65,15 @@ public sealed class InvoiceDownloadBrowserTests(LicensingPostgreSqlFixture datab
         string scratch, CancellationToken ct)
     {
         while (!process.HasExited && !File.Exists(Path.Combine(scratch, "downloaded")))
+        {
             await Task.Delay(50, ct);
-        if (process.HasExited) return;
+        }
+
+        if (process.HasExited)
+        {
+            return;
+        }
+
         await PaymentConfirmationTests.MutateAsync(fixture, purchase);
         await File.WriteAllTextAsync(Path.Combine(scratch, "mutated"), "done", ct);
     }
@@ -73,7 +81,11 @@ public sealed class InvoiceDownloadBrowserTests(LicensingPostgreSqlFixture datab
     private static async Task WriteSecretsAsync(string scratch, Purchase purchase, CancellationToken ct)
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, "sessions.json"), options);
         await JsonSerializer.SerializeAsync(file, new
         {
@@ -92,7 +104,10 @@ public sealed class InvoiceDownloadBrowserTests(LicensingPostgreSqlFixture datab
             RedirectStandardError = true,
         };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Config })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         foreach (var (key, value) in new Dictionary<string, string>
         {
             ["MERCHANT_WEB"] = merchantOrigin,
@@ -103,7 +118,11 @@ public sealed class InvoiceDownloadBrowserTests(LicensingPostgreSqlFixture datab
             ["OTHER_ACCOUNT"] = other.ToString("D"),
             ["VERSION_ID"] = versionId.ToString("D"),
             ["EXPECTED_SHA256"] = expectedSha256,
-        }) start.Environment["InvoiceDownload_" + key] = value;
+        })
+        {
+            start.Environment["InvoiceDownload_" + key] = value;
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(root, "node_modules");
         return start;
     }
@@ -144,6 +163,8 @@ internal sealed class InvoiceDownloadBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("INVOICE_DOWNLOAD_RUN_BROWSER") != "1")
+        {
             Skip = "Set INVOICE_DOWNLOAD_RUN_BROWSER=1 after building the current merchant web app.";
+        }
     }
 }

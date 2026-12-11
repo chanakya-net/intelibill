@@ -54,17 +54,34 @@ internal sealed class SupplierBillRepository(ApplicationDbContext db, IPaymentRe
     {
         var query = DbSet.AsNoTracking().Where(bill => bill.ShopId == shopId);
         if (filter.SupplierId is { } supplier)
+        {
             query = query.Where(bill => bill.SupplierId == supplier);
+        }
+
         if (filter.Status is { } status)
+        {
             query = query.Where(bill => bill.Status == status);
+        }
+
         if (filter.FromDate is { } from)
+        {
             query = query.Where(bill => bill.BookingDate >= from);
+        }
+
         if (filter.ToDate is { } to)
+        {
             query = query.Where(bill => bill.BookingDate <= to);
+        }
+
         if (filter.DocumentType is { } type)
+        {
             query = query.Where(bill => bill.DocumentType == type);
+        }
+
         if (filter is { AfterDate: { } date, AfterId: { } id })
+        {
             query = query.Where(bill => bill.BookingDate < date || (bill.BookingDate == date && bill.Id.CompareTo(id) < 0));
+        }
 
         return await query.OrderByDescending(bill => bill.BookingDate)
             .ThenByDescending(bill => bill.Id)
@@ -102,7 +119,9 @@ internal sealed class SupplierBillRepository(ApplicationDbContext db, IPaymentRe
             after = await Context.PurchaseReceiptValues.Where(r => r.ShopId == shopId && r.SupplierId == supplierId && r.Id == cursor)
                 .Select(r => (DateTimeOffset?)r.ReceivedAt).SingleOrDefaultAsync(ct);
             if (after is null)
+            {
                 return [];
+            }
         }
 
         var cursorId = filter.Cursor.GetValueOrDefault();

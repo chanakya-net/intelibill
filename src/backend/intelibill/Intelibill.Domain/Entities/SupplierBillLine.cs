@@ -49,7 +49,9 @@ public sealed class SupplierBillLine : BaseEntity
         var unit = input.Uqc?.Trim().ToUpperInvariant();
         var validation = Validate(bill, input, hsn, unit);
         if (validation.IsError)
+        {
             return validation.Errors;
+        }
 
         var eligibility = GstInwardDocumentFacts.ResolveItcEligibility(
             bill.RecipientTaxRegime, bill.SupplierRegistrationType, bill.ReverseCharge, input.ItcEligibility);
@@ -101,7 +103,9 @@ public sealed class SupplierBillLine : BaseEntity
         }
 
         if (!GstInwardDocumentFacts.IsRateValid(input.RatePercent, input.CessRatePercent))
+        {
             return Errors.SupplierBill.RateInvalid;
+        }
 
         if (!GstInwardDocumentFacts.HasValidTaxComponents(
                 input.SupplyClass, bill.IsInterstate, input.RatePercent, input.CessRatePercent, input.Tax))
@@ -116,7 +120,9 @@ public sealed class SupplierBillLine : BaseEntity
         }
 
         if (!GstInwardDocumentFacts.IsTaxWithinTolerance(input.TaxableValue, input.RatePercent, input.CessRatePercent, input.Tax))
+        {
             return Errors.SupplierBill.TaxOverrideOutOfTolerance;
+        }
 
         return Result.Success;
     }
@@ -132,7 +138,9 @@ public sealed class SupplierBillLine : BaseEntity
 
         var isServiceCode = hsn is { Length: 6 } && hsn.StartsWith("99", StringComparison.Ordinal);
         if (isServiceCode || input.ServiceId is not null || unit == "NA")
+        {
             return isServiceCode && unit == "NA" && input.ItemId is null && input.ReceiptValueId is null;
+        }
 
         return unit is "OTH" || QuantityUnits.All.Any(quantityUnit => quantityUnit.DocumentUnit == unit);
     }

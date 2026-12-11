@@ -73,7 +73,10 @@ public sealed class SubmitRecoveryBundleCommandHandlerTests
                 var candidate = call.Arg<OfflineSubmission>();
                 var stored = _envelopes.FirstOrDefault(e => e.ClientSaleId == candidate.ClientSaleId && e.PayloadHash == candidate.PayloadHash);
                 if (stored is not null)
+                {
                     return stored;
+                }
+
                 _envelopes.Add(candidate);
                 return candidate;
             });

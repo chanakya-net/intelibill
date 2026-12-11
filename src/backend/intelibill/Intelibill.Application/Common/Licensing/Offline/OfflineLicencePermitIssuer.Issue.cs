@@ -14,31 +14,47 @@ public sealed partial class OfflineLicencePermitIssuer
     {
         var admitted = await AdmitAsync(session, completion.ShopId, Now(), ct);
         if (admitted.IsError)
+        {
             return admitted.Errors;
+        }
 
         var (licence, head, auth) = admitted.Value;
         // Lock order: licence fence -> actor row (shared) -> shop profile (shared) -> expiry fence -> till -> evidence.
         var shopLock = await actors.TryLockShopAsync(completion.ShopId, forShare: true, ct);
         if (shopLock != RowLockOutcome.Acquired)
+        {
             return shopLock == RowLockOutcome.TimedOut ? PermitErrors.Busy : PermitErrors.ScopeMismatch;
+        }
 
         var shopTax = await store.ReadShopTaxProfileAsync(completion.ShopId, ct);
         if (shopTax is null)
+        {
             return PermitErrors.ScopeMismatch;
+        }
+
         if (shopTax.OfflineCutoverDrainStartedAt is not null)
+        {
             return PermitErrors.TaxProfileCutoverDraining;
+        }
 
         var tillGate = await gates.EnterAsync(completion.ShopId, session.UserId, tillSessionId, Now(), ct);
         if (tillGate.IsError)
+        {
             return tillGate.Errors;
+        }
 
         var loaded = await LoadEvidenceAsync(completion, head, auth, ct);
         if (loaded.IsError)
+        {
             return loaded.Errors;
+        }
 
         var (grant, lease, snapshot) = loaded.Value;
         if (CheckTaxProfileRevision(shopTax, lease, completion) is { } taxProfileError)
+        {
             return taxProfileError;
+        }
+
         var existing = await store.FindPermitAsync(completion.ShopId, completion.SnapshotId, ct);
         var now = Now();
         var caps = new OfflinePermitCaps(grant.AuthorityVerifiedAt, grant.AuthorityValidUntil, head.ValidUntil,
@@ -46,30 +62,41 @@ public sealed partial class OfflineLicencePermitIssuer
             new FiscalYear(lease.FiscalYearStart).NextStartsAt, completion.CompletedAt, snapshot.EarliestExpiry,
             tillGate.Value.TillDayEndsAt);
         if (existing is not null)
+        {
             return StillOperating(licence, now) is { } expired
                 ? expired
                 : Redeliver(existing, completion, tillGate.Value.TillSessionId, caps, now);
+        }
 
         var window = OfflineLicencePermitPolicy.Evaluate(caps, now);
         if (window.IsError)
+        {
             return window.Errors;
+        }
 
         // Transfers and coverage exceptions record their cutoffs under the exclusive licence fence, which this
         // request holds shared, so the cutoff read here cannot change before the permit is stored.
         if (await store.ReadCoverageCutoffAsync(grant, ct) is { } cutoff && window.Value.ValidUntil > cutoff)
+        {
             return PermitErrors.CoverageCutoff;
+        }
 
         var stored = await SignAndStoreAsync(completion, tillGate.Value.TillSessionId, grant, head, caps, window.Value, ct);
         if (stored.IsError)
+        {
             return stored.FirstError.Code == PermitErrors.SigningUnavailable.Code
                 ? AfterSigningFailure(licence, window.Value, Now())
                 : stored.Errors;
+        }
 
         // Waits above (actor row, till, signing, a competing insert) may have outlasted the head or
         // the half-open window, or the clock may have stepped backward below NotBefore.
         var finalNow = Now();
         if (StillOperating(licence, finalNow) is { } stale)
+        {
             return stale;
+        }
+
         return AdmitWindow(stored.Value, finalNow);
     }
 
@@ -79,28 +106,42 @@ public sealed partial class OfflineLicencePermitIssuer
     {
         // Only this host's own completion object counts; its facts are then checked against stored rows.
         if (!captures.IsGenuine(completion))
+        {
             return PermitErrors.SnapshotIncomplete;
+        }
 
         if (await store.FindGrantAsync(completion.ShopId, completion.GrantId, ct) is not { } grant)
+        {
             return PermitErrors.GrantNotFound;
+        }
+
         if (grant.UserId != completion.UserId || grant.SessionId != completion.SessionId ||
             grant.LeaseId != completion.LeaseId || !string.Equals(grant.DeviceId, completion.DeviceId, StringComparison.Ordinal))
+        {
             return PermitErrors.ScopeMismatch;
+        }
+
         if (await ProveGrantAsync(grant, ct) is { } forged)
+        {
             return forged;
+        }
 
         // An existing lease is only usable through the grant written when it was reserved.
         if (await store.FindLeaseAsync(completion.ShopId, grant.LeaseId, ct) is not { } lease ||
             lease.ReservedByUserId != grant.UserId || lease.ReservedBySessionId != grant.SessionId ||
             !string.Equals(lease.DeviceId, grant.DeviceId, StringComparison.Ordinal) || lease.ReservedAt > grant.CapturedAt)
+        {
             return PermitErrors.ScopeMismatch;
+        }
 
         // Equal versions also catch a role, status or shop scope that changed away and back.
         if (auth.MembershipAuthorityVersion != grant.MembershipAuthorityVersion ||
             auth.SessionScopeVersion != grant.SessionScopeVersion || head.AccountId != grant.AccountId ||
             head.AffiliationRequestId != grant.AffiliationRequestId || head.AccountRevision < grant.AccountRevision ||
             head.ShopRevision < grant.ShopRevision)
+        {
             return PermitErrors.AuthorityChanged;
+        }
 
         var snapshot = await store.ReadSnapshotAsync(completion.ShopId, completion.SnapshotId, ct);
         return IsComplete(snapshot, completion, grant, Now()) ? (grant, lease, snapshot) : PermitErrors.SnapshotIncomplete;
@@ -110,11 +151,16 @@ public sealed partial class OfflineLicencePermitIssuer
     private async Task<Error?> ProveGrantAsync(OfflineLicenseGrant grant, CancellationToken ct)
     {
         if (await store.FindKeyAsync(grant.ShopId, grant.KeyId, ct) is not { } publicKey)
+        {
             return PermitErrors.UnknownKey;
+        }
 
         var payload = OfflinePermitSignatures.Verify(grant.SignedGrant, OfflinePermitContractV1.GrantType, publicKey);
         if (payload.IsError)
+        {
             return payload.FirstError;
+        }
+
         return payload.Value.AsSpan().SequenceEqual(OfflinePermitContractV1.Encode(ToSnapshot(grant)))
             ? null : PermitErrors.InvalidSignature;
     }
@@ -126,9 +172,15 @@ public sealed partial class OfflineLicencePermitIssuer
         if (completion.BatchCount < 0 || snapshot.BatchCount != completion.BatchCount ||
             completion.StartedAt < grant.CapturedAt || completion.CompletedAt < completion.StartedAt ||
             completion.CompletedAt > now)
+        {
             return false;
+        }
+
         if (snapshot.BatchCount == 0)
+        {
             return true;
+        }
+
         return snapshot is { CatalogVersions: 1, FirstCapturedAt: { } first, LastCapturedAt: { } last, EarliestExpiry: not null } &&
             snapshot.CatalogVersion == completion.CatalogVersion && first >= completion.StartedAt &&
             first >= grant.CapturedAt && last <= completion.CompletedAt;
@@ -146,11 +198,15 @@ public sealed partial class OfflineLicencePermitIssuer
             !string.Equals(existing.DeviceId, completion.DeviceId, StringComparison.Ordinal) ||
             existing.BatchCount != completion.BatchCount || existing.CatalogVersion != completion.CatalogVersion ||
             existing.CompletedAt != completion.CompletedAt || existing.TillSessionId != verifiedTillSessionId)
+        {
             return PermitErrors.SnapshotIncomplete;
+        }
 
         var evidence = ToEvidence(existing);
         if (AdmitWindow(evidence, now) is { IsError: true } outside)
+        {
             return outside.Errors;
+        }
 
         return OfflineLicencePermitPolicy.Deadlines(caps).Min(cap => cap.Deadline) < existing.ValidUntil
             ? PermitErrors.Tightened
@@ -169,19 +225,36 @@ public sealed partial class OfflineLicencePermitIssuer
             verifiedTillSessionId);
         var signed = await SignAsync(grant.ShopId, OfflinePermitContractV1.PermitType, OfflinePermitContractV1.Encode(permit), ct);
         if (signed.IsError)
+        {
             return signed.Errors;
+        }
 
         var row = new OfflineLicensePermit
         {
-            Id = permit.PermitId, ShopId = permit.ShopId, GrantId = permit.GrantId, LeaseId = permit.LeaseId,
-            SnapshotId = permit.SnapshotId, UserId = permit.UserId, SessionId = permit.SessionId, DeviceId = permit.DeviceId,
-            TillSessionId = permit.TillSessionId, BatchCount = completion.BatchCount, CatalogVersion = completion.CatalogVersion,
-            CurrentAccountRevision = permit.CurrentAccountRevision, CurrentShopRevision = permit.CurrentShopRevision,
-            CompletedAt = permit.SnapshotCompletedAt, NotBefore = permit.NotBefore, ValidUntil = permit.ValidUntil,
-            LimitingReason = permit.LimitingReason, KeyId = signed.Value.KeyId, SignedPermit = signed.Value.Token,
+            Id = permit.PermitId,
+            ShopId = permit.ShopId,
+            GrantId = permit.GrantId,
+            LeaseId = permit.LeaseId,
+            SnapshotId = permit.SnapshotId,
+            UserId = permit.UserId,
+            SessionId = permit.SessionId,
+            DeviceId = permit.DeviceId,
+            TillSessionId = permit.TillSessionId,
+            BatchCount = completion.BatchCount,
+            CatalogVersion = completion.CatalogVersion,
+            CurrentAccountRevision = permit.CurrentAccountRevision,
+            CurrentShopRevision = permit.CurrentShopRevision,
+            CompletedAt = permit.SnapshotCompletedAt,
+            NotBefore = permit.NotBefore,
+            ValidUntil = permit.ValidUntil,
+            LimitingReason = permit.LimitingReason,
+            KeyId = signed.Value.KeyId,
+            SignedPermit = signed.Value.Token,
         };
         if (await store.TryInsertPermitAsync(row, ct))
+        {
             return ToEvidence(row);
+        }
 
         // Another request stored this completion first; its bytes are the permit.
         return await store.FindPermitAsync(row.ShopId, row.SnapshotId, ct) is { } winner
@@ -196,16 +269,25 @@ public sealed partial class OfflineLicencePermitIssuer
     private static Error AfterSigningFailure(ShopLicenceLease licence, OfflinePermitWindow window, DateTimeOffset now)
     {
         if (StillOperating(licence, now) is { } stale)
+        {
             return stale;
+        }
+
         if (now < window.NotBefore)
+        {
             return PermitErrors.OutsideValidity;
+        }
+
         return now < window.ValidUntil ? PermitErrors.SigningUnavailable : PermitErrors.DeadlineReached(window.LimitingReason);
     }
 
     private static ErrorOr<OfflinePermitEvidence> AdmitWindow(OfflinePermitEvidence permit, DateTimeOffset now)
     {
         if (OfflineLicencePermitPolicy.Covers(permit.NotBefore, permit.ValidUntil, now))
+        {
             return permit;
+        }
+
         return now < permit.NotBefore
             ? PermitErrors.OutsideValidity
             : PermitErrors.DeadlineReached(permit.LimitingReason);
@@ -220,13 +302,25 @@ public sealed partial class OfflineLicencePermitIssuer
         OfflineSnapshotCompletion completion)
     {
         if (lease.TaxProfileRevision is { } leaseRev && leaseRev != shopTax.TaxProfileRevision)
+        {
             return PermitErrors.TaxProfileChanged;
+        }
+
         if (completion.TaxProfileRevision is { } snapRev && snapRev != shopTax.TaxProfileRevision)
+        {
             return PermitErrors.TaxProfileChanged;
+        }
+
         if (lease.TaxProfileRevision is null && shopTax.GstConversionRevision.HasValue)
+        {
             return PermitErrors.TaxProfileChanged;
+        }
+
         if (completion.GstConversionRevision != shopTax.GstConversionRevision)
+        {
             return PermitErrors.TaxProfileChanged;
+        }
+
         return null;
     }
 

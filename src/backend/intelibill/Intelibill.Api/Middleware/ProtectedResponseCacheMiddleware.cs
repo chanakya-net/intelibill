@@ -18,7 +18,9 @@ public sealed class ProtectedResponseCacheMiddleware(RequestDelegate next)
     public Task InvokeAsync(HttpContext context)
     {
         if (!IsProtected(context.Request.Path))
+        {
             return next(context);
+        }
 
         context.Response.Headers.CacheControl = NoStore;
         context.Response.OnStarting(static state =>

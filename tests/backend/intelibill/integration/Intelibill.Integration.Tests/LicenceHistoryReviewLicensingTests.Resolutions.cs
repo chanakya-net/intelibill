@@ -67,12 +67,20 @@ public sealed partial class LicenceHistoryReviewLicensingTests
 
         // 2. Staff cannot see owner's case (404), and on their own case cannot take non-Escalate actions (403).
         using (var staffGetOwner = await staff.GetAsync($"/api/offline-reconciliation/{caseId:D}", Ct))
+        {
             Assert.Equal(HttpStatusCode.NotFound, staffGetOwner.StatusCode);
+        }
+
         using (var staffPostOwner = await staff.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
         {
-            operationId = Guid.NewGuid().ToString("N"), expectedVersion = version, action = "Escalate", reason = "Staff probing",
+            operationId = Guid.NewGuid().ToString("N"),
+            expectedVersion = version,
+            action = "Escalate",
+            reason = "Staff probing",
         }, Ct))
+        {
             Assert.Equal(HttpStatusCode.NotFound, staffPostOwner.StatusCode);
+        }
 
         var staffUserId = Guid.Parse(new JwtSecurityToken(staff.DefaultRequestHeaders.Authorization!.Parameter!).Subject);
         staffSale["issuedByUserId"] = staffUserId;
@@ -87,16 +95,26 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             action = "RetryHistoricalLease",
             reason = "Staff attempting retry",
         }, Ct))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, staffForbidden.StatusCode);
+        }
 
         // 3. Another shop cannot read or resolve this case (404).
         using (var crossGet = await otherShopOwner.GetAsync($"/api/offline-reconciliation/{caseId:D}", Ct))
+        {
             Assert.Equal(HttpStatusCode.NotFound, crossGet.StatusCode);
+        }
+
         using (var crossPost = await otherShopOwner.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
         {
-            operationId = Guid.NewGuid().ToString("N"), expectedVersion = version, action = "Escalate", reason = "Cross tenant",
+            operationId = Guid.NewGuid().ToString("N"),
+            expectedVersion = version,
+            action = "Escalate",
+            reason = "Cross tenant",
         }, Ct))
+        {
             Assert.Equal(HttpStatusCode.NotFound, crossPost.StatusCode);
+        }
 
         // 4. Observe-only / legacy hold without historical coverage cannot resolve even after a later renewal.
         _clock.Now = start;
@@ -156,7 +174,9 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             action = "RetryHistoricalLease",
             reason = "Renewal cannot prove old gap",
         }, Ct))
+        {
             Assert.Equal(HttpStatusCode.BadRequest, postRenewal.StatusCode);
+        }
 
         // 5. Commit an Escalate operation with opKey, then verify replay is BLOCKED when authority is lost:
         //    security suspension, revoked session, suspended membership, disabled login.
@@ -170,7 +190,9 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             reason = "Escalate before authority loss checks",
         };
         using (var okEsc = await owner.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", escalatePayload, Ct))
+        {
             await ReadSuccessAsync(okEsc);
+        }
 
         // 5a. Security suspension blocks GET, POST, and replay of committed operation.
         await ApplyAsync(actor.Binding, end.AddDays(1), revision: 2, restriction: "Security");
@@ -182,7 +204,9 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         // Release security suspension with reviewed release revision (3 releasing 2) so owner can continue testing identity loss.
         await ApplyWithReleaseAsync(actor.Binding, end.AddDays(5), revision: 3, releasedRevision: 2);
         using (var replayedOk = await owner.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", escalatePayload, Ct))
+        {
             await ReadSuccessAsync(replayedOk);
+        }
 
         // 5b. Revoked session blocks replay on old session while same-issuer second session remains authorized.
         await using (var db = Open(Migrator))
@@ -191,9 +215,14 @@ public sealed partial class LicenceHistoryReviewLicensingTests
                 $"UPDATE auth_sessions SET revoked_at = {_clock.Now} WHERE id = {actor.Session}", Ct);
         }
         using (var revokedReplay = await owner.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", escalatePayload, Ct))
+        {
             Assert.Equal(HttpStatusCode.Unauthorized, revokedReplay.StatusCode);
+        }
+
         using (var session2Replay = await ownerSession2.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", escalatePayload, Ct))
+        {
             await ReadSuccessAsync(session2Replay);
+        }
 
         // 5c. Suspended membership blocks replay.
         await using (var db = Open(Migrator))
@@ -203,7 +232,9 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             await db.SaveChangesAsync(Ct);
         }
         using (var suspendedReplay = await ownerSession2.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", escalatePayload, Ct))
+        {
             Assert.Contains(suspendedReplay.StatusCode, new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden, HttpStatusCode.NotFound });
+        }
 
         // 5d. Disabled login (user deactivated) blocks replay even if membership were active.
         await using (var db = Open(Migrator))
@@ -215,7 +246,9 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             await db.SaveChangesAsync(Ct);
         }
         using (var disabledReplay = await ownerSession2.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", escalatePayload, Ct))
+        {
             Assert.Equal(HttpStatusCode.Unauthorized, disabledReplay.StatusCode);
+        }
 
         // Original case remains unresolved and zero sales were created.
         await using (var db = Open(Migrator))
@@ -289,10 +322,16 @@ public sealed partial class LicenceHistoryReviewLicensingTests
 
         // 1. Close the original month (2027-01) between detail and resolve -> refusal, case stays open.
         using (var close = await owner1.PostAsJsonAsync("/api/posting-periods/2027-01/close", new { operationKey = "close-jan", reason = "Month end" }, Ct))
+        {
             await ReadSuccessAsync(close);
+        }
+
         using (var closedRetry = await owner1.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
         {
-            operationId = "retry-while-closed", expectedVersion = readyVersion, action = "RetryHistoricalLease", reason = "Closed period check",
+            operationId = "retry-while-closed",
+            expectedVersion = readyVersion,
+            action = "RetryHistoricalLease",
+            reason = "Closed period check",
         }, Ct))
         {
             Assert.Equal(HttpStatusCode.Conflict, closedRetry.StatusCode);
@@ -301,13 +340,18 @@ public sealed partial class LicenceHistoryReviewLicensingTests
 
         // Explicitly reopen January as owner.
         using (var reopen = await owner1.PostAsJsonAsync("/api/posting-periods/2027-01/reopen", new { operationKey = "reopen-jan", reason = "Late verified invoice" }, Ct))
+        {
             await ReadSuccessAsync(reopen);
+        }
 
         // 2. Withdraw proof after GET -> direct POST refused, case stays open.
         Volatile.Write(ref keyUnavailable, true);
         using (var withdrawnRetry = await owner1.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
         {
-            operationId = "retry-after-withdraw", expectedVersion = readyVersion, action = "RetryHistoricalLease", reason = "Key withdrawn after GET",
+            operationId = "retry-after-withdraw",
+            expectedVersion = readyVersion,
+            action = "RetryHistoricalLease",
+            reason = "Key withdrawn after GET",
         }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, withdrawnRetry.StatusCode);
@@ -318,7 +362,10 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         // 3. Stale version refused with 409 CaseVersionConflict.
         using (var stale = await owner1.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
         {
-            operationId = "retry-stale-ver", expectedVersion = readyVersion + 99, action = "RetryHistoricalLease", reason = "Stale version",
+            operationId = "retry-stale-ver",
+            expectedVersion = readyVersion + 99,
+            action = "RetryHistoricalLease",
+            reason = "Stale version",
         }, Ct))
         {
             Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
@@ -333,7 +380,10 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             {
                 using var r = await owner1.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
                 {
-                    operationId = opA, expectedVersion = readyVersion, action = "RetryHistoricalLease", reason = "Verified original permit A",
+                    operationId = opA,
+                    expectedVersion = readyVersion,
+                    action = "RetryHistoricalLease",
+                    reason = "Verified original permit A",
                 }, Ct);
                 return (Op: opA, Reason: "Verified original permit A", r.StatusCode, Body: await r.Content.ReadAsStringAsync(Ct));
             },
@@ -341,7 +391,10 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             {
                 using var r = await owner2.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
                 {
-                    operationId = opB, expectedVersion = readyVersion, action = "RetryHistoricalLease", reason = "Verified original permit B",
+                    operationId = opB,
+                    expectedVersion = readyVersion,
+                    action = "RetryHistoricalLease",
+                    reason = "Verified original permit B",
                 }, Ct);
                 return (Op: opB, Reason: "Verified original permit B", r.StatusCode, Body: await r.Content.ReadAsStringAsync(Ct));
             });
@@ -353,7 +406,10 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         // 5. Replay winning operation key (same intent -> 200 OK; changed intent -> 409 Operation.PayloadMismatch).
         using (var replaySame = await owner1.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
         {
-            operationId = winner.Op, expectedVersion = readyVersion, action = "RetryHistoricalLease", reason = winner.Reason,
+            operationId = winner.Op,
+            expectedVersion = readyVersion,
+            action = "RetryHistoricalLease",
+            reason = winner.Reason,
         }, Ct))
         {
             var replayed = await ReadSuccessAsync(replaySame);
@@ -361,7 +417,10 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         }
         using (var replayChanged = await owner1.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
         {
-            operationId = winner.Op, expectedVersion = readyVersion, action = "RetryHistoricalLease", reason = "Changed intent on same key",
+            operationId = winner.Op,
+            expectedVersion = readyVersion,
+            action = "RetryHistoricalLease",
+            reason = "Changed intent on same key",
         }, Ct))
         {
             Assert.Equal(HttpStatusCode.Conflict, replayChanged.StatusCode);
@@ -434,7 +493,9 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         // Advance into next month and close January (2027-01).
         _clock.Now = At("2027-02-01T12:00:00Z");
         using (var close = await owner.PostAsJsonAsync("/api/posting-periods/2027-01/close", new { operationKey = "close-link", reason = "Closed period link test" }, Ct))
+        {
             await ReadSuccessAsync(close);
+        }
 
         // Fixture 1: Seed only the outstanding historical review case on the posted sale's retained envelope.
         Guid linkedCaseId;
@@ -467,7 +528,9 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             reason = "Absent envelope cannot match",
             linkedOperationId = postedOfflineSaleId,
         }, Ct))
+        {
             Assert.Equal(HttpStatusCode.BadRequest, noEnvLink.StatusCode);
+        }
 
         // Linked envelope case prefers LinkExistingSale alone (no RetryHistoricalLease!) and lists only exact posted sale.
         var detail1 = await GetCaseDetailAsync(owner, linkedCaseId);
@@ -497,7 +560,9 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         var factsBefore = await ReadEconomicFactsAsync(actor.Shop);
         int sequenceNextBefore;
         await using (var db = Open(Migrator))
+        {
             sequenceNextBefore = await db.InvoiceSequences.Where(s => s.ShopId == actor.Shop).SumAsync(s => s.NextNumber, Ct);
+        }
 
         using (var linkOk = await owner.PostAsJsonAsync($"/api/offline-reconciliation/{linkedCaseId:D}/resolve", new
         {
@@ -518,7 +583,9 @@ public sealed partial class LicenceHistoryReviewLicensingTests
 
         Assert.Equal(factsBefore, await ReadEconomicFactsAsync(actor.Shop));
         await using (var db = Open(Migrator))
+        {
             Assert.Equal(sequenceNextBefore, await db.InvoiceSequences.Where(s => s.ShopId == actor.Shop).SumAsync(s => s.NextNumber, Ct));
+        }
 
         // Fixture 2: Unlinked historical fixture (pre-envelope posted offline sale + matching unlinked receipt/case).
         Guid unlinkedSaleId;
@@ -650,9 +717,15 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             await using (var txB = await runtimeConn.BeginTransactionAsync(Ct))
             {
                 await using (var setB = new NpgsqlCommand($"SELECT set_config('app.active_shop_id', '{shopB.Id:D}', true)", runtimeConn, txB))
+                {
                     await setB.ExecuteNonQueryAsync(Ct);
+                }
+
                 await using (var countCmd = new NpgsqlCommand("SELECT count(*) FROM public.license_history_review_observations", runtimeConn, txB))
+                {
                     Assert.Equal(0L, (long)(await countCmd.ExecuteScalarAsync(Ct))!);
+                }
+
                 await using var crossInsert = new NpgsqlCommand(
                     $"INSERT INTO public.license_history_review_observations (id, shop_id, case_id, offline_submission_id, observed_at, reason_code, subreason, fingerprint) VALUES ('{Guid.NewGuid():D}', '{shopA.Id:D}', '{newCase.Id:D}', '{envNew.Id:D}', now(), 'OfflineLicenceHistory.EvidenceInvalid', 'CrossShop', '{new string('c', 64)}')",
                     runtimeConn, txB);
@@ -664,9 +737,15 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             await using (var txA = await runtimeConn.BeginTransactionAsync(Ct))
             {
                 await using (var setA = new NpgsqlCommand($"SELECT set_config('app.active_shop_id', '{shopA.Id:D}', true)", runtimeConn, txA))
+                {
                     await setA.ExecuteNonQueryAsync(Ct);
+                }
+
                 await using (var countCmd = new NpgsqlCommand("SELECT count(*) FROM public.license_history_review_observations", runtimeConn, txA))
+                {
                     Assert.Equal(1L, (long)(await countCmd.ExecuteScalarAsync(Ct))!);
+                }
+
                 await using var updateCmd = new NpgsqlCommand(
                     $"UPDATE public.license_history_review_observations SET subreason = 'Edited' WHERE id = '{obs.Id:D}'", runtimeConn, txA);
                 await Assert.ThrowsAsync<PostgresException>(() => updateCmd.ExecuteNonQueryAsync(Ct));
@@ -676,7 +755,10 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             await using (var txDel = await runtimeConn.BeginTransactionAsync(Ct))
             {
                 await using (var setA = new NpgsqlCommand($"SELECT set_config('app.active_shop_id', '{shopA.Id:D}', true)", runtimeConn, txDel))
+                {
                     await setA.ExecuteNonQueryAsync(Ct);
+                }
+
                 await using var deleteCmd = new NpgsqlCommand(
                     $"DELETE FROM public.license_history_review_observations WHERE id = '{obs.Id:D}'", runtimeConn, txDel);
                 await Assert.ThrowsAsync<PostgresException>(() => deleteCmd.ExecuteNonQueryAsync(Ct));

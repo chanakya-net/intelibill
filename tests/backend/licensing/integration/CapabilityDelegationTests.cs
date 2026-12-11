@@ -116,7 +116,11 @@ public sealed partial class CapabilityDelegationTests(LicensingPostgreSqlFixture
         fixture.Clock.Advance(TimeSpan.FromMilliseconds(milliseconds) - (fixture.Clock.GetUtcNow() - fixture.OwnerProofAt));
         using var result = await UpdateAsync(owner, target, ["billing"]);
         Assert.Equal(status, result.StatusCode);
-        if (code is not null) Assert.Equal(code, (await ReadBodyAsync(result)).GetProperty("code").GetString());
+        if (code is not null)
+        {
+            Assert.Equal(code, (await ReadBodyAsync(result)).GetProperty("code").GetString());
+        }
+
         Assert.Equal(status == HttpStatusCode.OK ? 1L : 0L,
             await fixture.ScalarAsync("SELECT count(*) FROM provider_audit_events WHERE action=105"));
     }
@@ -157,7 +161,8 @@ public sealed partial class CapabilityDelegationTests(LicensingPostgreSqlFixture
         await LockFenceAsync(gate, tx);
         var demote = SendUpdateAsync(first, firstRow, [], firstProof);
         var disable = SendUpdateAsync(second, secondRow, [OwnerGrant], secondProof, disable: true);
-        try { await WaitForFenceAsync(fixture); }
+        try
+        { await WaitForFenceAsync(fixture); }
         finally { await tx.RollbackAsync(); }
         return await Task.WhenAll(ReadOutcomeAsync(demote), ReadOutcomeAsync(disable));
     }
@@ -172,7 +177,11 @@ public sealed partial class CapabilityDelegationTests(LicensingPostgreSqlFixture
                 SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename='licensing_runtime'
                     AND wait_event_type='Lock' AND query LIKE '%initial_admin_bootstrap%FOR UPDATE%'
                 """);
-            if ((long)waiting! >= expected) return;
+            if ((long)waiting! >= expected)
+            {
+                return;
+            }
+
             await Task.Delay(10);
         }
         Assert.Fail($"Expected {expected} requests waiting on the PostgreSQL owner fence.");

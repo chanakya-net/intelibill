@@ -24,8 +24,11 @@ public sealed partial class ReviewedShopReopeningTests
         var (owner, _, route) = await CloseAsync(fixture, clock.Now, paid: secondsAfterPaidThrough.HasValue);
         using var admin = await SignInAsync(fixture);
         if (secondsAfterPaidThrough is { } seconds)
+        {
             clock.Now = expectedState == "Scheduled" ? FirstOfMonth(CoverageStart).ToUniversalTime().AddTicks(-10)
                 : seconds == -1 ? PaidThrough.AddTicks(-10) : PaidThrough.AddSeconds(seconds);
+        }
+
         var impact = await PreviewAsync(admin, route);
         var coverage = impact.GetProperty("coverage");
         Assert.Equal(expectedState, coverage.ValueKind == JsonValueKind.Null
@@ -33,9 +36,14 @@ public sealed partial class ReviewedShopReopeningTests
         Assert.Equal(allowed, impact.GetProperty("coverageAdequate").GetBoolean());
         using var response = await ComplimentaryGrantFixture.PostAsync(admin, route, await CommandAsync(impact, owner));
         if (allowed)
+        {
             Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        }
         else
+        {
             Assert.Equal("Reopening.CoverageRequired", await CatalogueAdminFixture.CodeAsync(response));
+        }
+
         Assert.Equal(allowed ? 1L : 0L, await fixture.Trial.CountAsync("operational_closure_reopenings"));
         Assert.Equal(allowed ? "Active" : "Closed", (await fixture.LatestSnapshotAsync(owner.ShopId)).Shop?.State);
     }

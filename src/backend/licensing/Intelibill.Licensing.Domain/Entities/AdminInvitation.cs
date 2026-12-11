@@ -28,7 +28,10 @@ public sealed class AdminInvitation(
     public void RecordMismatch(DateTimeOffset now)
     {
         FailedAttempts++;
-        if (FailedAttempts >= MaxFailedAttempts) RevokedAt = now;
+        if (FailedAttempts >= MaxFailedAttempts)
+        {
+            RevokedAt = now;
+        }
     }
 
     public void Retire(DateTimeOffset now) => RevokedAt = now;

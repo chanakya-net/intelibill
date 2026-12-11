@@ -21,7 +21,9 @@ internal sealed class TillSessionPolicy : ITillSessionPolicy
         _shops = shops;
         _tills = tills;
         if (_options.MixedTenderEnabled)
+        {
             throw new OptionsValidationException(TillSessionOptions.SectionName, typeof(TillSessionOptions), ["Mixed tender is not supported."]);
+        }
     }
 
     public bool MixedTenderEnabled { get; }
@@ -33,20 +35,51 @@ internal sealed class TillSessionPolicy : ITillSessionPolicy
     public async Task<ErrorOr<Success>> AuthorizeAsync(Guid shopId, Guid actorId, Guid cashierId, string? overrideReason, CancellationToken ct = default)
     {
         var role = await _shops.GetActiveRoleAsync(actorId, shopId, ct);
-        if (role is null) return TillErrors.Forbidden;
-        if (actorId == cashierId) return Result.Success;
-        if (role is not (ShopRole.Owner or ShopRole.Manager)) return TillErrors.CashierMismatch;
-        if (await _shops.GetActiveRoleAsync(cashierId, shopId, ct) is null) return TillErrors.Forbidden;
+        if (role is null)
+        {
+            return TillErrors.Forbidden;
+        }
+
+        if (actorId == cashierId)
+        {
+            return Result.Success;
+        }
+
+        if (role is not (ShopRole.Owner or ShopRole.Manager))
+        {
+            return TillErrors.CashierMismatch;
+        }
+
+        if (await _shops.GetActiveRoleAsync(cashierId, shopId, ct) is null)
+        {
+            return TillErrors.Forbidden;
+        }
+
         if (string.IsNullOrWhiteSpace(overrideReason) || overrideReason.Trim().Length > 500)
+        {
             return TillErrors.OverrideReasonRequired;
+        }
+
         return Result.Success;
     }
 
     public ErrorOr<Success> ValidateTradingDate(TillSession session, DateOnly sourceDate, DateOnly today)
     {
-        if (session.State != TillSessionState.Open) return TillErrors.Closed;
-        if (session.BusinessDate < today) return TillErrors.Overdue;
-        if (session.BusinessDate != today || sourceDate != session.BusinessDate) return TillErrors.DateMismatch;
+        if (session.State != TillSessionState.Open)
+        {
+            return TillErrors.Closed;
+        }
+
+        if (session.BusinessDate < today)
+        {
+            return TillErrors.Overdue;
+        }
+
+        if (session.BusinessDate != today || sourceDate != session.BusinessDate)
+        {
+            return TillErrors.DateMismatch;
+        }
+
         return Result.Success;
     }
 }

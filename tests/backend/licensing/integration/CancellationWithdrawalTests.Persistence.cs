@@ -39,7 +39,10 @@ public sealed partial class CancellationWithdrawalTests
         }
 
         using (response)
+        {
             await AssertProblemAsync(response, HttpStatusCode.Conflict, "Billing.CancellationEffective");
+        }
+
         Assert.Equal(1L, await fixture.Trial.CountAsync("scheduled_subscription_changes"));
         Assert.Equal(1L, await fixture.Trial.CountAsync("subscription_cancellation_receipts"));
     }
@@ -63,11 +66,17 @@ public sealed partial class CancellationWithdrawalTests
             var sameWon = responses[2].StatusCode == HttpStatusCode.Conflict;
             Assert.Equal(sameWon ? HttpStatusCode.OK : HttpStatusCode.Conflict, responses[0].StatusCode);
             Assert.Equal(responses[0].StatusCode, responses[1].StatusCode);
-            if (sameWon) Assert.True(JsonElement.DeepEquals(await ReadAsync(responses[0]), await ReadAsync(responses[1])));
+            if (sameWon)
+            {
+                Assert.True(JsonElement.DeepEquals(await ReadAsync(responses[0]), await ReadAsync(responses[1])));
+            }
         }
         finally
         {
-            foreach (var response in responses) response.Dispose();
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
         }
 
         Assert.Equal(2L, await fixture.Trial.CountAsync("scheduled_subscription_changes"));
@@ -90,7 +99,10 @@ public sealed partial class CancellationWithdrawalTests
             (await StatusAsync(payer)).GetProperty("term").GetProperty("cancellation").GetProperty("changeId").GetGuid());
 
         using (var withdrawn = await payer.Client.PostAsJsonAsync(WithdrawalPath(account, term), Withdraw(cancellation, Guid.NewGuid())))
+        {
             await ReadAsync(withdrawn);
+        }
+
         await CheckWithdrawalIsolationAsync(fixture, account, payer);
         await AssertForgedWithdrawalsRejectedAsync(fixture, term, otherTerm);
     }
@@ -155,7 +167,11 @@ public sealed partial class CancellationWithdrawalTests
             SELECT set_config('app.billing_account_id', $1, true), set_config('app.status_shop_id', $2, true),
                 set_config('app.billing_actor_id', $3, true)
             """, connection, tx);
-        foreach (var id in new[] { account, shop, actor }) scope.Parameters.AddWithValue(id?.ToString("D") ?? "");
+        foreach (var id in new[] { account, shop, actor })
+        {
+            scope.Parameters.AddWithValue(id?.ToString("D") ?? "");
+        }
+
         await scope.ExecuteNonQueryAsync();
         await using var counts = new NpgsqlCommand("""
             SELECT concat_ws(',', (SELECT count(*) FROM scheduled_subscription_changes),
@@ -175,7 +191,9 @@ public sealed partial class CancellationWithdrawalTests
         count.Parameters.AddWithValue(blocker);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         while ((long)(await count.ExecuteScalarAsync(timeout.Token))! != 1)
+        {
             await Task.Delay(15, timeout.Token);
+        }
     }
 
     [Fact]
@@ -189,10 +207,15 @@ public sealed partial class CancellationWithdrawalTests
         await EntitlementDeliveryFixture.LinkAsync(account, payer, payer, term);
         var cancellation = await ScheduleAsync(payer, account, term);
         using (var withdrawn = await payer.Client.PostAsJsonAsync(WithdrawalPath(account, term), Withdraw(cancellation, Guid.NewGuid())))
+        {
             await ReadAsync(withdrawn);
+        }
 
         using (var listed = await payer.Client.GetAsync(new Uri($"/api/billing/accounts/{account:D}/affiliations", UriKind.Relative)))
+        {
             Assert.Contains((await ReadAsync(listed)).GetProperty("terms").EnumerateArray(), row => row.GetProperty("termId").GetGuid() == term);
+        }
+
         await ApplyRequestAsync(second, await RequestAsync(payer, second, account, term));
         var path = ScheduledCancellationTests.CancellationPath(account, term);
         var preview = await PreviewAsync(payer, path);
@@ -203,7 +226,10 @@ public sealed partial class CancellationWithdrawalTests
         var stale = JsonSerializer.SerializeToNode(ScheduledCancellationTests.Accept(preview, Guid.NewGuid()))!.AsObject();
         stale["expectedVersion"] = 0;
         using (var refused = await payer.Client.PostAsJsonAsync(path, stale))
+        {
             await AssertProblemAsync(refused, HttpStatusCode.Conflict, "Billing.CancellationConflict");
+        }
+
         using var again = await payer.Client.PostAsJsonAsync(path, ScheduledCancellationTests.Accept(preview, Guid.NewGuid()));
         var rescheduled = (await ReadAsync(again)).GetProperty("cancellation");
         Assert.Equal(3L, rescheduled.GetProperty("version").GetInt64());
@@ -213,7 +239,10 @@ public sealed partial class CancellationWithdrawalTests
         Assert.Equal(end, status.GetProperty("paidThrough").GetDateTimeOffset());
 
         using (var old = await payer.Client.PostAsJsonAsync(WithdrawalPath(account, term), Withdraw(cancellation, Guid.NewGuid())))
+        {
             await AssertProblemAsync(old, HttpStatusCode.Conflict, "Billing.CancellationConflict");
+        }
+
         using var latest = await payer.Client.PostAsJsonAsync(WithdrawalPath(account, term), Withdraw(rescheduled, Guid.NewGuid()));
         Assert.Equal(4L, (await ReadAsync(latest)).GetProperty("version").GetInt64());
         Assert.Equal(end.AddDays(7), (await StatusAsync(second)).GetProperty("term").GetProperty("graceEndsAt").GetDateTimeOffset());

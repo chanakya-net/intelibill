@@ -67,7 +67,11 @@ public static partial class AdminRecoveryRules
     /// <summary>Accepts 32 hexadecimal digits, optionally grouped by dashes as issued.</summary>
     public static string? NormalizeCode(string? input)
     {
-        if (input is null || input.Length is not (32 or 35)) return null;
+        if (input is null || input.Length is not (32 or 35))
+        {
+            return null;
+        }
+
         var normalized = input.Replace("-", "", StringComparison.Ordinal);
         return normalized.Length == 32 && normalized.All(char.IsAsciiHexDigit) ? normalized.ToUpperInvariant() : null;
     }

@@ -22,13 +22,26 @@ public sealed class ReturnAdjustmentReader(
         var byId = loadedSales.ToDictionary(s => s.Id);
         var missing = saleIds.Where(id => !byId.ContainsKey(id)).ToArray();
         if (missing.Length > 0)
-            foreach (var sale in await saleRepository.GetByIdsAsync(shopId, missing, cancellationToken)) byId[sale.Id] = sale;
+        {
+            foreach (var sale in await saleRepository.GetByIdsAsync(shopId, missing, cancellationToken))
+            {
+                byId[sale.Id] = sale;
+            }
+        }
+
         var costs = new Dictionary<(Guid, Guid), decimal>();
         foreach (var saleId in saleIds)
         {
-            if (!byId.TryGetValue(saleId, out var sale)) continue;
+            if (!byId.TryGetValue(saleId, out var sale))
+            {
+                continue;
+            }
+
             var history = await saleReturnRepository.GetBySaleAsync(shopId, saleId, cancellationToken);
-            foreach (var allocation in SaleReturnCostAllocator.Allocate(sale, history)) costs[allocation.Key] = allocation.Value;
+            foreach (var allocation in SaleReturnCostAllocator.Allocate(sale, history))
+            {
+                costs[allocation.Key] = allocation.Value;
+            }
         }
         return costs;
     }
@@ -42,7 +55,9 @@ public sealed class ReturnAdjustmentReader(
     {
         var returns = await saleReturnRepository.GetPostedInRangeAsync(shopId, from, to, cancellationToken);
         if (returns.Count == 0)
+        {
             return [];
+        }
 
         var salesById = loadedSales
             .GroupBy(s => s.Id)
@@ -55,7 +70,9 @@ public sealed class ReturnAdjustmentReader(
         if (missingSaleIds.Length > 0)
         {
             foreach (var sale in await saleRepository.GetByIdsAsync(shopId, missingSaleIds, cancellationToken))
+            {
                 salesById[sale.Id] = sale;
+            }
         }
 
         var returnIdsWithStoreCredit = returns

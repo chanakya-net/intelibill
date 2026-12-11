@@ -23,8 +23,13 @@ internal static class ReopeningImpacts
         var shopRestriction = await suspensions.ReadVersionAsync(account, target.ShopId, ct);
         var digest = RestrictionDigests.Hash(new
         {
-            account, target, coverage, surviving?.Id, restriction,
-            accountRestriction.Version, ShopRestrictionVersion = shopRestriction.Version,
+            account,
+            target,
+            coverage,
+            surviving?.Id,
+            restriction,
+            accountRestriction.Version,
+            ShopRestrictionVersion = shopRestriction.Version,
         });
         return new(target.ClosureId, target.ClosureScope, target.ClosedAt, target.ShopId, target.ShopName,
             target.AffiliationRequestId, target.Version, at, coverage, adequate, target.OtherActiveClosures, restriction, digest);

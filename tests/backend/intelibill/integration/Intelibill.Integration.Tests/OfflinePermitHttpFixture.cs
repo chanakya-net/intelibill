@@ -76,7 +76,10 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
             configure?.Invoke(services);
         }, runtimeIdentityOutsideRequests: true, databaseName: databaseName);
         if (databaseName is null)
+        {
             _migratorConnection = () => host.MigratorConnectionString;
+        }
+
         return host;
     }
 
@@ -93,7 +96,11 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
         client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString());
         using var created = await client.PostAsJsonAsync("/api/shops", new
         {
-            name = "PermitLeaseBinding merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name = "PermitLeaseBinding merchant",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         }, Ct);
         var token = (await ReadSuccessAsync(created)).GetProperty("accessToken").GetString()!;
@@ -102,7 +109,10 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
         var shop = Guid.Parse(jwt.Claims.Single(x => x.Type == "active_shop_id").Value);
         var user = Guid.Parse(jwt.Claims.Single(x => x.Type == "sub").Value);
         var session = Guid.Parse(jwt.Claims.Single(x => x.Type == "sid").Value);
-        if (goods) await SeedGoodsAsync(client);
+        if (goods)
+        {
+            await SeedGoodsAsync(client);
+        }
 
         await PinAuthEndAsync(session, verified.AddDays(400));
         _clock.Now = verified;
@@ -141,7 +151,10 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
             var client = CreateClient(host);
             using var enroll = await client.EnrollAsync(new
             {
-                email = $"permit-lease-binding-staff-{Guid.NewGuid():N}@fixture.test", password = OwnerPassword, firstName = "Shop", lastName = "Staff",
+                email = $"permit-lease-binding-staff-{Guid.NewGuid():N}@fixture.test",
+                password = OwnerPassword,
+                firstName = "Shop",
+                lastName = "Staff",
             });
             var enrollToken = (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString()!;
             var userId = Guid.Parse(new JwtSecurityToken(enrollToken).Claims.Single(x => x.Type == "sub").Value);
@@ -170,9 +183,17 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
     {
         using var response = await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = "Fixture stock", barcode = Guid.NewGuid().ToString("N"), uom = "pcs", batchNumber = "LOT",
-            quantity = 10m, totalPurchaseCost = 10m, mrp = 2m, salesPrice = 2m, taxRatePercent = 0m,
-            taxIncluded = false, purchaseTaxIncluded = false,
+            itemName = "Fixture stock",
+            barcode = Guid.NewGuid().ToString("N"),
+            uom = "pcs",
+            batchNumber = "LOT",
+            quantity = 10m,
+            totalPurchaseCost = 10m,
+            mrp = 2m,
+            salesPrice = 2m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
+            purchaseTaxIncluded = false,
         }, Ct);
         await ReadSuccessAsync(response);
     }
@@ -192,6 +213,7 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
         var binding = new Binding(shop, account ?? Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -200,6 +222,8 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {binding.Term}, {"PermitLeaseBinding merchant"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
+        }
+
         return binding;
     }
 
@@ -238,7 +262,11 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
         var actor = await OpenShopAsync(client, start, end);
         await using var db = Open(Migrator);
         await LegacyOfflineExpiryHistory.SeedAsync(db, actor.Shop);
-        if (enforce) await EnforceAsync(actor.Shop);
+        if (enforce)
+        {
+            await EnforceAsync(actor.Shop);
+        }
+
         return actor;
     }
 
@@ -287,9 +315,13 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
         var delivery = stream.RequirePermitImmediatelyBeforeComplete();
         var evidence = JsonSerializer.SerializeToNode(new
         {
-            version = 1, permitId = delivery.GetProperty("permitId"), grantId = grant.GetProperty("grantId"),
-            grantSha256 = grant.GetProperty("grantSha256"), leaseId = lease.GetProperty("leaseId"),
-            snapshotId = stream.Metadata.GetProperty("snapshotId"), keyId = delivery.GetProperty("keyId"),
+            version = 1,
+            permitId = delivery.GetProperty("permitId"),
+            grantId = grant.GetProperty("grantId"),
+            grantSha256 = grant.GetProperty("grantSha256"),
+            leaseId = lease.GetProperty("leaseId"),
+            snapshotId = stream.Metadata.GetProperty("snapshotId"),
+            keyId = delivery.GetProperty("keyId"),
             signedPermit = delivery.GetProperty("signedPermit"),
         })!;
         var soldAt = soldAtOverride ?? scenario switch
@@ -304,16 +336,36 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
         var sale = BuildInvoiceJson(number, actor.User, soldAt, stream);
         switch (scenario)
         {
-            case "digest": evidence["grantSha256"] = new string('0', 64); break;
-            case "signature": evidence["signedPermit"] = "invalid-local-fixture"; break;
-            case "key": evidence["keyId"] = "unknown"; break;
-            case "lease": evidence["leaseId"] = Guid.NewGuid(); break;
-            case "unsupported": evidence["version"] = 2; break;
-            case "issuer": sale["issuedByUserId"] = Guid.NewGuid(); break;
-            case "expiry": sale["items"]![0]!["expiryEvidence"]!["policyVersion"] = 77; break;
-            case "arithmetic": sale["items"]![0]!["taxableAmount"] = 100; break;
+            case "digest":
+                evidence["grantSha256"] = new string('0', 64);
+                break;
+            case "signature":
+                evidence["signedPermit"] = "invalid-local-fixture";
+                break;
+            case "key":
+                evidence["keyId"] = "unknown";
+                break;
+            case "lease":
+                evidence["leaseId"] = Guid.NewGuid();
+                break;
+            case "unsupported":
+                evidence["version"] = 2;
+                break;
+            case "issuer":
+                sale["issuedByUserId"] = Guid.NewGuid();
+                break;
+            case "expiry":
+                sale["items"]![0]!["expiryEvidence"]!["policyVersion"] = 77;
+                break;
+            case "arithmetic":
+                sale["items"]![0]!["taxableAmount"] = 100;
+                break;
         }
-        if (scenario != "missing") sale["licenceEvidence"] = scenario == "shape" ? new JsonArray(1) : evidence;
+        if (scenario != "missing")
+        {
+            sale["licenceEvidence"] = scenario == "shape" ? new JsonArray(1) : evidence;
+        }
+
         return sale;
     }
 
@@ -322,9 +374,16 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
         var batch = stream.Records.Single(x => x.GetProperty("type").GetString() == "batch").GetProperty("batch");
         return JsonSerializer.SerializeToNode(new
         {
-            clientSaleId = Guid.NewGuid().ToString("N"), invoiceNumber = number, soldAt, issuedByUserId = user, calculationVersion = 1,
-            paymentMethod = (int)PaymentMethod.Cash, paidAmount = 2, subtotalBeforeDiscount = 2,
-            totalBeforeDiscount = 2, totalAmount = 2,
+            clientSaleId = Guid.NewGuid().ToString("N"),
+            invoiceNumber = number,
+            soldAt,
+            issuedByUserId = user,
+            calculationVersion = 1,
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 2,
+            subtotalBeforeDiscount = 2,
+            totalBeforeDiscount = 2,
+            totalAmount = 2,
             items = new[]
             {
                 new
@@ -366,9 +425,13 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
 
         await using var db = Open(Migrator);
         if (await db.Set<ShopTillSetting>().AnyAsync(x => x.ShopId == actor.Shop, Ct))
+        {
             await db.Database.ExecuteSqlAsync($"UPDATE shop_till_settings SET enabled = true WHERE shop_id = {actor.Shop}", Ct);
+        }
         else
+        {
             db.Add(ShopTillSetting.Create(actor.Shop, enabled: true));
+        }
 
         var now = _clock.Now;
         var zone = await db.Shops.Where(x => x.Id == actor.Shop).Select(x => x.BusinessTimeZoneId).SingleAsync(Ct);
@@ -485,7 +548,8 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
     {
         private readonly MerchantBillingDelegationOptions _permit = key is null ? new() : new()
         {
-            LocalKeyId = key.Id, LocalPrivateKeyPem = key.Rsa.ExportPkcs8PrivateKeyPem(),
+            LocalKeyId = key.Id,
+            LocalPrivateKeyPem = key.Rsa.ExportPkcs8PrivateKeyPem(),
         };
         public MerchantBillingDelegationOptions CurrentValue => Get(null);
         public MerchantBillingDelegationOptions Get(string? name) => name == OfflinePermitContractV1.Section ? _permit : new();

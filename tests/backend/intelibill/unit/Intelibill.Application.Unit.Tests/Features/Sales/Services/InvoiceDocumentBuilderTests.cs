@@ -401,7 +401,9 @@ public class InvoiceDocumentBuilderTests
                     ? effectiveLines[i].ServiceId
                     : effectiveLines[i].ItemId;
                 if (key is { } id)
+                {
                     classMap[id] = supplyClasses[i];
+                }
             }
         }
 

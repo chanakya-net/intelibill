@@ -57,7 +57,10 @@ public sealed partial class CancellationWithdrawalTests
         transport.Path = SubscriptionStatusV1.ShopPath(owner.ShopId);
         transport.Version = 3;
         using (var odd = await ShopStatusAsync(owner.Client, owner.ShopId))
+        {
             Assert.Equal(3L, (await ReadAsync(odd)).GetProperty("term").GetProperty("cancellation").GetProperty("version").GetInt64());
+        }
+
         transport.Version = 2;
         using var rejected = await ShopStatusAsync(owner.Client, owner.ShopId);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, rejected.StatusCode);
@@ -71,14 +74,19 @@ public sealed partial class CancellationWithdrawalTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var response = await base.SendAsync(request, ct);
-            if (request.RequestUri?.AbsolutePath != Path || !response.IsSuccessStatusCode) return response;
+            if (request.RequestUri?.AbsolutePath != Path || !response.IsSuccessStatusCode)
+            {
+                return response;
+            }
+
             var status = (await response.Content.ReadFromJsonAsync<ShopSubscriptionStatusV1>(ct))!;
             response.Content.Dispose();
             response.Content = JsonContent.Create(status with
             {
                 Term = status.Term! with
                 {
-                    GraceEndsAt = null, AccessEndsAt = status.Term.PaidThrough,
+                    GraceEndsAt = null,
+                    AccessEndsAt = status.Term.PaidThrough,
                     Cancellation = new(Guid.NewGuid(), Version, status.Term.PaidThrough, SubscriptionCancellationsV1.Policy),
                 },
             });

@@ -29,14 +29,18 @@ public static class OfflinePermitSignatures
     public static ErrorOr<byte[]> Verify(string? token, string type, ReadOnlySpan<byte> publicKey)
     {
         if (Parse(token, type) is not { } parts)
+        {
             return PermitErrors.Malformed;
+        }
 
         using var rsa = RSA.Create();
         try
         {
             rsa.ImportSubjectPublicKeyInfo(publicKey, out var read);
             if (read != publicKey.Length || rsa.KeySize < MinimumKeyBits)
+            {
                 return PermitErrors.InvalidSignature;
+            }
         }
         catch (CryptographicException)
         {
@@ -58,18 +62,31 @@ public static class OfflinePermitSignatures
         Func<string, byte[]?> retainedKey)
     {
         if (ReadKeyId(token, OfflinePermitContractV1.PermitType) is not { } keyId)
+        {
             return PermitErrors.Malformed;
+        }
+
         if (retainedKey(keyId) is not { } publicKey)
+        {
             return PermitErrors.UnknownKey;
+        }
 
         var payload = Verify(token, OfflinePermitContractV1.PermitType, publicKey);
         if (payload.IsError)
+        {
             return payload.Errors;
+        }
+
         if (OfflinePermitContractV1.DecodePermit(payload.Value) is not { } permit)
+        {
             return PermitErrors.Malformed;
+        }
+
         if (permit.ShopId != expected.ShopId || permit.UserId != expected.UserId || permit.SessionId != expected.SessionId ||
             !string.Equals(permit.DeviceId, expected.DeviceId, StringComparison.Ordinal) || permit.LeaseId != expected.LeaseId)
+        {
             return PermitErrors.ScopeMismatch;
+        }
 
         return permit.IssuedAt == permit.NotBefore && OfflineLicencePermitPolicy.Covers(permit.NotBefore, permit.ValidUntil, at)
             ? permit
@@ -86,12 +103,16 @@ public static class OfflinePermitSignatures
     private static Parts? Parse(string? token, string type)
     {
         if (token is not { Length: > 0 and <= OfflinePermitContractV1.MaxTokenLength } || token.Count(c => c == '.') != 2)
+        {
             return null;
+        }
 
         var segments = token.Split('.');
         if (Decode(segments[0]) is not { } header || Decode(segments[1]) is not { } payload ||
             Decode(segments[2]) is not { Length: > 0 } signature || ReadCanonicalKeyId(header, type) is not { } keyId)
+        {
             return null;
+        }
 
         return new Parts(keyId, payload, signature, segments[0] + "." + segments[1]);
     }
@@ -102,14 +123,23 @@ public static class OfflinePermitSignatures
         var prefix = Encoding.ASCII.GetBytes($"{{\"alg\":\"RS256\",\"typ\":\"{type}\",\"kid\":\"");
         if (header.Length <= prefix.Length + HeaderSuffix.Length ||
             !header.StartsWith(prefix) || !header.EndsWith(HeaderSuffix))
+        {
             return null;
+        }
 
         var kid = header[prefix.Length..^HeaderSuffix.Length];
         if (kid.Length is 0 or > 128)
+        {
             return null;
+        }
+
         foreach (var value in kid)
+        {
             if (!IsKeyIdByte(value))
+            {
                 return null;
+            }
+        }
 
         return Encoding.ASCII.GetString(kid);
     }
@@ -122,7 +152,10 @@ public static class OfflinePermitSignatures
     private static byte[]? Decode(string segment)
     {
         if (segment.Length == 0 || !Base64Url.IsValid(segment))
+        {
             return null;
+        }
+
         var bytes = Base64Url.DecodeFromChars(segment);
         return Base64Url.EncodeToString(bytes) == segment ? bytes : null;
     }

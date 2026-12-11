@@ -28,7 +28,9 @@ internal static class TallyStockMasterXmlWriter
     internal static IEnumerable<XElement> Messages(IReadOnlyList<TallyStockMaster> items, IEnumerable<XElement> stockItems)
     {
         if (items.Count == 0)
+        {
             yield break;
+        }
 
         foreach (var unit in items.GroupBy(item => TallyStockNames.Unit(item.UnitCode, item.QuantityScale)).OrderBy(group => group.Key))
         {
@@ -48,7 +50,9 @@ internal static class TallyStockMasterXmlWriter
             new XElement("PARENT", "Primary")));
 
         foreach (var item in stockItems)
+        {
             yield return Message(item);
+        }
     }
 
     internal static XElement Item(TallyStockMaster item)
@@ -65,9 +69,14 @@ internal static class TallyStockMasterXmlWriter
             new XElement("GSTTYPEOFSUPPLY", "Goods"),
             new XElement("GSTAPPLICABLE", item.SupplyClass == GstSupplyClass.NonGst ? "Not Applicable" : "Applicable"));
         if (!string.IsNullOrWhiteSpace(item.HsnCode))
+        {
             xml.Add(new XElement("HSNDETAILS.LIST", new XElement("HSNCODE", item.HsnCode)));
+        }
+
         if (item.SupplyClass != GstSupplyClass.NonGst)
+        {
             xml.Add(GstDetails(item));
+        }
 
         return xml;
     }

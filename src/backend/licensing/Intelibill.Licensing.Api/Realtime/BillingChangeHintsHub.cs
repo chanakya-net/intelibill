@@ -70,7 +70,9 @@ internal sealed class BillingChangeHintPublisher(IHubContext<BillingChangeHintsH
         foreach (var (replayId, admittedAt) in _admitted)
         {
             if (now - admittedAt > AssertionMemory)
+            {
                 _admitted.TryRemove(replayId, out _);
+            }
         }
 
         return _admitted.TryAdd(proof.ReplayId, now);

@@ -50,7 +50,9 @@ public sealed class Item : BaseEntity
     {
         var catalog = QuantityUnits.Resolve(uom);
         if (catalog is null && quantityScale is < 0 or > QuantityUnits.MaxScale)
+        {
             throw new ArgumentOutOfRangeException(nameof(quantityScale), quantityScale, "Quantity scale must be between 0 and 3.");
+        }
 
         var item = new Item
         {
@@ -104,7 +106,9 @@ public sealed class Item : BaseEntity
     {
         var catalog = QuantityUnits.Resolve(label);
         if (catalog is null && quantityScale is < 0 or > QuantityUnits.MaxScale)
+        {
             throw new ArgumentOutOfRangeException(nameof(quantityScale), quantityScale, "Quantity scale must be between 0 and 3.");
+        }
 
         return (catalog?.Code, catalog?.Scale ?? quantityScale ?? QuantityScale);
     }
@@ -126,7 +130,9 @@ public sealed class Item : BaseEntity
         }
 
         if (history.HasMovements)
+        {
             return Errors.ItemUnit.ChangeWithHistory;
+        }
 
         Uom = label;
         UnitCode = targetCode;
@@ -154,7 +160,9 @@ public sealed class Item : BaseEntity
         DefaultTaxRatePercent = defaultTaxRatePercent;
         DefaultTaxIncluded = defaultTaxIncluded;
         if (supplyClass.HasValue)
+        {
             SupplyClass = supplyClass.Value;
+        }
     }
 
     public void ApproveSalesGst(int conversionRevision, Guid actorUserId, DateTimeOffset approvedAt)
@@ -176,7 +184,9 @@ public sealed class Item : BaseEntity
     private static string? NormalizeOptional(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
 
         return value.Trim();
     }

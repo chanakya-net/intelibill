@@ -37,7 +37,10 @@ public sealed class CustomerBillingLookupController(IMessageBus bus) : Controlle
                 proof,
                 BillingLookupsV1.MaxRequestBytes,
                 ct) is not { } body)
+        {
             return LicensingProblems.MerchantProblem(HttpContext, StatusCodes.Status401Unauthorized, Errors.Billing.DelegationInvalid);
+        }
+
         var page = await bus.InvokeAsync<ErrorOr<BillingLookupPageV1>>(new ReadMerchantOrderLookupQuery(proof, body), ct);
         return page.IsError ? LicensingProblems.MerchantFailure(HttpContext, page.FirstError) : Results.Ok(page.Value);
     }

@@ -87,9 +87,16 @@ public sealed partial class BoundedOfflineAcceptanceTests(LicensingPostgreSqlFix
         EntitlementDeliveryFixture fixture, HttpClient ownerClient, Guid shopId, EntitlementSnapshotV1 snapshot, DateTimeOffset expectedEnd)
     {
         for (var i = 0; i < 2; i++)
+        {
             Assert.Equal(expectedEnd, (await ReadAuthorityAsync(ownerClient, shopId)).GetProperty("validUntil").GetDateTimeOffset());
+        }
+
         var (replayHttp, replayAck) = await fixture.SendAsync(snapshot);
-        using (replayHttp) Assert.True(replayHttp.IsSuccessStatusCode, await replayHttp.Content.ReadAsStringAsync());
+        using (replayHttp)
+        {
+            Assert.True(replayHttp.IsSuccessStatusCode, await replayHttp.Content.ReadAsStringAsync());
+        }
+
         Assert.Equal("Applied", replayAck?.Outcome);
         Assert.Equal(expectedEnd, (await ReadAuthorityAsync(ownerClient, shopId)).GetProperty("validUntil").GetDateTimeOffset());
     }
@@ -126,7 +133,11 @@ public sealed partial class BoundedOfflineAcceptanceTests(LicensingPostgreSqlFix
             },
         };
         var (freshHttp, freshAck) = await fixture.SendAsync(fresher);
-        using (freshHttp) Assert.True(freshHttp.IsSuccessStatusCode, await freshHttp.Content.ReadAsStringAsync());
+        using (freshHttp)
+        {
+            Assert.True(freshHttp.IsSuccessStatusCode, await freshHttp.Content.ReadAsStringAsync());
+        }
+
         Assert.Equal("Applied", freshAck?.Outcome);
         Assert.True((await ReadAuthorityAsync(ownerClient, owner.ShopId)).GetProperty("validUntil").GetDateTimeOffset() > expectedEnd);
         var afterRevision = await DevicePermitObservationTests.Run.CompleteSnapshotAsync(owner, device, leaseId, grantId);
@@ -151,7 +162,11 @@ public sealed partial class BoundedOfflineAcceptanceTests(LicensingPostgreSqlFix
         Assert.Equal(obsBefore, await CountDeviceObservationsAsync(fixture, owner.ShopId));
 
         var (staleReplayHttp, staleReplayAck) = await fixture.SendAsync(staleSnapshot);
-        using (staleReplayHttp) Assert.True(staleReplayHttp.IsSuccessStatusCode, await staleReplayHttp.Content.ReadAsStringAsync());
+        using (staleReplayHttp)
+        {
+            Assert.True(staleReplayHttp.IsSuccessStatusCode, await staleReplayHttp.Content.ReadAsStringAsync());
+        }
+
         Assert.Equal("Applied", staleReplayAck?.Outcome);
         var staleLeasesBefore = await CountMerchantAsync(fixture, "invoice_leases", $"shop_id = '{staleOnly.ShopId:D}'");
         using (var staleReserve = await staleClient.PostAsJsonAsync("/api/sales/invoice-leases/reserve", new { deviceId = device, blockSize = 25 }))
@@ -257,6 +272,8 @@ internal sealed class BoundedOfflineAcceptanceBrowserFactAttribute : FactAttribu
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("BOUNDED_OFFLINE_ACCEPTANCE_RUN_BROWSER") != "1")
+        {
             Skip = "Set BOUNDED_OFFLINE_ACCEPTANCE_RUN_BROWSER=1 after building the shipping merchant application.";
+        }
     }
 }

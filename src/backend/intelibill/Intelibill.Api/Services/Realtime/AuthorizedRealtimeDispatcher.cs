@@ -72,7 +72,9 @@ internal sealed partial class AuthorizedRealtimeDispatcher<THub>(
         }
 
         if (candidates.Count == 0)
+        {
             return;
+        }
 
         try
         {
@@ -99,7 +101,9 @@ internal sealed partial class AuthorizedRealtimeDispatcher<THub>(
         foreach (var candidate in candidates)
         {
             if (candidate.ExpiresAt <= now)
+            {
                 continue;
+            }
 
             var claims = candidate.ToSessionClaims();
             if (!decisions.TryGetValue(claims, out var allowed))
@@ -119,7 +123,9 @@ internal sealed partial class AuthorizedRealtimeDispatcher<THub>(
             }
 
             if (allowed)
+            {
                 authorized.Add(candidate);
+            }
         }
 
         var handoffAt = clock.GetUtcNow();

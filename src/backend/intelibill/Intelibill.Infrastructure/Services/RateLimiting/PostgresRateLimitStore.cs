@@ -105,9 +105,14 @@ public sealed class PostgresRateLimitStore(NpgsqlDataSource dataSource, IOptions
     {
         ArgumentNullException.ThrowIfNull(budgets);
         if (budgets.Count == 0)
+        {
             throw new ArgumentException("At least one budget is required.", nameof(budgets));
+        }
+
         foreach (var budget in budgets)
+        {
             Validate(budget);
+        }
 
         now = now.ToUniversalTime();
         var ordered = budgets
@@ -125,7 +130,9 @@ public sealed class PostgresRateLimitStore(NpgsqlDataSource dataSource, IOptions
         {
             await using var connection = await dataSource.OpenConnectionAsync(deadline.Token);
             if (await RefuseWithoutLockingAsync(connection, ordered, primary, now, deadline.Token) is { } refusal)
+            {
                 return refusal;
+            }
 
             await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, deadline.Token);
 
@@ -133,9 +140,13 @@ public sealed class PostgresRateLimitStore(NpgsqlDataSource dataSource, IOptions
             var decision = Decide(ordered, buckets, primary, now, out var blocks);
 
             if (decision.Allowed)
+            {
                 await WriteAsync(connection, transaction, ordered.Select(b => Consume(b)), deadline.Token);
+            }
             else if (blocks.Count > 0)
+            {
                 await WriteAsync(connection, transaction, blocks.Select(x => Block(ordered[x.Index], x.Until)), deadline.Token);
+            }
 
             await transaction.CommitAsync(deadline.Token);
             return decision;
@@ -203,25 +214,36 @@ public sealed class PostgresRateLimitStore(NpgsqlDataSource dataSource, IOptions
         foreach (var budget in ordered)
         {
             if (!rows.TryGetValue((budget.PolicyId, budget.Key), out var bucket))
+            {
                 continue;
+            }
 
             DateTimeOffset? refusedUntil = null;
             if (bucket.BlockedUntil is { } blockedUntil && blockedUntil > now)
+            {
                 refusedUntil = blockedUntil;
+            }
             else if (bucket.WindowEnd > now && bucket.Count >= budget.Limit)
             {
                 // Starting the backoff is a write, and it belongs to the locking path.
                 if (budget.BackoffSeconds > 0)
+                {
                     return null;
+                }
+
                 refusedUntil = bucket.WindowEnd;
             }
 
             if (refusedUntil is not null && (retryAt is null || refusedUntil > retryAt))
+            {
                 retryAt = refusedUntil;
+            }
         }
 
         if (retryAt is null)
+        {
             return null;
+        }
 
         var primaryBudget = ordered[primary];
         var resetAt = rows.TryGetValue((primaryBudget.PolicyId, primaryBudget.Key), out var primaryBucket) && primaryBucket.WindowEnd > now
@@ -287,23 +309,29 @@ public sealed class PostgresRateLimitStore(NpgsqlDataSource dataSource, IOptions
             {
                 refusedUntil = budget.BackoffSeconds > 0 ? now.AddSeconds(budget.BackoffSeconds) : bucket.WindowEnd;
                 if (budget.BackoffSeconds > 0)
+                {
                     blocks.Add((i, refusedUntil.Value));
+                }
             }
 
             if (refusedUntil is not null && (retryAt is null || refusedUntil > retryAt))
+            {
                 retryAt = refusedUntil;
+            }
         }
 
         var primaryBudget = ordered[primary];
         var primaryBucket = buckets[primary];
 
         if (retryAt is null)
+        {
             return new RateDecision(
                 Allowed: true,
                 Limit: primaryBudget.Limit,
                 Remaining: Math.Max(primaryBudget.Limit - (primaryBucket.Count + 1), 0),
                 ResetAt: primaryBucket.WindowEnd,
                 RetryAt: null);
+        }
 
         return new RateDecision(
             Allowed: false,
@@ -318,7 +346,9 @@ public sealed class PostgresRateLimitStore(NpgsqlDataSource dataSource, IOptions
     {
         await using var batch = new NpgsqlBatch(connection, transaction) { Timeout = _options.CommandTimeoutSeconds };
         foreach (var command in commands)
+        {
             batch.BatchCommands.Add(command);
+        }
         // Raw SQL reason: The rate-limit protocol keeps atomic bucket updates and its existing connection-local lock budget.
         await batch.ExecuteNonQueryAsync(ct);
     }

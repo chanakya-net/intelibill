@@ -30,18 +30,43 @@ public static class ExpiryPolicyEvaluator
             new(allowed, code, warning, approval, policy.Version, catalogVersion, businessDate,
                 batch.PhysicalQuantity, batch.QuarantinedQuantity, allowed ? available : 0m);
         if (!policy.IsValid() || catalogVersion < policy.Version)
+        {
             return Decision(false, "Expiry.PolicyInvalid");
-        if (!batch.ItemActive) return Decision(false, "Item.Inactive");
-        if (batch.IsVoided) return Decision(false, "InventoryBatch.Voided");
+        }
+
+        if (!batch.ItemActive)
+        {
+            return Decision(false, "Item.Inactive");
+        }
+
+        if (batch.IsVoided)
+        {
+            return Decision(false, "InventoryBatch.Voided");
+        }
+
         if (batch.QuarantinedQuantity < 0 || batch.PhysicalQuantity < 0 || available <= 0)
+        {
             return Decision(false, "InventoryBatch.InsufficientStock");
+        }
+
         if (batch.ExpiryDate is null)
+        {
             return policy.ExpiryRequired ? Decision(false, "Expiry.RequiredDateMissing") : Decision(true);
-        if (policy.Mode == ExpiryMode.Ignore) return Decision(true);
+        }
+
+        if (policy.Mode == ExpiryMode.Ignore)
+        {
+            return Decision(true);
+        }
+
         var expired = policy.SellThroughExpiryDate ? businessDate > batch.ExpiryDate.Value : businessDate >= batch.ExpiryDate.Value;
         if (expired)
         {
-            if (policy.Mode == ExpiryMode.Block) return Decision(false, "Expiry.Expired");
+            if (policy.Mode == ExpiryMode.Block)
+            {
+                return Decision(false, "Expiry.Expired");
+            }
+
             return policy.OverrideAllowed
                 ? Decision(true, "Expiry.Expired", warning: true, approval: true)
                 : Decision(false, "Expiry.OverrideDisabled");

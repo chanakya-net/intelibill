@@ -24,7 +24,11 @@ public sealed class PreviewSaleReturnQueryHandler(
         CancellationToken cancellationToken)
     {
         var member = await shops.GetMembershipAsync(query.ActorUserId, query.ShopId, cancellationToken);
-        if (member is null || !member.IsActive) return Errors.Shop.MembershipNotFound;
+        if (member is null || !member.IsActive)
+        {
+            return Errors.Shop.MembershipNotFound;
+        }
+
         return await transactions.RunAsync<SaleReturnPreviewDto>(null, query.ActorUserId, query.SaleId, null,
             ct => PreviewAsync(query, ct), cancellationToken);
     }
@@ -32,8 +36,15 @@ public sealed class PreviewSaleReturnQueryHandler(
     private async Task<ErrorOr<SaleReturnPreviewDto>> PreviewAsync(PreviewSaleReturnQuery query, CancellationToken cancellationToken)
     {
         var licence = await fence.EnterAsync(query.ShopId, LicenceAction.SourceCorrection, cancellationToken);
-        if (licence.IsError) return licence.Errors;
-        if (SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } denied) return denied;
+        if (licence.IsError)
+        {
+            return licence.Errors;
+        }
+
+        if (SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } denied)
+        {
+            return denied;
+        }
 
         var validation = await saleReturnValidator.ValidateAsync(
             new SaleReturnValidationRequest(
@@ -52,12 +63,22 @@ public sealed class PreviewSaleReturnQueryHandler(
             cancellationToken);
 
         if (validation.IsError)
+        {
             return validation.Errors;
+        }
 
         var role = await shops.GetActiveRoleAsync(query.ActorUserId, query.ShopId, cancellationToken);
-        if (role is null) return Errors.Shop.MembershipNotFound;
+        if (role is null)
+        {
+            return Errors.Shop.MembershipNotFound;
+        }
+
         var validated = validation.Value;
-        if (SaleReturnSourcePolicy.Check(licence.Value, validated.Sale, clock) is { } sourceDenied) return sourceDenied;
+        if (SaleReturnSourcePolicy.Check(licence.Value, validated.Sale, clock) is { } sourceDenied)
+        {
+            return sourceDenied;
+        }
+
         return BuildPreview(validated, role is ShopRole.Owner or ShopRole.Manager);
     }
 
@@ -113,7 +134,9 @@ public sealed class PreviewSaleReturnQueryHandler(
             .ToList());
 
         if (!classification.IsError)
+        {
             return calculation.Warnings;
+        }
 
         return
         [

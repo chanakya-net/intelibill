@@ -186,8 +186,11 @@ public sealed partial class BoundedOfflineAcceptanceTests
         {
             using var refused = await owner.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
             {
-                operationId = Guid.NewGuid().ToString("N"), expectedVersion = version, action,
-                reason = "Disallowed review action", linkedOperationId = Guid.NewGuid(),
+                operationId = Guid.NewGuid().ToString("N"),
+                expectedVersion = version,
+                action,
+                reason = "Disallowed review action",
+                linkedOperationId = Guid.NewGuid(),
             }, ct);
             var body = await refused.Content.ReadAsStringAsync(ct);
             Assert.True(refused.StatusCode == HttpStatusCode.BadRequest, $"{action}: {(int)refused.StatusCode} {body}");
@@ -207,12 +210,21 @@ public sealed partial class BoundedOfflineAcceptanceTests
         ReviewActors actors, Guid caseId, uint version, CancellationToken ct)
     {
         using (var crossGet = await actors.OtherTenant.GetAsync($"/api/offline-reconciliation/{caseId:D}", ct))
+        {
             Assert.Equal(HttpStatusCode.NotFound, crossGet.StatusCode);
+        }
+
         using (var crossPost = await actors.OtherTenant.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
         {
-            operationId = Guid.NewGuid().ToString("N"), expectedVersion = version, action = "Escalate", reason = "Cross tenant",
+            operationId = Guid.NewGuid().ToString("N"),
+            expectedVersion = version,
+            action = "Escalate",
+            reason = "Cross tenant",
         }, ct))
+        {
             Assert.Equal(HttpStatusCode.NotFound, crossPost.StatusCode);
+        }
+
         using var staffForeign = await actors.Staff.GetAsync($"/api/offline-reconciliation/{caseId:D}", ct);
         Assert.Equal(HttpStatusCode.NotFound, staffForeign.StatusCode);
     }
@@ -232,12 +244,21 @@ public sealed partial class BoundedOfflineAcceptanceTests
         var resolve = $"/api/offline-reconciliation/{staffCase.Id:D}/resolve";
         using (var staffRetry = await actors.Staff.PostAsJsonAsync(resolve, new
         {
-            operationId = Guid.NewGuid().ToString("N"), expectedVersion = staffCase.Version, action = "RetryHistoricalLease", reason = "Staff retry",
+            operationId = Guid.NewGuid().ToString("N"),
+            expectedVersion = staffCase.Version,
+            action = "RetryHistoricalLease",
+            reason = "Staff retry",
         }, ct))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, staffRetry.StatusCode);
+        }
+
         using var staffEscalate = await actors.Staff.PostAsJsonAsync(resolve, new
         {
-            operationId = Guid.NewGuid().ToString("N"), expectedVersion = staffCase.Version, action = "Escalate", reason = "Staff escalates own held case",
+            operationId = Guid.NewGuid().ToString("N"),
+            expectedVersion = staffCase.Version,
+            action = "Escalate",
+            reason = "Staff escalates own held case",
         }, ct);
         Assert.Equal("Escalated", (await EnforcementAcceptanceTests.ReadAsync(staffEscalate, HttpStatusCode.OK)).GetProperty("status").GetString());
     }
@@ -298,7 +319,11 @@ public sealed partial class BoundedOfflineAcceptanceTests
 
         public void Dispose()
         {
-            foreach (var client in new[] { Owner, Owner2, OtherTenant, Manager, Staff }) client.Dispose();
+            foreach (var client in new[] { Owner, Owner2, OtherTenant, Manager, Staff })
+            {
+                client.Dispose();
+            }
+
             SecurityAdmin.Dispose();
         }
     }

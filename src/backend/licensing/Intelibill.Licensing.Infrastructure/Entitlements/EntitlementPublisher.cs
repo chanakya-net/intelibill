@@ -22,7 +22,9 @@ internal sealed partial class EntitlementPublisher(LicensingDbContext db, ISubsc
     public async Task PublishAsync(Guid account, Guid shop, CancellationToken ct, DateTimeOffset? evaluatedAt = null)
     {
         if (!await PublishAsync(account, shop, reconcile: false, ct, evaluatedAt))
+        {
             throw new InvalidOperationException("A committed entitlement source requires an affiliation.");
+        }
     }
 
     internal async Task<bool> PublishAsync(Guid account, Guid shop, bool reconcile, CancellationToken ct,
@@ -38,13 +40,17 @@ internal sealed partial class EntitlementPublisher(LicensingDbContext db, ISubsc
     internal async Task PublishClosureAsync(Guid account, Guid shop, Guid eventId, CancellationToken ct)
     {
         if (await AppendSnapshotAsync(account, shop, false, null, ct, eventId) is null)
+        {
             throw new InvalidOperationException("Closure publication requires an affiliation.");
+        }
     }
 
     internal async Task PublishReopeningAsync(Guid account, Guid shop, DateTimeOffset at, Guid eventId, CancellationToken ct)
     {
         if (await AppendSnapshotAsync(account, shop, false, at, ct, eventId) is null)
+        {
             throw new InvalidOperationException("Reopening publication requires an affiliation.");
+        }
     }
 
     private async Task<EntitlementSnapshotV1?> AppendSnapshotAsync(
@@ -56,7 +62,10 @@ internal sealed partial class EntitlementPublisher(LicensingDbContext db, ISubsc
         Guid? eventId = null)
     {
         if (db.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Entitlement publication requires the owning transaction.");
+        }
+
         await db.SetLocalConfigAsync(LicensingSessionSetting.StatusShopId, shop.ToString("D"), ct);
         var now = evaluatedAt is { } at ? new DateTimeOffset(at.UtcTicks - at.UtcTicks % 10, TimeSpan.Zero) : Now;
         var request = await (
@@ -71,15 +80,24 @@ internal sealed partial class EntitlementPublisher(LicensingDbContext db, ISubsc
         if (request == Guid.Empty
                 || await reader.ReadShopAsync(shop, ct, now) is not { } coverage
                 || coverage.AccountId != account)
+        {
             return null;
+        }
+
         var accountHead = await ReadAccountAsync(account, reconcile, now, ct);
         var term = SubscriptionStatusProjection.Choose(coverage, now, commercial: false);
         var next = NextBoundary(coverage, now, term?.NextDeadline);
         var replacement = await ReadReplacementAsync(account, shop, request, term?.TermId, now, ct);
         if (replacement.NextStart is { } start)
+        {
             next = Earlier(next, start);
+        }
+
         if (replacement.ExceptionNext is { } exNext)
+        {
             next = Earlier(next, exNext);
+        }
+
         var nextVerification = Earlier(next, Earlier(accountHead.UpstreamVerifiedAt.AddHours(47), now.AddHours(47)));
         var revision = await NextShopRevisionAsync(account, shop, nextVerification, ct);
         var suspension = await (
@@ -144,7 +162,10 @@ internal sealed partial class EntitlementPublisher(LicensingDbContext db, ISubsc
                 shopHead);
         await AppendAsync(snapshot, ct);
         if (!reconcile)
+        {
             await BillingChangeVersions.AccountAsync(db, account, ct);
+        }
+
         return snapshot;
     }
 
@@ -232,7 +253,11 @@ internal sealed partial class EntitlementPublisher(LicensingDbContext db, ISubsc
     private static DateTimeOffset? NextBoundary(ShopCoverage coverage, DateTimeOffset now, DateTimeOffset? selectedDeadline)
     {
         IEnumerable<TermFactsRow> rows = coverage.Grants ?? [];
-        if (coverage.Term is { } baseline) rows = rows.Prepend(baseline);
+        if (coverage.Term is { } baseline)
+        {
+            rows = rows.Prepend(baseline);
+        }
+
         return rows.SelectMany(row =>
             {
                 var status = SubscriptionStatusProjection.Project(row, now, commercial: false);

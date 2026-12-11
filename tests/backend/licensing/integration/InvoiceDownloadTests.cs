@@ -70,7 +70,9 @@ public sealed partial class InvoiceDownloadTests(LicensingPostgreSqlFixture data
         Assert.Equal(1, row.GetProperty("version").GetInt32());
         Assert.Equal(JsonValueKind.Null, row.GetProperty("supersedesVersionId").ValueKind);
         foreach (var secret in new[] { "uploadedBy", "mfaVerifiedAt", "operationKey", "fileName", "content", "payloadHash", "adminId", "sessionId" })
+        {
             Assert.False(row.TryGetProperty(secret, out _), $"Unexpected internal field {secret} exposed to customer.");
+        }
 
         using var emptyResponse = await withoutInvoice.Payer.Client.GetAsync(DocumentsPath(withoutInvoice.Quote));
         Assert.Equal(HttpStatusCode.OK, emptyResponse.StatusCode);

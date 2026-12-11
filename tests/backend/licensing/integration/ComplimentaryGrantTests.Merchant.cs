@@ -47,7 +47,9 @@ public sealed partial class ComplimentaryGrantTests
         Assert.DoesNotContain("Merchant-side courtesy", page.GetRawText());
         // Commercial billing membership grants no shop-data access.
         using (var shopData = await payer.Client.GetAsync(new Uri("/api/inventory/batches", UriKind.Relative)))
+        {
             Assert.NotEqual(HttpStatusCode.OK, shopData.StatusCode);
+        }
 
         // Exactly at the end: Expired, no grace; observe-only commerce continues and product gates are unchanged.
         hosts.StatusClock.Now = Ends;
@@ -57,10 +59,14 @@ public sealed partial class ComplimentaryGrantTests
         await AccessStatusTests.PostStockAsync(owner.Client, "Stock at courtesy end");
         using (var refused = await staff.Client.PutAsJsonAsync("/api/expiry-policies", new
         {
-            expectedCatalogVersion = 1, reason = "Staff attempt",
+            expectedCatalogVersion = 1,
+            reason = "Staff attempt",
             policy = new { mode = "Block", expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false },
         }))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
         Assert.Equal(memberships, await MembershipsAsync(hosts));
     }
 

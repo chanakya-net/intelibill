@@ -98,7 +98,9 @@ public sealed partial class NoticeEmailDeliveryTests
             {
                 services.AddKeyedSingleton<TimeProvider>("billing-email-lease-clock", clock);
                 if (logs is not null)
+                {
                     services.AddSingleton<ILogEventSink>(logs);
+                }
             });
     }
 

@@ -16,7 +16,12 @@ internal sealed partial class Gstr3bSourceReader
                 && line.SupplyClass == GstSupplyClass.Taxable && line.RatePercent > 0)
             .Select(line => new
             {
-                line.DocKind, line.DocNumber, line.DocDate, line.BuyerGstin, line.PlaceOfSupply, line.BuyerRegType,
+                line.DocKind,
+                line.DocNumber,
+                line.DocDate,
+                line.BuyerGstin,
+                line.PlaceOfSupply,
+                line.BuyerRegType,
             })
             .Distinct().ToListAsync(ct);
         return originals.ToLookup(line => new RegisteredDocument(line.DocKind, line.DocNumber, line.DocDate,

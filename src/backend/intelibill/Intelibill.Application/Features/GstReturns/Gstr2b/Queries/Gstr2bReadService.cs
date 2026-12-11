@@ -33,7 +33,9 @@ public sealed class Gstr2bReadService(Gstr2bAccess access, IGstReturnPeriodRepos
     internal async Task<ErrorOr<Gstr2bShop>> AuthorizeAsync(Guid shop, Guid actor, CancellationToken ct)
     {
         if (await access.CheckActorAsync(shop, actor, null, ct) is { } denied)
+        {
             return denied;
+        }
 
         return await access.ReadShopAsync(shop, ct);
     }
@@ -41,7 +43,9 @@ public sealed class Gstr2bReadService(Gstr2bAccess access, IGstReturnPeriodRepos
     internal async Task<bool> IsFiledAsync(Gstr2bShop shop, GstReturnMonth period, CancellationToken ct)
     {
         if (!period.IsValidGstPeriod || period.Year >= 9999)
+        {
             return false;
+        }
 
         var key = await access.FilingKeyAsync(shop, period, ct);
         var result = await returns.GetAsync(shop.ShopId, shop.Gstin, GstReturnType.Gstr3b, key.PeriodStart, ct);
@@ -55,7 +59,9 @@ public sealed class Gstr2bReadService(Gstr2bAccess access, IGstReturnPeriodRepos
         CancellationToken ct)
     {
         if (matches.Count == 0)
+        {
             return [];
+        }
 
         var lineIds = matches.Select(match => match.Gstr2bLineId).OfType<Guid>().Distinct().ToArray();
         var billIds = matches.Select(match => match.SupplierBillId).OfType<Guid>().Distinct().ToArray();
@@ -77,12 +83,16 @@ public sealed class Gstr2bReadService(Gstr2bAccess access, IGstReturnPeriodRepos
         var imported = await repository.GetCurrentAsync(key, ct);
         var filed = await IsFiledAsync(shop, month, ct);
         if (imported is null)
+        {
             return new Gstr2bReport(Summarize(shop, month, null, [], [], [], false, filed), [], [], []);
+        }
 
         var matches = await repository.ListMatchesAsync(key, imported.Id, null, null, 0, Gstr2bPeriodSynchronizer.MaxMatches, ct);
         var cases = await repository.ListCasesAsync(key, null, null, null, 0, Gstr2bPeriodSynchronizer.MaxMatches, ct);
         if (matches.Total > matches.Items.Count || cases.Total > cases.Items.Count)
+        {
             return Errors.Gstr2b.BooksLimitExceeded;
+        }
 
         var rows = await ReadMatchesAsync(key, imported.Id, matches.Items, ct);
         var allLines = await repository.ListLinesAsync(key, imported.Id, ct);
@@ -129,12 +139,20 @@ public sealed class Gstr2bReadService(Gstr2bAccess access, IGstReturnPeriodRepos
         Gstr2bMatchCase item, Guid import, Gstr2bLine? portal, Gstr2bBookCandidate? book, CancellationToken ct)
     {
         if (!item.IsCurrent || item.Status != Gstr2bCaseStatus.Open)
+        {
             return [];
+        }
+
         if (item.CurrentOutcome == Gstr2bMatchOutcome.DuplicateIn2B)
+        {
             return await repository.ListLinesByMatchKeyAsync(item.Key, import, item.MatchKey, MaxChoiceCount, ct);
+        }
+
         if (item.CurrentOutcome == Gstr2bMatchOutcome.OnlyInBooks && book is not null)
+        {
             return await repository.ListUnpairedLinesForSupplierAsync(
                 item.Key, import, book.SupplierGstin, book.DocumentKind, MaxChoiceCount, ct);
+        }
 
         return portal is null ? [] : [portal];
     }
@@ -143,7 +161,10 @@ public sealed class Gstr2bReadService(Gstr2bAccess access, IGstReturnPeriodRepos
     {
         var resolution = item?.Resolution;
         if (!match.IsUserConfirmed && resolution is Gstr2bCaseAction.LinkToBill or Gstr2bCaseAction.BookNewBill)
+        {
             resolution = null;
+        }
+
         var outcome = portal is not null && book is not null && portal.SupplierGstin != book.SupplierGstin
             ? Gstr2bMatchOutcome.GstinMismatch
             : match.Outcome;

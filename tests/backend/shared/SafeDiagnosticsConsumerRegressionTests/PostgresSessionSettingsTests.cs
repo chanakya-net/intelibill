@@ -38,9 +38,13 @@ public sealed class PostgresSessionSettingsTests(PostgresPersistenceFixture data
             await db.SetLocalConfigAsync("app.shared_scope", "inside", CancellationToken.None);
             Assert.Equal("inside", await SettingAsync(db, "app.shared_scope"));
             if (commit)
+            {
                 await transaction.CommitAsync();
+            }
             else
+            {
                 await transaction.RollbackAsync();
+            }
         }
 
         Assert.True(string.IsNullOrEmpty(await SettingAsync(db, "app.shared_scope")));
@@ -70,7 +74,10 @@ public sealed class PostgresSessionSettingsTests(PostgresPersistenceFixture data
         {
             Assert.Equal("3s", await SettingAsync(db, "lock_timeout"));
             await using (await db.EnterLockBudgetAsync(LockWait.Standard, CancellationToken.None))
+            {
                 Assert.Equal("5s", await SettingAsync(db, "lock_timeout"));
+            }
+
             Assert.Equal("3s", await SettingAsync(db, "lock_timeout"));
         }
 

@@ -24,7 +24,11 @@ public sealed partial class BillingController
     public async Task<IActionResult> StartPayment(Guid accountId, Guid orderId, StartCheckoutPaymentV1 request,
         [FromServices] IMerchantCheckoutPayments service, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await service.StartPaymentAsync(caller, accountId, orderId, request, ct);
         return result.IsError ? Failure(result.FirstError) : StatusCode(
             result.Value.Created ? StatusCodes.Status201Created : StatusCodes.Status200OK, result.Value.Payment);
@@ -46,7 +50,11 @@ public sealed partial class BillingController
     public async Task<IActionResult> SimulateCapture(Guid accountId, Guid orderId, Guid attemptId, SimulateCheckoutCaptureV1 request,
         [FromServices] IMerchantCheckoutPayments service, [FromServices] IHostEnvironment environment, CancellationToken ct)
     {
-        if (!environment.IsDevelopment() && !environment.IsEnvironment("Testing")) return NotFound();
+        if (!environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
+        {
+            return NotFound();
+        }
+
         return ReadCaller() is { } caller
             ? CheckoutResponse(await service.SimulateCaptureAsync(caller, accountId, orderId, attemptId, request, ct)) : SessionInvalid();
     }

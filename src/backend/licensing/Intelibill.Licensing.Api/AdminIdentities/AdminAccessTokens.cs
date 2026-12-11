@@ -16,7 +16,11 @@ public sealed class AdminSessionOptions
 
     internal SymmetricSecurityKey? DeriveKey()
     {
-        if (string.IsNullOrEmpty(SigningKey)) return null;
+        if (string.IsNullOrEmpty(SigningKey))
+        {
+            return null;
+        }
+
         var root = Convert.FromBase64String(SigningKey);
         try
         {
@@ -65,7 +69,11 @@ public sealed class AdminAccessTokens(IOptions<AdminSessionOptions> options, Tim
 
     internal AdminAccessProof? Read(string? raw)
     {
-        if (_key is null || raw is not { Length: > 0 and <= 2048 } || !_handler.CanReadToken(raw)) return null;
+        if (_key is null || raw is not { Length: > 0 and <= 2048 } || !_handler.CanReadToken(raw))
+        {
+            return null;
+        }
+
         var parameters = new TokenValidationParameters
         {
             ValidIssuer = Issuer,

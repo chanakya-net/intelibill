@@ -38,7 +38,10 @@ internal sealed class NoticeEmailDeliverySmtpPeer : IAsyncDisposable
     internal NoticeEmailDeliverySmtpPeer(bool pauseBeforeData = false)
     {
         if (!pauseBeforeData)
+        {
             AllowData();
+        }
+
         _listener.Start();
         _conversation = ServeAsync(_stop.Token);
     }
@@ -94,9 +97,14 @@ internal sealed class NoticeEmailDeliverySmtpPeer : IAsyncDisposable
             Interlocked.Increment(ref _submissions);
             _received.TrySetResult();
             if (Interlocked.Exchange(ref _rejectNext, 0) == 1)
+            {
                 await writer.WriteLineAsync("451 retry later");
+            }
             else if (await _reply.Task.WaitAsync(ct) is { } reply)
+            {
                 await writer.WriteLineAsync(reply);
+            }
+
             return;
         }
     }

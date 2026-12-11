@@ -26,7 +26,9 @@ public sealed class PartyCounterpartCreation(ICustomerRepository customers, ISup
             _ => (SupplierRegistrationType?)null,
         };
         if (registrationType is null)
+        {
             return Errors.Party.CounterpartRegistrationUnsupported;
+        }
 
         var pan = customer.Gstin is { Length: Gstin.Length } gstin ? gstin[2..12] : null;
         var boundedLegalName = legalName?.Trim() is { Length: > 0 } trimmed
@@ -35,9 +37,14 @@ public sealed class PartyCounterpartCreation(ICustomerRepository customers, ISup
         var profile = SupplierGstProfile.Create(
             registrationType.Value, customer.Gstin, customer.StateCode, pan, boundedLegalName);
         if (profile.IsError)
+        {
             return profile.Errors;
+        }
+
         if (await SupplierGstinExistsAsync(customer.ShopId, profile.Value.Gstin, ct))
+        {
             return Errors.Supplier.GstinAlreadyUsed;
+        }
 
         var supplier = Supplier.Create(
             customer.ShopId, customer.Name, null, customer.PhoneNumber,
@@ -57,14 +64,21 @@ public sealed class PartyCounterpartCreation(ICustomerRepository customers, ISup
             _ => (CustomerRegistrationType?)null,
         };
         if (registrationType is null)
+        {
             return Errors.Party.CounterpartRegistrationUnsupported;
+        }
+
         if (supplier.ContactPersonPhone is not { } phone)
+        {
             return Errors.Customer.PhoneNumberRequired;
+        }
 
         var customer = Customer.Create(supplier.ShopId, supplier.Name, phone, supplier.Address, supplier.IsActive);
         var registration = customer.SetGstRegistration(registrationType, supplier.Gstin, supplier.StateCode);
         if (registration.IsError)
+        {
             return registration.Errors;
+        }
 
         await customers.AddAsync(customer, ct);
         return Result.Success;

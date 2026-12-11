@@ -76,7 +76,9 @@ public sealed class Service : BaseEntity
     public void Activate(Guid updatedBy)
     {
         if (IsActive)
+        {
             return;
+        }
 
         IsActive = true;
         UpdatedBy = updatedBy;
@@ -85,7 +87,9 @@ public sealed class Service : BaseEntity
     public void Deactivate(Guid updatedBy)
     {
         if (!IsActive)
+        {
             return;
+        }
 
         IsActive = false;
         UpdatedBy = updatedBy;
@@ -110,7 +114,9 @@ public sealed class Service : BaseEntity
     private static string? NormalizeOptional(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
 
         return value.Trim();
     }

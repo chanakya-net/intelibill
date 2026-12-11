@@ -22,15 +22,21 @@ public sealed class GetAdjustmentHistoryQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.UserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var pageNumber = Math.Max(query.PageNumber, 1);
         var pageSize = NormalizePageSize(query.PageSize);
@@ -56,7 +62,9 @@ public sealed class GetAdjustmentHistoryQueryHandler(
     private static int NormalizePageSize(int pageSize)
     {
         if (pageSize <= 0)
+        {
             return DefaultPageSize;
+        }
 
         return Math.Min(pageSize, MaxPageSize);
     }

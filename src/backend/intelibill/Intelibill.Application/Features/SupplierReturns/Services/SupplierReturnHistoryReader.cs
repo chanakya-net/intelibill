@@ -17,7 +17,9 @@ public sealed class SupplierReturnHistoryReader(SupplierReturnAccess access, ISu
     {
         var filter = await AuthorizeFilterAsync(actor, shopId, request, cancellationToken);
         if (filter.IsError)
+        {
             return filter.Errors;
+        }
 
         var items = await ReadAsync(shopId, filter.Value, request.Page, request.PageSize, cancellationToken);
         return ErrorOrFactory.From(items);
@@ -31,7 +33,9 @@ public sealed class SupplierReturnHistoryReader(SupplierReturnAccess access, ISu
     {
         var filter = await AuthorizeFilterAsync(actor, shopId, request, cancellationToken);
         if (filter.IsError)
+        {
             return filter.Errors;
+        }
 
         var total = await returns.CountAsync(shopId, filter.Value, cancellationToken);
         var lastPage = Math.Max(1, (int)Math.Ceiling((decimal)total / request.PageSize));
@@ -48,16 +52,23 @@ public sealed class SupplierReturnHistoryReader(SupplierReturnAccess access, ISu
     {
         var auth = await access.AuthorizeAsync(actor, shopId, false, cancellationToken);
         if (auth.IsError)
+        {
             return auth.Errors;
+        }
 
         if (request.Page < 1 || request.PageSize is < 1 or > 100 || (request.Page - 1L) * request.PageSize > int.MaxValue)
+        {
             return Errors.SupplierReturn.PagingInvalid;
+        }
 
         SupplierReturnStatus? status = null;
         if (!string.IsNullOrWhiteSpace(request.Status))
         {
             if (!Enum.TryParse<SupplierReturnStatus>(request.Status, out var parsed))
+            {
                 return Errors.SupplierReturn.PagingInvalid;
+            }
+
             status = parsed;
         }
 

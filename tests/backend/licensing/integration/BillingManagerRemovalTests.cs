@@ -51,7 +51,10 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
         using var removed = await scenario.RemoveAsync();
         Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
         foreach (var path in paths)
+        {
             await AssertDeniedAsync(await manager.GetAsync(scenario.Path + path));
+        }
+
         await AssertDeniedAsync(await manager.PostAsJsonAsync(scenario.Path + "/affiliations", action));
         await AssertDeniedAsync(await manager.PostAsJsonAsync(scenario.Path + "/affiliations", action with { operationKey = Guid.NewGuid() }));
 
@@ -177,13 +180,20 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
         catch
         {
             if (scenario is not null)
+            {
                 await scenario.DisposeAsync();
+            }
             else
             {
                 if (fixture is not null)
+                {
                     await fixture.DisposeAsync();
+                }
+
                 if (ownsSlot)
+                {
                     leasedSlot.Dispose();
+                }
             }
             throw;
         }
@@ -269,7 +279,10 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
             Path = $"/api/billing/accounts/{await CreateAsync(Owner):D}";
             using var issue = await Owner.PostAsJsonAsync(Path + "/invitations", new
             {
-                operationKey = Guid.NewGuid(), expectedOwnerRevision = 1, recipientKind = "email", recipient = ManagerEmail,
+                operationKey = Guid.NewGuid(),
+                expectedOwnerRevision = 1,
+                recipientKind = "email",
+                recipient = ManagerEmail,
             });
             Assert.Equal(HttpStatusCode.Accepted, issue.StatusCode);
             var inbox = await Manager.GetFromJsonAsync<JsonElement>("/api/billing/invitations");
@@ -297,17 +310,28 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
                 Owner.Dispose();
                 Manager.Dispose();
                 if (onDispose is not null)
+                {
                     await onDispose();
+                }
+
                 if (ownsMerchant)
+                {
                     await merchant.DisposeAsync();
+                }
+
                 if (ownsLicensing)
+                {
                     await licensing.DisposeAsync();
+                }
+
                 await fixture.DisposeAsync();
             }
             finally
             {
                 if (ownsSlot)
+                {
                     slot.Dispose();
+                }
             }
         }
     }

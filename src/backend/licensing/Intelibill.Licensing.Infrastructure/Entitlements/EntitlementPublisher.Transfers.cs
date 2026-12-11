@@ -23,8 +23,13 @@ internal sealed partial class EntitlementPublisher
                 persistedRow => persistedRow.Revision + 1),
                 ct);
         if (moved != 1)
+        {
             throw new InvalidOperationException("Transfer predecessor entitlement is missing.");
+        }
+
         if (await AppendSnapshotAsync(c.DestinationAccountId, c.ShopId, false, Now, ct, c.TransferId) is null)
+        {
             throw new InvalidOperationException("Transfer successor entitlement is missing.");
+        }
     }
 }

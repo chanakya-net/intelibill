@@ -32,11 +32,15 @@ public sealed class OfflineSalesSnapshotStreamingService(
     {
         var caller = await userRepository.GetByIdWithDetailsAsync(userId, cancellationToken);
         if (caller is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var isMember = caller.ShopMemberships.Any(sm => sm.ShopId == activeShopId);
         if (!isMember)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         return Result.Success;
     }
@@ -71,7 +75,11 @@ public sealed class OfflineSalesSnapshotStreamingService(
                 yield return new OfflineSalesSnapshotBatchRecord(batch);
                 batchCount++;
             }
-            if (page.Batches.Count < CapturePageSize) break;
+            if (page.Batches.Count < CapturePageSize)
+            {
+                break;
+            }
+
             page = await CapturePageAsync(activeShopId, shop, snapshotId, page.Batches[^1].BatchId, catalogVersion, cancellationToken);
         }
 
@@ -141,7 +149,10 @@ public sealed class OfflineSalesSnapshotStreamingService(
         }
 
         if ((await expiryPolicies.GetStateAsync(activeShopId, cancellationToken))?.CatalogVersion != catalogVersion)
+        {
             throw new InvalidOperationException("Expiry catalog changed during capture; refresh the complete snapshot.");
+        }
+
         yield return new OfflineSalesSnapshotCompleteRecord(
             new OfflineSalesSnapshotComplete(
                 SnapshotId: snapshotId,
@@ -160,11 +171,17 @@ public sealed class OfflineSalesSnapshotStreamingService(
         try
         {
             var fence = await expiryFence.AcquireAsync(shopId, false, ct);
-            if (fence.IsError) throw new InvalidOperationException("Expiry catalog is busy or unavailable.");
+            if (fence.IsError)
+            {
+                throw new InvalidOperationException("Expiry catalog is busy or unavailable.");
+            }
+
             var state = await expiryPolicies.GetStateAsync(shopId, ct);
             if (state is null || expectedVersion.HasValue && state.CatalogVersion != expectedVersion.Value ||
                 !await expiryEvidence.HasRetainedCatalogAsync(shopId, state.CatalogVersion, ct))
+            {
                 throw new InvalidOperationException("Expiry catalog history is unavailable or changed during capture.");
+            }
             // Fully consume the bounded SELECT before adding/saving evidence on this connection.
             var batches = await expiryEvidence.GetCapturePageAsync(shopId, after, CapturePageSize, ct);
             var policies = await expiryPolicies.GetEffectiveForItemsAsync(shopId, batches.Select(x => x.ItemId).Distinct().ToArray(), ct);
@@ -174,7 +191,10 @@ public sealed class OfflineSalesSnapshotStreamingService(
             foreach (var batch in batches)
             {
                 if (!policies.TryGetValue(batch.ItemId, out var effective) || !effective.HistoryKnown || effective.Policy is null)
+                {
                     throw new InvalidOperationException("Expiry catalog policy is unavailable.");
+                }
+
                 var proof = OfflineExpiryEvidence.Capture(snapshotId, batch, effective.Policy, state.CatalogVersion, at);
                 await expiryEvidence.AddAsync(proof, ct);
                 var decision = ExpiryPolicyEvaluator.Evaluate(proof.BatchFacts, proof.EffectivePolicy, proof.CatalogVersion, date);

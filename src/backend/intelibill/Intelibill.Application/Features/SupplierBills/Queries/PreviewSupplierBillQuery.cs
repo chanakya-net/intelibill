@@ -31,21 +31,29 @@ public sealed class PreviewSupplierBillQueryHandler(
     public async Task<ErrorOr<SupplierBillDto>> HandleAsync(PreviewSupplierBillQuery query, CancellationToken ct)
     {
         if (await shops.VerifyAsync(query.Actor, query.Shop, ct) is { } denied)
+        {
             return denied;
+        }
 
         var shop = await shops.GetByIdAsync(query.Shop, ct);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var now = clock.UtcNow;
         var today = clock.GetBusinessDate(now, shop.BusinessTimeZoneId);
         var date = query.Request.BookingDate ?? today;
         if (date > today || date.Year < 2 || query.Request.SupplierDocumentDate > date)
+        {
             return BillErrors.DocumentDateInvalid;
+        }
 
         var loaded = await loader.LoadAsync(shop, query.Request, date, ct);
         if (loaded.IsError)
+        {
             return loaded.Errors;
+        }
 
         var booking = loaded.Value;
         var draft = booking.Draft;

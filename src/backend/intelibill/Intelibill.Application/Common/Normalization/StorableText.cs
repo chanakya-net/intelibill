@@ -11,13 +11,17 @@ public static class StorableText
     public static bool IsStorable(string? value)
     {
         if (value is null)
+        {
             return true;
+        }
 
         for (var i = 0; i < value.Length; i++)
         {
             var c = value[i];
             if (c == '\0')
+            {
                 return false;
+            }
 
             if (char.IsHighSurrogate(c))
             {
@@ -31,7 +35,9 @@ public static class StorableText
             }
 
             if (char.IsLowSurrogate(c))
+            {
                 return false;
+            }
         }
 
         return true;

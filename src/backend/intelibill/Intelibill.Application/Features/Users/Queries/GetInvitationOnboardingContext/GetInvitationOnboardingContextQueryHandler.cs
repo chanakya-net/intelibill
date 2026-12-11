@@ -27,7 +27,9 @@ public sealed class GetInvitationOnboardingContextQueryHandler(
         var now = clock.GetUtcNow();
         var offer = await authority.PeekInvitationAsync(query.InvitationId, cancellationToken);
         if (offer is null || !offer.IsPending(now) || !InvitationTokens.Matches(offer.TokenHash, query.Token))
+        {
             return Errors.Users.InvitationOnboardingUnavailable;
+        }
 
         var inviter = await authority.FindMembershipAsync(offer.ShopId, offer.InvitedByUserId, cancellationToken);
         if (inviter is null
@@ -39,7 +41,9 @@ public sealed class GetInvitationOnboardingContextQueryHandler(
         }
 
         if (await authority.FindUserByEmailAsync(offer.Email, cancellationToken) is not null)
+        {
             return new InvitationOnboardingContextDto(InvitationOnboardingAction.SignIn);
+        }
 
         if (offer.PendingUserId is { } pendingUserId)
         {

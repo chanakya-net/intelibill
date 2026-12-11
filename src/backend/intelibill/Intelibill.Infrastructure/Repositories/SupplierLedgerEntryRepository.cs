@@ -30,7 +30,11 @@ internal sealed class SupplierLedgerEntryRepository(ApplicationDbContext context
     public async Task<IReadOnlyDictionary<Guid, decimal>> GetSupplierBalancesAsync(
         Guid shopId, IReadOnlyCollection<Guid> supplierIds, CancellationToken cancellationToken = default)
     {
-        if (supplierIds.Count == 0) return new Dictionary<Guid, decimal>();
+        if (supplierIds.Count == 0)
+        {
+            return new Dictionary<Guid, decimal>();
+        }
+
         return await PartyLedgerQueries.Suppliers(DbSet.Where(e => e.ShopId == shopId && supplierIds.Contains(e.SupplierId)))
             .ToDictionaryAsync(e => e.PartyId, e => e.Amount, cancellationToken);
     }

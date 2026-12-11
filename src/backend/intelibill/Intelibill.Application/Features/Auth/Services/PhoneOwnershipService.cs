@@ -35,10 +35,20 @@ public sealed class PhoneOwnershipService(
 
     private async Task<ErrorOr<PhoneChallengeReceipt>> RequestAsync(string phone, string purpose, CancellationToken ct)
     {
-        if (!policy.Enabled) return Errors.Phone.AuthenticationDisabled;
-        if (!sms.Enabled || !codes.Available) return Errors.Phone.DeliveryUnavailable;
+        if (!policy.Enabled)
+        {
+            return Errors.Phone.AuthenticationDisabled;
+        }
+
+        if (!sms.Enabled || !codes.Available)
+        {
+            return Errors.Phone.DeliveryUnavailable;
+        }
+
         if (!PhoneNumberFormat.TryNormalize(phone, policy.DefaultCountryCode, out var destination))
+        {
             return Errors.Phone.InvalidPhoneNumber;
+        }
 
         await using var transaction = await repository.BeginAsync(ct);
 
@@ -49,7 +59,9 @@ public sealed class PhoneOwnershipService(
         // that account. This is the one case worth telling the caller about, because the answer is
         // a support process rather than a retry.
         if (occupant is { RequiresOwnershipReview: true })
+        {
             return Errors.Phone.RecoverySupportRequired;
+        }
 
         var eligible = purpose switch
         {
@@ -61,7 +73,9 @@ public sealed class PhoneOwnershipService(
         };
 
         if (!eligible || !await repository.HasSendBudgetAsync(destination, clock.GetUtcNow(), policy.DestinationSendsPerHour, policy.ResendSpacing, ct))
+        {
             return Unissued(destination);
+        }
 
         var actor = purpose == PhoneChallengePurposes.Login ? occupant!.UserId : (Guid?)null;
         var version = purpose == PhoneChallengePurposes.Login ? occupant!.SecurityVersion : 0;
@@ -79,22 +93,34 @@ public sealed class PhoneOwnershipService(
         string lastName,
         CancellationToken ct)
     {
-        if (!policy.Enabled) return Errors.Phone.AuthenticationDisabled;
+        if (!policy.Enabled)
+        {
+            return Errors.Phone.AuthenticationDisabled;
+        }
 
         var validation = new PhoneEnrollmentValidator().Validate(new PhoneEnrollmentInput(challengeId, code, firstName, lastName));
         if (!validation.IsValid)
+        {
             return validation.Errors.Select(x => Error.Validation(x.PropertyName, x.ErrorMessage)).ToList();
+        }
 
         await using var transaction = await repository.BeginAsync(ct);
 
         var spent = await SpendAsync(challengeId, code, PhoneChallengePurposes.Enrollment, ct);
-        if (spent.IsError) return spent.Errors;
+        if (spent.IsError)
+        {
+            return spent.Errors;
+        }
+
         var challenge = spent.Value;
 
         // Enrollment has no actor, so every occupant is somebody else. An unproved contact number
         // is released to whoever proved it rather than merged into the account that listed it.
         var blocked = await BlockingOccupantAsync(challenge.Destination, Guid.Empty, ct);
-        if (blocked is not null) return blocked.Value;
+        if (blocked is not null)
+        {
+            return blocked.Value;
+        }
 
         var user = User.CreateWithPhone(challenge.Destination, firstName.Trim(), lastName.Trim());
         user.VerifyPhone(challenge.Destination, clock.GetUtcNow());
@@ -113,23 +139,38 @@ public sealed class PhoneOwnershipService(
 
     public async Task<ErrorOr<AuthResult>> ConfirmLoginAsync(Guid challengeId, string code, CancellationToken ct)
     {
-        if (!policy.Enabled) return Errors.Phone.AuthenticationDisabled;
+        if (!policy.Enabled)
+        {
+            return Errors.Phone.AuthenticationDisabled;
+        }
 
         await using var transaction = await repository.BeginAsync(ct);
 
         var spent = await SpendAsync(challengeId, code, PhoneChallengePurposes.Login, ct);
-        if (spent.IsError) return spent.Errors;
+        if (spent.IsError)
+        {
+            return spent.Errors;
+        }
+
         var challenge = spent.Value;
 
-        if (challenge.UserId is not Guid actor) return Errors.Phone.InvalidChallenge;
+        if (challenge.UserId is not Guid actor)
+        {
+            return Errors.Phone.InvalidChallenge;
+        }
 
         // Re-checked under the account lock against the version the code was issued at: a number
         // that moved, or an account disabled or reset in the meantime, is no longer this proof.
         if (!await repository.LockVerifiedPhoneAsync(actor, challenge.SecurityVersion, challenge.Destination, ct))
+        {
             return Errors.Phone.InvalidChallenge;
+        }
 
         var user = await users.GetByIdWithDetailsAsync(actor, ct);
-        if (user is null) return Errors.Phone.InvalidChallenge;
+        if (user is null)
+        {
+            return Errors.Phone.InvalidChallenge;
+        }
 
         var result = await sessions.IssueForProvedAccountAsync(
             user,
@@ -147,30 +188,50 @@ public sealed class PhoneOwnershipService(
         string? reauthProof,
         CancellationToken ct)
     {
-        if (!policy.Enabled) return Errors.Phone.AuthenticationDisabled;
-        if (!sms.Enabled || !codes.Available) return Errors.Phone.DeliveryUnavailable;
+        if (!policy.Enabled)
+        {
+            return Errors.Phone.AuthenticationDisabled;
+        }
+
+        if (!sms.Enabled || !codes.Available)
+        {
+            return Errors.Phone.DeliveryUnavailable;
+        }
+
         if (!PhoneNumberFormat.TryNormalize(phone, policy.DefaultCountryCode, out var destination))
+        {
             return Errors.Phone.InvalidPhoneNumber;
+        }
 
         await using var transaction = await repository.BeginAsync(ct);
 
         var user = await ActorAsync(actor, version, ct);
-        if (user is null) return Errors.Phone.ReauthenticationRequired;
+        if (user is null)
+        {
+            return Errors.Phone.ReauthenticationRequired;
+        }
 
         // Where there is a password, a recent check of it is required on top of the session. An
         // account that signs in by phone alone has no password to check, so the live session it
         // asked from is the authority, and proving the new number is the rest of it.
         if (user.PasswordHash is not null && !await reauthentication.ConsumeAsync(actor, version, reauthProof, ct))
+        {
             return Errors.Phone.ReauthenticationRequired;
+        }
 
         // An established account that never proved a number does not get to bind one through a
         // self-service route. Whoever is holding the session may not be the person whose business
         // this is, and binding a number here would hand them the recovery factor as well.
         if (!user.IsPhoneVerified && await repository.HasBusinessHistoryAsync(actor, ct))
+        {
             return Errors.Phone.RecoverySupportRequired;
+        }
 
         var blocked = await BlockingOccupantAsync(destination, actor, ct);
-        if (blocked is not null) return blocked.Value;
+        if (blocked is not null)
+        {
+            return blocked.Value;
+        }
 
         if (!await repository.HasSendBudgetAsync(destination, clock.GetUtcNow(), policy.DestinationSendsPerHour, policy.ResendSpacing, ct))
         {
@@ -193,25 +254,47 @@ public sealed class PhoneOwnershipService(
         string code,
         CancellationToken ct)
     {
-        if (!policy.Enabled) return Errors.Phone.AuthenticationDisabled;
+        if (!policy.Enabled)
+        {
+            return Errors.Phone.AuthenticationDisabled;
+        }
 
         await using var transaction = await repository.BeginAsync(ct);
 
         var spent = await SpendAsync(challengeId, code, PhoneChallengePurposes.PhoneChange, ct);
-        if (spent.IsError) return spent.Errors;
+        if (spent.IsError)
+        {
+            return spent.Errors;
+        }
+
         var challenge = spent.Value;
 
         if (challenge.UserId != actor)
+        {
             return Error.Forbidden("Auth.WrongChallengeActor", "Sign in to the account that requested this phone change.");
-        if (challenge.SecurityVersion != version) return Errors.Phone.InvalidChallenge;
+        }
+
+        if (challenge.SecurityVersion != version)
+        {
+            return Errors.Phone.InvalidChallenge;
+        }
 
         var user = await ActorAsync(actor, version, ct);
-        if (user is null) return Errors.Phone.InvalidChallenge;
+        if (user is null)
+        {
+            return Errors.Phone.InvalidChallenge;
+        }
+
         if (!user.IsPhoneVerified && await repository.HasBusinessHistoryAsync(actor, ct))
+        {
             return Errors.Phone.RecoverySupportRequired;
+        }
 
         var blocked = await BlockingOccupantAsync(challenge.Destination, actor, ct);
-        if (blocked is not null) return blocked.Value;
+        if (blocked is not null)
+        {
+            return blocked.Value;
+        }
 
         var previous = user.IsPhoneVerified ? user.PhoneNumber : null;
         user.VerifyPhone(challenge.Destination, clock.GetUtcNow());
@@ -219,7 +302,11 @@ public sealed class PhoneOwnershipService(
 
         // Both numbers hear about it: the one that lost the factor is the only place somebody who
         // did not do this would notice.
-        if (previous is not null) sms.QueueSecurityNotice(previous, bound: false);
+        if (previous is not null)
+        {
+            sms.QueueSecurityNotice(previous, bound: false);
+        }
+
         sms.QueueSecurityNotice(challenge.Destination, bound: true);
 
         identityAudit?.Stage(new StagedIdentityAuditEvent(
@@ -245,9 +332,20 @@ public sealed class PhoneOwnershipService(
     private async Task<Error?> BlockingOccupantAsync(string destination, Guid actor, CancellationToken ct)
     {
         var occupant = await repository.LockOccupantAsync(destination, ct);
-        if (occupant is null || occupant.UserId == actor) return null;
-        if (occupant.RequiresOwnershipReview) return Errors.Phone.RecoverySupportRequired;
-        if (occupant.IsProvedCredential) return Errors.Phone.PhoneUnavailable;
+        if (occupant is null || occupant.UserId == actor)
+        {
+            return null;
+        }
+
+        if (occupant.RequiresOwnershipReview)
+        {
+            return Errors.Phone.RecoverySupportRequired;
+        }
+
+        if (occupant.IsProvedCredential)
+        {
+            return Errors.Phone.PhoneUnavailable;
+        }
 
         await repository.DetachUnverifiedPhoneAsync(occupant.UserId, ct);
         return null;
@@ -266,13 +364,18 @@ public sealed class PhoneOwnershipService(
     /// </summary>
     private async Task<ErrorOr<PhoneChallenge>> SpendAsync(Guid challengeId, string code, string purpose, CancellationToken ct)
     {
-        if (!IsWellFormed(code)) return Errors.Phone.InvalidChallenge;
+        if (!IsWellFormed(code))
+        {
+            return Errors.Phone.InvalidChallenge;
+        }
 
         var challenge = await repository.FindForUpdateAsync(challengeId, ct);
         if (challenge is null ||
             !string.Equals(challenge.Purpose, purpose, StringComparison.Ordinal) ||
             !challenge.IsOpen(clock.GetUtcNow(), policy.MaxAttempts))
+        {
             return Errors.Phone.InvalidChallenge;
+        }
 
         if (!codes.Matches(code, challenge.CodeHash, challenge.KeyId))
         {
@@ -322,7 +425,9 @@ public sealed class PhoneOwnershipService(
     {
         var digits = new char[policy.CodeLength];
         for (var index = 0; index < digits.Length; index++)
+        {
             digits[index] = (char)('0' + RandomNumberGenerator.GetInt32(10));
+        }
 
         return new string(digits);
     }
@@ -330,12 +435,16 @@ public sealed class PhoneOwnershipService(
     private bool IsWellFormed(string? code)
     {
         if (code is null || code.Length != policy.CodeLength)
+        {
             return false;
+        }
 
         foreach (var character in code)
         {
             if (character is < '0' or > '9')
+            {
                 return false;
+            }
         }
 
         return true;

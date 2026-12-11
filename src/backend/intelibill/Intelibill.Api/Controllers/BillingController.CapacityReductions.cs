@@ -36,7 +36,11 @@ public sealed partial class BillingController
     public async Task<IActionResult> ScheduleCapacityReduction(Guid accountId, Guid termId,
         ScheduleCapacityReductionV1 request, [FromServices] IMerchantCapacityReductions service, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await service.ScheduleAsync(caller, accountId, termId, request, ct);
         return result.IsError ? Failure(result.FirstError) : StatusCode(
             result.Value.Created ? StatusCodes.Status201Created : StatusCodes.Status200OK, result.Value.Schedule);

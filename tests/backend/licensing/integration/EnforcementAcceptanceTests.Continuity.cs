@@ -65,7 +65,11 @@ public sealed partial class EnforcementAcceptanceTests
         fixture.Hosts.Fixture.Clock.Now = end;
 
         var (http, acknowledgement) = await fixture.SendAsync(snapshot);
-        using (http) Assert.True(http.IsSuccessStatusCode, await http.Content.ReadAsStringAsync());
+        using (http)
+        {
+            Assert.True(http.IsSuccessStatusCode, await http.Content.ReadAsStringAsync());
+        }
+
         Assert.Equal("Applied", acknowledgement?.Outcome);
         using var stale = await client.PostAsJsonAsync("/api/sales", SaleRequest(service, "enforcement-acceptance-stale"));
         Assert.Equal(HttpStatusCode.ServiceUnavailable, stale.StatusCode);

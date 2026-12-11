@@ -28,7 +28,11 @@ internal sealed partial class MerchantBillingClient
     public async Task<ErrorOr<OwnerClosureContext>> ReadOwnerProposalAsync(MerchantBillingCaller caller, Guid shop, CancellationToken ct)
     {
         var review = await closures.PreviewAsync(caller, shop, ct);
-        if (review.IsError) return review.Errors;
+        if (review.IsError)
+        {
+            return review.Errors;
+        }
+
         var result = await ReadOwnerProposalAsync(caller, review.Value, ct);
         return result.IsError ? result.Errors : new OwnerClosureContext(result.Value, review.Value.OwnerVersion);
     }
@@ -37,17 +41,33 @@ internal sealed partial class MerchantBillingClient
         ShopClosureConfirmationV1 input, CancellationToken ct)
     {
         var prior = await closures.FindRecordedNoticeAsync(caller, shop, proposal, input, ct);
-        if (prior.IsError) return prior.Errors;
+        if (prior.IsError)
+        {
+            return prior.Errors;
+        }
+
         if (prior.Value is { } recorded)
+        {
             return await SendNoticeAsync(caller, shop, input.ExpectedVersion, recorded, ct);
+        }
 
         var context = await ReadOwnerProposalAsync(caller, shop, ct);
-        if (context.IsError) return context.Errors;
+        if (context.IsError)
+        {
+            return context.Errors;
+        }
+
         var pending = context.Value.Proposal;
         if (pending.Id != proposal)
+        {
             return Errors.Closure.ReviewChanged;
+        }
+
         var record = await closures.ConfirmAsync(caller, shop, input, (pending.Id, pending.ScopeDigest, pending.Target), ct);
-        if (record.IsError) return record.Errors;
+        if (record.IsError)
+        {
+            return record.Errors;
+        }
 
         var notice = new OwnerClosureNoticeV1(pending.AccountId, pending.Target.AffiliationRequestId, proposal,
             pending.ScopeDigest, input.OperationKey, ConsentId: record.Value.Id);

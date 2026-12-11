@@ -78,7 +78,10 @@ internal sealed partial class NotificationPlanStore
             {
                 var updated = await AppendMissingChannelAsync(resolved, write, emailTaken, decisionAt, ct);
                 if (updated is not null)
+                {
                     existing.Track(updated);
+                }
+
                 duplicates++;
                 continue;
             }
@@ -92,7 +95,9 @@ internal sealed partial class NotificationPlanStore
                 inserted++;
             }
             else
+            {
                 duplicates++;
+            }
         }
 
         return (inserted, duplicates, authorityChanged);
@@ -113,10 +118,15 @@ internal sealed partial class NotificationPlanStore
         ExistingJobRow job, PlannedNotificationWrite write, bool emailTaken, DateTimeOffset decisionAt, CancellationToken ct)
     {
         if (write.RecipientUserId is not { } user || write.ExpectedMemberRevision is not { } revision)
+        {
             return null;
+        }
+
         var channel = write.AllowedChannels.Except(job.AllowedChannels).SingleOrDefault();
         if (channel is null || (channel == LicenseNoticesV1.ChannelEmail && emailTaken))
+        {
             return null;
+        }
 
         var email = channel == LicenseNoticesV1.ChannelEmail;
         var ciphertext = email ? protector.ProtectJobDestination(
@@ -133,9 +143,15 @@ internal sealed partial class NotificationPlanStore
             ON CONFLICT (job_id) DO NOTHING
             """, ct);
         if (rows != 1)
+        {
             return null;
+        }
+
         if (email)
+        {
             await EnqueueEmailAsync(job.Id, write, ct);
+        }
+
         return job with
         {
             AllowedChannels = [LicenseNoticesV1.ChannelInApp, LicenseNoticesV1.ChannelEmail],
@@ -177,9 +193,15 @@ internal sealed partial class NotificationPlanStore
             ON CONFLICT DO NOTHING
             """, ct);
         if (rows != 1)
+        {
             return null;
+        }
+
         if (write.AllowedChannels.Contains(LicenseNoticesV1.ChannelEmail))
+        {
             await EnqueueEmailAsync(jobId, write, ct);
+        }
+
         return jobId;
     }
 
@@ -212,7 +234,9 @@ internal sealed partial class NotificationPlanStore
         public ExistingJobSets(List<ExistingJobRow> rows)
         {
             foreach (var job in rows)
+            {
                 Track(job);
+            }
         }
 
         public void Track(ExistingJobRow job)
@@ -221,9 +245,14 @@ internal sealed partial class NotificationPlanStore
                 job.SourceKind, job.SourceId, job.SourceRevision, job.Threshold);
             _jobs[key] = job;
             if (job.RecipientUserId is { } user)
+            {
                 _jobs[key with { Recipient = NotificationPlanner.UserRecipientKey(user) }] = job;
+            }
+
             if (job.DestinationHash is { } hash)
+            {
                 _jobs[key with { Recipient = "email:" + Convert.ToHexStringLower(hash) }] = job;
+            }
         }
 
         public ExistingJobRow? Find(PlannedNotificationWrite write, out bool emailTaken)
@@ -236,7 +265,10 @@ internal sealed partial class NotificationPlanStore
                 : null;
             emailTaken = alias is not null && alias.Id != job?.Id;
             if (job is not null || alias is null)
+            {
                 return job;
+            }
+
             return write.RecipientUserId is null || alias.RecipientUserId is null || write.RecipientUserId == alias.RecipientUserId
                 ? alias : null;
         }

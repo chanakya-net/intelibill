@@ -20,7 +20,10 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
     public async Task<RowLockOutcome> LockDeviceIntakeAsync(Guid shopId, string deviceId, CancellationToken cancellationToken)
     {
         if (!Context.Database.IsNpgsql())
+        {
             return RowLockOutcome.Acquired;
+        }
+
         var transaction = Context.Database.CurrentTransaction ?? throw new InvalidOperationException("The device intake lock must be taken inside a transaction.");
         var lockKey = ComputeDeviceLockKey(shopId, deviceId);
         await transaction.CreateSavepointAsync(IntakeLockSavepoint, cancellationToken);
@@ -96,7 +99,9 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
 
         // The server received an upload from this device: reported with the receipt, never its content.
         if (observations is not null && candidate.Source == OfflineSubmissionSource.Sync)
+        {
             await observations.AppendSyncAsync(candidate.ShopId, candidate.DeviceId, candidate.ReceivedAt, cancellationToken);
+        }
 
         var stored = await DbSet.SingleAsync(
             s => s.ShopId == candidate.ShopId
@@ -141,7 +146,9 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
                 l => l.ShopId == shopId && l.DeviceId == deviceId && l.ReservedByUserId == userId,
                 cancellationToken);
         if (reserved)
+        {
             return true;
+        }
 
         return await DbSet
             .AsNoTracking()

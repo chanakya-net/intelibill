@@ -31,7 +31,9 @@ public sealed class GetCustomersQueryHandler(
 
         var shop = await shopRepository.GetByIdAsync(shopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         // The month the shop is in now, read on its own calendar.
         var today = businessClock.Today(shop.BusinessTimeZoneId);

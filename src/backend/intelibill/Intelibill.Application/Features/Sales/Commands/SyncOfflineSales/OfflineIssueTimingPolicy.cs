@@ -24,19 +24,29 @@ internal static class OfflineIssueTimingPolicy
     public static Error? Evaluate(InvoiceLease lease, DateTimeOffset claimedSoldAt, DateTimeOffset firstReceivedAt)
     {
         if (claimedSoldAt < lease.ReservedAt - ClockSkewAllowance)
+        {
             return Errors.OfflineReconciliation.IssueTimeBeforeLease;
+        }
 
         if (claimedSoldAt > firstReceivedAt + ClockSkewAllowance)
+        {
             return Errors.OfflineReconciliation.IssueTimeInFuture;
+        }
 
         if (FiscalYear.ForDate(claimedSoldAt).StartYear != lease.FiscalYearStart)
+        {
             return Errors.OfflineReconciliation.IssueFiscalYearMismatch;
+        }
 
         if (claimedSoldAt >= lease.ExpiresAt)
+        {
             return Errors.OfflineReconciliation.IssuedAfterLeaseExpiry;
+        }
 
         if (firstReceivedAt >= lease.ExpiresAt)
+        {
             return Errors.OfflineReconciliation.HistoricalLeaseReviewRequired;
+        }
 
         return null;
     }

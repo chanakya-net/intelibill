@@ -48,7 +48,11 @@ internal sealed partial class SmtpAdminInvitationMailer(
         var security = settings.LocalCapture ? SecureSocketOptions.None
             : settings.UseStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.SslOnConnect;
         await client.ConnectAsync(settings.Host, settings.Port, security, cancellationToken);
-        if (!settings.LocalCapture) await client.AuthenticateAsync(settings.Username, settings.Password, cancellationToken);
+        if (!settings.LocalCapture)
+        {
+            await client.AuthenticateAsync(settings.Username, settings.Password, cancellationToken);
+        }
+
         await client.SendAsync(message, cancellationToken);
         await client.DisconnectAsync(true, cancellationToken);
     }

@@ -106,16 +106,16 @@ public sealed partial class Gstr2bImportTests(PostgreSqlTestFixture fixture)
 
     private static JsonElement Statement(string gstin, string supplier, decimal taxable, string number = "BILL/0001") =>
         JsonSerializer.SerializeToElement(new
-    {
-        data = new
         {
-            gstin,
-            rtnprd = "102026",
-            version = "1.0",
-            gendt = new DateOnly(2026, 11, 14).ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
-            docdata = new
+            data = new
             {
-                b2b = new[]
+                gstin,
+                rtnprd = "102026",
+                version = "1.0",
+                gendt = new DateOnly(2026, 11, 14).ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
+                docdata = new
+                {
+                    b2b = new[]
                 {
                     new
                     {
@@ -128,7 +128,7 @@ public sealed partial class Gstr2bImportTests(PostgreSqlTestFixture fixture)
                         },
                     },
                 },
+                },
             },
-        },
-    });
+        });
 }

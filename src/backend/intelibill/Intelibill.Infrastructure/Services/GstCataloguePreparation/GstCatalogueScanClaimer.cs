@@ -29,17 +29,23 @@ internal sealed class GstCatalogueScanClaimer(
                 .ToListAsync(ct);
 
             if (shops.Count == 0)
+            {
                 return null;
+            }
 
             foreach (var shopId in shops)
             {
                 var claimed = await TryClaimForShopAsync(shopId, now, ct);
                 if (claimed is not null)
+                {
                     return claimed;
+                }
             }
 
             if (shops.Count < ShopPageSize)
+            {
                 return null;
+            }
 
             afterShopId = shops[^1];
         }

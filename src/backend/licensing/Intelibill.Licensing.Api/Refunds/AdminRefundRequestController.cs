@@ -49,21 +49,39 @@ public sealed class AdminRefundRequestController(IMessageBus bus, AdminSignInHtt
         [FromRoute] Guid request)
     {
         HttpContext.Response.Headers.CacheControl = "no-store";
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         if (Caller(HttpContext) is not { } caller)
+        {
             return SessionEnded(HttpContext);
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<PreviewRefundApproval>(HttpContext, RefundApprovalRules.MaxCommandBytes);
-        if (body.Refusal is not null) return body.Refusal;
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
         var result = await bus.InvokeAsync<ErrorOr<RefundApprovalPreview>>(
 
             new PreviewRefundApprovalCommand(caller, account, request, body.Value),
             HttpContext.RequestAborted);
         if (result.IsError && result.FirstError.Metadata?.GetValueOrDefault("remainingAmountPaise") is long remaining)
+        {
             return Results.Problem(
                 statusCode: 409,
                 title: result.FirstError.Description,
-                extensions: new Dictionary<string, object?> { ["code"] = result.FirstError.Code,
-                    ["traceId"] = HttpContext.TraceIdentifier, ["remainingAmountPaise"] = remaining });
+                extensions: new Dictionary<string, object?>
+                {
+                    ["code"] = result.FirstError.Code,
+                    ["traceId"] = HttpContext.TraceIdentifier,
+                    ["remainingAmountPaise"] = remaining
+                });
+        }
+
         return Respond(HttpContext, result);
     }
 
@@ -74,16 +92,31 @@ public sealed class AdminRefundRequestController(IMessageBus bus, AdminSignInHtt
         [FromRoute] Guid request)
     {
         HttpContext.Response.Headers.CacheControl = "no-store";
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         if (Caller(HttpContext) is not { } caller)
+        {
             return SessionEnded(HttpContext);
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<ApproveRefund>(HttpContext, RefundApprovalRules.MaxCommandBytes);
-        if (body.Refusal is not null) return body.Refusal;
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
         var result = await bus.InvokeAsync<ErrorOr<RefundApprovalOutcome>>(
 
             new ApproveRefundCommand(caller, account, request, body.Value),
             CancellationToken.None);
-        if (result.IsError) return LicensingProblems.Problem(HttpContext, result.FirstError);
+        if (result.IsError)
+        {
+            return LicensingProblems.Problem(HttpContext, result.FirstError);
+        }
+
         return Respond<RefundApprovalReceipt>(
             HttpContext,
             result.Value.Receipt,
@@ -108,13 +141,28 @@ public sealed class AdminRefundRequestController(IMessageBus bus, AdminSignInHtt
         Func<string?, bool> allowed)
     {
         HttpContext.Response.Headers.CacheControl = "no-store";
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
+        if (Caller(HttpContext) is not { } caller)
+        {
+            return SessionEnded(HttpContext);
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<RefundControl>(HttpContext, 512);
-        if (body.Refusal is not null) return body.Refusal;
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
         var outcome = body.Value?.Outcome;
         if (!allowed(outcome))
+        {
             return Results.BadRequest();
+        }
+
         return Respond(
             HttpContext,
             await bus.InvokeAsync<ErrorOr<bool>>(

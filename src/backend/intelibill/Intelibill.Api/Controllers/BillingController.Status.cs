@@ -17,7 +17,10 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await status.ReadShopAsync(caller, shopId, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -28,10 +31,15 @@ public sealed partial class BillingController
         CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await reader.ReadAsync(caller.Session, shopId, ct);
         if (!result.IsError)
+        {
             return Ok(result.Value);
+        }
 
         var failure = Failure(result.FirstError);
         if (result.FirstError.Metadata?.GetValueOrDefault("enforced") is bool enforced &&
@@ -56,7 +64,10 @@ public sealed partial class BillingController
         [FromServices] IMerchantSubscriptionStatus status, CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await status.ReadAccountAsync(caller, accountId, after, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }

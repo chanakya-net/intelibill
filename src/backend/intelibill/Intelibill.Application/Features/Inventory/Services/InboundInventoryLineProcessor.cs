@@ -32,7 +32,9 @@ internal sealed class InboundInventoryLineProcessor(
     {
         var itemOrError = await ResolveItemAsync(shopId, input, actorUserId, itemResolutionContext, cancellationToken);
         if (itemOrError.IsError)
+        {
             return itemOrError.Errors;
+        }
 
         var item = itemOrError.Value;
 
@@ -43,10 +45,16 @@ internal sealed class InboundInventoryLineProcessor(
         }
 
         var dates = await expiryDates.ValidateReceiptAsync(shopId, item.Id, input.ExpiryDate, input.ManufacturingDate, cancellationToken);
-        if (dates.IsError) return dates.Errors;
+        if (dates.IsError)
+        {
+            return dates.Errors;
+        }
+
         var supplierOrError = await supplierResolver.ResolveAsync(shopId, input.SupplierId, cancellationToken);
         if (supplierOrError.IsError)
+        {
             return supplierOrError.Errors;
+        }
 
         var batchOrError = await batchFactory.CreateBatchAsync(
             shopId,
@@ -57,7 +65,9 @@ internal sealed class InboundInventoryLineProcessor(
             cancellationToken);
 
         if (batchOrError.IsError)
+        {
             return batchOrError.Errors;
+        }
 
         var inventoryOrError = await inventoryUpdater.GetOrUpdateAsync(
             shopId,
@@ -68,11 +78,15 @@ internal sealed class InboundInventoryLineProcessor(
             cancellationToken);
 
         if (inventoryOrError.IsError)
+        {
             return inventoryOrError.Errors;
+        }
 
         var (batch, stockTransaction, ledgerEntry, receiptValue, mode) = batchOrError.Value;
         if (mode != SalesGstMode.NoGst)
+        {
             await UpdateTaxDefaultsAsync(item, input, actorUserId, cancellationToken);
+        }
 
         return new InboundInventoryLineResult(item, batch, stockTransaction, ledgerEntry, inventoryOrError.Value, receiptValue);
     }
@@ -95,7 +109,9 @@ internal sealed class InboundInventoryLineProcessor(
         }
 
         if (shopRepository is null)
+        {
             return;
+        }
 
         var shop = await shopRepository.GetByIdAsync(item.ShopId, cancellationToken);
         if (shop?.GstConversionRevision is { } conversionRevision

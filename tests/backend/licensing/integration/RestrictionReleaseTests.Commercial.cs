@@ -39,8 +39,15 @@ public sealed partial class RestrictionReleaseTests
         using var released = await review;
         AssertStatus(await verify, "Verified", "Fulfilled", "Applying");
         // The renewal can change the reviewed term before the release gets the lock.
-        if (released.StatusCode == HttpStatusCode.Conflict) await SubmitReleaseAsync(admin, releasePath);
-        else Assert.True(released.StatusCode == HttpStatusCode.Created, await released.Content.ReadAsStringAsync());
+        if (released.StatusCode == HttpStatusCode.Conflict)
+        {
+            await SubmitReleaseAsync(admin, releasePath);
+        }
+        else
+        {
+            Assert.True(released.StatusCode == HttpStatusCode.Created, await released.Content.ReadAsStringAsync());
+        }
+
         var saved = await delivery.LatestSnapshotAsync(shop);
         Assert.Null(saved.Shop!.Suspension);
         Assert.NotNull(saved.Shop.ReleasedRevision);

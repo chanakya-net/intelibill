@@ -63,7 +63,10 @@ public sealed partial class FullPaymentAcceptanceTests
         Assert.Equal((long)purchase.Shops.Length, await fixture.CountAsync("payment_fulfilment_shops", order));
         Assert.Equal((long)purchase.Shops.Length, await fixture.CountAsync("payment_fulfilment_deliveries", order));
         foreach (var shop in purchase.Shops)
+        {
             Assert.Equal(1L, await fixture.CountAsync("payment_fulfilment_shops", $"{order} AND shop_id = '{shop.ShopId:D}' AND term_id = '{term:D}'"));
+        }
+
         Assert.Equal(1L, await fixture.CountAsync("payment_attempts", order));
         Assert.Equal(1L, await fixture.CountAsync("development_gateway_sessions",
             $"attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order})"));
@@ -74,7 +77,10 @@ public sealed partial class FullPaymentAcceptanceTests
     {
         var snapshots = new List<EntitlementSnapshotV1>();
         foreach (var shop in purchase.Shops)
+        {
             snapshots.Add(await fixture.Delivery.LatestSnapshotAsync(shop.ShopId));
+        }
+
         return [.. snapshots];
     }
 
@@ -95,7 +101,11 @@ public sealed partial class FullPaymentAcceptanceTests
                 SELECT convert_from(payload, 'UTF8') FROM entitlement_merchant_inbox
                 WHERE event_id = '{snapshot.EventId:D}' AND kind = 'Acknowledgement'
                 """);
-            if (payload is not string json) continue;
+            if (payload is not string json)
+            {
+                continue;
+            }
+
             var ack = JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(json, EntitlementSnapshotsV1.Json)!;
             Assert.Equal("Applied", ack.Outcome);
             Assert.Equal(snapshot.EventId, ack.EventId);
@@ -114,24 +124,48 @@ public sealed partial class FullPaymentAcceptanceTests
         var counts = new Dictionary<string, long>();
         foreach (var table in new[] { "payment_attempts", "verified_payments", "manual_payment_receipts",
             "payment_fulfilments", "payment_fulfilment_shops", "payment_fulfilment_deliveries", "payment_confirmations", "unmatched_payments" })
+        {
             counts[table] = await fixture.CountAsync(table, order);
+        }
+
         counts["providerSessions"] = await fixture.CountAsync("development_gateway_sessions", $"attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order})");
         counts["providerCaptures"] = await fixture.CountAsync("development_gateway_payments", $"provider_order_reference IN (SELECT provider_order_reference FROM development_gateway_sessions WHERE attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order}))");
         var confirmations = await ConfirmationsAsync(purchase);
         var receipts = new List<object>();
         foreach (var row in confirmations)
+        {
             receipts.Add(new { facts = await FactsAsync(fixture, row.Receipt.ConfirmationId), sha256 = Convert.ToHexStringLower(SHA256.HashData(row.Bytes)) });
+        }
+
         var delivery = new List<object>();
         foreach (var snapshot in await SnapshotsAsync(fixture, purchase))
-            delivery.Add(new { snapshot.EventId, snapshot.ShopId, snapshot.Shop,
+        {
+            delivery.Add(new
+            {
+                snapshot.EventId,
+                snapshot.ShopId,
+                snapshot.Shop,
                 merchantRevision = await fixture.Delivery.MerchantScalarAsync($"SELECT revision FROM shop_license_states WHERE shop_id = '{snapshot.ShopId:D}'"),
-                signedAcknowledgement = await fixture.Delivery.SourceScalarAsync($"SELECT convert_from(payload, 'UTF8') FROM entitlement_merchant_inbox WHERE event_id = '{snapshot.EventId:D}' AND kind = 'Acknowledgement'") });
-        if (Environment.GetEnvironmentVariable("FULL_PAYMENT_ACCEPTANCE_EVIDENCE_DIR") is not { Length: > 0 } directory) return;
+                signedAcknowledgement = await fixture.Delivery.SourceScalarAsync($"SELECT convert_from(payload, 'UTF8') FROM entitlement_merchant_inbox WHERE event_id = '{snapshot.EventId:D}' AND kind = 'Acknowledgement'")
+            });
+        }
+
+        if (Environment.GetEnvironmentVariable("FULL_PAYMENT_ACCEPTANCE_EVIDENCE_DIR") is not { Length: > 0 } directory)
+        {
+            return;
+        }
+
         await File.WriteAllTextAsync(Path.Combine(directory, checkpoint + ".json"), JsonSerializer.Serialize(new
         {
-            checkpoint, provenance = "development simulator; real licensing/merchant PostgreSQL; signed transport",
-            sourceSha = Environment.GetEnvironmentVariable("FULL_PAYMENT_ACCEPTANCE_SOURCE_SHA"), purchase.Quote, counts, receipts, delivery,
-            status = await StatusAsync(purchase.Payer.Client, purchase.Quote), detail,
+            checkpoint,
+            provenance = "development simulator; real licensing/merchant PostgreSQL; signed transport",
+            sourceSha = Environment.GetEnvironmentVariable("FULL_PAYMENT_ACCEPTANCE_SOURCE_SHA"),
+            purchase.Quote,
+            counts,
+            receipts,
+            delivery,
+            status = await StatusAsync(purchase.Payer.Client, purchase.Quote),
+            detail,
         }, JsonSerializerOptions.Web));
     }
 }

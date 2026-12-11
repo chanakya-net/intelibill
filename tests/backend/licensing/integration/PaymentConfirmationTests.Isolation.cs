@@ -80,8 +80,15 @@ public sealed partial class PaymentConfirmationTests
     {
         var named = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Owner);
         using var issued = await purchase.Payer.Client.PostAsJsonAsync($"/api/billing/accounts/{purchase.Account}/ownership-transfers",
-            new { operationKey = Guid.NewGuid(), expectedVersion = 1, recipientKind = "email", recipient = named.Email,
-                reason = "Fixture responsibility handover after issuance", confirmTransfer = true });
+            new
+            {
+                operationKey = Guid.NewGuid(),
+                expectedVersion = 1,
+                recipientKind = "email",
+                recipient = named.Email,
+                reason = "Fixture responsibility handover after issuance",
+                confirmTransfer = true
+            });
         Assert.Equal(HttpStatusCode.Accepted, issued.StatusCode);
         var inbox = await named.Client.GetFromJsonAsync<JsonElement>("/api/billing/ownership-transfers");
         var transfer = Assert.Single(inbox.GetProperty("transfers").EnumerateArray()).GetProperty("transferId").GetGuid();

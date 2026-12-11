@@ -12,8 +12,11 @@ internal sealed partial class MerchantBillingClient : IMerchantBillingDocuments
         CancellationToken ct, int? beforeVersion = null)
     {
         if (beforeVersion is <= 1)
+        {
             return Task.FromResult<ErrorOr<BillingDocumentListV1>>(
                 Errors.BillingDocument.Invalid);
+        }
+
         var path = beforeVersion is { } cursor
             ? BillingDocumentsV1.ListBeforePath(account, order, cursor)
             : BillingDocumentsV1.ListPath(account, order);

@@ -99,7 +99,10 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
             var filtered = await Get($"/api/{party}/directory?include_system=false&search=Target&status=active&pageSize=1");
             Assert.Equal(first.GetProperty("summary").GetRawText(), filtered.GetProperty("summary").GetRawText());
             Assert.Equal(25, filtered.GetProperty("summary").GetProperty(party == "customers" ? "totalCustomers" : "totalSuppliers").GetInt32());
-            if (party == "customers") Assert.Equal(325m, filtered.GetProperty("summary").GetProperty("totalCreditIssued").GetDecimal());
+            if (party == "customers")
+            {
+                Assert.Equal(325m, filtered.GetProperty("summary").GetProperty("totalCreditIssued").GetDecimal());
+            }
         }
     }
 
@@ -224,7 +227,9 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
         membership.ChangeAuthority(ShopRole.Owner, MembershipStatus.Suspended);
         await db.SaveChangesAsync();
         foreach (var url in new[] { "/api/customers/directory", "/api/suppliers/directory", $"/api/customers/{customer.Id}", $"/api/suppliers/{supplier.Id}" })
+        {
             Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync(url)).StatusCode);
+        }
     }
 
     [Fact]

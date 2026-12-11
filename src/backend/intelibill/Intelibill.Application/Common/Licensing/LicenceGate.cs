@@ -12,7 +12,9 @@ public static class LicenceGate
     {
         var result = await fence.EnterAsync(shopId, LicenceAction.NewTrading, ct);
         if (result.IsError)
+        {
             return result.FirstError;
+        }
 
         return result.Value.Decision.EnforcedDenial();
     }
@@ -22,11 +24,16 @@ public static class LicenceGate
         CancellationToken ct)
     {
         if (await authority.SessionDenialAsync(session, userId, shopId, ct) is { } admissionDenial)
+        {
             return admissionDenial;
+        }
 
         var lease = await fence.EnterAsync(shopId, action, ct);
         if (await authority.SessionDenialAsync(session, userId, shopId, ct) is { } writeDenial)
+        {
             return writeDenial;
+        }
+
         return lease;
     }
 
@@ -34,7 +41,11 @@ public static class LicenceGate
         SessionClaims? session, Guid userId, Guid shopId, CancellationToken ct)
     {
         // Non-HTTP callers can explicitly pass null after checking actor authority independently.
-        if (session is null) return null;
+        if (session is null)
+        {
+            return null;
+        }
+
         return session.UserId == userId && session.ActiveShopId == shopId && await authority.IsValidAsync(session, ct)
             ? null
             : AuthErrors.SessionInvalidated;

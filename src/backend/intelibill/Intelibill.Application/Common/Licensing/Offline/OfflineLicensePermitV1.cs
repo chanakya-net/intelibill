@@ -105,8 +105,14 @@ public static class OfflinePermitContractV1
         json.WriteString("notBefore", At(permit.NotBefore));
         json.WriteString("validUntil", At(permit.ValidUntil));
         json.WriteString("limitingReason", permit.LimitingReason);
-        if (permit.TillSessionId is { } till) json.WriteString("tillSessionId", Id(till));
-        else json.WriteNull("tillSessionId");
+        if (permit.TillSessionId is { } till)
+        {
+            json.WriteString("tillSessionId", Id(till));
+        }
+        else
+        {
+            json.WriteNull("tillSessionId");
+        }
     });
 
     /// <summary>Null unless the bytes are exactly the canonical encoding of a version 1 grant.</summary>

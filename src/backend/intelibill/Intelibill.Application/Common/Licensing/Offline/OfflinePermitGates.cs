@@ -28,23 +28,38 @@ public sealed class OfflinePermitGates(
     {
         var fenced = await expiryFence.AcquireAsync(shopId, false, ct);
         if (fenced.IsError)
+        {
             return fenced.Errors;
+        }
+
         if (await tills.LockSettingsReadAsync(shopId, ct) != RowLockOutcome.Acquired)
+        {
             return PermitErrors.Busy;
+        }
+
         if (!await tillPolicy.IsEnabledAsync(shopId, ct))
+        {
             return tillSessionId is null ? new OfflineTillGateResult(null, null) : PermitErrors.ScopeMismatch;
+        }
 
         if (tillSessionId is not { } id)
+        {
             return PermitErrors.TillRequired;
+        }
+
         var locked = await tills.LockSessionAsync(shopId, id, ct);
         if (locked != RowLockOutcome.Acquired)
+        {
             return locked == RowLockOutcome.TimedOut ? PermitErrors.Busy : PermitErrors.TillRequired;
+        }
 
         // Offline sales land in this cashier's drawer for this business date and no other.
         var session = await tills.ReloadSessionAsync(shopId, id, ct);
         if (session is null || session.CashierId != userId || session.State != TillSessionState.Open ||
             session.BusinessDate != businessClock.GetBusinessDate(now, session.BusinessTimeZoneId))
+        {
             return PermitErrors.TillRequired;
+        }
 
         var dayEnd = businessClock.GetUtcWindow(session.BusinessDate, session.BusinessDate, session.BusinessTimeZoneId).EndExclusive;
         return new OfflineTillGateResult(session.Id, dayEnd);

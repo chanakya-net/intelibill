@@ -13,7 +13,9 @@ public sealed class DefinitionCreationTransaction(
         Func<ShopLicenceLease, CancellationToken, Task<ErrorOr<T>>> create, CancellationToken ct)
     {
         if (session.ActiveShopId is not { } shopId || !await authority.IsValidAsync(session, ct))
+        {
             return AuthErrors.SessionInvalidated;
+        }
 
         await unitOfWork.BeginTransactionAsync(ct);
         var committed = false;
@@ -21,13 +23,20 @@ public sealed class DefinitionCreationTransaction(
         {
             var lease = await fence.EnterAsync(shopId, LicenceAction.OperationalCapacity, ct);
             if (!await authority.IsValidAsync(session, ct))
+            {
                 return AuthErrors.SessionInvalidated;
+            }
+
             if (lease.IsError)
+            {
                 return lease.Errors;
+            }
 
             var result = await create(lease.Value, ct);
             if (result.IsError)
+            {
                 return result;
+            }
 
             await unitOfWork.SaveChangesAndCommitAsync(ct);
             committed = true;

@@ -64,7 +64,10 @@ public sealed partial class InvoiceDownloadTests
         var listPath = DocumentsPath(purchase.Quote);
         var contentPath = $"{listPath}/{versionId:D}/content";
         using (var allowedList = await manager.Client.GetAsync(listPath))
+        {
             Assert.Equal(HttpStatusCode.OK, allowedList.StatusCode);
+        }
+
         using (var allowedDownload = await manager.Client.GetAsync(contentPath))
         {
             Assert.Equal(HttpStatusCode.OK, allowedDownload.StatusCode);
@@ -161,8 +164,12 @@ public sealed partial class InvoiceDownloadTests
         using var issued = await purchase.Payer.Client.PostAsJsonAsync($"/api/billing/accounts/{purchase.Account:D}/ownership-transfers",
             new
             {
-                operationKey = Guid.NewGuid(), expectedVersion = 1, recipientKind = "email", recipient = named.Email,
-                reason = "Fixture responsibility handover after invoice", confirmTransfer = true,
+                operationKey = Guid.NewGuid(),
+                expectedVersion = 1,
+                recipientKind = "email",
+                recipient = named.Email,
+                reason = "Fixture responsibility handover after invoice",
+                confirmTransfer = true,
             });
         Assert.Equal(HttpStatusCode.Accepted, issued.StatusCode);
         var inbox = await named.Client.GetFromJsonAsync<JsonElement>("/api/billing/ownership-transfers");
@@ -170,8 +177,10 @@ public sealed partial class InvoiceDownloadTests
         using var accepted = await named.Client.PostAsJsonAsync($"/api/billing/ownership-transfers/{transfer:D}/accept",
             new
             {
-                operationKey = Guid.NewGuid(), expectedVersion = 1,
-                responsibilityPolicyVersion = "prospective-billing-owner/1", acceptResponsibility = true,
+                operationKey = Guid.NewGuid(),
+                expectedVersion = 1,
+                responsibilityPolicyVersion = "prospective-billing-owner/1",
+                acceptResponsibility = true,
             });
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         await CheckoutQuoteTests.RetirePlanAsync(fixture.Trial, purchase.Quote);

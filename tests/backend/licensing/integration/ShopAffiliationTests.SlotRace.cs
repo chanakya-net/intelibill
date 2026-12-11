@@ -51,7 +51,9 @@ public sealed partial class ShopAffiliationTests
         // Each test has a different licensing database but shares the merchant fixture.
         captured.Forward();
         foreach (var (owner, path) in consents)
+        {
             await WaitForMerchantReceiptAsync(owner, path);
+        }
     }
 
     private async Task<string[]> DeliverBehindFenceAsync(Hosts host, HttpClient client, RSA key, Guid account, byte[][] bodies)
@@ -82,7 +84,9 @@ public sealed partial class ShopAffiliationTests
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         while ((await owner.GetFromJsonAsync<JsonElement>(path, deadline.Token))
             .GetProperty("status").GetString() is not ("Applied" or "NeedsReview"))
+        {
             await Task.Delay(TimeSpan.FromMilliseconds(10), deadline.Token);
+        }
     }
 
     /// <summary>Holds back the merchant's deliveries for the watched requests and keeps each signed body.</summary>
@@ -105,18 +109,26 @@ public sealed partial class ShopAffiliationTests
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             while (_bodies.Count < count)
+            {
                 await Task.Delay(TimeSpan.FromMilliseconds(10), deadline.Token);
+            }
+
             return [.. _bodies.Values];
         }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (_forward || request.RequestUri?.AbsolutePath != DeliveryPath)
+            {
                 return await base.SendAsync(request, cancellationToken);
+            }
+
             var body = await request.Content!.ReadAsByteArrayAsync(cancellationToken);
             var decision = ReadDecision(body);
             if (!_watched.ContainsKey(decision.RequestId))
+            {
                 return await base.SendAsync(request, cancellationToken);
+            }
 
             // Leave the decision pending at the merchant while the test delivers it directly.
             _bodies.TryAdd(decision.RequestId, body);

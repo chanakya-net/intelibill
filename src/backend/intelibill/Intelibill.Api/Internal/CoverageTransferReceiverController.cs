@@ -35,7 +35,10 @@ public sealed class CoverageTransferReceiverController(
         {
             var command = JsonSerializer.Deserialize<TransferCommandV1>(request.Body, EntitlementSnapshotsV1.Json);
             if (command?.IsValid() != true)
+            {
                 return Results.BadRequest();
+            }
+
             return SignedWriteAnswers.From(
                 await receiver.ReceiveAsync(command, request.Body, proof, HttpContext.RequestAborted));
         }

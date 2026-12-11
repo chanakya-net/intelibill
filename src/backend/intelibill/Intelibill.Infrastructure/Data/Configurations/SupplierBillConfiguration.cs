@@ -157,9 +157,13 @@ internal sealed class SupplierBillConfiguration : IEntityTypeConfiguration<Suppl
     {
         // The separator-stripped matching key is too loose for identity: distinct numbers such as 1/15 and 11/5 share it.
         builder.HasIndex(bill => new
-            {
-                bill.ShopId, bill.SupplierId, bill.FiscalYearStart, bill.DocumentType, bill.SupplierDocumentIdentity,
-            })
+        {
+            bill.ShopId,
+            bill.SupplierId,
+            bill.FiscalYearStart,
+            bill.DocumentType,
+            bill.SupplierDocumentIdentity,
+        })
             .HasDatabaseName(SupplierBillConstraints.DocumentUnique)
             .IsUnique()
             .HasFilter("status = 'RECORDED'");

@@ -41,7 +41,10 @@ internal sealed class FinancialOperationExecutor(ApplicationDbContext context, I
         CancellationToken cancellationToken)
     {
         if (context.Database.CurrentTransaction is not null)
+        {
             throw new InvalidOperationException("A financial operation must own its transaction; it cannot join an open one.");
+        }
+
         var receiptId = Guid.NewGuid();
         var reservedAt = DateTimeOffset.UtcNow;
         Error? replayDenied;
@@ -133,16 +136,32 @@ internal sealed class FinancialOperationExecutor(ApplicationDbContext context, I
         CancellationToken ct)
     {
         var lease = await fence.EnterAsync(scope.ShopId, LicenceAction.Recovery, ct);
-        if (lease.IsError) return lease.Errors;
-        if (lease.Value.CurrentDecision().EnforcedDenial() is { } admissionDenial) return admissionDenial;
+        if (lease.IsError)
+        {
+            return lease.Errors;
+        }
+
+        if (lease.Value.CurrentDecision().EnforcedDenial() is { } admissionDenial)
+        {
+            return admissionDenial;
+        }
 
         if (scope.RecheckReplayAuthority is { } authorize && await authorize(ct) is { } authorityDenied)
+        {
             return authorityDenied;
+        }
 
         var outcome = await ReplayAsync<T>(scope, requestHash, ct);
         if (scope.RecheckReplayAuthority is { } reauthorize && await reauthorize(ct) is { } readAuthorityDenied)
+        {
             return readAuthorityDenied;
-        if (lease.Value.CurrentDecision().EnforcedDenial() is { } readDenial) return readDenial;
+        }
+
+        if (lease.Value.CurrentDecision().EnforcedDenial() is { } readDenial)
+        {
+            return readDenial;
+        }
+
         return outcome;
     }
 
@@ -162,7 +181,9 @@ internal sealed class FinancialOperationExecutor(ApplicationDbContext context, I
             ?? throw new InvalidOperationException("A conflicting operation receipt was not visible after the reservation.");
 
         if (!string.Equals(receipt.RequestHash, requestHash, StringComparison.Ordinal))
+        {
             return Errors.Operation.PayloadMismatch;
+        }
 
         return JsonSerializer.Deserialize<T>(receipt.ResponseBody!, ResponseSerializerOptions)!;
     }

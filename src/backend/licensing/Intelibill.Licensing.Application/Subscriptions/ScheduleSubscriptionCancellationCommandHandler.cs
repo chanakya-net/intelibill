@@ -26,16 +26,26 @@ public sealed class ScheduleSubscriptionCancellationCommandHandler(IBillingDeleg
     private async Task<ErrorOr<SubscriptionCancellationOutcomeV1>> AcceptAsync(VerifiedBillingDelegation proof, Guid account,
         Guid term, ScheduleSubscriptionCancellationV1 request, CancellationToken ct)
     {
-        if (!request.IsValid()) return Errors.Billing.CancellationInvalid;
+        if (!request.IsValid())
+        {
+            return Errors.Billing.CancellationInvalid;
+        }
+
         var digest = SubscriptionCancellationDetails.Hash(request);
         var receipt = await store.FindReceiptAsync(account, request.OperationKey, ct);
         if (receipt is not null)
+        {
             return receipt is { Kind: CancellationReceipt.ScheduleKind } && receipt.ActorId == proof.ActorId
                 && receipt.TermId == term && receipt.PayloadHash == digest
                 ? receipt.Scheduled(account, request.OperationKey) : Errors.Billing.OperationPayloadMismatch;
+        }
 
         var row = await store.ReadTermAsync(account, term, ct);
-        if (row is null) return Errors.Billing.CancellationNotFound;
+        if (row is null)
+        {
+            return Errors.Billing.CancellationNotFound;
+        }
+
         var at = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
         var source = await details.ReadSourceAsync(row, at, ct);
         var current = row.Cancellation?.Version ?? 0;
@@ -44,13 +54,21 @@ public sealed class ScheduleSubscriptionCancellationCommandHandler(IBillingDeleg
             || request.AffectedShopCount != source.Shops.Length
             || !SubscriptionCancellationEvidence.FitsPaidBoundary(row, await store.HasSuccessorAsync(account, term, ct), row.EndsAt,
                 at, source.Shops.Length))
+        {
             return Errors.Billing.CancellationConflict;
+        }
 
         var change = Guid.NewGuid();
         if (!await store.AppendAsync(proof, source, change, current + 1, request.OperationKey, digest, at, ct))
+        {
             return Errors.Billing.CancellationConflict;
+        }
+
         foreach (var shop in source.Shops)
+        {
             await publisher.PublishAsync(account, shop.ShopId, ct);
+        }
+
         return new SubscriptionCancellationOutcomeV1(1, account, term, request.OperationKey,
             new(change, current + 1, row.EndsAt, SubscriptionCancellationsV1.Policy), source.Shops.Length);
     }

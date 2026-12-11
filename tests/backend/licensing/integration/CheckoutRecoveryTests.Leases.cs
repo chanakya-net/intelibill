@@ -189,14 +189,30 @@ public sealed partial class CheckoutRecoveryTests
 
         var dir = Environment.GetEnvironmentVariable("CHECKOUT_RECOVERY_EVIDENCE_DIR");
         if (!string.IsNullOrEmpty(dir))
+        {
             await File.WriteAllTextAsync(Path.Combine(dir, "worker-restart-and-races.json"), JsonSerializer.Serialize(new
             {
-                key, attempt, reference, recoveredAt, provider = "development-simulator", account = "local-simulator",
-                environment = "Development", configuration = "development-simulator/1",
-                claims = 2, leaseSeconds = 30, staleClaimApplied = false, providerSessions = 1, verifiedPayments = 1,
-                fulfilments = 1, termFacts = 1, shopLinks = 1, entitlementPublications = 1,
+                key,
+                attempt,
+                reference,
+                recoveredAt,
+                provider = "development-simulator",
+                account = "local-simulator",
+                environment = "Development",
+                configuration = "development-simulator/1",
+                claims = 2,
+                leaseSeconds = 30,
+                staleClaimApplied = false,
+                providerSessions = 1,
+                verifiedPayments = 1,
+                fulfilments = 1,
+                termFacts = 1,
+                shopLinks = 1,
+                entitlementPublications = 1,
                 independentRuntimeTransactionCommittedDuringIo = true,
-                freshLicensingHost = true, samePostgreSqlDatabase = true,
+                freshLicensingHost = true,
+                samePostgreSqlDatabase = true,
             }));
+        }
     }
 }

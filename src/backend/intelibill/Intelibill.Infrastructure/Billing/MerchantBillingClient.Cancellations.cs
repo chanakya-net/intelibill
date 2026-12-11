@@ -79,21 +79,32 @@ internal sealed partial class MerchantBillingClient
 
     private static bool IsCancellationDetailValid(SubscriptionCancellationDetailV1 value, Guid account, Guid term, Guid? after)
     {
-        if (value is not { SchemaVersion: 1, NoRefund: true, NoGrace: true, TimeZone: "Asia/Kolkata", Basis: "Paid", AffectedShopCount: > 0,
+        if (value is not
+            {
+                SchemaVersion: 1, NoRefund: true, NoGrace: true, TimeZone: "Asia/Kolkata", Basis: "Paid", AffectedShopCount: > 0,
                 AffectedShops: { Length: <= SubscriptionCancellationsV1.PageSize } shops,
-                Commercial: { PricePaise: >= 0, Currency: "INR" }, PolicyVersion: SubscriptionCancellationsV1.Policy }
+                Commercial: { PricePaise: >= 0, Currency: "INR" }, PolicyVersion: SubscriptionCancellationsV1.Policy
+            }
             || value.AccountId != account || value.TermId != term || shops.Length > value.AffectedShopCount
             || !EntitlementSnapshotsV1.IsInstant(value.EffectiveAt) || !SubscriptionCancellationsV1.IsDigest(value.AffectedShopSetHash))
+        {
             return false;
+        }
+
         if (value.ChangeId is null ? !SubscriptionCancellationsV1.IsOpenVersion(value.Version) || !SubscriptionCancellationsV1.IsDigest(value.SourceHash)
             : value.ChangeId == Guid.Empty || !SubscriptionCancellationsV1.IsScheduledVersion(value.Version) || value.SourceHash is not null)
+        {
             return false;
+        }
 
         var prior = after;
         foreach (var shop in shops)
         {
             if (shop is not { ShopName.Length: > 0 and <= SubscriptionCancellationsV1.MaximumShopNameLength } || shop.ShopId == Guid.Empty || prior >= shop.ShopId)
+            {
                 return false;
+            }
+
             prior = shop.ShopId;
         }
 

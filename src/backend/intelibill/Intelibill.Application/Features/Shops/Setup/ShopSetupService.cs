@@ -57,13 +57,16 @@ public sealed class ShopSetupService(
             result.BlockingReasons,
             new(access.WritableProfileFields.Count > 0,
                 access.HasOperatingAccess && result.Role is ShopRole.Owner or ShopRole.Manager, access.CanSavePreferences),
-            preferences) { SetupAccess = access };
+            preferences)
+        { SetupAccess = access };
     }
 
     private static ErrorOr<ShopSetupSampleDto> ToSample(Evaluation result)
     {
         if (result.CanTrade && result.Sample is { } sample)
+        {
             return sample;
+        }
 
         List<Error> errors =
         [
@@ -82,12 +85,17 @@ public sealed class ShopSetupService(
         Func<TData, ShopSetupAccessDto, ErrorOr<T>> project, CancellationToken ct)
     {
         if (shopId != activeShopId)
+        {
             return ShopSetupErrors.Forbidden;
+        }
 
         var result = await access.ReadAsync(session, actor, shopId, async (role, token) =>
         {
             if (await readRepository.GetMemberAsync(shopId, actor, token) is not { } membership)
+            {
                 return ShopSetupErrors.Forbidden;
+            }
+
             return await load(membership.Shop, role, token);
         }, project, ct, activeShopOnly: true);
         return result.IsError && result.FirstError.Code == "Shop.MembershipNotFound" ? ShopSetupErrors.Forbidden : result;
@@ -106,7 +114,9 @@ public sealed class ShopSetupService(
             : candidates.Sample is null ? candidates.CatalogReason : null;
         var stockReason = facts.HasActiveGoods && !candidates.HasUsableStock ? candidates.StockReason : null;
         if (candidates.Sample is null && taxReason is null && catalogReason is null && stockReason is null)
+        {
             catalogReason = "ShopSetup.NoUsableCandidate";
+        }
 
         var blocking = new[] { identityReason, businessReason, taxReason, catalogReason, candidates.Sample is null ? stockReason : null }
             .OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
@@ -119,13 +129,19 @@ public sealed class ShopSetupService(
     private async Task<ErrorOr<InvoiceSellerProfile>> CaptureSellerProfileAsync(Shop shop, CancellationToken ct)
     {
         if (shop.TaxRegime is not (TaxRegime.Regular or TaxRegime.Composition or TaxRegime.Unregistered))
+        {
             return Errors.Invoice.TaxProfileRequired;
+        }
+
         var filingProfile = shop.TaxRegime == TaxRegime.Regular
             ? await filingProfileReader.InForceOnAsync(shop.Id, businessClock.Today(shop.BusinessTimeZoneId), ct)
             : null;
         var captured = InvoiceSellerProfileCapture.Capture(shop, filingProfile?.TurnoverBand);
         if (!captured.IsError && !InvoiceNumberFormat.IsValidSeriesCode(captured.Value.SeriesCode))
+        {
             return Errors.ShopSetup.InvoiceSeriesInvalid;
+        }
+
         return captured;
     }
 

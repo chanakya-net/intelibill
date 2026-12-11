@@ -31,13 +31,21 @@ public sealed record FrozenOfflineReceipt(InvoiceBuyer Buyer, IReadOnlyList<Froz
         Sale sale)
     {
         if (lease?.SellerProfile?.Seller.TaxRegime != TaxRegime.Unregistered)
+        {
             return Errors.Invoice.TaxProfileRequired;
+        }
+
         if (!HasValidBuyer())
+        {
             return Errors.Invoice.BuyerDetailsRequired;
+        }
+
         if (Lines is null || Lines.Count != sale.Items.Count
             || Lines.Any(line => line is null || string.IsNullOrWhiteSpace(line.Uom) || line.Uom.Length > 16
                 || !Enum.IsDefined(line.SupplyClass)))
+        {
             return Errors.Invoice.AmountsDoNotReconcile;
+        }
 
         var units = new Dictionary<Guid, string>();
         for (var index = 0; index < Lines.Count; index++)
@@ -45,9 +53,14 @@ public sealed record FrozenOfflineReceipt(InvoiceBuyer Buyer, IReadOnlyList<Froz
             var item = sale.Items[index];
             var line = Lines[index];
             if (item.HsnCode is not null)
+            {
                 return Errors.Invoice.AmountsDoNotReconcile;
+            }
+
             if (item.ItemId is { } itemId)
+            {
                 units[itemId] = line.Uom;
+            }
         }
 
         return InvoiceDocumentBuilder.Build(new InvoiceIssueContext(
@@ -57,7 +70,9 @@ public sealed record FrozenOfflineReceipt(InvoiceBuyer Buyer, IReadOnlyList<Froz
     private bool HasValidBuyer()
     {
         if (Buyer is null || (Buyer.Gstin is not null && !Gstin.IsValid(Buyer.Gstin)))
+        {
             return false;
+        }
 
         var state = GstStateCodes.Find(Buyer.StateCode);
         return state?.Code == Buyer.StateCode && state?.Name == Buyer.StateName;

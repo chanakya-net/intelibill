@@ -127,7 +127,9 @@ public partial class ApplicationDbContext(
     {
         var interceptors = optionsBuilder.Options.FindExtension<CoreOptionsExtension>()?.Interceptors;
         if (interceptors?.OfType<RowLockCommandInterceptor>().Any() != true)
+        {
             optionsBuilder.AddInterceptors(RowLockCommandInterceptor.Instance);
+        }
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -242,7 +244,9 @@ public partial class ApplicationDbContext(
         }
 
         if (commitTransaction)
+        {
             await Database.CommitTransactionAsync(cancellationToken);
+        }
 
         if (_messageBus is not null)
         {
@@ -290,7 +294,9 @@ public partial class ApplicationDbContext(
         {
             var marker = entry.Property(u => u.RequiresOperatorRecovery);
             if (entry.State == EntityState.Modified && !marker.CurrentValue)
+            {
                 marker.IsModified = false;
+            }
         }
     }
 

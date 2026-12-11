@@ -20,7 +20,9 @@ internal static class GstInwardDocumentFacts
     {
         var normalized = TrimOptional(number);
         if (!reverseCharge)
+        {
             return normalized is null && date is null;
+        }
 
         return (normalized is null || IsDocumentNumber(normalized))
             && (date is null || (date.GetValueOrDefault().Year > 1 && date <= bookingDate));
@@ -29,7 +31,9 @@ internal static class GstInwardDocumentFacts
     internal static bool IsRecipientProfileValid(TaxRegime regime, string? gstin, string? stateCode)
     {
         if (!Enum.IsDefined(regime) || !GstStateCodes.IsKnown(stateCode))
+        {
             return false;
+        }
 
         var normalized = Gstin.Normalize(gstin);
         return normalized is null
@@ -56,13 +60,19 @@ internal static class GstInwardDocumentFacts
         GstInwardTaxAmounts tax)
     {
         if (!IsMoney(tax.Igst) || !IsMoney(tax.Cgst) || !IsMoney(tax.SgstUtgst) || !IsMoney(tax.Cess))
+        {
             return false;
+        }
 
         if (supplyClass is not GstSupplyClass.Taxable)
+        {
             return gstRate == 0m && cessRate == 0m && tax.Total == 0m;
+        }
 
         if ((gstRate == 0m && tax.GstTotal != 0m) || (cessRate == 0m && tax.Cess != 0m))
+        {
             return false;
+        }
 
         return interstate
             ? tax.Cgst == 0m && tax.SgstUtgst == 0m

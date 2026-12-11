@@ -136,7 +136,10 @@ public sealed partial class ReviewedShopReopeningTests
         {
             Count++;
             if (command.CommandText.Contains("AS reopening_propagation", StringComparison.Ordinal))
+            {
                 Query = command.CommandText;
+            }
+
             return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
         }
 

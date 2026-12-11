@@ -192,17 +192,27 @@ public sealed partial class SimulatorPurchaseTests
             public async Task<GatewayResult<PaymentObservation>> VerifyCheckoutAsync(CheckoutVerification request, CancellationToken ct)
             {
                 if (probe.Tamper is null)
+                {
                     await probe.ObserveAsync("verify", await AttemptAsync(request.ProviderOrderReference));
+                }
+
                 var beforeVerify = Interlocked.Exchange(ref probe.BeforeVerify, null);
                 if (beforeVerify is not null)
+                {
                     await beforeVerify(ct);
+                }
+
                 var result = await inner.VerifyCheckoutAsync(request, ct);
                 return probe.Tamper is { } tamper && result.Value is { } value ? result with { Value = tamper(value) } : result;
             }
 
             private async Task<Guid> AttemptAsync(string reference)
             {
-                if (_attempt != Guid.Empty) return _attempt;
+                if (_attempt != Guid.Empty)
+                {
+                    return _attempt;
+                }
+
                 var value = await LicensingPostgreSqlFixture.ReadScalarAsync(probe.Database!,
                     $"SELECT attempt_id FROM public.payment_attempt_sessions WHERE provider_order_reference = '{reference}'");
                 return (Guid)value!;

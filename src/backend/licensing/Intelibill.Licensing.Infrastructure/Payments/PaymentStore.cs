@@ -32,7 +32,10 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
         CancellationToken ct)
     {
         if (db.Database.CurrentTransaction is not null)
+        {
             throw new InvalidOperationException("An attempt-scoped payment transaction cannot nest.");
+        }
+
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -42,10 +45,16 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
                     (LicensingSessionSetting.PaymentAttemptId, attempt.ToString("D"))],
                     ct);
             if (lockAccount)
+            {
                 await BillingAccountLock.TakeAsync(db, account, ct);
+            }
+
             var result = await operation(ct);
             if (!result.IsError)
+            {
                 await transaction.CommitAsync(ct);
+            }
+
             return result;
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.UniqueViolation)
@@ -240,7 +249,11 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
             VALUES ({attempt.AttemptId}, {attempt.AccountId}, {session.ProviderOrderReference}, {session.LauncherFlow}, {at})
             ON CONFLICT (attempt_id) DO NOTHING
             """, ct) == 1;
-        if (inserted) await BillingChangeVersions.OrderAsync(db, attempt.AccountId, attempt.OrderId, ct);
+        if (inserted)
+        {
+            await BillingChangeVersions.OrderAsync(db, attempt.AccountId, attempt.OrderId, ct);
+        }
+
         return inserted;
     }
 

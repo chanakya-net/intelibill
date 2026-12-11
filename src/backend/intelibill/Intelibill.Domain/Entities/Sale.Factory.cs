@@ -190,7 +190,9 @@ public sealed partial class Sale
         if (line.LineType == SaleLineType.Goods)
         {
             if (!line.ItemId.HasValue || !line.InventoryBatchId.HasValue || line.ServiceId.HasValue)
+            {
                 return Errors.Sale.InvalidLineReferences;
+            }
 
             return SaleItem.CreateGoods(
                 shopId,
@@ -221,7 +223,9 @@ public sealed partial class Sale
         if (line.LineType == SaleLineType.Service)
         {
             if (line.ServiceId is null || line.ItemId.HasValue || line.InventoryBatchId.HasValue)
+            {
                 return Errors.Sale.InvalidLineReferences;
+            }
 
             return SaleItem.CreateService(
                 shopId,

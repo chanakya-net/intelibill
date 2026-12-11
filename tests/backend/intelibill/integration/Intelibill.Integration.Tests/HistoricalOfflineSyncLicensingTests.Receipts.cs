@@ -104,7 +104,11 @@ public sealed partial class HistoricalOfflineSyncLicensingTests
         var actor = await OpenHistoricalShopAsync(client, start, end);
         using var created = await client.PostAsJsonAsync("/api/services", new
         {
-            name = "Repair", price = 100, taxRatePercent = 18, taxIncluded = true, isActive = true,
+            name = "Repair",
+            price = 100,
+            taxRatePercent = 18,
+            taxIncluded = true,
+            isActive = true,
         }, Ct);
         var service = await ReadSuccessAsync(created);
         var sale = await IssuedInvoiceAsync(client, actor, start, end, "valid");

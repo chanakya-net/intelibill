@@ -59,9 +59,14 @@ public sealed partial class LicenceActionFenceLicensingTests
         Assert.Equal(operating, Decide(policy, action, grace, unrestricted, clock.GetUtcNow()).Outcome);
         Assert.Equal(restricted, Decide(policy, action, active, Account("Trading"), clock.GetUtcNow()).Outcome);
         foreach (var state in new[] { "Expired", "Suspended", "Closed" })
+        {
             Assert.Equal(restricted, Decide(policy, action, ShopState(state), unrestricted, clock.GetUtcNow()).Outcome);
+        }
+
         foreach (var shop in new[] { ShopState("PendingActivation"), active, ShopState("Expired") })
+        {
             Assert.Equal(security, Decide(policy, action, shop, Account("Security"), clock.GetUtcNow()).Outcome);
+        }
 
         clock.Now = Deadline;
         Assert.Equal(restricted, Decide(policy, action, trial, unrestricted, clock.GetUtcNow()).Outcome);
@@ -240,11 +245,16 @@ public sealed partial class LicenceActionFenceLicensingTests
             finally
             {
                 if (periodDb.Database.CurrentTransaction is not null)
+                {
                     await closing.RollbackAsync(Ct);
+                }
+
                 await posting.WaitAsync(TimeSpan.FromSeconds(6));
                 await post.CommitAsync(Ct);
                 if (restriction is not null)
+                {
                     await restriction.WaitAsync(TimeSpan.FromSeconds(6));
+                }
             }
 
             await using var next = await BeginScopedAsync(source, binding.ShopId);
@@ -284,7 +294,9 @@ public sealed partial class LicenceActionFenceLicensingTests
                 await pending.RollbackAsync(Ct);
                 await restriction.WaitAsync(TimeSpan.FromSeconds(6));
                 if (reading is not null)
+                {
                     await reading.WaitAsync(TimeSpan.FromSeconds(6));
+                }
             }
 
             var result = (await reading.WaitAsync(TimeSpan.FromSeconds(6))).Value;
@@ -336,6 +348,7 @@ public sealed partial class LicenceActionFenceLicensingTests
             var binding = new Binding(shop.Id, account ?? Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
             var now = _clock.GetUtcNow();
             foreach (var kind in new[] { "Granted", "Accepted" })
+            {
                 await db.Database.ExecuteSqlAsync($"""
                     INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                         actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -344,6 +357,8 @@ public sealed partial class LicenceActionFenceLicensingTests
                         {owner.Id}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                         {binding.TermId}, {shop.Name}, {"Fixture Owner"}, {Deadline})
                     """, Ct);
+            }
+
             return binding;
         }
 

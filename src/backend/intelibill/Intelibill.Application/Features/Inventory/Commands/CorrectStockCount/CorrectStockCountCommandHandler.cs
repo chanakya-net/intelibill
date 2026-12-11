@@ -60,18 +60,26 @@ public sealed class CorrectStockCountCommandHandler(
 
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null || !actorMembership.IsActive)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Inventory.UserIsNotOwnerOrManager;
+        }
 
         var operationKey = FinancialOperationHasher.NormalizeKey(command.OperationKey);
         if (operationKey is null)
+        {
             return await PostingTransaction.RunAsync(unitOfWork, ct => CountAsync(command, null, ct), cancellationToken);
+        }
 
         var requestHash = FinancialOperationHasher.Compute(new StockCountPayload(
             command.BatchId,
@@ -111,35 +119,52 @@ public sealed class CorrectStockCountCommandHandler(
             retainLease,
             cancellationToken);
         if (licence.IsError)
+        {
             return licence.Errors;
+        }
 
         var batch = await inventoryBatchRepository.GetByIdAsync(command.BatchId, cancellationToken);
         if (batch is null || batch.ShopId != command.ActiveShopId)
+        {
             return Errors.Inventory.BatchNotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var fence = await postingPeriodPolicy.AuthorizeForWriteAsync(
             command.ActiveShopId,
             businessClock.Today(shop.BusinessTimeZoneId),
             cancellationToken);
         if (licence.Value.CurrentDecision().EnforcedDenial() is { } periodDenial)
+        {
             return periodDenial;
+        }
+
         if (fence.IsError)
+        {
             return fence.Errors;
+        }
 
         if (CheckBatchCountable(command, batch) is { } batchDenied)
+        {
             return batchDenied;
+        }
 
         var scaleCheck = await ValidateQuantityScaleAsync(command, batch, cancellationToken);
         if (scaleCheck.IsError)
+        {
             return scaleCheck.Errors;
+        }
 
         var inventory = await inventoryRepository.GetByItemAsync(command.ActiveShopId, batch.ItemId, cancellationToken);
         if (inventory is null)
+        {
             return Errors.Inventory.InventoryAggregateNotFound;
+        }
 
         var performedAt = businessClock.UtcNow;
         var businessDate = businessClock.GetBusinessDate(performedAt, shop.BusinessTimeZoneId);
@@ -152,7 +177,9 @@ public sealed class CorrectStockCountCommandHandler(
         {
             var posted = poster.PostDelta(batch, inventory, command, delta, performedAt, businessDate);
             if (posted.IsError)
+            {
                 return posted.Errors;
+            }
 
             (adjustment, movement) = posted.Value;
         }
@@ -171,7 +198,9 @@ public sealed class CorrectStockCountCommandHandler(
             movement?.Id);
 
         if (count.IsError)
+        {
             return count.Errors;
+        }
 
         var saveDenied = await SaveCountAsync(
             command,
@@ -183,7 +212,9 @@ public sealed class CorrectStockCountCommandHandler(
             count.Value,
             cancellationToken);
         if (saveDenied is { } denied)
+        {
             return denied;
+        }
 
         return new StockCountResultDto(
             count.Value.Id,
@@ -203,13 +234,19 @@ public sealed class CorrectStockCountCommandHandler(
     private static Error? CheckBatchCountable(CorrectStockCountCommand command, InventoryBatch batch)
     {
         if (command.CountedQuantity < batch.QuarantinedQuantity)
+        {
             return Errors.Expiry.QuarantineProtected;
+        }
 
         if (batch.IsVoided)
+        {
             return Errors.Inventory.BatchAlreadyVoided;
+        }
 
         if (batch.Version != command.ExpectedVersion)
+        {
             return Errors.Inventory.BatchVersionConflict;
+        }
 
         return null;
     }
@@ -222,10 +259,14 @@ public sealed class CorrectStockCountCommandHandler(
         var items = await itemRepository.GetByIdsAsync(command.ActiveShopId, [batch.ItemId], cancellationToken);
         var item = items.Count > 0 ? items[0] : null;
         if (item is null)
+        {
             return Errors.Inventory.ItemNotFound;
+        }
 
         if (!QuantityPolicy.FitsScale(command.CountedQuantity, item.QuantityScale))
+        {
             return Errors.Inventory.QuantityPrecisionExceeded(item.Uom, item.QuantityScale);
+        }
 
         return Result.Success;
     }
@@ -243,9 +284,14 @@ public sealed class CorrectStockCountCommandHandler(
         await poster.StageCountAsync(command, batch, inventory, adjustment, movement, count, cancellationToken);
 
         if (await CheckAuthorityAsync(command, cancellationToken) is { } authorityDenied)
+        {
             return authorityDenied;
+        }
+
         if (licence.CurrentDecision().EnforcedDenial() is { } saveDenial)
+        {
             return saveDenial;
+        }
 
         try
         {
@@ -257,9 +303,14 @@ public sealed class CorrectStockCountCommandHandler(
         }
 
         if (await CheckAuthorityAsync(command, cancellationToken) is { } postingAuthorityDenied)
+        {
             return postingAuthorityDenied;
+        }
+
         if (licence.CurrentDecision().EnforcedDenial() is { } postingDenial)
+        {
             return postingDenial;
+        }
 
         return null;
     }

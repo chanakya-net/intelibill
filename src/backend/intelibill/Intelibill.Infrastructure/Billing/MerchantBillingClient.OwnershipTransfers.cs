@@ -16,21 +16,35 @@ internal sealed partial class MerchantBillingClient
         if (request.OperationKey == Guid.Empty || request.ExpectedVersion < 1 || !request.ConfirmTransfer ||
             BillingOwnershipTransfersV1.NormalizeReason(request.Reason) is not { } reason ||
             NormalizeRecipient(request.RecipientKind, request.Recipient) is not { } recipient)
+        {
             return TransferInvalid;
+        }
 
         var owner = await ReadInvitationAsync<BillingOwnerRevisionV1>(caller, new(BillingInvitationsV1.OwnerCheck, HttpMethod.Get,
             BillingInvitationsV1.AccountInvitations(account) + "/owner", account, []), result => result.OwnerRevision > 0, ct);
         if (owner.IsError)
+        {
             return owner.Errors;
+        }
+
         if (owner.Value.OwnerRevision != request.ExpectedVersion)
+        {
             return TransferStale;
+        }
 
         var actor = await ResolveVerifiedRecipientAsync(request.RecipientKind, recipient, ct);
         if (actor.IsError)
+        {
             return actor.Errors;
+        }
+
         var digest = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            account, request.ExpectedVersion, request.RecipientKind, recipient, reason,
+            account,
+            request.ExpectedVersion,
+            request.RecipientKind,
+            recipient,
+            reason,
         })));
         var body = JsonSerializer.SerializeToUtf8Bytes(new IssueBillingOwnershipTransferV1(request.OperationKey,
             request.ExpectedVersion, actor.Value, reason, digest, true), Json);

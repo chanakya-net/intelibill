@@ -55,7 +55,11 @@ public class SalesExportDatasetBuilderTests
             }
             var taxes = sales.SelectMany(s => s.Items).GroupBy(i => i.TaxRatePercent).Select(g => new SalesExportTaxBreakupDto(g.Key, g.Sum(i => i.TaxableAmount), g.Sum(i => i.TaxAmount), 0, 0)).ToList();
             taxes.AddRange(returns.SelectMany(r => r.TaxComponents).Select(c => new SalesExportTaxBreakupDto(c.TaxRatePercent, 0, 0, c.TaxableAmount, c.TaxAmount)));
-            if (cancellations.Count > 0) taxes.Add(new(0, 0, 0, 0, 0) { CancellationTaxableAmount = cancellations.Sum(c => c.RevenueAmount) });
+            if (cancellations.Count > 0)
+            {
+                taxes.Add(new(0, 0, 0, 0, 0) { CancellationTaxableAmount = cancellations.Sum(c => c.RevenueAmount) });
+            }
+
             var snapshot = Substitute.For<IExportReadSnapshot>();
             // Deliberately put adjustments in a later page: summary attachment must await all streams.
             snapshot.ReadPageAsync(shop.Id, Arg.Any<ExportWindow>(), level, null, 1000, ct).Returns(new ExportPage(summary, lines, taxes, [], [], new(ExportSource.Returns), false));

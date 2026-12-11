@@ -51,7 +51,9 @@ internal static class OfflineSubmissionPayload
         bool requireV1GoodsLines)
     {
         if (submission.ShopId != shopId)
+        {
             return null;
+        }
 
         if (expectedPayloadHash is not null
             && !string.Equals(submission.PayloadHash, expectedPayloadHash, StringComparison.Ordinal))
@@ -62,16 +64,27 @@ internal static class OfflineSubmissionPayload
         try
         {
             var sale = Deserialize(submission.PayloadJson);
-            if (!HasValidHasherInputs(sale)) return null;
+            if (!HasValidHasherInputs(sale))
+            {
+                return null;
+            }
+
             if (sale!.FrozenReceipt is not null)
             {
-                if (!sale.Items.All(HasValidSyncLineSemantics)) return null;
+                if (!sale.Items.All(HasValidSyncLineSemantics))
+                {
+                    return null;
+                }
             }
             else if (requireV1GoodsLines && !HasCompatibleV1GoodsLines(sale))
             {
                 return null;
             }
-            if (submittedCommand is not null && !MatchesUnhashedLineSemantics(sale!, submittedCommand)) return null;
+            if (submittedCommand is not null && !MatchesUnhashedLineSemantics(sale!, submittedCommand))
+            {
+                return null;
+            }
+
             var recomputed = OfflineSaleSyncIdempotencyHasher.ComputeHash(shopId, submission.DeviceId, sale!);
             return string.Equals(recomputed, submission.PayloadHash, StringComparison.Ordinal) ? sale : null;
         }
@@ -98,7 +111,9 @@ internal static class OfflineSubmissionPayload
     private static bool MatchesUnhashedLineSemantics(OfflineSaleSyncCommand stored, OfflineSaleSyncCommand submitted)
     {
         if (!HasValidHasherInputs(submitted) || stored.Items.Count != submitted.Items.Count)
+        {
             return false;
+        }
 
         for (var i = 0; i < stored.Items.Count; i++)
         {

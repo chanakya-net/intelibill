@@ -107,7 +107,10 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
         catch
         {
             if (ownsSlot)
+            {
                 leasedSlot.Dispose();
+            }
+
             throw;
         }
     }
@@ -170,8 +173,13 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
         settings["AdminFixtures:Capabilities"] = Manager;
         settings["AdminFixtures:SessionDigest"] = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(FixtureToken)));
         if (overrides is not null)
+        {
             foreach (var (key, value) in overrides)
+            {
                 settings[key] = value;
+            }
+        }
+
         var mailer = new AuditHistoryTests.FixtureMailer();
         var api = new LicensingApiFactory(
             runtime,
@@ -181,9 +189,15 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
             {
                 services.AddSingleton<IAdminInvitationMailer>(mailer);
                 if (statusClock is not null)
+                {
                     services.AddKeyedSingleton<TimeProvider>(AccessStatusFixture.StatusClockKey, statusClock);
+                }
+
                 if (!publishEntitlements)
+                {
                     services.AddPreEntitlementPublisher();
+                }
+
                 configure?.Invoke(services);
             });
         var (password, seed, _) = prepareProvider ? await MfaEnrollmentTests.EnrollOwnerWithCodesAsync(api, clock) : ("", "", []);
@@ -266,11 +280,20 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
                     services.AddKeyedSingleton<TimeProvider>("pending-payment-lease", checkoutClock);
                 }
                 if (!publishEntitlements)
+                {
                     services.AddPreEntitlementPublisher();
+                }
+
                 if (useDelivery && transport is not null && traffic is not null)
+                {
                     EntitlementDeliveryFixture.Configure(services, transport, traffic, licensing: true, liveDelivery);
+                }
+
                 if (razorpayHandler is not null)
+                {
                     services.AddHttpClient("razorpay-gateway").ConfigurePrimaryHttpMessageHandler(() => razorpayHandler);
+                }
+
                 customConfigure?.Invoke(services);
             });
         return (new CatalogueAdminFixture(
@@ -312,8 +335,13 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
             ["AdminFixtures:SessionDigest"] = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(FixtureToken))),
         };
         if (overrides is not null)
+        {
             foreach (var (key, value) in overrides)
+            {
                 settings[key] = value;
+            }
+        }
+
         return settings;
     }
 
@@ -439,16 +467,26 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
         try
         {
             if (_onDispose is not null)
+            {
                 await _onDispose();
+            }
+
             if (_ownsApi)
+            {
                 await Api.DisposeAsync();
+            }
+
             if (_ownedDatabaseName is not null)
+            {
                 await Database.DropDatabaseAsync(_ownedDatabaseName);
+            }
         }
         finally
         {
             if (_ownsSlot)
+            {
                 _slot?.Dispose();
+            }
         }
     }
 }

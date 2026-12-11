@@ -211,7 +211,9 @@ public sealed class ExternalProductLookupServiceTests
             CallCount++;
             LastAuthorizationHeader = request.Headers.Authorization?.ToString();
             if (request.Headers.TryGetValues("X-API-Key", out var values))
+            {
                 LastApiKeyHeader = values.FirstOrDefault();
+            }
 
             LastRequestBody = request.Content is null
                 ? null

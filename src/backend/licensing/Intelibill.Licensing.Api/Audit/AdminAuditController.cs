@@ -34,7 +34,10 @@ public sealed class AdminAuditController(IMessageBus bus) : ControllerBase
             Filter("cursor"));
         var page = await bus.InvokeAsync<ErrorOr<AdminAuditPage>>(query, HttpContext.RequestAborted);
         if (!page.IsError)
+        {
             return Results.Ok(page.Value);
+        }
+
         var status = page.FirstError.Type == ErrorType.Forbidden ? 403 : 400;
         return LicensingProblems.Problem(HttpContext, status, page.FirstError.Code, page.FirstError.Description);
 

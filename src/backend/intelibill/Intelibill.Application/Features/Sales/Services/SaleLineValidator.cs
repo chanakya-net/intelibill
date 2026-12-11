@@ -165,7 +165,10 @@ internal sealed class SaleLineValidator(
                 cancellationToken);
 
             if (batch is null)
+            {
                 return Errors.Sale.BatchNotFound(cmdItem.Barcode, cmdItem.BatchNumber);
+            }
+
             lineContexts.Add((cmdItem, batch));
         }
 
@@ -178,7 +181,9 @@ internal sealed class SaleLineValidator(
         foreach (var (cmdItem, batch) in lineContexts)
         {
             if (!itemsById.TryGetValue(batch.ItemId, out var item))
+            {
                 return Errors.Sale.ItemNotFound(cmdItem.Barcode);
+            }
 
             resolvedContexts.Add((cmdItem, item, batch));
         }
@@ -203,7 +208,9 @@ internal sealed class SaleLineValidator(
                 allowInsufficientStock,
                 mode);
             if (lineOrError.IsError)
+            {
                 return lineOrError.Errors;
+            }
 
             validated.Add(lineOrError.Value);
         }
@@ -222,17 +229,25 @@ internal sealed class SaleLineValidator(
         SalesGstMode mode)
     {
         if (mode != SalesGstMode.NoGst && !IsValidTaxRatePercent(cmdItem.TaxRatePercent))
+        {
             return Errors.Sale.InvalidTaxRatePercent;
+        }
 
         if (mode != SalesGstMode.NoGst && !string.IsNullOrWhiteSpace(cmdItem.HsnCode)
             && !Domain.Common.HsnCode.IsWellFormed(cmdItem.HsnCode))
+        {
             return Errors.Sale.InvalidHsnCode;
+        }
 
         if (!item.IsActive)
+        {
             return Errors.Sale.ItemInactive(cmdItem.Barcode);
+        }
 
         if (batch.IsVoided)
+        {
             return Errors.Sale.BatchVoided(cmdItem.Barcode, cmdItem.BatchNumber);
+        }
 
         var quantityCheck = QuantityPolicy.Validate(cmdItem.Quantity, item.QuantityScale, item.Uom);
         if (quantityCheck.IsError)
@@ -243,10 +258,14 @@ internal sealed class SaleLineValidator(
         }
 
         if (!allowInsufficientStock && requestedQuantityByBatchId[batch.Id] > batch.UnquarantinedQuantity)
+        {
             return Errors.Sale.InsufficientStock(cmdItem.Barcode, cmdItem.BatchNumber);
+        }
 
         if (!inventoryByItemId.TryGetValue(item.Id, out var inventory))
+        {
             return Errors.Sale.InventoryAggregateNotFound(cmdItem.Barcode);
+        }
 
         var hasMismatch = cmdItem.CostPrice != batch.CostPrice
             || cmdItem.SalesPrice != batch.SalesPrice
@@ -255,10 +274,14 @@ internal sealed class SaleLineValidator(
                 && (cmdItem.TaxRatePercent != batch.TaxRatePercent || cmdItem.IsPriceIncludingTax != batch.TaxIncluded));
 
         if (hasMismatch)
+        {
             warnings.Add($"Price mismatch for item '{item.Name}' (barcode: {item.Barcode}, batch: {batch.BatchNumber}).");
+        }
 
         if (!string.Equals(cmdItem.ItemName.Trim(), item.Name, StringComparison.OrdinalIgnoreCase))
+        {
             warnings.Add($"Item name mismatch for barcode '{cmdItem.Barcode}': provided '{cmdItem.ItemName}', found '{item.Name}'.");
+        }
 
         return new ValidatedSaleLine(cmdItem, SaleLineType.Goods, item, batch, inventory, null, hasMismatch);
     }

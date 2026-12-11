@@ -21,6 +21,8 @@ internal sealed class PasswordResetTokenRepository(ApplicationDbContext context)
             .ToListAsync(cancellationToken);
 
         foreach (var t in tokens)
+        {
             t.MarkAsUsed();
+        }
     }
 }

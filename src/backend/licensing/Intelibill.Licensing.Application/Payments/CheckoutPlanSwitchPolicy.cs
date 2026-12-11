@@ -8,20 +8,28 @@ internal static class CheckoutPlanSwitchPolicy
 {
     internal static CheckoutPlanSwitchV1? Price(CheckoutSource source, long gross, DateTimeOffset at)
     {
-        if (source.Prior is not { Basis: "Paid", SwitchFundingPaise: { } funded, ActiveReductionId: null, RefundAccessEndsAt: null,
-            PlanVersionId: not null, PricePaise: { } purchased, MemberAllowance: > 0 } prior
+        if (source.Prior is not
+            {
+                Basis: "Paid", SwitchFundingPaise: { } funded, ActiveReductionId: null, RefundAccessEndsAt: null,
+                PlanVersionId: not null, PricePaise: { } purchased, MemberAllowance: > 0
+            } prior
             || !source.RosterComplete || source.Trials is { Length: > 0 }
             || prior.CalendarVersion != BillingCalendar.Version || prior.AccessPolicyVersion != GracePolicy.Version
             || prior.CancellationRevision % 2 != 0
             || source.Shops.Any(s => s.AppliedAt > at || s.CoverageEndsAt != prior.EndsAt)
             || prior.Period is not ("Month" or "Year"))
+        {
             return null;
+        }
 
         var period = prior.Period == "Month" ? BillingPeriod.Month : BillingPeriod.Year;
         var anchor = new BillingAnchor(prior.AnchorLocal, BillingCalendar.Zone, period);
         if (BillingCalendar.TryBoundary(anchor, prior.Ordinal) != prior.StartsAt
             || BillingCalendar.TryBoundary(anchor, prior.Ordinal + 1) != prior.EndsAt)
+        {
             return null;
+        }
+
         return ProrationPolicy.FundedUnusedCredit(purchased, funded, prior.StartsAt, prior.EndsAt, at) is { } credit
             ? new(purchased, credit, gross, prior.StartsAt, prior.EndsAt) : null;
     }

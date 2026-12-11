@@ -25,14 +25,20 @@ public sealed class GetServicesQueryHandler(
     {
         var caller = await userRepository.GetByIdWithDetailsAsync(query.UserId, cancellationToken);
         if (caller is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var callerMembership = caller.ShopMemberships.FirstOrDefault(sm => sm.ShopId == query.ActiveShopId);
         if (callerMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (callerMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Service.UserIsNotOwnerOrManager;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ActiveShopId, cancellationToken);
         var minimumHsnDigits = await GstGapRules.ResolveMinimumHsnDigitsAsync(
@@ -60,7 +66,9 @@ public sealed class GetServicesQueryHandler(
         CancellationToken cancellationToken)
     {
         if (minimumHsnDigits is not { } minDigits)
+        {
             return GstGapCounts.Zero;
+        }
 
         var shopServices = string.IsNullOrWhiteSpace(query.Search)
             ? loadedServices
@@ -84,10 +92,14 @@ public sealed class GetServicesQueryHandler(
         int? minimumHsnDigits)
     {
         if (gap is null)
+        {
             return services;
+        }
 
         if (minimumHsnDigits is not { } minDigits)
+        {
             return [];
+        }
 
         return services.Where(s =>
             GstGapRules.Matches(gap.Value, s.IsActive, s.SupplyClass, s.HsnCode, s.TaxRatePercent == 0m, minDigits));

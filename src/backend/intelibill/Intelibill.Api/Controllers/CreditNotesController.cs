@@ -35,7 +35,10 @@ public sealed class CreditNotesController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PaginatedList<CreditNoteListItemDto>>>(
             new GetCreditNotesQuery(UserId!.Value, ActiveShopId!.Value, search, status, page, pageSize),
@@ -50,7 +53,10 @@ public sealed class CreditNotesController : AuthenticatedControllerBase
     public async Task<IActionResult> GetCreditNoteByCode(string code, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<CreditNoteDto>>(
             new GetCreditNoteByCodeQuery(UserId!.Value, ActiveShopId!.Value, code),
@@ -65,7 +71,10 @@ public sealed class CreditNotesController : AuthenticatedControllerBase
     public async Task<IActionResult> GetCreditNotePrintByCode(string code, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<CreditNotePrintDto>>(
             new GetCreditNotePrintByCodeQuery(UserId!.Value, ActiveShopId!.Value, code),
@@ -83,7 +92,10 @@ public sealed class CreditNotesController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<Success>>(
             new VoidCreditNoteCommand(UserId!.Value, ActiveShopId!.Value, code, request.Reason, SessionClaims.TryRead(User)),

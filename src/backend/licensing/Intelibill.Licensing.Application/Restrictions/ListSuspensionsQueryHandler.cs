@@ -15,12 +15,23 @@ public sealed class ListSuspensionsQueryHandler(ISuspensionStore store, ISubscri
         {
             var authority = await SuspensionAuthority.LockProviderAndAuthorizeAsync(transactions, clocks.Session, caller, write: false,
                 recentMfa: false, token);
-            if (authority.IsError) return authority.Errors;
+            if (authority.IsError)
+            {
+                return authority.Errors;
+            }
+
             await transactions.UseAccountAsync(account, token);
-            if (await store.ReadAccountNameAsync(account, token) is null) return Errors.Suspension.NotFound;
+            if (await store.ReadAccountNameAsync(account, token) is null)
+            {
+                return Errors.Suspension.NotFound;
+            }
+
             var results = new List<SuspensionStatus>();
             foreach (var saved in await store.ListAsync(account, token))
+            {
                 results.Add(await SuspensionStatuses.ReadAsync(store, saved, token));
+            }
+
             return results.ToArray();
         }, ct);
     }

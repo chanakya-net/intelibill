@@ -110,7 +110,9 @@ public sealed partial class ConsumerTests
               AND wait_event_type = 'Lock' AND query LIKE '%FROM users%FOR UPDATE%'
             """, connection);
         while ((long?)await command.ExecuteScalarAsync(deadline.Token) != 2)
+        {
             await Task.Delay(TimeSpan.FromMilliseconds(20), deadline.Token);
+        }
     }
 
     private async Task<RefreshToken> StoreLegacyRefreshAsync(User user, Guid sessionId, DateTimeOffset expiry, string hash)

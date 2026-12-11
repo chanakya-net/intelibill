@@ -21,7 +21,9 @@ public static class Gstr2bPortalAmendments
             foreach (var group in groups)
             {
                 if (ReadGroup(summary, group) is { } amounts)
+                {
                     result.Add(group, amounts);
+                }
             }
 
             return result;

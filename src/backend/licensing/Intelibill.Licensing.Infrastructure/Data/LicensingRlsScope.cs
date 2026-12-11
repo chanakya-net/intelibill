@@ -70,7 +70,10 @@ internal static class LicensingRlsScope
     {
         var named = new (string Name, string Value)[settings.Length];
         for (var index = 0; index < settings.Length; index++)
+        {
             named[index] = (Name(settings[index].Name), settings[index].Value);
+        }
+
         return PostgresSessionSettings.SetLocalConfigsAsync(db, named, cancellationToken);
     }
 

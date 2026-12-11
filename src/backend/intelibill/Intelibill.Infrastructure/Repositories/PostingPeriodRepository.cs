@@ -19,7 +19,9 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
             // context only; it is written with the caller's own save.
             var tracked = context.PostingPeriods.Local.Any(p => p.ShopId == shopId && p.StartDate == startDate);
             if (!tracked && !await context.PostingPeriods.AnyAsync(p => p.ShopId == shopId && p.StartDate == startDate, cancellationToken))
+            {
                 context.PostingPeriods.Add(PostingPeriod.Open(shopId, startDate));
+            }
 
             return;
         }
@@ -57,7 +59,9 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
         }
 
         if (context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("The posting period lock must be taken inside a transaction.");
+        }
         // The caller may already hold a budget of its own; put back exactly what was in force.
         var previousTimeout = await context.ReadLockTimeoutAsync(cancellationToken);
         await context.SetLockTimeoutAsync(LockWait.Standard, cancellationToken);
@@ -96,7 +100,10 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
         }
 
         if (context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("The posting period share lock must be taken inside a transaction.");
+        }
+
         var previousTimeout = await context.ReadLockTimeoutAsync(cancellationToken);
         await context.SetLockTimeoutAsync(LockWait.Standard, cancellationToken);
         List<Guid> ids;

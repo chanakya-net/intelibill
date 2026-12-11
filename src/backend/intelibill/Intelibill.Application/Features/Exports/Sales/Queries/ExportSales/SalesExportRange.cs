@@ -11,7 +11,9 @@ public static class SalesExportRange
     public static Error? Validate(DateOnly start, DateOnly end)
     {
         if (start > end)
+        {
             return Errors.Export.InvalidDateRange;
+        }
 
         return end.DayNumber - start.DayNumber > MaxDays
             ? Errors.Export.DateRangeTooLong

@@ -35,7 +35,10 @@ public sealed partial class PaidCapacityIncreaseTests
         var stranger = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Owner);
         using var refused = await package.Payer.Client.PostAsJsonAsync($"/api/billing/accounts/{package.Account}/affiliations", new
         {
-            operationKey = Guid.NewGuid(), shopId = stranger.ShopId, withoutCoverage = false, termId = term,
+            operationKey = Guid.NewGuid(),
+            shopId = stranger.ShopId,
+            withoutCoverage = false,
+            termId = term,
         });
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         Assert.Equal("Billing.AffiliationConflict", await CatalogueAdminFixture.CodeAsync(refused));
@@ -59,7 +62,10 @@ public sealed partial class PaidCapacityIncreaseTests
 
         using var refused = await package.Payer.Client.PostAsJsonAsync($"/api/billing/accounts/{package.Account}/affiliations", new
         {
-            operationKey = Guid.NewGuid(), shopId = package.Shops[1].ShopId, withoutCoverage = false, termId = term,
+            operationKey = Guid.NewGuid(),
+            shopId = package.Shops[1].ShopId,
+            withoutCoverage = false,
+            termId = term,
         });
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         Assert.Equal("Billing.AffiliationConflict", await CatalogueAdminFixture.CodeAsync(refused));

@@ -95,8 +95,10 @@ public sealed partial class SupplierBillRecordingTests
         var returnId = shipped.GetProperty("returnId").GetGuid();
         var credit = new
         {
-            operationKey = Guid.NewGuid().ToString(), expectedVersion = shipped.GetProperty("version").GetUInt32(),
-            reason = "Full rounded credit", lines = new[] { new { returnLineId = lineId, acceptedAmount = 118.50m } },
+            operationKey = Guid.NewGuid().ToString(),
+            expectedVersion = shipped.GetProperty("version").GetUInt32(),
+            reason = "Full rounded credit",
+            lines = new[] { new { returnLineId = lineId, acceptedAmount = 118.50m } },
             creditNotes = new[] { new {
                 originalBillId = bill.GetProperty("id").GetGuid(), supplierDocumentNumber = "RCN1", supplierDocumentDate = BusinessDates.Today,
                 roundOff = 0.50m, lines = new[] { new { returnLineId = lineId, taxableValue = 100m } },
@@ -115,8 +117,15 @@ public sealed partial class SupplierBillRecordingTests
         await SwitchPayablesAsync(client);
         var receipt = await JsonAsync(await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = "Unassigned goods", barcode = $"H-{Guid.NewGuid():N}", batchNumber = "UNASSIGNED",
-            hsnCode = "1006", uom = "pcs", quantity = 1, totalPurchaseCost = 118m, mrp = 150m, salesPrice = 140m,
+            itemName = "Unassigned goods",
+            barcode = $"H-{Guid.NewGuid():N}",
+            batchNumber = "UNASSIGNED",
+            hsnCode = "1006",
+            uom = "pcs",
+            quantity = 1,
+            totalPurchaseCost = 118m,
+            mrp = 150m,
+            salesPrice = 140m,
         }));
         var batch = receipt.GetProperty("inventoryBatchId").GetGuid();
         using var reassigned = await client.PostAsJsonAsync($"/api/inventory/batches/{batch}/reassign-supplier", new { newSupplierId = supplier });

@@ -53,13 +53,17 @@ public sealed class StockCountPoster(
             ? batch.AddQuantity(quantity, command.ActorUserId)
             : batch.SubtractQuantity(quantity, command.ActorUserId);
         if (batchUpdate.IsError)
+        {
             return batchUpdate.Errors;
+        }
 
         var inventoryUpdate = delta > 0
             ? inventory.AddQuantity(quantity, command.ActorUserId)
             : inventory.SubtractQuantity(quantity, command.ActorUserId);
         if (inventoryUpdate.IsError)
+        {
             return inventoryUpdate.Errors;
+        }
 
         var adjustmentNumber = adjustmentNumberGenerator.Generate(businessDate);
         var reason = command.Reason.Trim();
@@ -76,7 +80,9 @@ public sealed class StockCountPoster(
             command.ActorUserId,
             command.ActorUserId);
         if (movement.IsError)
+        {
             return movement.Errors;
+        }
 
         var adjustment = InventoryAdjustment.Create(
             command.ActiveShopId,
@@ -97,7 +103,9 @@ public sealed class StockCountPoster(
             reason,
             command.ActorUserId);
         if (adjustment.IsError)
+        {
             return adjustment.Errors;
+        }
 
         return (adjustment.Value, movement.Value);
     }

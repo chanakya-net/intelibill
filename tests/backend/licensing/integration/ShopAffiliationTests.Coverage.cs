@@ -123,7 +123,10 @@ public sealed partial class ShopAffiliationTests
         host.Fixture.Clock.Now = ends;
         using var expired = await payer.PostAsJsonAsync($"/api/billing/accounts/{account:D}/affiliations", new
         {
-            operationKey = Guid.NewGuid(), shopId = shop, termId = term, withoutCoverage = false,
+            operationKey = Guid.NewGuid(),
+            shopId = shop,
+            termId = term,
+            withoutCoverage = false,
         });
         Assert.Equal(HttpStatusCode.Conflict, expired.StatusCode);
         await DecideAsync(owner, path, "accept");

@@ -19,7 +19,10 @@ public sealed partial class RazorpayCheckoutTestsRecovery
         var attempt = await rig.StartAttemptAsync();
         var order = rig.Fake.OrderId();
         for (var failure = 0; failure < oldFailures; failure++)
+        {
             rig.Fake.AddPayment(order, "failed");
+        }
+
         var missing = rig.Fake.AddPayment(order, "created");
         rig.Fake.HideFromCollection(missing);
         Assert.Equal(attempts, rig.Fake.Order(order)["attempts"]!.GetValue<int>());

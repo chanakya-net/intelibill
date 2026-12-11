@@ -31,7 +31,9 @@ public sealed partial class SupplierReturnGateLicensingTests
         await EnforceAsync(source.Shop);
         _clock.Now = end;
         if (operation == "shipment")
+        {
             await PostAsync(client, $"/api/supplier-returns/{original.GetProperty("returnId").GetGuid()}/credit", Credit(original, NewKey()));
+        }
 
         var target = operation == "credit" ? original.GetProperty("returnId").GetGuid()
             : operation == "receipt" ? source.Receipt : source.Supplier;

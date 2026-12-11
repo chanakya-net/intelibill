@@ -13,9 +13,15 @@ public sealed partial class EntitlementProjectionStore
         DateTimeOffset now)
     {
         if (plan.Reason is not null)
+        {
             return (now, null);
+        }
+
         if (plan.Shop?.EnforcementActivatedAt is { } existing)
+        {
             return (existing > now ? existing : now, existing);
+        }
+
         return (now, IsEnforcementEnabled ? now : null);
     }
 
@@ -38,7 +44,9 @@ public sealed partial class EntitlementProjectionStore
         }
 
         if (plan.Reason is null && plan.Shop is not null)
+        {
             return ActivateIfEnabled(plan.Shop, appliedAt);
+        }
 
         return false;
     }
@@ -46,7 +54,9 @@ public sealed partial class EntitlementProjectionStore
     private bool ActivateIfEnabled(ShopLicenseState shop, DateTimeOffset appliedAt)
     {
         if (!IsEnforcementEnabled || shop.EnforcementActivatedAt is not null)
+        {
             return false;
+        }
 
         var activated = shop.ActivateEnforcement(appliedAt);
         return !activated.IsError;

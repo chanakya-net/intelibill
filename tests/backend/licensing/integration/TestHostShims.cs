@@ -34,7 +34,10 @@ internal sealed class SwappableHttpMessageHandler : HttpMessageHandler
     {
         var handler = Volatile.Read(ref _current);
         if (handler is null)
+        {
             return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable));
+        }
+
         using var invoker = new HttpMessageInvoker(handler, disposeHandler: false);
         return invoker.SendAsync(request, cancellationToken);
     }

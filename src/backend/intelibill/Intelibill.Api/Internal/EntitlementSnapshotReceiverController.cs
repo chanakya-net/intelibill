@@ -40,19 +40,31 @@ public sealed class EntitlementSnapshotReceiverController(
         {
             var snapshot = JsonSerializer.Deserialize<EntitlementSnapshotV1>(request.Body, EntitlementSnapshotsV1.Json);
             if (snapshot is null || !snapshot.HasValidIdentity())
+            {
                 return Results.BadRequest();
+            }
+
             var result = await projection.ApplyWithChangeAsync(snapshot, request.Body, proof, HttpContext.RequestAborted);
             if (!result.IsError)
             {
                 if (result.Value.Changed)
+                {
                     notifications.Schedule(snapshot.ShopId);
+                }
+
                 return Results.Bytes(result.Value.Acknowledgement, "application/json");
             }
 
             if (result.FirstError.Code is CoverageReplacementsV1.AwaitingRelease or CoverageReplacementExceptionsV1.AwaitingRelease)
+            {
                 return Results.StatusCode(StatusCodes.Status423Locked);
+            }
+
             if (result.FirstError.Code == LicenceErrors.BusyCode)
+            {
                 return Results.StatusCode(503);
+            }
+
             return result.FirstError.Type == ErrorType.Conflict ? Results.Conflict() : Results.Unauthorized();
         }
         catch (JsonException)

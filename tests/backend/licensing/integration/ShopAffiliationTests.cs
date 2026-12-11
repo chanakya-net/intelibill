@@ -107,9 +107,15 @@ public sealed partial class ShopAffiliationTests(LicensingPostgreSqlFixture data
         catch
         {
             if (fixture is not null)
+            {
                 await fixture.DisposeAsync();
+            }
+
             if (ownsSlot)
+            {
                 leasedSlot.Dispose();
+            }
+
             throw;
         }
     }
@@ -193,17 +199,28 @@ public sealed partial class ShopAffiliationTests(LicensingPostgreSqlFixture data
             try
             {
                 if (OnDispose is not null)
+                {
                     await OnDispose();
+                }
+
                 if (OwnsMerchant)
+                {
                     await Merchant.DisposeAsync();
+                }
+
                 if (OwnsLicensing)
+                {
                     await Licensing.DisposeAsync();
+                }
+
                 await Fixture.DisposeAsync();
             }
             finally
             {
                 if (OwnsSlot)
+                {
                     Slot.Dispose();
+                }
             }
         }
     }

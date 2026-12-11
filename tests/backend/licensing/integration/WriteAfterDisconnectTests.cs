@@ -35,7 +35,10 @@ public sealed class WriteAfterDisconnectTests(LicensingPostgreSqlFixture databas
 
         cut.Arm();
         using (await payer.Client.PostAsJsonAsync(orders, create))
+        {
             Assert.Equal(1, cut.Disconnects);
+        }
+
         await cut.WriteSettledAsync();
         Assert.Equal(0L, await fixture.CountAsync("checkout_orders"));
 
@@ -57,7 +60,10 @@ public sealed class WriteAfterDisconnectTests(LicensingPostgreSqlFixture databas
 
         cut.Arm();
         using (await RefundRequestTests.PostRefundAsync(client, purchase.Account, body))
+        {
             Assert.Equal(1, cut.Disconnects);
+        }
+
         await cut.WriteSettledAsync();
         Assert.Equal(0L, await fixture.CountAsync("refund_requests"));
 
@@ -103,7 +109,10 @@ public sealed class WriteAfterDisconnectTests(LicensingPostgreSqlFixture databas
         for (var attempt = 0; attempt < 150; attempt++)
         {
             if (await fixture.CountAsync(table) == 1L)
+            {
                 return true;
+            }
+
             await Task.Delay(100);
         }
         return false;

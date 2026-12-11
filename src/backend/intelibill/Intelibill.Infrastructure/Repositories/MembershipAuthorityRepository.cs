@@ -153,7 +153,9 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
         CancellationToken ct)
     {
         if (batchSize <= 0)
+        {
             return 0;
+        }
 
         var candidates = await db.Users
             .Where(u => u.PendingInvitationEmail != null
@@ -183,7 +185,9 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
             .ToListAsync(ct);
 
         if (candidates.Count == 0)
+        {
             return 0;
+        }
 
         // Same authority lock order as activation and resend: account rows in ascending id order.
         await LockUsersAsync(candidates, ct);

@@ -23,9 +23,14 @@ public sealed class UpdateMyProfileCommandHandler(
     {
         var user = await userRepository.GetByIdWithDetailsAsync(command.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
+
         if (user.SecurityVersion != command.SecurityVersion || !user.IsLoginEnabled)
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         var normalizedEmail = string.IsNullOrWhiteSpace(command.Email) ? null : command.Email.Trim().ToLowerInvariant();
         var normalizedPhone = string.IsNullOrWhiteSpace(command.PhoneNumber)
@@ -34,7 +39,9 @@ public sealed class UpdateMyProfileCommandHandler(
 
         var emailChanged = !string.Equals(user.Email, normalizedEmail, StringComparison.OrdinalIgnoreCase);
         if (emailChanged)
+        {
             return Errors.Auth.EmailChangeRequired;
+        }
 
         var phoneChanged = !string.Equals(user.PhoneNumber, normalizedPhone, StringComparison.Ordinal);
 
@@ -42,10 +49,14 @@ public sealed class UpdateMyProfileCommandHandler(
         // value, is the difference between a user who knows to use the phone change flow and one
         // who believes their number moved.
         if (phoneChanged && user.IsPhoneVerified)
+        {
             return Errors.Phone.ChangeRequiresProof;
+        }
 
         if (phoneChanged && normalizedPhone is not null && await userRepository.ExistsByPhoneAsync(normalizedPhone, cancellationToken))
+        {
             return Errors.Auth.PhoneAlreadyInUse;
+        }
 
         user.UpdateProfile(normalizedEmail ?? string.Empty, normalizedPhone, command.FirstName, command.LastName, command.Language);
         userRepository.Update(user);

@@ -30,7 +30,8 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
         using var rsa = TestRsaKeys.Create(TestRsaKeyPurpose.General);
         await using var s = await StartAsync(database, rsa, browser: true);
         using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(8));
-        try { await RunAsync(s, evidence, scratch.FullName, limit.Token); }
+        try
+        { await RunAsync(s, evidence, scratch.FullName, limit.Token); }
         finally { scratch.Delete(recursive: true); }
     }
 
@@ -77,8 +78,16 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
         string scratch, CancellationToken ct)
     {
         var committed = Path.Combine(scratch, "v2-committed");
-        while (!process.HasExited && !File.Exists(committed)) await Task.Delay(50, ct);
-        if (process.HasExited) return;
+        while (!process.HasExited && !File.Exists(committed))
+        {
+            await Task.Delay(50, ct);
+        }
+
+        if (process.HasExited)
+        {
+            return;
+        }
+
         await ManualPaymentBrowserTests.SetFixtureBrowserOriginAsync(s.F.Checkout, SessionRefreshCookieBrowser.Origin, ct);
         using var manager = await s.F.Checkout.Trial.Catalogue.SignInOperatorAsync(managerSeed, TransferManagerEmail);
         await CoverageTransferApprovalTests.ApplyTransferAsync(s, manager);
@@ -89,7 +98,11 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
         string financeSeed, string scratch, CancellationToken ct)
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, "fixture.json"), options);
         await JsonSerializer.SerializeAsync(file, new
         {
@@ -119,7 +132,10 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
             RedirectStandardError = true,
         };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Config })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["INVOICE_CORRECTION_ADMIN_WEB"] = adminOrigin;
         start.Environment["INVOICE_CORRECTION_MERCHANT_WEB"] = merchantOrigin;
         start.Environment["INVOICE_CORRECTION_TEMPORARY"] = scratch;
@@ -227,6 +243,8 @@ internal sealed class InvoiceCorrectionBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("INVOICE_CORRECTION_RUN_BROWSER") != "1")
+        {
             Skip = "Set INVOICE_CORRECTION_RUN_BROWSER=1 after building both shipping web apps.";
+        }
     }
 }

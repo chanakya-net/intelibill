@@ -26,33 +26,68 @@ public sealed class ApproveCoverageTransferCommandHandler(ICoverageTransferAppro
     public async Task<ErrorOr<StoredTransferApproval>> Handle(ApproveCoverageTransferCommand command, CancellationToken ct)
     {
         var (caller, source, transfer, request) = command;
-        if (request is not { AcknowledgedAllocation: true, AcknowledgedHistoricalBillsStay: true,
-                AcknowledgedPermitsAndUnknownQueues: true } || request.OperationKey == Guid.Empty ||
+        if (request is not
+            {
+                AcknowledgedAllocation: true, AcknowledgedHistoricalBillsStay: true,
+                AcknowledgedPermitsAndUnknownQueues: true
+            } || request.OperationKey == Guid.Empty ||
             CoverageTransfersV1.NormalizeReason(request.Reason) is not { } reason)
+        {
             return Errors.Coverage.TransferInvalid;
+        }
+
         request = request with { Reason = reason };
         var hash = CheckoutOrdersV1.Digest("coverage-transfer-approval/1", source, transfer, request);
         var prior = await InScopeAsync<StoredTransferApproval?>(caller, source, true,
             async token => await store.LookupAsync(source, request.OperationKey, token), ct);
-        if (prior.IsError) return prior.Errors;
-        if (prior.Value is { } saved) return CoverageTransferApprovals.Replay(saved, caller, transfer, hash);
+        if (prior.IsError)
+        {
+            return prior.Errors;
+        }
+
+        if (prior.Value is { } saved)
+        {
+            return CoverageTransferApprovals.Replay(saved, caller, transfer, hash);
+        }
+
         var preview = await InScopeAsync(caller, source, false, token => store.ReviewAsync(source, transfer, token), ct);
-        if (preview.IsError) return preview.Errors;
+        if (preview.IsError)
+        {
+            return preview.Errors;
+        }
+
         var p = preview.Value;
         if (p.Blocker is not null || p.ReviewDigest != request.ExpectedReviewDigest || p.Treatment != request.Treatment ||
             p.CutoverAt != request.CutoverAt || p.SourcePaidThroughAt != request.PaidThroughAt)
+        {
             return Errors.Coverage.TransferChanged;
+        }
+
         var check = await authority.CheckForReviewAsync(transfer, p.ProposalRevision, p.TermsDigest, ct);
         if (check.Outcome == CoverageTransferReviewOutcome.Unavailable)
+        {
             return Errors.Coverage.TransferAuthorityUnavailable;
+        }
+
         if (check.Observation is not { MerchantProof: not null, ProofDeadline: { } deadline } observation)
+        {
             return Errors.Coverage.TransferChanged;
+        }
+
         return await InScopeAsync<StoredTransferApproval>(caller, source, true, async token =>
         {
             var auth = await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(transactions, clock.Time, caller, true, token);
-            if (auth.Error is { } denied) return denied;
+            if (auth.Error is { } denied)
+            {
+                return denied;
+            }
+
             var decision = await store.DecideAsync(caller, p, observation, request, hash, auth.MfaVerifiedAt!.Value, token);
-            if (clock.Time.GetUtcNow() >= deadline) return Errors.Coverage.TransferChanged;
+            if (clock.Time.GetUtcNow() >= deadline)
+            {
+                return Errors.Coverage.TransferChanged;
+            }
+
             return decision;
         }, ct);
     }
@@ -63,12 +98,18 @@ public sealed class ApproveCoverageTransferCommandHandler(ICoverageTransferAppro
         {
             if ((await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(transactions, clock.Time, caller, recentMfa, token)).Error
                 is { } denied)
+            {
                 return denied;
+            }
+
             await transactions.EnterAdminAsync(caller.AdminId, caller.SessionId, source, token);
             var result = await work(token);
             if ((await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(transactions, clock.Time, caller, recentMfa, token)).Error
                 is { } ended)
+            {
                 return ended;
+            }
+
             return result;
         }, ct);
 }

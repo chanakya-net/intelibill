@@ -53,10 +53,16 @@ public sealed partial class OwnershipTransferTests(LicensingPostgreSqlFixture da
         catch
         {
             if (fixture is not null)
+            {
                 await fixture.DisposeAsync();
+            }
+
             keys?.Delete(recursive: true);
             if (ownsSlot)
+            {
                 leasedSlot.Dispose();
+            }
+
             throw;
         }
     }
@@ -71,8 +77,15 @@ public sealed partial class OwnershipTransferTests(LicensingPostgreSqlFixture da
 
     private static Task<HttpResponseMessage> IssueAsync(HttpClient client, Guid account, string email, int version = 1, Guid? key = null) =>
         client.PostAsJsonAsync(Path($"/api/billing/accounts/{account:D}/ownership-transfers"),
-            new { operationKey = key ?? Guid.NewGuid(), expectedVersion = version, recipientKind = "email", recipient = email,
-                reason = "Responsibility handover", confirmTransfer = true });
+            new
+            {
+                operationKey = key ?? Guid.NewGuid(),
+                expectedVersion = version,
+                recipientKind = "email",
+                recipient = email,
+                reason = "Responsibility handover",
+                confirmTransfer = true
+            });
 
     private static Task<JsonElement> JsonAsync(HttpResponseMessage response) => response.Content.ReadFromJsonAsync<JsonElement>();
     private static Uri Path(string path) => new(path, UriKind.Relative);
@@ -117,7 +130,9 @@ public sealed partial class OwnershipTransferTests(LicensingPostgreSqlFixture da
             finally
             {
                 if (ownsSlot)
+                {
                     slot.Dispose();
+                }
             }
         }
     }

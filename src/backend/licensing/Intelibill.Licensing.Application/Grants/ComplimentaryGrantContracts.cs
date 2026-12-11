@@ -107,7 +107,10 @@ public sealed record ComplimentaryGrantFacts(Guid[] ShopIds, DateTimeOffset Star
             || ParseInstant(endsAt) is not { } end || !ComplimentaryAccessPolicy.ValidInterval(start, end)
             || !ComplimentaryAccessPolicy.ValidCapacity(shops.Length, memberAllowance)
             || trimmed is not { Length: > 0 and <= ComplimentaryAccessPolicy.MaximumReasonLength } || trimmed.Any(char.IsControl))
+        {
             return null;
+        }
+
         return new([.. shops.Order()], start, end, memberAllowance, trimmed, paymentOrderId);
     }
 

@@ -504,7 +504,8 @@ public class ExportSalesQueryHandlerTests
     [InlineData("xlsx", "summary", 1, 50001, "Export.ReadLimitExceeded")]
     public async Task OversizedExport_DoesNotLoadDatasetOrRender(string format, string level, long output, long sources, string code)
     {
-        var user = MakeUser(); var shop = MakeShop();
+        var user = MakeUser();
+        var shop = MakeShop();
         _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
         _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(MakeMembership(shop.Id, user.Id, ShopRole.Owner));
@@ -524,7 +525,8 @@ public class ExportSalesQueryHandlerTests
     [InlineData(true)]
     public async Task PdfBoundary2000_DisposesSnapshotBeforeRender_AndHonorsCancellation(bool cancel)
     {
-        var user = MakeUser(); var shop = MakeShop();
+        var user = MakeUser();
+        var shop = MakeShop();
         using var cancellation = new CancellationTokenSource();
         _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
@@ -535,7 +537,7 @@ public class ExportSalesQueryHandlerTests
         _snapshot.DisposeAsync().Returns(_ => { disposed = true; return ValueTask.CompletedTask; });
 #pragma warning restore CA2012
         var dataset = new SalesExportDatasetDto(new(shop.Name, null, null, "User", DateTimeOffset.UtcNow, new(2026, 6, 1), new(2026, 6, 30), "summary"), [], [], [], []);
-        _datasetBuilder.BuildAsync(_snapshot, shop, user, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), "summary", Arg.Any<CancellationToken>()).Returns(_ => { if (cancel) cancellation.Cancel(); return dataset; });
+        _datasetBuilder.BuildAsync(_snapshot, shop, user, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), "summary", Arg.Any<CancellationToken>()).Returns(_ => { if (cancel) { cancellation.Cancel(); } return dataset; });
         _pdfRenderer.RenderAsync(dataset, Arg.Any<CancellationToken>()).Returns(_ => { Assert.True(disposed); return new SalesExportResult([1], "application/pdf", "test.pdf"); });
         var operation = () => CreateHandler().Handle(new(user.Id, shop.Id, "pdf", "summary", new(2026, 6, 1), new(2026, 6, 30)), cancellation.Token);
         if (cancel)
@@ -543,7 +545,11 @@ public class ExportSalesQueryHandlerTests
             await Assert.ThrowsAnyAsync<OperationCanceledException>(operation);
             await _pdfRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<CancellationToken>());
         }
-        else Assert.False((await operation()).IsError);
+        else
+        {
+            Assert.False((await operation()).IsError);
+        }
+
         Assert.True(disposed);
     }
 

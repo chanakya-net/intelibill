@@ -41,7 +41,9 @@ public static partial class InvoiceNumberFormat
     {
         var digits = MaxLength - prefix.Length;
         if (digits <= 0)
+        {
             return 0;
+        }
 
         return digits >= 10 ? int.MaxValue : (int)Math.Min(int.MaxValue, Math.Pow(10, digits) - 1);
     }

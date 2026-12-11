@@ -56,8 +56,10 @@ public sealed partial class AccessStatusTests
         var payer = await SignInAsync(host);
         var account = await CreateAccountAsync(payer.Client);
         for (var index = 0; index < 51; index++)
+        {
             await SeedTermAsync(host, account, new TermSeed(Jan31, Feb28, Basis: index % 2 == 0 ? null : "Paid",
                 AnchorLocal: "2027-01-31 10:00:00"));
+        }
 
         var first = await ReadAsync(await payer.Client.GetAsync($"/api/billing/accounts/{account:D}/subscriptions"));
         Assert.Equal(50, first.GetProperty("items").GetArrayLength());
@@ -167,7 +169,10 @@ public sealed partial class AccessStatusTests
         {
             var response = await base.SendAsync(request, ct);
             if (request.RequestUri?.AbsolutePath != Path || AfterSuccess is not { } after || !response.IsSuccessStatusCode)
+            {
                 return response;
+            }
+
             try
             {
                 ObservedSuccess = true;
@@ -185,7 +190,8 @@ public sealed partial class AccessStatusTests
     private static string Without(JsonElement status, params string[] fields)
     {
         var node = System.Text.Json.Nodes.JsonNode.Parse(status.GetRawText())!.AsObject();
-        foreach (var field in fields) { node.Remove(field); node["term"]?.AsObject().Remove(field); }
+        foreach (var field in fields)
+        { node.Remove(field); node["term"]?.AsObject().Remove(field); }
         return node.ToJsonString();
     }
 }

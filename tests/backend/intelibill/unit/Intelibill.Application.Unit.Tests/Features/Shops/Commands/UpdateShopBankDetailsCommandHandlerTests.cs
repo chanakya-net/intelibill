@@ -32,7 +32,8 @@ public class UpdateShopBankDetailsCommandHandlerTests
             "222",
             "Current",
             "SBIN0002222",
-            "New Holder") { Session = session }, CancellationToken.None);
+            "New Holder")
+        { Session = session }, CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal(shop.Id, result.Value.ShopId);

@@ -134,12 +134,20 @@ public class AddCustomerCommandHandlerTests
         var shop = Guid.NewGuid();
         var session = AddMember(shop);
         if (refusal == "expired")
+        {
             _fence.EnterAsync(shop, LicenceAction.OperationalCapacity, Ct).Returns(
                 new ShopLicenceLease(shop, null, null, null, new(LicenceOutcome.Blocked, true, Errors.Licence.Expired)));
+        }
+
         if (refusal == "busy")
+        {
             _fence.EnterAsync(shop, LicenceAction.OperationalCapacity, Ct).Returns((ErrorOr<ShopLicenceLease>)Errors.Licence.Busy);
+        }
+
         if (refusal == "revoked")
+        {
             _authority.IsValidAsync(session, Ct).Returns(false);
+        }
 
         var result = await CreateHandler().HandleAsync(new(session, "A", "+911234567890", null, true, 0m, CreditPolicyMode.NoCredit), Ct);
 

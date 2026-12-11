@@ -35,7 +35,10 @@ internal sealed partial class PaymentStore : IPaymentConfirmationStore
                 """, ct);
         }, ct);
         if (count != 1)
+        {
             throw new InvalidOperationException("The confirmation could not be bound to its source.");
+        }
+
         await BillingChangeVersions.OrderAsync(db, account, order, ct);
     }
 

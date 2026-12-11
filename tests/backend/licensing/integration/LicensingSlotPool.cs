@@ -40,7 +40,9 @@ internal sealed class LicensingSlotPool : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         foreach (var slot in _slots)
+        {
             await slot.DisposeAsync();
+        }
     }
 }
 
@@ -59,13 +61,18 @@ internal sealed class LicensingExecutionSlot(int index) : IAsyncDisposable
     internal async Task EnsureMerchantDatabaseAsync(Func<string, Task> createAsync)
     {
         if (Volatile.Read(ref _merchantCreated))
+        {
             return;
+        }
 
         await _merchantLock.WaitAsync();
         try
         {
             if (_merchantCreated)
+            {
                 return;
+            }
+
             await createAsync(MerchantDatabaseName);
             Volatile.Write(ref _merchantCreated, true);
         }
@@ -130,8 +137,13 @@ internal sealed class LicensingSlotLease : IDisposable
     public void Dispose()
     {
         if (_lease is null)
+        {
             return;
+        }
+
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        {
             _lease.Dispose();
+        }
     }
 }

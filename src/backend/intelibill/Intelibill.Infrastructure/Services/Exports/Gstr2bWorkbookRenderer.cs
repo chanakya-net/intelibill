@@ -142,7 +142,9 @@ public sealed class Gstr2bWorkbookRenderer : IGstr2bWorkbookRenderer
     {
         var sheet = workbook.Worksheets.Add(name);
         for (var column = 0; column < headers.Length; column++)
+        {
             sheet.Cell(1, column + 1).Value = headers[column];
+        }
 
         sheet.Row(1).Style.Font.Bold = true;
         sheet.SheetView.FreezeRows(1);

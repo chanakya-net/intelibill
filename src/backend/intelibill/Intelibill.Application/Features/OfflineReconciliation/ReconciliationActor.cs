@@ -19,7 +19,9 @@ internal static class ReconciliationActor
         var actor = await userRepository.GetByIdWithDetailsAsync(actorUserId, cancellationToken);
         var membership = actor?.ShopMemberships.FirstOrDefault(m => m.ShopId == shopId && m.IsActive);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         return membership.Role;
     }

@@ -26,26 +26,56 @@ public sealed class SupersedeBillingDocumentCommandHandler(IManualPaymentStore a
         CancellationToken ct)
     {
         var now = clock.Time.GetUtcNow();
-        if (BillingDocumentRules.MetadataRefusal(command, now) is { } refusal) return refusal;
-        if (!supersedeValidator.Validate(command).IsValid) return Errors.BillingDocument.Invalid;
-        if (!PdfStructure.HasEnvelope(bytes)) return Errors.BillingDocument.ContentInvalid;
+        if (BillingDocumentRules.MetadataRefusal(command, now) is { } refusal)
+        {
+            return refusal;
+        }
+
+        if (!supersedeValidator.Validate(command).IsValid)
+        {
+            return Errors.BillingDocument.Invalid;
+        }
+
+        if (!PdfStructure.HasEnvelope(bytes))
+        {
+            return Errors.BillingDocument.ContentInvalid;
+        }
+
         if (bytes.Length != command.ByteLength || command.FileName != partFileName
             || Convert.ToHexStringLower(SHA256.HashData(bytes)) != command.Sha256)
+        {
             return Errors.BillingDocument.ContentMismatch;
+        }
 
         var hash = PayloadHash(account, order, predecessorId, command);
         var existing = await documents.FindOperationAsync(account, command.OperationKey, ct);
-        if (existing is not null) return Replay(existing, caller, order, predecessorId, hash);
+        if (existing is not null)
+        {
+            return Replay(existing, caller, order, predecessorId, hash);
+        }
 
         var accepted = await BillingDocumentRules.AcceptedOrderAsync(orders, account, order, ct);
-        if (accepted is null) return Errors.BillingDocument.OrderNotFound;
+        if (accepted is null)
+        {
+            return Errors.BillingDocument.OrderNotFound;
+        }
+
         var predecessor = await documents.FindVersionAsync(account, order, predecessorId, ct);
-        if (predecessor is null) return Errors.BillingDocument.PredecessorNotFound;
+        if (predecessor is null)
+        {
+            return Errors.BillingDocument.PredecessorNotFound;
+        }
+
         var latest = await documents.FindLatestAsync(account, order, ct);
         if (latest is null || latest.VersionId != predecessor.VersionId)
+        {
             return Errors.BillingDocument.PredecessorStale;
+        }
+
         if (command.PreviewDigest != BillingDocumentRules.SupersedePreviewDigest(account, order, accepted, predecessor, command))
+        {
             return Errors.BillingDocument.PreviewStale;
+        }
 
         var view = new BillingDocumentVersionView(account, order, predecessor.DocumentId, Guid.NewGuid(),
             predecessor.Version + 1, predecessor.VersionId, command.Kind, command.FileName, command.MediaType,

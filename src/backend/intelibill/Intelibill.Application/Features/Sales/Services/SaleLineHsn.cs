@@ -18,7 +18,9 @@ public static class SaleLineHsn
         SalesGstMode mode = SalesGstMode.Undeclared)
     {
         if (mode == SalesGstMode.NoGst)
+        {
             return Result.Success;
+        }
 
         var mismatched = new List<AffectedSaleLine>();
         for (var i = 0; i < lines.Count; i++)
@@ -26,14 +28,20 @@ public static class SaleLineHsn
             var line = lines[i];
             var clientHsn = HsnCode.Normalize(line.Command.HsnCode);
             if (clientHsn is null)
+            {
                 continue;
+            }
 
             if (!string.Equals(clientHsn, MasterOf(line), StringComparison.Ordinal))
+            {
                 mismatched.Add(new AffectedSaleLine(i + 1, line.Command.ItemName, line.Command.Barcode));
+            }
         }
 
         if (mismatched.Count > 0)
+        {
             return Errors.Sale.HsnCodeMismatch.WithAffectedLines(mismatched);
+        }
 
         return Result.Success;
     }

@@ -30,7 +30,9 @@ public sealed partial class Shop
             eInvoiceStatus,
             creditNoteSeriesCode);
         if (validated.IsError)
+        {
             return validated.Errors;
+        }
 
         var target = validated.Value;
         var previousRegime = TaxRegime;
@@ -54,7 +56,9 @@ public sealed partial class Shop
         EInvoiceStatus = target.Attestation;
 
         if (isMaterialChange)
+        {
             TaxProfileRevision++;
+        }
 
         ApplyActivationTransitions(previousRegime, previousGstNumber, isActivatingFromUnregistered, isRegistered, now);
         return Result.Success;
@@ -63,13 +67,17 @@ public sealed partial class Shop
     public void StartOfflineCutoverDrain(DateTimeOffset now)
     {
         if (OfflineCutoverDrainStartedAt is null)
+        {
             OfflineCutoverDrainStartedAt = now;
+        }
     }
 
     public bool CancelOfflineCutoverDrain()
     {
         if (OfflineCutoverDrainStartedAt is null || TaxRegime is TaxRegime.Regular or TaxRegime.Composition)
+        {
             return false;
+        }
 
         OfflineCutoverDrainStartedAt = null;
         return true;
@@ -85,10 +93,14 @@ public sealed partial class Shop
         var normalized = InvoiceNumberFormat.NormalizeSeriesCode(code)
             ?? InvoiceNumberFormat.DefaultCreditNoteSeriesCode;
         if (!InvoiceNumberFormat.IsValidSeriesCode(normalized))
+        {
             return Errors.TaxProfile.CreditNoteSeriesCodeInvalid;
+        }
 
         if (string.Equals(normalized, InvoiceSeriesCode, StringComparison.Ordinal))
+        {
             return Errors.TaxProfile.SeriesCodesMustDiffer;
+        }
 
         if (!string.Equals(CreditNoteSeriesCode, normalized, StringComparison.Ordinal))
         {
@@ -108,13 +120,19 @@ public sealed partial class Shop
         }
 
         if (TaxRegime is not (TaxRegime.Regular or TaxRegime.Composition))
+        {
             return Errors.GstFilingProfile.RegistrationDateNotApplicable;
+        }
 
         if (date.Value < EarliestGstRegistrationDate)
+        {
             return Errors.GstFilingProfile.RegistrationDateInvalid;
+        }
 
         if (date.Value > today)
+        {
             return Errors.GstFilingProfile.RegistrationDateInFuture;
+        }
 
         GstRegistrationDate = date;
         return Result.Success;
@@ -130,38 +148,54 @@ public sealed partial class Shop
         string? creditNoteSeriesCode)
     {
         if (!Enum.IsDefined(taxRegime) || taxRegime == TaxRegime.NotDeclared)
+        {
             return Errors.TaxProfile.TaxRegimeRequired;
+        }
 
         var normalizedState = NormalizeOptional(stateCode);
         if (!GstStateCodes.IsKnown(normalizedState))
+        {
             return Errors.TaxProfile.StateCodeInvalid;
+        }
 
         var normalizedLegalName = NormalizeOptional(legalName);
         if (normalizedLegalName is { Length: > MaxLegalNameLength })
+        {
             return Errors.TaxProfile.LegalNameTooLong;
+        }
 
         var seriesCode = InvoiceNumberFormat.NormalizeSeriesCode(invoiceSeriesCode)
             ?? InvoiceNumberFormat.DefaultSeriesCode;
         if (!InvoiceNumberFormat.IsValidSeriesCode(seriesCode))
+        {
             return Errors.TaxProfile.InvoiceSeriesCodeInvalid;
+        }
 
         var targetCreditNoteSeries = creditNoteSeriesCode is null
             ? CreditNoteSeriesCode
             : InvoiceNumberFormat.NormalizeSeriesCode(creditNoteSeriesCode)
                 ?? InvoiceNumberFormat.DefaultCreditNoteSeriesCode;
         if (creditNoteSeriesCode is not null && !InvoiceNumberFormat.IsValidSeriesCode(targetCreditNoteSeries))
+        {
             return Errors.TaxProfile.CreditNoteSeriesCodeInvalid;
+        }
 
         if (string.Equals(seriesCode, targetCreditNoteSeries, StringComparison.Ordinal))
+        {
             return Errors.TaxProfile.SeriesCodesMustDiffer;
+        }
 
         var gstinOrError = ValidateGstinForRegime(taxRegime, gstNumber, normalizedState!);
         if (gstinOrError.IsError)
+        {
             return gstinOrError.Errors;
+        }
 
         var attestation = taxRegime == TaxRegime.Regular ? eInvoiceStatus : EInvoiceStatus.NotAttested;
         if (taxRegime == TaxRegime.Regular && (!Enum.IsDefined(attestation) || attestation == EInvoiceStatus.NotAttested))
+        {
             return Errors.TaxProfile.EInvoiceAttestationRequired;
+        }
 
         return new ValidatedTaxProfile(
             normalizedLegalName,
@@ -177,14 +211,24 @@ public sealed partial class Shop
     {
         var gstin = Gstin.Normalize(gstNumber);
         if (taxRegime == TaxRegime.Unregistered)
+        {
             return gstin is not null ? Errors.TaxProfile.GstinNotAllowedForUnregistered : (string?)null;
+        }
 
         if (gstin is null)
+        {
             return Errors.TaxProfile.GstinRequiredForRegime;
+        }
+
         if (!Gstin.IsValid(gstin))
+        {
             return Errors.TaxProfile.GstinInvalid;
+        }
+
         if (!string.Equals(Gstin.StateCodeOf(gstin), normalizedState, StringComparison.Ordinal))
+        {
             return Errors.TaxProfile.GstinStateMismatch;
+        }
 
         return gstin;
     }
@@ -214,7 +258,9 @@ public sealed partial class Shop
         }
 
         if (!isRegistered)
+        {
             return;
+        }
 
         OfflineCutoverDrainStartedAt = null;
         if (isActivatingFromUnregistered)
@@ -229,7 +275,9 @@ public sealed partial class Shop
         var registrationChanged = previousRegime != TaxRegime
             || !string.Equals(previousGstNumber, GstNumber, StringComparison.Ordinal);
         if (GstConversionRevision.HasValue && registrationChanged)
+        {
             GstConversionRevision = TaxProfileRevision;
+        }
     }
 
     private sealed record ValidatedTaxProfile(

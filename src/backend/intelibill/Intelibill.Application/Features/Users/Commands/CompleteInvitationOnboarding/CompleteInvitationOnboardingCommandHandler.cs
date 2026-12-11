@@ -32,7 +32,9 @@ public sealed class CompleteInvitationOnboardingCommandHandler(
 
         var offer = await authority.PeekInvitationAsync(command.InvitationId, cancellationToken);
         if (offer is null || !offer.IsPending(now) || !InvitationTokens.Matches(offer.TokenHash, command.Token))
+        {
             return Errors.Users.InvitationOnboardingUnavailable;
+        }
 
         // Enter transaction-local tenant scope only after the invitation proof is validated.
         await tenantScope.EnterAsync(offer.ShopId, cancellationToken);
@@ -41,38 +43,58 @@ public sealed class CompleteInvitationOnboardingCommandHandler(
         var existingAtPeek = await authority.FindUserByEmailAsync(offer.Email, cancellationToken);
         await authority.LockUsersAsync(CollectUsersToLock(offer, existingAtPeek), cancellationToken);
         if (!await authority.LockShopAsync(offer.ShopId, cancellationToken))
+        {
             return Errors.Users.InvitationOnboardingUnavailable;
+        }
 
         var invitation = await authority.LockInvitationAsync(command.InvitationId, cancellationToken);
         if (invitation is null || !invitation.IsPending(now) || !InvitationTokens.Matches(invitation.TokenHash, command.Token))
+        {
             return Errors.Users.InvitationOnboardingUnavailable;
+        }
 
         var inviter = await authority.LockMembershipAsync(invitation.ShopId, invitation.InvitedByUserId, cancellationToken);
         if (!IsInviterAuthorityCurrent(inviter, invitation))
+        {
             return Errors.Users.InvitationOnboardingUnavailable;
+        }
 
         var resolution = await ResolvePendingAccountAsync(invitation, cancellationToken);
         if (resolution.IsError)
+        {
             return resolution.Errors;
+        }
+
         var pendingUser = resolution.Value;
 
         if (licence.IsError)
+        {
             return licence.Errors;
+        }
+
         if (licence.Value.SuspensionDenial() is { } denied)
+        {
             return denied;
+        }
 
         var existingMembership = await authority.LockMembershipAsync(invitation.ShopId, pendingUser.Id, cancellationToken);
         var decidedAt = clock.GetUtcNow();
         if (!invitation.IsPending(decidedAt))
+        {
             return Errors.Users.InvitationOnboardingUnavailable;
+        }
 
         if (existingMembership is not { IsActive: true }
             && await SeatDenialAsync(licence.Value, invitation.ShopId, cancellationToken) is { } full)
+        {
             return full;
+        }
 
         var shop = await authority.FindShopAsync(invitation.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Users.InvitationOnboardingUnavailable;
+        }
 
         var auth = await ActivateAndIssueSessionAsync(
             pendingUser, shop, invitation, existingMembership, command.Password, decidedAt, cancellationToken);
@@ -83,10 +105,14 @@ public sealed class CompleteInvitationOnboardingCommandHandler(
     private async Task<ErrorOr<User>> ResolvePendingAccountAsync(ShopInvitation invitation, CancellationToken ct)
     {
         if (await authority.FindUserByEmailAsync(invitation.Email, ct) is not null)
+        {
             return Errors.Users.InvitationRequiresSignIn;
+        }
 
         if (invitation.PendingUserId is not { } pendingUserId)
+        {
             return Errors.Users.InvitationRequiresSignIn;
+        }
 
         var pendingUser = await authority.FindUserAsync(pendingUserId, ct);
         if (pendingUser is null
@@ -147,9 +173,15 @@ public sealed class CompleteInvitationOnboardingCommandHandler(
     {
         var ids = new List<Guid> { offer.InvitedByUserId };
         if (offer.PendingUserId is { } pendingId)
+        {
             ids.Add(pendingId);
+        }
+
         if (existingOwner is not null)
+        {
             ids.Add(existingOwner.Id);
+        }
+
         return ids;
     }
 

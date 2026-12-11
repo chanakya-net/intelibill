@@ -371,17 +371,17 @@ public sealed class PartyGstLookupTests : IAsyncLifetime, IDisposable
 
     private static object SupplierRequest(
         Guid? lookupId = null, bool alsoAddAsCustomer = false, string? phone = Phone, string? gstin = Gstin) => new
-    {
-        name = ReviewedName,
-        contactPersonPhone = phone,
-        address = ReviewedAddress,
-        city = "Mysuru",
-        stateCode = "29",
-        pin = "570001",
-        isActive = true,
-        registrationType = gstin is null ? "Unregistered" : "Composition",
-        gstin,
-        gstLookupId = lookupId,
-        alsoAddAsCustomer
-    };
+        {
+            name = ReviewedName,
+            contactPersonPhone = phone,
+            address = ReviewedAddress,
+            city = "Mysuru",
+            stateCode = "29",
+            pin = "570001",
+            isActive = true,
+            registrationType = gstin is null ? "Unregistered" : "Composition",
+            gstin,
+            gstLookupId = lookupId,
+            alsoAddAsCustomer
+        };
 }

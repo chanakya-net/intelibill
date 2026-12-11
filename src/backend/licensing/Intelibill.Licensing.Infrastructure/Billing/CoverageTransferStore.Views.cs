@@ -36,8 +36,13 @@ internal sealed partial class CoverageTransferStore
         var items = new List<CoverageTransferV1>(PageSize);
         foreach (var id in ids
             .Take(PageSize))
+        {
             if (await ViewAsync(id, account, actor, now, ct) is { IsError: false, Value: { } view })
+            {
                 items.Add(view);
+            }
+        }
+
         return new CoverageTransferListV1(account, now, [.. items], ids.Length > PageSize);
     }
 
@@ -55,7 +60,10 @@ internal sealed partial class CoverageTransferStore
         if (await ProposalAsync(transfer, now, ct) is not { } p
                 || p.SourceAccountId != source
                 || p.ShopId != shop)
+        {
             return Errors.Coverage.TransferNotFound;
+        }
+
         return new CoverageTransferOwnerTermsV1(
                 Project(p, await ConsentsAsync(transfer, ct), viewerAccount: null, viewer: null, null),
                 p.SourceAffiliationId);
@@ -72,7 +80,10 @@ internal sealed partial class CoverageTransferStore
         if (await ProposalAsync(transfer, now, ct) is not { } p
                 || (p.SourceAccountId != account
                 && p.DestinationAccountId != account))
+        {
             return Errors.Coverage.TransferNotFound;
+        }
+
         var owner = await OwnerAsync(account, actor, ct);
         var ownName = account == p.DestinationAccountId ? await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccount>()
             .AsNoTracking()

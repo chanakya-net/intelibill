@@ -49,12 +49,16 @@ public sealed class ReadShopLicenseNoticesQueryHandler(
         await statusStore.UseShopAsync(shopId, ct);
         var coverage = await factsReader.ReadShopAsync(shopId, ct, now);
         if (coverage is null)
+        {
             return LicenseNoticeProjections.EmptyShopNotices(shopId, now);
+        }
 
         await scope.UseAccountAsync(coverage.AccountId, ct);
         var closure = await closures.ReadShopClosureStatusAsync(coverage.AccountId, shopId, ct);
         if (closure.ClosedAt is not null && closure.ReopenedAt is null)
+        {
             return LicenseNoticeProjections.EmptyShopNotices(shopId, now);
+        }
 
         var baseline = coverage.Term is { } baselineTerm ? SubscriptionStatusProjection.ToFacts(baselineTerm) : null;
         var grants = (coverage.Grants ?? []).Select(SubscriptionStatusProjection.ToFacts).ToArray();
@@ -69,7 +73,9 @@ public sealed class ReadShopLicenseNoticesQueryHandler(
         }
 
         if (after is not null)
+        {
             return LicenseNoticeProjections.EmptyShopNotices(shopId, now);
+        }
 
         var suspension = await suspensions.ReadCustomerAsync(coverage.AccountId, shopId, now, ct);
         var restriction = suspension is not null && suspension.EffectiveAt <= now

@@ -48,7 +48,10 @@ public sealed partial class CatalogueAdminTests(LicensingPostgreSqlFixture datab
         var planId = Guid.NewGuid();
         using var created = await CatalogueAdminFixture.PutPlanAsync(manager, planId, new
         {
-            expectedVersion = 0, kind = "multi-shop", name = "Growth (local fixture)", monthlyPricePaise = 149900L,
+            expectedVersion = 0,
+            kind = "multi-shop",
+            name = "Growth (local fixture)",
+            monthlyPricePaise = 149900L,
         });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var savedAt = fixture.Clock.GetUtcNow();
@@ -65,7 +68,10 @@ public sealed partial class CatalogueAdminTests(LicensingPostgreSqlFixture datab
         Assert.Equal("INR", draft.GetProperty("currency").GetString());
         Assert.Equal(149900L, draft.GetProperty("monthlyPricePaise").GetInt64());
         foreach (var name in UnsetFacts)
+        {
             Assert.Equal(JsonValueKind.Null, draft.GetProperty(name).ValueKind);
+        }
+
         Assert.False(draft.GetProperty("complete").GetBoolean());
         Assert.Equal(MultiShopMissing, Missing(draft));
         Assert.Equal(savedAt, draft.GetProperty("updatedAt").GetDateTimeOffset());
@@ -86,7 +92,9 @@ public sealed partial class CatalogueAdminTests(LicensingPostgreSqlFixture datab
         using var _manager = manager;
         var planIds = Enumerable.Range(0, 55).Select(_ => Guid.NewGuid()).ToArray();
         foreach (var id in planIds)
+        {
             await SaveAsync(manager, id, MultiShop(0), HttpStatusCode.Created);
+        }
 
         using var first = await manager.SendAsync(HttpMethod.Get, Plans);
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);

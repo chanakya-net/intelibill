@@ -147,15 +147,26 @@ public sealed partial class LicensingErrorCatalogueTests
     {
         const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
         foreach (var property in group.GetProperties(flags).Where(property => property.PropertyType == typeof(Error)))
+        {
             yield return ($"{path}.{property.Name}", (Error)property.GetValue(null)!);
+        }
+
         foreach (var field in group.GetFields(flags).Where(field => field.FieldType == typeof(Error)))
+        {
             yield return ($"{path}.{field.Name}", (Error)field.GetValue(null)!);
+        }
+
         foreach (var method in group.GetMethods(flags).Where(method => method.ReturnType == typeof(Error) && !method.IsSpecialName))
+        {
             yield return ($"{path}.{method.Name}", (Error)method.Invoke(null, Defaults(method))!);
+        }
+
         foreach (var nested in group.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
         {
             foreach (var member in Members(nested, $"{path}.{nested.Name}"))
+            {
                 yield return member;
+            }
         }
     }
 
@@ -167,7 +178,10 @@ public sealed partial class LicensingErrorCatalogueTests
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "global.json")))
+        {
             directory = directory.Parent;
+        }
+
         Assert.NotNull(directory);
         return directory.FullName;
     }

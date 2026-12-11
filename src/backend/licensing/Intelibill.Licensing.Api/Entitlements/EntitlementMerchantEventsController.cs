@@ -105,12 +105,18 @@ public sealed class EntitlementMerchantEventsController(LicensingEntitlementTran
     {
         if (await PrivateIntegrationRequest.ReadAsync(HttpContext, path, EntitlementSnapshotsV1.BodyLimit) is not { } request
             || transport.Verify(path, request.Token, request.Body) is not { } proof)
+        {
             return Results.Unauthorized();
+        }
+
         try
         {
             var body = JsonSerializer.Deserialize<T>(request.Body, EntitlementSnapshotsV1.Json);
             if (body is null)
+            {
                 return Results.BadRequest();
+            }
+
             var result = await bus.InvokeAsync<ErrorOr<Success>>(message(body, request.Body, proof), HttpContext.RequestAborted);
             return Answer(result);
         }
@@ -127,7 +133,10 @@ public sealed class EntitlementMerchantEventsController(LicensingEntitlementTran
     private static IResult Answer(ErrorOr<Success> result)
     {
         if (!result.IsError)
+        {
             return Results.NoContent();
+        }
+
         return result.FirstError.Type switch
         {
             ErrorType.Validation => Results.BadRequest(),

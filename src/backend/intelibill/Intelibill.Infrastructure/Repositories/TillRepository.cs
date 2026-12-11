@@ -16,9 +16,15 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
     public async Task SaveSettingsAsync(ShopTillSetting settings, CancellationToken ct = default)
     {
         var tracked = context.ShopTillSettings.Local.FirstOrDefault(x => x.ShopId == settings.ShopId);
-        if (tracked is not null) context.Entry(tracked).State = EntityState.Detached;
+        if (tracked is not null)
+        {
+            context.Entry(tracked).State = EntityState.Detached;
+        }
+
         if (settings.Version == 1 && !await context.ShopTillSettings.AnyAsync(x => x.ShopId == settings.ShopId, ct))
+        {
             await context.ShopTillSettings.AddAsync(settings, ct);
+        }
         else
         {
             context.Attach(settings);
@@ -60,9 +66,21 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
     {
         ValidatePage(page, pageSize);
         var query = context.TillSessions.AsNoTracking().Where(x => x.ShopId == shopId);
-        if (cashierId.HasValue) query = query.Where(x => x.CashierId == cashierId.Value);
-        if (state.HasValue) query = query.Where(x => x.State == state.Value);
-        if (businessDate.HasValue) query = query.Where(x => x.BusinessDate == businessDate.Value);
+        if (cashierId.HasValue)
+        {
+            query = query.Where(x => x.CashierId == cashierId.Value);
+        }
+
+        if (state.HasValue)
+        {
+            query = query.Where(x => x.State == state.Value);
+        }
+
+        if (businessDate.HasValue)
+        {
+            query = query.Where(x => x.BusinessDate == businessDate.Value);
+        }
+
         var count = await query.CountAsync(ct);
         var rows = await query.OrderByDescending(x => x.OpenedAt).ThenBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return (rows, count);
@@ -77,7 +95,10 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
     {
         if (!context.Database.IsNpgsql()
                 || context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("Till row locks require a PostgreSQL transaction.");
+        }
+
         var previous = await context.ReadLockTimeoutAsync(ct);
         await context.SetLockTimeoutAsync(LockWait.Standard, ct);
         try
@@ -85,15 +106,25 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
             // table is a private server-owned constant, never a client-provided identifier.
             FormattableString sql;
             if (table == "actor")
+            {
                 sql = $"SELECT id AS \"Value\" FROM users WHERE id = {id} FOR SHARE";
+            }
             else if (table == "shop_gate")
+            {
                 sql = $"SELECT id AS \"Value\" FROM shops WHERE id = {shopId} FOR SHARE";
+            }
             else if (table == "shops")
+            {
                 sql = $"SELECT id AS \"Value\" FROM shops WHERE id = {shopId} FOR NO KEY UPDATE";
+            }
             else if (table == "tills")
+            {
                 sql = $"SELECT id AS \"Value\" FROM tills WHERE shop_id = {shopId} AND id = {id} FOR NO KEY UPDATE";
+            }
             else
+            {
                 sql = $"SELECT id AS \"Value\" FROM till_sessions WHERE shop_id = {shopId} AND id = {id} FOR NO KEY UPDATE";
+            }
             // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics
             // until converted.
             var rows = await context.Database.SqlQuery<Guid>(sql)
@@ -111,7 +142,11 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
     public async Task<TillSession?> ReloadSessionAsync(Guid shopId, Guid sessionId, CancellationToken ct = default)
     {
         var session = await GetSessionAsync(shopId, sessionId, ct);
-        if (session is null) return null;
+        if (session is null)
+        {
+            return null;
+        }
+
         await context.Entry(session).ReloadAsync(ct);
         return context.Entry(session).State == EntityState.Detached ? null : session;
     }
@@ -150,25 +185,38 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
             if (type is TillMovementSource.OnlineSale or TillMovementSource.OfflineSale)
             {
                 foreach (var id in await context.Sales.AsNoTracking().Where(x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct))
+                {
                     result[(type, id)] = new(ParentSaleId: id);
+                }
+
                 continue;
             }
-            if (!includeFinancial) continue;
+            if (!includeFinancial)
+            {
+                continue;
+            }
+
             if (type is TillMovementSource.SaleReturn or TillMovementSource.SaleReturnVoid)
             {
                 foreach (var row in await context.SaleReturns.AsNoTracking().Where(x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => new { x.Id, x.SaleId }).ToArrayAsync(ct))
+                {
                     result[(type, row.Id)] = new(ParentSaleId: row.SaleId);
+                }
             }
             else if (type == TillMovementSource.SaleCancellation)
             {
                 foreach (var row in await context.SaleCancellations.AsNoTracking().Where(x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => new { x.Id, x.SaleId }).ToArrayAsync(ct))
+                {
                     result[(type, row.Id)] = new(ParentSaleId: row.SaleId);
+                }
             }
             else if (type is TillMovementSource.CustomerPayment or TillMovementSource.SupplierPayment)
             {
                 var party = type == TillMovementSource.CustomerPayment ? PaymentPartyType.Customer : PaymentPartyType.Supplier;
                 foreach (var id in await context.PaymentReceipts.AsNoTracking().Where(x => x.ShopId == shopId && x.PartyType == party && ids.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct))
+                {
                     result[(type, id)] = new(PaymentReceiptId: id);
+                }
             }
             else if (type is TillMovementSource.CustomerPaymentReversal or TillMovementSource.SupplierPaymentReversal)
             {
@@ -177,12 +225,17 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
                                   join receipt in context.PaymentReceipts.AsNoTracking() on reversal.ReceiptId equals receipt.Id
                                   where reversal.ShopId == shopId && receipt.ShopId == shopId && receipt.PartyType == party && ids.Contains(reversal.Id)
                                   select new { reversal.Id, reversal.ReceiptId }).ToArrayAsync(ct);
-                foreach (var row in rows) result[(type, row.Id)] = new(PaymentReceiptId: row.ReceiptId);
+                foreach (var row in rows)
+                {
+                    result[(type, row.Id)] = new(PaymentReceiptId: row.ReceiptId);
+                }
             }
             else if (type is TillMovementSource.Expense or TillMovementSource.ExpenseCorrection)
             {
                 foreach (var id in await context.Expenses.AsNoTracking().Where(x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct))
+                {
                     result[(type, id)] = new(ExpenseId: id);
+                }
             }
         }
         return result;

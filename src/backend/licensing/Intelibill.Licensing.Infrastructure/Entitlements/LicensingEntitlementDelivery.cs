@@ -34,15 +34,25 @@ internal sealed class LicensingEntitlementDelivery(LicensingDbContext db, Entitl
             _ => null,
         };
         if (transport.Origin is not { } origin || path is null)
+        {
             return "Unavailable";
+        }
+
         try
         {
             if (await transport.SignAsync(message.Payload, ct, path) is not { } assertion)
+            {
                 return "Unavailable";
+            }
+
             using var client = clients.CreateClient(LeasedHttpDeliveryPump.ClientName);
             using var response = await LeasedHttpDeliveryPump.PostAsync(client, origin, path,
                 message.Payload, assertion, ct);
-            if (message.Kind == "Snapshot") return await CheckResponseAsync(response, message, ct);
+            if (message.Kind == "Snapshot")
+            {
+                return await CheckResponseAsync(response, message, ct);
+            }
+
             return response.StatusCode == HttpStatusCode.NoContent ? null : DeliveryFailure(response);
         }
         catch (RequestFailedException)
@@ -61,23 +71,37 @@ internal sealed class LicensingEntitlementDelivery(LicensingDbContext db, Entitl
         {
             var snapshot = JsonSerializer.Deserialize<EntitlementSnapshotV1>(message.Payload, EntitlementSnapshotsV1.Json);
             if (snapshot?.Shop is { ReplacementId: not null, AccessEndsAt: { } end } && publisher.Now < end)
+            {
                 return CoverageReplacementsV1.AwaitingRelease;
+            }
+
             if (snapshot?.Shop is { ReplacementExceptionId: not null, ReplacementExceptionLeg: CoverageReplacementExceptionsV1.IncomingPaidLeg or CoverageReplacementExceptionsV1.IncomingCourtesyLeg, AccessEndsAt: { } exEnd }
                 && publisher.Now < exEnd)
+            {
                 return CoverageReplacementExceptionsV1.AwaitingRelease;
+            }
+
             return "Rejected";
         }
         if (response.StatusCode != HttpStatusCode.OK)
+        {
             return DeliveryFailure(response);
+        }
+
         if (response.Content.Headers.ContentType?.MediaType != "application/json" ||
             response.Content.Headers.ContentLength > EntitlementSnapshotsV1.BodyLimit)
+        {
             return "InvalidResponse";
+        }
 
         var buffer = new byte[EntitlementSnapshotsV1.BodyLimit + 1];
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         var length = await stream.ReadAtLeastAsync(buffer, buffer.Length, false, ct);
         if (length == 0 || length > EntitlementSnapshotsV1.BodyLimit)
+        {
             return "InvalidResponse";
+        }
+
         try
         {
             var ack = JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(buffer.AsSpan(0, length), EntitlementSnapshotsV1.Json);
@@ -100,14 +124,19 @@ internal sealed class LicensingEntitlementDelivery(LicensingDbContext db, Entitl
                 persistedRow => new DueReduction((Guid)persistedRow.AccountId!, (Guid)persistedRow.ScheduleId!))
             .ToListAsync(ct);
         foreach (var item in dueReductions)
+        {
             await QueueDueReductionAsync(item, now, ct);
+        }
+
         var due = await db.DueEntitlementVerification(now)
             .AsNoTracking()
             .Select(
                 persistedRow => new SourceBinding((Guid)persistedRow.AccountId!, (Guid)persistedRow.ShopId!))
             .ToListAsync(ct);
         foreach (var binding in due)
+        {
             await PublishDueAsync(binding, now, ct);
+        }
     }
 
     private async Task QueueDueReductionAsync(DueReduction item, DateTimeOffset now, CancellationToken ct)
@@ -115,7 +144,9 @@ internal sealed class LicensingEntitlementDelivery(LicensingDbContext db, Entitl
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await EntitlementMerchantEvents.EnterAccountAsync(db, item.AccountId, ct);
         if (await reductions.QueueDueAttemptAsync(item.AccountId, item.ScheduleId, now, ct))
+        {
             await tx.CommitAsync(ct);
+        }
     }
 
     private async Task PublishDueAsync(SourceBinding binding, DateTimeOffset now, CancellationToken ct)
@@ -133,7 +164,9 @@ internal sealed class LicensingEntitlementDelivery(LicensingDbContext db, Entitl
             .SingleAsync(ct);
         if (due
                 && await publisher.PublishAsync(binding.AccountId, binding.ShopId, reconcile: true, ct))
+        {
             await tx.CommitAsync(ct);
+        }
     }
 
     private sealed record SourceBinding(Guid AccountId, Guid ShopId);

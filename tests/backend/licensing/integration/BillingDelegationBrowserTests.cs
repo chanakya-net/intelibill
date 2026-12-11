@@ -53,7 +53,10 @@ public sealed class BillingDelegationBrowserTests(LicensingPostgreSqlFixture dat
     {
         var playwright = new ProcessStartInfo("bun") { WorkingDirectory = adminRoot, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.billing-delegation.config.ts" })
+        {
             playwright.ArgumentList.Add(argument);
+        }
+
         playwright.Environment["NODE_PATH"] = Path.Combine(adminRoot, "node_modules");
         playwright.Environment["BILLING_DELEGATION_MERCHANT_WEB"] = merchantWeb;
         playwright.Environment["BILLING_DELEGATION_ADMIN_WEB"] = adminWeb;
@@ -73,7 +76,9 @@ public sealed class BillingDelegationBrowserTests(LicensingPostgreSqlFixture dat
         var errors = await stderr;
         var browserArtifacts = Path.Combine(evidence, "browser");
         if (Directory.Exists(browserArtifacts))
+        {
             Directory.Delete(browserArtifacts, recursive: true);
+        }
 
         Assert.True(run.Process.ExitCode == 0 && File.Exists(Path.Combine(evidence, "observations.json")), errors);
     }
@@ -87,6 +92,8 @@ internal sealed class BillingDelegationBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("BILLING_DELEGATION_RUN_BROWSER") != "1")
+        {
             Skip = "Set BILLING_DELEGATION_RUN_BROWSER=1 after building both shipping web applications.";
+        }
     }
 }

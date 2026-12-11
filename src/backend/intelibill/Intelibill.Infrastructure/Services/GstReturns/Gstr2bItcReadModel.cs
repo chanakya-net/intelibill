@@ -48,13 +48,18 @@ internal sealed class Gstr2bItcReadModel(
             .Select(item => new { item.Id, item.RawDocument })
             .SingleOrDefaultAsync(ct);
         if (import is null)
+        {
             return new([], []);
+        }
 
         var documents = await context.Gstr2bLines.AsNoTracking()
             .Where(line => line.ShopId == key.ShopId && line.RecipientGstin == key.RecipientGstin && line.ImportId == import.Id)
             .GroupBy(line => new
             {
-                line.Section, line.ItcAvailability, line.ReverseCharge, IsCreditNote = line.DocumentKind == Gstr2bDocumentKind.CreditNote,
+                line.Section,
+                line.ItcAvailability,
+                line.ReverseCharge,
+                IsCreditNote = line.DocumentKind == Gstr2bDocumentKind.CreditNote,
             })
             .Select(lines => new PortalDocumentGroup(
                 new Gstr2bAmendmentGroup(lines.Key.Section, lines.Key.ItcAvailability, lines.Key.ReverseCharge, lines.Key.IsCreditNote),
@@ -76,11 +81,17 @@ internal sealed class Gstr2bItcReadModel(
         foreach (var group in documents)
         {
             if (!Gstr2bPortalAmendments.IsAmendment(group.Key.Section))
+            {
                 complete.Add(group with { Amounts = WithDocumentSign(group) });
+            }
             else if (deltas.TryGetValue(group.Key, out var delta))
+            {
                 complete.Add(group with { Amounts = delta });
+            }
             else
+            {
                 missing.Add(group.Key.Section);
+            }
         }
 
         var buckets = complete.GroupBy(group => new { group.Key.Section, group.Key.Availability, group.Key.ReverseCharge })
@@ -110,7 +121,9 @@ internal sealed class Gstr2bItcReadModel(
     {
         var current = await repository.GetCurrentAsync(key, ct);
         if (current is null)
+        {
             return new(false, null, null, 0);
+        }
 
         return new(true, current.ImportVersion, current.GeneratedOn, await repository.CountOpenCasesAsync(key, ct));
     }

@@ -29,7 +29,11 @@ internal sealed partial class CoverageReplacementExceptionStore
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             await db.SetLockTimeoutAsync(LockWait.Brief, ct);
             var result = await operation(ct);
-            if (!result.IsError) await transaction.CommitAsync(ct);
+            if (!result.IsError)
+            {
+                await transaction.CommitAsync(ct);
+            }
+
             return result;
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected)
@@ -118,7 +122,10 @@ internal sealed partial class CoverageReplacementExceptionStore
         var row = await AdminDetailRows(account, exceptionId, now)
             .SingleOrDefaultAsync(ct);
         if (row is null)
+        {
             return Errors.Coverage.ExceptionNotFound;
+        }
+
         var live = await ReadAdminLiveContextAsync(account, row, now, ct);
         var approval = await ReadLatestApprovalAsync(account, exceptionId, now, ct);
         var blocking = CollectBlockingReasons(row, live, approval, now);
@@ -217,9 +224,15 @@ internal sealed partial class CoverageReplacementExceptionStore
         var prepareEventId = Guid.NewGuid();
         var expiresAt = decidedAt.AddMinutes(15);
         if (preview.PaidCutoverAt < expiresAt)
+        {
             expiresAt = preview.PaidCutoverAt;
+        }
+
         if (preview.NormalRenewalAt < expiresAt)
+        {
             expiresAt = preview.NormalRenewalAt;
+        }
+
         var prepare = new CoverageExceptionCommandV1(
                 CoverageReplacementExceptionsV1.SchemaVersion,
                 prepareEventId,
@@ -288,7 +301,10 @@ internal sealed partial class CoverageReplacementExceptionStore
             .SetProperty(persistedRow => persistedRow.ApprovedAt, decidedAt),
                 ct);
         if (updated != 1)
+        {
             return Errors.Coverage.ExceptionChanged;
+        }
+
         return (await FindApprovalByKeyAsync(account, request.OperationKey, decidedAt, ct))!.View;
     }
 
@@ -296,26 +312,74 @@ internal sealed partial class CoverageReplacementExceptionStore
         AdminCoverageExceptionApprovalV1? approval, DateTimeOffset now)
     {
         var reasons = new List<string>();
-        if (!row.OwnerCurrent) reasons.Add("BillingOwnerChanged");
-        if (row.OutgoingRevokeEvent is not null) reasons.Add("OutgoingConsentRevoked");
-        else if (row.OutgoingConsentEvent is null) reasons.Add("OutgoingConsentMissing");
-        if (row.IncomingRevokeEvent is not null) reasons.Add("IncomingConsentRevoked");
-        else if (row.IncomingConsentEvent is null) reasons.Add("IncomingConsentMissing");
-        if (row.IncomingActiveMembers > row.MemberAllowance) reasons.Add("MemberCapacityExceeded");
-        if (now >= row.PaidCutoverAt) reasons.Add("PaidCutoverElapsed");
-        if (now >= row.ExpiresAt || now >= row.NormalRenewalAt) reasons.Add("ProposalExpired");
+        if (!row.OwnerCurrent)
+        {
+            reasons.Add("BillingOwnerChanged");
+        }
+
+        if (row.OutgoingRevokeEvent is not null)
+        {
+            reasons.Add("OutgoingConsentRevoked");
+        }
+        else if (row.OutgoingConsentEvent is null)
+        {
+            reasons.Add("OutgoingConsentMissing");
+        }
+
+        if (row.IncomingRevokeEvent is not null)
+        {
+            reasons.Add("IncomingConsentRevoked");
+        }
+        else if (row.IncomingConsentEvent is null)
+        {
+            reasons.Add("IncomingConsentMissing");
+        }
+
+        if (row.IncomingActiveMembers > row.MemberAllowance)
+        {
+            reasons.Add("MemberCapacityExceeded");
+        }
+
+        if (now >= row.PaidCutoverAt)
+        {
+            reasons.Add("PaidCutoverElapsed");
+        }
+
+        if (now >= row.ExpiresAt || now >= row.NormalRenewalAt)
+        {
+            reasons.Add("ProposalExpired");
+        }
+
         if (live.Source is null || ScheduledChangeValidator.ValidateSource(
             live.Source,
             now,
             row.Capacity,
             row.MemberAllowance,
             row.NormalRenewalAt) is not null)
+        {
             reasons.Add("TermUnavailable");
-        if (live.AnySuspended) reasons.Add("ShopSuspended");
+        }
+
+        if (live.AnySuspended)
+        {
+            reasons.Add("ShopSuspended");
+        }
+
         if (live.LivePermitDeadline is { } seen && (seen > row.PaidCutoverAt || row.ObservedPermitDeadline is null || seen > row.ObservedPermitDeadline))
+        {
             reasons.Add("PermitEvidenceChanged");
-        if (row.IsStale) reasons.Add("ProposalStale");
-        if (approval is { State: "Preparing" or "Consuming" or "Applied" or "Aborting" }) reasons.Add("ApprovalAlreadyRecorded");
+        }
+
+        if (row.IsStale)
+        {
+            reasons.Add("ProposalStale");
+        }
+
+        if (approval is { State: "Preparing" or "Consuming" or "Applied" or "Aborting" })
+        {
+            reasons.Add("ApprovalAlreadyRecorded");
+        }
+
         return [.. reasons];
     }
 

@@ -145,7 +145,9 @@ internal sealed partial class PaymentStore
             .ToListAsync(ct);
         if (!trials.TrueForAll(
                 trial => PaymentTrialConversionPolicy.Converts(trial, fulfilment.Term.StartsAt)))
+        {
             return false;
+        }
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync(
                 $"""

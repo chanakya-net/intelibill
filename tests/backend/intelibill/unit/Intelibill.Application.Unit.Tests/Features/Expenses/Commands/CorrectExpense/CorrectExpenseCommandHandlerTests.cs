@@ -52,7 +52,8 @@ public class CorrectExpenseCommandHandlerTests
     [InlineData(ExpenseTreatment.CapitalOrOtherExcluded)]
     public async Task SupplierCorrection_RefusesTreatmentChangeWithoutVoiding(ExpenseTreatment treatment)
     {
-        var userId = Guid.NewGuid(); var shopId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var shopId = Guid.NewGuid();
         var original = Expense.CreateFromSupplierPayment(shopId, Guid.NewGuid(), 100m, "Supplier", null, new DateOnly(2026, 4, 1), userId, Guid.NewGuid());
         _userRepository.GetByIdWithDetailsAsync(userId, Arg.Any<CancellationToken>()).Returns(CreateActor(userId, shopId, ShopRole.Owner));
         _expenseRepository.GetByIdAsync(original.Id, Arg.Any<CancellationToken>()).Returns(original);
@@ -65,7 +66,8 @@ public class CorrectExpenseCommandHandlerTests
     [Fact]
     public async Task SupplierExpenseCorrection_Refused()
     {
-        var userId = Guid.NewGuid(); var shopId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var shopId = Guid.NewGuid();
         var original = Expense.CreateFromSupplierPayment(shopId, Guid.NewGuid(), 100m, "Supplier", null, new DateOnly(2026, 4, 1), userId, Guid.NewGuid());
         _userRepository.GetByIdWithDetailsAsync(userId, Arg.Any<CancellationToken>()).Returns(CreateActor(userId, shopId, ShopRole.Owner));
         _expenseRepository.GetByIdAsync(original.Id, Arg.Any<CancellationToken>()).Returns(original);

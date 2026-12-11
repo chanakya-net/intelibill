@@ -15,7 +15,11 @@ public sealed class GetShopDetailsQueryHandler(ShopSetupAccess access, IShopRepo
         access.ReadAsync<Facts, ShopDetailsDto>(query.Session, query.UserId, query.ShopId, async (_, token) =>
         {
             var shop = await shops.GetByIdAsync(query.ShopId, token);
-            if (shop is null) return Errors.Shop.ShopNotFound;
+            if (shop is null)
+            {
+                return Errors.Shop.ShopNotFound;
+            }
+
             var accounts = await banks.FindAsync(x => x.ShopId == query.ShopId, token);
             return new Facts(shop, accounts.Count > 0 ? accounts[0] : null);
         }, (facts, hint) => ShopDetailsDto.From(facts.Shop, facts.Account, hint), ct);

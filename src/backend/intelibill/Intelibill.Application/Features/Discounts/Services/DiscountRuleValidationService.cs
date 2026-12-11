@@ -77,7 +77,9 @@ public sealed class DiscountRuleValidationService(
         }
 
         if (batch.IsVoided)
+        {
             errors.Add(new("discount.error.batch_voided", "Cannot apply a discount rule to a voided batch."));
+        }
 
         var existingRules = await discountRuleRepository.GetAllActiveByBatchAsync(
             shopId, inventoryBatchId.Value, cancellationToken);
@@ -88,8 +90,10 @@ public sealed class DiscountRuleValidationService(
             .ToList();
 
         if (overlapping.Count > 0)
+        {
             errors.Add(new("discount.error.overlap",
                 $"This batch already has {overlapping.Count} active discount rule(s) with an overlapping time window."));
+        }
 
         var discountedPrice = batch.SalesPrice * (1m - percentage / 100m);
         var isBelowCost = discountedPrice < batch.CostPrice;
@@ -97,8 +101,10 @@ public sealed class DiscountRuleValidationService(
         var batchDto = ToBatchDto(batch, discountedPrice);
 
         if (isBelowCost && !belowCostConfirmed)
+        {
             errors.Add(new("discount.error.below_cost_confirmation_required",
                 "This discount would result in selling below cost. Confirm with belowCostConfirmed=true to proceed."));
+        }
 
         var affectedCount = batch.IsVoided ? 0 : 1;
         IReadOnlyList<DiscountRulePreviewBatchDto> affectedSample = batch.IsVoided ? [] : [batchDto];
@@ -155,8 +161,10 @@ public sealed class DiscountRuleValidationService(
             : null;
 
         if (belowCostDtos.Count > 0 && !belowCostConfirmed)
+        {
             errors.Add(new("discount.error.below_cost_confirmation_required",
                 $"This discount would result in selling {belowCostDtos.Count} batch(es) below cost. Confirm with belowCostConfirmed=true to proceed."));
+        }
 
         return new DiscountRulePreviewDto(
             sellable.Count,
@@ -197,7 +205,10 @@ public sealed class DiscountRuleValidationService(
     private static decimal? ComputeSafeMax(decimal salesPrice, decimal costPrice)
     {
         if (salesPrice <= 0 || costPrice <= 0 || salesPrice <= costPrice)
+        {
             return null;
+        }
+
         return Math.Floor((1m - costPrice / salesPrice) * 10000m) / 100m;
     }
 

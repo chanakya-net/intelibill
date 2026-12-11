@@ -71,7 +71,10 @@ public sealed partial class LicenceNoticePlanningTests(LicensingPostgreSqlFixtur
         {
             var current = await CountScheduledTrialThreeDayNoticesAsync(settings, accountId, recipientKey, expectedDueAt);
             if (current > 0)
+            {
                 return current;
+            }
+
             await Task.Delay(100);
         }
 
@@ -90,7 +93,9 @@ public sealed partial class LicenceNoticePlanningTests(LicensingPostgreSqlFixtur
         {
             var relation = await exists.ExecuteScalarAsync();
             if (relation is null or DBNull)
+            {
                 return 0L;
+            }
         }
 
         await using var count = new NpgsqlCommand("""

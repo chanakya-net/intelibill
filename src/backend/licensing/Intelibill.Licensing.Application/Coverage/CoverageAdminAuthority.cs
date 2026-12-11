@@ -25,11 +25,20 @@ internal static class CoverageAdminAuthority
         var now = SubscriptionStatusProjection.EvaluationInstant(sessionClock);
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
+        {
             return (Errors.Admin.SessionEnded, null, null);
+        }
+
         if (!actor.Capabilities.HasFlag(AdminCapability.LicensingManager))
+        {
             return (Errors.Coverage.ExceptionAccessDenied, null, null);
+        }
+
         if (recentMfa && !new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))
+        {
             return (Errors.Coverage.ExceptionRecentMfaRequired, null, null);
+        }
+
         return (null, session.MfaVerifiedAt, now);
     }
 }

@@ -50,7 +50,9 @@ public static class NotificationSchedulePolicy
         bool isClosed)
     {
         if (facts.Evidence != TermEvidenceState.Complete || isClosed || facts.Basis is null)
+        {
             return [];
+        }
 
         var evaluated = SubscriptionAccessPolicy.Evaluate(facts, now);
         var candidates = facts.Basis.Value switch
@@ -135,7 +137,9 @@ public static class NotificationSchedulePolicy
         NoticeRestrictionScope restriction)
     {
         if (restriction == NoticeRestrictionScope.Full)
+        {
             return (nameof(SubscriptionAccessState.Suspended), "SuspendedNoPaymentLift", true);
+        }
 
         if (baseGuidanceCode == "SuspendedNoPaymentLift")
         {
@@ -148,7 +152,9 @@ public static class NotificationSchedulePolicy
         }
 
         if (restriction == NoticeRestrictionScope.None)
+        {
             return (baseAccessState, StripPartialSuffix(baseGuidanceCode), false);
+        }
 
         var partialGuidance = baseGuidanceCode switch
         {
@@ -232,7 +238,9 @@ public static class NotificationSchedulePolicy
         NoticeRestrictionScope restriction)
     {
         if (facts.RenewedAtEnd)
+        {
             return [];
+        }
 
         var results = new List<CandidateThreshold>(5);
         AddPaidRenewalCandidates(results, facts, evaluated, restriction);
@@ -248,7 +256,9 @@ public static class NotificationSchedulePolicy
     {
         // Full suspension suppresses payment-invitation reminders so no notice implies paying removes suspension.
         if (restriction == NoticeRestrictionScope.Full)
+        {
             return;
+        }
 
         var cancelled = facts.Cancellation is { IsEffective: true } cancellation
             && cancellation.EffectiveAt <= facts.EndsAt;
@@ -293,7 +303,9 @@ public static class NotificationSchedulePolicy
         NoticeRestrictionScope restriction)
     {
         if (evaluated.GraceEndsAt is not { } graceEnds || graceEnds <= evaluated.PaidThrough)
+        {
             return;
+        }
 
         var full = restriction == NoticeRestrictionScope.Full;
         var noLift = restriction != NoticeRestrictionScope.None;
@@ -352,7 +364,9 @@ public static class NotificationSchedulePolicy
         PlannedThreshold plan)
     {
         if (plan.DueAt >= floor)
+        {
             list.Add(new CandidateThreshold(priority, plan));
+        }
     }
 
     private static IReadOnlyList<PlannedThreshold> DeduplicateAndFilter(
@@ -363,7 +377,10 @@ public static class NotificationSchedulePolicy
         foreach (var candidate in candidates)
         {
             if (candidate.Plan.DueAt < now)
+            {
                 continue;
+            }
+
             if (!byInstant.TryGetValue(candidate.Plan.DueAt, out var existing)
                 || candidate.Priority > existing.Priority)
             {

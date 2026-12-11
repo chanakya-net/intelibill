@@ -26,13 +26,24 @@ public sealed partial class CatalogueAdminTests
     {
         var body = new Dictionary<string, object?>
         {
-            ["expectedVersion"] = expectedVersion, ["kind"] = "multi-shop", ["name"] = "Growth (local fixture)",
-            ["monthlyPricePaise"] = 149900L, ["annualPricePaise"] = 1499000L, ["includedShops"] = 3,
-            ["membersPerShop"] = 5, ["extraShopsOffered"] = true, ["extraShopMonthlyPricePaise"] = 39900L,
-            ["extraShopAnnualPricePaise"] = 399000L, ["customerTermsVersion"] = "terms-2026.11",
+            ["expectedVersion"] = expectedVersion,
+            ["kind"] = "multi-shop",
+            ["name"] = "Growth (local fixture)",
+            ["monthlyPricePaise"] = 149900L,
+            ["annualPricePaise"] = 1499000L,
+            ["includedShops"] = 3,
+            ["membersPerShop"] = 5,
+            ["extraShopsOffered"] = true,
+            ["extraShopMonthlyPricePaise"] = 39900L,
+            ["extraShopAnnualPricePaise"] = 399000L,
+            ["customerTermsVersion"] = "terms-2026.11",
             ["refundPolicyVersion"] = "refund-2026.11",
         };
-        foreach (var (name, value) in overrides) body[name] = value;
+        foreach (var (name, value) in overrides)
+        {
+            body[name] = value;
+        }
+
         return body;
     }
 
@@ -62,7 +73,10 @@ public sealed partial class CatalogueAdminTests
 
         var single = await SaveAsync(manager, Guid.NewGuid(), new
         {
-            expectedVersion = 0, kind = "single-shop", name = "Solo (local fixture)", monthlyPricePaise = 49900L,
+            expectedVersion = 0,
+            kind = "single-shop",
+            name = "Solo (local fixture)",
+            monthlyPricePaise = 49900L,
         }, HttpStatusCode.Created);
         Assert.Equal(1, single.GetProperty("includedShops").GetInt32());
         Assert.False(single.GetProperty("extraShopsOffered").GetBoolean());
@@ -155,8 +169,14 @@ public sealed partial class CatalogueAdminTests
         var planId = Guid.NewGuid();
         object Custom(int version, string? reason, Guid? expectedDraftVersionId = null) => new
         {
-            expectedVersion = version, kind = "custom", name = "Chain negotiated (local fixture)",
-            annualPricePaise = 5000000L, includedShops = 12, membersPerShop = 8, reason, expectedDraftVersionId,
+            expectedVersion = version,
+            kind = "custom",
+            name = "Chain negotiated (local fixture)",
+            annualPricePaise = 5000000L,
+            includedShops = 12,
+            membersPerShop = 8,
+            reason,
+            expectedDraftVersionId,
         };
         foreach (var reason in new[] { null, "   " })
         {
@@ -200,7 +220,9 @@ public sealed partial class CatalogueAdminTests
         using var _manager = manager;
         using var refused = await CatalogueAdminFixture.PutPlanAsync(manager, Guid.NewGuid(), new
         {
-            expectedVersion = 0, kind, name = kind == "custom" ? "Negotiated plan" : text,
+            expectedVersion = 0,
+            kind,
+            name = kind == "custom" ? "Negotiated plan" : text,
             reason = kind == "custom" ? text : null,
         });
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);

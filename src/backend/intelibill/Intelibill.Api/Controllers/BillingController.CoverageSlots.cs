@@ -38,7 +38,11 @@ public sealed partial class BillingController
     private async Task<IActionResult> SlotDecisionAsync(Guid account, Guid shop, Guid assignment, ShopAffiliationConsentAction action,
         Guid key, IMerchantCoverageSlots slots, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await slots.SlotConsentAsync(caller, account, shop, assignment, action, key, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -48,7 +52,11 @@ public sealed partial class BillingController
     public async Task<IActionResult> CoverageSlots(Guid accountId, Guid termId, [FromServices] IMerchantCoverageSlots slots,
         CancellationToken ct, [FromQuery] int page = 1)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await slots.SlotsAsync(caller, accountId, termId, page, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -60,7 +68,11 @@ public sealed partial class BillingController
     public async Task<IActionResult> AssignCoverageSlot(Guid accountId, Guid termId, AssignUnusedCoverageSlotV1 command,
         [FromServices] IMerchantCoverageSlots slots, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await slots.AssignAsync(caller, accountId, termId, command, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -70,7 +82,11 @@ public sealed partial class BillingController
     public async Task<IActionResult> RecoverCoverageSlot(Guid accountId, Guid termId, Guid key,
         [FromServices] IMerchantCoverageSlots slots, CancellationToken ct)
     {
-        if (ReadCaller() is not { } caller) return SessionInvalid();
+        if (ReadCaller() is not { } caller)
+        {
+            return SessionInvalid();
+        }
+
         var result = await slots.RecoverSlotAsync(caller, accountId, termId, key, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }

@@ -37,7 +37,9 @@ public sealed class LiveSessionValidator(
         if (claims.ActiveShopId is { } shopId)
         {
             if (!Enum.TryParse<ShopRole>(claims.ActiveShopRole, ignoreCase: true, out var role))
+            {
                 return false;
+            }
 
             sessions = sessions.Where(session => db.ShopMemberships.Any(membership =>
                 membership.UserId == session.UserId && membership.ShopId == shopId &&

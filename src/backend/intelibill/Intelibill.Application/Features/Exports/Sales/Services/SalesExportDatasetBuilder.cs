@@ -26,7 +26,11 @@ public sealed class SalesExportDatasetBuilder : ISalesExportDatasetBuilder
             taxes.AddRange(page.TaxBreakup);
             returns.AddRange(page.ReturnAdjustments);
             cancellations.AddRange(page.CancellationAdjustments);
-            if (page.IsComplete) break;
+            if (page.IsComplete)
+            {
+                break;
+            }
+
             cursor = page.NextCursor ?? throw new InvalidOperationException("An incomplete export page requires a cursor.");
         } while (true);
 
@@ -35,7 +39,11 @@ public sealed class SalesExportDatasetBuilder : ISalesExportDatasetBuilder
         for (var index = 0; index < summaries.Count; index++)
         {
             var row = summaries[index];
-            if (!byInvoice.TryGetValue(row.InvoiceNumber, out var adjustments)) continue;
+            if (!byInvoice.TryGetValue(row.InvoiceNumber, out var adjustments))
+            {
+                continue;
+            }
+
             var credits = adjustments.SelectMany(a => a.Settlements).Where(s => s.Kind == ReturnSettlementKind.StoreCreditIssued).ToList();
             var codes = credits.Select(s => s.CreditNoteCode).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
             summaries[index] = row with
@@ -52,7 +60,8 @@ public sealed class SalesExportDatasetBuilder : ISalesExportDatasetBuilder
         }
         var taxBreakup = taxes.GroupBy(t => t.TaxRatePercent).OrderBy(g => g.Key)
             .Select(g => new SalesExportTaxBreakupDto(g.Key, g.Sum(t => t.SaleTaxableAmount), g.Sum(t => t.SaleTaxAmount),
-                g.Sum(t => t.ReturnTaxableAmount), g.Sum(t => t.ReturnTaxAmount)) { CancellationTaxableAmount = g.Sum(t => t.CancellationTaxableAmount) }).ToList();
+                g.Sum(t => t.ReturnTaxableAmount), g.Sum(t => t.ReturnTaxAmount))
+            { CancellationTaxableAmount = g.Sum(t => t.CancellationTaxableAmount) }).ToList();
         var metadata = new SalesExportMetadataDto(shop.Name, $"{shop.Address}, {shop.City}, {shop.State} - {shop.Pincode}", shop.GstNumber,
             $"{generatedBy.FirstName} {generatedBy.LastName}".Trim(), DateTimeOffset.UtcNow, startDate, endDate, level);
         return new(metadata, summaries, lines, taxBreakup, returns) { CancellationAdjustments = cancellations };

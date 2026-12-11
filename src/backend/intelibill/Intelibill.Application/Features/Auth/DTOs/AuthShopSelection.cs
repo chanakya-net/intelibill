@@ -30,14 +30,20 @@ internal static class AuthShopSelection
         var memberships = user.ShopMemberships.Where(sm => sm.IsActive).ToList();
 
         if (memberships.Count == 0)
+        {
             return (null, null, []);
+        }
 
         if (memberships.Count == 1 && !memberships[0].IsDefault)
+        {
             memberships[0].SetDefault(true);
+        }
 
         ShopMembership? activeMembership = null;
         if (preferredShopId is not null)
+        {
             activeMembership = memberships.FirstOrDefault(sm => sm.ShopId == preferredShopId.Value);
+        }
 
         activeMembership ??= memberships
             .Where(sm => sm.LastUsedAt is not null)

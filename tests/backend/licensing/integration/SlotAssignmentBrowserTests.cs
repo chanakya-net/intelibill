@@ -43,14 +43,28 @@ public sealed class SlotAssignmentBrowserTests(LicensingPostgreSqlFixture databa
         var buildId = manifest.RootElement.GetProperty("appData").GetProperty("buildId").GetString();
         var payload = new
         {
-            sha, buildId, term, paidThrough = CapacityIncreaseQuoteTests.February29, assignedAt = CapacityIncreaseQuoteTests.February14,
-            shop = package.Shops[2].ShopId, name = "North",
+            sha,
+            buildId,
+            term,
+            paidThrough = CapacityIncreaseQuoteTests.February29,
+            assignedAt = CapacityIncreaseQuoteTests.February14,
+            shop = package.Shops[2].ShopId,
+            name = "North",
             merchantReceipt = new
             {
-                receipt.EventId, receipt.Outcome, receipt.Disposition, receipt.AccountRevision, receipt.ShopRevision,
-                receipt.AppliedAccountRevision, receipt.AppliedShopRevision, receipt.AppliedAt, receipt.Digest,
+                receipt.EventId,
+                receipt.Outcome,
+                receipt.Disposition,
+                receipt.AccountRevision,
+                receipt.ShopRevision,
+                receipt.AppliedAccountRevision,
+                receipt.AppliedShopRevision,
+                receipt.AppliedAt,
+                receipt.Digest,
             },
-            paidLinks = 3, verifiedPayments = 1, payerMembershipsInNorth = 0,
+            paidLinks = 3,
+            verifiedPayments = 1,
+            payerMembershipsInNorth = 0,
         };
         await File.WriteAllTextAsync(Path.Combine(evidence, "postgres.json"), JsonSerializer.Serialize(payload), limit.Token);
         output.WriteLine($"Chromium and PostgreSQL evidence: {evidence}");
@@ -60,17 +74,31 @@ public sealed class SlotAssignmentBrowserTests(LicensingPostgreSqlFixture databa
     {
         async Task<bool> WaitAsync(string marker)
         {
-            while (!process.HasExited && !File.Exists(Path.Combine(dir, marker))) await Task.Delay(50, ct);
+            while (!process.HasExited && !File.Exists(Path.Combine(dir, marker)))
+            {
+                await Task.Delay(50, ct);
+            }
+
             return !process.HasExited;
         }
-        if (!await WaitAsync("accepted.txt")) return;
+        if (!await WaitAsync("accepted.txt"))
+        {
+            return;
+        }
+
         await f.Checkout.Delivery.DrainAsync(false);
         await File.WriteAllTextAsync(Path.Combine(dir, "licensed.txt"), "applied", ct);
-        if (!await WaitAsync("applying.txt")) return;
+        if (!await WaitAsync("applying.txt"))
+        {
+            return;
+        }
         // Deliver ONLY licensing -> merchant so the browser verifies the intermediate state before the return receipt.
         await f.Checkout.Delivery.DrainAsync(true);
         await File.WriteAllTextAsync(Path.Combine(dir, "merchant-committed.txt"), "committed", ct);
-        if (!await WaitAsync("committed-observed.txt")) return;
+        if (!await WaitAsync("committed-observed.txt"))
+        {
+            return;
+        }
         // Now deliver merchant -> licensing return receipt so licensing consumes the acknowledgement.
         await f.Checkout.Delivery.DrainAsync(false);
         await File.WriteAllTextAsync(Path.Combine(dir, "delivered.txt"), "delivered", ct);
@@ -107,7 +135,10 @@ public sealed class SlotAssignmentBrowserTests(LicensingPostgreSqlFixture databa
     {
         var run = new ProcessStartInfo("bun") { WorkingDirectory = frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.slot-assignment.config.ts" })
+        {
             run.ArgumentList.Add(arg);
+        }
+
         run.Environment["SLOT_ASSIGNMENT_EVIDENCE_DIR"] = evidence;
         run.Environment["SLOT_ASSIGNMENT_WEB"] = origin;
         run.Environment["SLOT_ASSIGNMENT_PAYER"] = p.Payer.Email;
@@ -129,6 +160,8 @@ internal sealed class SlotBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("SLOT_ASSIGNMENT_RUN_BROWSER") != "1")
+        {
             Skip = "Set SLOT_ASSIGNMENT_RUN_BROWSER=1 after building the shipping merchant app.";
+        }
     }
 }

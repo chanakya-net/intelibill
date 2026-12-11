@@ -27,7 +27,10 @@ public sealed partial class CancellationWithdrawalTests(LicensingPostgreSqlFixtu
             (EndsAt.AddDays(7).AddTicks(-10), "Grace"), (EndsAt.AddDays(7), "Expired") };
         var original = new List<(string Account, string Shop)>();
         foreach (var (at, _) in instants)
+        {
             original.Add(await ReadBothAsync(fixture, payer, shop, account, term, at));
+        }
+
         fixture.Hosts.StatusClock.Now = EndsAt.AddTicks(-10);
         var otherBefore = await ScheduledCancellationFixture.StatusAsync(other);
 
@@ -74,9 +77,11 @@ public sealed partial class CancellationWithdrawalTests(LicensingPostgreSqlFixtu
 
     internal static object Withdraw(JsonElement cancellation, Guid operationKey, long? currentVersion = null) => new
     {
-        operationKey, currentVersion = currentVersion ?? cancellation.GetProperty("version").GetInt64(),
+        operationKey,
+        currentVersion = currentVersion ?? cancellation.GetProperty("version").GetInt64(),
         changeId = cancellation.GetProperty("changeId").GetGuid(),
-        acceptedEffectiveAt = cancellation.GetProperty("effectiveAt").GetDateTimeOffset(), confirmed = true,
+        acceptedEffectiveAt = cancellation.GetProperty("effectiveAt").GetDateTimeOffset(),
+        confirmed = true,
     };
 
     /// <summary>Schedules the term's cancellation through the merchant API and answers its saved summary.</summary>

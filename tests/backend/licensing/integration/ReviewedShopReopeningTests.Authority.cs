@@ -35,8 +35,14 @@ public sealed partial class ReviewedShopReopeningTests
                 WHERE shop_id='{owner.ShopId:D}' AND user_id='{owner.UserId:D}' RETURNING authority_version
                 """);
             using var replay = await ComplimentaryGrantFixture.PostAsync(admin, route, command);
-            if (committed) Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
-            else Assert.Equal("Reopening.ConsentRequired", await CatalogueAdminFixture.CodeAsync(replay));
+            if (committed)
+            {
+                Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+            }
+            else
+            {
+                Assert.Equal("Reopening.ConsentRequired", await CatalogueAdminFixture.CodeAsync(replay));
+            }
         }
         Assert.Equal(committed ? 1L : 0L, await fixture.Trial.CountAsync("operational_closure_reopenings"));
         if (!committed)

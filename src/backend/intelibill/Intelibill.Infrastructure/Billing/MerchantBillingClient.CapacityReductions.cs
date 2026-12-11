@@ -165,7 +165,10 @@ internal sealed partial class MerchantBillingClient : IMerchantCapacityReduction
     {
         if (page.AccountId != account || page.ReferenceId != referenceId ||
             page.Items is not { Length: <= CapacityReductionsV1.PageSize } items)
+        {
             return false;
+        }
+
         var prior = after ?? Guid.Empty;
         foreach (var shop in items)
         {
@@ -173,7 +176,10 @@ internal sealed partial class MerchantBillingClient : IMerchantCapacityReduction
                 shop.ShopId.CompareTo(prior) <= 0 || shop.AffiliationRequestId == Guid.Empty ||
                 shop.ActiveMembers < 0 || shop.ExcessMembers < 0 ||
                 (expectRetained ? shop.Retained is null : shop.Retained is not null))
+            {
                 return false;
+            }
+
             prior = shop.ShopId;
         }
         return page.NextCursor is null || (items.Length == CapacityReductionsV1.PageSize && page.NextCursor == prior);

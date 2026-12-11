@@ -481,7 +481,7 @@ public sealed class RecordSaleReturnCommandHandlerTests
                 Notes: "Service refund",
                 CreditNoteExpiresAt: null,
                 CreditNoteReason: null,
-                Items: [new RecordSaleReturnItemCommand(serviceItem.Id, 1m, SaleLineType.Service, null, ApprovedRefundAmount: null, Notes: "Not delivered")] ),
+                Items: [new RecordSaleReturnItemCommand(serviceItem.Id, 1m, SaleLineType.Service, null, ApprovedRefundAmount: null, Notes: "Not delivered")]),
             CancellationToken.None);
 
         Assert.False(result.IsError);

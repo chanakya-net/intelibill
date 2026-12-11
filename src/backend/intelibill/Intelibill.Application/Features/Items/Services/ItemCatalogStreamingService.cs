@@ -18,11 +18,15 @@ public sealed class ItemCatalogStreamingService(
     {
         var caller = await userRepository.GetByIdWithDetailsAsync(userId, cancellationToken);
         if (caller is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var isMember = caller.ShopMemberships.Any(sm => sm.ShopId == activeShopId);
         if (!isMember)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         return Result.Success;
     }

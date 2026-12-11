@@ -17,8 +17,11 @@ public sealed partial class ShopSetupTests
         Assert.False(before.GetProperty("canUseGstReturns").GetBoolean());
         var saved = await ReadAsync(await client.PutAsJsonAsync($"/api/shops/{shop}/tax-profile", new
         {
-            taxRegime = "Regular", stateCode = "29", invoiceSeriesCode = "A",
-            gstNumber = TestTaxProfile.NewGstin(), eInvoiceStatus = "BelowThreshold"
+            taxRegime = "Regular",
+            stateCode = "29",
+            invoiceSeriesCode = "A",
+            gstNumber = TestTaxProfile.NewGstin(),
+            eInvoiceStatus = "BelowThreshold"
         }));
         Assert.True(saved.GetProperty("canUseGstReturns").GetBoolean());
         var details = await ReadAsync(await client.GetAsync($"/api/shops/{shop}"));
@@ -53,7 +56,10 @@ public sealed partial class ShopSetupTests
 
         _ = await ReadAsync(await client.PostAsJsonAsync("/api/items", new
         {
-            name = "Empty goods", barcode = "empty", uom = "pcs", isActive = true
+            name = "Empty goods",
+            barcode = "empty",
+            uom = "pcs",
+            isActive = true
         }));
         var mixed = await GetStatusAsync(client, shop);
         Assert.True(mixed.GetProperty("canTrade").GetBoolean());
@@ -95,16 +101,24 @@ public sealed partial class ShopSetupTests
         var shop = await CreateShopAsync(client);
         _ = await ReadAsync(await client.PutAsJsonAsync($"/api/shops/{shop}/tax-profile", new
         {
-            taxRegime = "Composition", stateCode = "29", invoiceSeriesCode = "A", gstNumber = TestTaxProfile.NewGstin(),
+            taxRegime = "Composition",
+            stateCode = "29",
+            invoiceSeriesCode = "A",
+            gstNumber = TestTaxProfile.NewGstin(),
         }));
         for (var index = 0; index < 33; index++)
+        {
             _ = await AddServiceAsync(client, $"Tax-bearing service {index:D2}", taxRate: 18);
+        }
 
         var viableService = await AddServiceAsync(client, "Viable service");
         var batch = await ReceiveGoodsAsync(client, "viable", "pcs", 2m);
         _ = await ReadAsync(await client.PostAsJsonAsync("/api/discounts", new
         {
-            ruleType = "BatchPercentage", name = "Sample batch discount", inventoryBatchId = batch, percentage = 10m
+            ruleType = "BatchPercentage",
+            name = "Sample batch discount",
+            inventoryBatchId = batch,
+            percentage = 10m
         }));
 
         var serviceSample = await GetWithDiscountBudgetAsync(client, $"/api/shops/{shop}/setup/sample");
@@ -194,7 +208,8 @@ public sealed partial class ShopSetupTests
         _ = await ReceiveGoodsAsync(client, "expired", "pcs", 2m, BusinessDates.Today.AddDays(-1));
         _ = await ReadAsync(await client.PutAsJsonAsync("/api/expiry-policies", new
         {
-            expectedCatalogVersion = 1, policy = new { mode, expiryRequired = false, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed },
+            expectedCatalogVersion = 1,
+            policy = new { mode, expiryRequired = false, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed },
             reason = "Test setup readiness"
         }));
         Assert.Contains(reason, Reasons(await GetStatusAsync(client, shop)));
@@ -233,7 +248,11 @@ public sealed partial class ShopSetupTests
         var shop = await CreateShopAsync(client);
         _ = await ReadAsync(await client.PutAsJsonAsync($"/api/shops/{shop}/tax-profile", new
         {
-            taxRegime = regime, stateCode = "29", invoiceSeriesCode = "A", gstNumber = TestTaxProfile.NewGstin(), eInvoiceStatus = attestation
+            taxRegime = regime,
+            stateCode = "29",
+            invoiceSeriesCode = "A",
+            gstNumber = TestTaxProfile.NewGstin(),
+            eInvoiceStatus = attestation
         }));
         _ = await AddServiceAsync(client, taxRate: taxRate, hsn: hsn);
         var status = await GetStatusAsync(client, shop);
@@ -279,7 +298,12 @@ public sealed partial class ShopSetupTests
     {
         var service = await ReadAsync(await client.PostAsJsonAsync("/api/services", new
         {
-            name, price = 50m, taxRatePercent = taxRate, taxIncluded = false, hsnCode = hsn, isActive = true
+            name,
+            price = 50m,
+            taxRatePercent = taxRate,
+            taxIncluded = false,
+            hsnCode = hsn,
+            isActive = true
         }));
         return service.GetProperty("serviceId").GetGuid();
     }
@@ -288,8 +312,18 @@ public sealed partial class ShopSetupTests
     {
         var receipt = await ReadAsync(await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = $"Goods {barcode}", barcode, uom, batchNumber = "setup-lot", quantity, totalPurchaseCost = quantity * 10m,
-            mrp = 20m, salesPrice = 20m, taxRatePercent = 0m, taxIncluded = false, purchaseTaxIncluded = false, expiryDate
+            itemName = $"Goods {barcode}",
+            barcode,
+            uom,
+            batchNumber = "setup-lot",
+            quantity,
+            totalPurchaseCost = quantity * 10m,
+            mrp = 20m,
+            salesPrice = 20m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
+            purchaseTaxIncluded = false,
+            expiryDate
         }));
         return receipt.GetProperty("inventoryBatchId").GetGuid();
     }

@@ -271,7 +271,9 @@ public sealed class RateLimitIntegrationTests(PostgreSqlTestFixture fixture) : I
 
         var statuses = new List<HttpStatusCode>();
         for (var i = 0; i < 11; i++)
+        {
             statuses.Add((await PostAsync(client, "api/auth/login", new { }, peer: "198.51.100.90")).StatusCode);
+        }
 
         Assert.All(statuses.Take(10), s => Assert.Equal(HttpStatusCode.BadRequest, s));
         Assert.Equal(HttpStatusCode.TooManyRequests, statuses[10]);
@@ -289,7 +291,9 @@ public sealed class RateLimitIntegrationTests(PostgreSqlTestFixture fixture) : I
 
         var spoofed = new List<HttpStatusCode>();
         foreach (var forged in new[] { "1.1.1.1", "2.2.2.2", "3.3.3.3" })
+        {
             spoofed.Add((await GetAsync(client, "api/rate-limit-test/default", peer: "198.51.100.7", forwardedFor: forged)).StatusCode);
+        }
 
         var viaProxyFirst = await GetAsync(client, "api/rate-limit-test/default", peer: "10.0.0.1", forwardedFor: "192.0.2.10");
         var viaProxySecond = await GetAsync(client, "api/rate-limit-test/default", peer: "10.0.0.1", forwardedFor: "192.0.2.11");
@@ -319,7 +323,10 @@ public sealed class RateLimitIntegrationTests(PostgreSqlTestFixture fixture) : I
 
         var statuses = new List<HttpStatusCode>();
         foreach (var forged in new[] { "1.1.1.1", "2.2.2.2", "3.3.3.3" })
+        {
             statuses.Add((await GetAsync(client, "api/rate-limit-test/default", peer: "10.0.0.1", forwardedFor: $"{forged}, 198.51.100.7, 10.0.0.2")).StatusCode);
+        }
+
         var anotherBrowser = await GetAsync(client, "api/rate-limit-test/default", peer: "10.0.0.1", forwardedFor: "198.51.100.8, 10.0.0.2");
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests], statuses);
@@ -374,7 +381,9 @@ public sealed class RateLimitIntegrationTests(PostgreSqlTestFixture fixture) : I
                     ["RateLimiting:BackoffMinutes"] = "3"
                 });
                 if (configuration is not null)
+                {
                     configBuilder.AddInMemoryCollection(configuration);
+                }
             });
 
             builder.ConfigureServices(services =>
@@ -400,7 +409,10 @@ public sealed class RateLimitIntegrationTests(PostgreSqlTestFixture fixture) : I
         var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Add(RateLimitTestPeers.Header, peer);
         if (forwardedFor is not null)
+        {
             request.Headers.Add("X-Forwarded-For", forwardedFor);
+        }
+
         return client.SendAsync(request);
     }
 
@@ -456,7 +468,10 @@ public sealed class RateLimitIntegrationTests(PostgreSqlTestFixture fixture) : I
         await using var reader = await command.ExecuteReaderAsync();
         var rows = new List<string>();
         while (await reader.ReadAsync())
+        {
             rows.Add(reader.GetString(0));
+        }
+
         return rows;
     }
 }

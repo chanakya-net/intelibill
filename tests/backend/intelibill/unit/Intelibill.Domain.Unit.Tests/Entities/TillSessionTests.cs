@@ -18,8 +18,11 @@ public sealed class TillSessionTests
     {
         var session = Open();
         var movements = new List<TillMovement>();
-        foreach (var amount in new[] {500m, 200m, -100m, -50m, -300m})
+        foreach (var amount in new[] { 500m, 200m, -100m, -50m, -300m })
+        {
             movements.Add(Append(session, amount));
+        }
+
         movements.Add(Append(session, 700m, ReceiptTenderMethod.Upi));
         var totals = TillTotals.From(movements, []);
         var closed = session.Close(totals, 1240m, Actor, Now.AddHours(8), Today, "short ten", true, false);

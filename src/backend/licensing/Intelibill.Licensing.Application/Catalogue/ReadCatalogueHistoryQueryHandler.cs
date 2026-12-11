@@ -29,7 +29,11 @@ public sealed class ReadCatalogueHistoryQueryHandler(ICatalogueDraftStore drafts
         var (caller, after) = query;
         return drafts.InTransactionAsync<CatalogueHistoryPage>(async ct =>
         {
-            if (await CatalogueAuthority.EnterAsync(drafts, caller, clock.Time, ct) is { } denied) return denied;
+            if (await CatalogueAuthority.EnterAsync(drafts, caller, clock.Time, ct) is { } denied)
+            {
+                return denied;
+            }
+
             var rows = await history.ListAsync(after, PageSize + 1, ct);
             var page = rows.Take(PageSize).ToArray();
             var statuses = await history.ReadStatusesAsync(

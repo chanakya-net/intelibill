@@ -32,7 +32,11 @@ public class PreviewDiscountRuleQueryHandlerTests
         var result = InventoryBatch.Create(shopId, Guid.NewGuid(), "B-01",
             50m, costPrice, salesPrice * 1.1m, salesPrice, 0m, false, null, null, null, Guid.NewGuid());
         var batch = result.Value;
-        if (voided) batch.Void(Guid.NewGuid());
+        if (voided)
+        {
+            batch.Void(Guid.NewGuid());
+        }
+
         return batch;
     }
 

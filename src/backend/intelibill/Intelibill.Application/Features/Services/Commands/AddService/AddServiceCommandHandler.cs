@@ -26,14 +26,20 @@ public sealed class AddServiceCommandHandler(
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Service.UserIsNotOwnerOrManager;
+        }
 
         return await creation.RunAsync<ServiceDto>(command.Session, (lease, ct) =>
             lease.Decision.EnforcedDenial() is { } denial
@@ -47,14 +53,20 @@ public sealed class AddServiceCommandHandler(
         var code = await serviceRepository.GetNextCodeAsync(command.ActiveShopId, cancellationToken);
         var normalizedName = command.Name.Trim();
         if (await serviceRepository.GetByNameAsync(command.ActiveShopId, normalizedName, cancellationToken) is not null)
+        {
             return Errors.Service.NameAlreadyExists;
+        }
 
         if (await serviceRepository.GetByCodeAsync(command.ActiveShopId, code, cancellationToken) is not null)
+        {
             return Errors.Service.CodeAlreadyExists;
+        }
 
         var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var noGst = SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
 

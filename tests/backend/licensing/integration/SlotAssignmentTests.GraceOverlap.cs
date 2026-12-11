@@ -64,8 +64,12 @@ public sealed partial class SlotAssignmentTests
         await ApproveRefundAsync(f, p, orderId, "EndAt", February20);
         using var created = await p.Payer.Client.PostAsJsonAsync(Slots(p, term), new
         {
-            operationKey = Guid.NewGuid(), shopId = north.ShopId, observedCapacity = 3, observedPaidThrough = February20,
-            acknowledgedSharedEnd = true, acknowledgedNoNewFee = true,
+            operationKey = Guid.NewGuid(),
+            shopId = north.ShopId,
+            observedCapacity = 3,
+            observedPaidThrough = February20,
+            acknowledgedSharedEnd = true,
+            acknowledgedNoNewFee = true,
         });
         Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync());
         var assignment = (await created.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("assignmentId").GetGuid();

@@ -28,17 +28,26 @@ public sealed class CreateDiscountRuleCommandHandler(
     {
         var user = await userRepository.GetByIdAsync(command.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(command.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(command.UserId, command.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
+
         if (membership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Shop.PermissionDenied;
+        }
 
         var result = await PostingTransaction.RunAndSaveAsync<DiscountRule>(unitOfWork,
             ct => WriteAsync(command, ct), cancellationToken);
@@ -49,8 +58,15 @@ public sealed class CreateDiscountRuleCommandHandler(
     {
         var lease = await licenceFence.EnterForSessionAsync(authority, command.Session, command.UserId,
             command.ShopId, LicenceAction.OperationalCapacity, cancellationToken);
-        if (lease.IsError) return lease.Errors;
-        if (lease.Value.CurrentDecision().EnforcedDenial() is { } denial) return denial;
+        if (lease.IsError)
+        {
+            return lease.Errors;
+        }
+
+        if (lease.Value.CurrentDecision().EnforcedDenial() is { } denial)
+        {
+            return denial;
+        }
 
         var preview = await validationService.PreviewAsync(
             command.ShopId,
@@ -65,12 +81,19 @@ public sealed class CreateDiscountRuleCommandHandler(
             cancellationToken);
 
         if (preview.Errors.Count > 0)
+        {
             return Errors.Discount.InvalidDiscountRule(preview.Errors);
+        }
 
         if (preview.BelowCostSample.Count > 0 && command.BelowCostConfirmed && string.IsNullOrWhiteSpace(command.BelowCostConfirmationReason))
+        {
             return Errors.Discount.BelowCostConfirmationReasonRequired;
+        }
 
-        if (lease.Value.CurrentDecision().EnforcedDenial() is { } currentDenial) return currentDenial;
+        if (lease.Value.CurrentDecision().EnforcedDenial() is { } currentDenial)
+        {
+            return currentDenial;
+        }
 
         var ruleResult = DiscountRule.Create(
             command.ShopId,
@@ -87,7 +110,9 @@ public sealed class CreateDiscountRuleCommandHandler(
             command.UserId);
 
         if (ruleResult.IsError)
+        {
             return ruleResult.Errors;
+        }
 
         await discountRuleRepository.AddAsync(ruleResult.Value, cancellationToken);
 

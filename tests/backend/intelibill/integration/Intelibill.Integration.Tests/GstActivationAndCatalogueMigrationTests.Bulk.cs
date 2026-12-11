@@ -403,7 +403,10 @@ public sealed partial class GstActivationAndCatalogueMigrationTests
         {
             CallCount++;
             if (authorizationHeader is not null)
+            {
                 AllCallsOmittedAuthorization = false;
+            }
+
             return Task.FromResult<ErrorOr<ExternalProductLookupResult?>>((ExternalProductLookupResult?)null);
         }
     }

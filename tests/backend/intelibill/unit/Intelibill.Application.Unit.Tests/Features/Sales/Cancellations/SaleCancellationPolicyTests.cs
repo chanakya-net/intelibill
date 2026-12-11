@@ -23,7 +23,9 @@ public sealed class SaleCancellationPolicyTests
     private SaleCancellationPolicy Policy => new(returns, redemptions, periods, batches, inventory, payments, balances, ledger);
     private Sale Fixture(bool duplicate = false, bool service = false)
     {
-        var shop = Guid.NewGuid(); var actor = Guid.NewGuid(); var item = Guid.NewGuid();
+        var shop = Guid.NewGuid();
+        var actor = Guid.NewGuid();
+        var item = Guid.NewGuid();
         var batch = InventoryBatch.Create(shop, item, "LOT", 8, 60, 100, 100, 0, false, null, null, null, actor).Value;
         var stock = Intelibill.Domain.Entities.Inventory.Create(shop, item, 8, 0, 100, actor).Value;
         batches.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
@@ -103,7 +105,8 @@ public sealed class SaleCancellationPolicyTests
     [InlineData("duplicate-ordinal")]
     public async Task InconsistentFrozenMoneyOrLineFacts_BlockCancellation(string variant)
     {
-        var s = Fixture(); var d = s.InvoiceDocument!;
+        var s = Fixture();
+        var d = s.InvoiceDocument!;
         var first = d.Lines[0];
         var changed = variant switch
         {
@@ -131,7 +134,8 @@ public sealed class SaleCancellationPolicyTests
     [InlineData("line-components")]
     public async Task MalformedStoredSnapshot_IsIneligibleInsteadOfThrowing(string missing)
     {
-        var s = Fixture(); var d = s.InvoiceDocument!;
+        var s = Fixture();
+        var d = s.InvoiceDocument!;
         var malformed = missing switch
         {
             "seller" => d with { Seller = null! },

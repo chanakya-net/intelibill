@@ -117,9 +117,13 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
 
         var finalJobIds = await ReadAccountJobIdsAsync(paid.Hosts.LicensingOwner, seeded.PackageA.Account, ct);
         if (label == "provider")
+        {
             Assert.Equal(seeded.ExpectedJobIds.Length, finalJobIds.Length);
+        }
         else
+        {
             Assert.All(seeded.ExpectedJobIds, id => Assert.Contains(id, finalJobIds));
+        }
     }
 
     private static async Task WatchBrowserSignalsAsync(
@@ -146,7 +150,10 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
     {
         var req = Path.Combine(scratch, "advance-clock.req");
         if (!File.Exists(req))
+        {
             return;
+        }
+
         var text = (await File.ReadAllTextAsync(req, ct)).Trim();
         File.Delete(req);
         paid.At(DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal));
@@ -197,7 +204,10 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
     {
         var req = Path.Combine(scratch, "renew-account-a.req");
         if (!File.Exists(req))
+        {
             return;
+        }
+
         File.Delete(req);
         await RenewAsync(seeded.PackageA, seeded.PaidTermA, "Month");
         await RefundRequestTests.DrainAsync(paid);
@@ -213,7 +223,10 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
     {
         var trigger = Path.Combine(scratch, "revoke-billing-capability");
         if (!File.Exists(trigger))
+        {
             return;
+        }
+
         File.Delete(trigger);
         await ManualPaymentBrowserTests.SetFixtureBrowserOriginAsync(paid.Checkout, SessionRefreshCookieBrowser.Origin, ct);
         paid.Checkout.Trial.Catalogue.Clock.Advance(TimeSpan.FromSeconds(30));
@@ -267,7 +280,10 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows())
+        {
             options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, "fixture.json"), options);
         await JsonSerializer.SerializeAsync(file, payload, cancellationToken: ct);
     }
@@ -287,7 +303,10 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
             RedirectStandardError = true,
         };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Config, "--grep", grep })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["LICENCE_NOTICE_PLANNING_ADMIN_WEB"] = adminOrigin;
         start.Environment["LICENCE_NOTICE_PLANNING_MERCHANT_WEB"] = merchantOrigin;
         start.Environment["LICENCE_NOTICE_PLANNING_TEMPORARY"] = scratch;
@@ -315,7 +334,10 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         cmd.Parameters.AddWithValue(accountId);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
+        {
             list.Add(reader.GetGuid(0));
+        }
+
         return [.. list];
     }
 
@@ -346,6 +368,8 @@ internal sealed class LicenceNoticePlanningBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("LICENCE_NOTICE_PLANNING_RUN_BROWSER") != "1")
+        {
             Skip = "Set LICENCE_NOTICE_PLANNING_RUN_BROWSER=1 after building both shipping web apps.";
+        }
     }
 }

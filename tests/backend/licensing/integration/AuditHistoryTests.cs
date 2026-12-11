@@ -132,7 +132,9 @@ public sealed partial class AuditHistoryTests(LicensingPostgreSqlFixture databas
         using var body = JsonDocument.Parse(await context.Content.ReadAsStringAsync());
         using var response = await browser.SendAsync(HttpMethod.Post, signIn, new
         {
-            email, password, otp = MfaEnrollmentTests.SignInOtp(seed, clock.GetUtcNow()),
+            email,
+            password,
+            otp = MfaEnrollmentTests.SignInOtp(seed, clock.GetUtcNow()),
         }, body.RootElement.GetProperty("requestToken").GetString());
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return browser;

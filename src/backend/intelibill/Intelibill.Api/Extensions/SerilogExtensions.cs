@@ -44,7 +44,9 @@ public static class SerilogExtensions
             // Attribute-driven masking for DTOs that opt in; the name-based redaction below
             // applies to every event whether or not a type was annotated.
             if (logging.EnablePiiMasking)
+            {
                 config.Destructure.With<SensitiveDataDestructuringPolicy>();
+            }
 
             var redactor = new LogEventRedactor(maskPersonalData: logging.EnablePiiMasking);
 
@@ -87,11 +89,20 @@ public static class SerilogExtensions
         {
             // A caller who went away is not a failed request, whatever escaped the endpoint.
             if (ex is not null && CallerDisconnect.Explains(ctx, ex))
+            {
                 return LogEventLevel.Information;
+            }
+
             if (ex is not null || ctx.Response.StatusCode >= 500)
+            {
                 return LogEventLevel.Error;
+            }
+
             if (ctx.Response.StatusCode >= 400)
+            {
                 return LogEventLevel.Warning;
+            }
+
             return LogEventLevel.Information;
         };
 

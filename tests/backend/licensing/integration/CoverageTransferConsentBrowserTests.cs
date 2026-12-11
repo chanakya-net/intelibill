@@ -25,7 +25,8 @@ public sealed class CoverageTransferConsentBrowserTests(LicensingPostgreSqlFixtu
         Assert.False(string.IsNullOrWhiteSpace(evidence), "Set CoverageTransferApprovalA_EVIDENCE_DIR.");
         Directory.CreateDirectory(evidence);
         var scratch = Directory.CreateTempSubdirectory("intelibill-coverage-transfer-consent-");
-        try { await RunAsync(evidence, scratch.FullName); }
+        try
+        { await RunAsync(evidence, scratch.FullName); }
         finally { scratch.Delete(recursive: true); }
     }
 
@@ -45,19 +46,29 @@ public sealed class CoverageTransferConsentBrowserTests(LicensingPostgreSqlFixtu
 
         var start = new ProcessStartInfo("bun")
         {
-            WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = root,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         foreach (var (name, value) in new Dictionary<string, string>
         {
-            ["CoverageTransferApprovalA_MERCHANT_WEB"] = web.Origin, ["CoverageTransferApprovalA_TEMPORARY"] = scratch, ["CoverageTransferApprovalA_EVIDENCE_DIR"] = evidence,
+            ["CoverageTransferApprovalA_MERCHANT_WEB"] = web.Origin,
+            ["CoverageTransferApprovalA_TEMPORARY"] = scratch,
+            ["CoverageTransferApprovalA_EVIDENCE_DIR"] = evidence,
             ["CoverageTransferApprovalA_SOURCE_ACCOUNT"] = s.Source.Account.ToString("D"),
             ["CoverageTransferApprovalA_DESTINATION_ACCOUNT"] = s.Destination.Account.ToString("D"),
-            ["CoverageTransferApprovalA_TERM"] = s.Term.ToString("D"), ["CoverageTransferApprovalA_SHOP"] = s.North.ShopId.ToString("D"),
+            ["CoverageTransferApprovalA_TERM"] = s.Term.ToString("D"),
+            ["CoverageTransferApprovalA_SHOP"] = s.North.ShopId.ToString("D"),
             ["NODE_PATH"] = Path.Combine(root, "node_modules"),
         })
+        {
             start.Environment[name] = value;
+        }
 
         await using var browser = new OwnedProcess(start);
         var stdout = browser.Process.StandardOutput.ReadToEndAsync(ct);
@@ -83,7 +94,10 @@ public sealed class CoverageTransferConsentBrowserTests(LicensingPostgreSqlFixtu
         async Task<bool> WaitAsync(string name)
         {
             while (!process.HasExited && !File.Exists(Path.Combine(scratch, name + ".txt")))
+            {
                 await Task.Delay(50, ct);
+            }
+
             return !process.HasExited;
         }
         Task Signal(string name) => File.WriteAllTextAsync(Path.Combine(scratch, name + ".txt"), name, ct);
@@ -98,15 +112,31 @@ public sealed class CoverageTransferConsentBrowserTests(LicensingPostgreSqlFixtu
             await Signal(name + "-checked");
         }
 
-        if (!await WaitAsync("requested")) return seen;
+        if (!await WaitAsync("requested"))
+        {
+            return seen;
+        }
+
         await CheckAsync("requested", 1, 0);
-        if (!await WaitAsync("partial")) return seen;
+        if (!await WaitAsync("partial"))
+        {
+            return seen;
+        }
+
         await CheckAsync("partial", 1, 1);
-        if (!await WaitAsync("shop-consented")) return seen;
+        if (!await WaitAsync("shop-consented"))
+        {
+            return seen;
+        }
+
         Assert.Equal(2L, await s.F.CountAsync("coverage_transfer_consents"));
         await s.F.Checkout.Delivery.DrainAsync(false);
         await Signal("delivered");
-        if (!await WaitAsync("collected")) return seen;
+        if (!await WaitAsync("collected"))
+        {
+            return seen;
+        }
+
         await CheckAsync("collected", 1, 3);
         return seen;
     }
@@ -114,7 +144,11 @@ public sealed class CoverageTransferConsentBrowserTests(LicensingPostgreSqlFixtu
     private static async Task WriteSecretsAsync(string scratch, CoverageTransferConsentTests.Scenario s, CancellationToken ct)
     {
         var opts = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) opts.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        if (!OperatingSystem.IsWindows())
+        {
+            opts.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, "sessions.json"), opts);
         await JsonSerializer.SerializeAsync(file, new
         {
@@ -164,6 +198,8 @@ internal sealed class CoverageTransferConsentBrowserFactAttribute : FactAttribut
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("CoverageTransferApprovalA_RUN_BROWSER") != "1")
+        {
             Skip = "Set CoverageTransferApprovalA_RUN_BROWSER=1 after building the shipping merchant frontend.";
+        }
     }
 }

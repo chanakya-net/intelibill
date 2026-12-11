@@ -120,8 +120,12 @@ public sealed class MerchantDelegationContractTests(
             $"{accounts}/ownership-transfers",
             new
             {
-                operationKey = issueKey, expectedVersion = 1, recipientKind = "email", recipient = successor.Email,
-                reason = "Responsibility handover", confirmTransfer = true,
+                operationKey = issueKey,
+                expectedVersion = 1,
+                recipientKind = "email",
+                recipient = successor.Email,
+                reason = "Responsibility handover",
+                confirmTransfer = true,
             }));
         var inbox = await StepAsync(observer, "ownership inbox", () => successor.Client.GetAsync("/api/billing/ownership-transfers"));
         var transfer = inbox.Body.GetProperty("transfers")[0].GetProperty("transferId").GetGuid();
@@ -134,8 +138,10 @@ public sealed class MerchantDelegationContractTests(
             $"/api/billing/ownership-transfers/{transfer:D}/accept",
             new
             {
-                operationKey = acceptKey, expectedVersion = 1,
-                responsibilityPolicyVersion = BillingOwnershipTransfersV1.Policy, acceptResponsibility = true,
+                operationKey = acceptKey,
+                expectedVersion = 1,
+                responsibilityPolicyVersion = BillingOwnershipTransfersV1.Policy,
+                acceptResponsibility = true,
             }));
         await StepAsync(observer, "ownership issue recovered",
             () => payer.Client.GetAsync($"/api/billing/ownership-transfer-operations/issue/{issueKey:D}"));
@@ -166,7 +172,9 @@ public sealed class MerchantDelegationContractTests(
             claims["exp"] = issuer.Clock.Now.ToUnixTimeSeconds() + BillingChangeStampsV1.LifetimeSeconds;
             claims["path"] = path;
             if (account is { } id)
+            {
                 claims["account_id"] = id;
+            }
         });
         using var response = await BillingAccountsFixture.SendAsync(fixture.LicensingApi, assertion, path: path);
         await goldens.Store.MatchAsync(caseName, await DelegationAnswers.CaptureAsync(response));
@@ -184,7 +192,10 @@ public sealed class MerchantDelegationContractTests(
         Assert.Equal("Granted", await ShopAffiliationTests.DecideAsync(owner.Client, consent, "grant"));
         Assert.Equal("Accepted", await ShopAffiliationTests.DecideAsync(owner.Client, consent, "accept"));
         await using (var scope = owner.Services!.CreateAsyncScope())
+        {
             await scope.ServiceProvider.GetRequiredService<ShopAffiliationDelivery>().DrainAsync(CancellationToken.None);
+        }
+
         await ShopAffiliationTests.WaitForConsentAsync(owner.Client, consent, "Applied");
         observer.Take();
     }

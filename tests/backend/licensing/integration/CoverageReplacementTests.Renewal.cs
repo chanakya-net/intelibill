@@ -60,7 +60,11 @@ public sealed partial class CoverageReplacementTests
             f.Checkout.Delivery.Transport.LeaseClock.Now = at.AddSeconds(1);
             await f.Checkout.Delivery.ScanAsync(true);
             await f.Checkout.Delivery.DrainAsync(true);
-            if (deliverReceipts) await f.Checkout.Delivery.DrainAsync(false);
+            if (deliverReceipts)
+            {
+                await f.Checkout.Delivery.DrainAsync(false);
+            }
+
             Assert.Equal(outgoing, await SlotAssignmentTests.FencedTradingAsync(f, p.Shops[2].ShopId));
             Assert.Equal(incoming, await SlotAssignmentTests.FencedTradingAsync(f, p.Shops[3].ShopId));
         }

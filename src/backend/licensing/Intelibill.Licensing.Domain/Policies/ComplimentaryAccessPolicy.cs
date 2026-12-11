@@ -43,19 +43,39 @@ public static class ComplimentaryAccessPolicy
     {
         var candidates = new List<(int Index, SubscriptionAccessFacts Facts, SubscriptionAccessState State)>();
         if (baseline is not null)
+        {
             candidates.Add((-1, baseline, SubscriptionAccessPolicy.Evaluate(baseline, at).State));
+        }
+
         for (var index = 0; index < grants.Count; index++)
+        {
             candidates.Add((index, grants[index], SubscriptionAccessPolicy.Evaluate(grants[index], at).State));
-        if (candidates.Count == 0) return null;
+        }
+
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
         if (baseline is not null && candidates[0].State is not (SubscriptionAccessState.Scheduled or SubscriptionAccessState.Expired))
+        {
             return -1;
+        }
 
         var covering = candidates.Where(item => item.Index >= 0 && item.Facts.StartsAt <= at && at < item.Facts.EndsAt)
             .OrderBy(item => item.State == SubscriptionAccessState.Active ? 0 : 1).ThenBy(item => item.Index).ToArray();
-        if (covering.Length > 0) return covering[0].Index;
+        if (covering.Length > 0)
+        {
+            return covering[0].Index;
+        }
+
         var upcoming = candidates.Where(item => at < item.Facts.StartsAt)
             .OrderBy(item => item.Facts.StartsAt).ThenBy(item => item.Index).ToArray();
-        if (upcoming.Length > 0) return upcoming[0].Index;
+        if (upcoming.Length > 0)
+        {
+            return upcoming[0].Index;
+        }
+
         return candidates.OrderByDescending(item => item.Facts.EndsAt).ThenBy(item => item.Index).First().Index;
     }
 

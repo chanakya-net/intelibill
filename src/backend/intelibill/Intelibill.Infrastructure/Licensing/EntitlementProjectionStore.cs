@@ -41,13 +41,21 @@ public sealed partial class EntitlementProjectionStore(
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var entered = await EnterSnapshotAsync(snapshot, ct);
         if (entered.IsError)
+        {
             return entered.Errors;
+        }
+
         if (!await ConsumeAsync(proof, ct))
+        {
             return Replayed;
+        }
 
         var result = await ApplyOnceAsync(snapshot, body, proof, received, ct);
         if (clock.GetUtcNow() >= proof.ExpiresAt)
+        {
             return Replayed;
+        }
+
         await transaction.CommitAsync(ct);
         return result;
     }
@@ -57,13 +65,20 @@ public sealed partial class EntitlementProjectionStore(
     {
         var replay = await ReplayPriorAsync(snapshot, proof, received, ct);
         if (replay is { } replayed)
+        {
             return replayed;
+        }
 
         var plan = await PlanAsync(snapshot, proof, ct);
         if (await GateReplacementAsync(snapshot, plan, ct) is { } replacementError)
+        {
             return replacementError;
+        }
+
         if (await GateReplacementExceptionAsync(snapshot, plan, ct) is { } exceptionError)
+        {
             return exceptionError;
+        }
 
         var (appliedAt, enforcementActivatedAt) = ResolveApplicationInstants(plan, EntitlementSnapshotsV1.Instant(clock));
         var nextAccount = plan.Reason is null && plan.NextAccountHead;
@@ -72,11 +87,16 @@ public sealed partial class EntitlementProjectionStore(
             BuildAcknowledgement(snapshot, proof, plan, nextAccount, nextShop, appliedAt, enforcementActivatedAt),
             EntitlementSnapshotsV1.Json);
         if (!await ReserveInboxAsync(snapshot, proof.Digest, receipt, ct))
+        {
             return Conflict;
+        }
 
         db.Add(Evidence(snapshot, body, proof, received, appliedAt));
         if (nextAccount)
+        {
             UpdateAccount(snapshot, plan.Account);
+        }
+
         var activated = ApplyShopProjection(snapshot, plan, nextShop, appliedAt);
         using var auditScope = BeginLicensingAuditScope();
         StageEntitlementAuditEvents(snapshot, plan, nextAccount, nextShop, activated, appliedAt);
@@ -101,10 +121,17 @@ public sealed partial class EntitlementProjectionStore(
                 persistedRow => new InboxRow(persistedRow.Digest, persistedRow.Acknowledgement))
             .SingleOrDefaultAsync(ct);
         if (prior is null)
+        {
             return null;
+        }
+
         if (prior.Digest != proof.Digest)
+        {
             return Conflict;
+        }
+
         if (snapshot.EventId == snapshot.AffiliationRequestId)
+        {
             await db.Set<EntitlementOutboxRecord>()
                 .Where(
                     persistedRow => (persistedRow.EventId == snapshot.EventId
@@ -116,6 +143,8 @@ public sealed partial class EntitlementProjectionStore(
                 .SetProperty(persistedRow => persistedRow.LastFailure, (string?)null)
                 .SetProperty(persistedRow => persistedRow.NextAttemptAt, received),
                     ct);
+        }
+
         return new EntitlementProjectionReceipt(prior.Acknowledgement, false);
     }
 
@@ -168,8 +197,14 @@ public sealed partial class EntitlementProjectionStore(
         if (reason is null)
         {
             var slotCheck = await CheckSlotActivationAsync(snapshot, account, shop, ct);
-            if (slotCheck.ExceedsAllowance) reason = "ConflictingShopScope";
-            else activatingAssignment = slotCheck.ActivatingAssignmentId;
+            if (slotCheck.ExceedsAllowance)
+            {
+                reason = "ConflictingShopScope";
+            }
+            else
+            {
+                activatingAssignment = slotCheck.ActivatingAssignmentId;
+            }
         }
         return (reason, activatingAssignment);
     }
@@ -177,13 +212,30 @@ public sealed partial class EntitlementProjectionStore(
     private async Task<Error?> GateReplacementAsync(EntitlementSnapshotV1 snapshot, ApplyPlan plan, CancellationToken ct)
     {
         if (plan.Replacement is not { } id)
+        {
             return null;
+        }
 
         var gate = await ReplacementActivationGate.CheckAsync(db, snapshot, id, (businessClock ?? clock).GetUtcNow(), ct);
-        if (gate == "Waiting") return Error.Conflict(CoverageReplacementsV1.AwaitingRelease);
-        if (gate == "Invalid") plan.Reason = "ConflictingShopScope";
-        else plan.ConfirmedReplacement = id;
-        if (gate != "Ready") plan.Replacement = null;
+        if (gate == "Waiting")
+        {
+            return Error.Conflict(CoverageReplacementsV1.AwaitingRelease);
+        }
+
+        if (gate == "Invalid")
+        {
+            plan.Reason = "ConflictingShopScope";
+        }
+        else
+        {
+            plan.ConfirmedReplacement = id;
+        }
+
+        if (gate != "Ready")
+        {
+            plan.Replacement = null;
+        }
+
         return null;
     }
 
@@ -199,12 +251,22 @@ public sealed partial class EntitlementProjectionStore(
             {
                 var gate = await CoverageExceptionActivationGate.CheckAsync(db, snapshot, exId, exLeg, exGen,
                     (businessClock ?? clock).GetUtcNow(), ct);
-                if (gate == "Waiting") return Error.Conflict(CoverageReplacementExceptionsV1.AwaitingRelease);
-                if (gate == "Invalid") plan.Reason = "ConflictingShopScope";
+                if (gate == "Waiting")
+                {
+                    return Error.Conflict(CoverageReplacementExceptionsV1.AwaitingRelease);
+                }
+
+                if (gate == "Invalid")
+                {
+                    plan.Reason = "ConflictingShopScope";
+                }
                 else
                 {
                     plan.ConfirmedException = (exId, exLeg, exGen);
-                    if (gate == "Ready") plan.ExceptionActivation = (exId, exLeg, exGen);
+                    if (gate == "Ready")
+                    {
+                        plan.ExceptionActivation = (exId, exLeg, exGen);
+                    }
                 }
             }
         }
@@ -226,11 +288,19 @@ public sealed partial class EntitlementProjectionStore(
         CancellationToken ct)
     {
         if (plan.Replacement is { } activated)
+        {
             await ReplacementActivationGate.RecordAsync(db, snapshot, activated, appliedAt, ct);
+        }
+
         if (plan.ExceptionActivation is { } exActivated)
+        {
             await CoverageExceptionActivationGate.RecordAsync(db, snapshot, exActivated.Id, exActivated.Leg, exActivated.Generation, appliedAt, ct);
+        }
+
         if (plan.ActivatingAssignment is { } activatedId)
+        {
             await SlotActivationGate.RecordAsync(db, activatedId, snapshot.ShopId, snapshot.AccountId, snapshot.EventId, appliedAt, ct);
+        }
     }
 
     // The projection fence also serializes member admission. Recheck live seats whenever applying the head
@@ -252,11 +322,17 @@ public sealed partial class EntitlementProjectionStore(
                 || incomingShop.Revision > shop.Revision;
         if (!nextShop
                 && !nextAccount)
+        {
             return (false, null);
+        }
+
         var candShop = BuildCandidateShop(snapshot, shop, nextShop);
         var candAccount = BuildCandidateAccount(snapshot, account, nextAccount);
         if (!CanEnableTrading(candShop, candAccount, out var allowance))
+        {
             return (false, null);
+        }
+
         var named = nextShop ? incomingShop.SlotAssignmentId : (await CoverageActivationEvidence.ReadAsync(db, candShop.EvidenceId, ct))?.SlotAssignment;
         if (named is not { } namedId
                 || await SlotActivationGate.FindPendingAsync(
@@ -266,7 +342,10 @@ public sealed partial class EntitlementProjectionStore(
                 snapshot.AffiliationRequestId,
                 namedId,
                 ct) is not { } assignmentId)
+        {
             return (false, null);
+        }
+
         var activeMembers = await db.Set<Intelibill.Domain.Entities.ShopMembership>()
             .AsNoTracking()
             .Where(
@@ -282,16 +361,26 @@ public sealed partial class EntitlementProjectionStore(
         allowance = shop.MemberAllowance ?? 0;
         var validBasis = shop.Basis == "Paid" || (allowComplimentary && shop.Basis == "Complimentary");
         if (shop.State is not ("Active" or "Grace") || !validBasis || shop.TermId is null || allowance <= 0)
+        {
             return false;
+        }
+
         var evalAt = shop.UpstreamVerifiedAt > account.UpstreamVerifiedAt ? shop.UpstreamVerifiedAt : account.UpstreamVerifiedAt;
         if (shop.StartsAt is not { } starts || shop.AccessEndsAt is not { } ends || starts > evalAt || ends <= evalAt)
+        {
             return false;
+        }
+
         return LicenseProjectionPolicy.EffectiveSuspension(shop, account, evalAt) is null;
     }
 
     private static ShopLicenseState BuildCandidateShop(EntitlementSnapshotV1 snapshot, ShopLicenseState? saved, bool advance)
     {
-        if (!advance && saved is not null) return saved;
+        if (!advance && saved is not null)
+        {
+            return saved;
+        }
+
         var s = snapshot.Shop!;
         var copy = new ShopLicenseState { ShopId = snapshot.ShopId, AccountId = snapshot.AccountId, AffiliationRequestId = snapshot.AffiliationRequestId };
         copy.Apply(s.Revision, s.UpstreamVerifiedAt, s.State, s.TermId, s.Basis, s.StartsAt, s.AccessEndsAt,
@@ -302,7 +391,11 @@ public sealed partial class EntitlementProjectionStore(
 
     private static AccountLicenseRestriction BuildCandidateAccount(EntitlementSnapshotV1 snapshot, AccountLicenseRestriction? saved, bool advance)
     {
-        if (!advance && saved is not null) return saved;
+        if (!advance && saved is not null)
+        {
+            return saved;
+        }
+
         var a = snapshot.Account!;
         var copy = new AccountLicenseRestriction { AccountId = snapshot.AccountId };
         copy.Apply(a.Revision, a.UpstreamVerifiedAt, a.Restriction, a.ReleasedRevision, snapshot.EventId,

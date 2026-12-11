@@ -90,7 +90,10 @@ public sealed class SessionLifecycleIntegrationTests(PostgreSqlTestFixture fixtu
         using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         if (body is not null)
+        {
             request.Content = JsonContent.Create(body);
+        }
+
         return await client.SendAsync(request);
     }
 
@@ -712,7 +715,9 @@ public sealed class SessionLifecycleIntegrationTests(PostgreSqlTestFixture fixtu
         public async Task PauseIfArmedAsync()
         {
             if (!_armed)
+            {
                 return;
+            }
 
             _armed = false;
             Reached.TrySetResult();
@@ -728,7 +733,10 @@ public sealed class SessionLifecycleIntegrationTests(PostgreSqlTestFixture fixtu
         {
             var verified = inner.Verify(password, hash);
             if (verified)
+            {
                 barrier.PauseIfArmedAsync().GetAwaiter().GetResult();
+            }
+
             return verified;
         }
     }

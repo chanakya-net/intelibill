@@ -25,7 +25,11 @@ public sealed partial class RestrictionReleaseTests
         using var admin = await SignInSecurityAsync(fixture);
         var path = $"/api/admin/accounts/{account:D}/restrictions";
         var id = await SuspendAsync(admin, path, "Account", null, "Trading");
-        if (shopStillRestricted) await SuspendAsync(admin, path, "Shop", shop.ShopId, "Trading");
+        if (shopStillRestricted)
+        {
+            await SuspendAsync(admin, path, "Shop", shop.ShopId, "Trading");
+        }
+
         await fixture.DrainAsync(source: true);
         await SubmitReleaseAsync(admin, $"{path}/{id:D}/release");
         var release = await fixture.LatestSnapshotAsync(shop.ShopId);
@@ -33,7 +37,11 @@ public sealed partial class RestrictionReleaseTests
         using var outcome = await RaceTillWriteAsync(fixture, shop, release, deliveryFirst);
         var allowed = deliveryFirst && !shopStillRestricted;
         Assert.Equal(allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden, outcome.StatusCode);
-        if (!allowed) Assert.Equal("Licence.TradingRestricted", await CatalogueAdminFixture.CodeAsync(outcome));
+        if (!allowed)
+        {
+            Assert.Equal("Licence.TradingRestricted", await CatalogueAdminFixture.CodeAsync(outcome));
+        }
+
         Assert.Equal(allowed ? 1L : 0L, await fixture.MerchantScalarAsync($"""
             SELECT count(*) FROM tills WHERE shop_id = '{shop.ShopId:D}' AND name = '{TillName}'
             """));
@@ -62,7 +70,11 @@ public sealed partial class RestrictionReleaseTests
         await fence.CommitAsync();
 
         var (http, acknowledgement) = await delivery;
-        using (http) Assert.Equal("Applied", acknowledgement?.Outcome);
+        using (http)
+        {
+            Assert.Equal("Applied", acknowledgement?.Outcome);
+        }
+
         return await write;
     }
 }

@@ -72,7 +72,9 @@ public sealed partial class RazorpayCheckoutTestsRecovery
                 launcherOutcome = "Success",
                 launcherProof = new Dictionary<string, string>
                 {
-                    ["razorpay_payment_id"] = payment, ["razorpay_order_id"] = order, ["razorpay_signature"] = new('b', 64),
+                    ["razorpay_payment_id"] = payment,
+                    ["razorpay_order_id"] = order,
+                    ["razorpay_signature"] = new('b', 64),
                 },
             }),
             "omitted" => """{"launcherOutcome":"Success"}""",
@@ -119,10 +121,18 @@ public sealed partial class RazorpayCheckoutTestsRecovery
         (entity["amount_refunded"], entity["refund_status"]) = (full, "full");
         switch (variant)
         {
-            case "partial-refund": (entity["amount_refunded"], entity["refund_status"]) = (full - 1, "partial"); break;
-            case "refund-pending": entity["refund_status"] = null; break;
-            case "entity-disagrees": rig.Fake.PatchCollectionEntry(late, "amount_refunded", full - 1); break;
-            case "captured-then-refunded": (entity["captured"], entity["amount_captured"]) = (true, full); break;
+            case "partial-refund":
+                (entity["amount_refunded"], entity["refund_status"]) = (full - 1, "partial");
+                break;
+            case "refund-pending":
+                entity["refund_status"] = null;
+                break;
+            case "entity-disagrees":
+                rig.Fake.PatchCollectionEntry(late, "amount_refunded", full - 1);
+                break;
+            case "captured-then-refunded":
+                (entity["captured"], entity["amount_captured"]) = (true, full);
+                break;
         }
 
         var status = await rig.VerifyAsync(attempt, null, null);

@@ -53,7 +53,11 @@ public sealed partial class CataloguePublicationTests
                     AND usename = 'licensing_runtime' AND wait_event_type = 'Lock'
                     AND query LIKE '%plan_versions%FOR UPDATE%'
                 """);
-            if ((long)waiting! == 1) return;
+            if ((long)waiting! == 1)
+            {
+                return;
+            }
+
             await Task.Delay(10);
         }
         Assert.Fail("The draft save did not wait on its PostgreSQL row lock.");

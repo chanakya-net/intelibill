@@ -42,7 +42,11 @@ public sealed partial class RefundApprovalTests
                     (SELECT count(*) FROM public.refund_boundary($1,$3))
                 FROM pg_roles WHERE rolname = current_user
                 """, connection);
-            foreach (var id in new[] { package.Account, ownTerm, otherTerm }) read.Parameters.AddWithValue(id);
+            foreach (var id in new[] { package.Account, ownTerm, otherTerm })
+            {
+                read.Parameters.AddWithValue(id);
+            }
+
             await using var rows = await read.ExecuteReaderAsync();
             Assert.True(await rows.ReadAsync());
             Assert.True(rows.GetBoolean(0));
@@ -70,12 +74,27 @@ public sealed partial class RefundApprovalTests
             HttpStatusCode.Created);
         var session = (Guid)(await fixture.ScalarAsync("SELECT session_id FROM public.refund_approvals"))!;
         var mfa = receipt.GetProperty("mfaVerifiedAt").GetDateTimeOffset();
-        if (scenario == "stale") SetCredentialTime(fixture, mfa.AddMinutes(5));
-        if (scenario == "expired") SetCredentialTime(fixture, mfa.AddHours(12));
-        if (scenario == "support") await fixture.Checkout.Trial.Catalogue.GrantAsync(ManualPaymentTests.BillingEmail, "support");
+        if (scenario == "stale")
+        {
+            SetCredentialTime(fixture, mfa.AddMinutes(5));
+        }
+
+        if (scenario == "expired")
+        {
+            SetCredentialTime(fixture, mfa.AddHours(12));
+        }
+
+        if (scenario == "support")
+        {
+            await fixture.Checkout.Trial.Catalogue.GrantAsync(ManualPaymentTests.BillingEmail, "support");
+        }
+
         if (scenario == "revoked")
+        {
             await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner,
                 "UPDATE public.admin_sessions SET revoked_at=last_seen_at WHERE revoked_at IS NULL");
+        }
+
         await using var runtime = await SqlScope.OpenAsync(fixture, package.Account,
             actorOverride: scenario == "mismatched" ? Guid.NewGuid() : null, session: session);
         Assert.Equal(0, await runtime.CountAsync("refund_approvals"));

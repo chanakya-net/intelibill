@@ -47,12 +47,18 @@ internal sealed class SubscriptionRenewalFixture(SimulatorPurchaseFixture checko
         var account = await CreateAccountAsync(payer.Client, "Renewal Fixture");
         var shops = new List<Merchant> { payer };
         for (var index = 1; index < count; index++)
+        {
             shops.Add(index == tradingIndex ? await CreateTradingShopAsync(Hosts) : await SignInAsync(Hosts, ShopRole.Owner));
+        }
+
         foreach (var (shop, index) in shops.Select((shop, index) => (shop, index)))
         {
             if (names is not null)
+            {
                 await LicensingPostgreSqlFixture.ExecuteAsync(Checkout.Delivery.MerchantDb,
                     $"UPDATE shops SET name = '{names[index]}' WHERE id = '{shop.ShopId:D}'");
+            }
+
             await EntitlementDeliveryFixture.LinkAsync(account, payer, shop);
         }
         await Checkout.Delivery.DrainAsync(source: true);

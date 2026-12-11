@@ -31,7 +31,10 @@ internal sealed class TokenService(IOptions<JwtOptions> options, IJwtSigner sign
     {
         ArgumentNullException.ThrowIfNull(session);
         if (!user.IsLoginEnabled || (user.Email is not null && !user.IsEmailVerified))
+        {
             throw new UnauthorizedAccessException("This account requires verified sign-in ownership.");
+        }
+
         if (db is not null && db.Entry(user).State != EntityState.Added)
         {
             var entry = db.Entry(user);
@@ -53,7 +56,9 @@ internal sealed class TokenService(IOptions<JwtOptions> options, IJwtSigner sign
                     cancellationToken);
 
             if (!matchesDatabase)
+            {
                 throw new UnauthorizedAccessException("Credentials changed. Authenticate again.");
+            }
         }
         var issuedAt = timeProvider.GetUtcNow();
         var expiresAt = issuedAt.AddMinutes(_jwt.AccessTokenExpiryMinutes);

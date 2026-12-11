@@ -210,17 +210,17 @@ public sealed partial class InvoiceCorrectionTests(LicensingPostgreSqlFixture da
 
     internal static Dictionary<string, object> SupersedeMetadata(byte[] bytes, string fileName, string issuer,
         string reference, DateOnly issuedOn, string reason) => new()
-    {
-        ["kind"] = "AccountingInvoice",
-        ["fileName"] = fileName,
-        ["mediaType"] = "application/pdf",
-        ["byteLength"] = bytes.Length,
-        ["sha256"] = InvoiceAttachmentTests.Hash(bytes),
-        ["issuerName"] = issuer,
-        ["issuerReference"] = reference,
-        ["issuedOn"] = issuedOn,
-        ["reason"] = reason,
-    };
+        {
+            ["kind"] = "AccountingInvoice",
+            ["fileName"] = fileName,
+            ["mediaType"] = "application/pdf",
+            ["byteLength"] = bytes.Length,
+            ["sha256"] = InvoiceAttachmentTests.Hash(bytes),
+            ["issuerName"] = issuer,
+            ["issuerReference"] = reference,
+            ["issuedOn"] = issuedOn,
+            ["reason"] = reason,
+        };
 
     internal static Dictionary<string, object> SupersedeCommand(Dictionary<string, object> metadata, string digest,
         Guid? operationKey = null, bool confirmed = true) =>
@@ -293,7 +293,11 @@ public sealed partial class InvoiceCorrectionTests(LicensingPostgreSqlFixture da
         }
         var start = pdf.Length;
         pdf.Append("xref\n0 6\n0000000000 65535 f \n");
-        foreach (var offset in offsets) pdf.Append(System.Globalization.CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n");
+        foreach (var offset in offsets)
+        {
+            pdf.Append(System.Globalization.CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n");
+        }
+
         pdf.Append(System.Globalization.CultureInfo.InvariantCulture,
             $"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n");
         return Encoding.ASCII.GetBytes(pdf.ToString());

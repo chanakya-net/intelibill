@@ -50,9 +50,13 @@ public static class ValidatedSaleLines
         foreach (var line in lines)
         {
             if (line.LineType == SaleLineType.Goods && line.Item is not null)
+            {
                 classes[line.Item.Id] = line.Item.SupplyClass;
+            }
             else if (line.LineType == SaleLineType.Service && line.Service is not null)
+            {
                 classes[line.Service.Id] = line.Service.SupplyClass;
+            }
         }
 
         return classes;

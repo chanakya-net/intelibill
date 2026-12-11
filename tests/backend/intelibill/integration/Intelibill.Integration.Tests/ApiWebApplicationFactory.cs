@@ -108,7 +108,9 @@ public sealed class ApiWebApplicationFactory(
         {
             var direct = RestrictedRuntimeRole.ConnectionStringFor(MigratorConnectionString, maxPoolSize);
             if (RuntimePooler is not { } pooler)
+            {
                 return direct;
+            }
 
             // Behind a transaction-mode pooler a client connection is not one server session,
             // so there is nothing to reset on close and prepared statements cannot span sessions.
@@ -189,7 +191,9 @@ public sealed class ApiWebApplicationFactory(
     public override async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _cleanupStarted, 1) != 0)
+        {
             return;
+        }
 
         UnbindPooledHost();
         await base.DisposeAsync();
@@ -276,7 +280,9 @@ public sealed class ApiWebApplicationFactory(
         }
 
         if (_ownsDatabase)
+        {
             return;
+        }
 
         _slotLease = await MerchantSlotPool.Shared.AcquireSlotAsync();
         var leasedName = "it_" + Guid.NewGuid().ToString("N");
@@ -387,7 +393,9 @@ public sealed class ApiWebApplicationFactory(
 
         // Tests that measure a lock budget itself keep production's values.
         if (!productionLockBudgets)
+        {
             configBuilder.AddInMemoryCollection(TestDatabaseBudgets.Merchant);
+        }
 
         if (maxPoolSize is not null)
         {
@@ -543,7 +551,10 @@ internal static class RateLimitTestPeers
             app.Use(async (context, nextMiddleware) =>
             {
                 if (context.Request.Headers.TryGetValue(Header, out var peer) && IPAddress.TryParse(peer, out var address))
+                {
                     context.Connection.RemoteIpAddress = address;
+                }
+
                 await nextMiddleware();
             });
             next(app);

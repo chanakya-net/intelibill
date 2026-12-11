@@ -21,10 +21,20 @@ public sealed class PreviewRefundApprovalCommandHandler(IManualPaymentStore admi
             {
                 if (command is null || command.AmountPaise is <= 0 or > CheckoutOrdersV1.MaxPaise
                     || !RefundApprovalRules.HasDates(command.Treatment, command.EffectiveAt))
+                {
                     return Errors.Refund.ApprovalInvalid;
+                }
+
                 if (await store.SourceAsync(account, request, token) is not { } source)
+                {
                     return Errors.Refund.RequestNotFound;
-                if (source.Decided) return Errors.Refund.AlreadyDecided;
+                }
+
+                if (source.Decided)
+                {
+                    return Errors.Refund.AlreadyDecided;
+                }
+
                 return await reviews.ReviewAsync(source, command.AmountPaise, command.Treatment!, command.EffectiveAt, token);
             }, ct);
     }

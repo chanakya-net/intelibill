@@ -31,11 +31,15 @@ public sealed class RecordSupplierBillCommandHandler(
     public async Task<ErrorOr<SupplierBillResultDto>> HandleAsync(RecordSupplierBillCommand command, CancellationToken ct)
     {
         if (await VerifyAsync(command, ct) is { } denied)
+        {
             return denied;
+        }
 
         var key = FinancialOperationHasher.NormalizeKey(command.Request.OperationKey);
         if (key is null || key.Length > OperationReceipt.MaxKeyLength)
+        {
             return Errors.Operation.InvalidKey;
+        }
 
         var scope = new FinancialOperationScope(command.Shop, FinancialOperationType.SupplierBillRecord, key)
         {
@@ -52,52 +56,84 @@ public sealed class RecordSupplierBillCommandHandler(
     {
         var licenceLease = await licence.EnterAsync(command.Shop, LicenceAction.NewTrading, ct);
         if (licenceLease.IsError)
+        {
             return licenceLease.Errors;
+        }
+
         if (licenceLease.Value.CurrentDecision().EnforcedDenial() is { } admissionDenied)
+        {
             return admissionDenied;
+        }
 
         var shop = await shops.GetByIdAsync(command.Shop, ct);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var now = clock.UtcNow;
         var today = clock.GetBusinessDate(now, shop.BusinessTimeZoneId);
         var request = command.Request;
         var bookingDate = request.BookingDate ?? today;
         if (bookingDate > today || bookingDate.Year < 2 || request.SupplierDocumentDate > bookingDate)
+        {
             return BillErrors.DocumentDateInvalid;
+        }
 
         var inward = new InwardPostingRequest(bookingDate, RecipientGstins: shop.GstNumber is { } gstin ? [gstin] : []);
         var period = await periods.AuthorizeForInwardWriteAsync(shop.Id, inward, ct);
         if (period.IsError)
+        {
             return period.Errors;
+        }
+
         if (await locks.LockSupplierAsync(shop.Id, request.SupplierId, ct) == RowLockOutcome.NotFound)
+        {
             return Errors.Supplier.SupplierNotFound;
+        }
+
         if (request.OriginalBillId is { } original)
+        {
             await locks.LockBillsAsync(shop.Id, request.SupplierId, [original], ct);
+        }
+
         await locks.LockLotsAsync(shop.Id, request.SupplierId, SupplierBillDraftLoader.ReceiptIds(request), ct);
 
         var loaded = await loader.LoadAsync(shop, request, bookingDate, ct);
         if (loaded.IsError)
+        {
             return loaded.Errors;
+        }
+
         var booking = loaded.Value;
         var month = period.Value.Inward.For(booking.Draft.Input.RecipientGstin);
         if (month.IsError)
+        {
             return month.Errors;
+        }
 
         var recorded = SupplierBill.Record(
             booking.Supplier, booking.Draft.Input with { ReturnMonth = month.Value }, booking.Draft.Lines, booking.Original, command.Actor, now);
         if (recorded.IsError)
+        {
             return recorded.Errors;
+        }
 
         if (await locks.LockDocumentAndCheckExpenseAsync(recorded.Value, ct))
+        {
             return Errors.SupplierBill.DuplicateDocument;
+        }
 
         var staged = await poster.StageAsync(recorded.Value, booking.Lots, ct);
         if (staged.IsError)
+        {
             return staged.Errors;
+        }
+
         if (licenceLease.Value.CurrentDecision().EnforcedDenial() is { } writeDenied)
+        {
             return writeDenied;
+        }
 
         try
         {

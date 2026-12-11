@@ -56,7 +56,10 @@ public sealed class EnforcementAcceptanceBrowserTests(LicensingPostgreSqlFixture
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Config })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(frontend, "node_modules");
         start.Environment["ENFORCEMENT_ACCEPTANCE_BROWSER_EVIDENCE"] = evidence;
         start.Environment["ENFORCEMENT_ACCEPTANCE_SERVICE_CODE"] = serviceCode;
@@ -81,7 +84,11 @@ public sealed class EnforcementAcceptanceBrowserTests(LicensingPostgreSqlFixture
     {
         while (!File.Exists(Path.Combine(evidence, $"observations-{phase}.json")))
         {
-            if (browser.HasExited) Assert.Fail(await report);
+            if (browser.HasExited)
+            {
+                Assert.Fail(await report);
+            }
+
             await Task.Delay(50, ct);
         }
     }
@@ -105,7 +112,12 @@ public sealed class EnforcementAcceptanceBrowserTests(LicensingPostgreSqlFixture
         await File.WriteAllTextAsync(Path.Combine(evidence, "postgres-evidence.json"), JsonSerializer.Serialize(new
         {
             provenance = "Chromium, shipping merchant build, loopback Kestrel merchant and licensing APIs, PostgreSQL, fixture keys",
-            sales, firstDocumentUnchanged = true, documents = docs, enrolled, restriction = "Acknowledged", release = "Applied",
+            sales,
+            firstDocumentUnchanged = true,
+            documents = docs,
+            enrolled,
+            restriction = "Acknowledged",
+            release = "Applied",
         }), ct);
     }
 }
@@ -118,6 +130,8 @@ internal sealed class EnforcementAcceptanceBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("ENFORCEMENT_ACCEPTANCE_RUN_BROWSER") != "1")
+        {
             Skip = "Set ENFORCEMENT_ACCEPTANCE_RUN_BROWSER=1 after building the shipping merchant application.";
+        }
     }
 }

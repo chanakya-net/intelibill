@@ -91,9 +91,15 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         var actor = new Actor(userId, shopId, session, email, binding);
 
         if (include671dLease)
+        {
             await SeedUnanchoredLeaseAsync(actor, LegacyDevice, At("2027-01-20T11:00:00Z"), At("2027-01-23T11:00:00Z"), 1, "A/2627/", withReserver: true, sellerProfile: ArchivedSellerProfile());
+        }
+
         if (include7ff1Lease)
+        {
             await SeedUnanchoredLeaseAsync(actor, LegacyDevice, At("2027-01-20T11:00:00Z"), At("2027-01-23T11:00:00Z"), 1, "INV-2026-27-", withReserver: false);
+        }
+
         return actor;
     }
 
@@ -129,11 +135,16 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
 
         await LegacyOfflineExpiryHistory.SeedAsync(db, shopId);
         if (seed7ff1Batch)
+        {
             await SeedPinnedBatchAsync(db, shopId, userId, v7.GetProperty("itemId").GetGuid(), v7.GetProperty("inventoryBatchId").GetGuid(),
                 "Legacy Rice 1kg", "LEG-7FF1", "1006", "LOT-OLD", 0m, null, evidenceAt);
+        }
+
         if (seed671dBatch)
+        {
             await SeedPinnedBatchAsync(db, shopId, userId, v6.GetProperty("itemId").GetGuid(), v6.GetProperty("inventoryBatchId").GetGuid(),
                 "Steel Bottle 1L", "LEG-671D", "7323", "LOT-V1", 18m, v6.GetProperty("expiryEvidenceId").GetGuid(), evidenceAt);
+        }
     }
 
     private static async Task SeedPinnedBatchAsync(
@@ -199,9 +210,15 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         var binding = await BindAsync(actor.Shop);
         await ApplyCustomSnapshotAsync(binding, startsAt, endsAt, shopVerifiedAt, accountVerifiedAt, issuedAt: applyAt);
         await using (var db = Open(Migrator))
+        {
             await LegacyOfflineExpiryHistory.SeedAsync(db, actor.Shop);
+        }
+
         if (enforce)
+        {
             await EnforceAsync(actor.Shop);
+        }
+
         return actor with { Binding = binding };
     }
 
@@ -287,7 +304,11 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
     {
         using var response = await client.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
         {
-            operationId, expectedVersion, action, reason, linkedOperationId,
+            operationId,
+            expectedVersion,
+            action,
+            reason,
+            linkedOperationId,
         }, Ct);
         return await ReadSuccessAsync(response);
     }
@@ -296,7 +317,8 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
     {
         var ready = new CountdownEvent(2);
         var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        async Task<T> RunAsync(Func<Task<T>> op) { ready.Signal(); await go.Task.WaitAsync(TimeSpan.FromSeconds(10)); return await op(); }
+        async Task<T> RunAsync(Func<Task<T>> op)
+        { ready.Signal(); await go.Task.WaitAsync(TimeSpan.FromSeconds(10)); return await op(); }
         var t1 = Task.Run(() => RunAsync(first));
         var t2 = Task.Run(() => RunAsync(second));
         Assert.True(ready.Wait(TimeSpan.FromSeconds(10)), "Race participants failed to reach barrier.");

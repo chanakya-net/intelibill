@@ -107,17 +107,28 @@ public sealed partial class RefundReconciliationTests(LicensingPostgreSqlFixture
             {
                 var command = new NpgsqlCommand(sql, connection, transaction);
                 foreach (var (name, value) in parameters)
-                    if (sql.Contains('@' + name, StringComparison.Ordinal)) command.Parameters.AddWithValue(name, value);
+                {
+                    if (sql.Contains('@' + name, StringComparison.Ordinal))
+                    {
+                        command.Parameters.AddWithValue(name, value);
+                    }
+                }
+
                 return command;
             }
             await using (var enter = Sql("""
                 SELECT set_config('app.billing_account_id', @account, true), set_config('app.manual_admin_id', @admin, true),
                     set_config('app.manual_session_id', @session, true)
                 """))
+            {
                 await enter.ExecuteNonQueryAsync();
+            }
             // The scope is live: the attempt is visible to it.
             await using (var visible = Sql("SELECT count(*) FROM public.refund_attempts WHERE reservation_id = @reservation"))
+            {
                 Assert.Equal(1L, (long)(await visible.ExecuteScalarAsync())!);
+            }
+
             await using var forged = Sql(statement);
             var refused = await Assert.ThrowsAsync<PostgresException>(() => forged.ExecuteNonQueryAsync());
             Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);

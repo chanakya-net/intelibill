@@ -33,22 +33,32 @@ public sealed class RecordExpenseCommandHandler(
         CancellationToken cancellationToken)
     {
         if (!Enum.IsDefined(command.Treatment) || command.Treatment == ExpenseTreatment.SupplierSettlement)
+        {
             return Errors.Expense.InvalidTreatment;
+        }
 
         var actor = await userRepository.GetByIdWithDetailsAsync(command.UserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var membership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ShopId);
         if (membership is null || !membership.IsActive)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (membership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Expense.Forbidden;
+        }
 
         var key = FinancialOperationHasher.NormalizeKey(command.OperationKey);
         if (command.Gst is not null && key is null)
+        {
             return Errors.Expense.GstOperationKeyRequired;
+        }
 
         var scope = key is null ? null : new FinancialOperationScope(command.ShopId, FinancialOperationType.ExpenseRecord, key)
         {
@@ -67,34 +77,50 @@ public sealed class RecordExpenseCommandHandler(
     {
         var licence = await licenceFence.EnterAsync(command.ShopId, LicenceAction.NewTrading, cancellationToken);
         if (licence.IsError)
+        {
             return licence.Errors;
+        }
+
         if (ExpenseLicenceGuard.TradingDenial(licence.Value) is { } denied)
+        {
             return denied;
+        }
 
         var fence = command.Gst is null
             ? await postingPeriodPolicy.AuthorizeForWriteAsync(command.ShopId, command.ExpenseDate, cancellationToken)
             : await postingPeriodPolicy.AuthorizeForInwardWriteAsync(
                 command.ShopId, new InwardPostingRequest(command.ExpenseDate), cancellationToken);
         if (fence.IsError)
+        {
             return fence.Errors;
+        }
 
         if (command.TenderLine is not null && command.SettlementEvidence is not null)
+        {
             return Errors.Till.SettlementEvidenceInvalid;
+        }
+
         var evidence = command.SettlementEvidence ?? (command.TenderLine is null
             ? null
             : new TillSettlementEvidence(TillSettlementDisposition.MoneyPaid, command.TenderLine, "Expense payment"));
         var tillEnabled = await settlement.IsEnabledAsync(command.ShopId, cancellationToken);
         if ((tillEnabled || evidence is not null) && (command.Amount <= 0 || !TillMoney.IsValid(command.Amount)))
+        {
             return Errors.Till.AmountInvalid;
+        }
 
         var acquired = await settlement.AcquireAsync(
             command.ShopId, command.UserId, command.Till, command.OperationKey, evidence,
             -command.Amount, command.ExpenseDate, cancellationToken);
         if (acquired.IsError)
+        {
             return acquired.Errors;
+        }
 
         if (ExpenseLicenceGuard.TradingDenial(licence.Value) is { } currentDenial)
+        {
             return currentDenial;
+        }
 
         var category = await UpsertCategoryAsync(command.ShopId, command.CategoryName.Trim(), cancellationToken);
 
@@ -112,7 +138,9 @@ public sealed class RecordExpenseCommandHandler(
             ? (ExpenseGstDetail?)null
             : await gst.BuildAsync(expense, command.Gst, fence.Value.Inward, cancellationToken);
         if (gstDetail.IsError)
+        {
             return gstDetail.Errors;
+        }
 
         if (gstDetail.Value is { } detail && await gstDocuments.LockAndCheckExpenseAsync(
                 detail.ShopId, detail.SupplierGstin, detail.FiscalYearStart, detail.BillNumberKey, null, cancellationToken))
@@ -124,7 +152,9 @@ public sealed class RecordExpenseCommandHandler(
         var appended = await settlement.AppendAsync(
             acquired.Value, TillMovementSource.Expense, expense.Id, command.UserId, command.OperationKey, evidence, cancellationToken);
         if (appended.IsError)
+        {
             return appended.Errors;
+        }
 
         await expenseRepository.AddAsync(expense, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -135,7 +165,9 @@ public sealed class RecordExpenseCommandHandler(
     {
         var category = await expenseCategoryRepository.GetByNameAsync(shopId, categoryName, ct);
         if (category is not null)
+        {
             return category;
+        }
 
         category = ExpenseCategory.Create(shopId, categoryName, DateTimeOffset.UtcNow);
         await expenseCategoryRepository.AddAsync(category, ct);

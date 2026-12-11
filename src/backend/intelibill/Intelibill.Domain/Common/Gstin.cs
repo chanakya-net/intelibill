@@ -23,7 +23,9 @@ public static partial class Gstin
     {
         var gstin = Normalize(value);
         if (gstin is null || gstin.Length != Length || !Shape().IsMatch(gstin))
+        {
             return false;
+        }
 
         return GstStateCodes.IsKnown(gstin[..2]) && gstin[14] == CheckCharacter(gstin);
     }

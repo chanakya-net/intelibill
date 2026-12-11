@@ -29,13 +29,19 @@ public sealed class PaymentAllocation : BaseEntity
     {
         var target = targetType ?? receipt.AllocationTargetType;
         if (!receipt.CanSettle(target))
+        {
             return Errors.Payment.AllocationTargetTypeInvalid;
+        }
 
         if (amount <= 0m || decimal.Round(amount, 2) != amount)
+        {
             return Errors.Payment.AllocationAmountInvalid;
+        }
 
         if (targetId == Guid.Empty)
+        {
             return Errors.Payment.AllocationTargetRequired;
+        }
 
         var allocation = new PaymentAllocation
         {

@@ -36,8 +36,14 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         var unrelatedAfter = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var affectedSubscription = affectedConnection.On<string>("HistoryFixture", msg =>
         {
-            if (msg == "before") admitted.TrySetResult(msg);
-            else affectedAfter.TrySetResult(msg);
+            if (msg == "before")
+            {
+                admitted.TrySetResult(msg);
+            }
+            else
+            {
+                affectedAfter.TrySetResult(msg);
+            }
         });
         using var unrelatedSubscription = unrelatedConnection.On<string>("HistoryFixture", msg => unrelatedAfter.TrySetResult(msg));
         await affectedConnection.StartAsync(Ct);
@@ -85,7 +91,9 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         while (!await db.RealtimeConnectionLeases.AnyAsync(row => row.ConnectionId == connectionId, deadline.Token))
+        {
             await Task.Delay(20, deadline.Token);
+        }
     }
 
     private static async Task SendFixtureEventAsync(ApiWebApplicationFactory host, string hub, Guid shop, string message)
@@ -93,9 +101,13 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         if (hub == "products")
+        {
             await SendAsync<ProductHub>(services, shop, message);
+        }
         else
+        {
             await SendAsync<ShopUpdatesHub>(services, shop, message);
+        }
     }
 
     private static Task SendAsync<THub>(IServiceProvider services, Guid shop, string message) where THub : Hub =>

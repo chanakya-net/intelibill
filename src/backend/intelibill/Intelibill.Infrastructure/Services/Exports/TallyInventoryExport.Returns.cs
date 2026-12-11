@@ -12,15 +12,21 @@ internal sealed partial class TallyInventoryExport
     {
         var customerReturns = await ReadCustomerReturnsAsync(period, budget, ct);
         if (customerReturns.IsError)
+        {
             return customerReturns.Errors;
+        }
 
         var cancellations = await ReadCancellationsAsync(period, budget, ct);
         if (cancellations.IsError)
+        {
             return cancellations.Errors;
+        }
 
         var shipments = await ReadSupplierShipmentsAsync(period, budget, ct);
         if (shipments.IsError)
+        {
             return shipments.Errors;
+        }
 
         return customerReturns.Value.Concat(cancellations.Value).Concat(shipments.Value).ToList();
     }
@@ -42,7 +48,9 @@ internal sealed partial class TallyInventoryExport
             select new PhysicalReturn(saleReturn.Id, saleReturn.ReturnNumber, saleReturn.BusinessDate, saleReturn.VoidedBusinessDate,
                 item.Id, sold.InventoryBatchId!.Value, item.UnitCode, item.QuantityScale, line.Quantity, line.OriginalCostPrice), ct);
         if (rows.IsError)
+        {
             return rows.Errors;
+        }
 
         return rows.Value.GroupBy(row => new { row.Id, row.Number, row.Date, row.VoidDate })
             .SelectMany(group => CustomerReturnJournals(group, period)).ToList();
@@ -82,7 +90,9 @@ internal sealed partial class TallyInventoryExport
                 line.InventoryBatchId, item.UnitCode, item.QuantityScale, line.Quantity, line.OriginalCostPrice,
                 line.RecordedCostAmount), ct);
         if (rows.IsError)
+        {
             return rows.Errors;
+        }
 
         return rows.Value.GroupBy(row => new { row.Id, row.Number, row.Date })
             .Select(group => StockJournal(
@@ -111,7 +121,9 @@ internal sealed partial class TallyInventoryExport
                 item.Id, line.InventoryBatchId, item.UnitCode, item.QuantityScale, line.Quantity,
                 line.ReceivedQuantity, line.EffectiveTotalCost), ct);
         if (rows.IsError)
+        {
             return rows.Errors;
+        }
 
         return ApplyShipmentCosts(rows.Value, period.From).GroupBy(row => new { row.Id, row.Number, row.Date })
             .Select(group => StockJournal(

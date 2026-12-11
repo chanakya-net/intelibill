@@ -52,16 +52,24 @@ public sealed class ProfitLossReportBuilder(
         var report = new List<ProfitLossReportItemDto>();
 
         foreach (var sale in salesInRange)
+        {
             report.Add(BuildSaleRow(sale));
+        }
 
         foreach (var entry in cancellations)
+        {
             report.Add(BuildCancellationRow(entry));
+        }
 
         foreach (var entry in returnAdjustments)
+        {
             report.Add(BuildReturnRow(entry, returnCosts));
+        }
 
         foreach (var adjustment in adjustmentsInRange.Where(a => a.Direction == InventoryAdjustmentDirection.Decrease))
+        {
             AddInventoryAdjustmentRows(report, adjustment, window);
+        }
 
         var filtered = report
             .Where(row => MatchesType(row.RowType, normalizedType))
@@ -126,9 +134,15 @@ public sealed class ProfitLossReportBuilder(
         Domain.Entities.InventoryAdjustment adjustment,
         Domain.ValueObjects.UtcDateWindow window)
     {
-        if (window.Contains(adjustment.PerformedAt)) AddAdjustment(adjustment.PerformedAt, adjustment.CostImpact, false);
+        if (window.Contains(adjustment.PerformedAt))
+        {
+            AddAdjustment(adjustment.PerformedAt, adjustment.CostImpact, false);
+        }
+
         if (adjustment.IsVoided && adjustment.VoidedAt is { } voidedAt && window.Contains(voidedAt))
+        {
             AddAdjustment(voidedAt, -adjustment.CostImpact, true);
+        }
 
         void AddAdjustment(DateTimeOffset at, decimal loss, bool reversal) => report.Add(new ProfitLossReportItemDto(
             SaleId: null, adjustment.AdjustmentNumber, at, PartyName: null,
@@ -227,10 +241,25 @@ public sealed class ProfitLossReportBuilder(
         var service = rows.Any(r => r.Economics.HasUnmodeledServiceCost);
         var limitations = new List<string> { "historical-cost-snapshots-preserved", "receipt-cost-corrections-not-revalued" };
         if (costLimitation is not null)
+        {
             limitations.Insert(0, costLimitation);
-        if (filtered) limitations.Add("filtered-activity");
-        if (unclassified.Count > 0) limitations.Add("unclassified-expenses");
-        if (service) limitations.Add("service-costs-unmodeled");
+        }
+
+        if (filtered)
+        {
+            limitations.Add("filtered-activity");
+        }
+
+        if (unclassified.Count > 0)
+        {
+            limitations.Add("unclassified-expenses");
+        }
+
+        if (service)
+        {
+            limitations.Add("service-costs-unmodeled");
+        }
+
         var status = filtered ? "FilteredActivity" : unclassified.Count > 0 ? "UnclassifiedExpenses" : service ? "ServiceCostsUnmodeled" : "Complete";
         decimal? operatingExpenses = filtered ? null : active.Where(e => e.Treatment == ExpenseTreatment.Operating).Sum(e => e.Amount);
         return new(2, "recorded-sale-cost/1", revenue, cost, loss, trading.ReturnedGoodsWastageIncludedInCogs,

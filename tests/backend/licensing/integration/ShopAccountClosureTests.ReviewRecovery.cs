@@ -26,7 +26,10 @@ public sealed partial class ShopAccountClosureTests
         fixture.Transport.AfterCommit = async (request, response, ct) =>
         {
             if (request.RequestUri?.AbsolutePath != ShopClosuresV1.ShopPath(owner.ShopId) || !response.IsSuccessStatusCode)
+            {
                 return;
+            }
+
             originalDecision = await response.Content.ReadAsStringAsync(ct);
             throw new HttpRequestException("Fixture lost the committed reply.");
         };
@@ -52,7 +55,11 @@ public sealed partial class ShopAccountClosureTests
         await using var transaction = await holder.BeginTransactionAsync();
         fixture.Transport.BeforeDispatch = async (request, ct) =>
         {
-            if (request.RequestUri?.AbsolutePath != ShopClosuresV1.ValidationPath) return;
+            if (request.RequestUri?.AbsolutePath != ShopClosuresV1.ValidationPath)
+            {
+                return;
+            }
+
             await using var sql = new NpgsqlCommand("SELECT public.take_merchant_licence_fence(NULL::uuid, $1, false)",
                 holder, transaction);
             sql.Parameters.AddWithValue(owner.ShopId);

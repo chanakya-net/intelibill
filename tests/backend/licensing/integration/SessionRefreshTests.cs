@@ -79,7 +79,9 @@ public sealed partial class SessionRefreshTests(LicensingPostgreSqlFixture datab
         var csrf = await ReadCsrfAsync(browser);
         using var response = await browser.SendAsync(HttpMethod.Post, SignIn, new
         {
-            email = "mfa-enrollment.owner@example.test", password, otp = MfaEnrollmentTests.SignInOtp(seed, clock.GetUtcNow()),
+            email = "mfa-enrollment.owner@example.test",
+            password,
+            otp = MfaEnrollmentTests.SignInOtp(seed, clock.GetUtcNow()),
         }, csrf);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return new SignedIn(runtime, clock, settings, api, browser, csrf);

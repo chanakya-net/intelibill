@@ -86,12 +86,12 @@ internal sealed partial class Gstr3bSourceReader
             && filed.Any(period => item.ReturnPeriodValue >= period.PeriodStart.Year * 100 + period.PeriodStart.Month
                 && item.ReturnPeriodValue <= period.PeriodEnd.Year * 100 + period.PeriodEnd.Month));
         var query = from item in cases
-                                join line in db.Gstr2bLines.AsNoTracking() on item.Gstr2bLineId equals line.Id
-                                join import in db.Gstr2bImports.AsNoTracking() on line.ImportId equals import.Id
-                                where import.IsCurrent && !line.ReverseCharge && line.ItcAvailability == Gstr2bItcAvailability.Available
-                                    && (line.Section == Gstr2bSection.B2b || line.Section == Gstr2bSection.Cdnr)
-                                orderby item.ReturnPeriodValue, item.Id
-                                select new { item.Id, item.SupplierBillId, Line = line };
+                    join line in db.Gstr2bLines.AsNoTracking() on item.Gstr2bLineId equals line.Id
+                    join import in db.Gstr2bImports.AsNoTracking() on line.ImportId equals import.Id
+                    where import.IsCurrent && !line.ReverseCharge && line.ItcAvailability == Gstr2bItcAvailability.Available
+                        && (line.Section == Gstr2bSection.B2b || line.Section == Gstr2bSection.Cdnr)
+                    orderby item.ReturnPeriodValue, item.Id
+                    select new { item.Id, item.SupplierBillId, Line = line };
         var total = await query.CountAsync(ct);
         var candidates = total == 0 ? [] : await query.Take(100).ToListAsync(ct);
         var sample = candidates.Select(item => new Gstr3bReclaimSuggestionDto(item.Id, item.SupplierBillId,

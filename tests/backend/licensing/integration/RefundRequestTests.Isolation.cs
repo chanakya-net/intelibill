@@ -69,7 +69,10 @@ public sealed partial class RefundRequestTests
         await runtime.OpenAsync();
         await using var tx = await runtime.BeginTransactionAsync();
         await using (var set = new NpgsqlCommand($"SELECT set_config('app.billing_account_id', '{otherAccount:D}', true)", runtime, tx))
+        {
             await set.ExecuteNonQueryAsync();
+        }
+
         await using var count = new NpgsqlCommand("SELECT count(*) FROM public.refund_requests", runtime, tx);
         Assert.Equal(0L, (long)(await count.ExecuteScalarAsync())!);
     }

@@ -48,11 +48,17 @@ public sealed partial class ScheduledCancellationTests
             var sameWon = responses[2].StatusCode == HttpStatusCode.Conflict;
             Assert.Equal(sameWon ? HttpStatusCode.OK : HttpStatusCode.Conflict, responses[0].StatusCode);
             Assert.Equal(responses[0].StatusCode, responses[1].StatusCode);
-            if (sameWon) Assert.True(JsonElement.DeepEquals(await ReadAsync(responses[0]), await ReadAsync(responses[1])));
+            if (sameWon)
+            {
+                Assert.True(JsonElement.DeepEquals(await ReadAsync(responses[0]), await ReadAsync(responses[1])));
+            }
         }
         finally
         {
-            foreach (var response in responses) response.Dispose();
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
         }
     }
 
@@ -78,7 +84,10 @@ public sealed partial class ScheduledCancellationTests
             new(StartsAt, EndsAt, AnchorLocal: "2027-01-31 10:00:00", Grouped: true, Capacity: 101));
         var shops = Enumerable.Range(1, 101).Select(_ => Guid.NewGuid()).Order().ToArray();
         foreach (var shop in shops)
+        {
             await AffiliateAsync(fixture.Hosts, account, payer.UserId, shop, Guid.NewGuid(), term, StartsAt, EndsAt);
+        }
+
         var path = CancellationPath(account, term);
         var first = await PreviewAsync(payer, path);
         Assert.Equal(101, first.GetProperty("affectedShopCount").GetInt32());
@@ -142,7 +151,11 @@ public sealed partial class ScheduledCancellationTests
             SELECT set_config('app.billing_account_id', $1, true), set_config('app.status_shop_id', $2, true),
                 set_config('app.billing_actor_id', $3, true)
             """, connection, tx);
-        foreach (var id in new[] { account, shop, actor }) scope.Parameters.AddWithValue(id?.ToString("D") ?? "");
+        foreach (var id in new[] { account, shop, actor })
+        {
+            scope.Parameters.AddWithValue(id?.ToString("D") ?? "");
+        }
+
         await scope.ExecuteNonQueryAsync();
         await using var counts = new NpgsqlCommand("""
             SELECT concat_ws(',', (SELECT count(*) FROM scheduled_subscription_changes),

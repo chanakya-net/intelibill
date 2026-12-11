@@ -38,9 +38,19 @@ public static class SubscriptionStatusV1
         var state = NotAvailable;
         foreach (var shop in shops)
         {
-            if (shop.Synchronization?.State == "NeedsReview") return "NeedsReview";
-            if (shop.Synchronization?.State == "Pending") state = "Pending";
-            else if (shop.Synchronization?.State == "Applied" && state == NotAvailable) state = "Applied";
+            if (shop.Synchronization?.State == "NeedsReview")
+            {
+                return "NeedsReview";
+            }
+
+            if (shop.Synchronization?.State == "Pending")
+            {
+                state = "Pending";
+            }
+            else if (shop.Synchronization?.State == "Applied" && state == NotAvailable)
+            {
+                state = "Applied";
+            }
         }
         return state;
     }

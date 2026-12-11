@@ -48,7 +48,11 @@ public sealed partial class MemberSeatCapacityLicensingTests
                 """, connection);
             command.Parameters.AddWithValue("holder", holder.Pid);
             command.Parameters.AddWithValue("shopLock", ShopRootLock);
-            if ((int)(await command.ExecuteScalarAsync(timeout.Token))! >= count) return;
+            if ((int)(await command.ExecuteScalarAsync(timeout.Token))! >= count)
+            {
+                return;
+            }
+
             await Task.Delay(10, timeout.Token);
         }
     }
@@ -65,7 +69,11 @@ public sealed partial class MemberSeatCapacityLicensingTests
                 SELECT count(*)::int FROM pg_stat_activity
                 WHERE datname = current_database() AND wait_event_type = 'Lock' AND cardinality(pg_blocking_pids(pid)) > 0
                 """, connection);
-            if ((int)(await command.ExecuteScalarAsync(timeout.Token))! >= count) return;
+            if ((int)(await command.ExecuteScalarAsync(timeout.Token))! >= count)
+            {
+                return;
+            }
+
             await Task.Delay(10, timeout.Token);
         }
     }
@@ -83,7 +91,11 @@ public sealed partial class MemberSeatCapacityLicensingTests
                 WHERE wait_event_type = 'Lock' AND @holder = ANY(pg_blocking_pids(pid))
                 """, connection);
             command.Parameters.AddWithValue("holder", holder.Pid);
-            if ((int)(await command.ExecuteScalarAsync(timeout.Token))! > 0) return;
+            if ((int)(await command.ExecuteScalarAsync(timeout.Token))! > 0)
+            {
+                return;
+            }
+
             await Task.Delay(10, timeout.Token);
         }
         Assert.Fail("The request completed before it waited on the held row.");
@@ -119,7 +131,11 @@ public sealed partial class MemberSeatCapacityLicensingTests
 
         public async Task ReleaseAsync()
         {
-            if (_ended) return;
+            if (_ended)
+            {
+                return;
+            }
+
             _ended = true;
             await using var command = new NpgsqlCommand("COMMIT", _connection);
             await command.ExecuteNonQueryAsync(Ct);

@@ -45,7 +45,9 @@ internal sealed class AdminFixtureSessionHandler(
             || presented is not { Length: > 0 and <= 256 }
             || !CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(presented)),
                 Convert.FromHexString(settings.SessionDigest!)))
+        {
             return Task.FromResult(AuthenticateResult.NoResult());
+        }
 
         var mfa = settings.MfaVerifiedAt ?? clock.GetUtcNow();
         var claims = new List<Claim>
@@ -54,7 +56,10 @@ internal sealed class AdminFixtureSessionHandler(
             new(ProviderSessions.MfaVerifiedAtClaim, mfa.ToString("O", CultureInfo.InvariantCulture)),
         };
         foreach (var capability in (settings.Capabilities ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
             claims.Add(new Claim(ProviderSessions.CapabilityClaim, capability));
+        }
+
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name));
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name)));
     }

@@ -17,23 +17,35 @@ public sealed partial class TallySupplementalVouchers
         var receipts = await budget.LoadAsync(db.PaymentReceipts.Where(receipt => receipt.ShopId == window.ShopId
             && ((receipt.BusinessDate >= window.From && receipt.BusinessDate <= window.To) || reversedIds.Contains(receipt.Id))));
         if (budget.Exceeded)
+        {
             return budget.LimitError;
+        }
+
         if (receipts.Count == 0 && reversals.Count == 0)
+        {
             return Result.Success;
+        }
 
         var facts = await ReadPaymentFactsAsync(window.ShopId, receipts, budget);
         if (budget.Exceeded)
+        {
             return budget.LimitError;
+        }
+
         var reversalsByReceipt = reversals.ToLookup(reversal => reversal.ReceiptId);
         var receiptIds = receipts.Select(receipt => receipt.Id).ToHashSet();
         if (reversals.Any(reversal => !receiptIds.Contains(reversal.ReceiptId)))
+        {
             return Errors.Export.VoucherInvalid("payment reversal", "the original payment was not found");
+        }
 
         foreach (var receipt in receipts.OrderBy(receipt => receipt.Id))
         {
             var result = AddPaymentVouchers(receipt, reversalsByReceipt[receipt.Id], facts, window, vouchers);
             if (result.IsError)
+            {
                 return result.Errors;
+            }
         }
 
         return Result.Success;
@@ -87,15 +99,24 @@ public sealed partial class TallySupplementalVouchers
         var number = Number(customer ? "RCPT" : "PAY", receipt.Id);
         var tender = TenderLedger(vouchers.Ledgers, receipt.Method, receipt.BankAccountId, facts.Banks, type, number);
         if (tender.IsError)
+        {
             return tender.Errors;
+        }
+
         var parties = customer ? facts.Customers : facts.Suppliers;
         if (!parties.TryGetValue(receipt.PartyId, out var source))
+        {
             return Errors.Export.VoucherInvalid(number, "the payment party was not found");
+        }
+
         var party = vouchers.Ledgers.Party(receipt.PartyType.ToString(), receipt.PartyId, source.Name,
             source.Gstin, source.StateCode, source.Registration);
         var allocations = AllocatePayment(receipt, facts, number);
         if (allocations.IsError)
+        {
             return allocations.Errors;
+        }
+
         var id = receipt.Id.ToString("D");
         if (window.Contains(receipt.BusinessDate))
         {
@@ -108,7 +129,10 @@ public sealed partial class TallySupplementalVouchers
         {
             var reversedBills = ReverseBills(number, receipt.Amount, reversal.Amount, allocations.Value);
             if (reversedBills.IsError)
+            {
                 return reversedBills.Errors;
+            }
+
             vouchers.Rows.Add(Voucher(id + "-rev", number + "-REV", customer ? "Payment" : "Receipt", reversal.BusinessDate,
                 PaymentLines(reversal.Amount, tender.Value, party, customer, reversedBills.Value),
                 reversal.Reason, number, receipt.BusinessDate, party));
@@ -135,21 +159,36 @@ public sealed partial class TallySupplementalVouchers
         foreach (var allocation in facts.Allocations[receipt.Id].OrderBy(row => row.TargetType).ThenBy(row => row.TargetId))
         {
             if (!receipt.CanSettle(allocation.TargetType))
+            {
                 return Errors.Export.VoucherInvalid(number, "a payment allocation targets an incompatible document");
+            }
+
             totalAllocated += allocation.Amount;
             if (allocation.TargetType == PaymentAllocationTargetType.SupplierReceipt)
+            {
                 continue;
+            }
+
             var targets = allocation.TargetType == PaymentAllocationTargetType.CustomerInvoice ? facts.Invoices : facts.Bills;
             if (!targets.TryGetValue(allocation.TargetId, out var target) || target.PartyId != receipt.PartyId)
+            {
                 return Errors.Export.VoucherInvalid(number, "a payment allocation document was not found for this party");
+            }
+
             bills.Add(new(target.Number, AccountingBillKind.AgainstReference) { Amount = allocation.Amount });
         }
 
         if (totalAllocated > receipt.Amount)
+        {
             return Errors.Export.VoucherInvalid(number, "payment allocations exceed the amount recorded");
+        }
+
         var remainder = receipt.Amount - bills.Sum(bill => bill.Amount ?? 0m);
         if (remainder > 0m)
+        {
             bills.Add(new(number, AccountingBillKind.OnAccount) { Amount = remainder });
+        }
+
         return bills;
     }
 
@@ -160,9 +199,14 @@ public sealed partial class TallySupplementalVouchers
         IReadOnlyList<AccountingBillAllocation> originals)
     {
         if (reversedAmount == originalAmount)
+        {
             return ErrorOrFactory.From(originals);
+        }
+
         if (reversedAmount <= 0m || reversedAmount > originalAmount || decimal.Round(reversedAmount, 2) != reversedAmount)
+        {
             return Errors.TallyExport.AllocationSplitImpossible(number);
+        }
 
         var originalPaise = new BigInteger(originalAmount * 100m);
         var reversalPaise = new BigInteger(reversedAmount * 100m);
@@ -172,9 +216,14 @@ public sealed partial class TallySupplementalVouchers
             var part = new BigInteger((allocation.Amount ?? originalAmount) * 100m);
             var share = BigInteger.DivRem(part * reversalPaise, originalPaise, out var remainder);
             if (remainder != 0)
+            {
                 return Errors.TallyExport.AllocationSplitImpossible(number);
+            }
+
             if (share > 0)
+            {
                 split.Add(allocation with { Amount = (decimal)share / 100m });
+            }
         }
 
         return split;

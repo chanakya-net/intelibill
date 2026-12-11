@@ -81,7 +81,10 @@ public sealed class BusinessPostingPeriodConcurrencyTests(PostgreSqlTestFixture 
 
         // Schedule B: the close holds the period row; the posting waits, then is refused and writes nothing.
         using (var reopened = await SendAsync(shop, HttpMethod.Post, $"/api/posting-periods/{MonthKey(month)}/reopen", Transition("one more", "race-reopen")))
+        {
             Assert.Equal(HttpStatusCode.OK, reopened.StatusCode);
+        }
+
         var receiptsBefore = await ScalarAsync<long>("SELECT count(*) FROM operation_receipts WHERE shop_id = @shop", ("shop", shop.ShopId));
 
         await using var closeTx = await PostingTx.BeginAsync(_factory.Services, shop.ShopId);
@@ -223,7 +226,10 @@ public sealed class BusinessPostingPeriodConcurrencyTests(PostgreSqlTestFixture 
             await probe.OpenAsync();
             await using var probeTx = await probe.BeginTransactionAsync();
             await using (var timeout = new NpgsqlCommand("SET LOCAL lock_timeout = '300ms'", probe, probeTx))
+            {
                 await timeout.ExecuteNonQueryAsync();
+            }
+
             await using var lockRow = new NpgsqlCommand(
                 "SELECT id FROM posting_periods WHERE shop_id = @shop AND start_date = @start FOR UPDATE", probe, probeTx);
             lockRow.Parameters.AddWithValue("shop", shop.ShopId);

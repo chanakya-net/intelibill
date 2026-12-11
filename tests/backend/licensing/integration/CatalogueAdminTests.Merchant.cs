@@ -14,7 +14,10 @@ public sealed partial class CatalogueAdminTests
         await using var fixture = await CatalogueAdminFixture.StartAsync(database);
         var (manager, _) = await fixture.ManagerAsync();
         using (manager)
+        {
             await SaveAsync(manager, Guid.NewGuid(), MultiShop(0, ("name", Canary)), HttpStatusCode.Created);
+        }
+
         var managerId = (Guid)(await fixture.ScalarAsync(
             $"SELECT id FROM admin_identities WHERE lower(email) = lower('{AuditHistoryTests.Invitee}')"))!;
         var ownerId = (Guid)(await fixture.ScalarAsync("SELECT owner_id FROM initial_admin_bootstrap"))!;
@@ -55,7 +58,10 @@ public sealed partial class CatalogueAdminTests
         using var client = licensing.CreateClient();
         var actor = Guid.NewGuid();
         using (var created = await BillingAccountsFixture.CreateAsync(client, fixture, actor, Guid.NewGuid(), "Acme"))
+        {
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        }
+
         using (var listed = await BillingAccountsFixture.ListAsync(client, fixture, actor))
         {
             Assert.Equal(HttpStatusCode.OK, listed.StatusCode);

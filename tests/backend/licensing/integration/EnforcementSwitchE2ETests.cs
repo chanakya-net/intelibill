@@ -90,7 +90,9 @@ public sealed partial class EnforcementSwitchE2ETests(LicensingPostgreSqlFixture
 
         var (serviceId, _) = await AddServiceAsync(owner);
         using (var okSale = await client.PostAsJsonAsync("/api/sales", SaleRequest(serviceId, "switch-on-active-sale")))
+        {
             Assert.Equal(HttpStatusCode.Created, okSale.StatusCode);
+        }
 
         await AssertMemberCapacityEnforcedAsync(fixture, owner);
         await AssertSuspensionAndClosureMatrixAsync(fixture, owner, account, serviceId);
@@ -171,7 +173,9 @@ public sealed partial class EnforcementSwitchE2ETests(LicensingPostgreSqlFixture
             Assert.Equal("Licence.TradingRestricted", await CatalogueAdminFixture.CodeAsync(blocked));
         }
         using (var history = await owner.Client.GetAsync("/api/sales"))
+        {
             Assert.Equal(HttpStatusCode.OK, history.StatusCode);
+        }
 
         var securityId = await RestrictionReleaseTests.SuspendAsync(security, path, "Account", null, "Security");
         await DrainAsync(fixture);

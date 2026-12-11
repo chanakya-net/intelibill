@@ -41,7 +41,10 @@ public sealed partial class NoticeEmailDeliveryTests(LicensingPostgreSqlFixture 
             WHERE j.account_id = '{account:D}' AND j.recipient_user_id = '{owner.UserId:D}' AND j.due_at = '{due:O}'
             """;
         while (await fixture.SourceScalarAsync(query) is "Sending" && stop.Elapsed < TimeSpan.FromSeconds(5))
+        {
             await Task.Delay(50);
+        }
+
         Assert.Equal("SmtpAccepted", await fixture.SourceScalarAsync(query));
         Assert.Empty(await mailpit.ReadAsync(staff.Email));
     }
@@ -53,7 +56,10 @@ public sealed partial class NoticeEmailDeliveryTests(LicensingPostgreSqlFixture 
         {
             var captures = await mailpit.ReadAsync(recipient);
             if (captures.Length > 0)
+            {
                 return captures;
+            }
+
             await Task.Delay(100);
         }
         return await mailpit.ReadAsync(recipient);

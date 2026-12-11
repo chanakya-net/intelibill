@@ -28,18 +28,24 @@ public sealed class StockAdjustmentPoster(
 
         var batchUpdate = ApplyBatchAdjustment(batch, command);
         if (batchUpdate.IsError)
+        {
             return batchUpdate.Errors;
+        }
 
         var inventoryUpdate = ApplyInventoryAdjustment(inventory, command);
         if (inventoryUpdate.IsError)
+        {
             return inventoryUpdate.Errors;
+        }
 
         var adjustmentNumber = adjustmentNumberGenerator.Generate(
             businessClock.GetBusinessDate(performedAt, shop.BusinessTimeZoneId));
 
         var stockTransaction = BuildStockTransaction(command, batch, adjustmentNumber, performedAt);
         if (stockTransaction.IsError)
+        {
             return stockTransaction.Errors;
+        }
 
         var adjustment = BuildAdjustment(
             command,
@@ -50,7 +56,9 @@ public sealed class StockAdjustmentPoster(
             inventoryQuantityBefore,
             performedAt);
         if (adjustment.IsError)
+        {
             return adjustment.Errors;
+        }
 
         return (stockTransaction.Value, adjustment.Value);
     }
@@ -141,7 +149,9 @@ public sealed class StockAdjustmentPoster(
         InventoryAdjustmentReason reason)
     {
         if (direction == InventoryAdjustmentDirection.Increase)
+        {
             return StockTransactionType.In;
+        }
 
         return reason switch
         {

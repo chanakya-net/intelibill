@@ -444,7 +444,9 @@ public sealed class BulkIntakeAtomicityTests : IAsyncLifetime, IDisposable
         public void Arm(params string[] batchNumbers)
         {
             lock (_gate)
+            {
                 _pending.UnionWith(batchNumbers);
+            }
         }
 
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
@@ -462,7 +464,9 @@ public sealed class BulkIntakeAtomicityTests : IAsyncLifetime, IDisposable
                 foreach (var batchNumber in staged)
                 {
                     if (_pending.Remove(batchNumber))
+                    {
                         throw new InvalidOperationException("Simulated storage failure.");
+                    }
                 }
             }
 

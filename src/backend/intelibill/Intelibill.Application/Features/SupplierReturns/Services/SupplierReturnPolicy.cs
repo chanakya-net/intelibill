@@ -16,22 +16,31 @@ public static class SupplierReturnPolicy
     {
         var decision = lease.CurrentDecision();
         if (decision.EnforcedDenial() is { } denied)
+        {
             return denied;
+        }
+
         if (decision is not { Enforced: true, Outcome: LicenceOutcome.RequiresProvenSource })
+        {
             return null;
+        }
 
         var now = clock.UtcNow;
         var latestReceipt = receivedBy <= now ? receivedBy : now;
         if (receipts.Count == 0 || receipts.Any(receipt =>
             receipt.ShopId != lease.ShopId || receipt.SupplierId != supplierId ||
             receipt.ReceivedAt == default || receipt.ReceivedAt > latestReceipt))
+        {
             return SourceIneligible;
+        }
 
         if (shipment is not null && (shipment.ShopId != lease.ShopId || shipment.SupplierId != supplierId ||
             shipment.ShippedAt > now ||
             (shipment.Credit is { } credit && shipment.ShippedAt > credit.AcceptedAt) ||
             shipment.BusinessDate != clock.GetBusinessDate(shipment.ShippedAt, shipment.BusinessTimeZoneId)))
+        {
             return SourceIneligible;
+        }
 
         return null;
     }

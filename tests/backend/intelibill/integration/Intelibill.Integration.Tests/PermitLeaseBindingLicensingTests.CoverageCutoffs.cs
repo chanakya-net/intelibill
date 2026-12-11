@@ -28,9 +28,13 @@ public sealed partial class PermitLeaseBindingLicensingTests
         var grantId = RequireLicenceEvidence(lease).GetProperty("grantId").GetGuid();
         // A head the licence fence does not shorten for these cutoffs: a later term, or a basis other than Paid.
         if (cutoffKind == "exception")
+        {
             await ApplyAsync(actor.Binding, verified.AddDays(30), revision: 2, term: Guid.NewGuid());
+        }
         else
+        {
             await ApplyAsync(actor.Binding, verified.AddDays(30), revision: 2, basis: "Trial");
+        }
 
         var cutoffAt = _clock.Now.AddMinutes(30);
         var before = (await StreamSnapshotHttpAsync(client, BoundStreamUrl(leaseId, grantId, Device)))
@@ -39,9 +43,14 @@ public sealed partial class PermitLeaseBindingLicensingTests
         Assert.True(before.GetProperty("validUntil").GetDateTimeOffset() > cutoffAt);
 
         if (cutoffKind == "exception")
+        {
             await SeedExceptionCutoffAsync(actor.Binding, cutoffAt);
+        }
         else
+        {
             await SeedPreparedTransferAsync(actor.Binding, cutoffAt);
+        }
+
         _clock.Now = _clock.Now.AddMinutes(1);
         var evidence = await EvidenceAsync(actor.Shop);
         var refused = (await StreamSnapshotHttpAsync(client, BoundStreamUrl(leaseId, grantId, Device)))

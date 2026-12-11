@@ -20,8 +20,13 @@ public sealed partial class CheckoutQuoteTests
         var version = await PublishPlanAsync(fixture);
         using var clientPrice = await payer.Client.PostAsJsonAsync(OrdersPath(account), new
         {
-            operationKey = Guid.NewGuid(), planVersionId = version, period = "Month", shopIds = shops,
-            extraShops = 102, expectedRevision = 1, amountPaise = 1,
+            operationKey = Guid.NewGuid(),
+            planVersionId = version,
+            period = "Month",
+            shopIds = shops,
+            extraShops = 102,
+            expectedRevision = 1,
+            amountPaise = 1,
         });
         Assert.Equal(HttpStatusCode.BadRequest, clientPrice.StatusCode);
         Assert.Equal(0L, await fixture.CountAsync("checkout_orders"));
@@ -69,7 +74,9 @@ public sealed partial class CheckoutQuoteTests
     private static async Task SeedShopsAsync(ShopTrialFixture fixture, Merchant payer, Guid account, Guid[] shops)
     {
         foreach (var shop in shops)
+        {
             await AffiliateAsync(fixture.LicensingOwner, account, payer.UserId, shop, payer.UserId, null, ShopTrialFixture.Start.AddDays(-1), null);
+        }
     }
 
     private static async Task<Guid[]> EveryShopAsync(Merchant payer, Guid account, string suffix)

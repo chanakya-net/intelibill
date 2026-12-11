@@ -126,7 +126,9 @@ internal sealed class ShopTrialFixture(
                 {
                     clearMerchant?.Invoke();
                     if (clearLicensing is not null)
+                    {
                         await clearLicensing();
+                    }
                 });
             return new(
                 catalogue,
@@ -144,13 +146,22 @@ internal sealed class ShopTrialFixture(
         catch
         {
             if (hosts is not null)
+            {
                 await hosts.DisposeAsync();
+            }
+
             manager?.Dispose();
             key?.Dispose();
             if (catalogue is not null)
+            {
                 await catalogue.DisposeAsync();
+            }
+
             if (ownsSlot)
+            {
                 leasedSlot.Dispose();
+            }
+
             throw;
         }
     }
@@ -169,8 +180,12 @@ internal sealed class ShopTrialFixture(
     {
         var catalogueSettings = CataloguePublicationTests.LocalSettings();
         if (setup?.UseDeliveryOnCatalogue == true)
+        {
             foreach (var (name, value) in setup.LicensingSettings)
+            {
                 catalogueSettings[name] = value;
+            }
+        }
 
         // Each fixture host has its own ephemeral protection keys. The planner and SMTP worker share the licensing host.
         catalogueSettings["BillingEmail:RunInBackground"] = "false";
@@ -224,9 +239,14 @@ internal sealed class ShopTrialFixture(
             {
                 services.AddKeyedSingleton<TimeProvider>(AccessStatusFixture.StatusClockKey, businessClock);
                 if (!publishEntitlements)
+                {
                     services.AddPreEntitlementPublisher();
+                }
+
                 if (setup?.UseDeliveryOnCatalogue == true)
+                {
                     ConfigureLicensingExtensions(services, setup, useDelivery, liveDelivery);
+                }
             },
             prepareProvider: prepareProvider,
             slot: slot);
@@ -292,14 +312,22 @@ internal sealed class ShopTrialFixture(
                 services.AddKeyedSingleton<TimeProvider>(AccessStatusFixture.StatusClockKey, businessClock);
                 services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, businessClock);
                 if (!publishEntitlements)
+                {
                     services.AddPreEntitlementPublisher();
+                }
+
                 if (setup is not null)
+                {
                     ConfigureLicensingExtensions(services, setup, useDelivery, liveDelivery);
+                }
             },
             clock: prepareProvider ? null : TimeProvider.System,
             settings: settings);
         if (browser)
+        {
             licensing.UseKestrel(options => options.Listen(System.Net.IPAddress.Loopback, 0));
+        }
+
         return (licensing, true, null);
     }
 
@@ -324,8 +352,12 @@ internal sealed class ShopTrialFixture(
             [$"{ShopTrialsV1.DeliverySection}:LocalKeyId"] = "trial-fixture",
         };
         if (setup is not null)
+        {
             foreach (var (name, value) in setup.MerchantSettings)
+            {
                 merchantSettings[name] = value;
+            }
+        }
 
         var activeBillingHints = string.Equals(
             merchantSettings.GetValueOrDefault("BillingChangeHints:Enabled"),
@@ -356,15 +388,21 @@ internal sealed class ShopTrialFixture(
             {
                 services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, businessClock);
                 if (useDelivery)
+                {
                     EntitlementDeliveryFixture.Configure(
                         services, setup!.Transport!, setup.MerchantTraffic!, licensing: false, liveDelivery);
+                }
+
                 setup?.ConfigureMerchant?.Invoke(services);
                 // Register the unkeyed TimeProvider after all keyed clock descriptors so Lamar resolves it as default.
                 services.AddSingleton<TimeProvider>(prepareProvider ? signing.Clock : TimeProvider.System);
             },
             settings: merchantSettings);
         if (browser)
+        {
             merchant.UseKestrel(options => options.Listen(System.Net.IPAddress.Loopback, 0));
+        }
+
         return (merchant, true, null);
     }
 
@@ -380,9 +418,15 @@ internal sealed class ShopTrialFixture(
             services.AddKeyedSingleton<TimeProvider>("pending-payment-lease", checkoutClock);
         }
         if (useDelivery)
+        {
             EntitlementDeliveryFixture.Configure(services, setup.Transport!, setup.LicensingTraffic!, licensing: true, liveDelivery);
+        }
+
         if (setup.RazorpayHandler is { } razorpayHandler)
+        {
             services.AddHttpClient("razorpay-gateway").ConfigurePrimaryHttpMessageHandler(() => razorpayHandler);
+        }
+
         setup.ConfigureLicensing?.Invoke(services);
     }
 
@@ -396,8 +440,13 @@ internal sealed class ShopTrialFixture(
     {
         var settings = signing.LicensingSettings();
         if (approve)
+        {
             foreach (var (name, value) in CataloguePublicationTests.LocalSettings())
+            {
                 settings[name] = value;
+            }
+        }
+
         settings[$"{ShopTrialsV1.DeliverySection}:PublicKeys:trial-fixture"] = key.ExportSubjectPublicKeyInfoPem();
         settings["LicensingDatabase:MaxPoolSize"] = "8";
         if (browser)
@@ -405,12 +454,20 @@ internal sealed class ShopTrialFixture(
             var admin = catalogue.Api.Services.GetRequiredService<IConfiguration>();
             settings["AdminMfa:ActiveKeyId"] = admin["AdminMfa:ActiveKeyId"];
             foreach (var material in admin.GetSection("AdminMfa:Keys").GetChildren())
+            {
                 settings[material.Path] = material.Value;
+            }
+
             settings["AdminSessions:SigningKey"] = admin["AdminSessions:SigningKey"];
         }
         if (setup is not null)
+        {
             foreach (var (name, value) in setup.LicensingSettings)
+            {
                 settings[name] = value;
+            }
+        }
+
         QuietIdleWorkers(settings);
         return settings;
     }
@@ -473,12 +530,16 @@ internal sealed class ShopTrialFixture(
             deliveryKey.Dispose();
             await catalogue.DisposeAsync();
             if (ownsSlot && slot.NestedMerchantDatabaseName is { } nestedMerchant)
+            {
                 await Hosts.Database.DropDatabaseAsync(nestedMerchant);
+            }
         }
         finally
         {
             if (ownsSlot)
+            {
                 slot.Dispose();
+            }
         }
     }
 

@@ -23,7 +23,10 @@ public sealed partial class SupplierReturnGateLicensingTests
         await AddMemberAsync(host, owner, staff, source.Shop, "Staff");
         await PostAsync(owner, $"/api/suppliers/{source.Supplier}/payments", new
         {
-            amount = 1000, paymentDate = BusinessCalendar.DateOf(_clock.Now), operationKey = NewKey(), method = "Cash",
+            amount = 1000,
+            paymentDate = BusinessCalendar.DateOf(_clock.Now),
+            operationKey = NewKey(),
+            method = "Cash",
             allocations = new[] { new { targetId = source.Receipt, amount = 1000 } },
         });
         var end = _clock.Now.AddMinutes(1);

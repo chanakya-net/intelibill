@@ -19,7 +19,9 @@ internal sealed class EntitlementDeliveryTraffic(bool countAll = false) : IStart
         if (countAll || path == EntitlementSnapshotsV1.SnapshotPath ||
             path == EntitlementSnapshotsV1.AcknowledgementPath ||
             path == EntitlementSnapshotsV1.ReconciliationPath)
+        {
             Interlocked.Increment(ref _count);
+        }
     }
 
     public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
@@ -54,11 +56,19 @@ internal sealed class EntitlementDeliveryTransport : IDisposable
     internal async Task ObserveResponseAsync(HttpRequestMessage request, HttpResponseMessage response, CancellationToken ct)
     {
         if (AfterCommit is { } fault)
+        {
             await fault(request, response, ct);
+        }
+
         if (ResponseObserved is not { } observers)
+        {
             return;
+        }
+
         foreach (Func<HttpRequestMessage, HttpResponseMessage, CancellationToken, Task> observer in observers.GetInvocationList())
+        {
             await observer(request, response, ct);
+        }
     }
 
     internal void AddSettings(Dictionary<string, string?> settings, bool licensing)
@@ -92,11 +102,17 @@ internal sealed class EntitlementDeliveryTransport : IDisposable
             var next = licensing ? fixture._toMerchant : fixture._toLicensing;
             var origin = licensing ? fixture._merchantOrigin : fixture._licensingOrigin;
             if (next is null || origin is null)
+            {
                 return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            }
+
             request.RequestUri = new Uri(origin, request.RequestUri!.PathAndQuery);
             fixture.BeforeSend?.Invoke(request);
             if (fixture.BeforeDispatch is { } dispatch)
+            {
                 await dispatch(request, cancellationToken);
+            }
+
             var response = await next.SendAsync(request, cancellationToken);
             try
             {
@@ -129,7 +145,11 @@ internal sealed class EntitlementDeliveryTransport : IDisposable
     {
         var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(body) };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (token is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
         return request;
     }
 

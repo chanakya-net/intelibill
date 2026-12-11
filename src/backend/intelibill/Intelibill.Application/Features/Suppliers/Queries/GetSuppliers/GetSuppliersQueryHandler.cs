@@ -16,11 +16,15 @@ public sealed class GetSuppliersQueryHandler(
     {
         var caller = await userRepository.GetByIdWithDetailsAsync(query.UserId, cancellationToken);
         if (caller is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var callerMembership = caller.ShopMemberships.FirstOrDefault(sm => sm.ShopId == query.ActiveShopId && sm.IsActive);
         if (callerMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var suppliers = await supplierRepository.GetByShopIdAsync(query.ActiveShopId, query.IncludeSystem, cancellationToken);
 

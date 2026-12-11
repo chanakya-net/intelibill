@@ -36,7 +36,9 @@ public sealed class CustomerCapacityChangeQuoteController(IMessageBus bus) : Con
             proof,
             CapacityChangeQuotesV1.MaxCreateBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new CreateCapacityChangeQuoteCommand(proof, account, term, request);
         var result = await bus.InvokeAsync<ErrorOr<CapacityChangeQuoteCreation>>(command, ct);
@@ -62,7 +64,9 @@ public sealed class CustomerCapacityChangeQuoteController(IMessageBus bus) : Con
             proof,
             CapacityChangeQuotesV1.MaxCreateBytes,
             ct) is not { } request)
+        {
             return MerchantDelegationRequest.Invalid(HttpContext);
+        }
 
         var command = new ConvertCapacityQuoteCommand(proof, account, term, quote, request);
         return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CheckoutQuoteV1>>(command, ct));

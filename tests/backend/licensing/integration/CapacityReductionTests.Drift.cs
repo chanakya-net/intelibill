@@ -39,7 +39,10 @@ public sealed partial class CapacityReductionTests
             AnchorLocal: anchor.LocalStart.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)));
         var shops = new[] { payer, shop1, shop2 };
         foreach (var shop in shops)
+        {
             await EntitlementDeliveryFixture.LinkAsync(account, payer, shop, term);
+        }
+
         var package = new Package(payer, account, shops, Guid.Empty);
 
         var delivery = fixture.Checkout.Delivery;
@@ -251,7 +254,11 @@ public sealed partial class CapacityReductionTests
                 SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'advisory'
                     AND query LIKE '%take_merchant_licence_fence%' AND cardinality(pg_blocking_pids(pid)) > 0
                 """);
-            if ((long)n! >= count) return;
+            if ((long)n! >= count)
+            {
+                return;
+            }
+
             await Task.Delay(10, limit.Token);
         }
     }

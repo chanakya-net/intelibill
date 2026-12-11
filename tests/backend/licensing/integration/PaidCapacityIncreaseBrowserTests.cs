@@ -67,13 +67,25 @@ public sealed class PaidCapacityIncreaseBrowserTests(LicensingPostgreSqlFixture 
         Assert.Equal(0, process.Process.ExitCode);
         var result = new
         {
-            sha, buildId = manifest.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
-            originalOrder = original.OrderId, original.AnchorLocal, original.PreviewEndsAt,
-            termId = run.Term, paidThrough = term.GetProperty("paidThrough").GetDateTimeOffset(),
-            capacity = term.GetProperty("purchasedCapacity").GetInt32(), increaseOrder = order,
-            amountPaise = 10862, simulatorVerifiedPayments = 1, attempts = 1, confirmations = 1, terms = 1,
-            disposition = review ? "PaidNeedsReview" : "Applied", browser = "Chromium",
-            screenshot = "paid-capacity.png", passed = 1, skipped = 0,
+            sha,
+            buildId = manifest.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
+            originalOrder = original.OrderId,
+            original.AnchorLocal,
+            original.PreviewEndsAt,
+            termId = run.Term,
+            paidThrough = term.GetProperty("paidThrough").GetDateTimeOffset(),
+            capacity = term.GetProperty("purchasedCapacity").GetInt32(),
+            increaseOrder = order,
+            amountPaise = 10862,
+            simulatorVerifiedPayments = 1,
+            attempts = 1,
+            confirmations = 1,
+            terms = 1,
+            disposition = review ? "PaidNeedsReview" : "Applied",
+            browser = "Chromium",
+            screenshot = "paid-capacity.png",
+            passed = 1,
+            skipped = 0,
         };
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "build-and-postgres.json"), JsonSerializer.Serialize(result), ct);
     }
@@ -82,7 +94,10 @@ public sealed class PaidCapacityIncreaseBrowserTests(LicensingPostgreSqlFixture 
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["PAID_CAPACITY_INCREASE_OUTCOME"] = review ? "review" : "applied";
         start.Environment["NODE_PATH"] = Path.Combine(run.Frontend, "node_modules");
         start.Environment["PAID_CAPACITY_INCREASE_MERCHANT_WEB"] = origin;
@@ -97,12 +112,19 @@ public sealed class PaidCapacityIncreaseBrowserTests(LicensingPostgreSqlFixture 
         var stdout = browser.Process.StandardOutput.ReadToEndAsync(ct);
         var stderr = browser.Process.StandardError.ReadToEndAsync(ct);
         while (!File.Exists(Path.Combine(run.Evidence, "captured.txt")) && !browser.Process.HasExited)
+        {
             await Task.Delay(100, ct);
+        }
+
         if (!browser.Process.HasExited)
         {
             await fixture.Checkout.Delivery.DrainAsync(true);
             await fixture.Checkout.Delivery.DrainAsync(false);
-            if (review) fixture.At(CapacityIncreaseQuoteTests.February14.AddMinutes(5));
+            if (review)
+            {
+                fixture.At(CapacityIncreaseQuoteTests.February14.AddMinutes(5));
+            }
+
             await fixture.Checkout.Delivery.DrainAsync(true);
             await fixture.Checkout.Delivery.DrainAsync(false);
         }
@@ -110,7 +132,11 @@ public sealed class PaidCapacityIncreaseBrowserTests(LicensingPostgreSqlFixture 
         var report = await stdout;
         output.WriteLine(report);
         var raw = Path.Combine(run.Evidence, "playwright");
-        if (Directory.Exists(raw)) Directory.Delete(raw, recursive: true);
+        if (Directory.Exists(raw))
+        {
+            Directory.Delete(raw, recursive: true);
+        }
+
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "paid-capacity-playwright.log"), report, ct);
         Assert.True(browser.Process.ExitCode == 0 && report.Contains("1 passed", StringComparison.Ordinal)
             && !report.Contains("skipped", StringComparison.OrdinalIgnoreCase), report + await stderr);
@@ -127,6 +153,8 @@ internal sealed class PaidCapacityIncreaseBrowserTheoryAttribute : TheoryAttribu
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("PAID_CAPACITY_INCREASE_RUN_BROWSER") != "1")
+        {
             Skip = "Set PAID_CAPACITY_INCREASE_RUN_BROWSER=1 after building the shipping merchant application.";
+        }
     }
 }

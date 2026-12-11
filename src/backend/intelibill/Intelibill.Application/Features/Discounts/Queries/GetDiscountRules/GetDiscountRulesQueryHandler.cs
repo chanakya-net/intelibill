@@ -23,15 +23,21 @@ public sealed class GetDiscountRulesQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.UserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var pageNumber = query.PageNumber <= 0 ? 1 : query.PageNumber;
         var pageSize = query.PageSize <= 0 ? 20 : Math.Min(query.PageSize, MaxPageSize);
@@ -44,7 +50,9 @@ public sealed class GetDiscountRulesQueryHandler(
         filtered = ApplyStatus(filtered, query.Status, now);
 
         if (query.RuleType.HasValue)
+        {
             filtered = filtered.Where(r => r.RuleType == query.RuleType.Value);
+        }
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -96,9 +104,21 @@ public sealed class GetDiscountRulesQueryHandler(
 
     private static int StatusRank(DiscountRule rule, DateTimeOffset now)
     {
-        if (!rule.IsActive) return 3;
-        if (rule.StartsAt is not null && rule.StartsAt > now) return 2;
-        if (rule.EndsAt is not null && rule.EndsAt <= now) return 4;
+        if (!rule.IsActive)
+        {
+            return 3;
+        }
+
+        if (rule.StartsAt is not null && rule.StartsAt > now)
+        {
+            return 2;
+        }
+
+        if (rule.EndsAt is not null && rule.EndsAt <= now)
+        {
+            return 4;
+        }
+
         return 1;
     }
 

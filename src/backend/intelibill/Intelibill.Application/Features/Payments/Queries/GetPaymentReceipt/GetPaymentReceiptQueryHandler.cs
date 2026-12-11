@@ -18,11 +18,15 @@ public sealed class GetPaymentReceiptQueryHandler(
         var authorized = await PaymentAuthorization.RequireOwnerOrManagerAsync(
             userRepository, query.ActorUserId, query.ActiveShopId, cancellationToken);
         if (authorized.IsError)
+        {
             return authorized.Errors;
+        }
 
         var receipt = await receiptRepository.GetByShopAndIdAsync(query.ActiveShopId, query.ReceiptId, cancellationToken);
         if (receipt is null)
+        {
             return Errors.Payment.ReceiptNotFound;
+        }
 
         return await dtoBuilder.BuildAsync(receipt, cancellationToken);
     }

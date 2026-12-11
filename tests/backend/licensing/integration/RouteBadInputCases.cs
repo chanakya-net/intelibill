@@ -42,9 +42,14 @@ internal static class RouteBadInputCases
         {
             var row = await RouteInventoryRows.DescribeAsync(endpoint, policies, "-");
             if (row.Kind != "business")
+            {
                 continue;
+            }
+
             foreach (var method in row.Methods.Split(','))
+            {
                 cases.AddRange(Build(endpoint, row, method).Select(item => (Group(endpoint), item)));
+            }
         }
 
         return cases;
@@ -53,9 +58,14 @@ internal static class RouteBadInputCases
     internal static string Caller(RouteInventoryRows.Row row)
     {
         if (row.Anonymous != "-" || row.Authorization == "-")
+        {
             return Anonymous;
+        }
+
         if (LicensingRouteInventoryTests.IsDelegated(row))
+        {
             return MerchantDelegation;
+        }
         // Pending MFA enrollment has no reusable caller here, so those routes are exercised without one.
         return row.Authorization.Contains(ProviderScheme, StringComparison.Ordinal) ? ProviderOwner : Anonymous;
     }
@@ -65,24 +75,41 @@ internal static class RouteBadInputCases
     {
         yield return Anonymous;
         if (caller == Anonymous)
+        {
             yield break;
+        }
+
         yield return WellFormed;
         if (path.Contains(":guid", StringComparison.Ordinal) || path.Contains(":int", StringComparison.Ordinal))
+        {
             yield return "malformed-route-value";
+        }
+
         if (!BodyMethods.Contains(method))
+        {
             yield break;
+        }
+
         var judged = BodyCases.Concat(RequestBodyShapes.GenericCases.Select(item => item.Name));
         if (caller != ProviderOwner)
         {
             foreach (var name in judged)
+            {
                 yield return name;
+            }
+
             yield break;
         }
 
         foreach (var name in BodyCases.Take(3))
+        {
             yield return name;
+        }
+
         foreach (var name in judged.Prepend(WellFormed))
+        {
             yield return OperatorPrefix + name;
+        }
     }
 
     private static IEnumerable<JsonObject> Build(RouteEndpoint endpoint, RouteInventoryRows.Row row, string method)
@@ -94,14 +121,22 @@ internal static class RouteBadInputCases
         yield return Case(route, Anonymous, Anonymous, method, path,
             hasBody && caller == Anonymous ? ("application/json", "{}") : null);
         if (caller == Anonymous)
+        {
             yield break;
+        }
 
         yield return Case(route, WellFormed, caller, method, path, BodyFor(hasBody));
         if (method == "GET")
+        {
             yield return Accepting(Case(route, "accept-xml", caller, method, path, null), "application/xml");
+        }
+
         var malformedPath = ConcretePath(endpoint.RoutePattern, malformed: true);
         if (malformedPath != path)
+        {
             yield return Case(route, "malformed-route-value", caller, method, malformedPath, BodyFor(hasBody));
+        }
+
         foreach (var (name, type) in TypedQueryParameters(endpoint))
         {
             yield return Case(route, "bad-query-" + name, caller, method, path + "?" + name + "=abc", BodyFor(hasBody));
@@ -111,9 +146,14 @@ internal static class RouteBadInputCases
         }
 
         if (!hasBody)
+        {
             yield break;
+        }
+
         foreach (var item in BodyVariants(endpoint, route, caller, method, path))
+        {
             yield return item;
+        }
     }
 
     private static IEnumerable<JsonObject> BodyVariants(RouteEndpoint endpoint, string route, string caller, string method,
@@ -126,15 +166,23 @@ internal static class RouteBadInputCases
         foreach (var (who, prefix) in callers)
         {
             if (who == ProviderOperator)
+            {
                 yield return Case(route, prefix + WellFormed, who, method, path, BodyFor(true));
+            }
+
             yield return Case(route, prefix + "empty-body", who, method, path, ("application/json", ""));
             yield return Case(route, prefix + "malformed-json", who, method, path, ("application/json", "{\"broken\":"));
             yield return Case(route, prefix + "wrong-media-type", who, method, path, ("text/plain", "{}"));
             if (who == ProviderOwner)
+            {
                 continue;
+            }
+
             yield return Case(route, prefix + "missing-media-type", who, method, path, (null, "{}"));
             foreach (var (name, body) in RequestBodyShapes.GenericCases.Concat(shapes))
+            {
                 yield return Case(route, prefix + name, who, method, path, ("application/json", body));
+            }
         }
     }
 
@@ -148,18 +196,18 @@ internal static class RouteBadInputCases
 
     private static JsonObject Case(string route, string name, string caller, string method, string path,
         (string? ContentType, string Body)? body) => new()
-    {
-        ["route"] = route,
-        ["case"] = name,
-        ["caller"] = caller,
-        ["request"] = new JsonObject
         {
-            ["method"] = method,
-            ["path"] = path,
-            ["contentType"] = body?.ContentType,
-            ["body"] = body?.Body,
-        },
-    };
+            ["route"] = route,
+            ["case"] = name,
+            ["caller"] = caller,
+            ["request"] = new JsonObject
+            {
+                ["method"] = method,
+                ["path"] = path,
+                ["contentType"] = body?.ContentType,
+                ["body"] = body?.Body,
+            },
+        };
 
     internal static string ConcretePath(RoutePattern pattern, bool malformed)
     {
@@ -226,7 +274,10 @@ internal static class RouteBadInputCases
     {
         var type = EndpointMethods.Get(endpoint)?.DeclaringType;
         while (type?.DeclaringType is not null)
+        {
             type = type.DeclaringType;
+        }
+
         return type?.Name ?? "Unattributed";
     }
 }

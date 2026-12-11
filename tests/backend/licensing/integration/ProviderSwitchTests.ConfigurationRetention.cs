@@ -46,8 +46,11 @@ public sealed partial class ProviderSwitchTests
         foreach (var sql in new[] { "UPDATE public.payment_provider_bindings SET webhook_reference = 'mutated-ref'",
             "DELETE FROM public.payment_provider_bindings", "TRUNCATE public.payment_provider_bindings",
             "DELETE FROM public.payment_provider_selections", "DELETE FROM public.payment_provider_routing" })
+        {
             Assert.Equal("55000", (await Assert.ThrowsAsync<PostgresException>(() =>
                 LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, sql))).SqlState);
+        }
+
         var denied = await Assert.ThrowsAsync<PostgresException>(() => LicensingPostgreSqlFixture.ExecuteAsync(
             fixture.Hosts.Fixture.Runtime, """
                 INSERT INTO public.payment_provider_bindings (pin, profile_id, registered_at)

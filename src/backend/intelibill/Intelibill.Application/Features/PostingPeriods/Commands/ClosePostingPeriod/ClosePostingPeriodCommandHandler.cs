@@ -32,7 +32,9 @@ public sealed class ClosePostingPeriodCommandHandler(
     {
         var validation = Validator.Validate(command);
         if (!validation.IsValid)
+        {
             return validation.Errors.Select(e => Error.Validation(e.ErrorCode, e.ErrorMessage)).ToList();
+        }
 
         var runner = new PostingPeriodTransitionRunner(shopRepository, periodRepository, operationExecutor, unitOfWork, businessClock, authority);
         return await runner.RunAsync(

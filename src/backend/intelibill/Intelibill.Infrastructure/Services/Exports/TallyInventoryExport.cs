@@ -29,34 +29,51 @@ internal sealed partial class TallyInventoryExport(ApplicationDbContext db) : IT
             TallyBusinessDates.EndUtc(toInclusive, shopTimeZone));
         var receiptCheck = await VerifyReceivedLotsAsync(period, budget, ct);
         if (receiptCheck.IsError)
+        {
             return receiptCheck.Errors;
+        }
 
         var offlineCheck = await VerifyOfflineStockAsync(period, budget, ct);
         if (offlineCheck.IsError)
+        {
             return offlineCheck.Errors;
+        }
 
         var sales = await ReadSalesAsync(shopId, VoucherIds(vouchers, "Sales"), budget, salesLedger, ct);
         if (sales.IsError)
+        {
             return sales.Errors;
+        }
 
         var purchases = await ReadPurchasesAsync(period, VoucherIds(vouchers, "Purchase"), budget, purchaseLedger, ct);
         if (purchases.IsError)
+        {
             return purchases.Errors;
+        }
 
         var adjustments = await ReadAdjustmentsAsync(period, budget, ct);
         if (adjustments.IsError)
+        {
             return adjustments.Errors;
+        }
 
         var physicalReturns = await ReadReturnsAsync(period, budget, ct);
         if (physicalReturns.IsError)
+        {
             return physicalReturns.Errors;
+        }
 
         var freeSales = await ReadFreeSalesAsync(period, budget, ct);
         if (freeSales.IsError)
+        {
             return freeSales.Errors;
+        }
+
         var freePurchases = await ReadFreePurchasesAsync(period, budget, ct);
         if (freePurchases.IsError)
+        {
             return freePurchases.Errors;
+        }
 
         var allocations = sales.Value.Concat(purchases.Value).ToLookup(row => row.VoucherId.ToString("D"), row => row.Line);
         var allVouchers = vouchers.Select(voucher => allocations.Contains(voucher.RemoteId)
@@ -93,7 +110,9 @@ internal sealed partial class TallyInventoryExport(ApplicationDbContext db) : IT
                     && db.SupplierBillLines.Any(line => line.ShopId == period.ShopId && line.SupplierBillId == bill.Id
                         && line.ReceiptValueId == row.Id))), ct);
         if (receipts.IsError)
+        {
             return receipts.Errors;
+        }
 
         var missing = receipts.Value.Count(billed => !billed);
         return missing == 0 ? Result.Success : Errors.TallyExport.ItemModeUnbilledStock(missing);
@@ -119,7 +138,9 @@ internal sealed partial class TallyInventoryExport(ApplicationDbContext db) : IT
                 .OrderBy(issue => issue.Id)
                 .Select(issue => issue.Id), ct);
         if (issues.IsError)
+        {
             return issues.Errors;
+        }
 
         return issues.Value.Count == 0
             ? Result.Success
@@ -134,7 +155,9 @@ internal sealed partial class TallyInventoryExport(ApplicationDbContext db) : IT
                 .OrderBy(sale => sale.Id)
                 .Select(sale => new { sale.Id, sale.InvoiceDocument }), ct);
         if (sales.IsError)
+        {
             return sales.Errors;
+        }
 
         var goods = await budget.ReadAsync(
             from line in db.SaleItems.AsNoTracking()
@@ -145,7 +168,9 @@ internal sealed partial class TallyInventoryExport(ApplicationDbContext db) : IT
             select new SaleStockLine(line.SaleId, line.Id, item.Id, line.InventoryBatchId!.Value,
                 item.UnitCode, item.QuantityScale, line.Quantity, line.TaxableAmount, line.TaxRatePercent), ct);
         if (goods.IsError)
+        {
             return goods.Errors;
+        }
 
         var frozen = sales.Value.ToDictionary(sale => sale.Id, sale => (sale.InvoiceDocument?.Lines ?? [])
             .Where(line => line.SaleItemId.HasValue).ToDictionary(line => line.SaleItemId!.Value));
@@ -165,7 +190,9 @@ internal sealed partial class TallyInventoryExport(ApplicationDbContext db) : IT
         var stock = await ReadPurchaseStockAsync(period,
             db.SupplierBills.AsNoTracking().Where(bill => voucherIds.Contains(bill.Id)), budget, ct);
         if (stock.IsError)
+        {
             return stock.Errors;
+        }
 
         var allocations = new List<InventoryAllocation>();
         foreach (var row in stock.Value)
@@ -192,16 +219,23 @@ internal sealed partial class TallyInventoryExport(ApplicationDbContext db) : IT
             orderby line.SupplierBillId, line.LineNumber
             select new PurchaseStockLine(bill, line, lot, item.UnitCode, item.QuantityScale), ct);
         if (stock.IsError)
+        {
             return stock.Errors;
+        }
 
         foreach (var row in stock.Value)
         {
             if (row.Lot.ReceivedAt < period.Start || row.Lot.ReceivedAt >= period.End)
+            {
                 return Errors.Export.VoucherInvalid(
                     row.Bill.SupplierDocumentNumber, "the linked receipt is outside the selected item-invoice export window");
+            }
+
             if ((row.Line.ItemId.HasValue && row.Line.ItemId != row.Lot.ItemId)
                 || row.Line.Quantity != row.Lot.ReceivedQuantity)
+            {
                 return Errors.Export.VoucherInvalid(row.Bill.SupplierDocumentNumber, "stock quantities do not match the linked receipt");
+            }
         }
 
         return stock.Value;

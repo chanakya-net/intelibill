@@ -40,24 +40,34 @@ public sealed class RecordCustomerPaymentCommandHandler(
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null || !actorMembership.IsActive)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Customer.UserIsNotOwnerOrManager;
+        }
 
         var customer = await customerRepository.GetByShopAndIdAsync(command.ActiveShopId, command.CustomerId, cancellationToken);
         if (customer is null)
+        {
             return Errors.Customer.CustomerNotFound;
+        }
 
         if (command.BankAccountId is { } bankAccountId)
         {
             var bankAccount = await bankAccountRepository.GetByIdAsync(bankAccountId, cancellationToken);
             if (bankAccount is null || bankAccount.ShopId != command.ActiveShopId)
+            {
                 return Errors.Payment.BankAccountNotFound;
+            }
         }
 
         var allocations = command.Allocations ?? [];
@@ -99,20 +109,34 @@ public sealed class RecordCustomerPaymentCommandHandler(
         CancellationToken cancellationToken)
     {
         var licence = await licenceFence.EnterAsync(command.ActiveShopId, LicenceAction.DueSettlement, cancellationToken);
-        if (licence.IsError) return licence.Errors;
-        if (PaymentCompletionPolicy.Denial(licence.Value.CurrentDecision()) is { } denied) return denied;
+        if (licence.IsError)
+        {
+            return licence.Errors;
+        }
+
+        if (PaymentCompletionPolicy.Denial(licence.Value.CurrentDecision()) is { } denied)
+        {
+            return denied;
+        }
 
         // The payment is dated by the caller; its month must be open, and stays so until this commits.
         var fence = await postingPeriodPolicy.AuthorizeForWriteAsync(command.ActiveShopId, command.PaymentDate, cancellationToken);
         if (fence.IsError)
+        {
             return fence.Errors;
+        }
 
         var acquired = await AcquireTillSessionAsync(command, cancellationToken);
-        if (acquired.IsError) return acquired.Errors;
+        if (acquired.IsError)
+        {
+            return acquired.Errors;
+        }
 
         var locked = await LockCustomerAndTargetsAsync(command, allocationRequests, cancellationToken);
         if (locked.IsError)
+        {
             return locked.Errors;
+        }
 
         var paymentEntryResult = CustomerLedgerEntry.Create(
             command.ActiveShopId,
@@ -125,27 +149,39 @@ public sealed class RecordCustomerPaymentCommandHandler(
             command.ActorUserId);
 
         if (paymentEntryResult.IsError)
+        {
             return paymentEntryResult.Errors;
+        }
 
         var paymentEntry = paymentEntryResult.Value;
         var receiptResult = RecordReceipt(command, paymentEntry);
         if (receiptResult.IsError)
+        {
             return receiptResult.Errors;
+        }
 
         var receipt = receiptResult.Value;
         var allocations = await receiptPoster.PlanAllocationsAsync(receipt, allocationRequests, command.ActorUserId, cancellationToken);
         if (allocations.IsError)
+        {
             return allocations.Errors;
+        }
 
         var permitted = await completionPolicy.CheckSettlementAsync(licence.Value, receipt, allocationRequests, cancellationToken);
-        if (permitted.IsError) return permitted.Errors;
+        if (permitted.IsError)
+        {
+            return permitted.Errors;
+        }
 
         await StagePaymentAsync(paymentEntry, receipt, allocations.Value, cancellationToken);
 
         if (acquired.Value is { } session)
         {
             var appended = await AppendTillMovementAsync(session, command, receipt, cancellationToken);
-            if (appended.IsError) return appended.Errors;
+            if (appended.IsError)
+            {
+                return appended.Errors;
+            }
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -168,9 +204,16 @@ public sealed class RecordCustomerPaymentCommandHandler(
         CancellationToken cancellationToken)
     {
         var gate = await tillPosting.GateAsync(command.ActiveShopId, cancellationToken);
-        if (gate.IsError) return gate.Errors;
+        if (gate.IsError)
+        {
+            return gate.Errors;
+        }
+
         if (gate.Value && command.Method is (null or ReceiptTenderMethod.UnknownRecordedMethod))
+        {
             return Errors.Till.TenderRequired;
+        }
+
         return await tillPosting.AcquireAsync(
             command.ActiveShopId,
             command.ActorUserId,

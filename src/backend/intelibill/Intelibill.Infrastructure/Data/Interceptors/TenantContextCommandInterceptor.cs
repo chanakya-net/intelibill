@@ -34,7 +34,9 @@ internal sealed class TenantContextCommandInterceptor(ICurrentSessionContext ses
     public override DbDataReader ReaderExecuted(DbCommand command, CommandExecutedEventData eventData, DbDataReader result)
     {
         if (CarriesContext(command))
+        {
             result.NextResult();
+        }
 
         return result;
     }
@@ -46,7 +48,9 @@ internal sealed class TenantContextCommandInterceptor(ICurrentSessionContext ses
         CancellationToken cancellationToken = default)
     {
         if (CarriesContext(command))
+        {
             await result.NextResultAsync(cancellationToken);
+        }
 
         return result;
     }
@@ -77,7 +81,9 @@ internal sealed class TenantContextCommandInterceptor(ICurrentSessionContext ses
         InterceptionResult<object> result)
     {
         if (!Prepend(command, eventData))
+        {
             return result;
+        }
 
         // Raw SQL reason: PostgreSQL tenant settings must accompany this statement or transaction without leaking through pooled
         // connections.
@@ -93,7 +99,9 @@ internal sealed class TenantContextCommandInterceptor(ICurrentSessionContext ses
         CancellationToken cancellationToken = default)
     {
         if (!Prepend(command, eventData))
+        {
             return result;
+        }
 
         // Raw SQL reason: PostgreSQL tenant settings must accompany this statement or transaction without leaking through pooled
         // connections.
@@ -107,10 +115,14 @@ internal sealed class TenantContextCommandInterceptor(ICurrentSessionContext ses
     private bool Prepend(DbCommand command, CommandEventData eventData)
     {
         if (command.Transaction is not null || eventData.Context?.Database.CurrentTransaction is not null)
+        {
             return false;
+        }
 
         if (CarriesContext(command))
+        {
             return true;
+        }
 
         // Raw SQL reason: PostgreSQL tenant settings must accompany this statement or transaction without leaking through pooled
         // connections.

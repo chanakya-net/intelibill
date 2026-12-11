@@ -53,11 +53,17 @@ internal sealed class BatchRetailTermsReviser(
         {
             var existing = await inventoryBatchRepository.GetByBatchNumberAsync(batch.ShopId, batch.ItemId, batchNumber, cancellationToken);
             if (existing is not null && existing.Id != batch.Id && !existing.IsVoided)
+            {
                 return Errors.Inventory.BatchNumberAlreadyExists;
+            }
         }
 
         var dateRevision = await expiryRevisionService.ReviseAsync(batch, terms.ExpiryDate, terms.ManufacturingDate, actorUserId, reason ?? string.Empty, cancellationToken);
-        if (dateRevision.IsError) return dateRevision.Errors;
+        if (dateRevision.IsError)
+        {
+            return dateRevision.Errors;
+        }
+
         var previous = BatchPricing.Of(batch);
         var revised = batch.ReviseRetailTerms(
             batchNumber,
@@ -69,18 +75,24 @@ internal sealed class BatchRetailTermsReviser(
             terms.ManufacturingDate,
             actorUserId);
         if (revised.IsError)
+        {
             return revised.Errors;
+        }
 
         // Written even when nothing changed, so the save is checked against the version the editor
         // was shown and a stale form can never silently pass.
         inventoryBatchRepository.Update(batch);
 
         if (BatchPricing.Of(batch) == previous)
+        {
             return new BatchRetailTermsRevision(null);
+        }
 
         var revision = BatchPriceRevision.Create(batch, previous, reason, DateTimeOffset.UtcNow, actorUserId);
         if (revision.IsError)
+        {
             return revision.Errors;
+        }
 
         await batchPriceRevisionRepository.AddAsync(revision.Value, cancellationToken);
         return new BatchRetailTermsRevision(revision.Value);

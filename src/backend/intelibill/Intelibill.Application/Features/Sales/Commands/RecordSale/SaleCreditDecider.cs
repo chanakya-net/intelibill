@@ -43,11 +43,15 @@ public sealed class SaleCreditDecider(
             RecordSaleIdempotencyHasher.ComputeHash(command),
             cancellationToken);
         if (replay.HasValue)
+        {
             return new CustomerCreditCheck(new CreditDecision(CreditDecisionKind.NoNewDue, 0m, 0m, 0m), null, replay.Value);
+        }
 
         var customer = await customerRepository.GetCurrentAsync(command.ShopId, customerId, cancellationToken);
         if (customer is null)
+        {
             return Errors.Sale.CreditCustomerNotFound;
+        }
 
         var exposure = await customerLedgerEntryRepository.GetCustomerBalanceAsync(command.ShopId, customerId, cancellationToken);
 
@@ -65,7 +69,9 @@ public sealed class SaleCreditDecider(
             command.CreditOverride,
             actorRole);
         if (decision.IsError)
+        {
             return decision.Errors;
+        }
 
         return new CustomerCreditCheck(decision.Value, customer.CreditTermsDays);
     }

@@ -46,15 +46,21 @@ internal static class ReconciliationLinkRules
         CancellationToken cancellationToken)
     {
         if (submission is null)
+        {
             return Errors.Reconciliation.EnvelopeMissing;
+        }
 
         if (!SameIdentity(sale, submission.DeviceId, submission.ClientSaleId))
+        {
             return Errors.Reconciliation.SaleIdentityMismatch;
+        }
 
         if (IsIdempotencyConflict(issue))
         {
             if (issue.SaleId != sale.Id)
+            {
                 return Errors.Reconciliation.SaleIdentityMismatch;
+            }
 
             var original = await submissionRepository.FindEarliestByHashAsync(
                 issue.ShopId,
@@ -66,7 +72,9 @@ internal static class ReconciliationLinkRules
         }
 
         if (!string.Equals(sale.RequestHash, submission.PayloadHash, StringComparison.Ordinal))
+        {
             return Errors.Reconciliation.SaleIdentityMismatch;
+        }
 
         return submission.SaleId is null || submission.SaleId == sale.Id ? null : Errors.Reconciliation.SaleIdentityMismatch;
     }
@@ -85,32 +93,48 @@ internal static class ReconciliationLinkRules
         CancellationToken cancellationToken)
     {
         if (submission is null || submission.ShopId != issue.ShopId || submission.Id != issue.OfflineSubmissionId)
+        {
             return Errors.Reconciliation.EnvelopeMissing;
+        }
 
         if (sale.ShopId != issue.ShopId || sale.Source != SaleSource.Offline)
+        {
             return Errors.Reconciliation.SaleIdentityMismatch;
+        }
 
         if (!SameIdentity(sale, submission.DeviceId, submission.ClientSaleId))
+        {
             return Errors.Reconciliation.SaleIdentityMismatch;
+        }
 
         var payload = OfflineSubmissionPayload.TryReadValidated(issue.ShopId, submission);
         if (payload is null || !string.Equals(sale.RequestHash, submission.PayloadHash, StringComparison.Ordinal))
+        {
             return Errors.Reconciliation.SaleIdentityMismatch;
+        }
 
         if (!string.Equals(sale.InvoiceNumber, submission.InvoiceNumber, StringComparison.Ordinal)
             || !string.Equals(payload.InvoiceNumber.Trim(), submission.InvoiceNumber, StringComparison.Ordinal))
+        {
             return Errors.Reconciliation.SaleIdentityMismatch;
+        }
 
         var expectedSoldAt = OfflinePermitContractV1.Instant(submission.ClaimedSoldAt);
         if (OfflinePermitContractV1.Instant(sale.SoldAt) != expectedSoldAt
             || OfflinePermitContractV1.Instant(payload.SoldAt) != expectedSoldAt)
+        {
             return Errors.Reconciliation.SaleIdentityMismatch;
+        }
 
         if (!MatchesRecordedIssuer(sale, submission, payload))
+        {
             return Errors.Reconciliation.SaleIdentityMismatch;
+        }
 
         if (submission.SaleId is not null && submission.SaleId != sale.Id)
+        {
             return Errors.Reconciliation.SaleIdentityMismatch;
+        }
 
         return await CheckSaleAsync(issue, submission, sale, submissionRepository, cancellationToken);
     }
@@ -118,15 +142,30 @@ internal static class ReconciliationLinkRules
     private static bool MatchesRecordedIssuer(Sale sale, OfflineSubmission submission, OfflineSaleSyncCommand payload)
     {
         if (sale.ActorUserId == Guid.Empty)
+        {
             return false;
+        }
+
         if (submission.OriginalIssuerUserId is { } original && sale.ActorUserId != original)
+        {
             return false;
+        }
+
         if (submission.AttributableUserId is { } attributable && sale.ActorUserId != attributable)
+        {
             return false;
+        }
+
         if (submission.AssertedIssuerUserId is { } asserted && sale.ActorUserId != asserted)
+        {
             return false;
+        }
+
         if (payload.IssuedByUserId is { } claimed && sale.ActorUserId != claimed)
+        {
             return false;
+        }
+
         return true;
     }
 

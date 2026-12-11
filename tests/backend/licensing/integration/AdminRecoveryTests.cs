@@ -27,7 +27,9 @@ public sealed partial class AdminRecoveryTests(LicensingPostgreSqlFixture databa
             new { email = OwnerEmail, password = fixture.Password, recoveryCode = fixture.Codes[0] });
         Assert.Equal(HttpStatusCode.OK, recovered.StatusCode);
         using (var body = JsonDocument.Parse(await recovered.Content.ReadAsStringAsync()))
+        {
             Assert.Equal("enrollmentRequired", body.RootElement.GetProperty("state").GetString());
+        }
 
         await AssertEndedAsync(owner);
         await AssertEndedAsync(saved);
@@ -87,8 +89,15 @@ public sealed partial class AdminRecoveryTests(LicensingPostgreSqlFixture databa
         }
         finally
         {
-            foreach (var response in responses) response.Dispose();
-            foreach (var browser in browsers) browser.Dispose();
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
+
+            foreach (var browser in browsers)
+            {
+                browser.Dispose();
+            }
         }
     }
 
@@ -141,7 +150,10 @@ public sealed partial class AdminRecoveryTests(LicensingPostgreSqlFixture databa
         };
         request.Headers.Add("Origin", SessionRefreshCookieBrowser.Origin);
         if (json.RootElement.TryGetProperty("requestToken", out var token) && token.ValueKind == JsonValueKind.String)
+        {
             request.Headers.Add("X-Bootstrap-CSRF", token.GetString());
+        }
+
         return await client.SendAsync(request);
     }
 

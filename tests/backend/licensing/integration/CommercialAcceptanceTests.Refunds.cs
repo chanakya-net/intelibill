@@ -148,7 +148,11 @@ public sealed partial class CommercialAcceptanceTests
     private static async Task<int> DrainRefundsAsync(SubscriptionRenewalFixture fixture)
     {
         var claimed = 0;
-        while (claimed < 8 && await RunOneRefundAsync(fixture)) claimed++;
+        while (claimed < 8 && await RunOneRefundAsync(fixture))
+        {
+            claimed++;
+        }
+
         return claimed;
     }
 
@@ -167,7 +171,11 @@ public sealed partial class CommercialAcceptanceTests
     private static async Task<long[]> CountAllAsync(SubscriptionRenewalFixture fixture, string[] tables)
     {
         var counts = new long[tables.Length];
-        for (var i = 0; i < tables.Length; i++) counts[i] = await fixture.CountAsync(tables[i]);
+        for (var i = 0; i < tables.Length; i++)
+        {
+            counts[i] = await fixture.CountAsync(tables[i]);
+        }
+
         return counts;
     }
 

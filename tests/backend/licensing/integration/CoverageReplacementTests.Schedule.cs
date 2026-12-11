@@ -10,10 +10,16 @@ public sealed partial class CoverageReplacementTests
 {
     internal static object Request(Package p, Guid key, Guid? incoming = null, bool acknowledge = true, int capacity = 3) => new
     {
-        operationKey = key, outgoingShopId = p.Shops[2].ShopId, incomingShopId = incoming ?? p.Shops[3].ShopId,
-        observedEffectiveAt = February29, observedCapacity = capacity, observedMemberAllowance = 5,
-        observedPermitDeadline = (DateTimeOffset?)null, acknowledgedRenewal = acknowledge,
-        acknowledgedPermitWait = true, acknowledgedShopSelection = true,
+        operationKey = key,
+        outgoingShopId = p.Shops[2].ShopId,
+        incomingShopId = incoming ?? p.Shops[3].ShopId,
+        observedEffectiveAt = February29,
+        observedCapacity = capacity,
+        observedMemberAllowance = 5,
+        observedPermitDeadline = (DateTimeOffset?)null,
+        acknowledgedRenewal = acknowledge,
+        acknowledgedPermitWait = true,
+        acknowledgedShopSelection = true,
     };
 
     [Fact]

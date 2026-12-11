@@ -31,16 +31,29 @@ public sealed partial class ExpenseRecordingGateLicensingTests
         var blocker = ((NpgsqlConnection)holder.Database.GetDbConnection()).ProcessID;
         var request = action == "create" ? CreateExpenseAsync(client) : client.PostAsJsonAsync($"/api/expenses/{id}/correct", new
         {
-            categoryName = "Rent", amount = 60m, paidTo = action == "eligible" ? "Landlord" : "Other", expenseDate = date,
+            categoryName = "Rent",
+            amount = 60m,
+            paidTo = action == "eligible" ? "Landlord" : "Other",
+            expenseDate = date,
             operationKey = Guid.NewGuid().ToString(),
         }, Ct);
         await WaitForBusinessLockAsync(request, blocker);
         _clock.Now = end;
         await transaction.RollbackAsync(Ct);
         using var response = await request;
-        if (action == "create") await AssertProblemAsync(response, HttpStatusCode.Forbidden, "Licence.Expired");
-        else if (action == "unrelated") await AssertProblemAsync(response, HttpStatusCode.Conflict, "Expense.CorrectionSourceIneligible");
-        else Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        if (action == "create")
+        {
+            await AssertProblemAsync(response, HttpStatusCode.Forbidden, "Licence.Expired");
+        }
+        else if (action == "unrelated")
+        {
+            await AssertProblemAsync(response, HttpStatusCode.Conflict, "Expense.CorrectionSourceIneligible");
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
         await using var db = Open(Migrator);
         Assert.Equal(action == "eligible" ? 2 : 1, await db.Expenses.CountAsync(x => x.ShopId == shop, Ct));
         Assert.Equal(action == "eligible", (await db.Expenses.SingleAsync(x => x.Id == id, Ct)).IsVoided);
@@ -57,7 +70,11 @@ public sealed partial class ExpenseRecordingGateLicensingTests
                 SELECT pid AS "Value" FROM pg_stat_activity
                 WHERE wait_event_type = 'Lock' AND {blocker} = ANY(pg_blocking_pids(pid)) LIMIT 1
                 """).SingleOrDefaultAsync(deadline.Token);
-            if (waiter != 0) return;
+            if (waiter != 0)
+            {
+                return;
+            }
+
             Assert.False(request.IsCompleted, "Request completed before reaching the business lock.");
             await Task.Delay(10, deadline.Token);
         }

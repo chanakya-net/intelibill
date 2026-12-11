@@ -33,13 +33,18 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
 
         _clock.Now = end.AddSeconds(-1);
         using (var prior = await DisposeAsync(shop, sale.BatchId, root, version, 1m, action: "Release"))
+        {
             Assert.True(prior.IsSuccessStatusCode, await prior.Content.ReadAsStringAsync());
+        }
+
         var batch = await BatchAsync(sale);
         Assert.Equal((7m, 1m), (batch.Quantity, batch.QuarantinedQuantity));
 
         _clock.Now = end;
         using (var denied = await DisposeAsync(shop, sale.BatchId, root, batch.Version, 1m, action: "Release"))
+        {
             await AssertProblemAsync(denied, HttpStatusCode.Forbidden, "Licence.Expired");
+        }
 
         using var disposed = await DisposeAsync(shop, sale.BatchId, root, batch.Version, 1m);
         Assert.True(disposed.IsSuccessStatusCode, await disposed.Content.ReadAsStringAsync());
@@ -102,9 +107,13 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
         await GrantAsync(shop, _clock.Now.AddMinutes(2), state: state, enforced: enforced);
         using var release = await DisposeAsync(shop, sale.BatchId, root, version, 1m, action: "Release");
         if (refusal is not null)
+        {
             await AssertProblemAsync(release, HttpStatusCode.Forbidden, refusal);
+        }
         else
+        {
             Assert.True(release.IsSuccessStatusCode, await release.Content.ReadAsStringAsync());
+        }
 
         var batch = await BatchAsync(sale);
         using var disposal = await DisposeAsync(shop, sale.BatchId, root, batch.Version, 1m);
@@ -141,8 +150,11 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
         var before = await FactsAsync(shop, batch.ItemId);
         var release = await PostAcrossStockWaitAsync(shop, sale, root, version, cutoff, "Release");
         using (release)
+        {
             await AssertProblemAsync(release, outage ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.Forbidden,
                 outage ? "Licence.VerificationUnavailable" : "Licence.Expired");
+        }
+
         Assert.Equal(before, await FactsAsync(shop, batch.ItemId));
 
         var competing = await Task.WhenAll(
@@ -301,7 +313,11 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
                 SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database()
                     AND wait_event_type = 'Lock' AND {pid} = ANY(pg_blocking_pids(pg_stat_activity.pid))) AS "Value"
                 """).SingleAsync(timeout.Token);
-            if (blocked) return;
+            if (blocked)
+            {
+                return;
+            }
+
             await Task.Delay(10, timeout.Token);
         }
 

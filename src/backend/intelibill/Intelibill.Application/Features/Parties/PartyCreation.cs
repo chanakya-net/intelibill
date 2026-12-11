@@ -14,7 +14,9 @@ public sealed class PartyCreation(
     public void ClearDraft(Guid? lookupId)
     {
         if (lookupId is { } id)
+        {
             drafts.Remove(id);
+        }
     }
 
     public ErrorOr<ShopGstLookupDraft?> StageLookup(Customer customer, SessionClaims session, Guid? lookupId) =>
@@ -27,12 +29,16 @@ public sealed class PartyCreation(
         SessionClaims session, Guid? lookupId, Guid partyId, string? gstin, GstLookupPartyType partyType)
     {
         if (lookupId is not { } id)
+        {
             return (ShopGstLookupDraft?)null;
+        }
 
         var lookup = drafts.Find(id, session.UserId, session.SessionId);
         if (lookup?.PartyScope is not { } scope || scope.ShopId != session.ActiveShopId ||
             scope.PartyType != partyType || lookup.Gstin != gstin)
+        {
             return Errors.Shop.GstLookupExpired;
+        }
 
         var snapshot = partyType == GstLookupPartyType.Customer
             ? PartyGstLookupSnapshot.ForCustomer(id, scope.ShopId, partyId, lookup.Gstin, lookup.Provider,

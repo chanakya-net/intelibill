@@ -17,7 +17,10 @@ public sealed partial class TallySupplementalVouchers
     {
         var chain = ExpenseChain(expense, history);
         if (chain.IsError)
+        {
             return chain.Errors;
+        }
+
         var totals = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
         var lastAmount = 0m;
         foreach (var row in chain.Value)
@@ -25,14 +28,21 @@ public sealed partial class TallySupplementalVouchers
             var difference = row.Amount - lastAmount;
             var ledger = ExpenseFundingLedger(row, difference, totals, banks, ledgers);
             if (ledger.IsError)
+            {
                 return ledger.Errors;
+            }
+
             if (difference != 0m)
             {
                 var newTotal = totals.GetValueOrDefault(ledger.Value) + difference;
                 if (newTotal == 0m)
+                {
                     totals.Remove(ledger.Value);
+                }
                 else
+                {
                     totals[ledger.Value] = newTotal;
+                }
             }
 
             lastAmount = row.Amount;
@@ -50,9 +60,15 @@ public sealed partial class TallySupplementalVouchers
         {
             chain.Push(current);
             if (current.OriginalExpenseId is not { } previous)
+            {
                 return chain;
+            }
+
             if (!history.TryGetValue(previous, out var parent))
+            {
                 break;
+            }
+
             current = parent;
         }
 
@@ -72,12 +88,18 @@ public sealed partial class TallySupplementalVouchers
             var expected = evidence.Disposition == TillSettlementDisposition.MoneyReceived ? -delta : delta;
             var number = Number("EXP", expense.Id);
             if (tender.AppliedAmount != expected)
+            {
                 return Errors.Export.VoucherInvalid(number, "the recorded tender differs from the expense payment or correction");
+            }
+
             return TenderLedger(ledgers, tender.Method, tender.BankAccountId, banks, "Expense", number);
         }
 
         if (existing.Count == 1)
+        {
             return existing.Keys.Single();
+        }
+
         var fallback = ledgers.Mapping("ExpenseUnpaidSource", "");
         return fallback is null
             ? Cash(ledgers)

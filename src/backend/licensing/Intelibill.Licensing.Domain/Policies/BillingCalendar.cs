@@ -29,7 +29,10 @@ public static class BillingCalendar
     public static DateTimeOffset Boundary(BillingAnchor anchor, int ordinal)
     {
         if (!IsSupported(anchor))
+        {
             throw new ArgumentException("The billing anchor uses an unsupported zone or start.", nameof(anchor));
+        }
+
         ArgumentOutOfRangeException.ThrowIfNegative(ordinal);
 
         var start = anchor.LocalStart;
@@ -42,14 +45,21 @@ public static class BillingCalendar
 
     public static DateTimeOffset? TryBoundary(BillingAnchor anchor, long ordinal)
     {
-        if (!IsSupported(anchor) || ordinal < 0) return null;
+        if (!IsSupported(anchor) || ordinal < 0)
+        {
+            return null;
+        }
 
         var monthsLeft = (DateTime.MaxValue.Year - anchor.LocalStart.Year) * 12
             + DateTime.MaxValue.Month - anchor.LocalStart.Month;
         var periodsLeft = anchor.Period == BillingPeriod.Month ? monthsLeft : monthsLeft / 12;
-        if (ordinal > periodsLeft) return null;
+        if (ordinal > periodsLeft)
+        {
+            return null;
+        }
 
-        try { return Boundary(anchor, (int)ordinal); }
+        try
+        { return Boundary(anchor, (int)ordinal); }
         catch (ArgumentException) { return null; }
     }
 

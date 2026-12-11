@@ -23,7 +23,9 @@ internal sealed class PhoneCodeHasher(IConfiguration configuration) : IPhoneCode
     public string Hash(string code)
     {
         if (!TryKey(out var key))
+        {
             throw new InvalidOperationException("Identity:PhoneCodeKey must contain a base64-encoded 32-byte key.");
+        }
 
         return Convert.ToHexString(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(code)));
     }
@@ -31,7 +33,9 @@ internal sealed class PhoneCodeHasher(IConfiguration configuration) : IPhoneCode
     public bool Matches(string code, string codeHash, string keyId)
     {
         if (!TryKey(out var key) || !string.Equals(keyId, DeriveKeyId(key), StringComparison.Ordinal))
+        {
             return false;
+        }
 
         var candidate = Convert.ToHexString(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(code)));
         return CryptographicOperations.FixedTimeEquals(

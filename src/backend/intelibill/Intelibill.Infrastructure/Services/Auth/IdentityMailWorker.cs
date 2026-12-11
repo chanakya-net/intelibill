@@ -17,7 +17,8 @@ internal sealed partial class IdentityMailWorker(IServiceScopeFactory scopes, IL
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            try { await DeliverOneAsync(stoppingToken); }
+            try
+            { await DeliverOneAsync(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception) { LogDeliveryFailure(logger); } // Never log exceptions carrying URLs, payloads or SMTP secrets.
         }
@@ -28,14 +29,21 @@ internal sealed partial class IdentityMailWorker(IServiceScopeFactory scopes, IL
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var repository = scope.ServiceProvider.GetRequiredService<IEmailOwnershipRepository>();
         var queue = scope.ServiceProvider.GetRequiredService<IdentityMailOutbox>();
-        if (!queue.Enabled) return;
+        if (!queue.Enabled)
+        {
+            return;
+        }
+
         IdentityMail? mail;
         await using (var transaction = await repository.BeginAsync(ct))
         {
             var now = DateTimeOffset.UtcNow;
             mail = await db.Set<IdentityMail>().Where(x => x.CompletedAt == null && x.NextAttemptAt <= now && x.Attempts < 5)
                 .OrderBy(x => x.CreatedAt).FirstOrDefaultAsync(ct);
-            if (mail is null) return;
+            if (mail is null)
+            {
+                return;
+            }
             // Each id is resolved against its own table. Treating an invitation id as a challenge
             // id made every lookup miss, and the miss was read as "superseded" and discarded.
             var challenge = mail.ChallengeId is { } challengeId ? await repository.FindAsync(challengeId, ct) : null;

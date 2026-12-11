@@ -24,7 +24,10 @@ public sealed class AdminCoverageTransferController(IMessageBus bus, AdminSignIn
     public async Task<IResult> ListAsync([FromRoute] Guid account)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !ProviderConsoleRequests.MatchesSession(HttpContext, caller))
+        {
             return Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new ListCoverageTransfersQuery(caller, account);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TransferSummary[]>>(query, HttpContext.RequestAborted));
     }
@@ -34,15 +37,31 @@ public sealed class AdminCoverageTransferController(IMessageBus bus, AdminSignIn
         [FromRoute] Guid account,
         [FromRoute] Guid transferId)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<TransferApprovalRequest>(HttpContext, 8192);
-        if (body.Refusal is not null) return body.Refusal;
-        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
+        if (body.Refusal is not null)
+        {
+            return body.Refusal;
+        }
+
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!))
+        {
+            return Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var command = new ApproveCoverageTransferCommand(body.Caller!, account, transferId, body.Value);
         // The approval and the preview ignore the request token, as these routes always did: a confirmed approval
         // completes even if the client disconnects, and a preview confirms nothing.
         var result = await bus.InvokeAsync<ErrorOr<StoredTransferApproval>>(command, CancellationToken.None);
-        if (result.IsError) return Problem(HttpContext, result.FirstError);
+        if (result.IsError)
+        {
+            return Problem(HttpContext, result.FirstError);
+        }
+
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value.Approval, statusCode: result.Value.Created ? 201 : 200);
     }
@@ -54,7 +73,10 @@ public sealed class AdminCoverageTransferController(IMessageBus bus, AdminSignIn
         [FromRoute] Guid operationKey)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !ProviderConsoleRequests.MatchesSession(HttpContext, caller))
+        {
             return Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var query = new RecoverCoverageTransferApprovalQuery(caller, account, transferId, operationKey);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TransferApproval>>(query, HttpContext.RequestAborted));
     }
@@ -64,9 +86,16 @@ public sealed class AdminCoverageTransferController(IMessageBus bus, AdminSignIn
         [FromRoute] Guid account,
         [FromRoute] Guid transferId)
     {
-        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
+            return refused;
+        }
+
         if (ProviderSessions.ReadCaller(User) is not { } caller || !ProviderConsoleRequests.MatchesSession(HttpContext, caller))
+        {
             return Problem(HttpContext, Errors.Admin.SessionEnded);
+        }
+
         var command = new PreviewCoverageTransferCommand(caller, account, transferId);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TransferReview>>(command, CancellationToken.None));
     }
@@ -75,7 +104,11 @@ public sealed class AdminCoverageTransferController(IMessageBus bus, AdminSignIn
         HttpContext context,
         ErrorOr<T> result)
     {
-        if (result.IsError) return Problem(context, result.FirstError);
+        if (result.IsError)
+        {
+            return Problem(context, result.FirstError);
+        }
+
         context.Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value);
     }

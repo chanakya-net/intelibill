@@ -344,9 +344,13 @@ public sealed partial class LicenceNoticePlanningTests
     private static void AssertSingleOrEmptyThreshold(string[] actual, string? expected)
     {
         if (expected is null)
+        {
             Assert.Empty(actual);
+        }
         else
+        {
             Assert.Equal([expected], actual);
+        }
     }
 
     internal static async Task<(string Threshold, DateTimeOffset DueAt)[]> ReadScheduledThresholdsAsync(
@@ -375,7 +379,10 @@ public sealed partial class LicenceNoticePlanningTests
         var list = new List<(string, DateTimeOffset)>();
         await using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
+        {
             list.Add((reader.GetString(0), reader.GetFieldValue<DateTimeOffset>(1)));
+        }
+
         return [.. list];
     }
 

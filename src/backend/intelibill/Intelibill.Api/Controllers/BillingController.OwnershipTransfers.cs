@@ -16,7 +16,10 @@ public sealed partial class BillingController
         [FromServices] IMerchantBillingOwnershipTransfers transfers, CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await transfers.InitiateAsync(caller, accountId, request, ct);
         return result.IsError ? Failure(result.FirstError) : Accepted(result.Value);
     }
@@ -27,7 +30,10 @@ public sealed partial class BillingController
         [FromServices] IMerchantBillingOwnershipTransfers transfers, CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await transfers.TransferInboxAsync(caller, after, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -38,7 +44,10 @@ public sealed partial class BillingController
         [FromServices] IMerchantBillingOwnershipTransfers transfers, CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await transfers.TransferPreviewAsync(caller, transfer, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -51,7 +60,10 @@ public sealed partial class BillingController
         [FromServices] IMerchantBillingOwnershipTransfers transfers, CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await transfers.AcceptTransferAsync(caller, transfer, request, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -62,7 +74,10 @@ public sealed partial class BillingController
         [FromServices] IMerchantBillingOwnershipTransfers transfers, CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         if (operation == "issue")
         {
             var result = await transfers.RecoverTransferIssueAsync(caller, key, ct);

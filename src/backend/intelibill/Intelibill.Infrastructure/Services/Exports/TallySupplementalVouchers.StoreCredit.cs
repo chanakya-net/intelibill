@@ -13,18 +13,29 @@ public sealed partial class TallySupplementalVouchers
             && ((note.ExpiresAt >= window.StartUtc && note.ExpiresAt < window.EndUtc && note.ExpiresAt <= window.Now)
                 || (note.VoidedAt >= window.StartUtc && note.VoidedAt < window.EndUtc))));
         if (budget.Exceeded)
+        {
             return budget.LimitError;
+        }
+
         if (notes.Count == 0)
+        {
             return Result.Success;
+        }
 
         var returnIds = notes.Where(note => note.VoidedAt.HasValue).Select(note => note.SaleReturnId).Distinct().ToArray();
         var returns = await budget.LoadAsync(db.SaleReturns.Where(source => source.ShopId == window.ShopId && returnIds.Contains(source.Id))
             .Select(source => new { source.Id, source.VoidedAt }), row => row.Id);
         if (budget.Exceeded)
+        {
             return budget.LimitError;
+        }
+
         var returnVoids = returns.ToDictionary(source => source.Id, source => source.VoidedAt);
         foreach (var note in notes.OrderBy(note => note.Id))
+        {
             AddStoreCreditPosting(note, returnVoids.GetValueOrDefault(note.SaleReturnId), window, vouchers);
+        }
+
         return Result.Success;
     }
 
@@ -32,10 +43,15 @@ public sealed partial class TallySupplementalVouchers
     {
         var posting = FindStoreCreditTerminalPosting(note.ExpiresAt, note.IsVoided, note.VoidedAt, returnVoidAt, window.Now);
         if (posting is null)
+        {
             return;
+        }
+
         var date = clock.GetBusinessDate(posting.Instant, window.TimeZoneId);
         if (!window.Contains(date))
+        {
             return;
+        }
 
         var ledgers = vouchers.Ledgers;
         var liability = StoreCreditLiability(ledgers);
@@ -50,10 +66,16 @@ public sealed partial class TallySupplementalVouchers
     public static string StoreCreditReturnReversalLedger(TallyLedgerResolver ledgers, CreditNote? note, DateTimeOffset returnVoidAt)
     {
         if (note is null)
+        {
             return StoreCreditLiability(ledgers);
+        }
+
         var posting = FindStoreCreditTerminalPosting(note.ExpiresAt, note.IsVoided, note.VoidedAt, returnVoidAt, returnVoidAt);
         if (posting is null || posting.Instant >= returnVoidAt)
+        {
             return StoreCreditLiability(ledgers);
+        }
+
         return posting.IsExpiry ? StoreCreditForfeiture(ledgers) : StoreCreditVoidClearing(ledgers);
     }
 
@@ -75,11 +97,20 @@ public sealed partial class TallySupplementalVouchers
     {
         // Legacy undated voids do not establish whether the credit had already expired.
         if (isVoided && voidedAt is null)
+        {
             return null;
+        }
+
         if (expiresAt is { } expiry && expiry <= now && (voidedAt is null || expiry < voidedAt))
+        {
             return new(expiry, IsExpiry: true);
+        }
+
         if (voidedAt is { } standalone && standalone != returnVoidAt)
+        {
             return new(standalone, IsExpiry: false);
+        }
+
         return null;
     }
 

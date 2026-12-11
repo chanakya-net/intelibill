@@ -104,7 +104,9 @@ public sealed class Gstr2bImport : BaseEntity
     public void Supersede(DateTimeOffset at)
     {
         if (!IsCurrent)
+        {
             return;
+        }
 
         IsCurrent = false;
         SupersededAt = at;

@@ -174,14 +174,20 @@ public sealed partial class CoverageTransferConsentTests(LicensingPostgreSqlFixt
         {
             var parts = new List<string> { await CoverageReplacementTests.OriginalHistoryDigestAsync(F, Source, Term) };
             if (DestinationTerm != Guid.Empty)
+            {
                 parts.Add(await CoverageReplacementTests.OriginalHistoryDigestAsync(F, Destination, DestinationTerm));
+            }
+
             foreach (var table in new[] { "subscription_coverage_terms", "payment_fulfilment_shops", "shop_affiliations",
                 "complimentary_grants", "paid_slot_handoffs", "refund_requests", "billing_document_versions",
                 "entitlement_snapshots", "entitlement_messages", "coverage_replacement_exceptions" })
+            {
                 parts.Add($"{table}={await F.ScalarAsync($"""
                     SELECT coalesce(encode(sha256(convert_to(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t))::text,'UTF8')),'hex'),'-')
                     FROM public.{table} t
                     """)}");
+            }
+
             parts.Add($"states={await F.Checkout.Delivery.MerchantScalarAsync("""
                 SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t))::text,''),'UTF8')),'hex')
                 FROM public.shop_license_states t

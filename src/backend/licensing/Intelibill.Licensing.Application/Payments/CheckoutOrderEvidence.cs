@@ -45,9 +45,15 @@ public static class CheckoutOrderEvidence
     {
         var trials = source.Trials ?? [];
         if (quote.FreshStart is not { } fresh)
+        {
             return trials.Length == 0;
+        }
+
         if (fresh.Policy != CheckoutOrdersV1.FreshStartPolicy || fresh != source.FreshStart())
+        {
             return false;
+        }
+
         return quote.TermId is null
             ? quote.StartRule == nameof(RenewalStart.Fulfilment)
             : quote.StartRule == nameof(RenewalStart.RestoredAccess) && trials.Length == 0;

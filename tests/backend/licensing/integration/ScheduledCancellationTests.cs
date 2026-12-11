@@ -52,12 +52,14 @@ public sealed partial class ScheduledCancellationTests(LicensingPostgreSqlFixtur
 
     internal static object Accept(JsonElement preview, Guid operationKey) => new
     {
-        operationKey, expectedVersion = preview.GetProperty("version").GetInt32(),
+        operationKey,
+        expectedVersion = preview.GetProperty("version").GetInt32(),
         sourceHash = preview.GetProperty("sourceHash").GetString(),
         acceptedEffectiveAt = preview.GetProperty("effectiveAt").GetDateTimeOffset(),
         affectedShopSetHash = preview.GetProperty("affectedShopSetHash").GetString(),
         affectedShopCount = preview.GetProperty("affectedShopCount").GetInt32(),
-        policyVersion = preview.GetProperty("policyVersion").GetString(), confirmed = true,
+        policyVersion = preview.GetProperty("policyVersion").GetString(),
+        confirmed = true,
     };
 
     private static async Task<Guid> SeedPaidAsync(Hosts hosts, Merchant payer, Guid account, Merchant shop)

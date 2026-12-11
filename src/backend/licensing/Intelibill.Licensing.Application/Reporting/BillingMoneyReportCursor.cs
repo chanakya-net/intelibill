@@ -28,13 +28,19 @@ public sealed record BillingMoneyReportCursor(int V, Guid Admin, Guid Session, G
     public static ErrorOr<BillingMoneyReportCursor?> Decode(IReportingCursorProtector protector, string? value,
         AdminSessionCaller caller, MoneyReportSelection selection)
     {
-        if (value is null) return (BillingMoneyReportCursor?)null;
+        if (value is null)
+        {
+            return (BillingMoneyReportCursor?)null;
+        }
+
         BillingMoneyReportCursor? cursor = null;
         try
         {
             if (value.Length is > 0 and <= MaxLength
                 && protector.Unprotect(Kind, selection.Account ?? Guid.Empty, value) is { } payload)
+            {
                 cursor = JsonSerializer.Deserialize<BillingMoneyReportCursor>(payload, Json);
+            }
         }
         catch (JsonException)
         {
@@ -58,17 +64,27 @@ public sealed partial record MoneyReportSelection(Guid? Account, string Currency
     {
         if (!Instant(request.From, out var from) || !Instant(request.To, out var to) || from >= to || to - from > MaxSpan
             || request.Currency is not { } currency || !Currencies.Contains(currency, StringComparer.Ordinal))
+        {
             return Errors.Reporting.InvalidFilter;
+        }
+
         Guid? account = null;
         if (request.AccountId is { } text)
         {
-            if (!Guid.TryParseExact(text, "D", out var id) || id == Guid.Empty) return Errors.Reporting.InvalidFilter;
+            if (!Guid.TryParseExact(text, "D", out var id) || id == Guid.Empty)
+            {
+                return Errors.Reporting.InvalidFilter;
+            }
+
             account = id;
         }
         var limit = ReportingPartitions.DefaultPageSize;
         if (request.Limit is { } size && (!int.TryParse(size, NumberStyles.None, CultureInfo.InvariantCulture, out limit)
             || limit is < 1 or > ReportingPartitions.MaxPageSize))
+        {
             return Errors.Reporting.InvalidPage;
+        }
+
         return new MoneyReportSelection(account, currency, from, to, limit);
     }
 
@@ -78,7 +94,10 @@ public sealed partial record MoneyReportSelection(Guid? Account, string Currency
         value = default;
         if (text is null || !OffsetQualified().IsMatch(text)
             || !DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+        {
             return false;
+        }
+
         var utc = parsed.ToUniversalTime();
         value = new DateTimeOffset(utc.UtcTicks - utc.UtcTicks % 10, TimeSpan.Zero);
         return value.Year is >= 2000 and <= 9998;

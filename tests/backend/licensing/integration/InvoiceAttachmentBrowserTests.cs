@@ -42,8 +42,11 @@ public sealed class InvoiceAttachmentBrowserTests(LicensingPostgreSqlFixture dat
         await ManualPaymentBrowserTests.SetFixtureBrowserOriginAsync(fixture, admin.Origin, ct);
         var targets = new Dictionary<string, string>
         {
-            ["ADMIN_WEB"] = admin.Origin, ["TEMPORARY"] = scratch, ["EVIDENCE_DIR"] = evidence,
-            ["ACCOUNT"] = purchase.Account.ToString("D"), ["ORDER"] = purchase.Quote.OrderId.ToString("D"),
+            ["ADMIN_WEB"] = admin.Origin,
+            ["TEMPORARY"] = scratch,
+            ["EVIDENCE_DIR"] = evidence,
+            ["ACCOUNT"] = purchase.Account.ToString("D"),
+            ["ORDER"] = purchase.Quote.OrderId.ToString("D"),
             ["FOREIGN_ACCOUNT"] = other.ToString("D"),
         };
         foreach (var phase in new[] { "attach", "denied" })
@@ -67,7 +70,11 @@ public sealed class InvoiceAttachmentBrowserTests(LicensingPostgreSqlFixture dat
     private static async Task WriteCredentialAsync(string scratch, string name, string email, string seed, long time, CancellationToken ct)
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, name + ".json"), options);
         await JsonSerializer.SerializeAsync(file, new { email, seed, time, password = AuditHistoryTests.InviteePassword }, cancellationToken: ct);
     }
@@ -88,8 +95,14 @@ public sealed class InvoiceAttachmentBrowserTests(LicensingPostgreSqlFixture dat
         await File.WriteAllTextAsync(Path.Combine(evidence, "build-and-postgres.json"), JsonSerializer.Serialize(new
         {
             provenance = "Local simulator payment, disposable admin identities, real Chromium and PostgreSQL",
-            purchase.Account, purchase.Quote.OrderId, sha256, byteLength = bytes.Length, versions = count,
-            adminIndexSha256 = InvoiceAttachmentTests.Hash(index), passed = 2, skipped = 0,
+            purchase.Account,
+            purchase.Quote.OrderId,
+            sha256,
+            byteLength = bytes.Length,
+            versions = count,
+            adminIndexSha256 = InvoiceAttachmentTests.Hash(index),
+            passed = 2,
+            skipped = 0,
         }), ct);
     }
 }
@@ -102,6 +115,8 @@ internal sealed class InvoiceAttachmentBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("INVOICE_ATTACHMENT_RUN_BROWSER") != "1")
+        {
             Skip = "Set INVOICE_ATTACHMENT_RUN_BROWSER=1 after building the shipping administrator application.";
+        }
     }
 }

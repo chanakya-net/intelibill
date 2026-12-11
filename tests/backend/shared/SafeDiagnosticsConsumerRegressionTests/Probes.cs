@@ -37,9 +37,14 @@ internal static class Sentinels
     internal static void AssertNone(string text, bool includingEmail = true)
     {
         foreach (var sentinel in Credentials)
+        {
             Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal);
+        }
+
         if (includingEmail)
+        {
             Assert.DoesNotContain(Email, text, StringComparison.Ordinal);
+        }
     }
 }
 
@@ -59,7 +64,9 @@ internal sealed class FailureProbe : IStartupFilter
         app.Use((HttpContext context, RequestDelegate _) =>
         {
             if (!context.Request.Path.Equals(Path, StringComparison.Ordinal))
+            {
                 return Task.CompletedTask;
+            }
 
             var exception = Sentinels.SecretBearingException();
             Activity.Current?.SetStatus(ActivityStatusCode.Error, exception.Message);
@@ -100,7 +107,10 @@ internal sealed class CapturingSink : ILogEventSink
         for (var attempt = 0; attempt < 50; attempt++)
         {
             if (_events.FirstOrDefault(predicate) is { } found)
+            {
                 return found;
+            }
+
             await Task.Delay(100);
         }
 
@@ -155,7 +165,10 @@ internal sealed class CapturingSpanProcessor : BaseProcessor<Activity>
         for (var attempt = 0; attempt < 50; attempt++)
         {
             if (_spans.FirstOrDefault(span => span.TraceId == traceId && span.Kind == ActivityKind.Server) is { } found)
+            {
                 return found;
+            }
+
             await Task.Delay(100);
         }
 

@@ -87,11 +87,20 @@ internal sealed class ComplimentaryGrantMerchantFixture(
         catch
         {
             if (hosts is not null)
+            {
                 await hosts.DisposeAsync();
+            }
+
             if (provider is not null)
+            {
                 await provider.DisposeAsync();
+            }
+
             if (ownsSlot)
+            {
                 leasedSlot.Dispose();
+            }
+
             throw;
         }
     }
@@ -106,7 +115,9 @@ internal sealed class ComplimentaryGrantMerchantFixture(
         finally
         {
             if (ownsSlot)
+            {
                 slot.Dispose();
+            }
         }
     }
 }

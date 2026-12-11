@@ -33,7 +33,9 @@ public sealed partial class ExpenseRecordingGateLicensingTests
         var originalId = (await ReadSuccessAsync(created)).GetProperty("id").GetGuid();
 
         if (restricted)
+        {
             _clock.Now = expiry;
+        }
 
         var requestedGst = change switch
         {

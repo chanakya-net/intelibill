@@ -56,7 +56,10 @@ internal static class HostProbes
     {
         // Testing uses the Production profile; cold test builds have no generated handlers.
         if (Environment.GetEnvironmentVariable("INTEGRATION_TEST_PREGENERATED_HANDLERS") == "1")
+        {
             return;
+        }
+
         services.CritterStackDefaults(options =>
         {
             options.Production.GeneratedCodeMode = TypeLoadMode.Dynamic;
@@ -77,7 +80,9 @@ internal static class HostProbes
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
             if (File.Exists(Path.Combine(directory.FullName, "global.json")))
+            {
                 return directory.FullName;
+            }
         }
 
         throw new InvalidOperationException("Repository root not found.");
@@ -123,12 +128,16 @@ internal sealed class MerchantHost(NpgsqlConnectionStringBuilder runtime, bool m
         builder.ConfigureServices(services =>
         {
             foreach (var name in ExporterNames)
+            {
                 services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => new LocalTelemetrySink());
+            }
 
             var workers = services.Where(service => service.ServiceType == typeof(IHostedService)
                 && service.ImplementationType?.Name is "IdentityMailWorker" or "IdentitySmsWorker" or "AuditShipperWorker").ToArray();
             foreach (var worker in workers)
+            {
                 services.Remove(worker);
+            }
         });
         builder.ConfigureTestServices(HostProbes.ConfigureHandlerLoading);
         HostProbes.Install(builder, Sink, Spans);

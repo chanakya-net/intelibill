@@ -22,7 +22,9 @@ internal sealed class EntitlementAcknowledgementMetrics(ApplicationDbContext db,
             ack.EventId != message.EventId || ack.AccountRevision is not > 0 || ack.ShopRevision is not > 0 ||
             !(ack.AppliedAccountRevision >= ack.AccountRevision && ack.AppliedShopRevision >= ack.ShopRevision) ||
             ack.AppliedAt > confirmedAt)
+        {
             return;
+        }
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.SetLocalConfigsAsync(
@@ -32,7 +34,9 @@ internal sealed class EntitlementAcknowledgementMetrics(ApplicationDbContext db,
         var verifiedTimes = await ConfirmAsync(ack, message.Payload, confirmedAt, ct);
         await transaction.CommitAsync(ct);
         foreach (var verifiedAt in verifiedTimes)
+        {
             _lag.Record((confirmedAt - verifiedAt).TotalSeconds);
+        }
     }
 
     // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.

@@ -37,21 +37,31 @@ public sealed class BatchSupplierLedgerReassigner(
             ? receipt.SupplierId
             : goodsReceivedEntry?.SupplierId ?? (batch.CostPrice == 0m ? batch.SupplierId : null);
         if (currentSupplierId is null)
+        {
             return Errors.Inventory.SupplierLedgerEntryInvalid;
+        }
 
         var currentSupplier = await supplierRepository.GetByIdAsync(currentSupplierId.Value, cancellationToken);
         if (currentSupplier is null || currentSupplier.ShopId != command.ActiveShopId)
+        {
             return Errors.Supplier.SupplierNotFound;
+        }
 
         if (!currentSupplier.IsSystem)
+        {
             return Errors.Supplier.CannotReassignFromRealSupplier;
+        }
 
         var newSupplier = await supplierRepository.GetByIdAsync(command.NewSupplierId, cancellationToken);
         if (newSupplier is null || newSupplier.ShopId != command.ActiveShopId)
+        {
             return Errors.Supplier.SupplierNotFound;
+        }
 
         if (newSupplier.IsSystem)
+        {
             return Errors.Supplier.CannotModifySystemSupplier;
+        }
 
         return newSupplier;
     }

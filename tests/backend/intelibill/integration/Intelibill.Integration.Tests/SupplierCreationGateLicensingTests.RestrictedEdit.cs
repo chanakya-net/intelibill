@@ -19,7 +19,9 @@ public sealed partial class SupplierCreationGateLicensingTests
         var supplierId = await AddSupplierIdAsync(client, "Active supplier");
         _clock.Now = _clock.Now.AddDays(1);
         if (pendingActivation)
+        {
             await ApplyAsync(binding, _clock.Now.AddDays(1), 2, state: "PendingActivation");
+        }
 
         using var response = await RenameActiveSupplierAsync(client, supplierId);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

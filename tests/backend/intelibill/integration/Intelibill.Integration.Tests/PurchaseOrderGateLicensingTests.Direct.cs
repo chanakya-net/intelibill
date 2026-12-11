@@ -77,7 +77,10 @@ public sealed partial class PurchaseOrderGateLicensingTests
             var projection = await db.Set<ShopLicenseState>().SingleAsync(x => x.ShopId == shop, Ct);
             Assert.Null(projection.EnforcementActivatedAt);
         }
-        if (enforce) await EnforceAsync(shop);
+        if (enforce)
+        {
+            await EnforceAsync(shop);
+        }
 
         var before = await ReadFactsAsync(shop, order);
         var postingDate = _clock.Now;

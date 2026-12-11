@@ -22,7 +22,10 @@ public sealed class ListAdminCapabilitiesQueryHandler(IAdminCapabilitiesStore st
             var session = await store.LockSessionAsync(caller, ct);
             var now = clock.Time.GetUtcNow();
             if (AdminCapabilityAccess.CheckAuthority(caller, actor, session, now) is { } error)
+            {
                 return AdminCapabilityAccess.Deny(store, audit, caller, now, error);
+            }
+
             var rows = await store.ListAsync(after, PageSize + 1, ct);
             var items = rows.Take(PageSize).Select(row => AdminCapabilityAccess.ToRow(row, caller.AdminId)).ToArray();
             store.Add(audit.Create(BootstrapAuditAction.AdminCapabilitiesInspected, now, AuditActor.Administrator,

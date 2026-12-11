@@ -67,27 +67,51 @@ public sealed class CoverageTransferAuthority(
     {
         var first = await store.CaptureAsync(transferId, expectedRevision, termsDigest, ct);
         if (first is not { Outcome: CoverageTransferReviewOutcome.Current, Observation: { } captured })
+        {
             return first;
+        }
 
         var check = Challenge(captured, EntitlementSnapshotsV1.Instant(transportClock).Add(ProofLifetime));
         var answer = await merchant.CheckAsync(check, ct);
         if (answer is null || transportClock.GetUtcNow() >= check.Deadline)
+        {
             return CoverageTransferReviewCheck.Of(CoverageTransferReviewOutcome.Unavailable, "ShopAuthorityUnavailable");
+        }
+
         if (!answer.Current)
+        {
             return CoverageTransferReviewCheck.Of(CoverageTransferReviewOutcome.Stale, answer.Reason ?? "ShopOwnerChanged");
+        }
+
         if (answer.OutstandingPermitCount > captured.ObservedPermitCount ||
             (answer.MaxPermitValidUntil is { } end && !(end <= captured.ObservedPermitDeadline)))
+        {
             return CoverageTransferReviewCheck.Of(CoverageTransferReviewOutcome.Stale, "PermitEvidenceChanged");
+        }
 
         var second = await store.CaptureAsync(transferId, expectedRevision, termsDigest, answer, ct);
         if (transportClock.GetUtcNow() >= check.Deadline)
+        {
             return CoverageTransferReviewCheck.Of(CoverageTransferReviewOutcome.Unavailable, "ShopAuthorityUnavailable");
+        }
+
         if (second is not { Outcome: CoverageTransferReviewOutcome.Current, Observation: { } current })
+        {
             return second;
+        }
+
         return SameEvidence(captured, current)
-            ? second with { Observation = current with
-                { MerchantPermitCount = answer.OutstandingPermitCount, MerchantMaxPermitValidUntil = answer.MaxPermitValidUntil,
-                    MerchantPermitDigest = answer.PermitDigest, MerchantProof = answer, ProofDeadline = check.Deadline } }
+            ? second with
+            {
+                Observation = current with
+                {
+                    MerchantPermitCount = answer.OutstandingPermitCount,
+                    MerchantMaxPermitValidUntil = answer.MaxPermitValidUntil,
+                    MerchantPermitDigest = answer.PermitDigest,
+                    MerchantProof = answer,
+                    ProofDeadline = check.Deadline
+                }
+            }
             : CoverageTransferReviewCheck.Of(CoverageTransferReviewOutcome.Stale, "ChangedDuringCheck");
     }
 

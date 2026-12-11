@@ -75,16 +75,26 @@ internal sealed partial class CoverageExceptionAcknowledgements
             .SingleOrDefaultAsync(ct);
         if (row is null
                 || row.Digest != ack.CommandDigest)
+        {
             return false;
+        }
+
         var command = JsonSerializer.Deserialize<CoverageExceptionCommandV1>(row.Payload, EntitlementSnapshotsV1.Json)!;
         var now = EntitlementSnapshotsV1.Instant(businessClock);
         if (ack.Phase == CoverageReplacementExceptionsV1.PrepareKind)
+        {
             await HandlePrepareReceiptAsync(row, command, ack, now, ct);
+        }
         else if (ack.Phase == CoverageReplacementExceptionsV1.AbortKind)
+        {
             await HandleAbortReceiptAsync(row, ack, ct);
+        }
         else if (ack.Phase == CoverageReplacementExceptionsV1.ConsumeKind
                 && !await HandleConsumeReceiptAsync(row, ack, now, ct))
+        {
             return false;
+        }
+
         return await db.Set<EntitlementOutboxRecord>()
             .Where(
                 persistedRow => (persistedRow.EventId == ack.EventId
@@ -108,7 +118,10 @@ internal sealed partial class CoverageExceptionAcknowledgements
         CancellationToken ct)
     {
         if (row.ApprovalState != "Preparing")
+        {
             return;
+        }
+
         if (ack.Outcome == "Refused")
         {
             await MarkApprovalAndExceptionRefusedAsync(row, ack, "Refused", "Blocked", ack.Reason ?? "MerchantRefused", ct);
@@ -178,7 +191,10 @@ internal sealed partial class CoverageExceptionAcknowledgements
     private async Task HandleAbortReceiptAsync(ApprovalContext row, CoverageExceptionReceiptV1 ack, CancellationToken ct)
     {
         if (row.ApprovalState != "Aborting")
+        {
             return;
+        }
+
         var approvalState = ack.Outcome == "Aborted" ? "Aborted" : "Refused";
         var reason = ack.Reason ?? "Aborted";
         await db.Set<CoverageReplacementExceptionApprovalRecord>()
@@ -215,7 +231,10 @@ internal sealed partial class CoverageExceptionAcknowledgements
         CancellationToken ct)
     {
         if (row.ApprovalState != "Consuming")
+        {
             return true;
+        }
+
         if (ack.Outcome == "Refused")
         {
             await MarkApprovalAndExceptionRefusedAsync(row, ack, "Refused", "Blocked", ack.Reason ?? "ConsumeRefused", ct);
@@ -232,7 +251,10 @@ internal sealed partial class CoverageExceptionAcknowledgements
                 && effectiveCourtesyStart < row.PaidCutoverAt)
         {
             if (await CreateLinkedCourtesyGrantAsync(row, effectiveCourtesyStart, now, ct) is not { } courtesy)
+            {
                 return false;
+            }
+
             (courtesyGrantId, courtesyTermId) = courtesy;
             courtesyStartsAt = effectiveCourtesyStart;
         }
@@ -241,7 +263,10 @@ internal sealed partial class CoverageExceptionAcknowledgements
         // Judged after the approval and its courtesy grant are written, so a refusal rolls them back with the receipt.
         var slot = await ReadSlotHandoffAsync(row, ct);
         if (!PaidSlotHandoffPolicy.Admits(slot, row.NormalRenewalAt))
+        {
             return false;
+        }
+
         await RecordSlotHandoffAsync(row, ack, slot, courtesyGrantId, courtesyTermId, courtesyStartsAt, now, ct);
         await db.CheckDeferredConstraintsAsync(ct);
         foreach (var shopId in new[]
@@ -249,7 +274,10 @@ internal sealed partial class CoverageExceptionAcknowledgements
             row.OutgoingShopId,
             row.IncomingShopId
         }.Order())
+        {
             await publisher.PublishAsync(row.AccountId, shopId, ct);
+        }
+
         return true;
     }
 
@@ -326,14 +354,20 @@ internal sealed partial class CoverageExceptionAcknowledgements
         GrantShopSource incoming = new(row.IncomingShopId, row.IncomingShopName, row.IncomingAffiliationId);
         var coverage = await grants.ReadShopCoverageAsync(row.AccountId, [incoming], startsAt, row.PaidCutoverAt, row.ExceptionId, ct);
         if (ComplimentaryGrantShopPolicy.Check(coverage, 1) is not null)
+        {
             return null;
+        }
+
         await db.SetLocalConfigAsync(LicensingSessionSetting.GrantAdminId, row.AdminId.ToString("D"), ct);
         var currentVersion = await grants.ReadRevisionAsync(row.AccountId, ct);
         var grantId = Guid.NewGuid();
         var termId = Guid.NewGuid();
         var reasonText = $"Early replacement courtesy bridge ({row.ExceptionId:D}): {row.ApprovalReason}";
         if (reasonText.Length > ComplimentaryAccessPolicy.MaximumReasonLength)
+        {
             reasonText = reasonText[..ComplimentaryAccessPolicy.MaximumReasonLength];
+        }
+
         var facts = new ComplimentaryGrantFacts(
                 [row.IncomingShopId],
                 startsAt,

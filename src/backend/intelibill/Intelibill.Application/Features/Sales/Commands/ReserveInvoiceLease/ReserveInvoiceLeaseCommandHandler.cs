@@ -33,24 +33,37 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var membership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ShopId);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (membership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.InvoiceLease.UserNotAuthorized;
+        }
 
         var blockSize = command.BlockSize ?? InvoiceLeaseDefaults.DefaultBlockSize;
         if (blockSize <= 0)
+        {
             return Errors.InvoiceLease.BlockSizeInvalid;
+        }
+
         if (blockSize > InvoiceLeaseDefaults.MaxBlockSize)
+        {
             return Errors.InvoiceLease.BlockSizeTooLarge;
+        }
 
         var reservation = await ReserveInTransactionAsync(command, blockSize, cancellationToken);
         if (reservation.IsError)
+        {
             return reservation.Errors;
+        }
 
         return ToDto(reservation.Value);
     }
@@ -93,7 +106,9 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
         {
             var staged = await StageLeaseAsync(command, blockSize, cancellationToken);
             if (staged.IsError)
+            {
                 return staged.Errors;
+            }
 
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await unitOfWork.CommitTransactionAsync(cancellationToken);
@@ -103,7 +118,9 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
         finally
         {
             if (!committed)
+            {
                 await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            }
         }
     }
 
@@ -117,26 +134,42 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
         CancellationToken cancellationToken)
     {
         if (await licenceFence.ReadTradingDenialAsync(command.ShopId, cancellationToken) is { } denied)
+        {
             return denied;
+        }
 
         var actorLock = await membershipAuthority.TryLockUserAsync(command.ActorUserId, forShare: true, cancellationToken);
         if (actorLock == RowLockOutcome.TimedOut)
+        {
             return Errors.Licence.Busy;
+        }
+
         if (actorLock == RowLockOutcome.NotFound)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var shopLock = await membershipAuthority.TryLockShopAsync(command.ShopId, forShare: true, cancellationToken);
         if (shopLock == RowLockOutcome.TimedOut)
+        {
             return Errors.Licence.Busy;
+        }
+
         if (shopLock == RowLockOutcome.NotFound)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var shop = await shopRepository.GetCurrentForSetupAsync(command.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         if (shop.OfflineCutoverDrainStartedAt is not null)
+        {
             return DomainErrors.TaxProfile.OfflineCutoverDraining;
+        }
 
         // Read the clock once under the shop profile guard so profile, fiscal year and lease expiry agree.
         var reservedAt = OfflinePermitContractV1.Instant(timeProvider.GetUtcNow());
@@ -147,13 +180,17 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
 
         var profileOrError = InvoiceSellerProfileCapture.Capture(shop, filingProfile?.TurnoverBand);
         if (profileOrError.IsError)
+        {
             return profileOrError.Errors;
+        }
 
         var terms = BuildLeaseTerms(shop, profileOrError.Value, blockSize, reservedAt);
 
         var range = await invoiceNumberAllocator.ReserveRangeAsync(terms.Series, terms.BlockSize, cancellationToken);
         if (range.IsError)
+        {
             return range.Errors;
+        }
 
         var lease = InvoiceLease.Create(
             shop.Id,
@@ -176,7 +213,9 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
 
         var evidence = await CaptureLicenceEvidenceAsync(command, shop.Id, lease, terms.ReservedAt, cancellationToken);
         if (evidence.Refusal is { } refusal)
+        {
             return refusal;
+        }
 
         return new LeaseReservation(lease, terms.FiscalYear, evidence.Evidence);
     }
@@ -189,7 +228,9 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
         CancellationToken cancellationToken)
     {
         if (command.Session is null)
+        {
             return new LicenceEvidenceOutcome(null, null);
+        }
 
         var capture = await permitIssuer.CaptureGrantAsync(command.Session, lease, reservedAt, cancellationToken);
         if (capture.IsError)
@@ -236,11 +277,15 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
     {
         if (error.Code == Errors.OfflinePermit.SigningUnavailable.Code ||
             error.Code == Errors.OfflinePermit.AuthorityUnavailable.Code)
+        {
             return null;
+        }
 
         if (error.Code.StartsWith("Licence.", StringComparison.Ordinal) &&
             error.Code != Errors.Licence.BusyCode)
+        {
             return await licenceFence.ReadTradingDenialAsync(shopId, cancellationToken);
+        }
 
         return error;
     }

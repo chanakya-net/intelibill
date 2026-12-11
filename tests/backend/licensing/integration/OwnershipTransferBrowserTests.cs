@@ -64,10 +64,15 @@ public sealed class OwnershipTransferBrowserTests(LicensingPostgreSqlFixture dat
         var adminRoot = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
         var start = new ProcessStartInfo("bun")
         {
-            WorkingDirectory = adminRoot, RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = adminRoot,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.ownership-transfer.config.ts" })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(adminRoot, "node_modules");
         start.Environment["OWNERSHIP_TRANSFER_WEB"] = launch.Web;
         start.Environment["OWNERSHIP_TRANSFER_LICENSING"] = launch.Licensing.AbsoluteUri;
@@ -84,7 +89,10 @@ public sealed class OwnershipTransferBrowserTests(LicensingPostgreSqlFixture dat
         await run.Process.WaitForExitAsync(ct);
         var playwrightOutput = Path.Combine(launch.Evidence, "browser");
         if (Directory.Exists(playwrightOutput))
+        {
             Directory.Delete(playwrightOutput, recursive: true);
+        }
+
         var file = Path.Combine(launch.Evidence, "observations.json");
         Assert.True(run.Process.ExitCode == 0 && File.Exists(file), (await stdout) + (await stderr));
         using var evidence = JsonDocument.Parse(await File.ReadAllBytesAsync(file, ct));
@@ -127,6 +135,8 @@ internal sealed class OwnershipTransferBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("OWNERSHIP_TRANSFER_RUN_BROWSER") != "1")
+        {
             Skip = "Set OWNERSHIP_TRANSFER_RUN_BROWSER=1 after building the shipping merchant web application.";
+        }
     }
 }

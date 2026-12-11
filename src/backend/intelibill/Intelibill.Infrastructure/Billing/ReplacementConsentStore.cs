@@ -28,9 +28,15 @@ internal sealed class ReplacementConsentStore(ApplicationDbContext db, ShopAffil
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var entered = await fence.EnterProjectionAsync(row.AccountId, row.IncomingShopId, ct);
         if (entered.IsError)
+        {
             return entered.Errors;
+        }
+
         if (await authority.LockOwnerAsync(caller, row.IncomingShopId, ct) is not { } owner)
+        {
             return ShopAffiliationConsentErrors.OwnerRequired;
+        }
+
         var now = EntitlementSnapshotsV1.Instant(businessClock);
         var events = await db.Set<CoverageReplacementConsentEventRecord>()
             .AsNoTracking()
@@ -52,7 +58,10 @@ internal sealed class ReplacementConsentStore(ApplicationDbContext db, ShopAffil
             .Where(e => e.ReplacementId == row.ReplacementId).ToArray();
         var status = Status(prior, owner, row, now);
         if (action == ShopAffiliationConsentAction.Read)
+        {
             return View(row, status);
+        }
+
         var kind = action switch
         {
             ShopAffiliationConsentAction.Grant => "Granted",
@@ -62,9 +71,12 @@ internal sealed class ReplacementConsentStore(ApplicationDbContext db, ShopAffil
         };
         if (events.SingleOrDefault(e => e.ActorId == owner.ActorId
                 && e.OperationKey == key) is { } replay)
+        {
             return replay.ReplacementId == row.ReplacementId
                     && replay.Kind == kind
                     && replay.Matches(owner) ? View(row, status) : MerchantBillingErrors.PayloadMismatch;
+        }
+
         var allowed = kind switch
         {
             "Granted" => row.State == "AwaitingConsent"
@@ -79,13 +91,22 @@ internal sealed class ReplacementConsentStore(ApplicationDbContext db, ShopAffil
                 || now < row.CreatedAt
                 || (kind != "Revoked"
                 && now >= row.ExpiresAt))
+        {
             return ShopAffiliationConsentErrors.ConsentInvalid;
+        }
+
         var seats = await SeatsAsync(row, now, kind == "Revoked", ct);
         if (seats is null)
+        {
             return ShopAffiliationConsentErrors.ConsentInvalid;
+        }
+
         if (kind == "Accepted"
                 && seats.ActiveMembers > row.MemberAllowance)
+        {
             return Error.Conflict("Coverage.MemberCapacityExceeded");
+        }
+
         await SaveAsync(row, owner, kind, key, now, seats, ct);
         await tx.CommitAsync(ct);
         return View(row, kind);
@@ -125,7 +146,11 @@ internal sealed class ReplacementConsentStore(ApplicationDbContext db, ShopAffil
                 {owner.MembershipId},{owner.Version},{key},{kind},{now},{row.ExpiresAt},{row.EffectiveAt},{row.MemberAllowance},
                 {(kind == "Accepted" ? (int?)seats.ActiveMembers : null)}::int,{(kind == "Accepted" ? seats.SeatHash : null)}::text,{row.OutgoingShopId})
             """, ct);
-        if (kind == "Granted") return;
+        if (kind == "Granted")
+        {
+            return;
+        }
+
         var receipt = new ReplacementConsentV1(1, id, row.ReplacementId, row.AccountId, row.TermId, row.IncomingShopId, row.IncomingAffiliationId,
             owner.ActorId, owner.MembershipId, owner.Version, seats.ActiveMembers, seats.SeatHash, row.MemberAllowance, row.EffectiveAt, now, kind);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(receipt, EntitlementSnapshotsV1.Json);
@@ -135,10 +160,26 @@ internal sealed class ReplacementConsentStore(ApplicationDbContext db, ShopAffil
 
     private static string Status(ConsentEvent[] events, Owner owner, CoverageReplacementV1 row, DateTimeOffset now)
     {
-        if (events.Any(e => e.Kind == "Revoked")) return "Revoked";
-        if (events.Any(e => e.Kind == "Accepted")) return "Accepted";
-        if (row.State is "Expired" or "Stale") return row.State;
-        if (now >= row.ExpiresAt) return "Expired";
+        if (events.Any(e => e.Kind == "Revoked"))
+        {
+            return "Revoked";
+        }
+
+        if (events.Any(e => e.Kind == "Accepted"))
+        {
+            return "Accepted";
+        }
+
+        if (row.State is "Expired" or "Stale")
+        {
+            return row.State;
+        }
+
+        if (now >= row.ExpiresAt)
+        {
+            return "Expired";
+        }
+
         var grant = events.SingleOrDefault(e => e.Kind == "Granted");
         return grant is null ? "AwaitingConsent" : grant.Matches(owner) ? "Granted" : "Stale";
     }

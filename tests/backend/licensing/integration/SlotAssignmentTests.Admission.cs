@@ -27,7 +27,9 @@ public sealed partial class SlotAssignmentTests
         // Admit 5 staff while snapshot is in flight -> 6 active members (> allowance 5).
         var addedStaff = new List<Guid>();
         for (var i = 0; i < 5; i++)
+        {
             addedStaff.Add((await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, shop.ShopId)).UserId);
+        }
 
         var initialEventId = (Guid)(await fixture.ScalarAsync(
             $"SELECT event_id FROM coverage_slot_assignment_deliveries WHERE assignment_id='{assignment}'"))!;
@@ -113,7 +115,9 @@ public sealed partial class SlotAssignmentTests
         await delivery.DrainAsync(false);
 
         for (var i = 0; i < 5; i++)
+        {
             await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, shop.ShopId);
+        }
 
         using var security = await RestrictionPropagationTests.SignInSecurityAsync(delivery);
         var restrictionId = await RestrictionPropagationTests.ApplySuspensionAsync(security, p.Account, "Shop", shop.ShopId, "Trading", February14);

@@ -52,7 +52,10 @@ public sealed partial class ScheduledCancellationTests
             using var rejected = await owner.Client.PostAsJsonAsync(path, command);
             Assert.Equal(HttpStatusCode.ServiceUnavailable, rejected.StatusCode);
             foreach (var table in new[] { "scheduled_subscription_changes", "scheduled_subscription_change_shops", "subscription_cancellation_receipts" })
+            {
                 Assert.Equal(0L, await fixture.Trial.CountAsync(table));
+            }
+
             Assert.Equal(original, (await fixture.LatestSnapshotAsync(owner.ShopId)).EventId);
         }
         finally
@@ -83,7 +86,11 @@ public sealed partial class ScheduledCancellationTests
         await fixture.DrainAsync(source: false);
 
         var (response, _) = await fixture.SendAsync(original);
-        using (response) Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using (response)
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
         var applied = (await StatusAsync(owner)).GetProperty("synchronization");
         Assert.Equal("Applied", applied.GetProperty("state").GetString());
         Assert.Equal(snapshot.Shop.Revision, applied.GetProperty("appliedShopRevision").GetInt64());

@@ -62,7 +62,10 @@ internal sealed class DisconnectDuringWrite
     {
         Interlocked.Increment(ref _writeCalls);
         if (Interlocked.Exchange(ref _armed, 0) == 0)
+        {
             return write();
+        }
+
         var context = http.HttpContext ?? throw new InvalidOperationException("The write ran outside a request.");
         var request = Volatile.Read(ref _request)!;
         context.Items[this] = request;
@@ -72,9 +75,14 @@ internal sealed class DisconnectDuringWrite
         {
             var result = write();
             if (result is Task task)
+            {
                 _ = SettleAsync(task, request);
+            }
             else
+            {
                 request.WriteFinished.SetResult();
+            }
+
             return result;
         }
         catch
@@ -111,7 +119,9 @@ internal sealed class DisconnectDuringWrite
                 finally
                 {
                     if (context.Items.TryGetValue(gate, out var value) && value is RequestWrite request)
+                    {
                         request.PipelineFinished.TrySetResult();
+                    }
                 }
             });
             next(app);

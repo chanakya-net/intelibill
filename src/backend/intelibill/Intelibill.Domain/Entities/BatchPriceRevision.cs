@@ -69,11 +69,15 @@ public sealed class BatchPriceRevision : BaseEntity
     {
         var current = BatchPricing.Of(batch);
         if (current == previous)
+        {
             return Error.Validation("BatchPriceRevision.Unchanged", "A price revision must change at least one price.");
+        }
 
         var normalizedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
         if (normalizedReason is { Length: > MaxReasonLength })
+        {
             return Error.Validation("BatchPriceRevision.ReasonTooLong", $"Reason cannot exceed {MaxReasonLength} characters.");
+        }
 
         var revision = new BatchPriceRevision
         {

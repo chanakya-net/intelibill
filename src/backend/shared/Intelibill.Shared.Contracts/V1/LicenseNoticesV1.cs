@@ -146,7 +146,10 @@ public static class LicenseNoticesV1
     public static string NormalizeLocale(string? locale)
     {
         if (string.IsNullOrWhiteSpace(locale))
+        {
             return "en-IN";
+        }
+
         var trimmed = locale.Trim();
         return SupportedLocales.Contains(trimmed, StringComparer.Ordinal) ? trimmed : "en-IN";
     }
@@ -158,17 +161,25 @@ public static class LicenseNoticesV1
     public static string BoundShopName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
+        {
             return string.Empty;
+        }
+
         var trimmed = name.Trim();
         if (trimmed.Length <= MaxShopNamePreviewCodeUnits)
+        {
             return trimmed;
+        }
 
         var limit = MaxShopNamePreviewCodeUnits - 1;
         var sb = new StringBuilder(MaxShopNamePreviewCodeUnits);
         foreach (var rune in trimmed.EnumerateRunes())
         {
             if (sb.Length + rune.Utf16SequenceLength > limit)
+            {
                 break;
+            }
+
             sb.Append(rune);
         }
 
@@ -287,14 +298,18 @@ public sealed record NoticeRecipientAuthorityResponseV1(
     private bool HasValidRequestedActors(NoticeRecipientAuthorityRequestV1 request)
     {
         if (Actors is null || Actors.Length > request.ActorIds.Length || Actors.Length > LicenseNoticesV1.MaxActorLookupCount)
+        {
             return false;
+        }
 
         var requested = request.ActorIds.ToHashSet();
         var seen = new HashSet<Guid>();
         foreach (var actor in Actors)
         {
             if (!actor.IsValidForCommercialActor() || !requested.Contains(actor.UserId) || !seen.Add(actor.UserId))
+            {
                 return false;
+            }
         }
 
         return true;
@@ -303,24 +318,40 @@ public sealed record NoticeRecipientAuthorityResponseV1(
     private bool HasValidShopMembersPage(NoticeRecipientAuthorityRequestV1 request)
     {
         if (ShopMembers is null)
+        {
             return false;
+        }
+
         if (request.ShopId is null || !AffiliationMatches)
+        {
             return ShopMembers.Length == 0 && NextShopMemberCursor is null;
+        }
+
         if (ShopMembers.Length > request.PageSize || ShopMembers.Length > LicenseNoticesV1.MaxRecipientPageSize)
+        {
             return false;
+        }
 
         var previous = request.AfterUserId;
         foreach (var member in ShopMembers)
         {
             if (!member.IsValidForShopMember())
+            {
                 return false;
+            }
+
             if (previous is { } prev && member.UserId.CompareTo(prev) <= 0)
+            {
                 return false;
+            }
+
             previous = member.UserId;
         }
 
         if (NextShopMemberCursor is not { } cursor)
+        {
             return true;
+        }
 
         return ShopMembers.Length == request.PageSize
             && cursor == ShopMembers[^1].UserId

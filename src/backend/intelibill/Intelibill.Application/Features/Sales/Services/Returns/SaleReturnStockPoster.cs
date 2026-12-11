@@ -53,11 +53,15 @@ public sealed class SaleReturnStockPoster(
                 calculated.Notes));
 
             if (line.SaleItem.LineType == SaleLineType.Service || line.Request.Condition == SaleReturnCondition.Wastage)
+            {
                 continue;
+            }
 
             var restoration = await RestoreLineStockAsync(command, line, returnNumber, processedAt, cancellationToken);
             if (restoration.IsError)
+            {
                 return restoration.Errors;
+            }
 
             restorations.Add(restoration.Value);
         }
@@ -73,17 +77,23 @@ public sealed class SaleReturnStockPoster(
         CancellationToken cancellationToken)
     {
         if (!line.SaleItem.ItemId.HasValue || !line.SaleItem.InventoryBatchId.HasValue)
+        {
             return Errors.Sale.ReturnSaleItemNotFound(line.SaleItem.Id);
+        }
 
         var itemId = line.SaleItem.ItemId.Value;
         var batchId = line.SaleItem.InventoryBatchId.Value;
         var batch = line.Batch;
         if (batch is null)
+        {
             return Errors.Sale.ReturnBatchNotFound(batchId);
+        }
 
         var inventory = await inventoryRepository.GetByItemAsync(command.ShopId, itemId, cancellationToken);
         if (inventory is null)
+        {
             return Errors.Sale.ReturnInventoryAggregateNotFound(itemId);
+        }
 
         var transaction = StockTransaction.Create(
             command.ShopId,
@@ -98,11 +108,15 @@ public sealed class SaleReturnStockPoster(
             command.ActorUserId);
 
         if (transaction.IsError)
+        {
             return transaction.Errors;
+        }
 
         var inventoryResult = inventory.AddQuantity(line.Request.Quantity, command.ActorUserId);
         if (inventoryResult.IsError)
+        {
             return inventoryResult.Errors;
+        }
 
         var restoration = new Restoration(line, batch, transaction.Value);
         inventoryRepository.Update(inventory);
@@ -127,7 +141,11 @@ public sealed class SaleReturnStockPoster(
             var disposition = restoration.Line.Disposition!;
             var staged = await dispositions.StageRestorationAsync(command.ActorUserId, restoration.Batch, returnedLine,
                 restoration.Movement, disposition, businessDay.Date, processedAt, cancellationToken);
-            if (staged.IsError) return staged.Errors;
+            if (staged.IsError)
+            {
+                return staged.Errors;
+            }
+
             inventoryBatchRepository.Update(restoration.Batch);
         }
 
@@ -151,7 +169,9 @@ public sealed class SaleReturnStockPoster(
         foreach (var returnItem in saleReturn.Items.Where(item => item.Condition == SaleReturnCondition.Restockable))
         {
             if (!saleItemsById.TryGetValue(returnItem.SaleItemId, out var saleItem))
+            {
                 return Errors.Sale.ReturnSaleItemNotFound(returnItem.SaleItemId);
+            }
 
             var reversal = await ReverseLineStockAsync(
                 command,
@@ -162,7 +182,9 @@ public sealed class SaleReturnStockPoster(
                 voidDate,
                 cancellationToken);
             if (reversal.IsError)
+            {
                 return reversal.Errors;
+            }
 
             stockReversals.Add(reversal.Value);
         }
@@ -180,25 +202,35 @@ public sealed class SaleReturnStockPoster(
         CancellationToken cancellationToken)
     {
         if (!saleItem.ItemId.HasValue || !saleItem.InventoryBatchId.HasValue)
+        {
             return Errors.Sale.ReturnSaleItemNotFound(returnItem.SaleItemId);
+        }
 
         var itemId = saleItem.ItemId.Value;
         var batchId = saleItem.InventoryBatchId.Value;
 
         var batch = await inventoryBatchRepository.GetByIdAsync(batchId, cancellationToken);
         if (batch is null || batch.ShopId != command.ShopId)
+        {
             return Errors.Sale.ReturnBatchNotFound(batchId);
+        }
 
         var inventory = await inventoryRepository.GetByItemAsync(command.ShopId, itemId, cancellationToken);
         if (inventory is null)
+        {
             return Errors.Sale.ReturnInventoryAggregateNotFound(itemId);
+        }
 
         if (batch.Quantity < returnItem.Quantity || inventory.Quantity < returnItem.Quantity)
+        {
             return Errors.Sale.ReturnVoidInsufficientStock;
+        }
 
         var inventoryResult = inventory.SubtractQuantity(returnItem.Quantity, command.ActorUserId);
         if (inventoryResult.IsError)
+        {
             return inventoryResult.Errors;
+        }
 
         var stockTransaction = StockTransaction.Create(
             command.ShopId,
@@ -212,15 +244,26 @@ public sealed class SaleReturnStockPoster(
             command.ActorUserId,
             command.ActorUserId);
         if (stockTransaction.IsError)
+        {
             return stockTransaction.Errors;
+        }
 
         ErrorOr<Success> batchResult;
         if (returnItem.QuarantineChangeId.HasValue)
+        {
             batchResult = await dispositions.StageReversalAsync(command.ActorUserId, batch, returnItem, stockTransaction.Value,
                 voidDate, processedAt, cancellationToken);
+        }
         else
+        {
             batchResult = batch.SubtractQuantity(returnItem.Quantity, command.ActorUserId);
-        if (batchResult.IsError) return batchResult.Errors;
+        }
+
+        if (batchResult.IsError)
+        {
+            return batchResult.Errors;
+        }
+
         inventoryBatchRepository.Update(batch);
         inventoryRepository.Update(inventory);
         return stockTransaction.Value;
@@ -230,7 +273,9 @@ public sealed class SaleReturnStockPoster(
     public async Task AddReversalsAsync(List<StockTransaction> stockReversals, CancellationToken cancellationToken)
     {
         foreach (var stockReversal in stockReversals)
+        {
             await stockTransactionRepository.AddAsync(stockReversal, cancellationToken);
+        }
     }
 
     public sealed record Restoration(ValidatedSaleReturnLine Line, InventoryBatch Batch, StockTransaction Movement);

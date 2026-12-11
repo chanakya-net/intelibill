@@ -403,7 +403,9 @@ public class ShopsControllerTests
     {
         // A real request always names its session; live token validation refuses one that does not.
         if (claims.Length > 0 && !claims.Any(c => c.Type == "sid"))
+        {
             claims = [.. claims, new Claim("sid", SessionId.ToString())];
+        }
 
         var identity = claims.Length == 0 ? new ClaimsIdentity() : new ClaimsIdentity(claims, "test");
         _controller.ControllerContext = new ControllerContext

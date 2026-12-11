@@ -29,12 +29,18 @@ internal sealed partial class CoverageReplacementExceptionStore(
     {
         const int size = CoverageReplacementExceptionsV1.PageSize;
         if (page is < 1 or > int.MaxValue / size)
+        {
             return Errors.Coverage.ExceptionInvalid;
+        }
+
         var offset = (page - 1) * size;
         var now = EntitlementSnapshotsV1.Instant(clock);
         var source = await terms.SourceAsync(account, term, now, ct);
         if (source is not { Basis: "Paid", MemberAllowance: { } members })
+        {
             return Errors.Coverage.ExceptionNotFound;
+        }
+
         var covered = source.Shops
             .OrderBy(s => s.Name, StringComparer.Ordinal)
             .ThenBy(s => s.ShopId).Skip(offset)
@@ -128,15 +134,21 @@ internal sealed partial class CoverageReplacementExceptionStore(
         var now = EntitlementSnapshotsV1.Instant(clock);
         var reason = CoverageReplacementExceptionsV1.NormalizeReason(command.Reason);
         if (reason is null)
+        {
             return Errors.Coverage.ExceptionInvalid;
+        }
+
         var hash = CheckoutOrdersV1.Digest(
                 "coverage-replacement-exception-request/1",
                 term,
                 command with { Reason = reason });
         var previous = await LookupCustomerOperationAsync(account, actor, command.OperationKey, ct);
         if (previous is not null)
+        {
             return previous.Hash == hash ? await CustomerRows(account, now)
                 .SingleAsync(r => r.ExceptionId == previous.Id, ct) : Errors.Billing.OperationPayloadMismatch;
+        }
+
         var source = await terms.SourceAsync(account, term, now, ct);
         if (source is null
                 || source.Suspended
@@ -147,33 +159,57 @@ internal sealed partial class CoverageReplacementExceptionStore(
                 command.ObservedCapacity,
                 command.ObservedMemberAllowance,
                 command.ObservedNormalRenewalAt) is not null)
+        {
             return Errors.Coverage.ExceptionChanged;
+        }
+
         if (command.RequestedEarlyStartAt < source.StartsAt
                 || command.ProposedPaidCutoverAt <= now
                 || command.ProposedPaidCutoverAt >= source.EndsAt)
+        {
             return Errors.Coverage.ExceptionInvalid;
+        }
+
         var outgoing = source.Shops.SingleOrDefault(s => s.ShopId == command.OutgoingShopId);
         if (outgoing is null)
+        {
             return Errors.Coverage.ExceptionChanged;
+        }
+
         var incoming = await IncomingRows(account, command.IncomingShopId)
             .SingleOrDefaultAsync(ct);
         if (incoming is null)
+        {
             return Errors.Coverage.ExceptionChanged;
+        }
+
         await RetireObsoleteAsync(account, term, command.OutgoingShopId, command.IncomingShopId, now, ct);
         var obs = (await ReadObservedPermitsAsync(account, [outgoing.ShopId], now, ct)).GetValueOrDefault((outgoing.ShopId, outgoing.RequestId));
         if (obs?.ValidUntil != command.ObservedPermitDeadline)
+        {
             return Errors.Coverage.ExceptionChanged;
+        }
+
         if (obs?.ValidUntil is { } permitEnd
                 && command.ProposedPaidCutoverAt < permitEnd)
+        {
             return Errors.Coverage.ExceptionInvalid;
+        }
+
         var revision = await NextProposalRevision(account, term)
             .SingleAsync(ct);
         var id = Guid.NewGuid();
         var expires = command.ProposedPaidCutoverAt < now.AddDays(7) ? command.ProposedPaidCutoverAt : now.AddDays(7);
         if (command.ObservedNormalRenewalAt < expires)
+        {
             expires = command.ObservedNormalRenewalAt;
+        }
+
         if (expires <= now)
+        {
             return Errors.Coverage.ExceptionChanged;
+        }
+
         var termsDigest = RequestTermsDigest(account, term, revision, outgoing, incoming, source, command);
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var inserted = await db.Database.ExecuteSqlAsync(

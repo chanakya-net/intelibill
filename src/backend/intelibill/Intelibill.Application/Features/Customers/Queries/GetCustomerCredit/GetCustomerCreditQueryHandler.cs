@@ -21,7 +21,9 @@ public sealed class GetCustomerCreditQueryHandler(
     {
         var customer = await customerRepository.GetByShopAndIdAsync(query.ShopId, query.CustomerId, cancellationToken);
         if (customer is null)
+        {
             return Errors.Customer.CustomerNotFound;
+        }
 
         var exposure = await customerLedgerEntryRepository.GetCustomerBalanceAsync(query.ShopId, query.CustomerId, cancellationToken);
         var state = CustomerCreditState.Of(customer);

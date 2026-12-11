@@ -12,13 +12,20 @@ public sealed class ShopExpiryState
     private ShopExpiryState() { }
     public static ShopExpiryState Create(Guid shopId, DateTimeOffset now) => new()
     {
-        ShopId = shopId, CatalogVersion = 1, DefaultPolicyVersion = 1, InitializedAt = now,
+        ShopId = shopId,
+        CatalogVersion = 1,
+        DefaultPolicyVersion = 1,
+        InitializedAt = now,
     };
     /// <summary>Call only under the exclusive shop expiry fence; date revisions use the same counter.</summary>
     public long Advance(bool defaultPolicyChanged = false)
     {
         CatalogVersion = checked(CatalogVersion + 1);
-        if (defaultPolicyChanged) DefaultPolicyVersion = CatalogVersion;
+        if (defaultPolicyChanged)
+        {
+            DefaultPolicyVersion = CatalogVersion;
+        }
+
         return CatalogVersion;
     }
 }

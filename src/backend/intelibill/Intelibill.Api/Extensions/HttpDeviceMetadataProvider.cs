@@ -12,7 +12,9 @@ internal sealed class HttpDeviceMetadataProvider(IHttpContextAccessor httpContex
         {
             var context = httpContextAccessor.HttpContext;
             if (context is null)
+            {
                 return DeviceMetadata.Unknown;
+            }
 
             // UseForwardedHeaders has already run, so behind ingress this is the client address
             // rather than the proxy's.

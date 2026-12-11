@@ -205,7 +205,11 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
     private async Task<ApplicationDbContext> RuntimeAsync(Guid shop, Guid user, DbCommandInterceptor? commands = null)
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_database!.RuntimeConnectionString).UseSnakeCaseNamingConvention();
-        if (commands is not null) options.AddInterceptors(commands);
+        if (commands is not null)
+        {
+            options.AddInterceptors(commands);
+        }
+
         var db = new ApplicationDbContext(options.Options);
         await db.Database.OpenConnectionAsync();
         await db.Database.ExecuteSqlAsync($"SELECT set_config('app.active_shop_id', {shop.ToString()}, false), set_config('app.current_user_id', {user.ToString()}, false)");
@@ -233,7 +237,11 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
             1, 0, 1, ReturnPayoutDestination.Refund, 1, 0, null, null,
             [new(seed.Shop.Id, line.Id, 1, SaleReturnCondition.Restockable, 0, 1, 0, false, 1, 1, 1, 0, null)]).Value;
         Assert.False(returned.PostAccounting(ReturnAccountingSnapshot.Create("proportional-line-tax/1", [new(line.Id, 1, 0, 0)], [new(ReturnSettlementKind.ExternalRefund, 1)]).Value).IsError);
-        if (voidInJune) returned.Void(SoldAt.AddDays(4), new(2026, 6, 14), seed.User.Id, "Duplicate entry");
+        if (voidInJune)
+        {
+            returned.Void(SoldAt.AddDays(4), new(2026, 6, 14), seed.User.Id, "Duplicate entry");
+        }
+
         db.SaleReturns.Add(returned);
         await db.SaveChangesAsync();
         return returned;

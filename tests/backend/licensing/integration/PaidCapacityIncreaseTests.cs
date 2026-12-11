@@ -70,7 +70,11 @@ public sealed partial class PaidCapacityIncreaseTests(LicensingPostgreSqlFixture
         await delivery.DrainAsync(true);
         await delivery.DrainAsync(false);
         Assert.Equal(1L, await fixture.CountAsync("entitlement_messages", "kind = 'CapacityConsume'"));
-        if (expireAtBoundary) fixture.At(February14.AddMinutes(5));
+        if (expireAtBoundary)
+        {
+            fixture.At(February14.AddMinutes(5));
+        }
+
         await delivery.DrainAsync(true);
         await delivery.DrainAsync(false);
         var paid = await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, order);
@@ -82,7 +86,10 @@ public sealed partial class PaidCapacityIncreaseTests(LicensingPostgreSqlFixture
         Assert.Equal(February29, status.GetProperty("paidThrough").GetDateTimeOffset());
         Assert.Equal(original, await SubscriptionRenewalTests.TermRowAsync(fixture, term));
         Assert.Equal(1L, await fixture.CountAsync("payment_confirmations", $"order_id='{order.OrderId:D}'"));
-        if (expireAtBoundary) await AssertOnlineReviewReplayAsync(fixture, order);
+        if (expireAtBoundary)
+        {
+            await AssertOnlineReviewReplayAsync(fixture, order);
+        }
     }
 
     private static async Task AssertOnlineReviewReplayAsync(SubscriptionRenewalFixture fixture, CheckoutQuoteV1 order)

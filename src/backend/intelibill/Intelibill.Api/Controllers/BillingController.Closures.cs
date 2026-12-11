@@ -29,12 +29,21 @@ public sealed partial class BillingController
     {
         Response.Headers.CacheControl = "no-store";
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await closures.PreviewAsync(caller, shopId, ct);
         if (result.IsError)
+        {
             return Failure(result.FirstError);
+        }
+
         if (HttpContext.Features.Get<IHttpResponseBodyFeature>() is SuspensionResponseBodyFeature guarded)
+        {
             guarded.RequireOwner(caller.AccessExpiry, result.Value.OwnerVersion);
+        }
+
         return Ok(result.Value);
     }
 
@@ -46,7 +55,10 @@ public sealed partial class BillingController
     {
         Response.Headers.CacheControl = "no-store";
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await closures.CloseAsync(caller, shopId, confirmation, ct);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }

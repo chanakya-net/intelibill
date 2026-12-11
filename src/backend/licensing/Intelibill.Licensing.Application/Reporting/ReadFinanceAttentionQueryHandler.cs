@@ -43,7 +43,10 @@ public sealed class ReadFinanceAttentionQueryHandler(
 
         var validated = ValidateSelectionAndCursor(caller, request);
         if (validated.IsError)
+        {
             return validated.Errors;
+        }
+
         var (selection, cursor) = validated.Value;
 
         var targetPolicy = targets.Policy.Read();

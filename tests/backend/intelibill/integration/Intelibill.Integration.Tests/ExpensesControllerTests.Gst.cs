@@ -187,26 +187,26 @@ public sealed partial class ExpensesControllerTests
         string key,
         string billNumber = "INV/0017",
         Guid? supplierId = null) => new
-    {
-        categoryName = "Services",
-        amount = 118m,
-        paidTo = "Test Supplier",
-        expenseDate = date,
-        treatment = "Operating",
-        operationKey = key,
-        gst = new
         {
-            supplierId,
-            supplierName = "Test Supplier",
-            supplierGstin = ExpenseSupplierGstin,
-            billNumber,
-            billDate = new DateOnly(2026, 4, 5),
-            hsnSac = "998313",
-            reverseCharge = false,
-            supplyClass = "Taxable",
-            taxableValue = 100m,
-            ratePercent = 18m,
-            itcEligibility = "Eligible",
-        },
-    };
+            categoryName = "Services",
+            amount = 118m,
+            paidTo = "Test Supplier",
+            expenseDate = date,
+            treatment = "Operating",
+            operationKey = key,
+            gst = new
+            {
+                supplierId,
+                supplierName = "Test Supplier",
+                supplierGstin = ExpenseSupplierGstin,
+                billNumber,
+                billDate = new DateOnly(2026, 4, 5),
+                hsnSac = "998313",
+                reverseCharge = false,
+                supplyClass = "Taxable",
+                taxableValue = 100m,
+                ratePercent = 18m,
+                itcEligibility = "Eligible",
+            },
+        };
 }

@@ -72,12 +72,17 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
             new(0m, total, [], 0m, 0m, total), [InvoiceDeclaration.NotRegisteredUnderGst], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
             GstReturnMonth.Of(sale.BusinessDate));
         db.AddRange(customer, item, batch, stock, sale);
-        if (paid < total) db.Add(CustomerLedgerEntry.Create(shop, customer.Id, sale.Id, CustomerLedgerEntryType.SaleDue, total - paid, sale.BusinessDate, null, actor).Value);
+        if (paid < total)
+        {
+            db.Add(CustomerLedgerEntry.Create(shop, customer.Id, sale.Id, CustomerLedgerEntryType.SaleDue, total - paid, sale.BusinessDate, null, actor).Value);
+        }
+
         await db.SaveChangesAsync();
         if (enablePosting)
         {
             var rollout = factory.Services.GetRequiredService<IOptionsMonitor<SaleCancellationOptions>>().CurrentValue;
-            rollout.Enabled = true; rollout.AllowedShopIds = [shop];
+            rollout.Enabled = true;
+            rollout.AllowedShopIds = [shop];
         }
         return new(client, shop, actor, sale, batch.Id, customer.Id);
     }
@@ -108,7 +113,7 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         Assert.Equal(200m, persisted.TotalAmount);
         Assert.Equal("Frozen seller", persisted.InvoiceDocument!.Seller.LegalName);
         Assert.Equal(200m, (await db.Set<SaleCancellation>().SingleAsync()).TotalAmount);
-        Assert.Equal(0m,await scope.ServiceProvider.GetRequiredService<ICustomerLedgerEntryRepository>().GetCustomerBalanceAsync(s.ShopId,s.CustomerId));
+        Assert.Equal(0m, await scope.ServiceProvider.GetRequiredService<ICustomerLedgerEntryRepository>().GetCustomerBalanceAsync(s.ShopId, s.CustomerId));
         Assert.Equal(2m, await db.StockTransactions.Where(x => x.ShopId == s.ShopId && x.TransactionType == StockTransactionType.SaleCancellation).SumAsync(x => x.Quantity));
     }
 
@@ -194,7 +199,8 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         Assert.False(p.GetProperty("postingEnabled").GetBoolean());
         var result = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", Request(s));
         Assert.Equal(HttpStatusCode.ServiceUnavailable, result.StatusCode);
-        options.Enabled = true; options.AllowedShopIds = [];
+        options.Enabled = true;
+        options.AllowedShopIds = [];
         result = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", Request(s));
         Assert.Equal(HttpStatusCode.ServiceUnavailable, result.StatusCode);
         await AssertUntouchedAsync(s);
@@ -228,13 +234,16 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         factory.Services.GetRequiredService<IOptionsMonitor<SaleCancellationOptions>>().CurrentValue.Enabled = true;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(); var period = await db.PostingPeriods.SingleAsync();
-            period.Reopen(s.ActorId, DateTimeOffset.UtcNow, "Reopen for test"); await db.SaveChangesAsync();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var period = await db.PostingPeriods.SingleAsync();
+            period.Reopen(s.ActorId, DateTimeOffset.UtcNow, "Reopen for test");
+            await db.SaveChangesAsync();
         }
         var another = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", Request(s, key: "other-key"));
         Assert.Equal(HttpStatusCode.Conflict, another.StatusCode);
         Assert.Contains("SaleCancellation.AlreadyCancelled", await another.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        await using var finalScope = factory.Services.CreateAsyncScope(); var finalDb = finalScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var finalScope = factory.Services.CreateAsyncScope();
+        var finalDb = finalScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Single(await finalDb.Set<SaleCancellation>().ToListAsync());
         Assert.Equal(10m, (await finalDb.InventoryBatches.SingleAsync()).Quantity);
         Assert.Equal(120m, (await finalDb.CustomerLedgerEntries.SingleAsync(x => x.EntryType == CustomerLedgerEntryType.SaleCancellationCredit)).Amount);
@@ -255,18 +264,48 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            if (variant == "no-document") await db.Database.ExecuteSqlAsync($"update sales set invoice_document=null where id={s.Sale.Id}");
-            if (variant == "tax") await db.Database.ExecuteSqlAsync($"update sales set invoice_document=jsonb_set(invoice_document,'{{documentType}}','\"TaxInvoice\"') where id={s.Sale.Id}");
-            if (variant == "offline") await db.Database.ExecuteSqlAsync($"update sales set source=2 where id={s.Sale.Id}");
-            if (variant == "old-month") await db.Database.ExecuteSqlAsync($"update sales set business_date=business_date - interval '1 month' where id={s.Sale.Id}");
-            if (variant == "credit") await db.Database.ExecuteSqlAsync($"update sales set credit_note_applied_amount=10 where id={s.Sale.Id}");
-            if (variant == "mismatch") await db.Database.ExecuteSqlAsync($"update sales set total_amount=201 where id={s.Sale.Id}");
-            if (variant == "voided-batch") { var b = await db.InventoryBatches.SingleAsync(); b.Void(s.ActorId); await db.SaveChangesAsync(); }
-            if (variant == "closed") { var p = PostingPeriod.Open(s.ShopId, s.Sale.BusinessDate); p.Close(s.ActorId, DateTimeOffset.UtcNow, p.EndDate.AddDays(1), "Closed test"); db.Add(p); await db.SaveChangesAsync(); }
+            if (variant == "no-document")
+            {
+                await db.Database.ExecuteSqlAsync($"update sales set invoice_document=null where id={s.Sale.Id}");
+            }
+
+            if (variant == "tax")
+            {
+                await db.Database.ExecuteSqlAsync($"update sales set invoice_document=jsonb_set(invoice_document,'{{documentType}}','\"TaxInvoice\"') where id={s.Sale.Id}");
+            }
+
+            if (variant == "offline")
+            {
+                await db.Database.ExecuteSqlAsync($"update sales set source=2 where id={s.Sale.Id}");
+            }
+
+            if (variant == "old-month")
+            {
+                await db.Database.ExecuteSqlAsync($"update sales set business_date=business_date - interval '1 month' where id={s.Sale.Id}");
+            }
+
+            if (variant == "credit")
+            {
+                await db.Database.ExecuteSqlAsync($"update sales set credit_note_applied_amount=10 where id={s.Sale.Id}");
+            }
+
+            if (variant == "mismatch")
+            {
+                await db.Database.ExecuteSqlAsync($"update sales set total_amount=201 where id={s.Sale.Id}");
+            }
+
+            if (variant == "voided-batch")
+            { var b = await db.InventoryBatches.SingleAsync(); b.Void(s.ActorId); await db.SaveChangesAsync(); }
+            if (variant == "closed")
+            { var p = PostingPeriod.Open(s.ShopId, s.Sale.BusinessDate); p.Close(s.ActorId, DateTimeOffset.UtcNow, p.EndDate.AddDays(1), "Closed test"); db.Add(p); await db.SaveChangesAsync(); }
         }
         // Read current token, so the policy rather than stale-version check decides the result.
         uint version;
-        await using (var scope = factory.Services.CreateAsyncScope()) version = (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Sales.SingleAsync()).Version;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            version = (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Sales.SingleAsync()).Version;
+        }
+
         var preview = await s.Client.PostAsync($"/api/sales/{s.Sale.Id}/cancellation-preview", null);
         Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
         Assert.Contains(reason, await preview.Content.ReadAsStringAsync(), StringComparison.Ordinal);
@@ -288,8 +327,16 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
             var payment = CustomerLedgerEntry.Create(s.ShopId, s.CustomerId, null, CustomerLedgerEntryType.PaymentReceived, 20m, s.Sale.BusinessDate, null, s.ActorId).Value;
             var receipt = PaymentReceipt.Record(s.ShopId, PaymentPartyType.Customer, s.CustomerId, 20m, ReceiptTenderMethod.Cash, null, null, s.Sale.BusinessDate, DateTimeOffset.UtcNow, null, payment.Id, null, s.ActorId).Value;
             db.Add(payment);
-            if (collection != "account-only") db.Add(receipt);
-            if (collection == "allocated") db.Add(PaymentAllocation.Create(receipt, s.Sale.Id, 20m, s.ActorId).Value);
+            if (collection != "account-only")
+            {
+                db.Add(receipt);
+            }
+
+            if (collection == "allocated")
+            {
+                db.Add(PaymentAllocation.Create(receipt, s.Sale.Id, 20m, s.ActorId).Value);
+            }
+
             await db.SaveChangesAsync();
         }
         var preview = await s.Client.PostAsync($"/api/sales/{s.Sale.Id}/cancellation-preview", null);
@@ -308,11 +355,17 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var line = s.Sale.Items[0]; var now = DateTimeOffset.UtcNow;
+            var line = s.Sale.Items[0];
+            var now = DateTimeOffset.UtcNow;
             var returned = SaleReturn.Record(s.ShopId, s.Sale.Id, "RET-TEST", now, BusinessDay.InDefaultZone(now), s.ActorId, null, 100m, 0m, 100m, ReturnPayoutDestination.Refund, 100m, 0m, null, null,
                 [new(s.ShopId, line.Id, 1m, SaleReturnCondition.Restockable, 60m, 100m, 0m, false, 100m, 100m, 100m, 0m, null)]).Value;
-            if (voided) returned.Void(now, s.Sale.BusinessDate, s.ActorId, "Voided return");
-            db.Add(returned); await db.SaveChangesAsync();
+            if (voided)
+            {
+                returned.Void(now, s.Sale.BusinessDate, s.ActorId, "Voided return");
+            }
+
+            db.Add(returned);
+            await db.SaveChangesAsync();
         }
         var response = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", Request(s));
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
@@ -329,7 +382,8 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            (await db.ShopMemberships.SingleAsync(x => x.ShopId == s.ShopId)).SetRole(ShopRole.Staff); await db.SaveChangesAsync();
+            (await db.ShopMemberships.SingleAsync(x => x.ShopId == s.ShopId)).SetRole(ShopRole.Staff);
+            await db.SaveChangesAsync();
             var email = (await db.Users.SingleAsync(x => x.Id == s.ActorId)).Email;
             s.Client.DefaultRequestHeaders.Authorization = null;
             var login = await s.Client.PostAsJsonAsync("/api/auth/login", new { identifier = email, password = "Pass123!Aa" });
@@ -359,7 +413,8 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
             var response = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", Request(s));
             Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
             await AssertUntouchedAsync(s);
-            await using var scope = factory.Services.CreateAsyncScope(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             Assert.Empty(await db.CustomerLedgerEntries.Where(x => x.EntryType == CustomerLedgerEntryType.SaleCancellationCredit).ToListAsync());
         }
         finally
@@ -378,7 +433,8 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         var responses = await Task.WhenAll(s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", Request(s, key: "one")), s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", Request(s, key: "two")));
         Assert.Single(responses, x => x.StatusCode == HttpStatusCode.OK);
         Assert.Single(responses, x => x.StatusCode == HttpStatusCode.Conflict);
-        await using var scope = factory.Services.CreateAsyncScope(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Single(await db.Set<SaleCancellation>().ToListAsync());
         Assert.Single(await db.OperationReceipts.ToListAsync());
         Assert.Equal(10m, (await db.InventoryBatches.SingleAsync()).Quantity);
@@ -397,7 +453,10 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         Assert.Equal(eligible, (await p.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("eligible").GetBoolean());
         var response = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", Request(s));
         Assert.Equal(eligible ? HttpStatusCode.OK : HttpStatusCode.Conflict, response.StatusCode);
-        if (!eligible) await AssertUntouchedAsync(s);
+        if (!eligible)
+        {
+            await AssertUntouchedAsync(s);
+        }
         else
         {
             var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -412,7 +471,8 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         var s = await SeedAsync(paid: 100.50m, cost: 0.33m, quantity: 1.005m);
         var response = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", Request(s));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        await using var scope = factory.Services.CreateAsyncScope(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var line = await db.Set<SaleCancellationLine>().SingleAsync();
         Assert.Equal(0.33m, line.OriginalCostPrice);
         Assert.Equal(0.33165m, line.Quantity * line.OriginalCostPrice);
@@ -425,10 +485,12 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
     {
         var s = await SeedAsync(80m);
         await using var connection = new NpgsqlConnection(factory.MigratorConnectionString);
-        await connection.OpenAsync(); await using var transaction = await connection.BeginTransactionAsync();
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
         await using (var command = new NpgsqlCommand("select id from inventory_batches where id=@id for update", connection, transaction))
         {
-            command.Parameters.AddWithValue("id", s.BatchId); await command.ExecuteScalarAsync();
+            command.Parameters.AddWithValue("id", s.BatchId);
+            await command.ExecuteScalarAsync();
         }
         var response = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", Request(s));
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
@@ -456,7 +518,11 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         var declared = await s.Client.PutAsJsonAsync($"/api/shops/{s.ShopId}/tax-profile", new { taxRegime = "Unregistered", stateCode = "29", legalName = "Retailer", invoiceSeriesCode = "B", eInvoiceStatus = "BelowThreshold" });
         Assert.Equal(HttpStatusCode.OK, declared.StatusCode);
         string barcode;
-        await using (var scope = factory.Services.CreateAsyncScope()) barcode = (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Items.SingleAsync()).Barcode;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            barcode = (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Items.SingleAsync()).Barcode;
+        }
+
         var issueRequest = new
         {
             customerId = s.CustomerId,
@@ -485,7 +551,8 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         Assert.Equal(outcome.GetProperty("id").GetGuid(), replayed.GetProperty("cancellation").GetProperty("id").GetGuid());
         Assert.Equal(0m, replayed.GetProperty("items")[0].GetProperty("returnableQuantity").GetDecimal());
         Assert.Equal(original.GetProperty("invoiceNumber").GetString(), outcome.GetProperty("originalInvoiceNumber").GetString());
-        await using var finalScope = factory.Services.CreateAsyncScope(); var db = finalScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var finalScope = factory.Services.CreateAsyncScope();
+        var db = finalScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(8m, (await db.InventoryBatches.SingleAsync()).Quantity);
         Assert.Equal(200m, (await db.Sales.SingleAsync(x => x.Id == saleId)).TotalAmount);
     }
@@ -582,7 +649,8 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         Assert.Equal("duplicate", result.GetProperty("status").GetString());
         Assert.Equal(original.Id, result.GetProperty("saleId").GetGuid());
         Assert.Equal(original.InvoiceNumber, result.GetProperty("invoiceNumber").GetString());
-        await using var final = factory.Services.CreateAsyncScope(); var data = final.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var final = factory.Services.CreateAsyncScope();
+        var data = final.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Single(await data.Sales.ToListAsync());
         Assert.Equal(SaleStatus.Cancelled, (await data.Sales.SingleAsync()).Status);
         Assert.Equal(10m, (await data.InventoryBatches.SingleAsync()).Quantity);
@@ -614,16 +682,26 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
             var note = CreditNote.Issue(s.ShopId, returned.Id, 100m, "Credit history", "CN-CANCEL", null).Value;
             var redemption = note.Redeem(s.ShopId, applied ? s.Sale.Id : other.Id, 20m).Value;
             db.Add(other);
-            noteId = note.Id; redemptionId = redemption.Id;
-            db.AddRange(returned, note); await db.SaveChangesAsync();
-            if (applied) await db.Database.ExecuteSqlAsync($"UPDATE sales SET credit_note_applied_amount=20 WHERE id={s.Sale.Id}");
+            noteId = note.Id;
+            redemptionId = redemption.Id;
+            db.AddRange(returned, note);
+            await db.SaveChangesAsync();
+            if (applied)
+            {
+                await db.Database.ExecuteSqlAsync($"UPDATE sales SET credit_note_applied_amount=20 WHERE id={s.Sale.Id}");
+            }
         }
         uint version;
-        await using (var scope = factory.Services.CreateAsyncScope()) version = (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Sales.SingleAsync(x => x.Id == s.Sale.Id)).Version;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            version = (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Sales.SingleAsync(x => x.Id == s.Sale.Id)).Version;
+        }
+
         var response = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", Request(s, version: version));
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Contains(applied ? "CreditRestorationRequired" : "ReturnHistoryBlocked", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        await using var final = factory.Services.CreateAsyncScope(); var data = final.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var final = factory.Services.CreateAsyncScope();
+        var data = final.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var persisted = await data.CreditNotes.SingleAsync(x => x.Id == noteId);
         Assert.Equal(80m, persisted.AvailableBalance);
         Assert.False(persisted.IsVoided);
@@ -636,7 +714,8 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
     {
         var s = await SeedAsync(paid);
         var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true; options.AllowedShopIds = [s.ShopId];
+        options.Enabled = true;
+        options.AllowedShopIds = [s.ShopId];
         await TillTestContext.OptInAsync(factory.MigratorConnectionString, s.ShopId);
         var app = new TillTestContext(factory.MigratorConnectionString, s.ShopId,
             new TillTestClock { Now = factory.Services.GetRequiredService<IBusinessClock>().UtcNow });
@@ -644,9 +723,15 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         return (s, app, session);
     }
     private static System.Text.Json.Nodes.JsonObject ReturnRequest(Seed s, Guid session, string destination = "Refund", string? tender = "Cash") =>
-        JsonSerializer.SerializeToNode(new { operationKey = "return-key", till = new { sessionId = session }, payoutDestination = destination,
-            refundConfirmed = tender is not null, refundTender = tender is null ? null : new { method = tender, appliedAmount = 200m },
-            items = new[] { new { saleItemId = s.Sale.Items[0].Id, quantity = 2m, condition = "Restockable" } } })!.AsObject();
+        JsonSerializer.SerializeToNode(new
+        {
+            operationKey = "return-key",
+            till = new { sessionId = session },
+            payoutDestination = destination,
+            refundConfirmed = tender is not null,
+            refundTender = tender is null ? null : new { method = tender, appliedAmount = 200m },
+            items = new[] { new { saleItemId = s.Sale.Items[0].Id, quantity = 2m, condition = "Restockable" } }
+        })!.AsObject();
 
     [Theory]
     [InlineData(false, false)]
@@ -654,7 +739,8 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
     [InlineData(true, false)]
     public async Task TillSourceParentIdentity_RespectsRoleTenantAndVoidedReturn(bool cancellation, bool voidReturn)
     {
-        var (s, app, originalSession) = await TillReturnSetupAsync(); await using var owned = app;
+        var (s, app, originalSession) = await TillReturnSetupAsync();
+        await using var owned = app;
         var staff = User.CreateWithEmail($"till-reader-{Guid.NewGuid():N}@example.test", "hash", "Reader", "Staff");
         app.Db.AddRange(staff, ShopMembership.Create(s.ShopId, staff.Id, ShopRole.Staff, false));
         await app.Db.SaveChangesAsync();
@@ -694,7 +780,8 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
     [Fact]
     public async Task GenericRefundWithoutActualTender_EnabledRejected()
     {
-        var (s, app, session) = await TillReturnSetupAsync(); await using var owned = app;
+        var (s, app, session) = await TillReturnSetupAsync();
+        await using var owned = app;
         using var response = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", ReturnRequest(s, session.Id, tender: null));
         Assert.Contains("Till.TenderRequired", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.False(await app.Db.SaleReturns.AnyAsync(x => x.ShopId == s.ShopId));
@@ -702,11 +789,13 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
     [Fact]
     public async Task UpiRefund_DoesNotReduceCash()
     {
-        var (s, app, session) = await TillReturnSetupAsync(); await using var owned = app;
+        var (s, app, session) = await TillReturnSetupAsync();
+        await using var owned = app;
         using var response = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", ReturnRequest(s, session.Id, tender: "Upi"));
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         var movement = Assert.Single(await app.Db.TillMovements.Where(x => x.ShopId == s.ShopId).ToArrayAsync());
-        Assert.Equal(-200m, movement.SignedAmount); Assert.Equal(ReceiptTenderMethod.Upi, movement.Method);
+        Assert.Equal(-200m, movement.SignedAmount);
+        Assert.Equal(ReceiptTenderMethod.Upi, movement.Method);
         Assert.Equal(TillMovementSource.SaleReturn, movement.SourceType);
         Assert.Equal(1000m, TillTestContext.Success(await app.Reads.SessionAsync(s.ShopId, s.ActorId, session.Id, 1, 20, default)).Session.ExpectedCash);
     }
@@ -715,7 +804,8 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
     [InlineData(0, "Refund")]
     public async Task CreditNoteAndDueReduction_NoCash(decimal paid, string destination)
     {
-        var (s, app, session) = await TillReturnSetupAsync(paid); await using var owned = app;
+        var (s, app, session) = await TillReturnSetupAsync(paid);
+        await using var owned = app;
         using var response = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", ReturnRequest(s, session.Id, destination, null));
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         var source = Assert.Single(await app.Db.TillSourceRecords.Where(x => x.ShopId == s.ShopId).ToArrayAsync());
@@ -726,12 +816,15 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
     [Fact]
     public async Task Cancellation_OneConfirmedCashRefund()
     {
-        var (s, app, session) = await TillReturnSetupAsync(); await using var owned = app;
-        var request = JsonSerializer.SerializeToNode(Request(s))!.AsObject(); request["till"] = JsonSerializer.SerializeToNode(new { sessionId = session.Id });
+        var (s, app, session) = await TillReturnSetupAsync();
+        await using var owned = app;
+        var request = JsonSerializer.SerializeToNode(Request(s))!.AsObject();
+        request["till"] = JsonSerializer.SerializeToNode(new { sessionId = session.Id });
         using var response = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", request);
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         var movement = Assert.Single(await app.Db.TillMovements.Where(x => x.ShopId == s.ShopId).ToArrayAsync());
-        Assert.Equal(-200m, movement.SignedAmount); Assert.Equal(TillMovementSource.SaleCancellation, movement.SourceType);
+        Assert.Equal(-200m, movement.SignedAmount);
+        Assert.Equal(TillMovementSource.SaleCancellation, movement.SourceType);
         Assert.Equal((await app.Db.Set<SaleCancellation>().SingleAsync()).Id, movement.SourceId);
 
         app.Db.ChangeTracker.Clear();
@@ -749,7 +842,8 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
     [InlineData(true)]
     public async Task ReturnVoid_ConfirmedRecoveryCurrentSessionOnly(bool recovered)
     {
-        var (s, app, session) = await TillReturnSetupAsync(); await using var owned = app;
+        var (s, app, session) = await TillReturnSetupAsync();
+        await using var owned = app;
         using var returned = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", ReturnRequest(s, session.Id, tender: "Upi"));
         Assert.True(returned.IsSuccessStatusCode, await returned.Content.ReadAsStringAsync());
         var id = (await app.Db.SaleReturns.SingleAsync()).Id;
@@ -759,14 +853,23 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         TillTestContext.Success(await app.Lifecycle.CloseAsync(new(s.ShopId, s.ActorId, current.Id, 1000m, null, current.Version, "close-before-void"), default));
         session = await app.OpenAsync(s.ShopId, s.ActorId, current.TillId);
 
-        using var response = await s.Client.PostAsJsonAsync($"/api/sales/returns/{id}/void", new { reason = "Return entered in error", operationKey = "void-key",
+        using var response = await s.Client.PostAsJsonAsync($"/api/sales/returns/{id}/void", new
+        {
+            reason = "Return entered in error",
+            operationKey = "void-key",
             till = recovered ? new { sessionId = session.Id } : null,
-            settlementEvidence = new { disposition = recovered ? "MoneyReceived" : "NoPhysicalMovement", reason = "Operator checked payout recovery",
-                tender = recovered ? new { method = "Cash", appliedAmount = 200m } : null } });
+            settlementEvidence = new
+            {
+                disposition = recovered ? "MoneyReceived" : "NoPhysicalMovement",
+                reason = "Operator checked payout recovery",
+                tender = recovered ? new { method = "Cash", appliedAmount = 200m } : null
+            }
+        });
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         var movements = await app.Db.TillMovements.Where(x => x.ShopId == s.ShopId).ToArrayAsync();
         Assert.Equal(recovered ? 2 : 1, movements.Length);
-        if (recovered) { var actual = Assert.Single(movements, x => x.SourceType == TillMovementSource.SaleReturnVoid); Assert.Equal(200m, actual.SignedAmount); Assert.Equal(ReceiptTenderMethod.Cash, actual.Method); Assert.Equal(session.Id, actual.SessionId); Assert.NotEqual(originalSession.Id, actual.SessionId); }
+        if (recovered)
+        { var actual = Assert.Single(movements, x => x.SourceType == TillMovementSource.SaleReturnVoid); Assert.Equal(200m, actual.SignedAmount); Assert.Equal(ReceiptTenderMethod.Cash, actual.Method); Assert.Equal(session.Id, actual.SessionId); Assert.NotEqual(originalSession.Id, actual.SessionId); }
         var saved = await app.Db.Database.SqlQuery<string>($"SELECT void_settlement_evidence::text AS \"Value\" FROM sale_returns WHERE id={id}").SingleAsync();
         Assert.Contains(recovered ? "MoneyReceived" : "NoPhysicalMovement", saved, StringComparison.Ordinal);
 
@@ -774,10 +877,18 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         var fresh = TillTestContext.Success(await app.Reads.SessionAsync(s.ShopId, s.ActorId, session.Id, 1, 20, default)).Session;
         TillTestContext.Success(await app.Lifecycle.CloseAsync(new(s.ShopId, s.ActorId, fresh.Id, recovered ? 1200m : 1000m, null, fresh.Version, "close-after-void"), default));
         factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.Enabled = false;
-        using var replay = await s.Client.PostAsJsonAsync($"/api/sales/returns/{id}/void", new { reason = "Return entered in error", operationKey = "void-key",
+        using var replay = await s.Client.PostAsJsonAsync($"/api/sales/returns/{id}/void", new
+        {
+            reason = "Return entered in error",
+            operationKey = "void-key",
             till = recovered ? new { sessionId = session.Id } : null,
-            settlementEvidence = new { disposition = recovered ? "MoneyReceived" : "NoPhysicalMovement", reason = "Operator checked payout recovery",
-                tender = recovered ? new { method = "Cash", appliedAmount = 200m } : null } });
+            settlementEvidence = new
+            {
+                disposition = recovered ? "MoneyReceived" : "NoPhysicalMovement",
+                reason = "Operator checked payout recovery",
+                tender = recovered ? new { method = "Cash", appliedAmount = 200m } : null
+            }
+        });
         Assert.Equal(HttpStatusCode.NoContent, replay.StatusCode);
         Assert.Equal(recovered ? 2 : 1, await app.Db.TillMovements.CountAsync());
     }
@@ -785,13 +896,18 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
     [Fact]
     public async Task ReturnReplay_AfterCloseDisableAndVoid_DoesNotPostAgain()
     {
-        var (s, app, session) = await TillReturnSetupAsync(); await using var owned = app;
+        var (s, app, session) = await TillReturnSetupAsync();
+        await using var owned = app;
         var request = ReturnRequest(s, session.Id);
         using var posted = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", request);
         Assert.True(posted.IsSuccessStatusCode, await posted.Content.ReadAsStringAsync());
         var originalReturn = await app.Db.SaleReturns.SingleAsync();
-        using var voided = await s.Client.PostAsJsonAsync($"/api/sales/returns/{originalReturn.Id}/void", new { reason = "Return entered in error", operationKey = "void-before-return-replay",
-            settlementEvidence = new { disposition = "NoPhysicalMovement", reason = "No money recovered" } });
+        using var voided = await s.Client.PostAsJsonAsync($"/api/sales/returns/{originalReturn.Id}/void", new
+        {
+            reason = "Return entered in error",
+            operationKey = "void-before-return-replay",
+            settlementEvidence = new { disposition = "NoPhysicalMovement", reason = "No money recovered" }
+        });
         Assert.Equal(HttpStatusCode.NoContent, voided.StatusCode);
         app.Db.ChangeTracker.Clear();
         var current = TillTestContext.Success(await app.Reads.SessionAsync(s.ShopId, s.ActorId, session.Id, 1, 20, default)).Session;
@@ -821,14 +937,17 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
     [Fact]
     public async Task ReturnRollback_SourceMovementOperationRollback_ExactKeyRetry()
     {
-        var (s, app, session) = await TillReturnSetupAsync(); await using var owned = app;
+        var (s, app, session) = await TillReturnSetupAsync();
+        await using var owned = app;
         var request = ReturnRequest(s, session.Id);
         await app.Db.Database.ExecuteSqlRawAsync("CREATE FUNCTION fail_return_till_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.operation_key='return-key' THEN RAISE EXCEPTION 'test return rollback'; END IF; RETURN NEW; END $$; CREATE TRIGGER fail_return_till_test AFTER INSERT ON till_movements FOR EACH ROW EXECUTE FUNCTION fail_return_till_test();");
         try
         {
             using var failed = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", request);
             Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
-            Assert.False(await app.Db.SaleReturns.AnyAsync()); Assert.False(await app.Db.TillSourceRecords.AnyAsync()); Assert.False(await app.Db.TillMovements.AnyAsync());
+            Assert.False(await app.Db.SaleReturns.AnyAsync());
+            Assert.False(await app.Db.TillSourceRecords.AnyAsync());
+            Assert.False(await app.Db.TillMovements.AnyAsync());
             Assert.False(await app.Db.OperationReceipts.AnyAsync(x => x.OperationType == FinancialOperationType.SaleReturn));
             Assert.Equal(8m, (await app.Db.InventoryBatches.SingleAsync()).Quantity);
         }
@@ -836,7 +955,8 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         using var retried = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", request);
         Assert.True(retried.IsSuccessStatusCode, await retried.Content.ReadAsStringAsync());
         app.Db.ChangeTracker.Clear();
-        Assert.Single(await app.Db.TillMovements.ToArrayAsync()); Assert.Equal(10m, (await app.Db.InventoryBatches.SingleAsync()).Quantity);
+        Assert.Single(await app.Db.TillMovements.ToArrayAsync());
+        Assert.Equal(10m, (await app.Db.InventoryBatches.SingleAsync()).Quantity);
     }
 
     [Theory]
@@ -844,21 +964,30 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
     [InlineData("MoneyPaid", 200)]
     public async Task ReturnVoid_InvalidRecovery_RefusesWholeSource(string disposition, decimal amount)
     {
-        var (s, app, session) = await TillReturnSetupAsync(); await using var owned = app;
+        var (s, app, session) = await TillReturnSetupAsync();
+        await using var owned = app;
         using var returned = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", ReturnRequest(s, session.Id));
         Assert.True(returned.IsSuccessStatusCode, await returned.Content.ReadAsStringAsync());
         var id = (await app.Db.SaleReturns.SingleAsync()).Id;
-        using var response = await s.Client.PostAsJsonAsync($"/api/sales/returns/{id}/void", new { reason = "Error", operationKey = "bad-void", till = new { sessionId = session.Id },
-            settlementEvidence = new { disposition, reason = "Actual recovery", tender = new { method = "Cash", appliedAmount = amount } } });
+        using var response = await s.Client.PostAsJsonAsync($"/api/sales/returns/{id}/void", new
+        {
+            reason = "Error",
+            operationKey = "bad-void",
+            till = new { sessionId = session.Id },
+            settlementEvidence = new { disposition, reason = "Actual recovery", tender = new { method = "Cash", appliedAmount = amount } }
+        });
         Assert.Contains("Till.SettlementDirectionInvalid", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        app.Db.ChangeTracker.Clear(); Assert.False((await app.Db.SaleReturns.SingleAsync()).IsVoided);
-        Assert.Single(await app.Db.TillMovements.ToArrayAsync()); Assert.Equal(10m, (await app.Db.InventoryBatches.SingleAsync()).Quantity);
+        app.Db.ChangeTracker.Clear();
+        Assert.False((await app.Db.SaleReturns.SingleAsync()).IsVoided);
+        Assert.Single(await app.Db.TillMovements.ToArrayAsync());
+        Assert.Equal(10m, (await app.Db.InventoryBatches.SingleAsync()).Quantity);
     }
 
     [Fact]
     public async Task ReturnCloseWins_WaitsBeforeSaleLock_ThenRefusesAtomically()
     {
-        var (s, app, session) = await TillReturnSetupAsync(); await using var owned = app;
+        var (s, app, session) = await TillReturnSetupAsync();
+        await using var owned = app;
         await using var blocker = new TillTestContext(factory.MigratorConnectionString, s.ShopId,
             new TillTestClock { Now = factory.Services.GetRequiredService<IBusinessClock>().UtcNow });
         await using var tx = await blocker.Db.Database.BeginTransactionAsync();
@@ -866,54 +995,73 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         var locked = TillTestContext.Success(await blocker.Posting.AcquireAsync(s.ShopId, s.ActorId, new(session.Id), session.BusinessDate))!;
         var close = TillTestContext.Success(locked.Close(TillTotals.From([], []), 1000m, s.ActorId,
             factory.Services.GetRequiredService<IBusinessClock>().UtcNow, session.BusinessDate, null, false, false));
-        blocker.Db.TillCloses.Add(close); await blocker.Db.SaveChangesAsync();
+        blocker.Db.TillCloses.Add(close);
+        await blocker.Db.SaveChangesAsync();
         var posting = s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", ReturnRequest(s, session.Id));
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         while (!await app.Db.Database.SqlQuery<bool>($"SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type='Lock' AND query LIKE '%FROM till_sessions%' AND pid <> pg_backend_pid()) AS \"Value\"").SingleAsync(timeout.Token))
+        {
             await Task.Delay(10, timeout.Token);
+        }
+
         Assert.False(posting.IsCompleted);
         // The business lock is still available while the request waits on the till.
         await using (var inspect = new NpgsqlConnection(factory.MigratorConnectionString))
         {
-            await inspect.OpenAsync(); await using var inspectTx = await inspect.BeginTransactionAsync();
+            await inspect.OpenAsync();
+            await using var inspectTx = await inspect.BeginTransactionAsync();
             await using var command = new NpgsqlCommand("SELECT id FROM sales WHERE id=@id FOR NO KEY UPDATE NOWAIT", inspect, inspectTx);
-            command.Parameters.AddWithValue("id", s.Sale.Id); Assert.Equal(s.Sale.Id, await command.ExecuteScalarAsync());
+            command.Parameters.AddWithValue("id", s.Sale.Id);
+            Assert.Equal(s.Sale.Id, await command.ExecuteScalarAsync());
         }
-        await tx.CommitAsync(); using var response = await posting.WaitAsync(TimeSpan.FromSeconds(10));
+        await tx.CommitAsync();
+        using var response = await posting.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Contains("Till.SessionClosed", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        Assert.False(await app.Db.SaleReturns.AnyAsync()); Assert.False(await app.Db.TillMovements.AnyAsync());
+        Assert.False(await app.Db.SaleReturns.AnyAsync());
+        Assert.False(await app.Db.TillMovements.AnyAsync());
         Assert.Equal(8m, (await app.Db.InventoryBatches.SingleAsync()).Quantity);
     }
 
     [Fact]
     public async Task ReturnVoidRollback_RefundAndStockRemain_ExactKeyRetry()
     {
-        var (s, app, session) = await TillReturnSetupAsync(); await using var owned = app;
+        var (s, app, session) = await TillReturnSetupAsync();
+        await using var owned = app;
         using var returned = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", ReturnRequest(s, session.Id));
         Assert.True(returned.IsSuccessStatusCode, await returned.Content.ReadAsStringAsync());
         var id = (await app.Db.SaleReturns.SingleAsync()).Id;
-        var request = new { reason = "Error", operationKey = "void-rollback-key", till = new { sessionId = session.Id },
-            settlementEvidence = new { disposition = "MoneyReceived", reason = "Full payout recovered", tender = new { method = "Upi", appliedAmount = 200m } } };
+        var request = new
+        {
+            reason = "Error",
+            operationKey = "void-rollback-key",
+            till = new { sessionId = session.Id },
+            settlementEvidence = new { disposition = "MoneyReceived", reason = "Full payout recovered", tender = new { method = "Upi", appliedAmount = 200m } }
+        };
         await app.Db.Database.ExecuteSqlRawAsync("CREATE FUNCTION fail_void_till_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.operation_key='void-rollback-key' THEN RAISE EXCEPTION 'test void rollback'; END IF; RETURN NEW; END $$; CREATE TRIGGER fail_void_till_test AFTER INSERT ON till_movements FOR EACH ROW EXECUTE FUNCTION fail_void_till_test();");
         try
         {
             using var failed = await s.Client.PostAsJsonAsync($"/api/sales/returns/{id}/void", request);
             Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
-            app.Db.ChangeTracker.Clear(); Assert.False((await app.Db.SaleReturns.SingleAsync()).IsVoided);
-            Assert.Single(await app.Db.TillMovements.ToArrayAsync()); Assert.Equal(10m, (await app.Db.InventoryBatches.SingleAsync()).Quantity);
+            app.Db.ChangeTracker.Clear();
+            Assert.False((await app.Db.SaleReturns.SingleAsync()).IsVoided);
+            Assert.Single(await app.Db.TillMovements.ToArrayAsync());
+            Assert.Equal(10m, (await app.Db.InventoryBatches.SingleAsync()).Quantity);
             Assert.False(await app.Db.OperationReceipts.AnyAsync(x => x.OperationType == FinancialOperationType.SaleReturnVoid));
         }
         finally { await app.Db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_void_till_test ON till_movements; DROP FUNCTION fail_void_till_test();"); }
         using var retried = await s.Client.PostAsJsonAsync($"/api/sales/returns/{id}/void", request);
         Assert.Equal(HttpStatusCode.NoContent, retried.StatusCode);
-        app.Db.ChangeTracker.Clear(); Assert.True((await app.Db.SaleReturns.SingleAsync()).IsVoided);
-        Assert.Equal(8m, (await app.Db.InventoryBatches.SingleAsync()).Quantity); Assert.Equal(2, await app.Db.TillMovements.CountAsync());
+        app.Db.ChangeTracker.Clear();
+        Assert.True((await app.Db.SaleReturns.SingleAsync()).IsVoided);
+        Assert.Equal(8m, (await app.Db.InventoryBatches.SingleAsync()).Quantity);
+        Assert.Equal(2, await app.Db.TillMovements.CountAsync());
     }
 
     [Fact]
     public async Task CancellationRollback_RollsBackSourceStockTillAndOperation()
     {
-        var (s, app, session) = await TillReturnSetupAsync(); await using var owned = app;
+        var (s, app, session) = await TillReturnSetupAsync();
+        await using var owned = app;
         var request = JsonSerializer.SerializeToNode(Request(s, key: "cancellation-till-rollback"))!.AsObject();
         request["till"] = JsonSerializer.SerializeToNode(new { sessionId = session.Id });
         await app.Db.Database.ExecuteSqlRawAsync("CREATE FUNCTION fail_cancel_till_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.operation_key='cancellation-till-rollback' THEN RAISE EXCEPTION 'test cancel rollback'; END IF; RETURN NEW; END $$; CREATE TRIGGER fail_cancel_till_test AFTER INSERT ON till_movements FOR EACH ROW EXECUTE FUNCTION fail_cancel_till_test();");
@@ -921,7 +1069,9 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         {
             using var failed = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", request);
             Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
-            Assert.False(await app.Db.Set<SaleCancellation>().AnyAsync()); Assert.False(await app.Db.TillMovements.AnyAsync()); Assert.False(await app.Db.TillSourceRecords.AnyAsync());
+            Assert.False(await app.Db.Set<SaleCancellation>().AnyAsync());
+            Assert.False(await app.Db.TillMovements.AnyAsync());
+            Assert.False(await app.Db.TillSourceRecords.AnyAsync());
             Assert.Equal(SaleStatus.Posted, (await app.Db.Sales.SingleAsync()).Status);
             Assert.Equal(8m, (await app.Db.InventoryBatches.SingleAsync()).Quantity);
             Assert.False(await app.Db.OperationReceipts.AnyAsync(x => x.OperationType == FinancialOperationType.SaleCancellation));
@@ -929,8 +1079,10 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         finally { await app.Db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_cancel_till_test ON till_movements; DROP FUNCTION fail_cancel_till_test();"); }
         using var retry = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", request);
         Assert.True(retry.IsSuccessStatusCode, await retry.Content.ReadAsStringAsync());
-        app.Db.ChangeTracker.Clear(); Assert.Single(await app.Db.Set<SaleCancellation>().ToArrayAsync());
-        Assert.Equal(10m, (await app.Db.InventoryBatches.SingleAsync()).Quantity); Assert.Single(await app.Db.TillMovements.ToArrayAsync());
+        app.Db.ChangeTracker.Clear();
+        Assert.Single(await app.Db.Set<SaleCancellation>().ToArrayAsync());
+        Assert.Equal(10m, (await app.Db.InventoryBatches.SingleAsync()).Quantity);
+        Assert.Single(await app.Db.TillMovements.ToArrayAsync());
     }
 
     [Theory]
@@ -939,11 +1091,15 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
     [InlineData("refundConfirmed", "Till.RefundConfirmationInvalid")]
     public async Task EnabledReturn_RequiredFrozenFields_NotInferred(string absent, string code)
     {
-        var (s, app, session) = await TillReturnSetupAsync(); await using var owned = app;
-        var request = ReturnRequest(s, session.Id); request.Remove(absent);
+        var (s, app, session) = await TillReturnSetupAsync();
+        await using var owned = app;
+        var request = ReturnRequest(s, session.Id);
+        request.Remove(absent);
         using var response = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", request);
         Assert.Contains(code, await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        Assert.False(await app.Db.SaleReturns.AnyAsync()); Assert.False(await app.Db.TillMovements.AnyAsync()); Assert.Equal(8m, (await app.Db.InventoryBatches.SingleAsync()).Quantity);
+        Assert.False(await app.Db.SaleReturns.AnyAsync());
+        Assert.False(await app.Db.TillMovements.AnyAsync());
+        Assert.Equal(8m, (await app.Db.InventoryBatches.SingleAsync()).Quantity);
     }
 
 }

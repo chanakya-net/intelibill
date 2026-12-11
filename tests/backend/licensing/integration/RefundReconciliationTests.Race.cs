@@ -27,7 +27,10 @@ public sealed partial class RefundReconciliationTests
                 SELECT EXISTS(SELECT FROM pg_locks WHERE relation='development_gateway_refunds'::regclass
                     AND mode='RowExclusiveLock' AND NOT granted)
                 """)))
+            {
                 await Task.Delay(25, deadline.Token);
+            }
+
             await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, $"""
                 SET lock_timeout='200ms'; SELECT pg_advisory_xact_lock(hashtextextended('b{package.Account:D}',0))
                 """);

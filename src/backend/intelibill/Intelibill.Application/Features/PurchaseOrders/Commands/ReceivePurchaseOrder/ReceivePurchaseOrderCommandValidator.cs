@@ -19,9 +19,13 @@ internal sealed class ReceivePurchaseOrderCommandValidator : AbstractValidator<R
             var duplicateIds = lines.Where(l => l.ClientLineId.HasValue).GroupBy(l => l.ClientLineId)
                 .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
             for (var i = 0; i < lines.Count; i++)
+            {
                 if (duplicateIds.Contains(lines[i].ClientLineId))
+                {
                     context.AddFailure(new FluentValidation.Results.ValidationFailure($"Lines[{i}].ClientLineId", Errors.PurchaseOrder.DuplicateClientLineId.Description)
                     { ErrorCode = Errors.PurchaseOrder.DuplicateClientLineId.Code });
+                }
+            }
         });
 
         RuleForEach(c => c.Lines).ChildRules(line =>

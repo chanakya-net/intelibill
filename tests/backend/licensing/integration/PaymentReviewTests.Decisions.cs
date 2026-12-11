@@ -47,8 +47,14 @@ public sealed partial class PaymentReviewTests
         var account = rig.Quote.AccountId;
         var review = await SingleCaseAsync(finance, account);
         var path = $"{ReviewPath(account)}/{review.GetProperty("caseId").GetGuid():D}";
-        var command = new { operationKey = Guid.NewGuid(), expectedVersion = 0L, action = "ReferForRefundReview",
-            reason = "Observed overpayment on fixture statement", evidence = "STATEMENT-REFERENCE" };
+        var command = new
+        {
+            operationKey = Guid.NewGuid(),
+            expectedVersion = 0L,
+            action = "ReferForRefundReview",
+            reason = "Observed overpayment on fixture statement",
+            evidence = "STATEMENT-REFERENCE"
+        };
         using var guest = rig.Fixture.Hosts.Licensing.CreateClient();
         using var anonymous = await guest.GetAsync(path);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);

@@ -38,9 +38,14 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         Assert.Equal(permitVector.GetProperty("canonical").GetString(), Encoding.UTF8.GetString(OfflinePermitContractV1.Encode(permit)));
         Assert.Equal(permit.GrantSha256, OfflinePermitContractV1.Digest(grantToken));
         foreach (var at in permitVector.GetProperty("validAt").EnumerateArray())
+        {
             Assert.Equal(permit, Issued(OfflinePermitSignatures.VerifyPermit(token, scope, at.GetDateTimeOffset(), Retained)));
+        }
+
         foreach (var at in permitVector.GetProperty("invalidAt").EnumerateArray())
+        {
             Assert.Equal("OfflinePermit.OutsideValidity", Code(OfflinePermitSignatures.VerifyPermit(token, scope, at.GetDateTimeOffset(), Retained)));
+        }
 
         var validAt = permit.NotBefore;
         foreach (var wrong in permitVector.GetProperty("wrongScope").EnumerateArray())
@@ -68,13 +73,17 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
             }
 
             if (vector.TryGetProperty("skipKeyLookup", out var skip) && skip.GetBoolean())
+            {
                 Assert.Null(OfflinePermitSignatures.ReadKeyId(negativeToken, OfflinePermitContractV1.PermitType));
+            }
 
             Assert.True(vector.GetProperty("error").GetString() ==
                 Code(OfflinePermitSignatures.VerifyPermit(negativeToken, scope, validAt, CountingRetained)), name);
 
             if (vector.TryGetProperty("skipKeyLookup", out var noLookup) && noLookup.GetBoolean())
+            {
                 Assert.True(lookups == 0, $"{name} performed {lookups} key lookup(s)");
+            }
         }
 
         AssertDeadlineVectors(root);

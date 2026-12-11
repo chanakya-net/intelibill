@@ -49,7 +49,9 @@ public sealed partial class PermitLeaseBindingLicensingTests
                 "/api/sales/invoice-leases/reserve", new { deviceId = Device, blockSize = 25 }, Ct);
             await AssertProblemAsync(restricted, HttpStatusCode.Forbidden, "Licence.TradingRestricted");
             await using (var db = Open(Migrator))
+            {
                 Assert.False(await db.InvoiceLeases.AnyAsync(x => x.ShopId == licensed.Shop, Ct));
+            }
         }
 
         // 4) Licensed shop with no offline-permit signing key falls back to a legacy lease with zero evidence.
@@ -137,7 +139,9 @@ public sealed partial class PermitLeaseBindingLicensingTests
     private static void AssertNoLicenceEvidence(JsonElement lease)
     {
         if (lease.TryGetProperty("licenceEvidence", out var evidence))
+        {
             Assert.Equal(JsonValueKind.Null, evidence.ValueKind);
+        }
     }
 
     private static Guid ReadSessionId(HttpClient client)

@@ -20,7 +20,9 @@ public sealed partial class CapacityReductionTests
 
         // Give Shop[1] 4 active members (exceeds solo allowance 2).
         for (var i = 0; i < 3; i++)
+        {
             await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, package.Shops[1].ShopId);
+        }
 
         var solo = await PublishReductionPlanAsync(fixture, "single-shop", "Solo Plan", 1, 2, 6000L);
         fixture.At(February14);
@@ -75,7 +77,10 @@ public sealed partial class CapacityReductionTests
         }
         finally
         {
-            foreach (var r in responses) r.Dispose();
+            foreach (var r in responses)
+            {
+                r.Dispose();
+            }
         }
         Assert.Equal(1L, await fixture.CountAsync("scheduled_capacity_reductions", $"term_id = '{term:D}'"));
         var saved = await ReadScheduleAsync(package, term);

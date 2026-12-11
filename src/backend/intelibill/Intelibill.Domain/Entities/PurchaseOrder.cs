@@ -93,7 +93,9 @@ public sealed class PurchaseOrder : BaseEntity
         IReadOnlyList<(Guid ItemId, string Description, int ExpectedQuantity, decimal UnitCost)> lines)
     {
         if (Status != PurchaseOrderStatus.Draft)
+        {
             throw new InvalidOperationException("Only draft purchase orders can be updated.");
+        }
 
         SupplierId = supplierId;
         OrderDate = orderDate;
@@ -128,10 +130,14 @@ public sealed class PurchaseOrder : BaseEntity
     public void Place(Guid supplierId)
     {
         if (Status != PurchaseOrderStatus.Draft)
+        {
             throw new InvalidOperationException("Only draft purchase orders can be placed.");
+        }
 
         if (_lines.Count == 0)
+        {
             throw new InvalidOperationException("Cannot place a purchase order with no lines.");
+        }
 
         SupplierId = supplierId;
         Status = PurchaseOrderStatus.Placed;
@@ -147,14 +153,20 @@ public sealed class PurchaseOrder : BaseEntity
     public void Cancel(string reason)
     {
         if (Status != PurchaseOrderStatus.Placed)
+        {
             throw new InvalidOperationException("Only placed purchase orders can be cancelled.");
+        }
 
         if (string.IsNullOrWhiteSpace(reason))
+        {
             throw new InvalidOperationException("Cancellation reason is required.");
+        }
 
         var totalReceived = _lines.Sum(l => l.ReceivedQuantity);
         if (totalReceived > 0)
+        {
             throw new InvalidOperationException("Cannot cancel a purchase order that has received items.");
+        }
 
         CancellationReason = reason.Trim();
         Status = PurchaseOrderStatus.Cancelled;
@@ -169,7 +181,9 @@ public sealed class PurchaseOrder : BaseEntity
     public void ApplyReceipt(Guid purchaseOrderLineId, int quantity)
     {
         if (Status is not (PurchaseOrderStatus.Placed or PurchaseOrderStatus.PartiallyReceived))
+        {
             throw new InvalidOperationException("Only placed purchase orders can be received.");
+        }
 
         var line = _lines.FirstOrDefault(l => l.Id == purchaseOrderLineId)
             ?? throw new InvalidOperationException("Purchase order line was not found.");
@@ -183,10 +197,14 @@ public sealed class PurchaseOrder : BaseEntity
     public void Close(Guid closedBy, string reason, DateTimeOffset closedAt)
     {
         if (Status != PurchaseOrderStatus.PartiallyReceived)
+        {
             throw new InvalidOperationException("Only partially received purchase orders can be closed.");
+        }
 
         if (string.IsNullOrWhiteSpace(reason))
+        {
             throw new InvalidOperationException("Close reason is required.");
+        }
 
         ClosedBy = closedBy;
         ClosedAt = closedAt.ToUniversalTime();
@@ -238,7 +256,10 @@ public sealed class PurchaseOrder : BaseEntity
     private static string? NormalizeOptional(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
+
         return value.Trim();
     }
 }

@@ -30,15 +30,24 @@ internal static class BillingEmailRenderer
         if (!MatchesTemplate(job) || !content.GetProperty("purposes").TryGetProperty(job.Purpose, out var subject)
             || !content.GetProperty("thresholds").TryGetProperty(job.Threshold, out var threshold)
             || !content.GetProperty(guidanceKey).TryGetProperty(current.GuidanceCode, out var guidance))
+        {
             return null;
+        }
+
         var culture = CultureInfo.GetCultureInfo(LicenseNoticesV1.NormalizeLocale(job.Locale));
         var local = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(job.Deadline, "Asia/Kolkata");
         var deadline = $"{local.ToString("F", culture)} IST ({job.Deadline:O} UTC)";
         var body = $"{guidance.GetString()}\n{content.GetProperty("effectiveDeadline").GetString()}: {deadline}";
         if (now == current.DueAt)
+        {
             body = $"{threshold.GetString()}\n{body}";
+        }
+
         if (current.PaymentDoesNotLiftSuspension && current.GuidanceCode is "PaidTermCancelled" or "AccessExpired")
+        {
             body += $"\n{content.GetProperty("suspensionNoLift").GetString()}";
+        }
+
         if (audience == LicenseNoticesV1.AudienceCommercialBillingRole)
         {
             if (job is { PricePaise: >= 0, Currency: "INR" })

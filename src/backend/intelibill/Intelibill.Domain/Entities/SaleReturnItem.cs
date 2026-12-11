@@ -38,11 +38,20 @@ public sealed class SaleReturnItem : BaseEntity, IQuarantineSource
     public void FreezeDisposition(BatchDispositionChange? root)
     {
         if (QuarantineChangeId.HasValue || QuarantinedQuantity != 0 || DispositionReasonCode is not null)
+        {
             throw new InvalidOperationException("The original disposition is already recorded.");
+        }
+
         if (root is null)
+        {
             return;
+        }
+
         if (!root.IsRootOf(this, Quantity))
+        {
             throw new InvalidOperationException("Held goods must name their own exact quarantine root.");
+        }
+
         QuarantineChangeId = root.Id;
         QuarantinedQuantity = root.Quantity;
         DispositionReasonCode = root.ReasonCode;

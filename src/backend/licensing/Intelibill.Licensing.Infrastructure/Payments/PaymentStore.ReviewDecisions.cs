@@ -24,7 +24,10 @@ internal sealed partial class PaymentStore
     {
         var row = await FindReviewDecisionRowAsync(account, key, byOperation, ct);
         if (row is null)
+        {
             return null;
+        }
+
         var command = JsonSerializer.Deserialize<ReviewPaymentCommand>(
             ReviewProtector(account, row.CaseId, row.OperationKey).Unprotect(row.ProtectedPayload))
             ?? throw new CryptographicException("Payment review evidence cannot be read.");

@@ -56,11 +56,15 @@ public sealed class GetPendingGstApprovalQueryHandler(
             async (role, token) =>
             {
                 if (role != ShopRole.Owner)
+                {
                     return (ErrorOr<PendingGstApprovalSummaryDto>)Errors.Shop.UserIsNotOwner;
+                }
 
                 var shop = await shops.GetByIdAsync(query.ShopId, token);
                 if (shop is null)
+                {
                     return Errors.Shop.ShopNotFound;
+                }
 
                 var minHsnDigits = await GstGapRules.ResolveMinimumHsnDigitsAsync(
                     shop,
@@ -158,11 +162,15 @@ public sealed class ApproveItemSalesGstCommandHandler(
             async (shop, lease, token) =>
             {
                 if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denied)
+                {
                     return denied;
+                }
 
                 var staged = await approvalService.StageItemApprovalAsync(shop, command.UserId, command.Request, now, token);
                 if (staged.IsError)
+                {
                     return staged.Errors;
+                }
 
                 try
                 {
@@ -178,7 +186,9 @@ public sealed class ApproveItemSalesGstCommandHandler(
             ct);
 
         if (!result.IsError)
+        {
             await updates.NotifyShopUpdateAsync("ShopTaxProfileChanged", command.ShopId, [], now, CancellationToken.None);
+        }
 
         return result;
     }
@@ -205,11 +215,15 @@ public sealed class ApproveServiceSalesGstCommandHandler(
             async (shop, lease, token) =>
             {
                 if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denied)
+                {
                     return denied;
+                }
 
                 var staged = await approvalService.StageServiceApprovalAsync(shop, command.UserId, command.Request, now, token);
                 if (staged.IsError)
+                {
                     return staged.Errors;
+                }
 
                 try
                 {
@@ -225,7 +239,9 @@ public sealed class ApproveServiceSalesGstCommandHandler(
             ct);
 
         if (!result.IsError)
+        {
             await updates.NotifyShopUpdateAsync("ShopTaxProfileChanged", command.ShopId, [], now, CancellationToken.None);
+        }
 
         return result;
     }

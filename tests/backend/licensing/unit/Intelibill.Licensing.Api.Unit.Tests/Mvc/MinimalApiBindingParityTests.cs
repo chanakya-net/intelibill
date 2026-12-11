@@ -68,7 +68,9 @@ public partial class MinimalApiBindingParityTests : IAsyncLifetime
         foreach (var path in Paths)
         {
             foreach (var query in Queries)
+            {
                 differences.AddRange(await CompareAsync(HttpMethod.Get, path + query));
+            }
         }
 
         Assert.True(differences.Count == 0, string.Join('\n', differences.Take(40)));
@@ -96,7 +98,9 @@ public partial class MinimalApiBindingParityTests : IAsyncLifetime
             foreach (var path in Paths)
             {
                 foreach (var query in Queries)
+                {
                     differences.AddRange(await CompareAsync(HttpMethod.Get, path + query));
+                }
             }
 
             Assert.True(differences.Count == 0, string.Join('\n', differences.Take(40)));
@@ -134,7 +138,10 @@ public partial class MinimalApiBindingParityTests : IAsyncLifetime
     {
         Assert.Empty(await CompareAsync(HttpMethod.Get, "header", configure: request =>
         {
-            if (header is not null) request.Headers.Add("X-Probe", header);
+            if (header is not null)
+            {
+                request.Headers.Add("X-Probe", header);
+            }
         }));
     }
 
@@ -185,7 +192,9 @@ public partial class MinimalApiBindingParityTests : IAsyncLifetime
         {
             request.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
             if (mediaType is not null)
+            {
                 request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(mediaType);
+            }
         }
 
         Assert.Empty(await CompareAsync(HttpMethod.Post, "body", configure: Send));

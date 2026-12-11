@@ -8,7 +8,9 @@ public static class InvoiceDocumentLines
     public static GstSupplyClass SupplyClassOf(IssuedInvoiceSnapshot document, InvoiceDocumentLine line)
     {
         if (document.Version >= 3 && line.SupplyClass is { } supplyClass)
+        {
             return supplyClass;
+        }
 
         return line.IsExempt ? GstSupplyClass.Exempt : GstSupplyClass.Taxable;
     }

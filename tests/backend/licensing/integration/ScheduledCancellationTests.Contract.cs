@@ -74,7 +74,8 @@ public sealed partial class ScheduledCancellationTests
             claims["account_id"] = account;
             claims["path"] = path;
             claims["method"] = "POST";
-        }) with { Method = HttpMethod.Post };
+        }) with
+        { Method = HttpMethod.Post };
         using var changed = await BillingAccountsFixture.SendAsync(fixture.LicensingApi, signed, [.. command, (byte)' '], path);
         using var moved = await BillingAccountsFixture.SendAsync(fixture.LicensingApi, signed, path: SubscriptionCancellationsV1.Path(account, Guid.NewGuid()));
         Assert.Equal(HttpStatusCode.Unauthorized, changed.StatusCode);
@@ -94,8 +95,15 @@ public sealed partial class ScheduledCancellationTests
         foreach (var (field, value, status) in changes)
         {
             var modified = JsonNode.Parse(command)!.AsObject();
-            if (value is null) modified.Remove(field);
-            else modified[field] = value;
+            if (value is null)
+            {
+                modified.Remove(field);
+            }
+            else
+            {
+                modified[field] = value;
+            }
+
             using var response = await owner.Client.PostAsJsonAsync(path, modified);
             Assert.Equal(status, response.StatusCode);
         }
@@ -127,7 +135,11 @@ public sealed partial class ScheduledCancellationTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var response = await base.SendAsync(request, ct);
-            if (request.RequestUri?.AbsolutePath != Path || !response.IsSuccessStatusCode) return response;
+            if (request.RequestUri?.AbsolutePath != Path || !response.IsSuccessStatusCode)
+            {
+                return response;
+            }
+
             var status = (await response.Content.ReadFromJsonAsync<ShopSubscriptionStatusV1>(ct))!;
             response.Content.Dispose();
             response.Content = JsonContent.Create(status with

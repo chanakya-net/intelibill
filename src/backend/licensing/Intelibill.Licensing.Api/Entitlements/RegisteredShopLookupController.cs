@@ -23,12 +23,21 @@ public sealed class RegisteredShopLookupController(AdminSignInHttp http, IMessag
     {
         Response.Headers.CacheControl = "no-store";
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
+        {
             return refused;
+        }
+
         if (ProviderConsoleRequests.Caller(HttpContext) is not { } caller)
+        {
             return ProviderConsoleRequests.SessionEnded(HttpContext);
+        }
+
         var body = await ProviderConsoleWrites.ReadAsync<RegisteredShopRequest>(HttpContext, BodyLimit);
         if (body.Refusal is { } invalid)
+        {
             return invalid;
+        }
+
         var query = new ReadRegisteredShopsQuery(caller, body.Value);
         return ProviderConsoleRequests.Respond(
             HttpContext,

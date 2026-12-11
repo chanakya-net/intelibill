@@ -79,7 +79,7 @@ public class ErrorOrExtensionsTests
     public void ToProblemResult_IgnoresCapacityMetadataOnOtherErrors()
     {
         var error = Error.Conflict("Other.Code", "Other", new Dictionary<string, object>
-            { ["memberAllowance"] = 3, ["activeMembers"] = 3 });
+        { ["memberAllowance"] = 3, ["activeMembers"] = 3 });
 
         var problem = (ProblemDetails)((ObjectResult)new List<Error> { error }.ToProblemResult()).Value!;
 

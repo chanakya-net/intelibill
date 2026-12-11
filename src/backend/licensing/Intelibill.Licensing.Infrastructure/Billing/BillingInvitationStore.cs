@@ -36,9 +36,15 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
         var (account, actor, requestId, request, expiry) = command;
         var now = Now();
         if (now >= expiry)
+        {
             return Errors.Billing.DelegationInvalid;
+        }
+
         if (await OwnerRevisionAsync(account, actor, ct) != request.OwnerRevision)
+        {
             return Errors.Billing.InvitationRevisionConflict;
+        }
+
         var hash = Convert.FromHexString(request.RequestSha256);
         var previous = await db.Set<BillingInvitationIssueReceiptRecord>()
             .AsNoTracking()
@@ -50,7 +56,10 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
             .SingleOrDefaultAsync(ct);
         var acknowledgement = new BillingInvitationAcknowledgementV1(request.OperationKey);
         if (previous is not null)
+        {
             return CryptographicOperations.FixedTimeEquals(previous, hash) ? acknowledgement : Errors.Billing.OperationPayloadMismatch;
+        }
+
         {
             var statementRow = CreateBillingInvitationIssueReceiptRecordForIssue(account, actor, request, hash);
             await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
@@ -63,7 +72,10 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
         if (request.InvitedActorId is { } recipient
                 && recipient != actor
                 && await CanInviteAsync(account, actor, request.OwnerRevision, recipient, now, ct))
+        {
             await InsertInvitationAsync(account, actor, requestId, request.OwnerRevision, recipient, now, ct);
+        }
+
         return acknowledgement;
     }
 

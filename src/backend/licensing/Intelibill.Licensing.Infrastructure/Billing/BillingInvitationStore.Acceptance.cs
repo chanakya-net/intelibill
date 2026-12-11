@@ -18,9 +18,14 @@ internal sealed partial class BillingInvitationStore
         var row = await AuthorizeInviteeAsync(scope, invitationId, ct);
         var now = Now();
         if (now >= delegationExpiry)
+        {
             return Errors.Billing.DelegationInvalid;
+        }
+
         if (row is null || !row.IsPendingAt(now))
+        {
             return Errors.Billing.InvitationUnavailable;
+        }
 
         var token = secrets.Read(row.AccountId, invitationId, scope.ActorId, row.SealedProof!);
         return token is null ? Errors.Billing.DelegationUnavailable : new BillingInvitationProofV1(token, row.Revision);
@@ -31,16 +36,23 @@ internal sealed partial class BillingInvitationStore
     {
         var row = await AuthorizeInviteeAsync(scope, invitationId, ct);
         if (row is null)
+        {
             return Errors.Billing.InvitationUnavailable;
+        }
 
         row = await LockPendingAsync(invitationId, scope.ActorId, ct);
         var now = Now();
         if (now >= delegationExpiry)
+        {
             return Errors.Billing.DelegationInvalid;
+        }
+
         if (row is null || !row.IsPendingAt(now) || row.Revision != request.ExpectedInvitationRevision ||
             !CryptographicOperations.FixedTimeEquals(row.ProofHash,
                 BillingInvitationSecrets.Hash(row.AccountId, invitationId, scope.ActorId, request.Token)))
+        {
             return Errors.Billing.InvitationUnavailable;
+        }
 
         return await GrantManagerAsync(invitationId, row, scope.ActorId, requestId, now, request.DisplayName, ct);
     }
@@ -50,7 +62,10 @@ internal sealed partial class BillingInvitationStore
         var row = await FindPendingAsync(invitationId, scope.ActorId, ct);
         if (row is null
                 || !row.IsPendingAt(Now()))
+        {
             return null;
+        }
+
         await scope.UseAccountAsync(row.AccountId, ct);
         await BillingAccountLock.TakeAsync(db, row.AccountId, ct);
         var current = await db.BillingInviterIsCurrent(invitationId)
@@ -123,7 +138,9 @@ internal sealed partial class BillingInvitationStore
             .SetProperty(persistedRow => persistedRow.SealedProof, (string?)null),
                 ct);
         if (changed != 1)
+        {
             return Errors.Billing.InvitationUnavailable;
+        }
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var created = await ReferenceInsert.RunAsync(
                 db,
@@ -138,9 +155,15 @@ internal sealed partial class BillingInvitationStore
                 ct),
                 ct);
         if (created != 1)
+        {
             return Errors.Billing.InvitationUnavailable;
+        }
+
         if (displayName is not null)
+        {
             await SaveDisplayNameAsync(row.AccountId, member, displayName, ct);
+        }
+
         await AuditAsync(invitationId, row.AccountId, actor, requestId, now, "Accepted", 2, member, ct);
         await BillingChangeVersions.AccountAsync(db, row.AccountId, ct);
         await BillingChangeVersions.ActorAsync(db, actor, ct);

@@ -180,7 +180,9 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
         }
 
         using (var competing = await RecordReturnAsync(shop, sale.SaleId, ServiceLine(sale.ServiceLineId)))
+        {
             Assert.Equal(HttpStatusCode.OK, competing.StatusCode);
+        }
 
         using var posting = await RecordReturnAsync(shop, sale.SaleId, ServiceLine(sale.ServiceLineId));
         await AssertRefusedAsync(posting, HttpStatusCode.BadRequest, "SaleReturn.QuantityExceedsRemaining");
@@ -199,7 +201,10 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
         var shop = await OpenShopAsync();
         var sale = await SellServiceOnCreditAsync(shop);
         using (var recorded = await RecordReturnAsync(shop, sale.SaleId, ServiceLine(sale.ServiceLineId)))
+        {
             Assert.Equal(HttpStatusCode.OK, recorded.StatusCode);
+        }
+
         var returnId = await SingleReturnIdAsync(sale.SaleId);
         Assert.Equal(1, await LedgerCountAsync(sale.SaleId, CustomerLedgerEntryType.ReturnCredit));
 
@@ -221,7 +226,10 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
         var shop = await OpenShopAsync();
         var sale = await SellGoodsAsync(shop);
         using (var recorded = await RecordReturnAsync(shop, sale.SaleId, GoodsLine(sale.GoodsLineId, SaleReturnCondition.Restockable)))
+        {
             Assert.Equal(HttpStatusCode.OK, recorded.StatusCode);
+        }
+
         var returnId = await SingleReturnIdAsync(sale.SaleId);
 
         var (winner, loser) = await RaceAsync(
@@ -323,7 +331,10 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
         var outsider = await OpenShopAsync();
         var sale = await SellServiceAsync(owner);
         using (var recorded = await RecordReturnAsync(owner, sale.SaleId, ServiceLine(sale.ServiceLineId)))
+        {
             Assert.Equal(HttpStatusCode.OK, recorded.StatusCode);
+        }
+
         var returnId = await SingleReturnIdAsync(sale.SaleId);
 
         await using (await HoldSaleRowAsync(sale.SaleId))
@@ -378,7 +389,9 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
         while (DateTime.UtcNow < deadline)
         {
             if (competitor.IsCompleted)
+            {
                 return;
+            }
 
             // A backend blocked by another's row lock — the competitor queued behind the held
             // request — rather than anything merely waiting on some lock.
@@ -387,7 +400,9 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
                     "SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend' AND cardinality(pg_blocking_pids(pid)) > 0")
                 .SingleAsync();
             if (waiting > 0)
+            {
                 return;
+            }
 
             await Task.Delay(20);
         }
@@ -441,7 +456,9 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
         public Pause Hold(Func<ChangeTracker, bool> when)
         {
             lock (_gate)
+            {
                 return _armed = new Pause(when);
+            }
         }
 
         public Task ArriveAsync(ChangeTracker tracker)
@@ -451,7 +468,10 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
             {
                 pause = _armed;
                 if (pause is null || !pause.When(tracker))
+                {
                     return Task.CompletedTask;
+                }
+
                 _armed = null;
             }
 

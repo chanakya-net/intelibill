@@ -51,7 +51,9 @@ internal sealed class NotificationEmailAuthorization(
     internal async Task<RecipientObservation> ObserveAsync(ReminderEmail job, string email, CancellationToken ct)
     {
         if (job.RecipientUserId is not { } userId)
+        {
             return new(true, false, DateTimeOffset.MaxValue);
+        }
 
         var deadline = transportClock.GetUtcNow().AddSeconds(15);
         var shop = job.AffiliationRequestId.HasValue;
@@ -59,13 +61,19 @@ internal sealed class NotificationEmailAuthorization(
         do
         {
             if (transportClock.GetUtcNow() >= deadline)
+            {
                 return new(false, false, deadline);
+            }
+
             var request = new NoticeRecipientAuthorityRequestV1(
                 LicenseNoticesV1.SchemaVersion, Guid.NewGuid(), deadline, job.AccountId, job.AffiliationRequestId,
                 shop ? job.ScopeId : null, shop ? [] : [userId], cursor, LicenseNoticesV1.MaxRecipientPageSize);
             var reply = await authority.InspectAsync(request, ct);
             if (reply is null)
+            {
                 return new(false, false, deadline);
+            }
+
             var actor = (shop ? reply.ShopMembers : reply.Actors).SingleOrDefault(row => row.UserId == userId);
             if (!reply.AffiliationMatches || actor is not null)
             {
@@ -88,7 +96,10 @@ internal sealed class NotificationEmailAuthorization(
         CancellationToken ct)
     {
         if (!observation.Available)
+        {
             return new("RetryPending");
+        }
+
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await store.EnterAsync(job.AccountId, ct);
         await db.SetLockTimeoutAsync(LockWait.Brief, ct);
@@ -99,7 +110,10 @@ internal sealed class NotificationEmailAuthorization(
             : !member && !contact && observation.SameMailbox && await HasAffiliationAsync(job, ct)
                 ? LicenseNoticesV1.AudienceShopOwnerOperational : null;
         if (transportClock.GetUtcNow() >= observation.ValidUntil)
+        {
             return new("RetryPending");
+        }
+
         var relevance = audience is null ? new NoticeRelevance("RecipientIneligible") : await sources.ReadAsync(job, ct);
         if (relevance.Current is not { } current || audience is null)
         {
@@ -109,7 +123,10 @@ internal sealed class NotificationEmailAuthorization(
         }
         var message = BillingEmailRenderer.Reminder(options, lease, job, email, audience, current, sources.Now);
         if (message is null)
+        {
             return new("Failed");
+        }
+
         var leaseStart = leaseClock.GetUtcNow();
         if (!await store.BeginSendAsync(lease, ct))
         {
@@ -130,14 +147,20 @@ internal sealed class NotificationEmailAuthorization(
     private static string? CommercialAudience(bool member, bool contact, ReminderEmail job)
     {
         if (member && job.Audience == LicenseNoticesV1.AudienceCommercialBillingRole)
+        {
             return LicenseNoticesV1.AudienceCommercialBillingRole;
+        }
+
         return contact ? LicenseNoticesV1.AudienceCommercialContact : null;
     }
 
     private async Task<bool> LockBillingRoleAsync(ReminderEmail job, CancellationToken ct)
     {
         if (job.RecipientUserId is not { } user)
+        {
             return false;
+        }
+
         await db.SetLocalConfigAsync(LicensingSessionSetting.BillingActorId, user.ToString("D"), ct);
         var rows = await (
             from persistedRow193 in db.Set<Intelibill.Licensing.Domain.Entities.BillingAccountMember>()

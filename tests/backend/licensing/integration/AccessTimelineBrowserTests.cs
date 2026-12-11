@@ -122,15 +122,25 @@ public sealed class AccessTimelineBrowserTests(LicensingPostgreSqlFixture databa
         catalogue.Clock.Advance(TimeSpan.FromSeconds(30));
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows())
+        {
             options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, "fixture.json"), options);
         await JsonSerializer.SerializeAsync(file, new
         {
-            operators, password = AuditHistoryTests.InviteePassword, step = f.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds() / 30,
-            account = seeded.Package.Account, shop = seeded.Package.Shops[2].ShopId, restriction = seeded.Restriction,
-            permitEnd = seeded.Permit.ValidUntil, evaluatedAt = seeded.EvaluatedAt,
-            transferAccount = workflows.TransferAccount, destinationAccount = workflows.DestinationAccount,
-            handoffAccount = workflows.HandoffAccount, exception = workflows.Exception,
+            operators,
+            password = AuditHistoryTests.InviteePassword,
+            step = f.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds() / 30,
+            account = seeded.Package.Account,
+            shop = seeded.Package.Shops[2].ShopId,
+            restriction = seeded.Restriction,
+            permitEnd = seeded.Permit.ValidUntil,
+            evaluatedAt = seeded.EvaluatedAt,
+            transferAccount = workflows.TransferAccount,
+            destinationAccount = workflows.DestinationAccount,
+            handoffAccount = workflows.HandoffAccount,
+            exception = workflows.Exception,
         }, cancellationToken: ct);
     }
 
@@ -149,9 +159,15 @@ public sealed class AccessTimelineBrowserTests(LicensingPostgreSqlFixture databa
     private static async Task AcknowledgeOnSignalAsync(SubscriptionRenewalFixture f, Process process, string scratch, CancellationToken ct)
     {
         while (!process.HasExited && !File.Exists(Path.Combine(scratch, "ack.req")))
+        {
             await Task.Delay(30, ct);
+        }
+
         if (process.HasExited)
+        {
             return;
+        }
+
         await f.Checkout.Delivery.DrainAsync(false);
         await File.WriteAllTextAsync(Path.Combine(scratch, "ack.ack"), "delivered", ct);
     }
@@ -173,10 +189,17 @@ public sealed class AccessTimelineBrowserTests(LicensingPostgreSqlFixture databa
             """);
         var observation = new
         {
-            account = seeded.Package.Account, shop = seeded.Package.Shops[2].ShopId, restriction = seeded.Restriction,
-            permitNotBefore = seeded.Permit.NotBefore, permitEnd = seeded.Permit.ValidUntil, evaluatedAt = seeded.EvaluatedAt,
-            outboxStatusesByShopRevision = receipts, browser = "Chromium, 1 passed, zero skips",
-            roles = Roles, languages = new[] { "en-IN", "hi-IN" }, viewport = 390,
+            account = seeded.Package.Account,
+            shop = seeded.Package.Shops[2].ShopId,
+            restriction = seeded.Restriction,
+            permitNotBefore = seeded.Permit.NotBefore,
+            permitEnd = seeded.Permit.ValidUntil,
+            evaluatedAt = seeded.EvaluatedAt,
+            outboxStatusesByShopRevision = receipts,
+            browser = "Chromium, 1 passed, zero skips",
+            roles = Roles,
+            languages = new[] { "en-IN", "hi-IN" },
+            viewport = 390,
             transport = "Local simulator purchase, merchant-signed permit observation, signed loopback delivery",
             limits = "Fixture evidence only; no live provider, production delivery or real device was verified.",
         };

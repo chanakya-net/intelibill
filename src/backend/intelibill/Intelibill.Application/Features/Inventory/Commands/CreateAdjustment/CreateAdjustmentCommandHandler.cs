@@ -42,18 +42,26 @@ public sealed class CreateAdjustmentCommandHandler(
 
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null || !actorMembership.IsActive)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Inventory.UserIsNotOwnerOrManager;
+        }
 
         var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var performedAt = (command.PerformedAt ?? businessClock.UtcNow).ToUniversalTime();
         return await PostingTransaction.RunAsync(
@@ -78,37 +86,54 @@ public sealed class CreateAdjustmentCommandHandler(
             retainLease: null,
             cancellationToken);
         if (licence.IsError)
+        {
             return licence.Errors;
+        }
 
         var fence = await postingPeriodPolicy.AuthorizeForWriteAsync(
             command.ActiveShopId,
             businessClock.GetBusinessDate(performedAt, shop.BusinessTimeZoneId),
             cancellationToken);
         if (licence.Value.CurrentDecision().EnforcedDenial() is { } periodDenial)
+        {
             return periodDenial;
+        }
+
         if (fence.IsError)
+        {
             return fence.Errors;
+        }
 
         var batchResult = await LoadAdjustableBatchAsync(command, cancellationToken);
         if (batchResult.IsError)
+        {
             return batchResult.Errors;
+        }
 
         var batch = batchResult.Value;
 
         var itemCheck = await ValidateQuantityScaleAsync(command, batch, cancellationToken);
         if (itemCheck.IsError)
+        {
             return itemCheck.Errors;
+        }
 
         var inventory = await inventoryRepository.GetByItemAsync(command.ActiveShopId, batch.ItemId, cancellationToken);
         if (inventory is null)
+        {
             return Errors.Inventory.InventoryAggregateNotFound;
+        }
 
         if (command.Direction == InventoryAdjustmentDirection.Decrease && command.Quantity > batch.UnquarantinedQuantity)
+        {
             return Errors.Inventory.AdjustmentQuantityExceedsBatchQuantity;
+        }
 
         var posted = poster.ApplyAdjustment(command, shop, batch, inventory, performedAt);
         if (posted.IsError)
+        {
             return posted.Errors;
+        }
 
         var (stockTransaction, adjustment) = posted.Value;
 
@@ -121,7 +146,9 @@ public sealed class CreateAdjustmentCommandHandler(
             adjustment,
             cancellationToken);
         if (saveDenied is { } denied)
+        {
             return denied;
+        }
 
         return BuildResult(batch, stockTransaction, adjustment);
     }
@@ -132,10 +159,14 @@ public sealed class CreateAdjustmentCommandHandler(
     {
         var batch = await inventoryBatchRepository.GetByIdAsync(command.BatchId, cancellationToken);
         if (batch is null || batch.ShopId != command.ActiveShopId)
+        {
             return Errors.Inventory.BatchNotFound;
+        }
 
         if (batch.IsVoided)
+        {
             return Errors.Inventory.BatchAlreadyVoided;
+        }
 
         return batch;
     }
@@ -148,10 +179,14 @@ public sealed class CreateAdjustmentCommandHandler(
         var items = await itemRepository.GetByIdsAsync(command.ActiveShopId, [batch.ItemId], cancellationToken);
         var item = items.Count > 0 ? items[0] : null;
         if (item is null)
+        {
             return Errors.Inventory.ItemNotFound;
+        }
 
         if (!QuantityPolicy.FitsScale(command.Quantity, item.QuantityScale))
+        {
             return Errors.Inventory.QuantityPrecisionExceeded(item.Uom, item.QuantityScale);
+        }
 
         return Result.Success;
     }
@@ -167,16 +202,26 @@ public sealed class CreateAdjustmentCommandHandler(
     {
         await poster.StageAdjustmentAsync(batch, inventory, stockTransaction, adjustment, cancellationToken);
         if (await CheckAuthorityAsync(command, cancellationToken) is { } authorityDenied)
+        {
             return authorityDenied;
+        }
+
         if (licence.CurrentDecision().EnforcedDenial() is { } saveDenial)
+        {
             return saveDenial;
+        }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         if (await CheckAuthorityAsync(command, cancellationToken) is { } postingAuthorityDenied)
+        {
             return postingAuthorityDenied;
+        }
+
         if (licence.CurrentDecision().EnforcedDenial() is { } postingDenial)
+        {
             return postingDenial;
+        }
 
         return null;
     }

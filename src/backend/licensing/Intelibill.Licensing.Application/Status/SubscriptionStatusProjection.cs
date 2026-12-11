@@ -15,22 +15,34 @@ public static class SubscriptionStatusProjection
     {
         if (row.TransferAllocationId == row.TermId && row.Basis == "Paid" && row.PricePaise is null &&
             row.HandoffEndsAt == row.EndsAt && row.StartsAt < row.EndsAt && row.MemberAllowance > 0)
+        {
             return new(row.StartsAt, row.EndsAt, TermEvidenceState.Complete, SubscriptionBasis.Paid, HandoffEndsAt: row.EndsAt);
+        }
+
         if (row.Cancellation is { } change && (row.Basis != nameof(SubscriptionBasis.Paid)
             || change.EffectiveAt != row.EndsAt || change.PolicyVersion != SubscriptionCancellationsV1.Policy
             || change.ChangeId == Guid.Empty || !ValidRevision(change) || change.ShopCount <= 0 || change.ShopCount > row.Capacity
             || !SubscriptionCancellationsV1.IsDigest(change.ShopHash)
             || row.Trial is not null || row.Complimentary is not null))
+        {
             return new SubscriptionAccessFacts(row.StartsAt, row.EndsAt, TermEvidenceState.NeedsReview);
+        }
+
         if (row.Complimentary is { } grant)
+        {
             return new SubscriptionAccessFacts(row.StartsAt, row.EndsAt,
                 ComplimentaryComplete(row, grant) ? TermEvidenceState.Complete : TermEvidenceState.NeedsReview,
                 SubscriptionBasis.Complimentary);
+        }
+
         if (row.Trial is { } trial)
         {
             var complete = row.Basis is null && row.Mode == "Independent" && row.Capacity == 1
-                && trial is { ComputationVersion: TrialHistory.ComputationVersion, MemberCap: > 0, ActiveMembers: > 0,
-                    AccountTrialCap: > 0, ConflictingCoverage: false }
+                && trial is
+                {
+                    ComputationVersion: TrialHistory.ComputationVersion, MemberCap: > 0, ActiveMembers: > 0,
+                    AccountTrialCap: > 0, ConflictingCoverage: false
+                }
                 && trial.ActiveMembers <= trial.MemberCap && row.EndsAt - row.StartsAt == TimeSpan.FromDays(ShopTrialsV1.DurationDays)
                 && (trial.ExtendedEndsAt is null || trial.ExtendedEndsAt > row.EndsAt);
             return new SubscriptionAccessFacts(row.StartsAt, trial.ExtendedEndsAt ?? row.EndsAt,
@@ -38,12 +50,17 @@ public static class SubscriptionStatusProjection
         }
 
         if (row.Basis is null)
+        {
             return new SubscriptionAccessFacts(row.StartsAt, row.EndsAt, TermEvidenceState.Incomplete);
+        }
+
         if (row.CalendarVersion != BillingCalendar.Version || row.AccessPolicyVersion != GracePolicy.Version
             || !Enum.TryParse<SubscriptionBasis>(row.Basis, out var basis)
             || !Enum.TryParse<BillingPeriod>(row.BillingPeriod, out var period)
             || row.AnchorLocal is not { } local || row.TimeZone is not { } zone || row.PeriodOrdinal is not { } ordinal)
+        {
             return new SubscriptionAccessFacts(row.StartsAt, row.EndsAt, TermEvidenceState.NeedsReview);
+        }
 
         var anchor = new BillingAnchor(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), zone, period);
         // A renewed chain or mid-term slot join reports the shop's continuous paid start while preserving row.StartsAt for anchor checks.
@@ -78,8 +95,16 @@ public static class SubscriptionStatusProjection
     // A paid term is exactly one calendar period of its retained anchor; anything else needs review.
     private static bool Agrees(TermFactsRow row, SubscriptionBasis basis, BillingAnchor anchor, int ordinal)
     {
-        if (ordinal is < 0 or > BillingCalendar.MaxPeriodOrdinal || !BillingCalendar.IsSupported(anchor)) return false;
-        if (basis != SubscriptionBasis.Paid) return true;
+        if (ordinal is < 0 or > BillingCalendar.MaxPeriodOrdinal || !BillingCalendar.IsSupported(anchor))
+        {
+            return false;
+        }
+
+        if (basis != SubscriptionBasis.Paid)
+        {
+            return true;
+        }
+
         return BillingCalendar.TryBoundary(anchor, ordinal) == row.StartsAt
             && BillingCalendar.TryBoundary(anchor, ordinal + 1L) == row.EndsAt
             && BillingCalendar.TryBoundary(anchor, ordinal + 2L) is not null;
@@ -118,12 +143,20 @@ public static class SubscriptionStatusProjection
     public static SubscriptionTermStatusV1? Choose(ShopCoverage? coverage, DateTimeOffset at, bool commercial,
         IReadOnlyList<SuspensionInterval>? suspensions = null)
     {
-        if (coverage is null) return null;
+        if (coverage is null)
+        {
+            return null;
+        }
+
         var grants = coverage.Grants ?? [];
         var baseline = coverage.Term is { } term ? ToFacts(term) : null;
         var grantFacts = grants.Select(ToFacts).ToArray();
         var chosen = ComplimentaryAccessPolicy.Select(baseline, grantFacts, at);
-        if (chosen is not { } index) return null;
+        if (chosen is not { } index)
+        {
+            return null;
+        }
+
         var (row, facts) = index < 0 ? (coverage.Term!, baseline!) : (grants[index], grantFacts[index]);
         var status = Project(row, facts, ComplimentaryAccessPolicy.Evaluate(facts, at, suspensions), commercial);
         var current = index < 0 && facts.Evidence == TermEvidenceState.Complete

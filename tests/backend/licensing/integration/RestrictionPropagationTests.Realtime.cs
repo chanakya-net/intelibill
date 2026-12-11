@@ -54,9 +54,14 @@ public sealed partial class RestrictionPropagationTests
         var after = Guid.NewGuid();
         var other = Guid.NewGuid();
         if (mode == "Security")
+        {
             await fresh.AssertClosedAsync();
+        }
         else
+        {
             await WaitForLeasesAsync(fixture, hub, affected, 2);
+        }
+
         await Task.WhenAll(NotifyAsync(fixture, affected, hub, after), NotifyAsync(fixture, unaffected, hub, other));
         Assert.Equal(other, await unrelated.ReadChangeAsync());
 
@@ -117,7 +122,10 @@ public sealed partial class RestrictionPropagationTests
             {
                 var payload = await _updates.Reader.ReadAsync(timeout.Token);
                 Assert.Equal(_shopId, payload.GetProperty("shopId").GetGuid());
-                if (_products) return payload.GetProperty("itemId").GetGuid();
+                if (_products)
+                {
+                    return payload.GetProperty("itemId").GetGuid();
+                }
 
                 var eventType = payload.GetProperty("eventType").GetString();
                 var ids = payload.GetProperty("changedIds").EnumerateArray();
@@ -147,7 +155,11 @@ public sealed partial class RestrictionPropagationTests
             var actual = await fixture.MerchantScalarAsync($"""
                 SELECT count(*) FROM realtime_connection_leases WHERE hub_name = '{hub}' AND shop_id = '{shop.ShopId:D}'
                 """);
-            if (Equals((long)count, actual)) return;
+            if (Equals((long)count, actual))
+            {
+                return;
+            }
+
             await Task.Delay(25);
         }
         Assert.Fail($"Expected {count} leases on {hub} for shop {shop.ShopId:D}.");

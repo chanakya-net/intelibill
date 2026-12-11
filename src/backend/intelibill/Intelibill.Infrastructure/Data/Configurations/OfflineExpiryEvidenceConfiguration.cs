@@ -4,6 +4,7 @@ using Intelibill.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Intelibill.Infrastructure.Data.Configurations;
+
 internal sealed class OfflineExpiryEvidenceConfiguration : IEntityTypeConfiguration<OfflineExpiryEvidence>
 {
     public void Configure(EntityTypeBuilder<OfflineExpiryEvidence> builder)

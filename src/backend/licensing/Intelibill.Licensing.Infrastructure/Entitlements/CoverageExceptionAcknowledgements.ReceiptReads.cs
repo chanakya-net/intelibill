@@ -20,29 +20,50 @@ internal sealed partial class CoverageExceptionAcknowledgements
         CancellationToken ct)
     {
         if (row.ExceptionState != "Preparing")
+        {
             return "StateChanged";
+        }
+
         if (row.OutgoingRevokeEvent is not null
                 || row.IncomingRevokeEvent is not null)
+        {
             return "ConsentRevoked";
+        }
+
         if (now >= row.PaidCutoverAt)
+        {
             return "PaidCutoverElapsed";
+        }
+
         if (now >= row.PrepareExpiresAt
                 || now >= row.ExpiresAt
                 || now >= row.NormalRenewalAt)
+        {
             return "PrepareExpired";
+        }
+
         if (ack.MaxPermitValidUntil is { } mEnd
                 && (mEnd > row.PaidCutoverAt
                 || row.ObservedPermitDeadline is null
                 || mEnd > row.ObservedPermitDeadline))
+        {
             return "UnseenPermitEvidence";
+        }
+
         var source = await terms.SourceAsync(row.AccountId, row.TermId, now, ct);
         if (source is not { Closed: false, Superseded: false, Suspended: false }
                 || source.Hash() != row.SourceHash)
+        {
             return "SourceChanged";
+        }
+
         if (!source.Shops.Any(
                 s => s.ShopId == row.OutgoingShopId
                 && s.RequestId == row.OutgoingAffiliationId))
+        {
             return "OutgoingChanged";
+        }
+
         var effectiveCourtesyStart = row.RequestedEarlyStartAt > now ? row.RequestedEarlyStartAt : now;
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var live = await db.Database.SqlQuery<LivePrepCheck>(
@@ -61,21 +82,36 @@ internal sealed partial class CoverageExceptionAcknowledgements
                 """)
             .SingleAsync(ct);
         if (!live.OwnerCurrent)
+        {
             return "BillingOwnerChanged";
+        }
+
         if (live.GrantVersion != row.ExpectedGrantVersion)
+        {
             return "GrantVersionChanged";
+        }
+
         if (!live.IncomingAffiliated
                 || live.AnyClosed
                 || live.AnySuspended)
+        {
             return "SourceChanged";
+        }
+
         if (row.Disposition == CoverageReplacementExceptionsV1.CourtesyBridgeDisposition
                 && live.GrantOverlap)
+        {
             return "GrantOverlap";
+        }
+
         if (live.LivePermitEnd is { } obsEnd
                 && (obsEnd > row.PaidCutoverAt
                 || row.ObservedPermitDeadline is null
                 || obsEnd > row.ObservedPermitDeadline))
+        {
             return "PermitEvidenceChanged";
+        }
+
         return null;
     }
 

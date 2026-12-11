@@ -41,7 +41,9 @@ public sealed class Gstr2bCaseAdviceTests
     public void OnlyAnInvoiceMissingFromBooksCanUseNewBillAction()
     {
         foreach (var outcome in Enum.GetValues<Gstr2bMatchOutcome>())
+        {
             Assert.Equal(outcome == Gstr2bMatchOutcome.OnlyIn2B, Gstr2bCaseActionPolicy.IsAllowed(outcome, Gstr2bCaseAction.BookNewBill));
+        }
 
         Assert.Empty(Gstr2bCaseActionPolicy.AllowedActions(Gstr2bMatchOutcome.Matched));
         Assert.False(Gstr2bCaseActionPolicy.IsAllowed(Gstr2bMatchOutcome.OnlyIn2B, Gstr2bCaseAction.AutoResolved));

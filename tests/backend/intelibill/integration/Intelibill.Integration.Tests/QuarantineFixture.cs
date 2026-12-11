@@ -15,9 +15,12 @@ internal static class QuarantineFixture
     {
         await using var tx = await db.Database.BeginTransactionAsync();
         var batch = await db.InventoryBatches.SingleAsync(x => x.Id == batchId);
-        var effective = await new Intelibill.Infrastructure.Repositories.ExpiryPolicyRepository(db).GetEffectiveAsync(batch.ShopId,batch.ItemId,null,default);
+        var effective = await new Intelibill.Infrastructure.Repositories.ExpiryPolicyRepository(db).GetEffectiveAsync(batch.ShopId, batch.ItemId, null, default);
         if (!effective.HistoryKnown || effective.Policy is null || (!batch.ExpiryDate.HasValue && !effective.Policy.ExpiryRequired))
+        {
             throw new InvalidOperationException("A fixture recovery needs retained policy and dated expired or genuinely required undated goods.");
+        }
+
         var date = batch.ExpiryDate?.AddDays(1) ?? BusinessDates.Today;
         var returnedAt = new DateTimeOffset(date.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero);
         var soldAt = returnedAt.AddDays(-2);

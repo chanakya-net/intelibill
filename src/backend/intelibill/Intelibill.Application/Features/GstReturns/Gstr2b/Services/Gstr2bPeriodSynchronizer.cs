@@ -21,11 +21,15 @@ public sealed class Gstr2bPeriodSynchronizer(
     {
         var candidates = await repository.ListBookCandidatesAsync(current.Key, MaxDocuments + 1, ct);
         if (candidates.Count > MaxDocuments)
+        {
             return Errors.Gstr2b.BooksLimitExceeded;
+        }
 
         var cases = await repository.ListCasesForUpdateAsync(current.Key, MaxMatches + 1, ct);
         if (cases.Count > MaxMatches)
+        {
             return Errors.Gstr2b.BooksLimitExceeded;
+        }
 
         var books = candidates.Select(ToBookDocument).ToArray();
         var lineById = lines.ToDictionary(line => line.Id);
@@ -46,7 +50,9 @@ public sealed class Gstr2bPeriodSynchronizer(
         var staged = caseSync.Apply(
             current.Key, cases, matches, lineById, candidates.ToDictionary(book => book.SupplierBillId), pairs, actor, now);
         if (staged.IsError)
+        {
             return staged.Errors;
+        }
 
         current.MarkMatched(now);
         await repository.ReplaceMatchesAsync(current.Key, current.Id, matches, ct);

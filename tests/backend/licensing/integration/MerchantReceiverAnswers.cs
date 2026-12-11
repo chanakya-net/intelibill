@@ -128,7 +128,10 @@ internal sealed partial class MerchantReceiverAnswers : IDisposable
         }
 
         if (node is null)
+        {
             return json;
+        }
+
         Sort(node);
         return node.ToJsonString(Unescaped);
     }
@@ -140,24 +143,37 @@ internal sealed partial class MerchantReceiverAnswers : IDisposable
             foreach (var (_, child) in item.ToArray())
             {
                 if (child is not null)
+                {
                     Sort(child);
+                }
             }
 
             return;
         }
 
         if (node is not JsonArray list)
+        {
             return;
+        }
+
         foreach (var child in list.OfType<JsonNode>())
+        {
             Sort(child);
+        }
+
         if (!list.All(child => child is JsonObject))
+        {
             return;
+        }
+
         var sorted = list.Select(child => child!.DeepClone())
             .OrderBy(child => Digest().Replace(Guid().Replace(child.ToJsonString(), "{guid}"), "{sha256}"), StringComparer.Ordinal)
             .ToArray();
         list.Clear();
         foreach (var child in sorted)
+        {
             list.Add(child);
+        }
     }
 
     // The original proof's issue time: a resent body is signed in the same time frame, so only the proof differs.

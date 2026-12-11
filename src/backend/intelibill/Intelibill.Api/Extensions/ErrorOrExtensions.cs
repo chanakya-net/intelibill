@@ -36,7 +36,9 @@ public static class ErrorOrExtensions
     public static IActionResult ToProblemResult(this List<Error> errors)
     {
         if (errors.Count == 0)
+        {
             return new StatusCodeResult(StatusCodes.Status500InternalServerError);
+        }
 
         var first = errors[0];
 
@@ -62,10 +64,14 @@ public static class ErrorOrExtensions
         problemDetails.Extensions["errors"] = errors.Select(e => new { e.Code, e.Description });
 
         if (first.Code.StartsWith("Licence.", StringComparison.Ordinal))
+        {
             problemDetails.Extensions["code"] = first.Code;
+        }
 
         if (MemberCapacity(first) is { } capacity)
+        {
             problemDetails.Extensions["memberCapacity"] = capacity;
+        }
 
         if (first.Metadata?.GetValueOrDefault(ErrorLineMetadata.Key) is IReadOnlyList<AffectedSaleLine> affected
             && affected.Count > 0)

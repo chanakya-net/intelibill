@@ -29,11 +29,15 @@ public sealed class GetSaleDetailQueryHandler(
     {
         var authorization = await AuthorizeAsync(query, cancellationToken);
         if (authorization.IsError)
+        {
             return authorization.Errors;
+        }
 
         var sale = await saleRepository.GetByIdAsync(query.SaleId, query.ShopId, cancellationToken);
         if (sale is null)
+        {
             return Error.NotFound("Sale.NotFound", $"Sale '{query.SaleId}' was not found.");
+        }
 
         var itemLookups = await LoadItemLookupsAsync(query, sale, cancellationToken);
 
@@ -75,15 +79,21 @@ public sealed class GetSaleDetailQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.UserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         return Result.Success;
     }
@@ -264,7 +274,9 @@ public sealed class GetSaleDetailQueryHandler(
     {
         var returnedQuantity = GetReturnedQuantity(saleItem.Id, returnedQuantityBySaleItemId);
         if (returnedQuantity <= 0m)
+        {
             return NotReturned;
+        }
 
         return returnedQuantity >= saleItem.Quantity ? FullyReturned : PartiallyReturned;
     }

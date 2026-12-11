@@ -123,7 +123,10 @@ public sealed partial class ReceiptCorrectionGateLicensingTests
         {
             if (command.CommandText.Contains("FROM operation_receipts", StringComparison.Ordinal) &&
                 Interlocked.Exchange(ref _next, 0) is > 0 and var ticks)
+            {
                 clock.Now = new DateTimeOffset(ticks, TimeSpan.Zero);
+            }
+
             return ValueTask.FromResult(result);
         }
     }

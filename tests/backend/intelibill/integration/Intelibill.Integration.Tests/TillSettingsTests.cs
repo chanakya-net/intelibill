@@ -57,9 +57,12 @@ public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
         Assert.Equal(HttpStatusCode.Forbidden, crossRead.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, crossWrite.StatusCode);
         var initial = (await client.GetFromJsonAsync<ShopTillSettingsDto>($"/api/shops/{shop}/till-settings"))!;
-        Assert.False(initial.Available); Assert.False(initial.Enabled); Assert.Equal(0, initial.Version);
+        Assert.False(initial.Available);
+        Assert.False(initial.Enabled);
+        Assert.Equal(0, initial.Version);
         var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true; options.AllowedShopIds = [shop];
+        options.Enabled = true;
+        options.AllowedShopIds = [shop];
         foreach (var incomplete in new object[]
         {
             new { expectedVersion = 0, reason = "Missing enabled", confirmed = true },
@@ -73,7 +76,9 @@ public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
         using var enabled = await client.PutAsJsonAsync($"/api/shops/{shop}/till-settings", new { enabled = true, expectedVersion = 0, reason = "Count drawers daily", confirmed = true });
         Assert.Equal(HttpStatusCode.OK, enabled.StatusCode);
         var saved = (await enabled.Content.ReadFromJsonAsync<ShopTillSettingsDto>())!;
-        Assert.True(saved.Enabled); Assert.True(saved.Available); Assert.Equal(1, saved.Version);
+        Assert.True(saved.Enabled);
+        Assert.True(saved.Available);
+        Assert.Equal(1, saved.Version);
         Assert.Equal(saved, await client.GetFromJsonAsync<ShopTillSettingsDto>($"/api/shops/{shop}/till-settings"));
         using var stale = await client.PutAsJsonAsync($"/api/shops/{shop}/till-settings", new { enabled = false, expectedVersion = 0, reason = "Outdated", confirmed = true });
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
@@ -147,7 +152,10 @@ public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
         var enabling = Settings(changer).UpdateAsync(new(shop, owner, shop, true, 0, "Start after older postings", true) { Session = ExpirySettingsFixture.Session(owner, shop) }, default);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         while (!await source.Db.Database.SqlQuery<bool>($"SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE {pid}=ANY(pg_blocking_pids(pid))) AS \"Value\"").SingleAsync(timeout.Token))
+        {
             await Task.Delay(10, timeout.Token);
+        }
+
         Assert.False(enabling.IsCompleted);
         await transaction.CommitAsync();
         Assert.True(Success(await enabling.WaitAsync(TimeSpan.FromSeconds(15))).Enabled);
@@ -164,15 +172,21 @@ public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
         await using var app = new TillTestContext(db.MigratorConnectionString, shop);
         var service = Settings(app);
         var initial = Success(await service.GetAsync(new(shop, owner, shop), default));
-        Assert.True(initial.Available); Assert.False(initial.Enabled); Assert.Equal(0, initial.Version);
+        Assert.True(initial.Available);
+        Assert.False(initial.Enabled);
+        Assert.Equal(0, initial.Version);
         app.Options.Enabled = false;
         Assert.Equal("Till.SettingsUnavailable", (await service.UpdateAsync(new(shop, owner, shop, true, 0, "Start tracking", true) { Session = ExpirySettingsFixture.Session(owner, shop) }, default)).FirstError.Code);
         app.Options.Enabled = true;
         var saved = Success(await service.UpdateAsync(new(shop, owner, shop, true, 0, "Start tracking", true) { Session = ExpirySettingsFixture.Session(owner, shop) }, default));
-        Assert.True(saved.Enabled); Assert.Equal(1, saved.Version);
+        Assert.True(saved.Enabled);
+        Assert.Equal(1, saved.Version);
         Assert.Equal("Till.SettingsVersionConflict", (await service.UpdateAsync(new(shop, owner, shop, false, 0, "Disable", true) { Session = ExpirySettingsFixture.Session(owner, shop) }, default)).FirstError.Code);
         var audit = Assert.Single(await app.Db.ShopTillSettingEvents.Where(x => x.ShopId == shop).ToArrayAsync());
-        Assert.False(audit.PreviousEnabled); Assert.True(audit.Enabled); Assert.Equal(owner, audit.ActorUserId); Assert.Equal("Start tracking", audit.Reason);
+        Assert.False(audit.PreviousEnabled);
+        Assert.True(audit.Enabled);
+        Assert.Equal(owner, audit.ActorUserId);
+        Assert.Equal("Start tracking", audit.Reason);
         Assert.Equal(saved, Success(await service.GetAsync(new(shop, owner, shop), default)));
     }
 
@@ -228,13 +242,16 @@ public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
         var service = Settings(app);
         Assert.Equal(0, Success(await service.GetAsync(new(shop, owner, shop), default)).PendingOfflineCount);
         var envelope = OfflineSubmission.Record(shop, "device", "pending", "A/2627/000001", new string('a', 64), "{}", app.Clock.UtcNow, app.Clock.UtcNow, OfflineSubmissionSource.Sync, owner, null, null, null, null);
-        app.Db.Add(envelope); await app.Db.SaveChangesAsync();
+        app.Db.Add(envelope);
+        await app.Db.SaveChangesAsync();
         Assert.Equal(1, Success(await service.GetAsync(new(shop, owner, shop), default)).PendingOfflineCount);
         Assert.Equal("Till.SettingsBlocked", (await service.UpdateAsync(new(shop, owner, shop, false, 0, "Stop", true) { Session = ExpirySettingsFixture.Session(owner, shop) }, default)).FirstError.Code);
         var issue = ReconciliationIssue.Create(shop, null, "pending", "device", ReconciliationIssueType.TillReview, "Till.ReviewRequired", "Review", owner, offlineSubmissionId: envelope.Id);
-        app.Db.Add(issue); await app.Db.SaveChangesAsync();
+        app.Db.Add(issue);
+        await app.Db.SaveChangesAsync();
         Assert.Equal(1, Success(await service.GetAsync(new(shop, owner, shop), default)).PendingOfflineCount);
-        issue.Resolve(owner, app.Clock.UtcNow); await app.Db.SaveChangesAsync();
+        issue.Resolve(owner, app.Clock.UtcNow);
+        await app.Db.SaveChangesAsync();
         Assert.Equal(0, Success(await service.GetAsync(new(shop, owner, shop), default)).PendingOfflineCount);
         Assert.False(Success(await service.UpdateAsync(new(shop, owner, shop, false, 0, "All queues checked", true) { Session = ExpirySettingsFixture.Session(owner, shop) }, default)).Enabled);
     }

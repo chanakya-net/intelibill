@@ -24,7 +24,10 @@ public static class ProrationPolicy
     public static ProrationResult? Prorate(ProrationInput input)
     {
         if (!Coherent(input))
+        {
             return null;
+        }
+
         var total = (input.EndsAt - input.StartsAt).Ticks / TimeSpan.TicksPerSecond;
         var remaining = (input.EndsAt - input.EvaluatedAt).Ticks / TimeSpan.TicksPerSecond;
         var difference = input.TargetGrossPaise - input.PurchasedGrossPaise;
@@ -35,7 +38,10 @@ public static class ProrationPolicy
     public static long? UnusedCredit(long gross, DateTimeOffset start, DateTimeOffset end, DateTimeOffset at)
     {
         if (gross <= 0 || !Coherent(new(0, gross, start, end, at)))
+        {
             return null;
+        }
+
         var total = (end - start).Ticks / TimeSpan.TicksPerSecond;
         var remaining = (end - at).Ticks / TimeSpan.TicksPerSecond;
         return gross - Charge(gross, total - remaining, total);

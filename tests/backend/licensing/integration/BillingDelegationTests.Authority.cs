@@ -28,7 +28,9 @@ public sealed partial class BillingDelegationTests
                 new RecheckingAuthority(provider.GetRequiredService<LiveSessionValidator>(), async claims =>
                 {
                     if (Interlocked.Increment(ref calls) != 2)
+                    {
                         return;
+                    }
 
                     // The first check already authenticated the HTTP request. Persist the
                     // revocation just before the issuer asks the same live authority again.
@@ -66,10 +68,12 @@ public sealed partial class BillingDelegationTests
                 new RecheckingAuthority(provider.GetRequiredService<LiveSessionValidator>(), async claims =>
                 {
                     if (Interlocked.Increment(ref calls) == 2)
+                    {
                         await LicensingPostgreSqlFixture.ExecuteAsync(owner, $"""
                             UPDATE users SET is_phone_verified = false, phone_verified_at = NULL
                             WHERE id = '{claims.UserId:D}'
                             """);
+                    }
                 })));
         using var client = merchant.CreateClient();
         var actor = await SeedMerchantAsync(merchant.Services);

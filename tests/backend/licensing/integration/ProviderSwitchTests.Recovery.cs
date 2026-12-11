@@ -56,7 +56,10 @@ public sealed partial class ProviderSwitchTests
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();
         using (var selected = await ComplimentaryGrantFixture.PostAsync(owner, ProvidersPath + "/selection",
             new { profileId = "a", operationKey = Guid.NewGuid(), expectedRevision = 0, reason = "Initial profile A" }))
+        {
             Assert.Equal(HttpStatusCode.OK, selected.StatusCode);
+        }
+
         var purchase = await fixture.AcceptedQuoteAsync(1);
         var key = Guid.NewGuid();
         var started = await StartAsync(purchase.Payer.Client, purchase.Quote, HttpStatusCode.Created, key);
@@ -64,7 +67,10 @@ public sealed partial class ProviderSwitchTests
         await PostAsync(purchase.Payer.Client, CapturePath(purchase.Quote, attempt), new { outcome = "Delayed" });
         using (var switched = await ComplimentaryGrantFixture.PostAsync(owner, ProvidersPath + "/selection",
             new { profileId = "b", operationKey = Guid.NewGuid(), expectedRevision = 1, reason = "Use B for future orders" }))
+        {
             Assert.Equal(HttpStatusCode.OK, switched.StatusCode);
+        }
+
         await using var unavailable = fixture.Hosts.Licensing.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?> { [$"Payments:Profiles:0:{field}"] = missing })));
         await using var merchant = fixture.Hosts.Merchant.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>

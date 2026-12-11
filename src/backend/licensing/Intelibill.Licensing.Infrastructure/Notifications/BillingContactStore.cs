@@ -45,10 +45,14 @@ internal sealed partial class BillingContactStore(
 
         var replay = await CheckExistingApproveAsync(accountId, ownerActorId, request, payloadHash, ct);
         if (replay is not null)
+        {
             return replay.Value;
+        }
 
         if (await HasActiveConflictAsync(accountId, destinationHash, request.MerchantUserId, ct))
+        {
             return Errors.Notifications.ContactConflict;
+        }
 
         return await InsertApprovedContactAsync(
             accountId,
@@ -75,7 +79,10 @@ internal sealed partial class BillingContactStore(
                 .Select(persistedRow => persistedRow.ApprovedAt)
                 .ToListAsync(ct);
             if (found is not [var value])
+            {
                 return Errors.Notifications.InvalidCursor;
+            }
+
             cursorApprovedAt = value;
         }
 
@@ -115,7 +122,9 @@ internal sealed partial class BillingContactStore(
     {
         var existingOp = await ReadOperationAsync(accountId, ActionApprove, request.OperationKey, ct);
         if (existingOp is null)
+        {
             return null;
+        }
 
         if (existingOp.ActorId != ownerActorId
             || !CryptographicOperations.FixedTimeEquals(existingOp.PayloadHash, payloadHash))
@@ -185,7 +194,10 @@ internal sealed partial class BillingContactStore(
             accountId, ActionApprove, request.OperationKey, contactId, ownerActorId, payloadHash, 1, now, ct);
 
         if (proofToken is not null)
+        {
             await EnqueueProofAsync(accountId, contactId, proofToken, now, ct);
+        }
+
         return new BillingContactV1(
             contactId, accountId, request.MerchantUserId, hint, locale, now, null, null, null, 1, false);
     }
@@ -198,7 +210,9 @@ internal sealed partial class BillingContactStore(
         DateTimeOffset now)
     {
         if (merchantUserId is not null)
+        {
             return (null, null, null);
+        }
 
         var (proofToken, createdHash) = protector.CreateStandaloneProof(accountId, contactId, destinationHash);
         var expiry = now.Add(ProofLifetime);

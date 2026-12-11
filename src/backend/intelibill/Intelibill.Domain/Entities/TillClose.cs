@@ -26,11 +26,29 @@ public sealed class TillClose : BaseEntity
     private TillClose() { }
     internal static TillClose Record(TillSession session, TillTotals totals, decimal expectedCash, decimal countedCash,
         Guid actorId, DateTimeOffset now, string? reason, bool overdue, bool awaitingReview, string? overrideReason) =>
-        new() { ShopId = session.ShopId, SessionId = session.Id, OpeningFloat = session.OpeningFloat,
-            LastMovementSequence = session.LastMovementSequence, Totals = totals with {
+        new()
+        {
+            ShopId = session.ShopId,
+            SessionId = session.Id,
+            OpeningFloat = session.OpeningFloat,
+            LastMovementSequence = session.LastMovementSequence,
+            Totals = totals with
+            {
                 RecordedTenderTotals = new System.Collections.ObjectModel.ReadOnlyDictionary<Enums.ReceiptTenderMethod, decimal>(totals.RecordedTenderTotals.ToDictionary()),
-                PurposeTotals = new System.Collections.ObjectModel.ReadOnlyDictionary<string, decimal>(totals.PurposeTotals.ToDictionary()) }, ExpectedCash = expectedCash,
-            CountedCash = countedCash, Variance = countedCash - expectedCash, ClosedBy = actorId, ClosedAt = now,
-            Reason = reason, OverrideReason = overrideReason, IsOverdue = overdue, AwaitingReview = awaitingReview, BusinessDate = session.BusinessDate,
-            TillName = session.TillName, CashierName = session.CashierName, CashierId = session.CashierId };
+                PurposeTotals = new System.Collections.ObjectModel.ReadOnlyDictionary<string, decimal>(totals.PurposeTotals.ToDictionary())
+            },
+            ExpectedCash = expectedCash,
+            CountedCash = countedCash,
+            Variance = countedCash - expectedCash,
+            ClosedBy = actorId,
+            ClosedAt = now,
+            Reason = reason,
+            OverrideReason = overrideReason,
+            IsOverdue = overdue,
+            AwaitingReview = awaitingReview,
+            BusinessDate = session.BusinessDate,
+            TillName = session.TillName,
+            CashierName = session.CashierName,
+            CashierId = session.CashierId
+        };
 }

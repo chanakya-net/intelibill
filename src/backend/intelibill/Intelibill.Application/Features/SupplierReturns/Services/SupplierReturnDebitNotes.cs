@@ -39,7 +39,9 @@ public sealed class SupplierReturnDebitNotes(
             DocumentNature.DebitNote);
         var number = await numbers.AllocateAsync(series, ct);
         if (number.IsError)
+        {
             return number.Errors;
+        }
 
         return shipment.AttachDebitNote(new IssuedPurchaseDebitNoteSnapshot(
             IssuedPurchaseDebitNoteSnapshot.CurrentVersion,

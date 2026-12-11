@@ -39,7 +39,10 @@ internal sealed partial class MerchantBillingClient : IMerchantPaymentConfirmati
     private static bool AttachmentMatches(HttpResponseMessage response, Guid id, string? file)
     {
         if (file == PaymentConfirmationsV1.FileName(id))
+        {
             return true;
+        }
+
         const string prefix = "payment-confirmation-";
         return file is not null && file.StartsWith(prefix, StringComparison.Ordinal) && file.EndsWith(".txt", StringComparison.Ordinal) &&
             file.Length == prefix.Length + 13 + 4 && BusinessReferences.IsValid(file[prefix.Length..^4], "RCT") &&

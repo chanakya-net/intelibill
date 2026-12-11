@@ -57,8 +57,16 @@ public static class OfflineLicencePermitPolicy
             (FiscalYearEnd, caps.FiscalYearEndsAt),
             (SnapshotLifetimeEnd, caps.SnapshotCompletedAt + SnapshotLifetime),
         };
-        if (caps.EarliestStockEvidenceExpiry is { } stock) deadlines.Add((StockEvidenceExpiry, stock));
-        if (caps.TillDayEndsAt is { } till) deadlines.Add((TillDayEnd, till));
+        if (caps.EarliestStockEvidenceExpiry is { } stock)
+        {
+            deadlines.Add((StockEvidenceExpiry, stock));
+        }
+
+        if (caps.TillDayEndsAt is { } till)
+        {
+            deadlines.Add((TillDayEnd, till));
+        }
+
         return deadlines;
     }
 
@@ -67,7 +75,9 @@ public static class OfflineLicencePermitPolicy
         // Verification, reservation and capture all precede issue; anything else is not this server's evidence.
         if (caps.AuthorityVerifiedAt == default || caps.AuthorityVerifiedAt > caps.DeviceVerifiedAt ||
             caps.DeviceVerifiedAt > caps.SnapshotCompletedAt || caps.SnapshotCompletedAt > issuedAt)
+        {
             return PermitErrors.AuthorityUnavailable;
+        }
 
         var (reason, validUntil) = Deadlines(caps).MinBy(cap => cap.Deadline);
         validUntil = OfflinePermitContractV1.Instant(validUntil);

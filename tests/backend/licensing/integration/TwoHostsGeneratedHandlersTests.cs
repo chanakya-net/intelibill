@@ -123,21 +123,29 @@ public sealed class TwoHostsGeneratedHandlersTests(LicensingPostgreSqlFixture da
             get
             {
                 lock (_copy)
+                {
                     return _copy.ToString();
+                }
             }
         }
 
         public override void Write(char value)
         {
             lock (_copy)
+            {
                 _copy.Append(value);
+            }
+
             inner.Write(value);
         }
 
         public override void Write(string? value)
         {
             lock (_copy)
+            {
                 _copy.Append(value);
+            }
+
             inner.Write(value);
         }
     }

@@ -44,10 +44,15 @@ public sealed class MerchantEntitlementTransport(IOptionsMonitor<EntitlementTran
     {
         var settings = options.CurrentValue;
         if (settings.KeyVaultKeyId is null)
+        {
             return await settings.TrySignLocalAsync(purpose, path, body, clock, Local, OtherKeys, ct);
+        }
 
         if (OtherPurposes.Any(purpose => SameVaultKey(settings.KeyVaultKeyId, configuration[$"{purpose}:KeyVaultKeyId"])))
+        {
             return null;
+        }
+
         var keys = services.GetRequiredKeyedService<IMerchantBillingSigningKeys>(EntitlementSnapshotsV1.Section);
         using var key = await keys.ResolveAsync(ct);
         return key is null ? null : await SignedServiceAssertion.SignAsync(purpose,

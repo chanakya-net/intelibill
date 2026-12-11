@@ -30,7 +30,9 @@ internal static class ReplacementActivationGate
         CancellationToken ct)
     {
         if (await ActivatedAsync(db, id, snapshot.AccountId, snapshot.ShopId, ct))
+        {
             return "Activated";
+        }
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var consent = await db.Database.SqlQuery<bool>(
                 $"""
@@ -46,7 +48,10 @@ internal static class ReplacementActivationGate
                             """)
             .SingleAsync(ct);
         if (!consent)
+        {
             return "Invalid";
+        }
+
         var released = await db.ReplacementOutgoingReleased(id, now)
             .AsNoTracking()
             .Select(persistedRow => (bool)persistedRow.Value!)

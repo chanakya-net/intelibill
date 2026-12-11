@@ -37,11 +37,20 @@ public static class CapacityChangeQuotePolicy
         bool trial, bool graceEligible)
     {
         if (trial)
+        {
             return CapacityChangeTiming.Trial;
+        }
+
         if (now < startsAt)
+        {
             return CapacityChangeTiming.NotStarted;
+        }
+
         if (now < endsAt)
+        {
             return CapacityChangeTiming.Current;
+        }
+
         return graceEligible && now < endsAt + GracePolicy.EligiblePaidGrace
             ? CapacityChangeTiming.Grace : CapacityChangeTiming.AfterGrace;
     }
@@ -58,9 +67,15 @@ public static class CapacityChangeQuotePolicy
     public static CapacityChangeDecision ForCharge(ProrationResult proration, ProviderAmountDecision provider)
     {
         if (proration.DifferencePaise <= 0)
+        {
             return Deferred("NonPositiveDifference");
+        }
+
         if (proration.ChargePaise == 0)
+        {
             return Deferred("RoundedToZero");
+        }
+
         return provider switch
         {
             ProviderAmountDecision.Supported => new(Payable, null, ["AcceptIncrease"]),

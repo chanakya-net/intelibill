@@ -69,7 +69,11 @@ public sealed partial class ProviderSwitchTests
         await Task.Delay(500);
         Assert.All(lifetimes, lifetime => Assert.False(lifetime.ApplicationStopping.IsCancellationRequested));
         var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (DateTime.UtcNow < deadline && await fixture.CountAsync("verified_payments") == 0) await Task.Delay(100);
+        while (DateTime.UtcNow < deadline && await fixture.CountAsync("verified_payments") == 0)
+        {
+            await Task.Delay(100);
+        }
+
         Assert.Equal(1L, await fixture.CountAsync("verified_payments", "provider_account_id = 'simulator-a'"));
         await SimulatorPurchaseTests.AssertSingleFulfilmentAsync(fixture, purchase.Quote, 1);
     }

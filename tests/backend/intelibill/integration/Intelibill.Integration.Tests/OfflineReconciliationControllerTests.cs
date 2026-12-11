@@ -62,16 +62,29 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         var stock = await AddInventoryAsync(client, owner.Token, 10m);
         var invoice = await FirstLeasedInvoiceNumberAsync(client, owner.Token);
         var clientSaleId = NewClientSaleId();
-        var payload = new {
-            clientSaleId, invoiceNumber = invoice, soldAt = DateTimeOffset.UtcNow, issuedByUserId = owner.UserId,
-            calculationVersion = 1, paymentMethod = 1, paidAmount = 82.6m, dueAmount = 0m, subtotalBeforeDiscount = 100m,
-            totalBeforeDiscount = 118m, totalDiscountAmount = 30m, totalTaxAmount = 12.6m, totalAmount = 82.6m,
-            saleDiscountOverrideType = 0, saleDiscountOverrideValue = 0m,
+        var payload = new
+        {
+            clientSaleId,
+            invoiceNumber = invoice,
+            soldAt = DateTimeOffset.UtcNow,
+            issuedByUserId = owner.UserId,
+            calculationVersion = 1,
+            paymentMethod = 1,
+            paidAmount = 82.6m,
+            dueAmount = 0m,
+            subtotalBeforeDiscount = 100m,
+            totalBeforeDiscount = 118m,
+            totalDiscountAmount = 30m,
+            totalTaxAmount = 12.6m,
+            totalAmount = 82.6m,
+            saleDiscountOverrideType = 0,
+            saleDiscountOverrideValue = 0m,
             items = new[] { new { barcode = stock.Barcode, batchNumber = "B-001", itemName = "Test Item", quantity = 1m,
                 costPrice = 80m, salesPrice = 100m, mrp = 120m, taxRatePercent = 18m, isPriceIncludingTax = false,
                 inventoryBatchId = stock.BatchId, preTaxAmountBeforeDiscount = 100m, itemDiscountAmount = 30m,
                 saleDiscountAmount = 0m, taxableAmount = 70m, taxAmount = 12.6m, totalAmount = 82.6m,
-                itemDiscountOverrideType = 2, itemDiscountOverrideValue = 30m } } };
+                itemDiscountOverrideType = 2, itemDiscountOverrideValue = 30m } }
+        };
         var originalJson = JsonSerializer.Serialize(payload, WebJsonOptions);
         var frozen = JsonSerializer.Deserialize<OfflineSaleSyncCommand>(originalJson, WebJsonOptions)!;
         var expectedHash = OfflineSaleSyncIdempotencyHasher.ComputeHash(owner.ShopId, Device, frozen);
@@ -154,7 +167,9 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         Assert.NotEqual(recount.Id, candidate.GetProperty("operationId").GetGuid());
         // Candidates are detail-only: the list never computes them per row.
         using (var list = await SendAsync(client, HttpMethod.Get, $"{Route}?status=open", owner.Token))
+        {
             Assert.DoesNotContain("linkCandidates", await list.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
 
         var linked = await ResolveAsync(client, owner.Token, caseId, version, "LinkStockCorrection", "Found stock covers the shortage", found.Id);
 
@@ -235,7 +250,9 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         Assert.Equal(0m, (await db.InventoryBatches.SingleAsync(b => b.Id == stock.BatchId)).Quantity);
         Assert.Equal(1, await db.ReconciliationCaseEvents.CountAsync(e => e.CaseId == caseId));
         foreach (var response in responses)
+        {
             response.Dispose();
+        }
     }
 
     // RF5: another tenant's case does not exist for the caller.
@@ -507,7 +524,9 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         var caseId = row.GetProperty("caseId").GetGuid();
 
         using (var replayed = await SubmitBundleAsync(client, owner.Token, owner.ShopId, invoicesJson, operationId))
+        {
             Assert.Equal(caseId, (await ReadRecoveryAsync(replayed)).GetProperty("results")[0].GetProperty("caseId").GetGuid());
+        }
 
         var detail = await GetCaseAsync(client, owner.Token, caseId);
         Assert.Equal("RecoveryReview", detail.GetProperty("issueType").GetString());
@@ -731,7 +750,8 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
             Assert.False(await pendingDb.Sales.AnyAsync(x => x.ShopId == owner.ShopId));
             Assert.Equal(10m, (await pendingDb.InventoryBatches.SingleAsync(x => x.Id == stock.BatchId)).Quantity);
             var retained = await pendingDb.OfflineSubmissions.SingleAsync(x => x.ShopId == owner.ShopId);
-            AssertSameInstant(soldAt, retained.ClaimedSoldAt); Assert.Null(retained.SaleId);
+            AssertSameInstant(soldAt, retained.ClaimedSoldAt);
+            Assert.Null(retained.SaleId);
         }
         // Once that claimed instant is historical, the same baseline proof and envelope support it.
         _clock.Offset = TimeSpan.FromHours(2);
@@ -808,7 +828,10 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         using var request = new HttpRequestMessage(method, uri);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (body is not null)
+        {
             request.Content = JsonContent.Create(body);
+        }
+
         return await client.SendAsync(request);
     }
 

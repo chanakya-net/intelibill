@@ -7,10 +7,18 @@ internal static class SalesExcelCancellationRenderer
 {
     internal static void Render(XLWorkbook workbook, SalesExportDatasetDto dataset, CancellationToken cancellationToken = default)
     {
-        if (dataset.CancellationAdjustments.Count == 0) return;
+        if (dataset.CancellationAdjustments.Count == 0)
+        {
+            return;
+        }
+
         var sheet = workbook.Worksheets.Add("Sale Cancellations");
         var headers = new[] { "Reference", "Date", "Original invoice", "Original date", "Original seller", "Original buyer", "Reason", "Revenue reversal", "COGS reversal", "Due reduction", "Confirmed cash refund", "Description", "Recovered quantity", "UQC", "Line recorded cost", "Disclaimer" };
-        for (var col = 0; col < headers.Length; col++) sheet.Cell(1, col + 1).Value = headers[col];
+        for (var col = 0; col < headers.Length; col++)
+        {
+            sheet.Cell(1, col + 1).Value = headers[col];
+        }
+
         var row = 2;
         foreach (var entry in dataset.CancellationAdjustments)
         {

@@ -140,7 +140,10 @@ public sealed partial class TenantRowLevelSecurityTests(PostgreSqlTestFixture fi
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters)
+        {
             command.Parameters.AddWithValue(name, value);
+        }
+
         return (T)(await command.ExecuteScalarAsync())!;
     }
 

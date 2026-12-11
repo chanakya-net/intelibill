@@ -29,10 +29,17 @@ internal sealed class AdminRefreshCredentialService(LicensingDbContext context, 
 
     public async Task<ErrorOr<AdminSessionGrant>> RotateAsync(string? presented, CancellationToken cancellationToken)
     {
-        if (!IsCredential(presented)) return Errors.Admin.SessionEnded;
+        if (!IsCredential(presented))
+        {
+            return Errors.Admin.SessionEnded;
+        }
+
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var locked = await LockCredentialAsync(Digest(presented!), cancellationToken);
-        if (locked is null) return Errors.Admin.SessionEnded;
+        if (locked is null)
+        {
+            return Errors.Admin.SessionEnded;
+        }
 
         var result = Decide(locked.Admin, locked.Session, locked.Credential, clock.GetUtcNow());
         await context.SaveChangesAsync(cancellationToken);
@@ -42,10 +49,18 @@ internal sealed class AdminRefreshCredentialService(LicensingDbContext context, 
 
     public async Task<bool> EndAsync(string? presented, CancellationToken cancellationToken)
     {
-        if (!IsCredential(presented)) return false;
+        if (!IsCredential(presented))
+        {
+            return false;
+        }
+
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var locked = await LockCredentialAsync(Digest(presented!), cancellationToken);
-        if (locked is null) return false;
+        if (locked is null)
+        {
+            return false;
+        }
+
         await AdminSessionRevocation.StageAsync(context, audit, locked.Session, clock.GetUtcNow(),
             BootstrapAuditAction.DeviceSignedOut, AuditReason.SignedOut, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
@@ -57,7 +72,10 @@ internal sealed class AdminRefreshCredentialService(LicensingDbContext context, 
     {
         await context.SetLockTimeoutAsync(LockWait.Brief, cancellationToken);
         var owner = await FindOwnerAsync(digest, cancellationToken);
-        if (owner is null) return null;
+        if (owner is null)
+        {
+            return null;
+        }
 
         var admin = await LockAsync(context.Set<AdminIdentity>().Where(row => row.Id == owner.AdminId).ForUpdate(), cancellationToken);
         var session = await LockAsync(context.Set<AdminSession>().Where(row => row.Id == owner.SessionId).ForUpdate(), cancellationToken);
@@ -82,7 +100,9 @@ internal sealed class AdminRefreshCredentialService(LicensingDbContext context, 
             return Errors.Admin.SessionEnded;
         }
         if (admin.DeactivatedAt is not null || admin.MfaEnrolledAt is null || !session.IsLiveAt(now) || credential.ExpiresAt <= now)
+        {
             return Errors.Admin.SessionEnded;
+        }
 
         credential.Consume(now);
         session.Touch(now);
@@ -91,7 +111,11 @@ internal sealed class AdminRefreshCredentialService(LicensingDbContext context, 
 
     private void RevokeForReuse(AdminSession session, DateTimeOffset now)
     {
-        if (session.RevokedAt is not null) return;
+        if (session.RevokedAt is not null)
+        {
+            return;
+        }
+
         var before = session.IsLiveAt(now) ? AuditState.Active : AuditState.Expired;
         session.Revoke(now);
         context.Add(audit.Create(BootstrapAuditAction.SessionReuseRevoked, now, AuditActor.System,

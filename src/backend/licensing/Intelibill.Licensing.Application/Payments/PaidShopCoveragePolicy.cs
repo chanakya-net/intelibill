@@ -47,11 +47,20 @@ public static class PaidShopCoveragePolicy
     public static CarriedShopCoverage Carry(PaidShopLinkScope scope, PaidShopLinkFacts shop)
     {
         if (scope.PriorTermId is null || scope.RestoredAccess)
+        {
             return CarriedShopCoverage.None;
+        }
+
         if (shop.PriorLink is { } link)
+        {
             return link;
+        }
+
         if (shop.RosterHandoff is { } handoff)
+        {
             return handoff;
+        }
+
         return scope.Replacement is { } r && r.IncomingShopId == shop.ShopId && r.IncomingAffiliationId == shop.AffiliationRequestId
             ? new(r.IncomingCoverageFrom, null, r.ReplacementId)
             : CarriedShopCoverage.None;
@@ -66,11 +75,20 @@ public static class PaidShopCoveragePolicy
     {
         var renewal = scope.PriorTermId is not null;
         if (!shop.InOrder || !shop.CurrentlyAffiliated || !renewal && !shop.AffiliationUnattached)
+        {
             return false;
+        }
+
         if (!renewal && shop.PaidElsewhere)
+        {
             return false;
+        }
+
         if (renewal && carried.ReplacementId is null && !shop.InPriorRoster)
+        {
             return false;
+        }
+
         return !shop.Trialled || (renewal ? shop.ConvertedOnAccount : shop.ConvertedByOrder);
     }
 

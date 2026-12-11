@@ -27,8 +27,16 @@ internal sealed class ReadQueryProbe : DbCommandInterceptor
     public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
     {
         var observation = _current.Value;
-        if (observation is null && RequestIdentity?.Invoke() is { } id) _requests.TryGetValue(id, out observation);
-        if (observation is null || !IsBusinessRead(command.CommandText)) return ValueTask.FromResult(result);
+        if (observation is null && RequestIdentity?.Invoke() is { } id)
+        {
+            _requests.TryGetValue(id, out observation);
+        }
+
+        if (observation is null || !IsBusinessRead(command.CommandText))
+        {
+            return ValueTask.FromResult(result);
+        }
+
         var read = new Read(command.CommandText);
         observation.Reads.Enqueue(read);
         return ValueTask.FromResult<DbDataReader>(new CountingReader(result, read, observation));
@@ -59,25 +67,46 @@ internal sealed class ReadQueryProbe : DbCommandInterceptor
         public override async Task<bool> ReadAsync(CancellationToken cancellationToken)
         {
             var found = await inner.ReadAsync(cancellationToken);
-            if (found) read.Rows++;
-            else await CompleteAsync();
+            if (found)
+            {
+                read.Rows++;
+            }
+            else
+            {
+                await CompleteAsync();
+            }
+
             return found;
         }
         private async Task CompleteAsync()
         {
-            if (_completed) return;
+            if (_completed)
+            {
+                return;
+            }
+
             _completed = true;
-            if (observation.AfterRead is { } afterRead) await afterRead(read);
+            if (observation.AfterRead is { } afterRead)
+            {
+                await afterRead(read);
+            }
         }
         public override bool Read()
         {
             var found = inner.Read();
-            if (found) read.Rows++;
-            else CompleteAsync().GetAwaiter().GetResult();
+            if (found)
+            {
+                read.Rows++;
+            }
+            else
+            {
+                CompleteAsync().GetAwaiter().GetResult();
+            }
+
             return found;
         }
         public override async ValueTask DisposeAsync() { await inner.DisposeAsync(); await CompleteAsync(); await base.DisposeAsync(); GC.SuppressFinalize(this); }
-        protected override void Dispose(bool disposing) { if (disposing) inner.Dispose(); base.Dispose(disposing); }
+        protected override void Dispose(bool disposing) { if (disposing) { inner.Dispose(); } base.Dispose(disposing); }
         public override void Close() => inner.Close();
         public override bool NextResult() => inner.NextResult();
         public override Task<bool> NextResultAsync(CancellationToken cancellationToken) => inner.NextResultAsync(cancellationToken);

@@ -70,8 +70,12 @@ public sealed partial class InvoiceAttachmentTests
         var other = Assert.Single(replies, response => response != created);
         var receipt = await ReadAsync(created, HttpStatusCode.Created);
         if (sameKey)
+        {
             Assert.Equal(receipt.GetRawText(), (await ReadAsync(other, HttpStatusCode.OK)).GetRawText());
+        }
         else
+        {
             await AssertProblemAsync(other, HttpStatusCode.Conflict, "BillingDocument.AlreadyAttached");
+        }
     }
 }

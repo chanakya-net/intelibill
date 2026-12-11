@@ -55,12 +55,21 @@ public sealed record CheckoutSource(CheckoutSourceShop[] Shops, CheckoutRenewalS
     {
         var hash = OriginalHash();
         if (Prior is { CapacityRevision: > 0 } latest)
+        {
             hash = CheckoutOrdersV1.Digest(CheckoutOrdersV1.Policy, "capacity-revision", hash, latest.CapacityRevision);
+        }
+
         if (Prior is { ActiveReductionId: { } reductionId })
+        {
             hash = CheckoutOrdersV1.Digest(CheckoutOrdersV1.Policy, "reduction-schedule", hash, reductionId);
+        }
+
         if (Prior is { RefundAccessEndsAt: { } end } refunded)
+        {
             hash = CheckoutOrdersV1.Digest(CheckoutOrdersV1.Policy, "refund-boundary", hash,
                 refunded.RefundRevision, CheckoutOrdersV1.Instant(end));
+        }
+
         return hash;
     }
 

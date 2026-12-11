@@ -11,16 +11,29 @@ public sealed partial class AdminInvitationTests
         await using var api = Host(provider);
         using var owner = Browser(api, provider.Session);
         var invitee = NewInvitee();
-        using (var issued = await InviteAsync(owner, invitee)) Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
+        using (var issued = await InviteAsync(owner, invitee))
+        {
+            Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
+        }
+
         var token = (await ReadLinkTokensAsync(invitee)).Single();
         using var stranger = Browser(api);
 
         using (var forged = await AcceptAsync(stranger, "i1_" + new string('A', 86), invitee, NewPassword()))
+        {
             Assert.Equal(HttpStatusCode.BadRequest, forged.StatusCode);
+        }
+
         using (var malformed = await AcceptAsync(stranger, token[..^1], invitee, NewPassword()))
+        {
             Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+        }
+
         using (var weak = await AcceptAsync(stranger, token, invitee, "short"))
+        {
             Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
+        }
+
         for (var attempt = 0; attempt < 5; attempt++)
         {
             using var wrong = await AcceptAsync(stranger, token, NewInvitee(), NewPassword());
@@ -51,7 +64,11 @@ public sealed partial class AdminInvitationTests
         await using var api = Host(provider);
         using var owner = Browser(api, provider.Session);
         var invitee = NewInvitee();
-        using (var issued = await InviteAsync(owner, invitee)) Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
+        using (var issued = await InviteAsync(owner, invitee))
+        {
+            Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
+        }
+
         var token = (await ReadLinkTokensAsync(invitee)).Single();
 
         provider.Clock.Advance(TimeSpan.FromHours(72) + TimeSpan.FromSeconds(offsetSeconds));
@@ -69,7 +86,11 @@ public sealed partial class AdminInvitationTests
         await using var secondHost = Host(provider);
         using var owner = Browser(firstHost, provider.Session);
         var invitee = NewInvitee();
-        using (var issued = await InviteAsync(owner, invitee)) Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
+        using (var issued = await InviteAsync(owner, invitee))
+        {
+            Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
+        }
+
         var token = (await ReadLinkTokensAsync(invitee)).Single();
 
         using var first = Browser(firstHost);
@@ -84,7 +105,10 @@ public sealed partial class AdminInvitationTests
         }
         finally
         {
-            foreach (var response in responses) response.Dispose();
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
         }
 
         await AssertEnrolledOnceAsync(provider, invitee);
@@ -98,16 +122,26 @@ public sealed partial class AdminInvitationTests
         await using var api = Host(provider);
         using var owner = Browser(api, provider.Session);
         var invitee = NewInvitee();
-        using (var issued = await InviteAsync(owner, invitee)) Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
+        using (var issued = await InviteAsync(owner, invitee))
+        {
+            Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
+        }
+
         var token = (await ReadLinkTokensAsync(invitee)).Single();
         using var browser = Browser(api);
         var csrf = await ReadTokenAsync(browser, AcceptPath + "/context");
         var body = new { invitationToken = token, email = invitee, password = NewPassword() };
 
         using (var foreign = await PostAsync(browser, AcceptPath + "/accept", csrf, body, "https://elsewhere.test"))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
+        }
+
         using (var forged = await PostAsync(browser, AcceptPath + "/accept", "forged", body))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, forged.StatusCode);
+        }
+
         Assert.Equal(0L, await ScalarAsync(provider.Runtime, "SELECT count(*) FROM admin_invitations WHERE accepted_at IS NOT NULL OR failed_attempts > 0"));
 
         using var accepted = await PostAsync(browser, AcceptPath + "/accept", csrf, body);

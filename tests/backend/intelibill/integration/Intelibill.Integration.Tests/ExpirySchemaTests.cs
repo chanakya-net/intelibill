@@ -53,7 +53,11 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
         await QuarantineFixture.SeedAsync(db, own.Batch, 2m);
         var service = new ExpiryPolicyService(new ExpiryPolicyRepository(db), new ShopRepository(db), new ExpiryPolicyFence(db), new UnitOfWork(db), new BusinessClock(TimeProvider.System), ExpirySettingsFixture.Access(db));
         var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "scripts", "db"))) root = root.Parent;
+        while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "scripts", "db")))
+        {
+            root = root.Parent;
+        }
+
         Assert.NotNull(root);
         var script = Path.Combine(root.FullName, "scripts", "db", "audit-expiry-readiness.sql");
         Assert.True(File.Exists(script), "The tenant-scoped, read-only operator audit must be shipped.");
@@ -75,14 +79,20 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
             await using (var scope = new NpgsqlCommand("select set_config('app.active_shop_id', @shop, false)", connection))
             { scope.Parameters.AddWithValue("shop", own.Shop.ToString()); await scope.ExecuteNonQueryAsync(); }
             await using var transaction = await connection.BeginTransactionAsync();
-            await using (var readOnly = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction)) await readOnly.ExecuteNonQueryAsync();
+            await using (var readOnly = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction))
+            {
+                await readOnly.ExecuteNonQueryAsync();
+            }
+
             await using var command = new NpgsqlCommand(sql, connection, transaction);
-            command.Parameters.AddWithValue("shop", own.Shop); command.Parameters.AddWithValue("day", day);
+            command.Parameters.AddWithValue("shop", own.Shop);
+            command.Parameters.AddWithValue("day", day);
             using var document = JsonDocument.Parse(Assert.IsType<string>(await command.ExecuteScalarAsync()));
             var audit = document.RootElement;
             Assert.Equal(own.Shop, audit.GetProperty("shopId").GetGuid());
             Assert.Equal(readiness.Value.CatalogVersion, audit.GetProperty("catalogVersion").GetInt64());
-            var totals = audit.GetProperty("results"); var expected = readiness.Value.Results;
+            var totals = audit.GetProperty("results");
+            var expected = readiness.Value.Results;
             Assert.Equal(expected.TotalLots, totals.GetProperty("totalLots").GetInt32());
             Assert.Equal(expected.MissingDateLots, totals.GetProperty("missingDateLots").GetInt32());
             Assert.Equal(expected.ExpiredLots, totals.GetProperty("expiredLots").GetInt32());
@@ -101,42 +111,60 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
     [Fact]
     public async Task EveryNewTable_RestrictedRoleScopesReadsAndRefusesForeignInsert_AndFactsRejectUpdateAndDelete()
     {
-        var own = await SeedRetainedFactsAsync(); var foreign = await SeedRetainedFactsAsync();
-        await using var admin = new NpgsqlConnection(_database!.MigratorConnectionString); await admin.OpenAsync();
-        await using var runtime = new NpgsqlConnection(_database!.RuntimeConnectionString); await runtime.OpenAsync();
+        var own = await SeedRetainedFactsAsync();
+        var foreign = await SeedRetainedFactsAsync();
+        await using var admin = new NpgsqlConnection(_database!.MigratorConnectionString);
+        await admin.OpenAsync();
+        await using var runtime = new NpgsqlConnection(_database!.RuntimeConnectionString);
+        await runtime.OpenAsync();
         foreach (var table in NewTables)
         {
             await using (var scope = new NpgsqlCommand("select set_config('app.active_shop_id', @shop, false)", runtime))
             { scope.Parameters.AddWithValue("shop", own.ToString()); await scope.ExecuteNonQueryAsync(); }
-            await using (var query = new NpgsqlCommand($"select count(*) from {table}", runtime)) Assert.Equal(1L, await query.ExecuteScalarAsync());
+            await using (var query = new NpgsqlCommand($"select count(*) from {table}", runtime))
+            {
+                Assert.Equal(1L, await query.ExecuteScalarAsync());
+            }
+
             await using (var query = new NpgsqlCommand($"select row_to_json(t)::text from {table} t where shop_id=@shop", admin))
             {
-                query.Parameters.AddWithValue("shop", foreign); var json = Assert.IsType<string>(await query.ExecuteScalarAsync());
+                query.Parameters.AddWithValue("shop", foreign);
+                var json = Assert.IsType<string>(await query.ExecuteScalarAsync());
                 await using var insert = new NpgsqlCommand($"insert into {table} select * from json_populate_record(null::{table}, @row::json)", runtime);
                 insert.Parameters.AddWithValue("row", json);
                 var error = await Assert.ThrowsAsync<PostgresException>(() => insert.ExecuteNonQueryAsync());
                 Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
             }
             if (table != "shop_expiry_states")
+            {
                 foreach (var mutation in new[] { $"UPDATE {table} SET shop_id=shop_id", $"DELETE FROM {table}" })
                 {
                     await using var command = new NpgsqlCommand(mutation, runtime);
                     var error = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
                     Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
                 }
-            await using (var clear = new NpgsqlCommand("select set_config('app.active_shop_id', '', false)", runtime)) await clear.ExecuteNonQueryAsync();
-            await using var blank = new NpgsqlCommand($"select count(*) from {table}", runtime); Assert.Equal(0L, await blank.ExecuteScalarAsync());
+            }
+
+            await using (var clear = new NpgsqlCommand("select set_config('app.active_shop_id', '', false)", runtime))
+            {
+                await clear.ExecuteNonQueryAsync();
+            }
+
+            await using var blank = new NpgsqlCommand($"select count(*) from {table}", runtime);
+            Assert.Equal(0L, await blank.ExecuteScalarAsync());
         }
     }
 
     private async Task<Guid> SeedRetainedFactsAsync()
     {
-        var seed = await SeedAsync(); await using var db = Db();
+        var seed = await SeedAsync();
+        await using var db = Db();
         await QuarantineFixture.SeedAsync(db, seed.Batch, 2m);
         var batch = await db.InventoryBatches.Include(x => x.Item).SingleAsync(x => x.Id == seed.Batch);
         db.AddRange(BatchExpiryRevision.Create(batch, batch.ExpiryDate, null, seed.Actor, "Retained date confirmation", DateTimeOffset.UtcNow, 2),
             OfflineExpiryEvidence.Capture(Guid.NewGuid(), batch, ExpiryPolicy.Default, 1, DateTimeOffset.UtcNow));
-        await db.SaveChangesAsync(); return seed.Shop;
+        await db.SaveChangesAsync();
+        return seed.Shop;
     }
 
     [Theory]
@@ -149,9 +177,14 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
     [InlineData("INSERT INTO expiry_policy_revisions SELECT gen_random_uuid(),shop_id,item_id,2,0,false,true,-1,false,actor_user_id,'invalid warning days',effective_at,false FROM expiry_policy_revisions WHERE shop_id=@shop")]
     public async Task DatabaseConstraints_RejectInvalidPolicyAndPhysicalSubsetRanges(string sql)
     {
-        var seed = await SeedAsync(); await using var connection = new NpgsqlConnection(_database!.MigratorConnectionString); await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection); command.Parameters.AddWithValue("shop", seed.Shop); command.Parameters.AddWithValue("batch", seed.Batch);
-        var error = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync()); Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
+        var seed = await SeedAsync();
+        await using var connection = new NpgsqlConnection(_database!.MigratorConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddWithValue("shop", seed.Shop);
+        command.Parameters.AddWithValue("batch", seed.Batch);
+        var error = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
+        Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
     }
 
     [Theory]
@@ -165,9 +198,13 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
     [InlineData("batch_disposition_changes", "{\"action\":\"Release\"}")]
     public async Task RetainedEvidenceConstraints_RejectInvalidNewFacts(string table, string patch)
     {
-        var shop = await SeedRetainedFactsAsync(); await using var connection = new NpgsqlConnection(_database!.MigratorConnectionString); await connection.OpenAsync();
+        var shop = await SeedRetainedFactsAsync();
+        await using var connection = new NpgsqlConnection(_database!.MigratorConnectionString);
+        await connection.OpenAsync();
         await using var command = new NpgsqlCommand($"insert into {table} select (jsonb_populate_record(null::{table}, to_jsonb(t) || @patch::jsonb || jsonb_build_object('id', gen_random_uuid()))).* from {table} t where shop_id=@shop", connection);
-        command.Parameters.AddWithValue("shop", shop); command.Parameters.AddWithValue("patch", patch);
-        var error = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync()); Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
+        command.Parameters.AddWithValue("shop", shop);
+        command.Parameters.AddWithValue("patch", patch);
+        var error = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
+        Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
     }
 }

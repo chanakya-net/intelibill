@@ -82,7 +82,9 @@ public sealed partial class Gstr2bImportTests
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
         {
             if (command.CommandText.Contains("gstr2b_", StringComparison.Ordinal))
+            {
                 Interlocked.Increment(ref count);
+            }
 
             return ValueTask.FromResult(result);
         }

@@ -170,7 +170,10 @@ public sealed partial class RefundApprovalTests
                 FOR EACH ROW EXECUTE FUNCTION public.refund_approval_fail();
             """);
         using (var failed = await ApproveAsync(billing, package.Account, request, command))
+        {
             Assert.Equal(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
+        }
+
         Assert.Equal(0L, await fixture.CountAsync("refund_approvals"));
         Assert.Equal(0L, await fixture.CountAsync("refund_access_decisions"));
         await AssertCodeAsync(await billing.SendAsync(HttpMethod.Get,

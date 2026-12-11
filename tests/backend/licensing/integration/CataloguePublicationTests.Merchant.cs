@@ -12,7 +12,11 @@ public sealed partial class CataloguePublicationTests
     {
         using var signing = new BillingDelegationFixture(database, "catalogue_signing_fixture");
         var settings = LocalSettings();
-        foreach (var (key, value) in signing.LicensingSettings()) settings[key] = value;
+        foreach (var (key, value) in signing.LicensingSettings())
+        {
+            settings[key] = value;
+        }
+
         await using var fixture = await CatalogueAdminFixture.StartAsync(database, settings);
         var (manager, _) = await fixture.ManagerAsync();
         using var session = manager;
@@ -37,7 +41,9 @@ public sealed partial class CataloguePublicationTests
             Assert.Empty((await CatalogueAdminFixture.BodyAsync(unavailable)).GetProperty("items").EnumerateArray());
         }
         using (var published = await ConfirmAsync(manager, PlanPath(plan, version), prepared))
+        {
             Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        }
 
         var custom = PlanFacts(0);
         custom["kind"] = "custom";
@@ -51,7 +57,9 @@ public sealed partial class CataloguePublicationTests
         var customPath = PlanPath(customPlan, customDraft.GetProperty("versionId").GetGuid());
         var customPreview = await PrepareAsync(manager, customPath, Guid.NewGuid(), 1, trial);
         using (var published = await ConfirmAsync(manager, customPath, customPreview))
+        {
             Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        }
 
         Assert.Equal(0L, await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.Runtime,
             "SELECT count(*) FROM published_catalogue_offers"));
@@ -77,7 +85,11 @@ public sealed partial class CataloguePublicationTests
     {
         using var signing = new BillingDelegationFixture(database, "catalogue_paging_fixture");
         var settings = LocalSettings();
-        foreach (var (key, value) in signing.LicensingSettings()) settings[key] = value;
+        foreach (var (key, value) in signing.LicensingSettings())
+        {
+            settings[key] = value;
+        }
+
         await using var fixture = await CatalogueAdminFixture.StartAsync(database, settings);
         var (manager, _) = await fixture.ManagerAsync();
         using var session = manager;
@@ -89,7 +101,10 @@ public sealed partial class CataloguePublicationTests
         for (var index = 0; index < ids.Length; index++)
         {
             if (index == 15)
+            {
                 await manager.RefreshAsync();
+            }
+
             var id = ids[index];
             var facts = PlanFacts(0);
             facts["name"] = string.Concat(Enumerable.Repeat("🧾", 40));

@@ -34,7 +34,10 @@ public sealed class ShopLicenseState
     public ErrorOr<Success> ActivateEnforcement(DateTimeOffset activatedAt)
     {
         if (EnforcementActivatedAt is not null)
+        {
             return Errors.LicenceEnforcement.AlreadyActivated;
+        }
+
         EnforcementActivatedAt = activatedAt;
         return Result.Success;
     }

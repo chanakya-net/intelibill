@@ -38,9 +38,14 @@ public sealed partial class ShopSetupGateLicensingTests
         await SwitchAsync(client, active);
 
         if (shopSuspension)
+        {
             await ApplyAsync(binding, end, 2, shopSuspension: "Security");
+        }
         else
+        {
             await ApplyAsync(binding, end, 2, restriction: "Security");
+        }
+
         await AssertProblemAsync(await client.GetAsync(selectedPath, Ct), HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
         await AssertProblemAsync(await client.PutAsJsonAsync(selectedPath, Profile("Barred", "42 MG Road"), Ct),
             HttpStatusCode.Forbidden, "Licence.SecuritySuspended");

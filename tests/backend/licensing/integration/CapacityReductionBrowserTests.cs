@@ -34,7 +34,9 @@ public sealed class CapacityReductionBrowserTests(LicensingPostgreSqlFixture dat
 
         // Give Shop[1] 4 active members so it displays a live conflict against target allowance 2.
         for (var i = 0; i < 3; i++)
+        {
             await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, package.Shops[1].ShopId);
+        }
 
         var solo = await CapacityReductionTests.PublishReductionPlanAsync(fixture, "single-shop", "Solo Renewal", 1, 2, 6000L);
         fixture.At(February14);
@@ -72,7 +74,10 @@ public sealed class CapacityReductionBrowserTests(LicensingPostgreSqlFixture dat
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["CAPACITY_REDUCTION_OUTCOME"] = drift ? "drift" : "applied";
         start.Environment["NODE_PATH"] = Path.Combine(run.Frontend, "node_modules");
         start.Environment["CAPACITY_REDUCTION_MERCHANT_WEB"] = origin;
@@ -92,7 +97,9 @@ public sealed class CapacityReductionBrowserTests(LicensingPostgreSqlFixture dat
 
         var capturedFile = Path.Combine(run.Evidence, "captured.txt");
         while (!File.Exists(capturedFile) && !browser.Process.HasExited)
+        {
             await Task.Delay(100, ct);
+        }
 
         if (!browser.Process.HasExited)
         {
@@ -109,7 +116,9 @@ public sealed class CapacityReductionBrowserTests(LicensingPostgreSqlFixture dat
 
                 var readyFile = Path.Combine(run.Evidence, "ready-to-resolve.txt");
                 while (!File.Exists(readyFile) && !browser.Process.HasExited)
+                {
                     await Task.Delay(100, ct);
+                }
 
                 if (!browser.Process.HasExited)
                 {
@@ -119,7 +128,10 @@ public sealed class CapacityReductionBrowserTests(LicensingPostgreSqlFixture dat
 
                     var resolvedFile = Path.Combine(run.Evidence, "resolved.txt");
                     while (!File.Exists(resolvedFile) && !browser.Process.HasExited)
+                    {
                         await Task.Delay(100, ct);
+                    }
+
                     await CapacityReductionTests.DrainReductionAsync(delivery, rounds: 4);
                 }
             }
@@ -135,7 +147,11 @@ public sealed class CapacityReductionBrowserTests(LicensingPostgreSqlFixture dat
         var report = await stdout;
         output.WriteLine(report);
         var raw = Path.Combine(run.Evidence, "playwright");
-        if (Directory.Exists(raw)) Directory.Delete(raw, recursive: true);
+        if (Directory.Exists(raw))
+        {
+            Directory.Delete(raw, recursive: true);
+        }
+
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "capacity-reduction-playwright.log"), report, ct);
         Assert.True(browser.Process.ExitCode == 0 && report.Contains("1 passed", StringComparison.Ordinal)
             && !report.Contains("skipped", StringComparison.OrdinalIgnoreCase), report + await stderr);
@@ -188,6 +204,8 @@ internal sealed class CapacityReductionBrowserTheoryAttribute : TheoryAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("CAPACITY_REDUCTION_RUN_BROWSER") != "1")
+        {
             Skip = "Set CAPACITY_REDUCTION_RUN_BROWSER=1 after building the shipping merchant application.";
+        }
     }
 }

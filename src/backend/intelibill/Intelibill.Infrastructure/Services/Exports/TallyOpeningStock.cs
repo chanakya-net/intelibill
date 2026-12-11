@@ -20,7 +20,9 @@ internal static class TallyOpeningStock
                         batch.ItemId, batch.Item.Name, batch.Item.UnitCode, batch.Item.QuantityScale,
                         batch.Item.HsnCode, batch.Item.DefaultTaxRatePercent, batch.Item.SupplyClass))), ct);
         if (batches.IsError)
+        {
             return batches.Errors;
+        }
 
         var transactions = await budget.ReadAsync(
             from movement in db.StockTransactions.AsNoTracking()
@@ -29,7 +31,9 @@ internal static class TallyOpeningStock
             orderby movement.Id
             select new { movement.InventoryBatchId, movement.Quantity, movement.PerformedAt }, ct);
         if (transactions.IsError)
+        {
             return transactions.Errors;
+        }
 
         var revisions = await budget.ReadAsync(
             db.BatchPriceRevisions.AsNoTracking().Where(row =>
@@ -39,7 +43,9 @@ internal static class TallyOpeningStock
                 .OrderBy(row => row.PerformedAt).ThenBy(row => row.Id)
                 .Select(row => new { row.InventoryBatchId, row.PreviousRecoverableTaxPerUnit }), ct);
         if (revisions.IsError)
+        {
             return revisions.Errors;
+        }
 
         var quantities = transactions.Value.ToLookup(row => row.InventoryBatchId);
         var tax = revisions.Value.ToLookup(row => row.InventoryBatchId);
@@ -50,9 +56,14 @@ internal static class TallyOpeningStock
             var quantity = movements.Where(row => row.PerformedAt < cutoff).Sum(row => row.Quantity);
             if (quantity < 0m || decimal.Round(quantity, batch.Item.QuantityScale) != quantity
                 || movements.Sum(row => row.Quantity) != batch.CurrentQuantity)
+            {
                 return Errors.Export.VoucherInvalid("Opening stock", "recorded movements do not reconcile to the stock batch");
+            }
+
             if (quantity == 0m)
+            {
                 continue;
+            }
 
             var recoverableTax = tax[batch.Id].FirstOrDefault()?.PreviousRecoverableTaxPerUnit ?? batch.CurrentRecoverableTax;
             result.Add(new TallyOpeningStockBatch(

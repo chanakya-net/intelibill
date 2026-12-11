@@ -98,6 +98,7 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests(PostgreSqlTes
         var binding = new Binding(membership.ShopId, account ?? Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.GetUtcNow();
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -106,6 +107,8 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests(PostgreSqlTes
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {binding.TermId}, {shopName}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
+        }
+
         return binding;
     }
 

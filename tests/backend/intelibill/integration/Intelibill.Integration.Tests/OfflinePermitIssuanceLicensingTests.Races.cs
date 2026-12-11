@@ -116,7 +116,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         {
             var inner = services.Last(x => x.ServiceType == typeof(IOfflinePermitSigner));
             services.AddSingleton<IOfflinePermitSigner>(provider => new WaitingSigner(
-                (IOfflinePermitSigner)inner.ImplementationFactory!(provider), () => { if (advance) _clock.Now = deadline; }));
+                (IOfflinePermitSigner)inner.ImplementationFactory!(provider), () => { if (advance) { _clock.Now = deadline; } }));
         });
         await host.InitializeAsync();
         using var client = CreateClient(host);
@@ -162,13 +162,15 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         {
             var inner = services.Last(x => x.ServiceType == typeof(IOfflinePermitSigner));
             services.AddSingleton<IOfflinePermitSigner>(provider => new WaitingSigner(
-                (IOfflinePermitSigner)inner.ImplementationFactory!(provider), () => { if (advance) _clock.Now = targetTime; }));
+                (IOfflinePermitSigner)inner.ImplementationFactory!(provider), () => { if (advance) { _clock.Now = targetTime; } }));
         });
         await host.InitializeAsync();
         using var client = CreateClient(host);
         var actor = await OpenShopAsync(client, verified, verified.AddDays(30));
         if (boundary == "auth")
+        {
             await PinAuthEndAsync(actor.Session, targetTime.AddDays(10), targetTime);
+        }
 
         Assert.Equal(new Evidence(0, 0, 0), await EvidenceAsync(actor.Shop));
         _clock.Now = targetTime.AddSeconds(-1);
@@ -273,7 +275,11 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
                 SELECT count(*)::int FROM pg_stat_activity
                 WHERE datname = current_database() AND wait_event_type = 'Lock' AND cardinality(pg_blocking_pids(pid)) > 0
                 """, connection);
-            if ((int)(await command.ExecuteScalarAsync(timeout.Token))! >= count) return;
+            if ((int)(await command.ExecuteScalarAsync(timeout.Token))! >= count)
+            {
+                return;
+            }
+
             await Task.Delay(10, timeout.Token);
         }
     }
@@ -365,7 +371,11 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
 
         public async Task ReleaseAsync()
         {
-            if (_ended) return;
+            if (_ended)
+            {
+                return;
+            }
+
             _ended = true;
             await using var command = new NpgsqlCommand("COMMIT", _connection);
             await command.ExecuteNonQueryAsync(Ct);

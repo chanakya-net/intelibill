@@ -51,7 +51,9 @@ public sealed class LicenseHistoryReviewAssessment(
         var hasObservations = observations.Count > 0;
         var isHistoryCase = ReconciliationActionPolicy.IsLicenceHistoryCase(issue, hasObservations);
         if (!isHistoryCase)
+        {
             return new(false, false, false, false, [], null);
+        }
 
         var matchedSales = await FindExactLinkSalesAsync(issue, submission, targetLinkedSaleId, cancellationToken);
         var linkEligible = issue.Status != ReconciliationCaseStatus.Resolved && matchedSales.Count > 0;
@@ -83,7 +85,9 @@ public sealed class LicenseHistoryReviewAssessment(
         CancellationToken cancellationToken)
     {
         if (submission is null || submission.Id != issue.OfflineSubmissionId || submission.ShopId != issue.ShopId)
+        {
             return [];
+        }
 
         var candidates = new List<Sale>(3);
         if (targetLinkedSaleId is { } targetId
@@ -109,10 +113,16 @@ public sealed class LicenseHistoryReviewAssessment(
         foreach (var sale in candidates)
         {
             if (await ReconciliationLinkRules.CheckHistorySaleAsync(issue, submission, sale, submissionRepository, cancellationToken) is not null)
+            {
                 continue;
+            }
+
             if (issue.IssueType == ReconciliationIssueType.ExpiryReview
                 && !await expiryAuthority.VerifiesPostedSaleAsync(submission, sale, cancellationToken))
+            {
                 continue;
+            }
+
             verified.Add(sale);
         }
 
@@ -147,13 +157,18 @@ public sealed class LicenseHistoryReviewAssessment(
 
                 var entered = await licenceFence.EnterAsync(issue.ShopId, LicenceAction.Recovery, cancellationToken);
                 if (entered.IsError)
+                {
                     return (null, entered.FirstError);
+                }
+
                 licence = entered.Value;
             }
 
             var decision = licence.CurrentDecision();
             if (decision.Enforced && decision.Denial is { } liveDenial)
+            {
                 return (null, liveDenial);
+            }
 
             if (submission is null || payload is null || payloadCorrupted)
             {
@@ -192,14 +207,18 @@ public sealed class LicenseHistoryReviewAssessment(
             }
 
             if (assessed.Decision == OfflineLicenceHistoryDecision.Denied && assessed.Error is { } denied)
+            {
                 return (assessed, denied);
+            }
 
             return (assessed, null);
         }
         finally
         {
             if (openedTransaction)
+            {
                 await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            }
         }
     }
 
@@ -216,7 +235,9 @@ public sealed class LicenseHistoryReviewAssessment(
     {
         var retainedPermit = assess?.MatchedPermit;
         if (retainedPermit is null && submission?.LicencePermitId is { } permitId)
+        {
             retainedPermit = await evidenceStore.FindPermitByIdAsync(issue.ShopId, permitId, cancellationToken);
+        }
 
         var evidence = payload?.LicenceEvidence;
         var currentCode = denial?.Code
@@ -268,7 +289,10 @@ public sealed class LicenseHistoryReviewAssessment(
         out bool corrupted)
     {
         corrupted = false;
-        if (submission is null) return null;
+        if (submission is null)
+        {
+            return null;
+        }
 
         var payload = OfflineSubmissionPayload.TryReadValidated(shopId, submission);
         if (payload is null)

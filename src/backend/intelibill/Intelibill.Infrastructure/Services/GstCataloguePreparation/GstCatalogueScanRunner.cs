@@ -46,18 +46,24 @@ internal sealed partial class GstCatalogueScanRunner(
     {
         var scanHeader = await ReadScanHeaderAsync(claim, ct);
         if (scanHeader is null)
+        {
             return;
+        }
 
         workerSessionScope.Enter(scanHeader.Value.RequestedByUserId, claim.ShopId);
 
         try
         {
             if (!await EnumerateCataloguePagesAsync(claim, ct))
+            {
                 return;
+            }
 
             var evalResult = await EvaluatePendingRowsAsync(claim, ct);
             if (!evalResult.ClaimHeld)
+            {
                 return;
+            }
 
             if (evalResult.RequeueForRetry)
             {
@@ -109,21 +115,30 @@ internal sealed partial class GstCatalogueScanRunner(
         {
             var batch = await LoadPendingBatchForEvaluationAsync(claim, pageSize, ct);
             if (batch is null)
+            {
                 return (false, false);
+            }
+
             if (batch.Rows.Count == 0)
+            {
                 return (true, false);
+            }
 
             var evaluatedAt = clock.GetUtcNow();
             var evaluated = await EvaluateBatchOutsideTransactionAsync(batch, barcodeCache, hsnLookupCache, evaluatedAt, ct);
             var outcome = await PersistEvaluatedBatchAsync(claim, evaluated, evaluatedAt, ct);
             if (!outcome.ClaimHeld)
+            {
                 return (false, false);
+            }
 
             if (outcome.UpdatedCount == 0)
             {
                 consecutiveZeroProgress++;
                 if (consecutiveZeroProgress >= 3)
+                {
                     return (true, true);
+                }
             }
             else
             {
@@ -148,7 +163,9 @@ internal sealed partial class GstCatalogueScanRunner(
             if (row.SellableKind == GstCatalogueSellableKind.Service)
             {
                 if (!batch.Services.TryGetValue(row.SellableId, out var service))
+                {
                     continue;
+                }
 
                 var outcome = GstCatalogueEvidenceEvaluator.EvaluateService(service, batch.Target, evaluatedAt);
                 evaluated.Add(new EvaluatedScanRow(
@@ -158,7 +175,9 @@ internal sealed partial class GstCatalogueScanRunner(
             }
 
             if (!batch.Items.TryGetValue(row.SellableId, out var item))
+            {
                 continue;
+            }
 
             var entry = await EvaluateItemRowAsync(row, item, batch, barcodeCache, hsnLookupCache, evaluatedAt, ct);
             evaluated.Add(entry);
@@ -216,11 +235,15 @@ internal sealed partial class GstCatalogueScanRunner(
             await tenantScope.EnterAsync(claim.ShopId, ct);
             var scan = await LoadClaimedScanAsync(claim, ct);
             if (scan is null)
+            {
                 return null;
+            }
 
             var shop = await db.Shops.AsNoTracking().SingleOrDefaultAsync(s => s.Id == claim.ShopId, ct);
             if (shop is null)
+            {
                 return null;
+            }
 
             var pending = await repository.GetPendingRowsAsync(claim.ShopId, claim.ScanId, pageSize, ct);
             if (pending.Count == 0)
@@ -253,7 +276,9 @@ internal sealed partial class GstCatalogueScanRunner(
         finally
         {
             if (!committed)
+            {
                 await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            }
         }
     }
 
@@ -264,7 +289,9 @@ internal sealed partial class GstCatalogueScanRunner(
         CancellationToken ct)
     {
         if (evaluated.Count == 0)
+        {
             return (true, 0);
+        }
 
         await unitOfWork.BeginTransactionAsync(ct);
         var committed = false;
@@ -273,7 +300,9 @@ internal sealed partial class GstCatalogueScanRunner(
             await tenantScope.EnterAsync(claim.ShopId, ct);
             var scan = await LoadClaimedScanAsync(claim, ct);
             if (scan is null)
+            {
                 return (false, 0);
+            }
 
             var rowIds = evaluated.Select(e => e.RowId).ToArray();
             var trackedRows = (await repository.GetRowsByIdsAsync(claim.ShopId, claim.ScanId, rowIds, ct))
@@ -301,19 +330,25 @@ internal sealed partial class GstCatalogueScanRunner(
             foreach (var entry in evaluated)
             {
                 if (!trackedRows.TryGetValue(entry.RowId, out var row) || row.Status == GstCatalogueScanRowStatus.Applied)
+                {
                     continue;
+                }
 
                 var liveVersion = entry.Kind == GstCatalogueSellableKind.Item
                     ? liveItemVersions.GetValueOrDefault(entry.SellableId, -1L)
                     : liveServiceVersions.GetValueOrDefault(entry.SellableId, -1L);
                 if (liveVersion != entry.InputVersion)
+                {
                     continue;
+                }
 
                 if (entry.Kind == GstCatalogueSellableKind.Item)
                 {
                     var liveLotsHash = liveBatchHashes.GetValueOrDefault(entry.SellableId, "empty");
                     if (!string.Equals(liveLotsHash, entry.LotsHash ?? "empty", StringComparison.Ordinal))
+                    {
                         continue;
+                    }
                 }
 
                 row.RecordEvaluation(
@@ -336,7 +371,9 @@ internal sealed partial class GstCatalogueScanRunner(
         finally
         {
             if (!committed)
+            {
                 await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            }
         }
     }
 
@@ -349,7 +386,9 @@ internal sealed partial class GstCatalogueScanRunner(
             await tenantScope.EnterAsync(claim.ShopId, ct);
             var scan = await LoadClaimedScanAsync(claim, ct);
             if (scan is null)
+            {
                 return;
+            }
 
             var counts = await repository.CountStatusesAsync(claim.ShopId, claim.ScanId, ct);
             scan.RefreshCounts(counts.Total, counts.Scanned, counts.Ready, counts.NeedsReview, counts.Applied, counts.Failed);
@@ -361,7 +400,9 @@ internal sealed partial class GstCatalogueScanRunner(
         finally
         {
             if (!committed)
+            {
                 await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            }
         }
     }
 

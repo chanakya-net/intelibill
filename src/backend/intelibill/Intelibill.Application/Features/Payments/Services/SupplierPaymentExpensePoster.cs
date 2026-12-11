@@ -48,7 +48,10 @@ public sealed class SupplierPaymentExpensePoster(
         CancellationToken cancellationToken)
     {
         if (newCategory)
+        {
             await expenseCategoryRepository.AddAsync(category, cancellationToken);
+        }
+
         await ledgerRepository.AddAsync(entry, cancellationToken);
         await expenseRepository.AddAsync(expense, cancellationToken);
     }

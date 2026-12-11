@@ -77,7 +77,9 @@ public sealed partial class RealtimeConnectionGate(
             {
                 ct.ThrowIfCancellationRequested();
                 if (connection.ExpiresAt <= clock.GetUtcNow())
+                {
                     return;
+                }
 
                 // Track before the lease becomes visible to the periodic sweep.
                 tracker.Track(connection, context);
@@ -85,7 +87,10 @@ public sealed partial class RealtimeConnectionGate(
                 await registry.RegisterAsync(connection, ct);
             }, context.ConnectionAborted);
             if (denied is null && connection.ExpiresAt > clock.GetUtcNow() && !context.ConnectionAborted.IsCancellationRequested)
+            {
                 return;
+            }
+
             LogRefused(logger, hubName, "the session, licence or token no longer permits delivery");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -98,7 +103,9 @@ public sealed partial class RealtimeConnectionGate(
 
         context.Abort();
         if (registrationStarted)
+        {
             await ReleaseAsync(context);
+        }
     }
 
     public async Task ReleaseAsync(HubCallerContext context)

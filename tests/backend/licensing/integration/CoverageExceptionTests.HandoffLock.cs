@@ -24,7 +24,9 @@ public sealed partial class CoverageExceptionTests
         using var _ = manager;
         var preview = await AdminPreviewAsync(manager, p.Account, id);
         using (var approved = await AdminApproveAsync(manager, p.Account, id, Guid.NewGuid(), preview, "Fenced handoff"))
+        {
             Assert.Equal(HttpStatusCode.Created, approved.StatusCode);
+        }
         // Prepare, its receipt, then Consume; the merchant's consume receipt is the next licensing delivery.
         await DrainAtAsync(f, EarlyStart, licensing: true);
         await DrainAtAsync(f, EarlyStart, licensing: false);

@@ -34,9 +34,13 @@ public sealed partial class LicenceNoticePlanningTests
         try
         {
             if (convert)
+            {
                 await PurchaseAsync(new Package(shop, account, [shop], plan), "Month");
+            }
             else
+            {
                 restriction = await RestrictionReleaseTests.SuspendAsync(security, $"/api/admin/accounts/{account:D}/restrictions", "Account", null);
+            }
         }
         finally
         {
@@ -46,7 +50,9 @@ public sealed partial class LicenceNoticePlanningTests
         Assert.Equal(0L, await CountJobsForAccountAsync(paid.Hosts.LicensingOwner, account));
         Assert.True((await RunPlannerPassAsync(paid.Hosts.Licensing.Services)).Inserted > 0);
         if (restriction is { } id)
+        {
             await AssertTrialSuspensionReleaseAsync(paid, shop, account, security, id);
+        }
     }
 
     private static async Task AssertTrialSuspensionReleaseAsync(
@@ -81,7 +87,10 @@ public sealed partial class LicenceNoticePlanningTests
         var first = await paid.PackageAsync(1, ["First"]);
         var second = await paid.PackageAsync(1, ["Second"]);
         foreach (var package in new[] { first, second })
+        {
             await PurchaseAsync(package, "Month");
+        }
+
         await RefundRequestTests.DrainAsync(paid);
         var accounts = new[] { first.Account, second.Account }.Order().ToArray();
         var store = paid.Hosts.LicensingOwner;

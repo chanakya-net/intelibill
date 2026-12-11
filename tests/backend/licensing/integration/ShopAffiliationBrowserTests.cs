@@ -87,10 +87,15 @@ public sealed class ShopAffiliationBrowserTests(LicensingPostgreSqlFixture datab
         var root = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
         var start = new ProcessStartInfo("bun")
         {
-            WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = root,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
         foreach (var argument in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.shop-affiliation.config.ts" })
+        {
             start.ArgumentList.Add(argument);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(root, "node_modules");
         start.Environment["SHOP_AFFILIATION_WEB"] = fixture.Web;
         start.Environment["SHOP_AFFILIATION_PAYER"] = fixture.Payer;
@@ -126,6 +131,8 @@ internal sealed class ShopAffiliationBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("SHOP_AFFILIATION_RUN_BROWSER") != "1")
+        {
             Skip = "Set SHOP_AFFILIATION_RUN_BROWSER=1 after building the merchant web application.";
+        }
     }
 }

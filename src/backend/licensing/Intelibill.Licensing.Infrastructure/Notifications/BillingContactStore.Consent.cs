@@ -26,7 +26,9 @@ internal sealed partial class BillingContactStore
     {
         var row = await LockContactForAccountAsync(accountId, contactId, ct);
         if (row is null)
+        {
             return Errors.Notifications.ContactNotFound;
+        }
 
         return await RevokeLockedAsync(row, ActionOwnerRevoke, ownerActorId, operationKey, now, ct);
     }
@@ -40,17 +42,23 @@ internal sealed partial class BillingContactStore
     {
         var accountId = await ResolveHolderAccountAsync(actorId, contactId, ct);
         if (accountId is not { } targetAccount)
+        {
             return Errors.Notifications.ContactNotFound;
+        }
 
         await EnterAccountLockAsync(targetAccount, ct);
         var row = await LockContactForAccountAsync(targetAccount, contactId, ct);
         if (row is null || row.MerchantUserId != actorId)
+        {
             return Errors.Notifications.ContactNotFound;
+        }
 
         var normalizedEmail = NotificationPlanner.NormalizeEmail(request.VerifiedEmail!);
         var emailHash = NotificationDestinationProtector.HashEmail(normalizedEmail);
         if (!CryptographicOperations.FixedTimeEquals(row.DestinationHash, emailHash))
+        {
             return Errors.Notifications.ContactProofInvalid;
+        }
 
         var localeToken = NormalizeRequestedLocaleToken(request.Locale);
         var payloadHash = HashOperationPayload(
@@ -90,7 +98,10 @@ internal sealed partial class BillingContactStore
 
             var result = await ExecuteStandaloneProofLockedAsync(accountId, contactId, request, now, ct);
             if (!result.IsError)
+            {
                 await tx.CommitAsync(ct);
+            }
+
             return result;
         }
         catch (Exception error) when (error is NpgsqlException or TimeoutException)
@@ -109,12 +120,16 @@ internal sealed partial class BillingContactStore
     {
         var accountId = await ResolveHolderAccountAsync(actorId, contactId, ct);
         if (accountId is not { } targetAccount)
+        {
             return Errors.Notifications.ContactNotFound;
+        }
 
         await EnterAccountLockAsync(targetAccount, ct);
         var row = await LockContactForAccountAsync(targetAccount, contactId, ct);
         if (row is null || row.MerchantUserId != actorId)
+        {
             return Errors.Notifications.ContactNotFound;
+        }
 
         return await RevokeLockedAsync(row, ActionHolderRevoke, actorId, operationKey, now, ct);
     }
@@ -128,12 +143,16 @@ internal sealed partial class BillingContactStore
     {
         var row = await LockContactForAccountAsync(accountId, contactId, ct);
         if (row is null || row.MerchantUserId is not null)
+        {
             return Errors.Notifications.ContactProofInvalid;
+        }
 
         var normalizedEmail = NotificationPlanner.NormalizeEmail(request.VerifiedEmail!);
         var emailHash = NotificationDestinationProtector.HashEmail(normalizedEmail);
         if (!CryptographicOperations.FixedTimeEquals(row.DestinationHash, emailHash))
+        {
             return Errors.Notifications.ContactProofInvalid;
+        }
 
         var presentedHash = NotificationDestinationProtector.HashProof(
             accountId, contactId, row.DestinationHash, request.ProofToken!);
@@ -157,7 +176,9 @@ internal sealed partial class BillingContactStore
         }
 
         if (!IsStandaloneProofLiveAndValid(row, presentedHash, now))
+        {
             return Errors.Notifications.ContactProofInvalid;
+        }
 
         return await ApplyNewConsentAsync(
             row, ActionStandaloneConsent, null, request.OperationKey, request.OptedIn, request.Locale, payloadHash, now, ct);
@@ -190,7 +211,9 @@ internal sealed partial class BillingContactStore
         }
 
         if (row.RevokedAt is not null)
+        {
             return Errors.Notifications.ContactNotFound;
+        }
 
         return await ApplyNewConsentAsync(
             row,
@@ -274,11 +297,19 @@ internal sealed partial class BillingContactStore
         CancellationToken ct)
     {
         if (row.VerifiedAt is null)
+        {
             await AppendEventAsync(row.Id, row.AccountId, "Verified", actorId, revision, now, ct);
+        }
+
         if (optedIn && row.OptedInAt is null)
+        {
             await AppendEventAsync(row.Id, row.AccountId, "OptedIn", actorId, revision, now, ct);
+        }
+
         if (!optedIn && row.OptedInAt is not null)
+        {
             await AppendEventAsync(row.Id, row.AccountId, "OptedOut", actorId, revision, now, ct);
+        }
     }
 
     private async Task<ErrorOr<BillingContactV1>> RevokeLockedAsync(

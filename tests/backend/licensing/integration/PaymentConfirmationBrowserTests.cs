@@ -20,7 +20,8 @@ public sealed class PaymentConfirmationBrowserTests(LicensingPostgreSqlFixture d
         Assert.False(string.IsNullOrWhiteSpace(evidence));
         Directory.CreateDirectory(evidence);
         var scratch = Directory.CreateTempSubdirectory("intelibill-payment-confirmation-");
-        try { await RunAsync(evidence, scratch.FullName); }
+        try
+        { await RunAsync(evidence, scratch.FullName); }
         finally { scratch.Delete(recursive: true); }
     }
 
@@ -55,8 +56,16 @@ public sealed class PaymentConfirmationBrowserTests(LicensingPostgreSqlFixture d
 
     private static async Task MutateAfterDownloadAsync(Process process, SimulatorPurchaseFixture fixture, Purchase purchase, string scratch, string adminOrigin, CancellationToken ct)
     {
-        while (!process.HasExited && !File.Exists(Path.Combine(scratch, "downloaded"))) await Task.Delay(50, ct);
-        if (process.HasExited) return;
+        while (!process.HasExited && !File.Exists(Path.Combine(scratch, "downloaded")))
+        {
+            await Task.Delay(50, ct);
+        }
+
+        if (process.HasExited)
+        {
+            return;
+        }
+
         await PaymentConfirmationTests.MutateAsync(fixture, purchase);
         await ManualPaymentBrowserTests.SetFixtureBrowserOriginAsync(fixture, adminOrigin, ct);
         await File.WriteAllTextAsync(Path.Combine(scratch, "mutated"), fixture.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
@@ -65,12 +74,19 @@ public sealed class PaymentConfirmationBrowserTests(LicensingPostgreSqlFixture d
     private static async Task SecretsAsync(string scratch, SimulatorPurchaseFixture fixture, Purchase purchase, string seed, CancellationToken ct)
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, "sessions.json"), options);
         await JsonSerializer.SerializeAsync(file, new
         {
-            admin = ManualPaymentTests.BillingEmail, adminPassword = AuditHistoryTests.InviteePassword, seed,
-            merchant = purchase.Payer.Email, merchantPassword = BillingDelegationTests.Password,
+            admin = ManualPaymentTests.BillingEmail,
+            adminPassword = AuditHistoryTests.InviteePassword,
+            seed,
+            merchant = purchase.Payer.Email,
+            merchantPassword = BillingDelegationTests.Password,
             adminTime = fixture.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds(),
         }, cancellationToken: ct);
     }
@@ -78,12 +94,25 @@ public sealed class PaymentConfirmationBrowserTests(LicensingPostgreSqlFixture d
     private static ProcessStartInfo BrowserStart(string root, string admin, string merchant, string scratch, string evidence, Purchase purchase, Guid other)
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.payment-confirmation.config.ts" }) start.ArgumentList.Add(argument);
+        foreach (var argument in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.payment-confirmation.config.ts" })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
         foreach (var (key, value) in new Dictionary<string, string>
         {
-            ["ADMIN_WEB"] = admin, ["MERCHANT_WEB"] = merchant, ["TEMPORARY"] = scratch, ["EVIDENCE_DIR"] = evidence,
-            ["ACCOUNT"] = purchase.Account.ToString("D"), ["ORDER"] = purchase.Quote.OrderId.ToString("D"), ["OTHER_ACCOUNT"] = other.ToString("D")
-        }) start.Environment["PaymentConfirmation_" + key] = value;
+            ["ADMIN_WEB"] = admin,
+            ["MERCHANT_WEB"] = merchant,
+            ["TEMPORARY"] = scratch,
+            ["EVIDENCE_DIR"] = evidence,
+            ["ACCOUNT"] = purchase.Account.ToString("D"),
+            ["ORDER"] = purchase.Quote.OrderId.ToString("D"),
+            ["OTHER_ACCOUNT"] = other.ToString("D")
+        })
+        {
+            start.Environment["PaymentConfirmation_" + key] = value;
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(root, "node_modules");
         return start;
     }
@@ -100,7 +129,11 @@ public sealed class PaymentConfirmationBrowserTests(LicensingPostgreSqlFixture d
         Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(evidence, "admin-identical.txt"), ct));
         await File.WriteAllTextAsync(Path.Combine(evidence, "browser-postgres.json"), JsonSerializer.Serialize(new
         {
-            confirmations = 1, verified = 1, fulfilments = 1, access = "Applied", identicalDownloads = 3,
+            confirmations = 1,
+            verified = 1,
+            fulfilments = 1,
+            access = "Applied",
+            identicalDownloads = 3,
             documentSha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)),
             adminIndexSha = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(admin, "dist/ADMIN/browser/index.html"), ct))),
             merchantManifestSha = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(merchant, "dist/INVENTORY/browser/ngsw.json"), ct))),
@@ -116,6 +149,9 @@ internal sealed class PaymentConfirmationBrowserFactAttribute : FactAttribute
         [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
         : base(sourceFilePath, sourceLineNumber)
     {
-        if (Environment.GetEnvironmentVariable("PAYMENT_CONFIRMATION_RUN_BROWSER") != "1") Skip = "Set PAYMENT_CONFIRMATION_RUN_BROWSER=1 after building both current apps.";
+        if (Environment.GetEnvironmentVariable("PAYMENT_CONFIRMATION_RUN_BROWSER") != "1")
+        {
+            Skip = "Set PAYMENT_CONFIRMATION_RUN_BROWSER=1 after building both current apps.";
+        }
     }
 }

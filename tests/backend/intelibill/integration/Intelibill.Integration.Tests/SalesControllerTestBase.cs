@@ -415,7 +415,10 @@ public abstract class SalesControllerTestBase(PostgreSqlTestFixture fixture) : I
         while ((line = await reader.ReadLineAsync()) is not null)
         {
             if (string.IsNullOrWhiteSpace(line))
+            {
                 continue;
+            }
+
             using var doc = JsonDocument.Parse(line);
             lines.Add(doc.RootElement.Clone());
         }

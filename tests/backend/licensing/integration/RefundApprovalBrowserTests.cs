@@ -25,7 +25,8 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
         Assert.False(string.IsNullOrWhiteSpace(evidence), "Set REFUND_APPROVAL_EVIDENCE_DIR.");
         Directory.CreateDirectory(evidence);
         var scratch = Directory.CreateTempSubdirectory("intelibill-refund-approval-");
-        try { await RunAsync(evidence, scratch.FullName); }
+        try
+        { await RunAsync(evidence, scratch.FullName); }
         finally { scratch.Delete(recursive: true); }
     }
 
@@ -56,9 +57,13 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
         await ManualPaymentBrowserTests.SetFixtureBrowserOriginAsync(fixture.Checkout, admin.Origin, ct);
         var targets = new Dictionary<string, string>
         {
-            ["ADMIN_WEB"] = admin.Origin, ["MERCHANT_WEB"] = merchant.Origin, ["TEMPORARY"] = scratch,
-            ["EVIDENCE_DIR"] = evidence, ["ACCOUNT"] = package.Account.ToString("D"),
-            ["ORDER"] = purchase.OrderId.ToString("D"), ["REQUEST"] = request.ToString("D"),
+            ["ADMIN_WEB"] = admin.Origin,
+            ["MERCHANT_WEB"] = merchant.Origin,
+            ["TEMPORARY"] = scratch,
+            ["EVIDENCE_DIR"] = evidence,
+            ["ACCOUNT"] = package.Account.ToString("D"),
+            ["ORDER"] = purchase.OrderId.ToString("D"),
+            ["REQUEST"] = request.ToString("D"),
             ["LATER_REQUEST"] = later.ToString("D"),
         };
 
@@ -102,19 +107,28 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
     private async Task PlaywrightAsync(string root, Dictionary<string, string> targets, string phase, string evidence,
         CancellationToken ct)
     {
-        await RunBrowserAsync(root,targets,phase,evidence,Configuration,"REFUND_APPROVAL_",output,ct);
+        await RunBrowserAsync(root, targets, phase, evidence, Configuration, "REFUND_APPROVAL_", output, ct);
     }
 
-    internal static async Task RunBrowserAsync(string root, Dictionary<string,string> targets, string phase, string evidence,
+    internal static async Task RunBrowserAsync(string root, Dictionary<string, string> targets, string phase, string evidence,
         string config, string prefix, ITestOutputHelper log, CancellationToken ct)
     {
         var start = new ProcessStartInfo("bun")
         {
-            WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = root,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", config, "--grep", "@" + phase })
+        {
             start.ArgumentList.Add(arg);
-        foreach (var (key, value) in targets) start.Environment[prefix + key] = value;
+        }
+
+        foreach (var (key, value) in targets)
+        {
+            start.Environment[prefix + key] = value;
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(root, "node_modules");
         await using var browser = new OwnedProcess(start);
         var stdout = browser.Process.StandardOutput.ReadToEndAsync(ct);
@@ -132,7 +146,11 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
         string seed, CancellationToken ct, string email = ManualPaymentTests.BillingEmail)
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         await using var file = new FileStream(Path.Combine(scratch, name), options);
         await JsonSerializer.SerializeAsync(file, new
         {
@@ -187,6 +205,8 @@ internal sealed class RefundApprovalBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("REFUND_APPROVAL_RUN_BROWSER") != "1")
+        {
             Skip = "Set REFUND_APPROVAL_RUN_BROWSER=1 after building both current apps.";
+        }
     }
 }

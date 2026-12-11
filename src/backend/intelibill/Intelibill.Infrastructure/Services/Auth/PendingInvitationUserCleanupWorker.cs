@@ -53,7 +53,9 @@ public sealed partial class PendingInvitationUserCleanupWorker(
 
         var deleted = await authority.CleanupAbandonedPendingUsersAsync(now, cutoff, settings.CleanupBatchSize, ct);
         if (deleted == 0)
+        {
             return 0;
+        }
 
         return await authority.CommitAsync(ct) ? deleted : 0;
     }

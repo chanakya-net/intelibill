@@ -31,11 +31,15 @@ internal sealed class BatchFactory(
             shopId, itemId, normalizedBatchNumber, cancellationToken);
 
         if (existingBatch is not null && !existingBatch.IsVoided)
+        {
             return Errors.Inventory.BatchNumberAlreadyExists;
+        }
 
         var shop = await shopRepository.GetByIdAsync(shopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var isSystemSupplier = row.SupplierId is null;
 
@@ -43,7 +47,9 @@ internal sealed class BatchFactory(
         var batchOrError = await AddBatchAsync(
             shopId, itemId, normalizedBatchNumber, row, supplier, actorUserId, salesGstMode, cancellationToken);
         if (batchOrError.IsError)
+        {
             return batchOrError.Errors;
+        }
 
         var batch = batchOrError.Value;
 
@@ -52,7 +58,9 @@ internal sealed class BatchFactory(
         var stockTransactionOrError = await AddStockTransactionAsync(
             shopId, itemId, batch, row, performedAt, actorUserId, cancellationToken);
         if (stockTransactionOrError.IsError)
+        {
             return stockTransactionOrError.Errors;
+        }
 
         var stockTransaction = stockTransactionOrError.Value;
 
@@ -61,18 +69,24 @@ internal sealed class BatchFactory(
         var receiptValueOrError = await AddReceiptValueAsync(
             shop, itemId, batch, row, supplier, ledgerAmount, performedAt, actorUserId, cancellationToken);
         if (receiptValueOrError.IsError)
+        {
             return receiptValueOrError.Errors;
+        }
 
         var receiptValue = receiptValueOrError.Value;
 
         // A free receipt (sample, bonus stock) owes the supplier nothing: no zero-value payable.
         if (ledgerAmount == 0 || receiptValue.PayableBasis == SupplierPayableBasis.SupplierBills)
+        {
             return new BatchCreationResult(batch, stockTransaction, null, receiptValue, salesGstMode);
+        }
 
         var ledgerEntryOrError = await AddSupplierLedgerEntryAsync(
             shopId, supplier, batch, ledgerAmount, performedAt, shop.BusinessTimeZoneId, isSystemSupplier, actorUserId, cancellationToken);
         if (ledgerEntryOrError.IsError)
+        {
             return ledgerEntryOrError.Errors;
+        }
 
         return new BatchCreationResult(batch, stockTransaction, ledgerEntryOrError.Value, receiptValue, salesGstMode);
     }
@@ -104,7 +118,9 @@ internal sealed class BatchFactory(
             row.PurchaseTaxIncluded);
 
         if (batchResult.IsError)
+        {
             return batchResult.Errors;
+        }
 
         var batch = batchResult.Value;
         await inventoryBatchRepository.AddAsync(batch, cancellationToken);
@@ -133,7 +149,9 @@ internal sealed class BatchFactory(
             actorUserId);
 
         if (stockTransactionResult.IsError)
+        {
             return stockTransactionResult.Errors;
+        }
 
         var stockTransaction = stockTransactionResult.Value;
         await stockTransactionRepository.AddAsync(stockTransaction, cancellationToken);
@@ -166,7 +184,9 @@ internal sealed class BatchFactory(
             shop.SupplierPayableBasis);
 
         if (receiptValueResult.IsError)
+        {
             return receiptValueResult.Errors;
+        }
 
         var receiptValue = receiptValueResult.Value;
         await purchaseReceiptValueRepository.AddAsync(receiptValue, cancellationToken);
@@ -195,7 +215,9 @@ internal sealed class BatchFactory(
             actorUserId);
 
         if (ledgerResult.IsError)
+        {
             return Errors.Inventory.SupplierLedgerEntryInvalid;
+        }
 
         var ledgerEntry = ledgerResult.Value;
         await supplierLedgerEntryRepository.AddAsync(ledgerEntry, cancellationToken);

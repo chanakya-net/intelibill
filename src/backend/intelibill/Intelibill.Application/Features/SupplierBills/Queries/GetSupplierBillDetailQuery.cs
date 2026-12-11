@@ -14,7 +14,9 @@ public sealed class GetSupplierBillDetailQueryHandler(IShopRepository shops, ISu
     public async Task<ErrorOr<SupplierBillDto>> HandleAsync(GetSupplierBillDetailQuery query, CancellationToken ct)
     {
         if (await shops.VerifyAsync(query.Actor, query.Shop, ct) is { } denied)
+        {
             return denied;
+        }
 
         var bill = await bills.GetDetailAsync(query.Shop, query.Id, ct);
         return bill is null ? Errors.SupplierBill.NotFound : new SupplierBillDto(bill);

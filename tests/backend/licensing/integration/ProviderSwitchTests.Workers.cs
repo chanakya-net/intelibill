@@ -26,7 +26,9 @@ public sealed partial class ProviderSwitchTests
             "SELECT provider_order_reference FROM public.payment_attempt_sessions"))!;
         using var client = fixture.Hosts.Licensing.CreateClient();
         using (var received = await SimulatorEventAsync(client, reference, "missing-original-worker", SecretA))
+        {
             Assert.Equal(HttpStatusCode.NoContent, received.StatusCode);
+        }
         // Start recovery with A already absent: no pre-removal adapter read may race the fixed-clock advance.
         await using var worker = fixture.Hosts.Licensing.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?>
@@ -53,7 +55,11 @@ public sealed partial class ProviderSwitchTests
     private static async Task AwaitWorkerEvidenceAsync(SimulatorPurchaseFixture fixture, string table, string where)
     {
         var deadline = DateTime.UtcNow.AddSeconds(30);
-        while (DateTime.UtcNow < deadline && await fixture.CountAsync(table, where) == 0) await Task.Delay(100);
+        while (DateTime.UtcNow < deadline && await fixture.CountAsync(table, where) == 0)
+        {
+            await Task.Delay(100);
+        }
+
         Assert.Equal(1L, await fixture.CountAsync(table, where));
     }
 }

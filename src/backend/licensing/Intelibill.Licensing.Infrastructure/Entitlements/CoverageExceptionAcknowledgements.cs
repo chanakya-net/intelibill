@@ -74,15 +74,24 @@ internal sealed partial class CoverageExceptionAcknowledgements(
                 || (c.Kind != "Revoked"
                 && (c.RecordedAt >= row.ExpiresAt
                 || c.RecordedAt >= row.PaidCutoverAt)))
+        {
             return false;
+        }
+
         var isOutgoing = c.Leg == CoverageReplacementExceptionsV1.OutgoingLeg;
         var expectedShop = isOutgoing ? row.OutgoingShopId : row.IncomingShopId;
         var expectedAff = isOutgoing ? row.OutgoingAffiliationId : row.IncomingAffiliationId;
         if (c.ShopId != expectedShop
                 || c.AffiliationRequestId != expectedAff)
+        {
             return false;
+        }
+
         if (row.State is "Applied" or "Refused" or "Blocked" or "Consuming" or "Aborting")
+        {
             return true;
+        }
+
         return c.Kind == "Revoked" ? await ApplyRevocationAsync(row, c, isOutgoing, now, ct) : await ApplyAcceptanceAsync(row, c, isOutgoing, now, ct);
     }
 
@@ -94,7 +103,10 @@ internal sealed partial class CoverageExceptionAcknowledgements(
         CancellationToken ct)
     {
         if (row.State == "Preparing")
+        {
             return await AbortPreparingForRevocationAsync(row, c, isOutgoing, now, ct);
+        }
+
         var updated = isOutgoing ? await db.Set<CoverageReplacementExceptionRecord>()
             .Where(
                 persistedRow => (((persistedRow.AccountId == row.AccountId
@@ -141,7 +153,10 @@ internal sealed partial class CoverageExceptionAcknowledgements(
             select new PrepareMsg(a.ApprovalId, m.Payload))
             .SingleOrDefaultAsync(ct);
         if (prep is null)
+        {
             return true;
+        }
+
         var cmd = JsonSerializer.Deserialize<CoverageExceptionCommandV1>(prep.Payload, EntitlementSnapshotsV1.Json)!;
         var abortEventId = await QueueCommandAsync(
                 cmd with { EventId = Guid.NewGuid(), Phase = CoverageReplacementExceptionsV1.AbortKind, PrepareDigest = null, ExpectedMerchantPermitDigest = null, },
@@ -192,14 +207,23 @@ internal sealed partial class CoverageExceptionAcknowledgements(
         CancellationToken ct)
     {
         if (row.State is not ("AwaitingConsents" or "ReadyForReview"))
+        {
             return false;
+        }
+
         if (!isOutgoing
                 && c.ActiveMembers > row.MemberAllowance)
+        {
             return false;
+        }
+
         if (isOutgoing ? row.OutgoingConsentEvent is not null
                 || row.OutgoingRevokeEvent is not null : row.IncomingConsentEvent is not null
                 || row.IncomingRevokeEvent is not null)
+        {
             return false;
+        }
+
         var bothConsented = isOutgoing ? row.IncomingConsentEvent is not null : row.OutgoingConsentEvent is not null;
         var nextState = "AwaitingConsents";
         string? blockReason = null;

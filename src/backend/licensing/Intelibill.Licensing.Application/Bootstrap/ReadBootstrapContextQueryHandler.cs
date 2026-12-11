@@ -11,7 +11,9 @@ public sealed class ReadBootstrapContextQueryHandler(IBootstrapStore store, Appl
         var (requestAuthority, allowsLoopbackHttp) = query;
         var state = await store.ReadAsync(cancellationToken);
         if (!BootstrapValidation.MatchesAuthority(state.AdminOrigin, requestAuthority, allowsLoopbackHttp))
+        {
             return BootstrapContextView.Unmatched;
+        }
 
         var available = state.IsAvailable(clock.Time.GetUtcNow());
         var canResume = state.OwnerId is { } owner

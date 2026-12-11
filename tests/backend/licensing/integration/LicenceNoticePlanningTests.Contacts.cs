@@ -41,7 +41,9 @@ public sealed partial class LicenceNoticePlanningTests
         using (var verifyOnly = await contactUser.Client.PostAsJsonAsync(
             $"/api/billing/notice-contacts/{userContact.ContactId:D}/consent",
             new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), contactUser.Email, null, OptedIn: false, "hi-IN")))
+        {
             Assert.False((await verifyOnly.Content.ReadFromJsonAsync<BillingContactV1>())!.Eligible);
+        }
 
         await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
         Assert.Empty(await ReadJobsForRecipientAsync(paid.Hosts.LicensingOwner, package.Account, LicenseNoticesV1.ScopeAccount, NotificationPlanner.UserRecipientKey(contactUser.UserId)));
@@ -49,7 +51,9 @@ public sealed partial class LicenceNoticePlanningTests
         using (var optIn = await contactUser.Client.PostAsJsonAsync(
             $"/api/billing/notice-contacts/{userContact.ContactId:D}/consent",
             new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), contactUser.Email, null, OptedIn: true, "hi-IN")))
+        {
             Assert.True((await optIn.Content.ReadFromJsonAsync<BillingContactV1>())!.Eligible);
+        }
 
         // 2. Standalone address-only contact: raw approve & list omit secret; isolated mailbox sink delivers proof.
         var standaloneEmail = BillingAccountsFixture.UniqueEmail();
@@ -87,11 +91,16 @@ public sealed partial class LicenceNoticePlanningTests
         using (var sameApprove = await package.Payer.Client.PostAsJsonAsync(
             $"/api/billing/accounts/{package.Account:D}/notice-contacts",
             new ApproveBillingContactRequestV1(approveOp, contactUser.UserId, contactUser.Email, "hi-IN")))
+        {
             Assert.Equal(HttpStatusCode.Created, sameApprove.StatusCode);
+        }
+
         using (var alteredApprove = await package.Payer.Client.PostAsJsonAsync(
             $"/api/billing/accounts/{package.Account:D}/notice-contacts",
             new ApproveBillingContactRequestV1(approveOp, contactUser.UserId, contactUser.Email, "ta-IN")))
+        {
             Assert.Equal(HttpStatusCode.Conflict, alteredApprove.StatusCode);
+        }
 
         // Opt-in -> opt-out -> redelivery of earlier opt-in preserves opt-out, revision, and append-only events.
         await AssertOptInOptOutReplayPreservesOptOutAsync(paid, contactUser, approved.ContactId);
@@ -106,9 +115,15 @@ public sealed partial class LicenceNoticePlanningTests
         var revokeOp = Guid.NewGuid();
         var revokeUrl = $"/api/billing/accounts/{package.Account:D}/notice-contacts/{approved.ContactId:D}/revoke";
         using (var revoked = await package.Payer.Client.PostAsJsonAsync(revokeUrl, new RevokeBillingContactRequestV1(revokeOp)))
+        {
             Assert.Equal(4, (await revoked.Content.ReadFromJsonAsync<BillingContactV1>())!.Revision);
+        }
+
         using (var revokeReplay = await package.Payer.Client.PostAsJsonAsync(revokeUrl, new RevokeBillingContactRequestV1(revokeOp)))
+        {
             Assert.Equal(4, (await revokeReplay.Content.ReadFromJsonAsync<BillingContactV1>())!.Revision);
+        }
+
         var (secondContact, _) = await ApproveContactRawAsync(
             package.Payer.Client, package.Account, new ApproveBillingContactRequestV1(Guid.NewGuid(), null, "other@replay.test", "en-IN"));
         using var reusedRevokeKey = await package.Payer.Client.PostAsJsonAsync(
@@ -136,7 +151,10 @@ public sealed partial class LicenceNoticePlanningTests
         using (var optIn = await promoted.Client.PostAsJsonAsync(
             $"/api/billing/notice-contacts/{contact1.ContactId:D}/consent",
             new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), promoted.Email, null, true, "en-IN")))
+        {
             Assert.Equal(HttpStatusCode.OK, optIn.StatusCode);
+        }
+
         await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
 
         await InviteBillingManagerAsync(paid.Hosts.LicensingOwner, package.Payer.Client, package.Account, promoted);
@@ -170,7 +188,9 @@ public sealed partial class LicenceNoticePlanningTests
         var consentUrl = $"/api/billing/notice-contacts/{contactId:D}/consent";
         using (var firstOptIn = await contactUser.Client.PostAsJsonAsync(
             consentUrl, new ConfirmBillingContactConsentRequestV1(optInOp, contactUser.Email, null, true, "hi-IN")))
+        {
             Assert.True((await firstOptIn.Content.ReadFromJsonAsync<BillingContactV1>())!.Eligible);
+        }
 
         using (var optOut = await contactUser.Client.PostAsJsonAsync(
             consentUrl, new ConfirmBillingContactConsentRequestV1(optOutOp, contactUser.Email, null, false, "hi-IN")))
@@ -204,7 +224,10 @@ public sealed partial class LicenceNoticePlanningTests
     {
         var options = mailpit.BillingSettings();
         foreach (var setting in SimulatorPurchaseFixture.SimulatorSettings)
+        {
             options.Add(setting.Key, setting.Value);
+        }
+
         return options;
     }
 
@@ -260,7 +283,8 @@ public sealed partial class LicenceNoticePlanningTests
     {
         await using var scope = paid.Hosts.Licensing.Services.CreateAsyncScope();
         var sender = scope.ServiceProvider.GetRequiredService<IBillingEmailDispatcher>();
-        while (await sender.DeliverOneAsync(CancellationToken.None)) { }
+        while (await sender.DeliverOneAsync(CancellationToken.None))
+        { }
     }
 
     private static async Task<(BillingContactV1 Contact, string Raw)> ApproveContactRawAsync(
@@ -317,7 +341,10 @@ public sealed partial class LicenceNoticePlanningTests
         cmd.Parameters.AddWithValue(contactId);
         await using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
+        {
             list.Add((reader.GetInt32(0), reader.GetString(1)));
+        }
+
         return [.. list];
     }
 

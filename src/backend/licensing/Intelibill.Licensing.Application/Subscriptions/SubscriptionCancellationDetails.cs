@@ -18,7 +18,11 @@ public sealed class SubscriptionCancellationDetails(IScheduledSubscriptionChange
         bool commercial, bool savedOnly, CancellationToken ct)
     {
         var row = await store.ReadTermAsync(account, term, ct);
-        if (row is null) return Errors.Billing.CancellationNotFound;
+        if (row is null)
+        {
+            return Errors.Billing.CancellationNotFound;
+        }
+
         if (SubscriptionStatusProjection.ActiveCancellation(row) is { } saved
             && SubscriptionStatusProjection.ToFacts(row).Evidence == TermEvidenceState.Complete)
         {
@@ -26,9 +30,17 @@ public sealed class SubscriptionCancellationDetails(IScheduledSubscriptionChange
             return Detail(row, saved.Version, saved.ChangeId, commercial, null, saved.ShopHash, saved.ShopCount, frozen);
         }
 
-        if (savedOnly) return Errors.Billing.CancellationNotFound;
+        if (savedOnly)
+        {
+            return Errors.Billing.CancellationNotFound;
+        }
+
         var source = await ReadSourceAsync(row, SubscriptionStatusProjection.EvaluationInstant(clock), ct);
-        if (source is null) return Errors.Billing.CancellationConflict;
+        if (source is null)
+        {
+            return Errors.Billing.CancellationConflict;
+        }
+
         var page = source.Shops.Where(shop => after is null || shop.ShopId.CompareTo(after.Value) > 0)
             .Take(SubscriptionCancellationsV1.PageSize + 1).Select(shop => new CancellationShopV1(shop.ShopId, shop.ShopName))
             .ToArray();
@@ -41,13 +53,18 @@ public sealed class SubscriptionCancellationDetails(IScheduledSubscriptionChange
         if (row.RefundBoundary is not null || SubscriptionStatusProjection.ActiveCancellation(row) is not null
             || facts is not { Evidence: TermEvidenceState.Complete, Basis: SubscriptionBasis.Paid }
             || row.PricePaise is not >= 0 || row.Currency != "INR" || at < row.StartsAt || at >= row.EndsAt)
+        {
             return null;
+        }
 
         var shops = await store.ReadAssignedShopsAsync(row.AccountId, row.TermId, ct);
         if (shops.Length == 0 || shops.Length > row.Capacity
             || shops.Any(shop => shop.AppliedAt > at || shop.CoverageEndsAt != row.EndsAt
                 || shop.ShopName.Length > SubscriptionCancellationsV1.MaximumShopNameLength || string.IsNullOrWhiteSpace(shop.ShopName)))
+        {
             return null;
+        }
+
         var shopHash = Hash(shops);
         return new(row, shops, shopHash, Hash(new { Term = row, Shops = shopHash, SubscriptionCancellationsV1.Policy }));
     }

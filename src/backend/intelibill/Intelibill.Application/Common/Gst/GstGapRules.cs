@@ -16,7 +16,9 @@ internal static class GstGapRules
         CancellationToken cancellationToken)
     {
         if (shop is null || shop.TaxRegime != TaxRegime.Regular)
+        {
             return null;
+        }
 
         var today = businessClock.Today(shop.BusinessTimeZoneId);
         var profile = await filingProfileReader.InForceOnAsync(shop.Id, today, cancellationToken);

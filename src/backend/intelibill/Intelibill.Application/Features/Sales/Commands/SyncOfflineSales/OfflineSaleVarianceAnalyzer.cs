@@ -32,7 +32,9 @@ internal sealed class OfflineSaleVarianceAnalyzer(
             var canonical = await reconciliationIssueRepository.FindCanonicalHistoryCaseAsync(
                 shopId, typedEnvelope, includeResolvedTypedCase: true, cancellationToken);
             if (canonical is not null)
+            {
                 return canonical.Id;
+            }
         }
 
         var openIssueId = await reconciliationIssueRepository.FindOpenIssueIdAsync(
@@ -83,7 +85,10 @@ internal sealed class OfflineSaleVarianceAnalyzer(
         if (existing is not null)
         {
             if (existing.Status != ReconciliationCaseStatus.Resolved && observation is not null)
+            {
                 await AttachLicenceObservationAsync(existing, offlineSubmissionId, observation, observedAt, advanceVersionOnNewObservation: true, cancellationToken);
+            }
+
             return existing;
         }
 
@@ -100,10 +105,14 @@ internal sealed class OfflineSaleVarianceAnalyzer(
             offlineSubmissionId: offlineSubmissionId);
         await reconciliationIssueRepository.AddAsync(issue, cancellationToken);
         if (unitOfWork is not null)
+        {
             await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
 
         if (observation is not null)
+        {
             await AttachLicenceObservationAsync(issue, offlineSubmissionId, observation, observedAt, advanceVersionOnNewObservation: false, cancellationToken);
+        }
 
         return issue;
     }
@@ -117,7 +126,9 @@ internal sealed class OfflineSaleVarianceAnalyzer(
         CancellationToken cancellationToken)
     {
         if (observationRepository is null)
+        {
             return;
+        }
 
         var entity = LicenseHistoryReviewObservation.Create(
             existingCase.ShopId,
@@ -136,7 +147,9 @@ internal sealed class OfflineSaleVarianceAnalyzer(
 
         var inserted = await observationRepository.RecordAsync(entity, cancellationToken);
         if (inserted && advanceVersionOnNewObservation)
+        {
             existingCase.Touch(observedAt);
+        }
     }
 
     public async Task PersistReviewIssuesAsync(

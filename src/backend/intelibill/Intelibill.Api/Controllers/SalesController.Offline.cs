@@ -24,9 +24,16 @@ public sealed partial class SalesController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         var session = SessionClaims.TryRead(User);
-        if (session is null) return Unauthorized();
+        if (session is null)
+        {
+            return Unauthorized();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<InvoiceLeaseDto>>(
             new ReserveInvoiceLeaseCommand(
@@ -49,10 +56,15 @@ public sealed partial class SalesController : AuthenticatedControllerBase
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         if (request?.Sales is null)
+        {
             return new List<Error> { Errors.Sale.OfflineSalesRequired }.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<OfflineSalesSyncResponseDto>>(
             new SyncOfflineSalesCommand(
@@ -125,7 +137,10 @@ public sealed partial class SalesController : AuthenticatedControllerBase
     public async Task<IActionResult> PreviewSale([FromBody] PreviewSaleRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<SalePreviewDto>>(
             new PreviewSaleQuery(

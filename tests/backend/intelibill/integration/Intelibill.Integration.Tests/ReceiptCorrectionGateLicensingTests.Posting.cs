@@ -130,7 +130,9 @@ public sealed partial class ReceiptCorrectionGateLicensingTests
         await ExpireAsync(client, source);
         var before = await FactsAsync(source);
         foreach (var (route, payload) in new (string, object)[] { (countRoute, count), (adjustRoute, increase), (adjustRoute, decrease) })
+        {
             await AssertProblemAsync(await client.PostAsJsonAsync(route, payload, Ct), HttpStatusCode.Forbidden, "Licence.Expired");
+        }
 
         await AssertDirectStockDeniedAsync(host, client, source, version);
         Assert.Equal(before, await FactsAsync(source));

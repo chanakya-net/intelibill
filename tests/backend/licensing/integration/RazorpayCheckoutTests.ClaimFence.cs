@@ -98,7 +98,10 @@ public sealed partial class RazorpayCheckoutTestsRecovery
                         AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
                     """))!;
                 if (waiting >= count)
+                {
                     return;
+                }
+
                 await Task.Delay(20);
             }
             Assert.True(done?.IsCompleted == true, $"Fewer than {count} sessions reached an advisory lock.");

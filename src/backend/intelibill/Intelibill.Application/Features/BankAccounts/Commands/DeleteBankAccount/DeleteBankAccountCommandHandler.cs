@@ -14,7 +14,9 @@ public sealed class DeleteBankAccountCommandHandler(
     public Task<ErrorOr<Deleted>> HandleAsync(DeleteBankAccountCommand command, CancellationToken ct)
     {
         if (command.Session is not { ActiveShopId: { } active } session || active != command.ShopId)
+        {
             return Task.FromResult<ErrorOr<Deleted>>(Errors.Auth.SessionInvalidated);
+        }
 
         return access.WriteAsync<Deleted>(session, session.UserId, command.ShopId, LicenceAction.OperationalCapacity,
             (_, lease, token) => WriteAsync(command, lease, token), ct);
@@ -28,7 +30,10 @@ public sealed class DeleteBankAccountCommandHandler(
             return Errors.BankAccount.NotFound;
         }
 
-        if (ShopSetupAccess.Denial(lease.CurrentDecision()) is { } denied) return denied;
+        if (ShopSetupAccess.Denial(lease.CurrentDecision()) is { } denied)
+        {
+            return denied;
+        }
 
         bankAccountRepository.Remove(bankAccount);
 

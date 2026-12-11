@@ -27,7 +27,11 @@ internal sealed class ReadMemoryObservation : IDisposable
         while (value > previous)
         {
             var actual = Interlocked.CompareExchange(ref location, value, previous);
-            if (actual == previous) return;
+            if (actual == previous)
+            {
+                return;
+            }
+
             previous = actual;
         }
     }

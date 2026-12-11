@@ -55,11 +55,13 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
     [Fact]
     public async Task PendingEnrollment_CannotCreateShopOrReceiveSession()
     {
-        using var client = Client(); var email = Email();
+        using var client = Client();
+        var email = Email();
         var response = await client.PostAsJsonAsync("/api/auth/enrollment/email/request", new { email });
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         Assert.DoesNotContain("accessToken", await response.Content.ReadAsStringAsync());
-        using var scope = _factory.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.False(await db.Users.AnyAsync(x => x.Email == email));
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/shops", new { name = "Unproved" })).StatusCode);
         var mail = await db.Set<IdentityMail>().SingleAsync(x => x.Destination == email);
@@ -69,7 +71,8 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
     [Fact]
     public async Task Confirmation_UsesPasswordChosenByMailboxOwner_AndRejectsReplay()
     {
-        using var client = Client(); var email = Email();
+        using var client = Client();
+        var email = Email();
         var request = await client.PostAsJsonAsync("/api/auth/enrollment/email/request", new { email });
         Assert.Equal(HttpStatusCode.Accepted, request.StatusCode);
         var (id, token) = await IdentityTestMailbox.ReadAsync(_factory, email);
@@ -81,21 +84,24 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
     [Fact]
     public async Task ConcurrentConfirmation_OnlyOneCreatesSession()
     {
-        using var client = Client(); var email = Email();
+        using var client = Client();
+        var email = Email();
         await client.PostAsJsonAsync("/api/auth/enrollment/email/request", new { email });
         var (id, token) = await IdentityTestMailbox.ReadAsync(_factory, email);
         var request = new { challengeId = id, token, password = "OwnersPassword!1", firstName = "Real", lastName = "Owner" };
         var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => client.PostAsJsonAsync("/api/auth/enrollment/email/confirm", request)));
         Assert.Single(responses, x => x.StatusCode == HttpStatusCode.OK);
         Assert.Equal(3, responses.Count(x => x.StatusCode == HttpStatusCode.BadRequest));
-        using var scope = _factory.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(1, await db.Users.CountAsync(x => x.Email == email));
         Assert.Equal(1, await db.RefreshTokens.CountAsync());
     }
     [Fact]
     public async Task Resend_RacesShareDestinationBudget_AndSupersedeOldProof()
     {
-        using var client = Client(); var email = Email();
+        using var client = Client();
+        var email = Email();
         var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => client.PostAsJsonAsync("/api/auth/enrollment/email/request", new { email })));
         Assert.All(responses, x => Assert.Equal(HttpStatusCode.Accepted, x.StatusCode));
         var old = await IdentityTestMailbox.ReadAsync(_factory, email);
@@ -111,12 +117,18 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
     [Fact]
     public async Task EmailChange_ConcurrentConfirm_OnlyOneWins_AndRevokesEverySession()
     {
-        using var client = Client(); var email = Email(); var destination = Email();
-        var auth = await EnrollAsync(client, email); Authenticate(client, auth);
+        using var client = Client();
+        var email = Email();
+        var destination = Email();
+        var auth = await EnrollAsync(client, email);
+        Authenticate(client, auth);
         var proof = await ReauthAsync(client);
         Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsJsonAsync("/api/auth/email-change/request", new { email = destination, reauthProof = proof })).StatusCode);
         using (var scope = _factory.Services.CreateScope())
+        {
             Assert.True(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.AnyAsync(x => x.Email == email && x.IsEmailVerified));
+        }
+
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/email-change/request", new { email = Email(), reauthProof = proof })).StatusCode);
         var challenge = await IdentityTestMailbox.ReadAsync(_factory, destination, "email-change");
         var results = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => client.PostAsJsonAsync("/api/auth/email-change/confirm", new { challengeId = challenge.Id, token = challenge.Token })));
@@ -124,7 +136,8 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
         Assert.Single(results, x => x.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/sign-in-methods")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/token/refresh", new { refreshToken = auth.GetProperty("refreshToken").GetString() })).StatusCode);
-        using var verify = _factory.Services.CreateScope(); var db = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        using var verify = _factory.Services.CreateScope();
+        var db = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(2, await db.Set<IdentityMail>().CountAsync(x => x.ChallengeId == null));
     }
     [Fact]
@@ -140,33 +153,44 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
     [Fact]
     public async Task ExpiredProof_CannotCreateUser()
     {
-        using var client = Client(); var email = Email();
+        using var client = Client();
+        var email = Email();
         await client.PostAsJsonAsync("/api/auth/enrollment/email/request", new { email });
         var challenge = await IdentityTestMailbox.ReadAsync(_factory, email);
         using (var scope = _factory.Services.CreateScope())
+        {
             await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlRawAsync("UPDATE email_ownership_challenges SET expires_at = CURRENT_TIMESTAMP - interval '1 second'");
+        }
+
         var response = await client.PostAsJsonAsync("/api/auth/enrollment/email/confirm", new { challengeId = challenge.Id, token = challenge.Token, password = "OwnersPassword!1", firstName = "Real", lastName = "Owner" });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
     [Fact]
     public async Task NormalizedUniqueEmail_ConcurrentDistinctChallenges_OnlyOneAccount()
     {
-        using var client = Client(); var email = Email();
+        using var client = Client();
+        var email = Email();
         var requests = await Task.WhenAll(client.PostAsJsonAsync("/api/auth/enrollment/email/request", new { email }), client.PostAsJsonAsync("/api/auth/enrollment/email/request", new { email = email.ToUpperInvariant() }));
         Assert.All(requests, x => Assert.Equal(HttpStatusCode.Accepted, x.StatusCode));
-        using var scope = _factory.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(1, await db.Set<EmailOwnershipChallenge>().CountAsync());
         var challenge = await IdentityTestMailbox.ReadAsync(_factory, email);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/enrollment/email/confirm", new { challengeId = challenge.Id, token = challenge.Token, password = "OwnersPassword!1", firstName = "Real", lastName = "Owner" })).StatusCode);
-        var duplicate = User.CreateWithEmail(email.ToUpperInvariant(), "hash", "Duplicate", "User"); duplicate.VerifyEmail(email);
-        db.Users.Add(duplicate); await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var duplicate = User.CreateWithEmail(email.ToUpperInvariant(), "hash", "Duplicate", "User");
+        duplicate.VerifyEmail(email);
+        db.Users.Add(duplicate);
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }
 
     [Fact]
     public async Task EmailChange_VictimClickAndDifferentActor_CannotActivateAttackerCredentials()
     {
-        using var attacker = Client(); using var victim = Client(); using var anonymous = Client();
-        var attackerEmail = Email(); var victimMailbox = Email();
+        using var attacker = Client();
+        using var victim = Client();
+        using var anonymous = Client();
+        var attackerEmail = Email();
+        var victimMailbox = Email();
         Authenticate(attacker, await EnrollAsync(attacker, attackerEmail));
         Authenticate(victim, await EnrollAsync(victim, Email()));
         var proof = await ReauthAsync(attacker);
@@ -175,7 +199,8 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
         var confirmation = new { challengeId = challenge.Id, token = challenge.Token };
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync("/api/auth/email-change/confirm", confirmation)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await victim.PostAsJsonAsync("/api/auth/email-change/confirm", confirmation)).StatusCode);
-        using var verify = _factory.Services.CreateScope(); var db = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        using var verify = _factory.Services.CreateScope();
+        var db = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Null((await db.Set<EmailOwnershipChallenge>().SingleAsync(x => x.Id == challenge.Id)).ConsumedAt);
         Assert.True(await db.Users.AnyAsync(x => x.Email == attackerEmail));
         Assert.False(await db.Users.AnyAsync(x => x.Email == victimMailbox));
@@ -184,7 +209,8 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
     [Fact]
     public async Task DurableOutbox_RetrySurvivesWorkerRestart_AndErasesCiphertextAfterDelivery()
     {
-        using var client = Client(); var email = Email();
+        using var client = Client();
+        var email = Email();
         await client.PostAsJsonAsync("/api/auth/enrollment/email/request", new { email });
         var delivery = _factory.Services.GetRequiredService<FixtureEmailDelivery>();
         delivery.Fail = true;
@@ -194,7 +220,9 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var queued = await db.Set<IdentityMail>().SingleAsync();
-            Assert.Equal(1, queued.Attempts); Assert.Null(queued.CompletedAt); Assert.NotEmpty(queued.EncryptedContent);
+            Assert.Equal(1, queued.Attempts);
+            Assert.Null(queued.CompletedAt);
+            Assert.NotEmpty(queued.EncryptedContent);
             await db.Database.ExecuteSqlRawAsync("UPDATE identity_mail SET next_attempt_at = CURRENT_TIMESTAMP - interval '1 second'");
         }
         delivery.Fail = false;
@@ -202,17 +230,25 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
         await restarted.DeliverOneAsync(CancellationToken.None);
         using var verify = _factory.Services.CreateScope();
         var completed = await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<IdentityMail>().SingleAsync();
-        Assert.Equal(2, completed.Attempts); Assert.NotNull(completed.CompletedAt); Assert.Empty(completed.EncryptedContent);
+        Assert.Equal(2, completed.Attempts);
+        Assert.NotNull(completed.CompletedAt);
+        Assert.Empty(completed.EncryptedContent);
         Assert.Equal(1, delivery.Delivered);
     }
     [Fact]
     public async Task StaleCredentialSnapshot_CannotMintCurrentVersionToken()
     {
-        using var client = Client(); var email = Email(); await EnrollAsync(client, email);
-        using var scope = _factory.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        using var client = Client();
+        var email = Email();
+        await EnrollAsync(client, email);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var stale = await db.Users.SingleAsync();
         using (var concurrent = _factory.Services.CreateScope())
+        {
             await concurrent.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlRawAsync("UPDATE users SET security_version = security_version + 1");
+        }
+
         var session = Intelibill.Domain.Entities.AuthSession.Start(
             stale.Id, stale.SecurityVersion, "1", null, Intelibill.Domain.ValueObjects.DeviceMetadata.Unknown,
             DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddDays(7));
@@ -222,7 +258,8 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
     [Fact]
     public async Task ReauthenticationProof_BelongsToActor()
     {
-        using var first = Client(); using var second = Client();
+        using var first = Client();
+        using var second = Client();
         Authenticate(first, await EnrollAsync(first, Email()));
         Authenticate(second, await EnrollAsync(second, Email()));
         var proof = await ReauthAsync(first);
@@ -235,17 +272,27 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
     [InlineData("default")]
     public async Task AuthenticatedIssuer_InvalidatedBeforeUserLoad_CannotUpgradeBearer(string operation)
     {
-        using var client = Client(); var email = Email(); Authenticate(client, await EnrollAsync(client, email));
+        using var client = Client();
+        var email = Email();
+        Authenticate(client, await EnrollAsync(client, email));
         var shopRequest = new { name = "Shop", address = "Street", city = "City", state = "State", pincode = "560001" };
         var created = await client.PostAsJsonAsync("/api/shops", shopRequest);
         Assert.Equal(HttpStatusCode.OK, created.StatusCode);
-        var auth = await created.Content.ReadFromJsonAsync<JsonElement>(); Authenticate(client, auth);
+        var auth = await created.Content.ReadFromJsonAsync<JsonElement>();
+        Authenticate(client, auth);
         var shopId = auth.GetProperty("activeShopId").GetGuid();
         var barrier = _factory.Services.GetRequiredService<ReadBarrier>();
         // Create now loads the user under its write lock. Pause after bearer validation but
         // before that lock, so the competing security-version update can commit first.
-        if (operation == "create") barrier.PauseBeforeCreateAuthorityCheck();
-        else barrier.BeforeId = true;
+        if (operation == "create")
+        {
+            barrier.PauseBeforeCreateAuthorityCheck();
+        }
+        else
+        {
+            barrier.BeforeId = true;
+        }
+
         var pending = operation switch
         {
             "profile" => client.PutAsJsonAsync("/api/users/me", new { email, firstName = "Updated", lastName = "Owner", language = "en-IN" }),
@@ -255,7 +302,10 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
         };
         await barrier.Reached.Task.WaitAsync(TimeSpan.FromSeconds(20));
         using (var concurrent = _factory.Services.CreateScope())
+        {
             await concurrent.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlRawAsync("UPDATE users SET security_version = security_version + 1");
+        }
+
         barrier.Release.TrySetResult();
         Assert.Equal(HttpStatusCode.Unauthorized, (await pending).StatusCode);
     }
@@ -263,11 +313,15 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
     [Fact]
     public async Task ResetRequest_AfterConcurrentEmailChange_CannotIssueOldMailboxAuthority()
     {
-        using var client = Client(); var email = Email(); var destination = Email(); Authenticate(client, await EnrollAsync(client, email));
+        using var client = Client();
+        var email = Email();
+        var destination = Email();
+        Authenticate(client, await EnrollAsync(client, email));
         var proof = await ReauthAsync(client);
         await client.PostAsJsonAsync("/api/auth/email-change/request", new { email = destination, reauthProof = proof });
         var challenge = await IdentityTestMailbox.ReadAsync(_factory, destination, "email-change");
-        var barrier = _factory.Services.GetRequiredService<ReadBarrier>(); barrier.AfterEmail = true;
+        var barrier = _factory.Services.GetRequiredService<ReadBarrier>();
+        barrier.AfterEmail = true;
         var pending = client.PostAsJsonAsync("/api/auth/password-reset/request", new { email });
         await barrier.Reached.Task.WaitAsync(TimeSpan.FromSeconds(20));
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/email-change/confirm", new { challengeId = challenge.Id, token = challenge.Token })).StatusCode);
@@ -290,8 +344,12 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
     public async Task BusinessHistory_StaleWholeEntityWrite_CannotEraseRecoveryMarker()
     {
         var email = Email();
-        using var staleScope = _factory.Services.CreateScope(); var staleDb = staleScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var user = User.CreateWithEmail(email, "untrusted", "Stale", "Owner"); user.VerifyEmail(email); staleDb.Add(user); await staleDb.SaveChangesAsync();
+        using var staleScope = _factory.Services.CreateScope();
+        var staleDb = staleScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var user = User.CreateWithEmail(email, "untrusted", "Stale", "Owner");
+        user.VerifyEmail(email);
+        staleDb.Add(user);
+        await staleDb.SaveChangesAsync();
         Assert.False(user.RequiresOperatorRecovery);
         using (var other = _factory.Services.CreateScope())
         {
@@ -305,7 +363,9 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
             await db.SaveChangesAsync();
             await db.ShopMemberships.Where(x => x.UserId == user.Id).ExecuteDeleteAsync();
         }
-        user.UpdateProfile(email, null, "Stale", "Profile", "en-IN"); staleDb.Update(user); await staleDb.SaveChangesAsync();
+        user.UpdateProfile(email, null, "Stale", "Profile", "en-IN");
+        staleDb.Update(user);
+        await staleDb.SaveChangesAsync();
         using var verify = _factory.Services.CreateScope();
         Assert.True((await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.SingleAsync(x => x.Id == user.Id)).RequiresOperatorRecovery);
     }
@@ -315,11 +375,14 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
     [InlineData(false)]
     public async Task ResetProof_MustMatchCurrentVersionAndDestination(bool staleVersion)
     {
-        using var client = Client(); var email = Email(); await EnrollAsync(client, email);
+        using var client = Client();
+        var email = Email();
+        await EnrollAsync(client, email);
         const string rawToken = "old-mailbox-proof";
         using (var scope = _factory.Services.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(); var user = await db.Users.SingleAsync();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var user = await db.Users.SingleAsync();
             var hash = Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(rawToken)));
             db.Add(PasswordResetToken.Create(user.Id, hash, securityVersion: staleVersion ? user.SecurityVersion - 1 : user.SecurityVersion, destination: staleVersion ? email : "old@test.com"));
             await db.SaveChangesAsync();
@@ -332,18 +395,23 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
     [Fact]
     public async Task ResetDeliveryFailure_KnownAndUnknownAddresses_KeepGenericResponse()
     {
-        using var client = Client(); var email = Email(); await EnrollAsync(client, email);
+        using var client = Client();
+        var email = Email();
+        await EnrollAsync(client, email);
         _factory.Services.GetRequiredService<FixtureEmailDelivery>().Fail = true;
         var known = await client.PostAsJsonAsync("/api/auth/password-reset/request", new { email });
         var unknown = await client.PostAsJsonAsync("/api/auth/password-reset/request", new { email = Email() });
-        Assert.Equal(HttpStatusCode.OK, known.StatusCode); Assert.Equal(HttpStatusCode.OK, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, known.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, unknown.StatusCode);
         Assert.Equal(await known.Content.ReadAsStringAsync(), await unknown.Content.ReadAsStringAsync());
     }
 
     [Fact]
     public async Task ResetProof_ConcurrentRedemption_OnlyOneCommitsAndRevokesSession()
     {
-        using var client = Client(); var email = Email(); var auth = await EnrollAsync(client, email);
+        using var client = Client();
+        var email = Email();
+        var auth = await EnrollAsync(client, email);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/password-reset/request", new { email })).StatusCode);
         var link = (await IdentityTestMailbox.ReadPasswordResetLinkAsync(_factory, email))!;
         var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(link).Query);
@@ -372,7 +440,11 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
     {
         public async Task<bool> IsValidAsync(SessionClaims claims, CancellationToken cancellationToken = default)
         {
-            if (barrier.ReachedCreateAuthorityCheck()) await barrier.PauseAsync();
+            if (barrier.ReachedCreateAuthorityCheck())
+            {
+                await barrier.PauseAsync();
+            }
+
             return await inner.IsValidAsync(claims, cancellationToken);
         }
     }
@@ -401,8 +473,13 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
         public int Delivered { get; private set; }
         public Task SendIdentityAsync(string toEmail, string subject, string body, CancellationToken cancellationToken = default)
         {
-            if (Fail) throw new IOException("Simulated SMTP outage");
-            Delivered++; return Task.CompletedTask;
+            if (Fail)
+            {
+                throw new IOException("Simulated SMTP outage");
+            }
+
+            Delivered++;
+            return Task.CompletedTask;
         }
     }
 }

@@ -86,8 +86,16 @@ public sealed partial class CapacityReductionTests
         // Ordinary renewal of the reduced successor works seamlessly on the new capacity and anchor.
         fixture.At(AccessStatusFixture.Utc("2028-03-15T04:30:00Z"));
         using var nextRes = await package.Payer.Client.PostAsJsonAsync($"/api/billing/accounts/{package.Account:D}/orders",
-            new { operationKey = Guid.NewGuid(), planVersionId = targetPlan, period = "Month", shopIds = Array.Empty<Guid>(),
-                extraShops = 0, expectedRevision = 1, termId = successorId });
+            new
+            {
+                operationKey = Guid.NewGuid(),
+                planVersionId = targetPlan,
+                period = "Month",
+                shopIds = Array.Empty<Guid>(),
+                extraShops = 0,
+                expectedRevision = 1,
+                termId = successorId
+            });
         nextRes.EnsureSuccessStatusCode();
         var nextRenewal = await AcceptAsync(package, (await nextRes.Content.ReadFromJsonAsync<CheckoutQuoteV1>())!);
         Assert.Equal(targetCapacity, nextRenewal.Capacity);

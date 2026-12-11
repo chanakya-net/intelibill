@@ -19,15 +19,21 @@ internal static class CustomerCreditSettingsAuthorization
         CancellationToken cancellationToken)
     {
         if (actorUserId is not { } userId)
+        {
             return true;
+        }
 
         var actor = await userRepository.GetByIdWithDetailsAsync(userId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var membership = actor.ShopMemberships.FirstOrDefault(m => m.ShopId == shopId);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         return membership.Role is ShopRole.Owner or ShopRole.Manager;
     }

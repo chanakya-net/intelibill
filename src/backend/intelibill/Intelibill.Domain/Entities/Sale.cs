@@ -166,11 +166,27 @@ public sealed partial class Sale : BaseEntity
     /// <summary>Freezes actual tender evidence once; historical sales remain unattributed.</summary>
     public ErrorOr<Success> AttachTillSettlement(Guid sessionId, string? overrideReason, IReadOnlyList<TenderLine> lines)
     {
-        if (TillSessionId.HasValue) throw new InvalidOperationException("Sale till evidence cannot be replaced.");
-        if (sessionId == Guid.Empty) return Error.Validation("Till.SessionRequired", "A session is required.");
-        if (overrideReason?.Trim().Length > 500) return Error.Validation("Till.OverrideReasonRequired", "Override reason is too long.");
+        if (TillSessionId.HasValue)
+        {
+            throw new InvalidOperationException("Sale till evidence cannot be replaced.");
+        }
+
+        if (sessionId == Guid.Empty)
+        {
+            return Error.Validation("Till.SessionRequired", "A session is required.");
+        }
+
+        if (overrideReason?.Trim().Length > 500)
+        {
+            return Error.Validation("Till.OverrideReasonRequired", "Override reason is too long.");
+        }
+
         var valid = SaleTenderPolicy.Validate(PaymentMethod, PaidAmount, lines);
-        if (valid.IsError) return valid.Errors;
+        if (valid.IsError)
+        {
+            return valid.Errors;
+        }
+
         TillSessionId = sessionId;
         TillOverrideReason = string.IsNullOrWhiteSpace(overrideReason) ? null : overrideReason.Trim();
         TenderLines = Array.AsReadOnly(lines.Select(line => line with

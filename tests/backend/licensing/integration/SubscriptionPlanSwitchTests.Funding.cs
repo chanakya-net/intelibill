@@ -37,7 +37,9 @@ public sealed partial class SubscriptionPlanSwitchTests
         SimulatorPurchaseFixture.AssertStatus(paid, "Verified", "Fulfilled", "Applying");
         await DrainAsync(fixture);
         foreach (var source in funding)
+        {
             await AssertReceiptBalanceAsync(fixture, package, source, quote.OrderId, source.AmountPaise);
+        }
 
         fixture.At(switchAt.AddDays(3));
         var successor = paid.GetProperty("termId").GetGuid();
@@ -47,7 +49,9 @@ public sealed partial class SubscriptionPlanSwitchTests
         SimulatorPurchaseFixture.AssertStatus(final, "Verified", "Fulfilled", "Applying");
         await AssertReceiptBalanceAsync(fixture, package, quote, next.OrderId, 260);
         foreach (var source in funding)
+        {
             await AssertReceiptBalanceAsync(fixture, package, source, quote.OrderId, source.AmountPaise);
+        }
     }
 
     private static async Task<CheckoutQuoteV1> ApplyExtraShopAsync(

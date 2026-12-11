@@ -21,14 +21,20 @@ public sealed class DeleteSupplierCommandHandler(
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role != ShopRole.Owner)
+        {
             return Errors.Supplier.UserIsNotOwner;
+        }
 
         return await PostingTransaction.RunAsync<Success>(unitOfWork,
             ct => WriteAsync(command, ct), cancellationToken);
@@ -38,18 +44,31 @@ public sealed class DeleteSupplierCommandHandler(
     {
         var lease = await licenceFence.EnterForSessionAsync(authority, command.Session, command.ActorUserId,
             command.ActiveShopId, LicenceAction.SourceCorrection, cancellationToken);
-        if (lease.IsError) return lease.Errors;
-        if (lease.Value.CurrentDecision().EnforcedDenial() is { } denial) return denial;
+        if (lease.IsError)
+        {
+            return lease.Errors;
+        }
+
+        if (lease.Value.CurrentDecision().EnforcedDenial() is { } denial)
+        {
+            return denial;
+        }
 
         var supplier = await supplierRepository.GetByIdAsync(command.SupplierId, cancellationToken);
         if (supplier is null || supplier.ShopId != command.ActiveShopId)
+        {
             return Errors.Supplier.SupplierNotFound;
+        }
 
         if (supplier.IsSystem)
+        {
             return Errors.Supplier.CannotModifySystemSupplier;
+        }
 
         if (lease.Value.CurrentDecision().ExistingSourceDenial(supplier.CreatedAt) is { } sourceDenial)
+        {
             return sourceDenial;
+        }
 
         supplierRepository.Remove(supplier);
         await unitOfWork.SaveChangesAsync(cancellationToken);

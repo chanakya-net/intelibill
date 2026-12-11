@@ -160,7 +160,10 @@ public sealed partial class ReminderSuppressionTests
                     AND objid = (hashtextextended('b{package.Account:D}', 0) & 4294967295)::oid)
                 """);
             if (waiting is true)
+            {
                 return true;
+            }
+
             await Task.Delay(10);
         }
         return false;

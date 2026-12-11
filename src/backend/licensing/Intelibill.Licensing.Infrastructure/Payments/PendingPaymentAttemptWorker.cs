@@ -15,7 +15,9 @@ internal sealed partial class PendingPaymentAttemptWorker(IServiceScopeFactory s
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!options.Value.ReconcileInBackground)
+        {
             return;
+        }
 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
         while (await timer.WaitForNextTickAsync(stoppingToken))
@@ -41,7 +43,10 @@ internal sealed partial class PendingPaymentAttemptWorker(IServiceScopeFactory s
             var clock = services.GetRequiredKeyedService<TimeProvider>(ClockKey);
             var pending = services.GetRequiredService<IPendingPaymentAttemptStore>();
             if (await pending.ClaimAsync(clock.GetUtcNow(), ct) is not { } lease)
+            {
                 return;
+            }
+
             await services.GetRequiredService<ReconcilePaymentOperation>().RunLeaseAsync(lease, ct);
         }
     }

@@ -3,6 +3,7 @@ using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 namespace Intelibill.Infrastructure.Repositories;
+
 internal sealed class OfflineExpiryEvidenceRepository(ApplicationDbContext db) : IOfflineExpiryEvidenceRepository
 {
     public Task<OfflineExpiryEvidence?> GetAsync(Guid shopId, Guid evidenceId, CancellationToken ct) =>
@@ -15,7 +16,11 @@ internal sealed class OfflineExpiryEvidenceRepository(ApplicationDbContext db) :
     public async Task<bool> HasRetainedCatalogAsync(Guid shopId, long catalogVersion, CancellationToken ct)
     {
         var state = await db.ShopExpiryStates.AsNoTracking().SingleOrDefaultAsync(x => x.ShopId == shopId, ct);
-        if (state is null || catalogVersion < 1 || catalogVersion > state.CatalogVersion) return false;
+        if (state is null || catalogVersion < 1 || catalogVersion > state.CatalogVersion)
+        {
+            return false;
+        }
+
         var versions = db.ExpiryPolicyRevisions.Where(x => x.ShopId == shopId).Select(x => x.CatalogVersion)
             .Concat(db.BatchExpiryRevisions.Where(x => x.ShopId == shopId).Select(x => x.CatalogVersion));
         // Union count detects a lost revision, including date-only invalidations omitted by policy maxima.

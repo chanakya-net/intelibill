@@ -116,7 +116,9 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
                   AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
             ) AS "Value"
             """).SingleAsync(deadline.Token))
+        {
             await Task.Delay(10, deadline.Token);
+        }
     }
 
     private sealed class StreamFixture : IItemCatalogStreamingService, IOfflineSalesSnapshotStreamingService

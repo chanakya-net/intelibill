@@ -22,7 +22,8 @@ public sealed partial class SaleReturnGateLicensingTests
         var sale = await SellAsync(client);
         using var returned = await ReturnAsync(client, sale, new
         {
-            operationKey = Guid.NewGuid().ToString(), payoutDestination = (int)ReturnPayoutDestination.CreditNote,
+            operationKey = Guid.NewGuid().ToString(),
+            payoutDestination = (int)ReturnPayoutDestination.CreditNote,
             items = new[] { new { saleItemId = sale.Line, quantity = 1m, lineType = (int)SaleLineType.Goods,
                 condition = (int)SaleReturnCondition.Restockable, approvedRefundAmount = 100m } },
         });
@@ -61,7 +62,11 @@ public sealed partial class SaleReturnGateLicensingTests
             var blocked = await db.Database.SqlQuery<bool>(
                 $"SELECT EXISTS (SELECT FROM pg_stat_activity WHERE {holder} = ANY(pg_blocking_pids(pid))) AS \"Value\"")
                 .SingleAsync(budget.Token);
-            if (blocked) return;
+            if (blocked)
+            {
+                return;
+            }
+
             await Task.Delay(10, budget.Token);
         }
         Assert.Fail("The request completed before it waited on the fence.");

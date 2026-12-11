@@ -22,15 +22,25 @@ public static class MemberSeatPolicy
         // Time may have advanced while the caller waited for its authority locks.
         var decision = lease.CurrentDecision();
         if (!decision.Enforced)
+        {
             return null;
+        }
+
         if (decision.EnforcedDenial() is { } restricted)
+        {
             return restricted;
+        }
 
         // An unknown allowance proves no free seat.
         if (lease.MemberAllowance is not { } allowance)
+        {
             return LicenceErrors.VerificationUnavailable;
+        }
+
         if (activeMembers < allowance)
+        {
             return null;
+        }
 
         return discloseUsage
             ? LicenceErrors.MemberCapacityReached(allowance, activeMembers)

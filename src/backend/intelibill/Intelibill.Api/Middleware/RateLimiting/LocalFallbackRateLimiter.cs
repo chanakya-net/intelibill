@@ -57,7 +57,9 @@ public sealed class LocalFallbackRateLimiter
         foreach (var (id, window) in _windows.ToArray())
         {
             if (window.End <= now)
+            {
                 _windows.Remove(id);
+            }
         }
     }
 

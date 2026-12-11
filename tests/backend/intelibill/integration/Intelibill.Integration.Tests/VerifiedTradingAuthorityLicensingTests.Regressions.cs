@@ -84,13 +84,19 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         var signedAt = _clock.Now;
         var stamped = signedAt.AddMicroseconds(microseconds);
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, binding, stamped, stamped, VerifiedAt.AddDays(10));
+        }
 
         var readAt = signedAt.AddSeconds(2);
         if (coherent)
+        {
             await AssertTradingAsync(binding, readAt, Allowed);
+        }
         else
+        {
             await AssertTradingAsync(binding, readAt, Blocked, Unavailable);
+        }
     }
 
     [Fact]
@@ -100,23 +106,34 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         var sibling = await SeedAsync(shop.AccountId);
         var end = VerifiedAt.AddDays(10);
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, shop, VerifiedAt, VerifiedAt, end);
+        }
 
         var later = VerifiedAt.AddHours(1);
         _clock.Now = later;
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, sibling, later, later, end, accountRevision: 2);
+        }
+
         await AssertTradingAsync(shop, later, Allowed);
         await AssertEvidenceHiddenAsync(shop, sibling);
 
         var futureAccount = later.AddDays(1);
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, sibling, futureAccount, later, end, shopRevision: 2, accountRevision: 3);
+        }
+
         await AssertTradingAsync(shop, futureAccount.AddMinutes(1), Blocked, Unavailable);
 
         _clock.Now = later;
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, sibling, futureAccount.AddMinutes(1), later, end, 3, "Security", 4);
+        }
+
         await AssertTradingAsync(shop, later, Blocked, "Licence.SecuritySuspended");
     }
 
@@ -126,9 +143,14 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         var shop = await SeedAsync();
         var sibling = await SeedAsync(shop.AccountId);
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, shop, VerifiedAt, VerifiedAt, VerifiedAt.AddDays(10));
+        }
+
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, sibling, _clock.Now, _clock.Now, VerifiedAt.AddDays(10), accountRevision: 2);
+        }
 
         await using var owner = CreateDb(owner: true);
         await using var transaction = await owner.Database.BeginTransactionAsync(Ct);
@@ -216,8 +238,11 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         Assert.Equal("Licence.SecuritySuspended", decision.Denial?.Code);
 
         await using (var db = CreateDb())
+        {
             await ApplyAsync(db, binding, VerifiedAt, VerifiedAt, VerifiedAt.AddDays(10), restriction: "Security",
                 state: "PendingActivation");
+        }
+
         await AssertTradingAsync(binding, _clock.Now, Blocked, "Licence.SecuritySuspended", LicenceAction.BasicShopSetup);
     }
 }

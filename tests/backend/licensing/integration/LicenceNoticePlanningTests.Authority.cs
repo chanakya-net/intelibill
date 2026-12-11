@@ -118,7 +118,9 @@ public sealed partial class LicenceNoticePlanningTests
         Assert.All(phoneJobs, j => { Assert.Equal([LicenseNoticesV1.ChannelInApp], j.Channels); Assert.Null(j.ProtectedDestination); });
 
         foreach (var excluded in new[] { roles.Disabled.UserId, roles.Unverified.UserId, roles.Removed.UserId, packageB.Payer.UserId })
+        {
             Assert.Empty(await ReadJobsForRecipientAsync(licensingDb, packageA.Account, LicenseNoticesV1.ScopeAccount, $"user:{excluded:D}"));
+        }
 
         var staffJobs = await ReadJobsForRecipientAsync(licensingDb, packageA.Account, LicenseNoticesV1.ScopeShop, $"user:{roles.Staff.UserId:D}");
         Assert.Equal(5, staffJobs.Count);
@@ -201,7 +203,9 @@ public sealed partial class LicenceNoticePlanningTests
         SessionRefreshCookieBrowser security)
     {
         foreach (var denied in new[] { platformOwner, security })
+        {
             Assert.Equal(HttpStatusCode.Forbidden, (await denied.SendAsync(HttpMethod.Get, pathA)).StatusCode);
+        }
 
         var foreignJobId = (Guid)(await LicensingPostgreSqlFixture.ReadScalarAsync(
             paid.Hosts.LicensingOwner,
@@ -213,7 +217,10 @@ public sealed partial class LicenceNoticePlanningTests
         }
 
         using (var signOut = await ComplimentaryGrantFixture.PostAsync(licensingMgr, "/api/admin/auth/sign-out", new { }))
+        {
             Assert.True(signOut.IsSuccessStatusCode);
+        }
+
         Assert.Equal(HttpStatusCode.Unauthorized, (await licensingMgr.SendAsync(HttpMethod.Get, pathA)).StatusCode);
 
         await CatalogueAdminFixture.GrantAsync(platformOwner, "licence-notice-planning.billing@example.test", "security-administrator");

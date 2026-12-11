@@ -11,27 +11,35 @@ public class AddInventoryCommandValidatorTests
         new(Guid.NewGuid(), Guid.NewGuid(), "Item", "BARCODE-001", null, null,
             "kg", "BATCH-001", 10m, 800m, 120m, 100m, 18m, false, false, null, null, null, null, null, null);
 
-    [Fact] public void Validate_WhenItemNameEmpty_ReturnsError() =>
+    [Fact]
+    public void Validate_WhenItemNameEmpty_ReturnsError() =>
         _v.TestValidate(Valid() with { ItemName = "" }).ShouldHaveValidationErrorFor(x => x.ItemName);
 
-    [Fact] public void Validate_WhenBarcodeEmpty_ReturnsError() =>
+    [Fact]
+    public void Validate_WhenBarcodeEmpty_ReturnsError() =>
         _v.TestValidate(Valid() with { Barcode = "" }).ShouldHaveValidationErrorFor(x => x.Barcode);
 
-    [Fact] public void Validate_WhenUomEmpty_ReturnsError() =>
+    [Fact]
+    public void Validate_WhenUomEmpty_ReturnsError() =>
         _v.TestValidate(Valid() with { Uom = "" }).ShouldHaveValidationErrorFor(x => x.Uom);
 
-    [Fact] public void Validate_WhenBatchNumberEmpty_ReturnsError() =>
+    [Fact]
+    public void Validate_WhenBatchNumberEmpty_ReturnsError() =>
         _v.TestValidate(Valid() with { BatchNumber = "" }).ShouldHaveValidationErrorFor(x => x.BatchNumber);
 
-    [Fact] public void Validate_WhenQuantityZero_ReturnsError() =>
+    [Fact]
+    public void Validate_WhenQuantityZero_ReturnsError() =>
         _v.TestValidate(Valid() with { Quantity = 0m }).ShouldHaveValidationErrorFor(x => x.Quantity);
 
-    [Fact] public void Validate_WhenSalesPriceExceedsMrp_ReturnsError() =>
+    [Fact]
+    public void Validate_WhenSalesPriceExceedsMrp_ReturnsError() =>
         _v.TestValidate(Valid() with { SalesPrice = 200m, Mrp = 100m }).ShouldHaveValidationErrorFor(x => x.SalesPrice);
 
-    [Fact] public void Validate_WhenTaxRateOutOfRange_ReturnsError() =>
+    [Fact]
+    public void Validate_WhenTaxRateOutOfRange_ReturnsError() =>
         _v.TestValidate(Valid() with { TaxRatePercent = 101m }).ShouldHaveValidationErrorFor(x => x.TaxRatePercent);
 
-    [Fact] public void Validate_WhenValid_NoErrors() =>
+    [Fact]
+    public void Validate_WhenValid_NoErrors() =>
         _v.TestValidate(Valid()).ShouldNotHaveAnyValidationErrors();
 }

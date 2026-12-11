@@ -29,7 +29,9 @@ public sealed class SupplierLedgerEntry : BaseEntity
         Guid createdBy)
     {
         if (entryType is SupplierLedgerEntryType.BillRecorded or SupplierLedgerEntryType.BillVoided)
+        {
             return Errors.SupplierLedgerEntry.BillRequired;
+        }
 
         var validation = Validate(entryType, batchId, amount);
         if (validation.IsError)
@@ -62,9 +64,14 @@ public sealed class SupplierLedgerEntry : BaseEntity
         Guid actorId)
     {
         if (billId == Guid.Empty || entryType is not (SupplierLedgerEntryType.BillRecorded or SupplierLedgerEntryType.BillVoided))
+        {
             return Errors.SupplierLedgerEntry.BillRequired;
+        }
+
         if (amount == 0m)
+        {
             return Errors.SupplierLedgerEntry.AmountZero;
+        }
 
         return new SupplierLedgerEntry
         {
@@ -81,7 +88,9 @@ public sealed class SupplierLedgerEntry : BaseEntity
     private static string? NormalizeOptional(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
 
         return value.Trim();
     }
@@ -89,7 +98,9 @@ public sealed class SupplierLedgerEntry : BaseEntity
     private static ErrorOr<Success> Validate(SupplierLedgerEntryType entryType, Guid? batchId, decimal amount)
     {
         if (entryType == SupplierLedgerEntryType.SupplierReturnCredit && amount >= 0)
+        {
             return Errors.SupplierLedgerEntry.CreditSignInvalid;
+        }
 
         if (amount == 0)
         {

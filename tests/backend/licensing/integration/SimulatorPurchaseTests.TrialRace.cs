@@ -116,7 +116,11 @@ public sealed partial class SimulatorPurchaseTests
         while (true)
         {
             var pids = (int[])(await count.ExecuteScalarAsync(timeout.Token))!;
-            if (pids.Length >= expected) return pids;
+            if (pids.Length >= expected)
+            {
+                return pids;
+            }
+
             await Task.Delay(15, timeout.Token);
         }
     }

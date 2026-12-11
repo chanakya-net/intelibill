@@ -70,7 +70,11 @@ public sealed partial class SaleCancellationGateLicensingTests
             var waiter = await observer.Database.SqlQuery<int?>($"""
                 SELECT (SELECT pid FROM pg_stat_activity WHERE {blocker} = ANY(pg_blocking_pids(pid)) LIMIT 1) AS "Value"
                 """).SingleAsync(Ct);
-            if (waiter is not null || operation.IsCompleted) return waiter;
+            if (waiter is not null || operation.IsCompleted)
+            {
+                return waiter;
+            }
+
             await Task.Delay(20, Ct);
         }
         return null;

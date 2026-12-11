@@ -20,10 +20,18 @@ public sealed partial class ShopRegistrationDelivery(ApplicationDbContext db, Me
 {
     public async Task<bool> DeliverOneAsync(CancellationToken ct)
     {
-        if (transport.Origin is not { } origin) return false;
+        if (transport.Origin is not { } origin)
+        {
+            return false;
+        }
+
         var lease = Guid.NewGuid();
         var message = await ClaimAsync(lease, ct);
-        if (message is null) return false;
+        if (message is null)
+        {
+            return false;
+        }
+
         var state = message.Attempts >= 12 ? "NeedsReview" : await SendAsync(origin, message, ct);
         await FinishAsync(message, lease, state, ct);
         return true;
@@ -53,7 +61,10 @@ public sealed partial class ShopRegistrationDelivery(ApplicationDbContext db, Me
                 persistedRow.CreatedAt))
             .ToListAsync(ct);
         if (due.SingleOrDefault() is not { } row)
+        {
             return null;
+        }
+
         await db.Set<ShopRegistrationOutboxRecord>()
             .Where(persistedRow => persistedRow.EventId == row.EventId)
             .ExecuteUpdateAsync(
@@ -74,16 +85,36 @@ public sealed partial class ShopRegistrationDelivery(ApplicationDbContext db, Me
         {
             const string path = ShopRegistrationV1.Path;
             var proof = await transport.SignAsync(SignedServiceAssertion.ShopRegistrations, path, message.Payload, timeout.Token);
-            if (proof is null) return "Pending";
+            if (proof is null)
+            {
+                return "Pending";
+            }
+
             using var client = clients.CreateClient(LeasedHttpDeliveryPump.ClientName);
             using var response = await LeasedHttpDeliveryPump.PostAsync(client, origin, path, message.Payload, proof, timeout.Token);
-            if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.BadRequest) return "NeedsReview";
-            if (response.StatusCode != HttpStatusCode.OK) return "Pending";
-            if (response.Content.Headers.ContentLength > 1024) return "Pending";
+            if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.BadRequest)
+            {
+                return "NeedsReview";
+            }
+
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                return "Pending";
+            }
+
+            if (response.Content.Headers.ContentLength > 1024)
+            {
+                return "Pending";
+            }
+
             using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
             var bytes = new byte[1025];
             var count = await stream.ReadAtLeastAsync(bytes, bytes.Length, false, timeout.Token);
-            if (count is 0 or > 1024) return "Pending";
+            if (count is 0 or > 1024)
+            {
+                return "Pending";
+            }
+
             var ack = JsonSerializer.Deserialize<ShopRegistrationReceiptV1>(bytes.AsSpan(0, count), EntitlementSnapshotsV1.Json);
             return ack == new ShopRegistrationReceiptV1(message.EventId, message.ShopId, message.Revision, message.Digest)
                 ? "Delivered" : "Pending";
@@ -115,6 +146,7 @@ public sealed partial class ShopRegistrationDelivery(ApplicationDbContext db, Me
                 ct);
         if (changed == 1
                 && state == "Delivered")
+        {
             await db.Set<Intelibill.Infrastructure.Data.Records.ShopRegistrationRecord>()
                 .Where(row => row.ShopId == message.ShopId)
                 .ExecuteUpdateAsync(
@@ -123,12 +155,16 @@ public sealed partial class ShopRegistrationDelivery(ApplicationDbContext db, Me
                     row => row.AckRevision,
                     row => (row.AckRevision > message.Revision ? row.AckRevision : message.Revision)),
                     ct);
+        }
+
         await transaction.CommitAsync(ct);
         if (changed == 1
                 && (state == "NeedsReview"
                 || state == "Pending"
                 && now - message.CreatedAt >= TimeSpan.FromMinutes(1)))
+        {
             LogLag(logger, state, message.Attempts + 1);
+        }
     }
 
     private Task<int> SetWorkerAsync(CancellationToken ct) =>

@@ -94,10 +94,17 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
         var name = "Courtesy Browser " + Guid.NewGuid().ToString("N")[..8];
         using (var created = await owner.PostAsJsonAsync("/api/shops", new
         {
-            name, address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name,
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         }))
+        {
             Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync());
+        }
+
         await using var db = MerchantDb(database, slot);
         var shop = await db.Shops.Where(row => row.Name == name).Select(row => row.Id).SingleAsync();
         var ownerId = await db.ShopMemberships.Where(row => row.ShopId == shop).Select(row => row.UserId).SingleAsync();
@@ -128,11 +135,15 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
     private static async Task PostStockAndDenyAsync(MerchantStartupProbeFactory merchant, Seeded seeded)
     {
         using (var owner = await ClientAsync(merchant, seeded.OwnerEmail))
+        {
             await AccessStatusTests.PostStockAsync(owner, "Stock at courtesy end");
+        }
+
         using var staff = await ClientAsync(merchant, seeded.StaffEmail);
         using var refused = await staff.PutAsJsonAsync("/api/expiry-policies", new
         {
-            expectedCatalogVersion = 1, reason = "Staff attempt",
+            expectedCatalogVersion = 1,
+            reason = "Staff attempt",
             policy = new { mode = "Block", expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false },
         });
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
@@ -202,9 +213,14 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "postgres-evidence.json"), JsonSerializer.Serialize(new
         {
             environment = "Local Testcontainers PostgreSQL; local fixture accounts, shops and prices; no live provider",
-            persisted = root, unnamedShopNamed = false, paymentOrMoneyRows = 0, graceCreated = false,
-            priorPaidFactsAffiliationsAndBillingMembersUnchanged = true, merchantMembershipsUnchanged = true,
-            observeOnlyStockBatchesAtCourtesyEnd = stock, staffExpiryPolicyWriteStillForbidden = true,
+            persisted = root,
+            unnamedShopNamed = false,
+            paymentOrMoneyRows = 0,
+            graceCreated = false,
+            priorPaidFactsAffiliationsAndBillingMembersUnchanged = true,
+            merchantMembershipsUnchanged = true,
+            observeOnlyStockBatchesAtCourtesyEnd = stock,
+            staffExpiryPolicyWriteStillForbidden = true,
         }, Indented), ct);
         await RecordBuildAsync(run, ct);
     }
@@ -212,7 +228,11 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
     private static async Task RecordBuildAsync(BrowserRun run, CancellationToken ct)
     {
         var git = new ProcessStartInfo("git") { WorkingDirectory = ProjectPaths.Root, RedirectStandardOutput = true };
-        foreach (var arg in new[] { "rev-parse", "HEAD" }) git.ArgumentList.Add(arg);
+        foreach (var arg in new[] { "rev-parse", "HEAD" })
+        {
+            git.ArgumentList.Add(arg);
+        }
+
         await using var process = new OwnedProcess(git);
         var sha = (await process.Process.StandardOutput.ReadToEndAsync(ct)).Trim();
         await process.Process.WaitForExitAsync(ct);
@@ -221,7 +241,8 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
         var adminIndex = Path.Combine(ProjectPaths.Root, "src/frontend/licensing/dist/ADMIN/browser/index.html");
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "build-evidence.json"), JsonSerializer.Serialize(new
         {
-            sha, merchantBuildId = merchantBuild.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
+            sha,
+            merchantBuildId = merchantBuild.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
             adminIndexSha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(adminIndex, ct))),
             lifecycleClock = new { start = ComplimentaryGrantFixture.Now, end = ComplimentaryGrantFixture.Ends },
             command = "bun x playwright test --config ../../../tests/backend/licensing/browser/" + Config,
@@ -233,7 +254,10 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/" + Config, "--grep", "@" + phase })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(run.Root, "node_modules");
         start.Environment["ADMIN_RECOVERY_ADMIN_WEB"] = run.Admin;
         start.Environment["ADMIN_RECOVERY_PROOF_FILE"] = run.Proof;
@@ -249,7 +273,11 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
         var stderr = browser.Process.StandardError.ReadToEndAsync(token);
         await browser.Process.WaitForExitAsync(token);
         var raw = Path.Combine(run.Evidence, "browser");
-        if (Directory.Exists(raw)) Directory.Delete(raw, recursive: true);
+        if (Directory.Exists(raw))
+        {
+            Directory.Delete(raw, recursive: true);
+        }
+
         var report = await stdout;
         output.WriteLine(report);
         Assert.True(browser.Process.ExitCode == 0 && report.Contains("1 passed", StringComparison.Ordinal)
@@ -266,6 +294,8 @@ internal sealed class ComplimentaryGrantBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("COMPLIMENTARY_GRANT_RUN_BROWSER") != "1")
+        {
             Skip = "Set COMPLIMENTARY_GRANT_RUN_BROWSER=1 after building both shipping applications.";
+        }
     }
 }

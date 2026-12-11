@@ -42,7 +42,10 @@ public sealed partial class OwnerBootstrapTests
         }
         finally
         {
-            foreach (var response in responses) response.Dispose();
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
         }
     }
 
@@ -94,7 +97,7 @@ public sealed partial class OwnerBootstrapTests
         NpgsqlConnectionStringBuilder runtime, TestClock? clock = null)
     {
         var settings = new NpgsqlConnectionStringBuilder(runtime.ConnectionString)
-            { Username = LicensingPostgreSqlFixture.MigratorRole };
+        { Username = LicensingPostgreSqlFixture.MigratorRole };
         await using var preparer = new LicensingApiFactory(settings, clock: clock ?? new TestClock());
         await using var scope = preparer.Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminOperation>()

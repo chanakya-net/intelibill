@@ -56,7 +56,9 @@ public static class GstCataloguePreparationMappers
     public static bool MatchesActiveProfile(GstCatalogueScan scan, Shop shop)
     {
         if (shop.TaxRegime is not (TaxRegime.Regular or TaxRegime.Composition))
+        {
             return false;
+        }
 
         if (scan.TargetMode == GstCatalogueScanTargetMode.Committed
             && scan.TargetTaxProfileRevision.HasValue
@@ -154,16 +156,22 @@ public sealed class StartGstCatalogueScanCommandHandler(
             async (shop, lease, token) =>
             {
                 if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denied)
+                {
                     return denied;
+                }
 
                 var resolved = await ResolveTargetAsync(shop, command.Request, now, token);
                 if (resolved.IsError)
+                {
                     return resolved.Errors;
+                }
 
                 var target = resolved.Value;
                 var existing = await repository.FindActiveScanByFingerprintAsync(shop.Id, target.Fingerprint, token);
                 if (existing is not null)
+                {
                     return GstCataloguePreparationMappers.ToSummary(existing, shop);
+                }
 
                 var scan = GstCatalogueScan.Create(
                     shop.Id,
@@ -183,7 +191,9 @@ public sealed class StartGstCatalogueScanCommandHandler(
             ct);
 
         if (!result.IsError && shouldSignal)
+        {
             wakeupSignal.Signal();
+        }
 
         return result;
     }
@@ -224,14 +234,21 @@ public sealed class StartGstCatalogueScanCommandHandler(
         }
 
         if (request.TargetTaxRegime is not (TaxRegime.Regular or TaxRegime.Composition))
+        {
             return Errors.GstCataloguePreparation.DraftTargetRequired;
+        }
 
         var gstin = Gstin.Normalize(request.TargetGstin);
         var state = string.IsNullOrWhiteSpace(request.TargetStateCode) ? null : request.TargetStateCode.Trim();
         if (gstin is null || !Gstin.IsValid(gstin) || !GstStateCodes.IsKnown(state))
+        {
             return Errors.GstCataloguePreparation.DraftTargetRequired;
+        }
+
         if (!string.Equals(Gstin.StateCodeOf(gstin), state, StringComparison.Ordinal))
+        {
             return Domain.Common.Errors.TaxProfile.GstinStateMismatch;
+        }
 
         var draftDate = request.TargetEffectiveDate ?? today;
         var draftMinDigits = request.TargetTaxRegime.Value == TaxRegime.Regular ? 4 : 0;
@@ -281,11 +298,15 @@ public sealed class GetLatestGstCatalogueScanQueryHandler(
             async (role, token) =>
             {
                 if (role != ShopRole.Owner)
+                {
                     return (ErrorOr<GstCatalogueScanSummaryDto?>)Errors.Shop.UserIsNotOwner;
+                }
 
                 var shop = await shops.GetByIdAsync(query.ShopId, token);
                 if (shop is null)
+                {
                     return Errors.Shop.ShopNotFound;
+                }
 
                 var latest = await repository.GetLatestScanAsync(shop.Id, token);
                 return latest is null
@@ -315,15 +336,21 @@ public sealed class GetGstCatalogueScanQueryHandler(
             async (role, token) =>
             {
                 if (role != ShopRole.Owner)
+                {
                     return (ErrorOr<GstCatalogueScanDetailsDto>)Errors.Shop.UserIsNotOwner;
+                }
 
                 var shop = await shops.GetByIdAsync(query.ShopId, token);
                 if (shop is null)
+                {
                     return Errors.Shop.ShopNotFound;
+                }
 
                 var scan = await repository.GetScanByIdAsync(shop.Id, query.ScanId, token);
                 if (scan is null)
+                {
                     return Errors.GstCataloguePreparation.ScanNotFound;
+                }
 
                 var (rows, total) = await repository.GetRowsPageAsync(
                     shop.Id,
@@ -365,11 +392,15 @@ public sealed class RetryGstCatalogueScanCommandHandler(
             async (shop, lease, token) =>
             {
                 if (ShopSetupAccess.Denial(lease.CurrentDecision(), allowSetup: true) is { } denied)
+                {
                     return denied;
+                }
 
                 var scan = await repository.GetScanByIdAsync(shop.Id, command.ScanId, token);
                 if (scan is null)
+                {
                     return Errors.GstCataloguePreparation.ScanNotFound;
+                }
 
                 var retryable = await repository.GetRetryableRowsAsync(
                     shop.Id,
@@ -392,7 +423,9 @@ public sealed class RetryGstCatalogueScanCommandHandler(
             ct);
 
         if (!result.IsError && requeued)
+        {
             wakeupSignal.Signal();
+        }
 
         return result;
     }

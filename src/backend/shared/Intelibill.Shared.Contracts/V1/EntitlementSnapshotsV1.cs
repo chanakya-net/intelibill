@@ -90,7 +90,10 @@ public sealed record ShopEntitlementSnapshotV1(
             (ReplacementExceptionLeg is not null && !CoverageReplacementExceptionsV1.IsSnapshotLeg(ReplacementExceptionLeg)) ||
             ReplacementExceptionGeneration is <= 0 ||
             ShopCapacity is <= 0 || MemberAllowance is <= 0 || Suspension is { } suspension && !suspension.IsValid())
+        {
             return false;
+        }
+
         return State is not ("Active" or "Grace") || TermId is not null && Basis is not null &&
             StartsAt <= UpstreamVerifiedAt && AccessEndsAt > UpstreamVerifiedAt;
     }

@@ -100,7 +100,10 @@ internal sealed class SimulatorPurchaseFixture(EntitlementDeliveryFixture delive
             razorpayHandler: razorpayHandler,
             observeDelegation: observeDelegation);
         if (!delivery.Trial.HasPreappliedCheckoutGrants)
+        {
             await LicensingPostgreSqlFixture.ExecuteAsync(delivery.Hosts.LicensingOwner, RuntimeGrant);
+        }
+
         return new(delivery, checkout);
     }
 
@@ -112,11 +115,20 @@ internal sealed class SimulatorPurchaseFixture(EntitlementDeliveryFixture delive
         var account = await CreateAccountAsync(payer.Client);
         var shops = new List<Merchant> { payer };
         for (var index = 1; index < count; index++)
+        {
             shops.Add(await SignInAsync(Hosts, ShopRole.Owner));
+        }
+
         if (names is not null)
+        {
             await NameFixtureShopsAsync(shops, names);
+        }
+
         foreach (var shop in shops)
+        {
             await EntitlementDeliveryFixture.LinkAsync(account, payer, shop);
+        }
+
         await Delivery.DrainAsync(source: true);
         await Delivery.DrainAsync(source: false);
         var plan = await CheckoutQuoteTests.PublishPlanAsync(Trial, monthlyPricePaise: monthlyPricePaise);

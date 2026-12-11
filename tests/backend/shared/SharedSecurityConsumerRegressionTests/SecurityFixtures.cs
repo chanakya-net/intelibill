@@ -62,7 +62,9 @@ internal static class SecurityFixtures
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
             if (File.Exists(Path.Combine(directory.FullName, "global.json")))
+            {
                 return directory.FullName;
+            }
         }
 
         throw new InvalidOperationException("Repository root not found.");
@@ -97,7 +99,9 @@ internal sealed class MerchantHost(NpgsqlConnectionStringBuilder database) : Web
             var workers = services.Where(service => service.ServiceType == typeof(IHostedService)
                 && service.ImplementationType?.Name is "IdentityMailWorker" or "IdentitySmsWorker").ToArray();
             foreach (var worker in workers)
+            {
                 services.Remove(worker);
+            }
         });
     }
 }
@@ -113,7 +117,10 @@ internal sealed class LicensingHost(NpgsqlConnectionStringBuilder database)
             // Testing runs Wolverine's Production profile, which loads the handler classes `codegen write` compiled
             // into the API. Unless this run generated them, compile at run time.
             if (Environment.GetEnvironmentVariable("INTEGRATION_TEST_PREGENERATED_HANDLERS") == "1")
+            {
                 return;
+            }
+
             services.CritterStackDefaults(options =>
             {
                 options.Production.GeneratedCodeMode = TypeLoadMode.Dynamic;

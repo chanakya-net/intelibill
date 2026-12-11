@@ -88,8 +88,11 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         OfflineSnapshotCapture unstarted;
         using (AmbientSessionContext.Enter(actor.User, actor.Shop))
         await using (var scope = host.Services.CreateAsyncScope())
+        {
             unstarted = scope.ServiceProvider.GetRequiredService<IOfflineLicencePermitIssuer>()
                 .StartSnapshotCapture(actor.Claims, grant, lease, "offline-permit-issuance-res-1");
+        }
+
         Assert.Null(unstarted.Completion);
         await RefusedAsync(actor.Shop, "OfflinePermit.SnapshotIncomplete", () => IssueAsync(host, actor, grant, unstarted.Completion));
 
@@ -106,15 +109,24 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
             partialStartedAt = capture.StartedAt;
             await foreach (var record in capture.StreamAsync(Ct))
             {
-                if (record is OfflineSalesSnapshotMetadataRecord meta) partialCatalog = meta.Metadata.CatalogVersion ?? 0;
-                if (record is OfflineSalesSnapshotBatchRecord) break;
+                if (record is OfflineSalesSnapshotMetadataRecord meta)
+                {
+                    partialCatalog = meta.Metadata.CatalogVersion ?? 0;
+                }
+
+                if (record is OfflineSalesSnapshotBatchRecord)
+                {
+                    break;
+                }
             }
             Assert.Null(capture.Completion);
             await RefusedAsync(actor.Shop, "OfflinePermit.SnapshotIncomplete", () => IssueAsync(host, actor, grant, capture.Completion));
         }
 
         await using (var db = Open(Migrator))
+        {
             Assert.True(await db.OfflineExpiryEvidence.AnyAsync(x => x.SnapshotId == partialSnapshotId, Ct));
+        }
 
         var forgedPartial = new OfflineSnapshotCompletion(partialSnapshotId, grant, actor.Shop, actor.User, actor.Session,
             "offline-permit-issuance-res-1", lease, partialCatalog, 1, partialStartedAt, _clock.Now);
@@ -186,12 +198,17 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         {
             var issuer = scope.ServiceProvider.GetRequiredService<IOfflineLicencePermitIssuer>();
             for (var i = 0; i < started; i++)
+            {
                 issuer.StartSnapshotCapture(new(Guid.NewGuid(), Guid.NewGuid(), 1, 1, Guid.NewGuid(), "Owner"),
                     Guid.NewGuid(), Guid.NewGuid(), "offline-permit-issuance-churn");
+            }
         }
 
         for (var i = 0; i < completed; i++)
+        {
             await SnapshotAsync(host, actor, grant, lease);
+        }
+
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
@@ -212,7 +229,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
             var inner = services.Last(x => x.ServiceType == typeof(IOfflinePermitSigner));
             services.AddSingleton<IOfflinePermitSigner>(provider => new WaitingSigner(
                 (IOfflinePermitSigner)inner.ImplementationFactory!(provider),
-                () => { if (stepBackDuringSign) _clock.Now = signStepTarget; }));
+                () => { if (stepBackDuringSign) { _clock.Now = signStepTarget; } }));
         });
         await host.InitializeAsync();
         using var client = CreateClient(host);

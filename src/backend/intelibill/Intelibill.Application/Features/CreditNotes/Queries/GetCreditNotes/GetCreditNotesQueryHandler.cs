@@ -23,15 +23,21 @@ public sealed class GetCreditNotesQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.UserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var pageNumber = query.PageNumber <= 0 ? 1 : query.PageNumber;
         var pageSize = query.PageSize <= 0 ? DefaultPageSize : Math.Min(query.PageSize, MaxPageSize);
@@ -64,13 +70,19 @@ public sealed class GetCreditNotesQueryHandler(
     private static CreditNoteStatus ComputeStatus(CreditNoteListRow row)
     {
         if (row.IsVoided)
+        {
             return CreditNoteStatus.Voided;
+        }
 
         if (row.AvailableBalance == 0m)
+        {
             return CreditNoteStatus.FullyRedeemed;
+        }
 
         if (row.ExpiresAt.HasValue && row.ExpiresAt.Value < DateTimeOffset.UtcNow)
+        {
             return CreditNoteStatus.Expired;
+        }
 
         return CreditNoteStatus.Active;
     }

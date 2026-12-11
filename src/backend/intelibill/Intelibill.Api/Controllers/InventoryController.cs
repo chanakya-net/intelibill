@@ -30,7 +30,10 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
     public async Task<IActionResult> GetInventoryBatches(CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PaginatedList<InventoryBatchDto>>>(
             new GetInventoryBatchesQuery(UserId!.Value, ActiveShopId!.Value),
@@ -53,7 +56,9 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)
+        {
             return auth;
+        }
 
         bool? isVoided = status switch
         {
@@ -84,7 +89,10 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PaginatedList<InventoryAdjustmentHistoryDto>>>(
             new GetAdjustmentHistoryQuery(
@@ -110,7 +118,10 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
     public async Task<IActionResult> AddInventory([FromBody] AddInventoryRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<AddInventoryResultDto>>(
             new AddInventoryCommand(
@@ -148,19 +159,26 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
     public async Task<IActionResult> AddInventoryBatch([FromBody] AddInventoryBatchRequest request, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         if (request.Items.Count == 0)
+        {
             return new List<Error>
             {
                 Errors.Inventory.BatchEmpty
             }.ToProblemResult();
+        }
 
         if (request.Items.Count > 100)
+        {
             return new List<Error>
             {
                 Errors.Inventory.BatchLimitExceeded
             }.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<AddInventoryBatchResultDto>>(
             new AddInventoryBatchCommand(
@@ -194,7 +212,9 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
             cancellationToken);
 
         if (result.IsError)
+        {
             return result.Errors.ToList().ToProblemResult();
+        }
 
         var response = new AddInventoryBatchResponse(
             result.Value.RequestedCount,
@@ -214,7 +234,9 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
                 .ToArray());
 
         if (result.Value.FailedCount > 0)
+        {
             return new ObjectResult(response) { StatusCode = 207 };
+        }
 
         return Ok(response);
     }

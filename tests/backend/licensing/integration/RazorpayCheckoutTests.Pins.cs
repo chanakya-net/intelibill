@@ -69,7 +69,10 @@ public sealed partial class RazorpayCheckoutTestsProviderContract
         var calls = run.Fake?.Calls.Count;
 
         foreach (var outcome in new[] { null, "Success" })
+        {
             Assert.NotEqual("Fulfilled", (await run.VerifyAsync(outcome, null)).GetProperty("fulfilment").GetString());
+        }
+
         Assert.Equal(calls, run.Fake?.Calls.Count);
         Assert.Equal(0L, await run.Fixture.CountAsync("verified_payments"));
         Assert.Equal(0L, await run.Fixture.CountAsync("payment_fulfilments"));

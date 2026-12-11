@@ -76,7 +76,9 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
             "SELECT event_id::text FROM audit_outbox UNION ALL SELECT event_id::text FROM identity_audit_outbox");
 
         foreach (var path in SignedReceiverPaths)
+        {
             await AssertRefusedByReceiverAsync(client, path);
+        }
 
         var after = await ReadRowsAsync(host, "SELECT policy_id || ' ' || bucket_key FROM rate_limit_buckets");
         Assert.Equal(buckets.Order(), after.Order());
@@ -192,7 +194,10 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         await using var reader = await command.ExecuteReaderAsync(Ct);
         var rows = new List<string>();
         while (await reader.ReadAsync(Ct))
+        {
             rows.Add(reader.GetString(0));
+        }
+
         return rows;
     }
 

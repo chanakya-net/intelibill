@@ -27,7 +27,9 @@ public sealed partial class CapacityReductionTests(LicensingPostgreSqlFixture da
         // Admit 3 active staff in Shop[1] -> 4 active members total (1 owner + 3 staff), exceeding target allowance 2.
         var addedStaff = new List<Guid>();
         for (var i = 0; i < 3; i++)
+        {
             addedStaff.Add((await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, package.Shops[1].ShopId)).UserId);
+        }
 
         var solo = await PublishReductionPlanAsync(fixture, kind: "single-shop", name: "Solo Shop",
             includedShops: 1, membersPerShop: 2, monthlyPricePaise: 6000L, extraShopsOffered: false);

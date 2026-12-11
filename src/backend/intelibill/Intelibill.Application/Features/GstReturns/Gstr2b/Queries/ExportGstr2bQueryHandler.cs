@@ -20,13 +20,20 @@ public sealed class ExportGstr2bQueryHandler(
     public async Task<ErrorOr<Gstr2bExportDto>> HandleAsync(ExportGstr2bQuery query, CancellationToken ct)
     {
         if (!Enum.IsDefined(query.Kind))
+        {
             return Errors.Gstr2b.ExportInvalid;
+        }
 
         var report = await ReadSnapshotAsync(query, ct);
         if (report.IsError)
+        {
             return report.Errors;
+        }
+
         if (report.Value.Summary.CurrentImport is null)
+        {
             return Errors.Gstr2b.NotImported;
+        }
 
         return workbooks.Render(report.Value, query.Kind, ct);
     }
@@ -36,7 +43,9 @@ public sealed class ExportGstr2bQueryHandler(
         await using var snapshot = await snapshots.OpenSnapshotAsync(ct);
         var shop = await reader.AuthorizeAsync(query.ShopId, query.Actor, ct);
         if (shop.IsError)
+        {
             return shop.Errors;
+        }
 
         return await reader.ReadReportAsync(shop.Value, query.Period, ct);
     }

@@ -35,7 +35,10 @@ public sealed class PaymentsController(IMessageBus bus) : AuthenticatedControlle
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PartyBalancesDto>>(
             new GetPartyBalancesQuery(UserId!.Value, ActiveShopId!.Value, partyType, partyId, paymentDate),
@@ -50,7 +53,10 @@ public sealed class PaymentsController(IMessageBus bus) : AuthenticatedControlle
     public async Task<IActionResult> GetReceipt(Guid receiptId, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PaymentReceiptDto>>(
             new GetPaymentReceiptQuery(UserId!.Value, ActiveShopId!.Value, receiptId),
@@ -68,7 +74,10 @@ public sealed class PaymentsController(IMessageBus bus) : AuthenticatedControlle
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PaymentReceiptDto>>(
             new AllocatePaymentCommand(
@@ -91,7 +100,10 @@ public sealed class PaymentsController(IMessageBus bus) : AuthenticatedControlle
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PaymentReceiptDto>>(
             new ReversePaymentCommand(

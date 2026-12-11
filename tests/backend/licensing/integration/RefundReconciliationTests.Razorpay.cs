@@ -61,7 +61,10 @@ public sealed partial class RefundReconciliationTests
         await using var _ = fixture;
         using var finance = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
         var receipt = await ApproveAndReadReceiptAsync(finance, package.Account, request, 4500);
-        for (var i = 0; i < 100; i++) fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        for (var i = 0; i < 100; i++)
+        {
+            fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        }
 
         fake.TruncateWhen = call => call.EndsWith("/refund", StringComparison.Ordinal);
         await PumpRefundsAsync(fixture);
@@ -97,7 +100,10 @@ public sealed partial class RefundReconciliationTests
         await using var _ = fixture;
         using var finance = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
         var receipt = await ApproveAndReadReceiptAsync(finance, package.Account, request, 4500);
-        for (var i = 0; i < 100; i++) fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        for (var i = 0; i < 100; i++)
+        {
+            fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        }
 
         fake.RefundGetFailure = failure;
         fake.FailRefundGets = 1;
@@ -130,7 +136,11 @@ public sealed partial class RefundReconciliationTests
         var boundId = fake.Refunds.Single(r => r["receipt"]!.GetValue<string>() == firstReceipt)["id"]!.GetValue<string>();
         Assert.Equal(1L, await fixture.CountAsync("refund_bindings", $"reference='{boundId}'"));
 
-        for (var i = 0; i < 100; i++) fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        for (var i = 0; i < 100; i++)
+        {
+            fake.Refunds.Add(fake.RefundRecord(payment, Guid.NewGuid().ToString("N"), 100));
+        }
+
         var secondReceipt = await ApproveAndReadReceiptAsync(finance, package.Account, second, 4500);
         fake.TruncateWhen = call => call.EndsWith("/refund", StringComparison.Ordinal);
         await PumpRefundsAsync(fixture);
@@ -170,7 +180,13 @@ public sealed partial class RefundReconciliationTests
         settings["Payments:Razorpay:WebhookSecret"] = PaymentWebhooksTests.Secret;
         settings["Payments:Razorpay:WebhookAccountId"] = PaymentWebhooksTests.Account;
         if (extraSettings is not null)
-            foreach (var (k, v) in extraSettings) settings[k] = v;
+        {
+            foreach (var (k, v) in extraSettings)
+            {
+                settings[k] = v;
+            }
+        }
+
         var fixture = await RefundApprovalTests.StartAsync(database, Instant, settings, razorpayHandler: fake);
         fake.Clock = () => fixture.Checkout.CheckoutClock.Now;
         var package = await fixture.PackageAsync(1, ["Razorpay Refund Shop"]);

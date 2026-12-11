@@ -315,7 +315,10 @@ public sealed partial class LicenceNoticePlanningTests
         while (elapsed.Elapsed < TimeSpan.FromSeconds(15))
         {
             if ((long)(await sql.ExecuteScalarAsync())! >= 1L)
+            {
                 return;
+            }
+
             Assert.False(pass.IsCompleted, "Planner finished before waiting on billing_account_members FOR SHARE.");
             await Task.Delay(15);
         }
@@ -344,11 +347,16 @@ public sealed partial class LicenceNoticePlanningTests
             await using (var reader = await sql.ExecuteReaderAsync())
             {
                 while (await reader.ReadAsync())
+                {
                     pids.Add(reader.GetInt32(0));
+                }
             }
 
             if (pids.Count >= 2)
+            {
                 return [.. pids];
+            }
+
             Assert.False(pass1.IsCompleted && pass2.IsCompleted, "Both planners completed before lock overlap was observed.");
             await Task.Delay(15);
         }
@@ -368,7 +376,10 @@ public sealed partial class LicenceNoticePlanningTests
         var map = new Dictionary<Guid, DateTimeOffset>();
         await using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
+        {
             map[reader.GetGuid(0)] = reader.GetFieldValue<DateTimeOffset>(1);
+        }
+
         return map;
     }
 

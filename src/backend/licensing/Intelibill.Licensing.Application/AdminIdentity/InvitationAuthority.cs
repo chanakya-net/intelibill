@@ -15,7 +15,9 @@ internal static class InvitationAuthority
     {
         ArgumentNullException.ThrowIfNull(actor);
         if (!actor.HasRecentMfa(clock.GetUtcNow()))
+        {
             return Errors.Admin.InvitationRecentMfaRequired;
+        }
 
         var origin = await store.FindOwnerOriginAsync(actor.AdminId, cancellationToken);
         return origin is null

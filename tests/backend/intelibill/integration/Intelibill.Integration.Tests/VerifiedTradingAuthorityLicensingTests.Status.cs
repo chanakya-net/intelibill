@@ -62,7 +62,9 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         }
 
         if (expected.TryGetProperty("enforced", out var enforced))
+        {
             Assert.Equal(enforced.GetBoolean(), body.GetProperty("enforced").GetBoolean());
+        }
 
         return body;
     }

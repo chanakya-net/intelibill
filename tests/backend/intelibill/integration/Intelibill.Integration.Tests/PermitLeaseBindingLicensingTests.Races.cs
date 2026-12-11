@@ -90,7 +90,11 @@ public sealed partial class PermitLeaseBindingLicensingTests
                     ?? ActivatorUtilities.CreateInstance(provider, descriptor.ImplementationType!));
                 return new HookedStreamingService(inner, async () =>
                 {
-                    if (!armed) return;
+                    if (!armed)
+                    {
+                        return;
+                    }
+
                     beforeComplete.TrySetResult();
                     await releaseComplete.Task;
                 });
@@ -135,7 +139,10 @@ public sealed partial class PermitLeaseBindingLicensingTests
             await foreach (var record in inner.StreamAsync(activeShopId, snapshotId, startedAt, cancellationToken))
             {
                 if (record is OfflineSalesSnapshotCompleteRecord)
+                {
                     await beforeComplete();
+                }
+
                 yield return record;
             }
         }

@@ -78,13 +78,13 @@ internal sealed class ComplimentaryGrantFixture(CatalogueAdminFixture provider, 
 
     internal static object Draft(Guid[] shops, DateTimeOffset? starts = null, DateTimeOffset? ends = null,
         int memberAllowance = 4, string reason = "Launch partner courtesy access") => new
-    {
-        shopIds = shops,
-        startsAt = (starts ?? Starts).ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-        endsAt = (ends ?? Ends).ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-        memberAllowance,
-        reason,
-    };
+        {
+            shopIds = shops,
+            startsAt = (starts ?? Starts).ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            endsAt = (ends ?? Ends).ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            memberAllowance,
+            reason,
+        };
 
     internal static object Confirm(JsonElement preview, Guid operationKey, bool confirmed = true) => new
     {

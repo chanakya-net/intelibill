@@ -27,7 +27,9 @@ public sealed class ExceptionHandlingMiddleware(
             // The caller went away. Nothing failed here and nobody is left to read a body, so
             // this is neither an incident nor a response.
             if (!context.Response.HasStarted)
+            {
                 context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+            }
         }
         catch (Exception exception)
         {
@@ -37,9 +39,13 @@ public sealed class ExceptionHandlingMiddleware(
             var diagnostic = SafeDiagnosticContext.For(context, traceId, error.Code, error.Status, started);
 
             if (error.Status >= StatusCodes.Status500InternalServerError)
+            {
                 diagnostics.Unexpected(exception, diagnostic);
+            }
             else
+            {
                 diagnostics.Rejected(exception, diagnostic);
+            }
 
             if (started)
             {

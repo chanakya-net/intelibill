@@ -28,14 +28,23 @@ internal sealed class CoverageTransferAcknowledgements(LicensingDbContext db, En
             .SingleOrDefaultAsync(ct);
         if (message is null
                 || message.Digest != r.CommandDigest)
+        {
             return false;
+        }
+
         var c = JsonSerializer.Deserialize<TransferCommandV1>(message.Payload, EntitlementSnapshotsV1.Json)!;
         if (c.TransferId != r.TransferId
                 || c.DestinationAccountId != r.DestinationAccountId)
+        {
             return false;
+        }
+
         var status = await StateAsync(c.TransferId, ct);
         if ((r.Phase, status) is not ((Prepare, null) or (Consume, "Consuming") or (Abort, "NeedsReview")))
+        {
             return false;
+        }
+
         var state = (r.Phase, r.Outcome) switch
         {
             (Prepare, "Prepared") => "Scheduled",
@@ -44,7 +53,10 @@ internal sealed class CoverageTransferAcknowledgements(LicensingDbContext db, En
             _ => null,
         };
         if (state is null)
+        {
             return false;
+        }
+
         await db.Set<EntitlementOutboxRecord>()
             .Where(
                 persistedRow => (persistedRow.EventId == r.EventId
@@ -57,7 +69,10 @@ internal sealed class CoverageTransferAcknowledgements(LicensingDbContext db, En
             .SetProperty(persistedRow => persistedRow.LastFailure, (string?)null),
                 ct);
         if (r.Phase == Abort)
+        {
             return true;
+        }
+
         var reason = r.Reason;
         if (state == "PendingActivation")
         {
@@ -72,7 +87,10 @@ internal sealed class CoverageTransferAcknowledgements(LicensingDbContext db, En
 
         await ProgressAsync(c, state, reason, r.EventId, ct);
         if (state == "PendingActivation")
+        {
             await PublishSuccessorAsync(c, ct);
+        }
+
         return true;
     }
 
@@ -91,7 +109,10 @@ internal sealed class CoverageTransferAcknowledgements(LicensingDbContext db, En
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             await EnterPairAsync(db, row.SourceAccountId, row.DestinationAccountId, ct);
             if (await StateAsync(row.TransferId, ct) != "Scheduled")
+            {
                 continue;
+            }
+
             var saved = await ReadDecisionAsync(row.TransferId, ct);
             var prepared = JsonSerializer.Deserialize<TransferCommandV1>(saved.Payload, EntitlementSnapshotsV1.Json)!;
             var reason = await store.ApplicationBlockerAsync(prepared, saved.Consents, saved.DecidedAt, ct);
@@ -133,7 +154,10 @@ internal sealed class CoverageTransferAcknowledgements(LicensingDbContext db, En
             source,
             destination
         }.Order())
+        {
             await BillingAccountLock.TakeAsync(db, account, ct);
+        }
+
         await db.SetLocalConfigAsync(LicensingSessionSetting.BillingAccountId, source.ToString("D"), ct);
     }
 
@@ -170,7 +194,10 @@ internal sealed class CoverageTransferAcknowledgements(LicensingDbContext db, En
                             """,
                 ct);
         if (added != 1)
+        {
             throw new InvalidOperationException("Transfer source slot no longer matches its reservation.");
+        }
+
         await db.Set<CoverageTransferProposalRecord>()
             .Where(
                 persistedRow => (persistedRow.TransferId == c.TransferId

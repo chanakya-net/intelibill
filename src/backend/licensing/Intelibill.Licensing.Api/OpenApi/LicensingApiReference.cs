@@ -18,7 +18,9 @@ internal static class LicensingApiReference
     internal static IServiceCollection AddLicensingApiReference(this IServiceCollection services, IHostEnvironment environment)
     {
         if (!environment.IsDevelopment())
+        {
             return services;
+        }
 
         // Licensing controllers carry no [ApiController] (the licensing binding-parity contract), which is what makes an action visible to
         // the API explorer. Development shows them; elsewhere the explorer is never asked.
@@ -40,7 +42,9 @@ internal static class LicensingApiReference
     internal static void MapLicensingApiReference(this WebApplication app)
     {
         if (!app.Environment.IsDevelopment())
+        {
             return;
+        }
 
         app.MapOpenApi().AllowAnonymous();
         app.MapGroup(string.Empty).AllowAnonymous().MapScalarApiReference();
@@ -55,7 +59,9 @@ internal static class LicensingApiReference
     {
         var authorization = metadata.OfType<IAuthorizeData>().ToArray();
         if (authorization.Length == 0 || metadata.OfType<IAllowAnonymous>().Any())
+        {
             return "Admits a caller without a session; the action enforces its own request gates.";
+        }
 
         var policies = authorization.Select(data => data.Policy).OfType<string>().Distinct(StringComparer.Ordinal);
         var schemes = authorization.Select(data => data.AuthenticationSchemes).OfType<string>().Distinct(StringComparer.Ordinal);
@@ -70,7 +76,9 @@ internal static class LicensingApiReference
         public void Apply(ApplicationModel application)
         {
             foreach (var controller in application.Controllers)
+            {
                 controller.ApiExplorer.IsVisible ??= true;
+            }
         }
     }
 }

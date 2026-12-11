@@ -59,6 +59,8 @@ internal sealed class PaymentWebhooksBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("PAYMENT_WEBHOOKS_RUN_BROWSER") != "1")
+        {
             Skip = "Set PAYMENT_WEBHOOKS_RUN_BROWSER=1 after building the shipping merchant application.";
+        }
     }
 }

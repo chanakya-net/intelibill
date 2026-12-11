@@ -23,7 +23,9 @@ public sealed class InvitationRequestGate(IAdminInvitationStore store, IAntiforg
         if (!BootstrapHttp.MatchesHost(context, providerOrigin, environment)
             || !string.Equals(context.Request.Headers.Origin.ToString(), providerOrigin, StringComparison.Ordinal)
             || !await antiforgery.IsRequestValidAsync(context))
+        {
             return Refused(context);
+        }
 
         var now = clock.GetUtcNow();
         var retryAt = await budget.TakeInvitationAsync(isAcceptance, now, context.RequestAborted);

@@ -41,15 +41,24 @@ internal sealed partial class MerchantCoverageExceptionReceiver(
                 ct);
         var entered = await fence.EnterDualProjectionAsync(c.AccountId, c.OutgoingShopId, c.IncomingShopId, ct);
         if (entered.IsError)
+        {
             return entered.Errors;
+        }
+
         if (!await projection.ConsumeAsync(proof, ct))
+        {
             return Error.Unauthorized("Coverage.ExceptionReplayed");
+        }
+
         var prior = await PriorAsync(c.ExceptionId, c.Generation, c.Phase, ct);
         if (prior is not null)
         {
             if (prior.EventId != c.EventId
                     || prior.Digest != proof.Digest)
+            {
                 return Error.Conflict("Coverage.ExceptionCommandMismatch");
+            }
+
             var statementAt = transportClock.GetUtcNow();
             await db.Set<Intelibill.Infrastructure.Data.Records.EntitlementOutboxRecord>()
                 .Where(
@@ -71,7 +80,10 @@ internal sealed partial class MerchantCoverageExceptionReceiver(
         }
 
         if (transportClock.GetUtcNow() >= proof.ExpiresAt)
+        {
             return Error.Unauthorized("Coverage.ExceptionReplayed");
+        }
+
         await tx.CommitAsync(ct);
         return Result.Success;
     }
@@ -85,7 +97,10 @@ internal sealed partial class MerchantCoverageExceptionReceiver(
         var now = EntitlementSnapshotsV1.Instant(businessClock);
         var inspect = await InspectFenceAsync(c, now, ct);
         if (inspect is null)
+        {
             return false;
+        }
+
         var (outcome, reason) = await EvaluateAsync(c, inspect, now, ct);
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var inserted = await db.Database.ExecuteSqlAsync(
@@ -106,7 +121,10 @@ internal sealed partial class MerchantCoverageExceptionReceiver(
                             """,
                 ct);
         if (inserted != 1)
+        {
             return false;
+        }
+
         if (outcome == "Consumed")
         {
             {
@@ -184,32 +202,61 @@ internal sealed partial class MerchantCoverageExceptionReceiver(
                 && persistedRow.Outcome == "Consumed"))
             .AnyAsync(ct);
         if (c.Phase == CoverageReplacementExceptionsV1.AbortKind)
+        {
             return alreadyConsumed ? ("Refused", "AlreadyConsumed") : ("Aborted", null);
+        }
+
         if (alreadyConsumed)
+        {
             return ("Refused", "AlreadyConsumed");
+        }
+
         if (now >= c.PaidCutoverAt)
+        {
             return ("Refused", "PaidCutoverElapsed");
+        }
+
         if (now >= c.ExpiresAt
                 || now >= c.NormalRenewalAt
                 || businessClock.GetUtcNow() >= c.ExpiresAt)
+        {
             return ("Refused", "CommandExpired");
+        }
+
         if (!f.OutgoingBound
                 || !f.IncomingBound)
+        {
             return ("Refused", "AffiliationChanged");
+        }
+
         if (!f.OutgoingConsentValid)
+        {
             return ("Refused", "OutgoingConsentInvalid");
+        }
+
         if (!f.IncomingConsentValid)
+        {
             return ("Refused", "IncomingConsentInvalid");
+        }
+
         if (f.IncomingActiveMembers < 1
                 || f.IncomingActiveMembers > c.MemberAllowance)
+        {
             return ("Refused", "MemberCapacityExceeded");
+        }
+
         if (f.MaxPermitValidUntil is { } maxEnd)
         {
             if (maxEnd > c.PaidCutoverAt)
+            {
                 return ("Refused", "PermitExceedsCutover");
+            }
+
             if (c.ExpectedObservedPermitDeadline is null
                     || maxEnd > c.ExpectedObservedPermitDeadline)
+            {
                 return ("Refused", "UnseenPermitEvidence");
+            }
         }
 
         if (c.Phase == CoverageReplacementExceptionsV1.PrepareKind)
@@ -220,16 +267,28 @@ internal sealed partial class MerchantCoverageExceptionReceiver(
 
         var aborted = await PriorAsync(c.ExceptionId, c.Generation, CoverageReplacementExceptionsV1.AbortKind, ct);
         if (aborted is not null)
+        {
             return ("Refused", "AlreadyAborted");
+        }
+
         var prepared = await PriorAsync(c.ExceptionId, c.Generation, CoverageReplacementExceptionsV1.PrepareKind, ct);
         if (prepared is not { Outcome: "Prepared" }
                 || prepared.Digest != c.PrepareDigest
                 || prepared.PermitDigest != c.ExpectedMerchantPermitDigest)
+        {
             return ("Refused", "PrepareMissingOrChanged");
+        }
+
         if (prepared.PermitDigest != f.PermitDigest)
+        {
             return ("Refused", "PermitEvidenceChanged");
+        }
+
         if (prepared.FenceHash != f.FenceHash)
+        {
             return ("Refused", "FenceChanged");
+        }
+
         var original = JsonSerializer.Deserialize<CoverageExceptionCommandV1>(prepared.Command, EntitlementSnapshotsV1.Json);
         var expected = c with
         {

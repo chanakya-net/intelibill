@@ -76,7 +76,9 @@ public sealed partial class AccessTimelineTests
         Assert.True(devices.GetProperty("shopRevision").GetInt64() > 0);
         Assert.Equal(JsonValueKind.String, devices.GetProperty("authorityVerifiedAt").ValueKind);
         if (synchronized is { } at)
+        {
             Assert.Equal(at, devices.GetProperty("lastSynchronizedAt").GetDateTimeOffset());
+        }
     }
 
     /// <summary>Both reporting reads complete without any request reaching the merchant service.</summary>
@@ -84,9 +86,14 @@ public sealed partial class AccessTimelineTests
     {
         var before = run.Fixture.MerchantTraffic.Count;
         foreach (var admin in admins)
+        {
             foreach (var path in new[]
                      { OverviewPath(run.Account), TimelinePath(run.Account), OverviewPath(run.Account, run.Owner.ShopId) })
+            {
                 await ReadAsync(await admin.SendAsync(HttpMethod.Get, path));
+            }
+        }
+
         Assert.Equal(before, run.Fixture.MerchantTraffic.Count);
     }
 

@@ -60,7 +60,11 @@ public sealed partial class MemberSeatCapacityLicensingTests(PostgreSqlTestFixtu
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Content = JsonContent.Create(new
         {
-            name = "MemberSeatCapacity merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name = "MemberSeatCapacity merchant",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         });
         using var created = await client.SendAsync(request, Ct);
@@ -76,9 +80,16 @@ public sealed partial class MemberSeatCapacityLicensingTests(PostgreSqlTestFixtu
         var (shop, token) = await CreateShopAsync(client, owner.Token);
         var merchant = new Merchant(shop, owner with { Token = token }, await BindAsync(shop));
         await ApplyAsync(merchant.Binding, end ?? _clock.Now.AddDays(30), allowance: allowance, state: state);
-        if (enforce) await EnforceAsync(shop);
+        if (enforce)
+        {
+            await EnforceAsync(shop);
+        }
+
         for (var i = 0; i < active; i++)
+        {
             await SeedAsync(shop, (await EnrollAsync(client, $"staff{i}")).UserId, MembershipStatus.Active);
+        }
+
         return merchant;
     }
 
@@ -89,6 +100,7 @@ public sealed partial class MemberSeatCapacityLicensingTests(PostgreSqlTestFixtu
         var binding = new Binding(shop, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -97,6 +109,8 @@ public sealed partial class MemberSeatCapacityLicensingTests(PostgreSqlTestFixtu
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {binding.Term}, {"MemberSeatCapacity merchant"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
+        }
+
         return binding;
     }
 
@@ -132,7 +146,11 @@ public sealed partial class MemberSeatCapacityLicensingTests(PostgreSqlTestFixtu
     {
         await using var db = Open(Migrator);
         var membership = ShopMembership.Create(shop, user, role, isDefault: false);
-        if (status != MembershipStatus.Active) membership.ChangeAuthority(role, status);
+        if (status != MembershipStatus.Active)
+        {
+            membership.ChangeAuthority(role, status);
+        }
+
         db.Add(membership);
         await db.SaveChangesAsync(Ct);
         return membership.AuthorityVersion;

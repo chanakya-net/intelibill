@@ -22,17 +22,30 @@ internal sealed record ComplimentaryGrantSource(long Revision, IReadOnlyList<Gra
         CancellationToken ct)
     {
         var shops = await store.ReadShopsAsync(account, facts.ShopIds, ct);
-        if (shops.Count != facts.ShopIds.Length) return Errors.Grant.ShopNotAffiliated;
-        if (facts.EndsAt <= at) return Errors.Grant.AlreadyEnded;
+        if (shops.Count != facts.ShopIds.Length)
+        {
+            return Errors.Grant.ShopNotAffiliated;
+        }
+
+        if (facts.EndsAt <= at)
+        {
+            return Errors.Grant.AlreadyEnded;
+        }
+
         var windows = await store.ReadWindowsAsync(account, facts.ShopIds, ct);
         if (windows.Any(window => ComplimentaryAccessPolicy.Overlaps(facts.StartsAt, facts.EndsAt, window.StartsAt, window.EndsAt)))
+        {
             return Errors.Grant.Overlap;
+        }
 
         Guid? paidTerm = null;
         if (facts.PaymentOrderId is { } order)
         {
             paidTerm = await store.ReadPaidTermAsync(account, order, facts.ShopIds, ct);
-            if (paidTerm is null) return Errors.Grant.InvalidPaymentOrder;
+            if (paidTerm is null)
+            {
+                return Errors.Grant.InvalidPaymentOrder;
+            }
         }
 
         var revision = await store.ReadRevisionAsync(account, ct);
@@ -47,7 +60,10 @@ internal sealed record ComplimentaryGrantSource(long Revision, IReadOnlyList<Gra
         }
         var hash = SourceHash(account, revision, shops, windows, terms);
         if (paidTerm is not null)
+        {
             hash = CheckoutOrdersV1.Digest("service-restoration/1", "source", hash, facts.PaymentOrderId, paidTerm);
+        }
+
         return new ComplimentaryGrantSource(revision, shops, baselines, hash, at, paidTerm);
     }
 

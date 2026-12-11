@@ -46,7 +46,10 @@ internal sealed partial class ScheduledCapacityReductionStore
     private static StoredScheduledReduction? ToStored(ScheduleRow? row)
     {
         if (row is null)
+        {
             return null;
+        }
+
         var snap = JsonSerializer.Deserialize<ScheduledCapacityReductionV1>(row.Snapshot, Json)!;
         var conflicts = row.Conflicts is null ? null : JsonSerializer.Deserialize<ReductionConflictV1[]>(row.Conflicts, Json);
         var current = snap with

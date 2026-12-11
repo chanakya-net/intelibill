@@ -41,12 +41,18 @@ public sealed partial class ProviderSwitchTests
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();
         using (var selected = await ComplimentaryGrantFixture.PostAsync(owner, ProvidersPath + "/selection",
             new { profileId = "a", operationKey = Guid.NewGuid(), expectedRevision = 0, reason = "Select original A" }))
+        {
             Assert.Equal(HttpStatusCode.OK, selected.StatusCode);
+        }
+
         var purchase = await fixture.AcceptedQuoteAsync(1);
         var attempt = (await StartAsync(purchase.Payer.Client, purchase.Quote, HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
         using (var switched = await ComplimentaryGrantFixture.PostAsync(owner, ProvidersPath + "/selection",
             new { profileId = "b", operationKey = Guid.NewGuid(), expectedRevision = 1, reason = "Select future B" }))
+        {
             Assert.Equal(HttpStatusCode.OK, switched.StatusCode);
+        }
+
         await CaptureAsync(purchase.Payer.Client, purchase.Quote, attempt);
         var reference = (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.Hosts.LicensingOwner,
             "SELECT provider_order_reference FROM public.payment_attempt_sessions"))!;

@@ -78,8 +78,11 @@ public sealed partial class CapacityIncreaseQuoteTests(LicensingPostgreSqlFixtur
 
     internal static object Request(Guid target, int capacity, int observed, DateTimeOffset paidThrough, Guid? key = null) => new
     {
-        operationKey = key ?? Guid.NewGuid(), targetPlanVersionId = target, targetCapacity = capacity,
-        observedCapacity = observed, observedPaidThrough = paidThrough,
+        operationKey = key ?? Guid.NewGuid(),
+        targetPlanVersionId = target,
+        targetCapacity = capacity,
+        observedCapacity = observed,
+        observedPaidThrough = paidThrough,
     };
 
     internal static string QuotesPath(Guid account, Guid term) =>

@@ -17,20 +17,28 @@ internal sealed class ShopTradingAuthorityReader(ApplicationDbContext db, ILiveS
     public async Task<ErrorOr<ShopTradingAuthorityV1>> ReadAsync(SessionClaims session, Guid shopId, CancellationToken ct)
     {
         if (shopId == Guid.Empty || session.ActiveShopId != shopId)
+        {
             return MerchantSubscriptionStatusErrors.ShopScope;
+        }
 
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             if (!await authority.IsValidAsync(session, ct))
+            {
                 return MerchantBillingErrors.SessionInvalid;
+            }
 
             var result = await fence.EnterAsync(shopId, LicenceAction.NewTrading, ct);
             if (result.IsError)
+            {
                 return result.Errors;
+            }
 
             if (!await authority.IsValidAsync(session, ct))
+            {
                 return MerchantBillingErrors.SessionInvalid;
+            }
 
             var decision = result.Value.Decision;
             await transaction.CommitAsync(ct);

@@ -157,25 +157,39 @@ internal sealed class InventoryAdjustmentRepository : RepositoryBase<InventoryAd
             .Where(a => a.ShopId == filter.ShopId);
 
         if (!filter.IncludeVoided)
+        {
             query = query.Where(a => !a.IsVoided);
+        }
 
         if (filter.ItemId is { } itemId)
+        {
             query = query.Where(a => a.ItemId == itemId);
+        }
 
         if (filter.BatchId is { } batchId)
+        {
             query = query.Where(a => a.InventoryBatchId == batchId);
+        }
 
         if (filter.Direction is { } direction)
+        {
             query = query.Where(a => a.Direction == direction);
+        }
 
         if (filter.Reason is { } reason)
+        {
             query = query.Where(a => a.Reason == reason);
+        }
 
         if (filter.From is { } from)
+        {
             query = query.Where(a => a.PerformedAt >= from);
+        }
 
         if (filter.To is { } to)
+        {
             query = query.Where(a => a.PerformedAt <= to);
+        }
 
         return query;
     }
@@ -229,10 +243,14 @@ internal sealed class InventoryAdjustmentRepository : RepositoryBase<InventoryAd
     {
         var fullName = $"{firstName} {lastName}".Trim();
         if (!string.IsNullOrWhiteSpace(fullName))
+        {
             return fullName;
+        }
 
         if (!string.IsNullOrWhiteSpace(email))
+        {
             return email;
+        }
 
         return string.IsNullOrWhiteSpace(phoneNumber) ? userId.ToString() : phoneNumber;
     }

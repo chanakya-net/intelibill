@@ -17,7 +17,9 @@ public sealed class ShopSetupPreferences
     {
         var firstAcknowledgement = acknowledgeSample && SampleReceiptAcknowledgedAt is null;
         if (ShowOnStartup == showOnStartup && !firstAcknowledgement)
+        {
             return false;
+        }
 
         Version = checked(Version + 1);
         ShowOnStartup = showOnStartup;

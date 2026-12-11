@@ -37,9 +37,15 @@ internal sealed partial class CoverageTransferShopConsentStore(
         var t = terms.Transfer;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var entered = await fence.EnterProjectionAsync(t.SourceAccountId, t.ShopId, ct);
-        if (entered.IsError) return entered.Errors;
+        if (entered.IsError)
+        {
+            return entered.Errors;
+        }
+
         if (await authority.LockOwnerAsync(caller, t.ShopId, ct) is not { } owner)
+        {
             return ShopAffiliationConsentErrors.OwnerRequired;
+        }
 
         var events = await EventsAsync(t, owner, decision?.OperationKey ?? Guid.Empty, ct);
         var decisions = await DecisionsAsync(t.ShopId, t.TransferId, ct);
@@ -47,21 +53,31 @@ internal sealed partial class CoverageTransferShopConsentStore(
         var own = events.Where(e => e.TransferId == t.TransferId).ToArray();
         var status = Status(own, owner);
         if (action == CoverageTransferShopAction.Read || decision is null)
+        {
             return View(t, own, status, owner, state);
+        }
 
         var kind = action == CoverageTransferShopAction.Accept ? Accepted : Revoked;
         var hash = SignedServiceAssertion.Digest(JsonSerializer.SerializeToUtf8Bytes(
             new { t.TransferId, kind, decision.ExpectedProposalRevision, decision.ExpectedTermsDigest, decision.ExpectedAuthorityRevision }));
         if (events.SingleOrDefault(e => e.ActorId == owner.ActorId && e.OperationKey == decision.OperationKey) is { } replay)
+        {
             return replay.TransferId != t.TransferId || replay.RequestHash != hash ? MerchantBillingErrors.PayloadMismatch
                 : replay.Matches(owner) ? View(t, own, status, owner, state) : AuthorityChanged;
+        }
 
         if (decisions.Any(o => o is "Consumed" or "Aborted" or "Refused") ||
             state is "Consuming" or "PendingActivation" or "Applied" or "NeedsReview")
+        {
             return Changed;
+        }
+
         if (decision.ExpectedProposalRevision != t.ProposalRevision || decision.ExpectedTermsDigest != t.TermsDigest ||
             decision.ExpectedAuthorityRevision != owner.Version)
+        {
             return Changed;
+        }
+
         var now = EntitlementSnapshotsV1.Instant(businessClock);
         var latest = own.Length == 0 ? 0 : own.Max(e => e.Generation);
         int? generation = kind switch
@@ -71,7 +87,10 @@ internal sealed partial class CoverageTransferShopConsentStore(
             Revoked when status is Accepted or Stale => latest,
             _ => null,
         };
-        if (generation is null || !await BoundAsync(t, terms.SourceAffiliationId, ct)) return ConsentInvalid;
+        if (generation is null || !await BoundAsync(t, terms.SourceAffiliationId, ct))
+        {
+            return ConsentInvalid;
+        }
 
         await SaveAsync(terms, owner, kind, generation.Value, decision.OperationKey, hash, now, ct);
         await tx.CommitAsync(ct);
@@ -88,7 +107,11 @@ internal sealed partial class CoverageTransferShopConsentStore(
     // The latest generation decides; a revocation ends it. An acceptance stands only for the exact live owner epoch.
     private static string Status(ConsentEvent[] events, Owner owner)
     {
-        if (events.Length == 0) return AwaitingConsent;
+        if (events.Length == 0)
+        {
+            return AwaitingConsent;
+        }
+
         var latest = events.Where(e => e.Generation == events.Max(x => x.Generation)).ToArray();
         return latest.Any(e => e.Kind == Revoked) ? Revoked : latest.Single().Matches(owner) ? Accepted : Stale;
     }

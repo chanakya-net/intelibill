@@ -46,9 +46,14 @@ public sealed partial class PaymentWebhooksTests
         await SimulatorPurchaseTests.AssertSingleFulfilmentAsync(rig.Fixture, rig.Quote, 1);
         await RecordAsync("webhook-ingress-and-recovery.json", new
         {
-            durableBeforeProcessing = true, restartedHost = true, duplicates = 1, verified = 1, fulfilments = 1,
+            durableBeforeProcessing = true,
+            restartedHost = true,
+            duplicates = 1,
+            verified = 1,
+            fulfilments = 1,
             providerReads = rig.Fake.Calls.Where(call => call.StartsWith("GET ", StringComparison.Ordinal)),
-            failureAndAuthorizationIgnored = 3, secondPaymentDeadLetter = true
+            failureAndAuthorizationIgnored = 3,
+            secondPaymentDeadLetter = true
         });
     }
 
@@ -139,7 +144,9 @@ public sealed partial class PaymentWebhooksTests
     internal static async Task DrainAsync(IServiceProvider services, TimeProvider clock)
     {
         while (await ClaimAsync(services, clock) is { } lease)
+        {
             await ProcessAsync(services, lease);
+        }
     }
 
     private static async Task<GatewayInboxLease?> ClaimAsync(IServiceProvider services, TimeProvider clock)
@@ -159,7 +166,9 @@ public sealed partial class PaymentWebhooksTests
     private static async Task RecordAsync(string name, object observations)
     {
         if (Environment.GetEnvironmentVariable("PAYMENT_WEBHOOKS_EVIDENCE_DIR") is { Length: > 0 } evidence)
+        {
             await File.WriteAllTextAsync(System.IO.Path.Combine(evidence, name), JsonSerializer.Serialize(observations));
+        }
     }
 
     private static async Task DeliverAsync(HttpClient client, string body, string eventId)

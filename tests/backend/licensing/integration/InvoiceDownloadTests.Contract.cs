@@ -50,7 +50,10 @@ public sealed partial class InvoiceDownloadTests
             Assert.False(ValidBillingDocument(noSniffMissing, version, bytes));
         }
         using (var badDigest = BuildValidResponse(version, bytes, new string('b', 64)))
+        {
             Assert.False(ValidBillingDocument(badDigest, version, bytes));
+        }
+
         using (var missingDigest = BuildValidResponse(version, bytes, hash))
         {
             missingDigest.Headers.Remove(BillingDocumentsV1.DigestHeader);
@@ -58,7 +61,9 @@ public sealed partial class InvoiceDownloadTests
         }
         var nonPdf = "<html>not a pdf</html>"u8.ToArray();
         using (var nonPdfResponse = BuildValidResponse(version, nonPdf, InvoiceAttachmentTests.Hash(nonPdf)))
+        {
             Assert.False(ValidBillingDocument(nonPdfResponse, version, nonPdf));
+        }
     }
 
     [Fact]
@@ -122,7 +127,9 @@ public sealed partial class InvoiceDownloadTests
         {
             var source = File.ReadAllText(path);
             foreach (var forbidden in new[] { "openPdf", "<iframe", "<embed", "<object", "bypassSecurityTrust" })
+            {
                 Assert.DoesNotContain(forbidden, source, StringComparison.OrdinalIgnoreCase);
+            }
         }
     }
 

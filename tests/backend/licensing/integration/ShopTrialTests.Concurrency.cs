@@ -60,7 +60,9 @@ public sealed partial class ShopTrialTests
         count.Parameters.AddWithValue(blocker);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
         while ((long)(await count.ExecuteScalarAsync(timeout.Token))! != 2L)
+        {
             await Task.Delay(15, timeout.Token);
+        }
     }
 
     private static ShopTrialConsentV1 Consent(ShopTrialFixture fixture, Merchant owner) =>

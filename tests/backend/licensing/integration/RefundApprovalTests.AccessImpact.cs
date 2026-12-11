@@ -152,7 +152,10 @@ public sealed partial class RefundApprovalTests
         {
             fixture.At(boundary);
             foreach (var shop in new[] { package.Payer, extra })
+            {
                 Assert.Equal("Grace", (await TermAsync(shop)).GetProperty("state").GetString());
+            }
+
             using var premature = await TryRenewalQuoteAsync(package, term, "Month");
             Assert.Equal(HttpStatusCode.BadRequest, premature.StatusCode);
         }
@@ -160,8 +163,12 @@ public sealed partial class RefundApprovalTests
         await AssertRestoredPurchaseCoversBothShopsAsync(fixture, package, extra, term, boundary.AddDays(graceDays).AddSeconds(1));
         await RecordAsync("spare-slot-" + treatment, new
         {
-            treatment, boundary, graceDays, spareShopAssignedBeforeBoundary = extra.ShopId,
-            deliveryStatuses = deliveries.Statuses, restoredShopCount = 2,
+            treatment,
+            boundary,
+            graceDays,
+            spareShopAssignedBeforeBoundary = extra.ShopId,
+            deliveryStatuses = deliveries.Statuses,
+            restoredShopCount = 2,
         });
     }
 
@@ -177,8 +184,11 @@ public sealed partial class RefundApprovalTests
         var attempt = await StartPaymentAsync(package, quote);
         await SimulatorPurchaseFixture.CaptureAsync(package.Payer.Client, quote, attempt);
         for (var delivery = 0; delivery < 2; delivery++)
+        {
             SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.VerifyAsync(package.Payer.Client, quote, attempt),
                 "Verified", "Fulfilled", "Applying");
+        }
+
         await RefundRequestTests.DrainAsync(fixture);
         Assert.Equal(1L, await fixture.CountAsync("payment_fulfilments", $"predecessor_term_id = '{term:D}'"));
         Assert.Equal(2L, await fixture.CountAsync("payment_fulfilment_shops", $"order_id = '{quote.OrderId:D}'"));
@@ -262,7 +272,11 @@ public sealed partial class RefundApprovalTests
             app.Use(async (context, pipeline) =>
             {
                 await pipeline(context);
-                if (context.Request.Path != ShopAffiliationsV1.DeliveryPath) return;
+                if (context.Request.Path != ShopAffiliationsV1.DeliveryPath)
+                {
+                    return;
+                }
+
                 _statuses.Enqueue(context.Response.StatusCode);
                 _first.TrySetResult(context.Response.StatusCode);
             });

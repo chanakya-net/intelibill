@@ -30,7 +30,10 @@ public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedCon
     public async Task<IActionResult> Get([FromQuery] int? fiscalYear, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PostingPeriodListDto>>(
             new GetPostingPeriodsQuery(ActiveShopId!.Value, UserId!.Value, fiscalYear ?? 0),
@@ -48,9 +51,15 @@ public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedCon
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         if (!TryParseMonth(period, out var start))
+        {
             return new List<Error> { Errors.PostingPeriod.PeriodInvalid }.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PostingPeriodDto>>(
             new ClosePostingPeriodCommand(
@@ -73,9 +82,15 @@ public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedCon
         CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
-        if (auth is not null) return auth;
+        if (auth is not null)
+        {
+            return auth;
+        }
+
         if (!TryParseMonth(period, out var start))
+        {
             return new List<Error> { Errors.PostingPeriod.PeriodInvalid }.ToProblemResult();
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<PostingPeriodDto>>(
             new ReopenPostingPeriodCommand(
@@ -95,7 +110,9 @@ public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedCon
     {
         start = default;
         if (value.Length != 7 || value[4] != '-')
+        {
             return false;
+        }
 
         return DateOnly.TryParseExact($"{value}-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out start);
     }

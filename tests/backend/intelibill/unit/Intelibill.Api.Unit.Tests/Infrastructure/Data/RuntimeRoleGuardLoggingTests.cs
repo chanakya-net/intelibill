@@ -43,7 +43,10 @@ public sealed class RuntimeRoleGuardLoggingTests
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             if (logLevel != LogLevel.Warning)
+            {
                 return;
+            }
+
             Warnings.Add(formatter(state, exception));
             stop.Cancel();
         }

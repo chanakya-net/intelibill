@@ -42,8 +42,13 @@ public sealed partial class StockIntakeGateLicensingTests
         var (shop, binding, end) = await OpenIntakeAsync(client);
         var supplierId = (await PostAsync(client, "/api/suppliers", new
         {
-            name = "Stock supplier", address = "42 MG Road", city = "Bengaluru", stateCode = "29",
-            pin = "560001", isActive = true, isPreferred = false,
+            name = "Stock supplier",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            stateCode = "29",
+            pin = "560001",
+            isActive = true,
+            isPreferred = false,
         })).GetProperty("supplierId").GetGuid();
         var rows = new[] { Row("A", _clock.Now.AddDays(-1), supplierId), Row("B", _clock.Now.AddDays(-1), supplierId) };
         var request = new { operationKey = "two-rows", items = rows };

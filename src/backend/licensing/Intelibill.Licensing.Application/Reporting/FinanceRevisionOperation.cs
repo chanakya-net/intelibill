@@ -16,9 +16,15 @@ public sealed class FinanceRevisionOperation(ISubscriptionStatusStore store, IBi
         {
             var grant = await ReportingReadScope.AuthorizeUntilAsync(store, clock.Time, caller, token);
             if (grant.IsError)
+            {
                 return grant.Errors;
+            }
+
             if (!grant.Value.Partitions.Contains(ReportingPartitions.Finance))
+            {
                 return Errors.Reporting.FinanceDenied;
+            }
+
             var revision = await reader.FinanceRevisionAsync(caller, token);
             return clock.Time.GetUtcNow() < grant.Value.Deadline ? revision : Errors.Admin.SessionEnded;
         }, ct);

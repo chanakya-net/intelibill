@@ -14,7 +14,11 @@ public sealed partial class EnforcementAcceptanceTests(LicensingPostgreSqlFixtur
         var shop = await CreateTradingShopAsync(fixture.Hosts);
         var account = await RestrictionPropagationTests.LinkAsync(fixture, shop);
         await DrainAsync(fixture);
-        if (enroll) await RestrictionPropagationTests.EnrollAsync(fixture, shop);
+        if (enroll)
+        {
+            await RestrictionPropagationTests.EnrollAsync(fixture, shop);
+        }
+
         return (shop, account);
     }
 
@@ -28,7 +32,11 @@ public sealed partial class EnforcementAcceptanceTests(LicensingPostgreSqlFixtur
     {
         using var response = await shop.Client.PostAsJsonAsync("/api/services", new
         {
-            name = ServiceName, price = 50m, taxRatePercent = 0m, taxIncluded = false, isActive = true,
+            name = ServiceName,
+            price = 50m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
+            isActive = true,
         });
         var body = await ReadAsync(response, HttpStatusCode.Created);
         return (body.GetProperty("serviceId").GetGuid(), body.GetProperty("code").GetString()!);
@@ -36,7 +44,10 @@ public sealed partial class EnforcementAcceptanceTests(LicensingPostgreSqlFixtur
 
     private static object SaleRequest(Guid serviceId, string key) => new
     {
-        idempotencyKey = key, paymentMethod = "Cash", paidAmount = 50m, dueAmount = 0m,
+        idempotencyKey = key,
+        paymentMethod = "Cash",
+        paidAmount = 50m,
+        dueAmount = 0m,
         items = new[] { new
         {
             lineType = "Service", serviceId, barcode = "SERVICE", batchNumber = "", itemName = ServiceName,

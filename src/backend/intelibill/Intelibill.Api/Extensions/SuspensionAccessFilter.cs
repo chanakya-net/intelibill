@@ -65,9 +65,13 @@ internal sealed class SuspensionAccessFilter(ISuspensionAccessReader reader) : I
         {
             var executed = await next();
             if (guarded.Stopped && executed.Exception?.GetBaseException() is SuspensionResponseStoppedException)
+            {
                 executed.ExceptionHandled = true;
+            }
             else if (executed.Exception is null)
+            {
                 await guarded.FinishAsync();
+            }
         }
         catch (SuspensionResponseStoppedException) when (guarded.Stopped)
         {

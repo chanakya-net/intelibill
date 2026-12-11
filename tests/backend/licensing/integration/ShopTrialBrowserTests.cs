@@ -90,10 +90,17 @@ public sealed class ShopTrialBrowserTests(LicensingPostgreSqlFixture database, I
         using var facts = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(run.Evidence, "trial-facts.json"), ct));
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "postgres-evidence.json"), JsonSerializer.Serialize(new
         {
-            trial = facts.RootElement, replayEndsAt = trial.EndsAt, history = await fixture.CountAsync("trial_history"),
-            coverageTerms = await fixture.CountAsync("subscription_coverage_terms"), deniedGrants = 0,
-            outbox = consents, inbox = await fixture.CountAsync("shop_trial_inbox"), receipts,
-            unchangedMemberships = true, observeOnlyStockBatches = stock, commercialTermFacts = 0,
+            trial = facts.RootElement,
+            replayEndsAt = trial.EndsAt,
+            history = await fixture.CountAsync("trial_history"),
+            coverageTerms = await fixture.CountAsync("subscription_coverage_terms"),
+            deniedGrants = 0,
+            outbox = consents,
+            inbox = await fixture.CountAsync("shop_trial_inbox"),
+            receipts,
+            unchangedMemberships = true,
+            observeOnlyStockBatches = stock,
+            commercialTermFacts = 0,
         }, Json), ct);
         File.Delete(Path.Combine(run.Evidence, "trial-facts.json"));
         await RecordBuildAsync(run, fixture, ct);
@@ -111,8 +118,11 @@ public sealed class ShopTrialBrowserTests(LicensingPostgreSqlFixture database, I
         Assert.Equal(0, process.Process.ExitCode);
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "build-evidence.json"), JsonSerializer.Serialize(new
         {
-            sha, buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
-            fixture.PolicyId, fixture.PolicyRevision, command = BrowserCommand,
+            sha,
+            buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
+            fixture.PolicyId,
+            fixture.PolicyRevision,
+            command = BrowserCommand,
         }, Json), ct);
     }
 
@@ -127,7 +137,10 @@ public sealed class ShopTrialBrowserTests(LicensingPostgreSqlFixture database, I
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.shop-trial.config.ts", "--grep", "@" + phase })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(run.Root, "node_modules");
         start.Environment["SHOP_TRIAL_MERCHANT_WEB"] = run.Origin;
         start.Environment["SHOP_TRIAL_OWNER"] = run.Owner;
@@ -141,7 +154,11 @@ public sealed class ShopTrialBrowserTests(LicensingPostgreSqlFixture database, I
         var report = await stdout;
         output.WriteLine(report);
         var raw = Path.Combine(run.Evidence, "playwright");
-        if (Directory.Exists(raw)) Directory.Delete(raw, recursive: true);
+        if (Directory.Exists(raw))
+        {
+            Directory.Delete(raw, recursive: true);
+        }
+
         Assert.True(browser.Process.ExitCode == 0 && report.Contains("1 passed", StringComparison.Ordinal), report + await stderr);
     }
 
@@ -156,6 +173,8 @@ internal sealed class ShopTrialBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("SHOP_TRIAL_RUN_BROWSER") != "1")
+        {
             Skip = "Set SHOP_TRIAL_RUN_BROWSER=1 after building the shipping merchant application.";
+        }
     }
 }

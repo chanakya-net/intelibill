@@ -33,7 +33,12 @@ public sealed class ScheduledCancellationBrowserTests(LicensingPostgreSqlFixture
         await fixture.DrainAsync(source: false);
         await File.WriteAllTextAsync(Path.Combine(evidence, "fixture.json"), JsonSerializer.Serialize(new
         {
-            term, end, otherTerm, otherAccount, affectedShops = new[] { owner.ShopId, second.ShopId }, distinctShop = distinct.ShopId,
+            term,
+            end,
+            otherTerm,
+            otherAccount,
+            affectedShops = new[] { owner.ShopId, second.ShopId },
+            distinctShop = distinct.ShopId,
         }, Json));
 
         await EntitlementBrowserRun.WithWebAsync(fixture, owner, staff, account, evidence, "scheduled-cancellation", output,
@@ -62,7 +67,8 @@ public sealed class ScheduledCancellationBrowserTests(LicensingPostgreSqlFixture
         await run.AssertPhaseAsync(fixture, "support", ct);
         var name = fixture.Hosts.Fixture.Runtime.Database!;
         await database.SetConnectionsAsync(name, allowed: false);
-        try { await run.AssertPhaseAsync(fixture, "outage", ct); }
+        try
+        { await run.AssertPhaseAsync(fixture, "outage", ct); }
         finally { await database.SetConnectionsAsync(name, allowed: true); }
     }
 
@@ -95,6 +101,8 @@ internal sealed class ScheduledCancellationBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("SCHEDULED_CANCELLATION_RUN_BROWSER") != "1")
+        {
             Skip = "Set SCHEDULED_CANCELLATION_RUN_BROWSER=1 after building both applications.";
+        }
     }
 }

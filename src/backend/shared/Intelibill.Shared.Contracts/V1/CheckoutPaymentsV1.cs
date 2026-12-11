@@ -11,14 +11,21 @@ public static class CheckoutPaymentsV1
     public static bool HasValidPaymentSource(CheckoutPaymentV1 p)
     {
         if (p.Fulfilment == "Pending" && (p.Payment != "Verified" && p.ManualPayment is null || p.CanStart || p.Launch is not null))
+        {
             return false;
+        }
+
         if (p.ManualPayment is not { } manual)
+        {
             return (p.Payment == "NotStarted") == (p.AttemptId is null);
+        }
 
         if (manual.Payment != "Verified" || manual.VerifiedAt.Offset != TimeSpan.Zero ||
             manual.VerifiedAt <= DateTimeOffset.UnixEpoch || p.CanStart || p.Launch is not null ||
             p.Fulfilment == "NotFulfilled")
+        {
             return false;
+        }
 
         return p.AttemptId is null
             ? p.Payment == "Verified" && p.StartedAt is null && p.VerifiedAt == manual.VerifiedAt

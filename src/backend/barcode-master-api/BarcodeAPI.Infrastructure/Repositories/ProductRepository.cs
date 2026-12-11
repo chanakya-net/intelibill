@@ -22,7 +22,9 @@ public class ProductRepository(ApplicationDbContext context) : IProductRepositor
     public async Task<List<Product>> GetByBarcodesAsync(List<string> barcodes, CancellationToken ct = default)
     {
         if (barcodes.Count == 0)
+        {
             return [];
+        }
 
         return await context.Products.AsNoTracking().Where(product => barcodes.Contains(product.Barcode)).ToListAsync(ct);
     }
@@ -33,7 +35,9 @@ public class ProductRepository(ApplicationDbContext context) : IProductRepositor
         var failures = new List<(string Barcode, string Name, string Reason)>();
 
         if (products.Count == 0)
+        {
             return failures;
+        }
 
         var barcodes = products.Select(p => p.Barcode).ToList();
         var existingBarcodeSet = (await context.Products.AsNoTracking()
@@ -55,7 +59,9 @@ public class ProductRepository(ApplicationDbContext context) : IProductRepositor
         }
 
         if (toInsert.Count == 0)
+        {
             return failures;
+        }
 
         try
         {

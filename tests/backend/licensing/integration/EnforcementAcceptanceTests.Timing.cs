@@ -31,7 +31,9 @@ public sealed class EnforcementAcceptanceTimingTests(LicensingPostgreSqlFixture 
 
         Assert.Contains(samples, sample => sample.PendingObserved);
         if (Environment.GetEnvironmentVariable("ENFORCEMENT_ACCEPTANCE_EVIDENCE_DIR") is { Length: > 0 } directory)
+        {
             await RecordAsync(directory, samples);
+        }
     }
 
     private static async Task WaitForProjectionAsync(EntitlementDeliveryFixture fixture, Guid shop)
@@ -39,7 +41,9 @@ public sealed class EnforcementAcceptanceTimingTests(LicensingPostgreSqlFixture 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (!Equals("Active", await fixture.MerchantScalarAsync(
             $"SELECT state FROM shop_license_states WHERE shop_id = '{shop:D}'")))
+        {
             await Task.Delay(50, timeout.Token);
+        }
     }
 
     private static async Task<Observation> MeasureAsync(SessionRefreshCookieBrowser admin, Merchant shop, string path, Stopwatch watch)
@@ -56,7 +60,10 @@ public sealed class EnforcementAcceptanceTimingTests(LicensingPostgreSqlFixture 
             using var authority = await shop.Client.GetAsync(EnforcementAcceptanceTests.AuthorityPath(shop.ShopId));
             var denied = authority.StatusCode == HttpStatusCode.Forbidden
                 && await CatalogueAdminFixture.CodeAsync(authority) == "Licence.TradingRestricted";
-            if (denied) enforced ??= watch.ElapsedMilliseconds;
+            if (denied)
+            {
+                enforced ??= watch.ElapsedMilliseconds;
+            }
 
             if (acknowledged is { } elapsed)
             {
@@ -79,8 +86,13 @@ public sealed class EnforcementAcceptanceTimingTests(LicensingPostgreSqlFixture 
         return File.WriteAllTextAsync(Path.Combine(destination, "acknowledgement-timing.json"), JsonSerializer.Serialize(new
         {
             provenance = "Local loopback Kestrel merchant and licensing APIs, one PostgreSQL container, fixture keys",
-            workerTickMs = 2000, batch = 10, pollMs = 50,
-            samples, minimumMs = ordered[0], medianMs = ordered[ordered.Length / 2], maximumMs = ordered[^1],
+            workerTickMs = 2000,
+            batch = 10,
+            pollMs = 50,
+            samples,
+            minimumMs = ordered[0],
+            medianMs = ordered[ordered.Length / 2],
+            maximumMs = ordered[^1],
         }));
     }
 

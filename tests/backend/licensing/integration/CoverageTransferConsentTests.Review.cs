@@ -144,9 +144,15 @@ public sealed partial class CoverageTransferConsentTests
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
                 switch (fault)
                 {
-                    case "unavailable": response.StatusCode = HttpStatusCode.ServiceUnavailable; break;
-                    case "unsigned": response.Headers.Remove(CoverageTransfersV1.ProofHeader); break;
-                    case "deadline": clock.Now = original.AddSeconds(30); break;
+                    case "unavailable":
+                        response.StatusCode = HttpStatusCode.ServiceUnavailable;
+                        break;
+                    case "unsigned":
+                        response.Headers.Remove(CoverageTransfersV1.ProofHeader);
+                        break;
+                    case "deadline":
+                        clock.Now = original.AddSeconds(30);
+                        break;
                     default:
                         var answer = (await response.Content.ReadFromJsonAsync<CoverageTransferShopAuthorityV1>(ct))!;
                         await SetFixtureReplyAsync(transport, clock, response, fault == "wrong challenge"

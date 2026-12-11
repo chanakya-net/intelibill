@@ -26,21 +26,29 @@ public sealed class GetCustomerAccountQueryHandler(
     {
         var authorization = await AuthorizeActorAsync(query, cancellationToken);
         if (authorization.IsError)
+        {
             return authorization.Errors;
+        }
 
         if (query.From is { } windowStart && query.To is { } windowEnd && windowStart > windowEnd)
+        {
             return Errors.Customer.StatementWindowInvalid;
+        }
 
         var customer = await customerRepository.GetByShopAndIdAsync(query.ActiveShopId, query.CustomerId, cancellationToken);
         if (customer is null)
+        {
             return Errors.Customer.CustomerNotFound;
+        }
 
         var data = await LoadAccountDataAsync(query, cancellationToken);
         var ledger = BuildLedger(query, data);
 
         var asOfOrError = await ResolveAsOfAsync(query, cancellationToken);
         if (asOfOrError.IsError)
+        {
             return asOfOrError.Errors;
+        }
 
         var asOf = asOfOrError.Value;
 
@@ -55,14 +63,20 @@ public sealed class GetCustomerAccountQueryHandler(
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(query.UserId, cancellationToken);
         if (actor is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == query.ActiveShopId);
         if (actorMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Customer.UserIsNotOwnerOrManager;
+        }
 
         return Result.Success;
     }
@@ -141,7 +155,9 @@ public sealed class GetCustomerAccountQueryHandler(
 
         var shop = await shopRepository.GetByIdAsync(query.ActiveShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         return businessClock.Today(shop.BusinessTimeZoneId);
     }

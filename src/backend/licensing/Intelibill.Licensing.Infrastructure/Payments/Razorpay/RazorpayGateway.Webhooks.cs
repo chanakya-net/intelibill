@@ -8,11 +8,16 @@ internal sealed partial class RazorpayGateway
     public GatewayResult<VerifiedGatewayEvent> ValidateWebhook(ReadOnlySpan<byte> body, IReadOnlyDictionary<string, string> headers)
     {
         if (config.Webhook is not { } webhook)
+        {
             return GatewayResult.Unsupported<VerifiedGatewayEvent>();
+        }
+
         if (!headers.TryGetValue("X-Razorpay-Event-Id", out var id) || !WebhookSignature.Identifier(id, 120) ||
             !headers.TryGetValue("X-Razorpay-Signature", out var signature) ||
             !WebhookSignature.Matches(body, signature, webhook.Secrets))
+        {
             return GatewayResult.Rejected<VerifiedGatewayEvent>();
+        }
 
         try
         {
@@ -31,7 +36,10 @@ internal sealed partial class RazorpayGateway
     {
         if (Text(root, "entity") != "event" || Text(root, "account_id") != account ||
             Text(root, "event") is not { Length: > 0 and <= 80 } name)
+        {
             return null;
+        }
+
         if (name is "refund.created" or "refund.processed" or "refund.failed" or "refund.speed_changed")
         {
             var entity = Property(Property(Property(root, "payload"), "refund"), "entity");
@@ -40,7 +48,10 @@ internal sealed partial class RazorpayGateway
             var receipt = Text(entity, "receipt");
             if (Text(entity, "entity") != "refund" || !WebhookSignature.Identifier(paymentId, 120) ||
                 !WebhookSignature.Identifier(refundId, 120) || receipt?.Length > 120)
+            {
                 return null;
+            }
+
             return new(Pin, id, GatewayEventKinds.RefundChanged, null, name, account,
                 Refund: new(paymentId!, refundId!, receipt));
         }
@@ -65,7 +76,10 @@ internal sealed partial class RazorpayGateway
             !wire.OrderId.StartsWith("order_", StringComparison.Ordinal) || !WebhookSignature.Identifier(wire.OrderId, 120) ||
             !WebhookSignature.Identifier(wire.Id, 120) || wire.Currency.Length != 3 ||
             !wire.Currency.All(char.IsAsciiLetterUpper))
+        {
             return null;
+        }
+
         return new(wire.OrderId, wire.Id, RazorpayWire.Observe(Pin, wire).State, wire.Amount, wire.Currency);
     }
 

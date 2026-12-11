@@ -113,7 +113,9 @@ internal sealed class SaleReturnItemConfiguration : IEntityTypeConfiguration<Sal
     private static string? ToProviderValue(SaleReturnCondition? condition)
     {
         if (!condition.HasValue)
+        {
             return null;
+        }
 
         return condition switch
         {
@@ -126,7 +128,9 @@ internal sealed class SaleReturnItemConfiguration : IEntityTypeConfiguration<Sal
     private static SaleReturnCondition? FromProviderValue(string? value)
     {
         if (value is null)
+        {
             return null;
+        }
 
         return value switch
         {

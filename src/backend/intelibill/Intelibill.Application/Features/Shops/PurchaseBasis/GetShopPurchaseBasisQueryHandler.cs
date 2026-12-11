@@ -13,7 +13,9 @@ public sealed class GetShopPurchaseBasisQueryHandler(IShopRepository shops)
     {
         var role = await shops.GetActiveRoleAsync(query.ActorId, query.ShopId, ct);
         if (role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Supplier.UserIsNotOwnerOrManager;
+        }
 
         var shop = await shops.GetByIdAsync(query.ShopId, ct);
         return shop is null ? Errors.Shop.ShopNotFound : ShopPurchaseBasisDto.From(shop);

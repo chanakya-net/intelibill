@@ -21,9 +21,15 @@ public sealed class BusinessPostingPeriodClosureTests(PostgreSqlTestFixture fixt
         await SetRoleAsync(shop, "Manager");
         var manager = await SwitchTokenAsync(shop);
         using (var refused = await SendAsync(manager, HttpMethod.Post, "/api/posting-periods/2026-06/close", Transition("June books final", "close-1")))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
         using (var managerList = await SendAsync(manager, HttpMethod.Get, "/api/posting-periods?fiscalYear=2026"))
+        {
             Assert.Equal(HttpStatusCode.OK, managerList.StatusCode);
+        }
+
         await SetRoleAsync(shop, "Owner");
         shop = await SwitchTokenAsync(shop);
         Clock.Set(Utc(2026, 7, 5, 6, 0));
@@ -94,11 +100,19 @@ public sealed class BusinessPostingPeriodClosureTests(PostgreSqlTestFixture fixt
         }
 
         using (var blank = await SendAsync(shop, HttpMethod.Post, "/api/posting-periods/2026-06/close", Transition("   ", "blank")))
+        {
             Assert.Equal(HttpStatusCode.BadRequest, blank.StatusCode);
+        }
+
         using (var longReason = await SendAsync(shop, HttpMethod.Post, "/api/posting-periods/2026-06/close", Transition(new string('x', 501), "long")))
+        {
             Assert.Equal(HttpStatusCode.BadRequest, longReason.StatusCode);
+        }
+
         using (var noKey = await SendAsync(shop, HttpMethod.Post, "/api/posting-periods/2026-06/close", new { reason = "no key" }))
+        {
             Assert.Equal(HttpStatusCode.BadRequest, noKey.StatusCode);
+        }
 
         using (var notEnded = await SendAsync(shop, HttpMethod.Post, "/api/posting-periods/2026-07/close", Transition("too early", "early")))
         {
@@ -128,7 +142,9 @@ public sealed class BusinessPostingPeriodClosureTests(PostgreSqlTestFixture fixt
         await SellAsync(shop, stock);
         Clock.Set(Utc(2026, 7, 2, 6, 0));
         using (var closed = await SendAsync(shop, HttpMethod.Post, "/api/posting-periods/2026-06/close", Transition("books final", "sale-close")))
+        {
             Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        }
 
         Clock.Set(Utc(2026, 6, 20, 6, 0));
         var salesBefore = await ScalarAsync<long>("SELECT count(*) FROM sales WHERE shop_id = @shop", ("shop", shop.ShopId));
@@ -159,7 +175,9 @@ public sealed class BusinessPostingPeriodClosureTests(PostgreSqlTestFixture fixt
 
         Clock.Set(Utc(2026, 7, 2, 6, 0));
         using (var closed = await SendAsync(shop, HttpMethod.Post, "/api/posting-periods/2026-06/close", Transition("books final", "adj-void-close")))
+        {
             Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        }
 
         var junePnl = await ProfitLossBodyAsync(shop, June1, June30);
         var quantityBefore = await ScalarAsync<decimal>("SELECT quantity FROM inventory_batches WHERE id = @id", ("id", stock.BatchId));
@@ -186,7 +204,9 @@ public sealed class BusinessPostingPeriodClosureTests(PostgreSqlTestFixture fixt
         var invoice = await SellAsync(shop, stock, customerId, paid: 18m);
         Clock.Set(Utc(2026, 7, 2, 6, 0));
         using (var closed = await SendAsync(shop, HttpMethod.Post, "/api/posting-periods/2026-06/close", Transition("books final", "linked-close")))
+        {
             Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        }
 
         var juneSales = await JuneSalesDatasetAsync(shop);
         var junePnl = await ProfitLossBodyAsync(shop, June1, June30);
@@ -216,7 +236,9 @@ public sealed class BusinessPostingPeriodClosureTests(PostgreSqlTestFixture fixt
         // The same payment dated in the open month posts, and so does the return of the June sale today.
         using (var current = await SendAsync(shop, HttpMethod.Post, $"/api/customers/{customerId}/payments",
             new { amount = 50m, paymentDate = "2026-07-02", notes = (string?)null, operationKey = "july-current" }))
+        {
             Assert.Equal(HttpStatusCode.OK, current.StatusCode);
+        }
 
         var returnId = await ReturnAsync(shop, invoice);
         var saleReturn = await QueryAsync(db => db.SaleReturns.AsNoTracking().Where(r => r.Id == returnId)
@@ -251,13 +273,19 @@ public sealed class BusinessPostingPeriodClosureTests(PostgreSqlTestFixture fixt
         // Both months open: a June expense corrected into July succeeds.
         var moved = await RecordAsync("2026-06-20");
         using (var ok = await CorrectAsync(moved, "2026-07-02"))
+        {
             Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        }
+
         Assert.True(await ScalarAsync<bool>("SELECT is_voided FROM expenses WHERE id = @id", ("id", moved)));
 
         // The original sits in a closed month: the correction is refused whatever its new date.
         var stuck = await RecordAsync("2026-06-21");
         using (var closed = await SendAsync(shop, HttpMethod.Post, "/api/posting-periods/2026-06/close", Transition("books final", "expense-close")))
+        {
             Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        }
+
         using (var refused = await CorrectAsync(stuck, "2026-07-02"))
         {
             var body = await refused.Content.ReadAsStringAsync();
@@ -270,7 +298,10 @@ public sealed class BusinessPostingPeriodClosureTests(PostgreSqlTestFixture fixt
         // A new date in the closed month is refused too, for an original in an open month.
         var open = await RecordAsync("2026-07-01");
         using (var intoClosed = await CorrectAsync(open, "2026-06-30"))
+        {
             Assert.Equal(HttpStatusCode.Conflict, intoClosed.StatusCode);
+        }
+
         Assert.False(await ScalarAsync<bool>("SELECT is_voided FROM expenses WHERE id = @id", ("id", open)));
     }
 
@@ -283,7 +314,9 @@ public sealed class BusinessPostingPeriodClosureTests(PostgreSqlTestFixture fixt
         var invoice = await SellAsync(shop, stock);
         Clock.Set(Utc(2026, 7, 2, 6, 0));
         using (var closed = await SendAsync(shop, HttpMethod.Post, "/api/posting-periods/2026-06/close", Transition("books final", "stock-close")))
+        {
             Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        }
 
         object Row(string id, string performedAt) => new
         {
@@ -319,17 +352,22 @@ public sealed class BusinessPostingPeriodClosureTests(PostgreSqlTestFixture fixt
         }
 
         using (var single = await SendAsync(shop, HttpMethod.Post, "/api/inventory/inbound", Row("single", "2026-06-20T06:00:00Z")))
+        {
             Assert.Equal(HttpStatusCode.Conflict, single.StatusCode);
+        }
 
         Clock.Set(Utc(2026, 6, 20, 6, 0));
         using (var adjust = await SendAsync(shop, HttpMethod.Post, $"/api/inventory/batches/{stock.BatchId}/adjust",
             new { direction = (int)InventoryAdjustmentDirection.Decrease, reason = (int)InventoryAdjustmentReason.Damaged, quantity = 1m, performedAt = (DateTimeOffset?)null, notes = "x" }))
+        {
             Assert.Equal(HttpStatusCode.Conflict, adjust.StatusCode);
+        }
+
         using (var voided = await SendAsync(shop, HttpMethod.Post, $"/api/inventory/batches/{stock.BatchId}/void"))
         {
-            var body=await voided.Content.ReadAsStringAsync();
-            Assert.True(voided.StatusCode==HttpStatusCode.Conflict,$"Expected closed-period409, got {voided.StatusCode}: {body}");
-            Assert.Contains("PostingPeriod.Closed",body,StringComparison.Ordinal);
+            var body = await voided.Content.ReadAsStringAsync();
+            Assert.True(voided.StatusCode == HttpStatusCode.Conflict, $"Expected closed-period409, got {voided.StatusCode}: {body}");
+            Assert.Contains("PostingPeriod.Closed", body, StringComparison.Ordinal);
         }
         using (var returned = await SendAsync(shop, HttpMethod.Post, $"/api/sales/{await SaleIdAsync(invoice)}/returns", new
         {
@@ -361,7 +399,9 @@ public sealed class BusinessPostingPeriodClosureTests(PostgreSqlTestFixture fixt
         // June closes on 2 July, before the device syncs (still inside the lease and the skew rules).
         Clock.Set(Utc(2026, 7, 2, 6, 0));
         using (var closed = await SendAsync(shop, HttpMethod.Post, "/api/posting-periods/2026-06/close", Transition("books final", "late-close")))
+        {
             Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        }
 
         var held = await OfflineSyncAsync(shop, payload);
         Assert.Equal("NeedsReview", held.GetProperty("status").GetString());
@@ -394,7 +434,9 @@ public sealed class BusinessPostingPeriodClosureTests(PostgreSqlTestFixture fixt
 
         // An owner reopens June; the same case now posts the original invoice on its original date.
         using (var reopened = await SendAsync(shop, HttpMethod.Post, "/api/posting-periods/2026-06/reopen", Transition("late invoice", "late-reopen")))
+        {
             Assert.Equal(HttpStatusCode.OK, reopened.StatusCode);
+        }
 
         // A device resend of the same envelope does not post past the open case.
         var resent = await OfflineSyncAsync(shop, payload);

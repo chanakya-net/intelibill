@@ -32,7 +32,10 @@ internal sealed class DevicePermitObservationReader(LicensingDbContext db) : IDe
                 && persistedRow160.ShopId == named))
             select 1)).Any())
             .SingleAsync(ct))
+        {
             return null;
+        }
+
         var afterShop = after?.Shop;
         var afterDevice = after?.Device;
         // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.

@@ -152,7 +152,11 @@ public sealed partial class AdminSignInTests
         await LicensingPostgreSqlFixture.ExecuteAsync(runtime,
             $"UPDATE admin_sessions SET created_at = created_at - interval '{interval}' + interval '1 second', mfa_verified_at = mfa_verified_at - interval '{interval}' + interval '1 second', last_seen_at = {activity}");
         // At the pre-boundary instant the idle case must avoid a successful read that would restart its timer.
-        if (recentlySeen) await AssertStatusAsync(browser, Session, HttpStatusCode.OK);
+        if (recentlySeen)
+        {
+            await AssertStatusAsync(browser, Session, HttpStatusCode.OK);
+        }
+
         clock.Advance(TimeSpan.FromSeconds(1));
         await AssertStatusAsync(browser, Session, HttpStatusCode.Unauthorized);
     }

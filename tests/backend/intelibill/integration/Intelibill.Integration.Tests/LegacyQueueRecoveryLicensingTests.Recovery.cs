@@ -47,7 +47,9 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         await AssertPostedLiteralV1SaleAsync(actor.Shop, firstReceiptId, firstJson, importAt, pinnedHash, before, seqBefore, leaseCountBefore);
         Assert.Equal("Resolved", (await ResolveCaseAsync(owner, caseId, ver, "legacy-queue-recovery-retry-1", "RetryHistoricalLease", "Contemporaneous coverage verified")).GetProperty("status").GetString());
         using (var mismatch = await owner.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new { operationId = "legacy-queue-recovery-retry-1", expectedVersion = ver, action = "RetryHistoricalLease", reason = "Changed intent" }, Ct))
+        {
             await AssertProblemAsync(mismatch, HttpStatusCode.Conflict, "Operation.PayloadMismatch");
+        }
 
         await AssertPostedLiteralV1SaleAsync(actor.Shop, firstReceiptId, firstJson, importAt, pinnedHash, before, seqBefore, leaseCountBefore);
     }
@@ -71,7 +73,9 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         _clock.Now = At("2027-01-20T13:00:00Z");
         var tampered = bundleText.Replace(rawInvoices, rawInvoices.Replace("\n", "\n "), StringComparison.Ordinal);
         using (var badResp = await PostRawRecoveryBundleAsync(owner, "legacy-queue-recovery-bad-ws", tampered))
+        {
             await AssertProblemAsync(badResp, HttpStatusCode.BadRequest, "Recovery.BundleChecksumMismatch");
+        }
 
         var imported = await SubmitRawRecoveryBundleAsync(owner, "legacy-queue-recovery-good-ws", bundleText);
         Assert.Equal("ReviewOpened", Assert.Single(imported.GetProperty("results").EnumerateArray()).GetProperty("status").GetString());

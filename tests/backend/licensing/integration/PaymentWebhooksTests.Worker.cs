@@ -46,8 +46,12 @@ public sealed partial class PaymentWebhooksTests
         await SimulatorPurchaseTests.AssertSingleFulfilmentAsync(rig.Fixture, rig.Quote, 1);
         await RecordAsync("webhook-pinned-requeue.json", new
         {
-            deliveryPin = "fixture/2", verifiedPin = "fixture/1", detectedUnavailable = true, ownerRequeued = true,
-            duplicateAfterRotation = true, fulfilments = 1
+            deliveryPin = "fixture/2",
+            verifiedPin = "fixture/1",
+            detectedUnavailable = true,
+            ownerRequeued = true,
+            duplicateAfterRotation = true,
+            fulfilments = 1
         });
     }
 
@@ -64,7 +68,9 @@ public sealed partial class PaymentWebhooksTests
         await DeliverAsync(client, Body(rig, order, payment), "auto_capture");
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (await rig.Fixture.CountAsync("gateway_inbox_work", "outcome = 'Fulfilled'") == 0)
+        {
             await Task.Delay(100, timeout.Token);
+        }
 
         await DeliverAsync(client, Body(rig, order, "pay_other"), "auto_duplicate_funds");
         await logs.WaitForAsync("dead-lettered (DifferentPayment)");

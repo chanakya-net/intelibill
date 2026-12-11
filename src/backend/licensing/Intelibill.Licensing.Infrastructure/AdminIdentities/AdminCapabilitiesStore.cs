@@ -52,7 +52,11 @@ internal sealed class AdminCapabilitiesStore(LicensingDbContext context, IAdminR
     public async Task<IReadOnlyList<AdminIdentity>> ListAsync(Guid? after, int take, CancellationToken token)
     {
         var query = context.Set<AdminIdentity>().AsNoTracking();
-        if (after is { } id) query = query.Where(admin => admin.Id.CompareTo(id) > 0);
+        if (after is { } id)
+        {
+            query = query.Where(admin => admin.Id.CompareTo(id) > 0);
+        }
+
         return await query.OrderBy(admin => admin.Id).Take(take).ToListAsync(token);
     }
 
@@ -62,8 +66,10 @@ internal sealed class AdminCapabilitiesStore(LicensingDbContext context, IAdminR
     public async Task RevokeSessionsAsync(IReadOnlyList<AdminSession> sessions, DateTimeOffset now, CancellationToken token)
     {
         foreach (var session in sessions)
+        {
             await AdminSessionRevocation.StageAsync(context, audit, session, now, BootstrapAuditAction.DeviceSessionRevoked,
                 AuditReason.AdminAuthorityChanged, token, AuditActor.System);
+        }
     }
 
     public Task FlushAsync(CancellationToken token) => context.SaveChangesAsync(token);

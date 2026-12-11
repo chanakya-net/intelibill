@@ -17,19 +17,25 @@ public sealed class GetSupplierEntriesQueryHandler(
     {
         var caller = await userRepository.GetByIdWithDetailsAsync(query.UserId, cancellationToken);
         if (caller is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var callerMembership = caller.ShopMemberships.FirstOrDefault(sm => sm.ShopId == query.ActiveShopId);
         if (callerMembership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         var supplier = await supplierRepository.GetByIdAsync(query.SupplierId, cancellationToken);
         if (supplier is null || supplier.ShopId != query.ActiveShopId)
+        {
             return Errors.Supplier.SupplierNotFound;
+        }
 
         var entries = await ledgerRepository.GetBySupplierAsync(query.ActiveShopId, query.SupplierId, cancellationToken);
 
-        var documents=supplierReturns is null?[]:await supplierReturns.GetByLedgerEntriesAsync(query.ActiveShopId,entries.Select(x=>x.Id).ToArray(),cancellationToken);
+        var documents = supplierReturns is null ? [] : await supplierReturns.GetByLedgerEntriesAsync(query.ActiveShopId, entries.Select(x => x.Id).ToArray(), cancellationToken);
         var links = documents.SelectMany(document => document.Credit!.Lines
             .Where(line => line.SupplierLedgerEntryId.HasValue)
             .Select(line => new { LedgerId = line.SupplierLedgerEntryId!.Value, ReturnId = document.Id }))
@@ -44,7 +50,7 @@ public sealed class GetSupplierEntriesQueryHandler(
                 e.Amount,
                 e.EntryDate,
                 e.Notes,
-                SupplierReturnId:links.GetValueOrDefault(e.Id)))
+                SupplierReturnId: links.GetValueOrDefault(e.Id)))
             .ToList();
     }
 }

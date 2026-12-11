@@ -14,9 +14,14 @@ internal sealed partial class GstCatalogueScanRunner
         {
             var outcome = await EnumerateNextPageInTransactionAsync(claim, pageSize, ct);
             if (!outcome.ClaimHeld)
+            {
                 return false;
+            }
+
             if (!outcome.HasMore)
+            {
                 return true;
+            }
         }
         return false;
     }
@@ -33,7 +38,9 @@ internal sealed partial class GstCatalogueScanRunner
             await tenantScope.EnterAsync(claim.ShopId, ct);
             var scan = await LoadClaimedScanAsync(claim, ct);
             if (scan is null)
+            {
                 return (false, false);
+            }
 
             var leaseUntil = clock.GetUtcNow().AddSeconds(options.Value.LeaseDurationSeconds);
             if (!scan.GoodsEnumerationComplete)
@@ -77,14 +84,18 @@ internal sealed partial class GstCatalogueScanRunner
         finally
         {
             if (!committed)
+            {
                 await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            }
         }
     }
 
     private async Task StageItemRowsAsync(Guid shopId, Guid scanId, IReadOnlyList<Item> items, CancellationToken ct)
     {
         if (items.Count == 0)
+        {
             return;
+        }
 
         var itemIds = items.Select(i => i.Id).ToArray();
         var existingIds = (await db.GstCatalogueScanRows
@@ -104,7 +115,9 @@ internal sealed partial class GstCatalogueScanRunner
         foreach (var item in items)
         {
             if (existingIds.Contains(item.Id))
+            {
                 continue;
+            }
 
             var itemBatches = batches.GetValueOrDefault(item.Id, []);
             var lotsHash = GstCatalogueEvidenceEvaluator.ComputeLotsVersionHash(itemBatches);
@@ -131,13 +144,17 @@ internal sealed partial class GstCatalogueScanRunner
         }
 
         if (rows.Count > 0)
+        {
             await repository.AddRowsAsync(rows, ct);
+        }
     }
 
     private async Task StageServiceRowsAsync(Guid shopId, Guid scanId, IReadOnlyList<Service> services, CancellationToken ct)
     {
         if (services.Count == 0)
+        {
             return;
+        }
 
         var serviceIds = services.Select(s => s.Id).ToArray();
         var existingIds = (await db.GstCatalogueScanRows
@@ -153,7 +170,9 @@ internal sealed partial class GstCatalogueScanRunner
         foreach (var service in services)
         {
             if (existingIds.Contains(service.Id))
+            {
                 continue;
+            }
 
             rows.Add(GstCatalogueScanRow.CreatePending(
                 shopId,
@@ -174,6 +193,8 @@ internal sealed partial class GstCatalogueScanRunner
         }
 
         if (rows.Count > 0)
+        {
             await repository.AddRowsAsync(rows, ct);
+        }
     }
 }

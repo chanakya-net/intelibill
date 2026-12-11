@@ -81,7 +81,9 @@ internal sealed class SalesPdfDocument : IDocument
             column.Item().Element(ComposeTable);
 
             if (_dataset.CancellationAdjustments.Count > 0)
+            {
                 column.Item().Element(ComposeCancellations);
+            }
 
             if (_dataset.ReturnAdjustments.Count > 0)
             {
@@ -231,7 +233,10 @@ internal sealed class SalesPdfDocument : IDocument
                 column.Item().Text($"Reason: {entry.Reason}");
                 column.Item().Text(FormattableString.Invariant($"Revenue reversal: {-entry.RevenueAmount:N2}; COGS reversal: {-entry.RecordedCogs:N2}; due reduction: {entry.DueReductionAmount:N2}; operator-confirmed cash refund: {entry.CashRefundAmount:N2}."));
                 foreach (var line in entry.Lines)
+                {
                     column.Item().Text(FormattableString.Invariant($"Recovered: {line.Description} — {line.Quantity:0.###} {line.Uqc}; recorded cost: {line.RecordedCostAmount:N2}."));
+                }
+
                 column.Item().Text(entry.Disclaimer).Italic();
             }
         });

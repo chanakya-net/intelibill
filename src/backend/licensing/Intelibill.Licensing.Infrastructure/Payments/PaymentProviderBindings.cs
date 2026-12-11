@@ -18,7 +18,10 @@ internal sealed class PaymentProviderBindings(LicensingDbContext db, TimeProvide
     private BindingRow? Find(PaymentProviderPin identity)
     {
         if (loaded.TryGetValue(identity, out var prior))
+        {
             return prior;
+        }
+
         var pin = JsonSerializer.Serialize(identity);
         prior = db.Set<Intelibill.Licensing.Infrastructure.Data.Records.PaymentProviderBindingRecord>()
             .AsNoTracking()

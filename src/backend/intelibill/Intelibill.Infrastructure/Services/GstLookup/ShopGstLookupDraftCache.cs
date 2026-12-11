@@ -17,19 +17,27 @@ internal sealed class ShopGstLookupDraftCache(TimeProvider clock) : IShopGstLook
         // Account for both the UTF-16 response and the fixed metadata of each entry.
         var size = draft.ResponseJson.Length * (long)sizeof(char) + 256;
         if (size > MaxPayloadBytes)
+        {
             return false;
+        }
 
         lock (sync)
         {
             if (entries.TryGetValue(lookupId, out var existing))
+            {
                 RemoveEntry(existing);
+            }
 
             var now = clock.GetUtcNow();
             if (payloadBytes + size > MaxPayloadBytes)
+            {
                 RemoveExpiredEntries(now);
+            }
 
             while (payloadBytes + size > MaxPayloadBytes)
+            {
                 RemoveEntry(recency.Last!);
+            }
 
             var entry = new Entry(lookupId, draft, size, now + Lifetime);
             entries.Add(lookupId, recency.AddFirst(entry));
@@ -43,7 +51,9 @@ internal sealed class ShopGstLookupDraftCache(TimeProvider clock) : IShopGstLook
         lock (sync)
         {
             if (!entries.TryGetValue(lookupId, out var node))
+            {
                 return null;
+            }
 
             if (node.Value.ExpiresAt <= clock.GetUtcNow())
             {
@@ -52,7 +62,9 @@ internal sealed class ShopGstLookupDraftCache(TimeProvider clock) : IShopGstLook
             }
 
             if (node.Value.Draft.UserId != userId || node.Value.Draft.SessionId != sessionId)
+            {
                 return null;
+            }
 
             recency.Remove(node);
             recency.AddFirst(node);
@@ -65,7 +77,9 @@ internal sealed class ShopGstLookupDraftCache(TimeProvider clock) : IShopGstLook
         lock (sync)
         {
             if (entries.TryGetValue(lookupId, out var node))
+            {
                 RemoveEntry(node);
+            }
         }
     }
 
@@ -76,7 +90,10 @@ internal sealed class ShopGstLookupDraftCache(TimeProvider clock) : IShopGstLook
         {
             var next = current.Next;
             if (current.Value.ExpiresAt <= now)
+            {
                 RemoveEntry(current);
+            }
+
             current = next;
         }
     }

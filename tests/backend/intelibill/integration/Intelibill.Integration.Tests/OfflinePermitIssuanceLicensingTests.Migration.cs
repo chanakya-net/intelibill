@@ -25,7 +25,10 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         var verified = At(scenarioVerifiedAt);
         var setupStartedAt = TimeProvider.System.GetUtcNow();
         if (scenarioVerifiedAt == "2024-11-20T12:00:00Z")
+        {
             Assert.True(setupStartedAt > verified.AddDays(400));
+        }
+
         using var host = CreateHost();
         await host.InitializeAsync();
         using var client = CreateClient(host);
@@ -91,8 +94,11 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, foreign.SqlState);
         foreach (var statement in new[] { "UPDATE offline_license_permits SET valid_until = valid_until + interval '1 day' RETURNING 1, 1",
             "DELETE FROM offline_license_grants RETURNING 1, 1" })
+        {
             Assert.Contains((await Assert.ThrowsAsync<PostgresException>(() => AsShopAsync(a.Shop, statement))).SqlState,
                 new[] { "55000", PostgresErrorCodes.InsufficientPrivilege });
+        }
+
         Assert.Equal((0, 0), await AsShopAsync(a.Shop,
             $"UPDATE offline_license_permits SET valid_until = valid_until WHERE shop_id = '{b.Shop:D}' RETURNING 1, 1"));
     }
@@ -100,8 +106,12 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
     private static async Task AssertAppendOnlyAsync(DbContext owner)
     {
         foreach (var table in EvidenceTables)
+        {
             foreach (var statement in new[] { $"UPDATE {table} SET key_id = key_id", $"DELETE FROM {table}", $"TRUNCATE {table} CASCADE" })
+            {
                 Assert.Equal("55000", (await Assert.ThrowsAsync<PostgresException>(() => owner.Database.ExecuteSqlRawAsync(statement, Ct))).SqlState);
+            }
+        }
     }
 
     private static async Task AssertConstraintsAsync(DbContext owner, Actor a, Actor b)
@@ -135,7 +145,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
                 """, PostgresErrorCodes.CheckViolation),
         };
         foreach (var (sql, state) in cases)
+        {
             Assert.True(state == (await Assert.ThrowsAsync<PostgresException>(() => owner.Database.ExecuteSqlRawAsync(sql, Ct))).SqlState, sql);
+        }
     }
 
     private async Task<(int, int)> AsShopAsync(Guid? shop, string sql)

@@ -72,7 +72,9 @@ public sealed partial class BillingDelegationTests(LicensingPostgreSqlFixture da
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var existing = await db.Users.SingleOrDefaultAsync(user => user.Email == email);
         if (existing is not null)
+        {
             return existing.Id;
+        }
 
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
         var actor = User.CreateWithEmail(email, hasher.Hash(Password), "Billing", "Fixture");

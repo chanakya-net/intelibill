@@ -22,7 +22,9 @@ public sealed partial class ComplimentaryGrantTests
         // Support, Billing and Security Administrator together still grant nothing here.
         await fixture.Provider.GrantAsync(AuditHistoryTests.Invitee, "support", "billing", "security-administrator");
         using (var other = await fixture.Provider.SignInOperatorAsync(seed))
+        {
             await AssertDeniedAsync(other, account, shops, HttpStatusCode.Forbidden, "Grant.AccessDenied");
+        }
 
         await fixture.Provider.GrantAsync(AuditHistoryTests.Invitee, CatalogueAdminFixture.Manager);
         using var manager = await fixture.Provider.SignInOperatorAsync(seed);
@@ -31,11 +33,20 @@ public sealed partial class ComplimentaryGrantTests
 
         // Transport: origin, CSRF, pinned session and the fixture scheme are all refused without facts.
         using (var foreignOrigin = await PostAsync(manager, Base(account), Confirm(preview, key), "https://evil.example"))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, foreignOrigin.StatusCode);
+        }
+
         using (var noCsrf = await manager.SendAsync(HttpMethod.Post, Base(account), Confirm(preview, key)))
+        {
             Assert.Equal(HttpStatusCode.Forbidden, noCsrf.StatusCode);
+        }
+
         using (var fixtureToken = await FixtureClientPostAsync(fixture, account, Confirm(preview, key)))
+        {
             Assert.Equal(HttpStatusCode.Unauthorized, fixtureToken.StatusCode);
+        }
+
         Assert.Equal(0L, await fixture.CountAsync("SELECT count(*) FROM complimentary_grants"));
 
         // Recent MFA: exactly five minutes after sign-in the write and recovery are refused.
@@ -49,10 +60,15 @@ public sealed partial class ComplimentaryGrantTests
         using var fresh = await fixture.Provider.SignInOperatorAsync(seed);
         var grant = await GrantAsync(fresh, account, Draft(shops), key);
         using (var staleRecovery = await AfterMfaWindowAsync(fixture, fresh, $"{Base(account)}/operations/{key:D}"))
+        {
             Assert.Equal("Grant.RecentMfaRequired", await CatalogueAdminFixture.CodeAsync(staleRecovery));
+        }
+
         using var again = await fixture.Provider.SignInOperatorAsync(seed);
         using (var recovered = await again.SendAsync(HttpMethod.Get, $"{Base(account)}/operations/{key:D}"))
+        {
             Assert.Equal(grant.GetRawText(), (await CatalogueAdminFixture.BodyAsync(recovered)).GetRawText());
+        }
 
         // Removing the capability ends grant and recovery for the same administrator.
         await fixture.Provider.GrantAsync(AuditHistoryTests.Invitee, "support");
@@ -76,7 +92,9 @@ public sealed partial class ComplimentaryGrantTests
         var stalePreview = await PreviewAsync(manager, account, Draft([shops[1]]));
         var key = Guid.NewGuid();
         using (var created = await PostAsync(manager, Base(account), Confirm(first, key)))
+        {
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        }
 
         // Same key, changed facts: a conflict that discloses nothing about the original.
         using (var changed = await PostAsync(manager, Base(account), Confirm(stalePreview, key)))
@@ -99,9 +117,15 @@ public sealed partial class ComplimentaryGrantTests
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
         Assert.Equal(1, (await CatalogueAdminFixture.BodyAsync(replay)).GetProperty("grantedVersion").GetInt64());
         using (var unknown = await manager.SendAsync(HttpMethod.Get, $"{Base(account)}/operations/{Guid.NewGuid():D}"))
+        {
             Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        }
+
         using (var otherAccount = await manager.SendAsync(HttpMethod.Get, $"{Base(Guid.NewGuid())}/operations/{key:D}"))
+        {
             Assert.Equal(HttpStatusCode.NotFound, otherAccount.StatusCode);
+        }
+
         Assert.Equal(2L, await fixture.CountAsync("SELECT count(*) FROM complimentary_grants"));
     }
 
@@ -115,7 +139,9 @@ public sealed partial class ComplimentaryGrantTests
         var key = Guid.NewGuid();
         var preview = await PreviewAsync(manager, account, Draft(shops));
         using (var created = await PostAsync(manager, Base(account), Confirm(preview, key)))
+        {
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        }
 
         const string second = "second.manager@example.test";
         using (var owner = await fixture.Provider.SignInOwnerAsync())
@@ -141,8 +167,15 @@ public sealed partial class ComplimentaryGrantTests
         Assert.Equal(code, await CatalogueAdminFixture.CodeAsync(preview));
         using var write = await PostAsync(browser, Base(account), new
         {
-            operationKey = Guid.NewGuid(), shopIds = shops, startsAt = "2027-03-01T00:00:00Z", endsAt = "2027-04-01T00:00:00Z",
-            memberAllowance = 2, reason = "Denied", expectedVersion = 0, sourceHash = new string('a', 64), confirmed = true,
+            operationKey = Guid.NewGuid(),
+            shopIds = shops,
+            startsAt = "2027-03-01T00:00:00Z",
+            endsAt = "2027-04-01T00:00:00Z",
+            memberAllowance = 2,
+            reason = "Denied",
+            expectedVersion = 0,
+            sourceHash = new string('a', 64),
+            confirmed = true,
         });
         Assert.Equal(status, write.StatusCode);
         using var recovery = await browser.SendAsync(HttpMethod.Get, $"{Base(account)}/operations/{Guid.NewGuid():D}");

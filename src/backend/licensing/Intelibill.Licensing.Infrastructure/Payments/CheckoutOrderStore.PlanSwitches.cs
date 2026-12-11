@@ -11,7 +11,10 @@ internal sealed partial class CheckoutOrderStore
         CancellationToken ct)
     {
         if (source.Prior is not { PlanVersionId: not null } prior || !await SwitchChangesClearAsync(account, term, at, ct))
+        {
             return null;
+        }
+
         var funding = await PlanSwitchFunding.ReadAsync(db, account, term, null, ct);
         return funding is null ? null : source with { Prior = prior with { SwitchFundingPaise = funding.AmountPaise } };
     }

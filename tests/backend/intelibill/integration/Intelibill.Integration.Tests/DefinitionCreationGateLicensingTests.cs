@@ -109,7 +109,10 @@ public sealed partial class DefinitionCreationGateLicensingTests
             string barcode, string? authorizationHeader, CancellationToken cancellationToken)
         {
             if (beforeLookup is not null)
+            {
                 await beforeLookup(barcode).WaitAsync(cancellationToken);
+            }
+
             return barcode == "unknown"
                 ? (ExternalProductLookupResult?)null
                 : new ExternalProductLookupResult("Fixture catalogue product", "Fixture description", "pcs");

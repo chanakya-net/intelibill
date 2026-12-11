@@ -119,18 +119,27 @@ internal sealed partial class MerchantReductionReservationStore
                 || retained.Length != c.RetainedShopCount
                 || live.Length != c.TotalSourceShops
                 || sourceRevision != c.SourceRevision)
+        {
             return false;
+        }
+
         if (ReductionTransportV1.BindingDigest(manifest
             .Select(m => (m.ShopId, m.AffiliationRequestId))) != c.SourceBindingDigest
                 || ReductionTransportV1.BindingDigest(retained
             .Select(m => (m.ShopId, m.AffiliationRequestId))) != c.RetainedBindingDigest
                 || ReductionTransportV1.BindingDigest(live
             .Select(l => (l.ShopId, l.AffiliationId))) != c.SourceBindingDigest)
+        {
             return false;
+        }
+
         var liveSuspended = live.Any(r => r.State == "Suspended")
                 || live[0].AccountRestriction != "Unrestricted";
         if (liveSuspended != c.SuspensionDisclosed)
+        {
             return false;
+        }
+
         foreach (var row in live)
         {
             var validState = row.State is "Active" or "Grace" or "Expired"
@@ -142,7 +151,9 @@ internal sealed partial class MerchantReductionReservationStore
                     || row.AccessEndsAt < c.PriorPaidThrough
                     || row.Capacity != c.PriorCapacity
                     || row.Members != c.PriorMembers)
+            {
                 return false;
+            }
         }
 
         return true;
@@ -155,7 +166,10 @@ internal sealed partial class MerchantReductionReservationStore
     private static string? ComputeSemanticFenceHash(FenceShopRow[] live)
     {
         if (live.Length == 0)
+        {
             return null;
+        }
+
         var canonical = string.Join(
                 ',',
                 live

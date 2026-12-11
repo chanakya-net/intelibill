@@ -121,7 +121,8 @@ public sealed partial class SynchronizationStatusTests
             Assert.Equal(EntitlementSnapshotsV1.AcknowledgementPath, request.RequestUri!.AbsolutePath);
             throw new HttpRequestException("Local fixture dropped acknowledgement before receipt.");
         };
-        try { Assert.True(await fixture.DeliverAsync(source: false)); }
+        try
+        { Assert.True(await fixture.DeliverAsync(source: false)); }
         finally { fixture.Transport.BeforeSend = null; }
         Assert.Equal("Pending", await MerchantOutboxAsync(fixture, snapshot.EventId));
         Assert.Equal(0L, await fixture.SourceScalarAsync(

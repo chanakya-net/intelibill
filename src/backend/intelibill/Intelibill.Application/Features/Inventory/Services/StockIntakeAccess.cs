@@ -17,7 +17,9 @@ public sealed class StockIntakeAccess(
     {
         if (session is null || session.UserId != actor || session.ActiveShopId != shop ||
             !await sessions.IsValidAsync(session, ct))
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         return await shops.GetActiveRoleAsync(actor, shop, ct) switch
         {
@@ -30,14 +32,20 @@ public sealed class StockIntakeAccess(
     public async Task<ErrorOr<ShopLicenceLease>> EnterAsync(Guid actor, Guid shop, SessionClaims? session, CancellationToken ct, Error? roleRefusal = null)
     {
         if (await CheckAuthorityAsync(actor, shop, session, ct, roleRefusal) is { } denied)
+        {
             return denied;
+        }
 
         var lease = await fence.EnterAsync(shop, LicenceAction.NewTrading, ct);
         if (lease.IsError)
+        {
             return lease.Errors;
+        }
 
         if (await CheckWriteAsync(actor, shop, session, lease.Value, ct, roleRefusal) is { } refusal)
+        {
             return refusal;
+        }
 
         return lease.Value;
     }

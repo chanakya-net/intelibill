@@ -61,10 +61,14 @@ public sealed class PurchaseReceiptValue : BaseEntity
         SupplierPayableBasis payableBasis = SupplierPayableBasis.ReceiptLots)
     {
         if (receivedQuantity <= 0)
+        {
             return Error.Validation("PurchaseReceipt.QuantityInvalid", "Received quantity must be greater than zero.");
+        }
 
         if (totalCost < 0 || totalCost > MaxTotalCost || decimal.Round(totalCost, 2) != totalCost)
+        {
             return Error.Validation("PurchaseReceipt.TotalCostInvalid", "Receipt total must be between 0 and 99,999,999.99 with at most two decimals.");
+        }
 
         return new PurchaseReceiptValue
         {
@@ -93,10 +97,14 @@ public sealed class PurchaseReceiptValue : BaseEntity
     public ErrorOr<Success> LinkBill(Guid billId)
     {
         if (billId == Guid.Empty)
+        {
             return Errors.SupplierBill.SourceInvalid;
+        }
 
         if (SupplierBillId.HasValue && SupplierBillId.Value != billId)
+        {
             return Errors.SupplierBill.LotAlreadyBilled;
+        }
 
         SupplierBillId = billId;
         return Result.Success;
@@ -113,11 +121,15 @@ public sealed class PurchaseReceiptValue : BaseEntity
         var current = EffectiveTotalCost;
 
         if (revisedTotalCost < 0 || revisedTotalCost > MaxTotalCost || decimal.Round(revisedTotalCost, 2) != revisedTotalCost)
+        {
             return Error.Validation("PurchaseReceipt.TotalCostInvalid", "Receipt total must be between 0 and 99,999,999.99 with at most two decimals.");
+        }
 
         var delta = revisedTotalCost - current;
         if (delta == 0)
+        {
             return Error.Validation("PurchaseReceipt.CostUnchanged", "The revised total equals the current receipt total.");
+        }
 
         EffectiveTotalCost = revisedTotalCost;
         return delta;
@@ -131,11 +143,15 @@ public sealed class PurchaseReceiptValue : BaseEntity
     private static string? NormalizeReference(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
 
         var trimmed = value.Trim();
         if (trimmed.Length <= MaxSourceReferenceLength)
+        {
             return trimmed;
+        }
 
         // Never split a surrogate pair: half a character cannot be stored as text.
         var length = char.IsHighSurrogate(trimmed[MaxSourceReferenceLength - 1]) ? MaxSourceReferenceLength - 1 : MaxSourceReferenceLength;

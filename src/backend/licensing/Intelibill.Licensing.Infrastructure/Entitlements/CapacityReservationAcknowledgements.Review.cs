@@ -26,7 +26,10 @@ internal sealed partial class CapacityReservationAcknowledgements
             LEFT JOIN public.manual_payment_receipts r ON r.account_id=i.account_id AND r.receipt_id=i.receipt_id
             WHERE i.account_id={c.AccountId} AND i.order_id={c.OrderId} AND i.state='NeedsReview' AND i.reason={reason}
             """, ct);
-        if (cases != 1) throw new InvalidOperationException("Missing capacity review source.");
+        if (cases != 1)
+        {
+            throw new InvalidOperationException("Missing capacity review source.");
+        }
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_events(event_id,account_id,order_id,attempt_id,kind,recorded_at)

@@ -30,12 +30,21 @@ public sealed class EditCustomerCommandHandler(
         // The definition already exists. Preserve the existing edit contract and serialize suspension.
         var licence = await licenceFence.EnterForSessionAsync(authority, command.Session, command.ActorUserId.GetValueOrDefault(),
             command.ShopId, LicenceAction.OperationalCapacity, cancellationToken);
-        if (licence.IsError) return licence.Errors;
-        if (licence.Value.SuspensionDenial() is { } denial) return denial;
+        if (licence.IsError)
+        {
+            return licence.Errors;
+        }
+
+        if (licence.Value.SuspensionDenial() is { } denial)
+        {
+            return denial;
+        }
 
         var customer = await customerRepository.GetByShopAndIdAsync(command.ShopId, command.CustomerId, cancellationToken);
         if (customer is null)
+        {
             return Errors.Customer.CustomerNotFound;
+        }
 
         // Reactivating a customer who may take credit reopens their credit, so it is a credit decision
         // too; deactivating only takes credit away and stays open to staff.
@@ -48,9 +57,14 @@ public sealed class EditCustomerCommandHandler(
         {
             var mayChangeCredit = await CustomerCreditSettingsAuthorization.CanChangeAsync(userRepository, command.ActorUserId, command.ShopId, cancellationToken);
             if (mayChangeCredit.IsError)
+            {
                 return mayChangeCredit.Errors;
+            }
+
             if (!mayChangeCredit.Value)
+            {
                 return Errors.CustomerCredit.SettingsChangeNotPermitted;
+            }
         }
 
         customer.Update(
@@ -62,13 +76,17 @@ public sealed class EditCustomerCommandHandler(
 
         var registration = customer.SetGstRegistration(command.RegistrationType, command.Gstin, command.StateCode, command.Uin);
         if (registration.IsError)
+        {
             return registration.Errors;
+        }
 
         // The policy is checked against the new limit: lowering an enforced customer's limit to 0 is
         // refused rather than read as unlimited.
         var policy = customer.SetCreditPolicy(command.CreditPolicyMode, command.CreditTermsDays);
         if (policy.IsError)
+        {
             return policy.Errors;
+        }
 
         customerRepository.Update(customer);
         await unitOfWork.SaveChangesAsync(cancellationToken);

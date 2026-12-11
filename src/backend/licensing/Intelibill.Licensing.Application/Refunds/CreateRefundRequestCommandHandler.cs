@@ -20,20 +20,32 @@ public sealed class CreateRefundRequestCommandHandler(IBillingDelegationAccess a
         return access.ExecuteAsync<RefundRequestV1>(proof, async (_, token) =>
         {
             if (!request.HasValidIdentity() || RefundRequestsV1.NormalizeReason(request.Reason) is not { } reason)
+            {
                 return Errors.Billing.RefundRequestInvalid;
+            }
+
             if (!request.HasValidAmount())
+            {
                 return Errors.Billing.RefundAmountInvalid;
+            }
 
             var hash = RefundRequestsV1.CreateHash(request.OrderId, request.ConfirmationId, request.AmountPaise, reason);
             if (await store.FindAsync(account, request.OperationKey, token) is { } prior)
+            {
                 return prior.ActorId == proof.ActorId && prior.RequestHash == hash
                     ? prior.Request : Errors.Billing.OperationPayloadMismatch;
+            }
 
             if (await store.PaymentAsync(account, request.OrderId, request.ConfirmationId, token) is not { } payment)
+            {
                 return Errors.Billing.RefundPaymentNotFound;
+            }
+
             if (payment.Currency != "INR" || payment.AmountPaise <= 0 ||
                 request.AmountPaise > payment.AmountPaise - payment.OccupiedAmountPaise)
+            {
                 return Errors.Billing.RefundAmountInvalid;
+            }
 
             var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             var created = new RefundRequestV1(Guid.NewGuid(), account, request.OrderId, request.ConfirmationId,

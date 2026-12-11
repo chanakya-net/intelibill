@@ -188,9 +188,16 @@ public sealed partial class ExpensesControllerTests(PostgreSqlTestFixture fixtur
                 100m, i % 3 == 0 && i < 26 ? "needle payee" : "Vendor",
                 i % 3 == 1 && i < 26 ? "needle description" : null,
                 olderVoided && i == 25 ? new DateOnly(2026, 5, 1) : new DateOnly(2026, 6, 1), Guid.Parse(actorId));
-            if (i == 25) expense.MarkVoided();
+            if (i == 25)
+            {
+                expense.MarkVoided();
+            }
+
             db.Expenses.Add(expense);
-            if (i < 26) ids.Add(expense.Id);
+            if (i < 26)
+            {
+                ids.Add(expense.Id);
+            }
         }
         await db.SaveChangesAsync();
         await db.Database.ExecuteSqlAsync($"UPDATE expenses SET created_at = {new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero)} WHERE shop_id = {shopId}");

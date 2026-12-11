@@ -21,7 +21,10 @@ internal static class RazorpayWire
         if (item.ValueKind != JsonValueKind.Object || !Text(item, "entity", out var entity) || entity != "order" ||
             !Text(item, "id", out var id) || !id.StartsWith("order_", StringComparison.Ordinal) || id.Length > 120 ||
             !Integer(item, "amount", out var amount) || !Text(item, "currency", out var currency))
+        {
             return null;
+        }
+
         Text(item, "receipt", out var receipt);
         Text(item, "status", out var status);
         string? account = null, order = null, attempt = null;
@@ -35,12 +38,18 @@ internal static class RazorpayWire
         if (item.TryGetProperty("partial_payment", out var flag))
         {
             if (flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
                 return null;
+            }
+
             partial = flag.ValueKind == JsonValueKind.True;
         }
         if (!OptionalInteger(item, "amount_paid", out var paid) || !OptionalInteger(item, "amount_due", out var due) ||
             !OptionalInteger(item, "attempts", out var attempts))
+        {
             return null;
+        }
+
         return new(id, amount, currency, receipt, status, account, order, attempt, partial, paid, due, attempts);
     }
 
@@ -53,11 +62,17 @@ internal static class RazorpayWire
             !Integer(item, "created_at", out var created) || created <= 0 || created > 253_402_300_799 ||
             !item.TryGetProperty("captured", out var captured) ||
             captured.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
             return null;
+        }
+
         if (!OptionalInteger(item, "amount_captured", out var capturedAmount) ||
             !OptionalInteger(item, "amount_refunded", out var refunded) || !OptionalText(item, "refund_status", out var refund) ||
             !OptionalText(item, "method", out var method))
+        {
             return null;
+        }
+
         return new(id, order, amount, currency, status, captured.ValueKind == JsonValueKind.True,
             DateTimeOffset.FromUnixTimeSeconds(created), capturedAmount, refunded, refund, method);
     }
@@ -71,7 +86,10 @@ internal static class RazorpayWire
         if (root.ValueKind != JsonValueKind.Object || !Text(root, "entity", out var entity) || entity != "collection" ||
             !root.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array || items.GetArrayLength() > 100 ||
             !OptionalInteger(root, "count", out var count) || count is { } stated && stated != items.GetArrayLength())
+        {
             return null;
+        }
+
         return [.. items.EnumerateArray()];
     }
 
@@ -156,7 +174,10 @@ internal static class RazorpayWire
         value = "";
         if (!element.TryGetProperty(name, out var property) || property.ValueKind != JsonValueKind.String ||
             property.GetString() is not { Length: > 0 and <= 200 } text)
+        {
             return false;
+        }
+
         value = text;
         return true;
     }
@@ -173,9 +194,15 @@ internal static class RazorpayWire
     {
         value = null;
         if (!element.TryGetProperty(name, out var property) || property.ValueKind == JsonValueKind.Null)
+        {
             return true;
+        }
+
         if (property.ValueKind != JsonValueKind.Number || !property.TryGetInt64(out var number) || number < 0)
+        {
             return false;
+        }
+
         value = number;
         return true;
     }
@@ -184,9 +211,15 @@ internal static class RazorpayWire
     {
         value = null;
         if (!element.TryGetProperty(name, out var property) || property.ValueKind == JsonValueKind.Null)
+        {
             return true;
+        }
+
         if (property.ValueKind != JsonValueKind.String || property.GetString() is not { Length: <= 200 } text)
+        {
             return false;
+        }
+
         value = text;
         return true;
     }

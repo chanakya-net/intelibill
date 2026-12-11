@@ -56,24 +56,36 @@ public sealed class PaymentReceipt : BaseEntity
         Guid createdBy)
     {
         if (amount <= 0m || decimal.Round(amount, 2) != amount)
+        {
             return Error.Validation("Payment.AmountInvalid", "Payment amount must be greater than zero with at most two decimals.");
+        }
 
         if (!Enum.IsDefined(partyType))
+        {
             return Error.Validation("Payment.PartyTypeInvalid", "Payment party type is not supported.");
+        }
 
         if (!Enum.IsDefined(method))
+        {
             return Error.Validation("Payment.MethodInvalid", "Payment method is not supported.");
+        }
 
         var reference = Normalize(externalReference);
         if (reference is { Length: > MaxExternalReferenceLength })
+        {
             return Error.Validation("Payment.ReferenceTooLong", $"Payment reference must not exceed {MaxExternalReferenceLength} characters.");
+        }
 
         var trimmedNotes = Normalize(notes);
         if (trimmedNotes is { Length: > MaxNotesLength })
+        {
             return Error.Validation("Payment.NotesTooLong", $"Payment notes must not exceed {MaxNotesLength} characters.");
+        }
 
         if (expenseId.HasValue && partyType != PaymentPartyType.Supplier)
+        {
             return Error.Validation("Payment.ExpenseNotAllowed", "Only a supplier payment can carry an expense.");
+        }
 
         var receipt = new PaymentReceipt
         {

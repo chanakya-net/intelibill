@@ -39,7 +39,9 @@ public sealed partial class ShopsController
     {
         var auth = CheckAuth();
         if (auth is not null)
+        {
             return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<PendingGstApprovalSummaryDto>>(
             new GetPendingGstApprovalQuery(UserId!.Value, shopId, limit) { Session = SessionClaims.TryRead(User) },
@@ -60,7 +62,9 @@ public sealed partial class ShopsController
     {
         var auth = CheckAuth();
         if (auth is not null)
+        {
             return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ApproveSellableResultDto>>(
             new ApproveItemSalesGstCommand(
@@ -95,7 +99,9 @@ public sealed partial class ShopsController
     {
         var auth = CheckAuth();
         if (auth is not null)
+        {
             return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ApproveSellableResultDto>>(
             new ApproveServiceSalesGstCommand(

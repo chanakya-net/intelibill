@@ -132,7 +132,9 @@ public class GetSaleDetailQueryHandlerTests
             [line]).Value;
 
         if (voided)
+        {
             saleReturn.Void(DateTimeOffset.UtcNow, global::Intelibill.Domain.Common.BusinessCalendar.DateOf(DateTimeOffset.UtcNow), Guid.NewGuid(), "Mistake");
+        }
 
         return saleReturn;
     }

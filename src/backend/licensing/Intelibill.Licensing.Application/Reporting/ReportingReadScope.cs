@@ -45,10 +45,17 @@ public static class ReportingReadScope
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
+        {
             return Errors.Admin.SessionEnded;
+        }
+
         var partitions = Sections.Where(section => (actor.Capabilities & section.Readers) != 0)
             .Select(section => section.Partition).ToArray();
-        if (partitions.Length == 0) return Errors.Reporting.AccessDenied;
+        if (partitions.Length == 0)
+        {
+            return Errors.Reporting.AccessDenied;
+        }
+
         var idleEnd = session.LastSeenAt + AdminSession.IdleLifetime;
         var deadline = new[] { caller.AccessExpiresAt, session.AbsoluteEnd, idleEnd }.Min();
         return new ReportingGrant(partitions, deadline);
@@ -127,12 +134,18 @@ public sealed record ReportingCursor(int V, string Kind, Guid Account, Guid? Sho
     public static ErrorOr<ReportingCursor?> Decode(IReportingCursorProtector protector, string? value, string kind, Guid account,
         Guid? shop)
     {
-        if (value is null) return (ReportingCursor?)null;
+        if (value is null)
+        {
+            return (ReportingCursor?)null;
+        }
+
         ReportingCursor? cursor = null;
         try
         {
             if (value.Length is > 0 and <= MaxLength && protector.Unprotect(kind, account, value) is { } payload)
+            {
                 cursor = JsonSerializer.Deserialize<ReportingCursor>(payload, Json);
+            }
         }
         catch (JsonException)
         {

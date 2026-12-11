@@ -23,7 +23,10 @@ public sealed partial class BillingAccountsTests
         var tampered = BillingAccountsFixture.Sign(fixture, actor, BillingAccountsFixture.Create, BillingAccountsFixture.CreateBody(Guid.NewGuid(), "Signed"));
         using (var changed = await BillingAccountsFixture.SendAsync(client, tampered,
             BillingAccountsFixture.CreateBody(Guid.NewGuid(), "Unsigned")))
+        {
             await AssertProblemAsync(changed, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
+        }
+
         Assert.Equal(0L, await BillingAccountsFixture.CountAsync(database, fixture, AccountCount));
         Assert.Equal(0L, await BillingAccountsFixture.CountAsync(database, fixture, UseCount));
 
@@ -41,7 +44,9 @@ public sealed partial class BillingAccountsTests
             $"SELECT count(*) FROM merchant_billing_delegation_uses WHERE account_id IS NULL AND actor_id = '{actor:D}' AND action = 'billing.account.create'"));
 
         using (var replayed = await BillingAccountsFixture.SendAsync(client, proof))
+        {
             await AssertProblemAsync(replayed, HttpStatusCode.Unauthorized, "Billing.DelegationReplayed");
+        }
 
         var second = await Assert.ThrowsAsync<PostgresException>(() => LicensingPostgreSqlFixture.ExecuteAsync(
             database.Bootstrap(fixture.Owner.Database), $"""
@@ -52,7 +57,10 @@ public sealed partial class BillingAccountsTests
 
         fixture.Clock.Now = fixture.Clock.Now.AddSeconds(60);
         using (var late = await BillingAccountsFixture.SendAsync(client, expired))
+        {
             await AssertProblemAsync(late, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
+        }
+
         Assert.Equal(1L, await BillingAccountsFixture.CountAsync(database, fixture, AccountCount));
         Assert.Equal(1L, await BillingAccountsFixture.CountAsync(database, fixture, MemberCount));
     }
@@ -76,7 +84,9 @@ public sealed partial class BillingAccountsTests
         Assert.Equal(original.GetRawText(), (await retry.Content.ReadFromJsonAsync<JsonElement>()).GetRawText());
 
         using (var changed = await BillingAccountsFixture.CreateAsync(client, fixture, actor, key, "Other name"))
+        {
             await AssertProblemAsync(changed, HttpStatusCode.Conflict, "Billing.OperationPayloadMismatch");
+        }
 
         var other = Guid.NewGuid();
         using var separate = await BillingAccountsFixture.CreateAsync(client, fixture, other, key, "Acme");
@@ -90,9 +100,14 @@ public sealed partial class BillingAccountsTests
         Assert.Single(rows, row => row.MerchantUserId == other && row.AccountId == separateId);
 
         using (var blank = await BillingAccountsFixture.CreateAsync(client, fixture, actor, Guid.NewGuid(), "   "))
+        {
             await AssertProblemAsync(blank, HttpStatusCode.BadRequest, "Billing.AccountNameInvalid");
+        }
+
         using (var noKey = await BillingAccountsFixture.CreateAsync(client, fixture, actor, Guid.Empty, "Acme"))
+        {
             await AssertProblemAsync(noKey, HttpStatusCode.BadRequest, "Billing.OperationKeyInvalid");
+        }
         // Only the two creations and the retry record a use: the 409 rolled back with its use, and
         // validation refuses before the transaction.
         Assert.Equal(3L, await BillingAccountsFixture.CountAsync(database, fixture, UseCount));
@@ -115,7 +130,9 @@ public sealed partial class BillingAccountsTests
         await using var hold = await holder.BeginTransactionAsync();
         await using (var lockAccounts = new NpgsqlCommand(
             "LOCK TABLE billing_accounts IN SHARE ROW EXCLUSIVE MODE", holder, hold))
+        {
             await lockAccounts.ExecuteNonQueryAsync();
+        }
 
         var requests = new[]
         {
@@ -147,7 +164,10 @@ public sealed partial class BillingAccountsTests
 
         await LicensingPostgreSqlFixture.ExecuteAsync(owner, "REVOKE INSERT ON billing_account_members FROM licensing_runtime");
         using (var failed = await BillingAccountsFixture.CreateAsync(client, fixture, actor, key, "Acme"))
+        {
             await AssertProblemAsync(failed, HttpStatusCode.ServiceUnavailable, "Billing.DelegationUnavailable");
+        }
+
         Assert.Equal(0L, await BillingAccountsFixture.CountAsync(database, fixture, AccountCount));
         Assert.Equal(0L, await BillingAccountsFixture.CountAsync(database, fixture, UseCount));
 
@@ -167,7 +187,10 @@ public sealed partial class BillingAccountsTests
                 WHERE NOT granted AND relation = 'public.billing_accounts'::regclass
                 """))!;
             if (waiting >= count)
+            {
                 return;
+            }
+
             await Task.Delay(50, deadline.Token);
         }
     }

@@ -38,15 +38,21 @@ public sealed class LicensingEntitlementTransport(IOptionsMonitor<EntitlementTra
     {
         var settings = options.CurrentValue;
         if (settings.KeyVaultKeyId is null)
+        {
             return await settings.TrySignLocalAsync(SignedServiceAssertion.LicensingDelivery, path,
                 body, clock, Local, OtherKeys, ct);
+        }
+
         return await SignWithVaultAsync(settings, body, path, ct);
     }
 
     private async Task<string?> SignWithVaultAsync(EntitlementTransportOptions settings, byte[] body, string path, CancellationToken ct)
     {
         if (ReadVaultKeyId(settings) is not { } keyId)
+        {
             return null;
+        }
+
         var (id, name, version) = keyId;
 
         var reference = new LicensingVaultKeyReference(
@@ -61,7 +67,10 @@ public sealed class LicensingEntitlementTransport(IOptionsMonitor<EntitlementTra
                 OtherKeys.Concat(settings.PublicKeys.Values).Concat(settings.RetiredPublicKeys.Values)),
             ct);
         if (signer is null)
+        {
             return null;
+        }
+
         return await SignedServiceAssertion.SignAsync(SignedServiceAssertion.LicensingDelivery, version,
             path, body, clock, async (input, token) =>
                 (await signer.SignDataAsync(SignatureAlgorithm.RS256, input, token)).Signature, ct);

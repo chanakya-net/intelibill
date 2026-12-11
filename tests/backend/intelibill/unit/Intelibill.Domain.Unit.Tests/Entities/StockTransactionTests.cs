@@ -70,6 +70,9 @@ public class StockTransactionTests
     {
         var result = StockTransaction.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), StockTransactionType.SaleCancellation, quantity, null, null, DateTimeOffset.UtcNow, Guid.NewGuid(), Guid.NewGuid());
         Assert.Equal(invalid, result.IsError);
-        if (!invalid) Assert.Equal(2m, result.Value.Quantity);
+        if (!invalid)
+        {
+            Assert.Equal(2m, result.Value.Quantity);
+        }
     }
 }

@@ -17,7 +17,9 @@ public sealed partial class ShopsController
     {
         var auth = CheckAuth();
         if (auth is not null)
+        {
             return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<OfflineCutoverStatusDto>>(
             new GetOfflineCutoverStatusQuery(UserId!.Value, shopId) { Session = SessionClaims.TryRead(User) },
@@ -34,7 +36,9 @@ public sealed partial class ShopsController
     {
         var auth = CheckAuth();
         if (auth is not null)
+        {
             return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<OfflineCutoverStatusDto>>(
             new StartOfflineCutoverCommand(UserId!.Value, shopId) { Session = SessionClaims.TryRead(User) },
@@ -51,7 +55,9 @@ public sealed partial class ShopsController
     {
         var auth = CheckAuth();
         if (auth is not null)
+        {
             return auth;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<OfflineCutoverStatusDto>>(
             new CancelOfflineCutoverCommand(UserId!.Value, shopId) { Session = SessionClaims.TryRead(User) },

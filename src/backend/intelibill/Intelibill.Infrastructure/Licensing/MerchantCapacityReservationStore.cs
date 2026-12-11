@@ -33,18 +33,29 @@ internal sealed class MerchantCapacityReservationStore(
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var entered = await projection.EnterAsync(c.AccountId, c.RoutingShopId, ct);
         if (entered.IsError)
+        {
             return entered.Errors;
+        }
+
         if (!await projection.ConsumeAsync(proof, ct))
+        {
             return Error.Unauthorized("Capacity.Replayed");
+        }
+
         var prior = await PriorAsync(c, c.Phase, ct);
         if (prior is not null
                 && (prior.Digest != proof.Digest
                 || prior.EventId != c.EventId))
+        {
             return Error.Conflict("Capacity.CommandMismatch");
+        }
+
         if (prior is null)
         {
             if (!await DecideAsync(c, body, proof, ct))
+            {
                 return Error.Conflict("Capacity.CommandMismatch");
+            }
         }
         else
         {
@@ -65,7 +76,10 @@ internal sealed class MerchantCapacityReservationStore(
         }
 
         if (transportClock.GetUtcNow() >= proof.ExpiresAt)
+        {
             return Error.Unauthorized("Capacity.Replayed");
+        }
+
         await tx.CommitAsync(ct);
         return Result.Success;
     }
@@ -75,7 +89,11 @@ internal sealed class MerchantCapacityReservationStore(
         var facts = await ReadFenceAsync(c, ct);
         var now = EntitlementSnapshotsV1.Instant(businessClock);
         var reason = await RefusalAsync(c, facts, now, ct);
-        if (businessClock.GetUtcNow() >= c.ExpiresAt) reason = "ReservationExpired";
+        if (businessClock.GetUtcNow() >= c.ExpiresAt)
+        {
+            reason = "ReservationExpired";
+        }
+
         var outcome = reason is not null ? "NeedsReview" : c.Phase == CapacityReservationV1.Reserve ? "Reserved" : "Applied";
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var inserted = await db.Database.ExecuteSqlAsync($"""
@@ -85,14 +103,21 @@ internal sealed class MerchantCapacityReservationStore(
                 {proof.Digest},{facts.FenceHash},{outcome},{body},{proof.Assertion},{proof.PublicKey})
             ON CONFLICT DO NOTHING
             """, ct);
-        if (inserted != 1) return false;
+        if (inserted != 1)
+        {
+            return false;
+        }
+
         if (outcome == "Applied")
+        {
             // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.applied_shop_capacity(shop_id,account_id,term_id,affiliation_id,revision,applied_event,members,paid_through)
                 SELECT shop_id,{c.AccountId},{c.TermId},affiliation_id,{c.TargetRevision},{c.EventId},{c.Members},{c.PaidThrough}
                 FROM public.capacity_fence_shops({c.AccountId},{c.TermId})
                 """, ct);
+        }
+
         var ack = new CapacityReceiptV1(1, c.EventId, c.OrderId, c.AccountId, c.TermId, c.RoutingShopId,
             c.Phase, c.TargetRevision, proof.Digest, outcome, reason);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(ack, EntitlementSnapshotsV1.Json);
@@ -130,12 +155,18 @@ internal sealed class MerchantCapacityReservationStore(
     {
         if (now < c.StartsAt
                 || now >= c.ExpiresAt)
+        {
             return "ReservationExpired";
+        }
+
         if (!f.Coherent
                 || f.BindingHash != c.BindingHash
                 || f.Shops != c.ShopCount
                 || f.Revision != c.SourceRevision)
+        {
             return "SourceChanged";
+        }
+
         if (c.Phase == CapacityReservationV1.Consume)
         {
             var reserved = await PriorAsync(c, CapacityReservationV1.Reserve, ct);

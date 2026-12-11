@@ -32,18 +32,36 @@ internal static class AdminTotpAlgorithm
 
     internal static long? Match(ReadOnlySpan<byte> secret, string? otp, DateTimeOffset now, long? lastAccepted)
     {
-        if (otp is not { Length: 6 } || !otp.All(char.IsAsciiDigit)) return null;
+        if (otp is not { Length: 6 } || !otp.All(char.IsAsciiDigit))
+        {
+            return null;
+        }
+
         Span<byte> presented = stackalloc byte[6];
-        for (var i = 0; i < otp.Length; i++) presented[i] = (byte)otp[i];
+        for (var i = 0; i < otp.Length; i++)
+        {
+            presented[i] = (byte)otp[i];
+        }
+
         var current = now.ToUnixTimeSeconds() / 30;
         // Evaluate all three adjacent steps. A collision with a used step is a replay.
         long? match = null;
         var replay = false;
         for (var step = current - 1; step <= current + 1; step++)
         {
-            if (step < 0 || !Matches(secret, presented, step)) continue;
-            if (step <= lastAccepted) replay = true;
-            else match = step;
+            if (step < 0 || !Matches(secret, presented, step))
+            {
+                continue;
+            }
+
+            if (step <= lastAccepted)
+            {
+                replay = true;
+            }
+            else
+            {
+                match = step;
+            }
         }
         return replay ? null : match;
     }

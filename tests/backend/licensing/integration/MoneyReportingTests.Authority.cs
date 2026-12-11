@@ -65,9 +65,14 @@ public sealed partial class MoneyReportingTests
                      $"?from={from}&to=2028-02-01T00:00:00Z&currency=USD",
                      $"?from={from}&to=2028-02-01T00:00:00Z&currency=INR&accountId=not-a-guid",
                  })
+        {
             await AssertRefusedAsync(billing, Route + query, HttpStatusCode.BadRequest, "Reporting.InvalidFilter");
+        }
+
         foreach (var query in new[] { "&limit=0", "&limit=101", "&after=not-a-cursor" })
+        {
             await AssertRefusedAsync(billing, full + query, HttpStatusCode.BadRequest, "Reporting.InvalidPage");
+        }
     }
 
     /// <summary>A Billing grant narrowed to Support while the read waits on the identity lock yields no money.</summary>
@@ -102,23 +107,35 @@ public sealed partial class MoneyReportingTests
         await using var connection = new NpgsqlConnection(runtime.ConnectionString);
         await connection.OpenAsync();
         await using (var forge = new NpgsqlCommand("SELECT set_config('app.billing_money_report', 'on', false)", connection))
+        {
             await forge.ExecuteScalarAsync();
+        }
+
         await using var forged = new NpgsqlCommand("""
             SELECT (SELECT count(*) FROM verified_payments) + (SELECT count(*) FROM checkout_orders)
                 + (SELECT count(*) FROM refund_requests) + (SELECT count(*) FROM payment_events)
             """, connection);
         Assert.Equal(0L, (long)(await forged.ExecuteScalarAsync())!);
         await using (var forgeWriter = new NpgsqlCommand("SELECT set_config('app.billing_change_writer', 'on', false)", connection))
+        {
             await forgeWriter.ExecuteScalarAsync();
+        }
+
         await using (var cursor = new NpgsqlCommand("""
             SELECT (SELECT count(*) FROM public.billing_finance_cursor) + (SELECT count(*) FROM public.billing_change_versions)
                 + (SELECT count(*) FROM public.billing_actor_change_versions) + (SELECT count(*) FROM public.billing_order_actor_stamps)
             """, connection))
+        {
             Assert.Equal(0L, (long)(await cursor.ExecuteScalarAsync())!);
+        }
+
         await using (var sequence = new NpgsqlCommand("""
             SELECT has_sequence_privilege('public.billing_finance_cursor_revision_seq','SELECT, USAGE, UPDATE')
             """, connection))
+        {
             Assert.False((bool)(await sequence.ExecuteScalarAsync())!);
+        }
+
         await using var privileges = new NpgsqlCommand("""
             SELECT array[
                 has_function_privilege('billing_money_facts(uuid,uuid,uuid,text,timestamptz,timestamptz,timestamptz)', 'EXECUTE'),

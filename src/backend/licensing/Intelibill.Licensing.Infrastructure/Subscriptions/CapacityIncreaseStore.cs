@@ -48,7 +48,10 @@ internal sealed class CapacityIncreaseStore(LicensingDbContext db, TimeProvider 
             FROM public.capacity_change_quotes
             WHERE account_id={c.AccountId} AND quote_id={c.OrderId} AND term_id={c.TermId} AND outcome='Payable'
             """, ct);
-        if (inserted != 1) throw new InvalidOperationException("Verified capacity order has no retained quote.");
+        if (inserted != 1)
+        {
+            throw new InvalidOperationException("Verified capacity order has no retained quote.");
+        }
     }
 
     internal Task AppendAsync(CapacityReservationV1 c, CancellationToken ct)

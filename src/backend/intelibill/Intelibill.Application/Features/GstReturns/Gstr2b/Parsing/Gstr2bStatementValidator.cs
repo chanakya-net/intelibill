@@ -21,13 +21,19 @@ public static class Gstr2bStatementValidator
         }
 
         if (!statement.ReturnPeriod.IsValidGstPeriod || statement.ReturnPeriod != requested)
+        {
             return Errors.Gstr2b.StatementPeriodMismatch;
+        }
 
         if (statement.SchemaVersion?.Length > 20)
+        {
             return Errors.Gstr2b.StatementSchemaInvalid("version");
+        }
 
         if (statement.Documents.Count > MaxDocuments)
+        {
             return Errors.Gstr2b.DocumentLimitExceeded;
+        }
 
         var invalid = statement.Documents.Select((document, index) => (Document: document, Position: index + 1))
             .Where(entry => !IsValidDocument(entry.Document))

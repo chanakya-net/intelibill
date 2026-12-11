@@ -141,7 +141,10 @@ public sealed class PurchaseOrderSplitQueryAndPreparedStatementTests(PostgreSqlT
         await using var reader = await command.ExecuteReaderAsync();
         var statements = new List<string>();
         while (await reader.ReadAsync())
+        {
             statements.Add(reader.GetString(0));
+        }
+
         return statements;
     }
 
@@ -190,7 +193,9 @@ public sealed class PurchaseOrderSplitQueryAndPreparedStatementTests(PostgreSqlT
 
         var now = DateTimeOffset.UtcNow;
         for (var receiptIndex = 0; receiptIndex < 2; receiptIndex++)
+        {
             AddReceiptWithBatches(db, shopA.Id, userA.Id, supplier.Id, po, items, lines, receiptIndex, now);
+        }
 
         await db.SaveChangesAsync();
         return (shopA.Id, userA.Id, po.Id, shopB.Id, userB.Id);

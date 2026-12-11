@@ -19,10 +19,14 @@ public sealed class GetShopInvitationsQueryHandler(
     {
         var membership = await shopRepository.GetMembershipAsync(query.ActorUserId, query.ShopId, cancellationToken);
         if (membership is null || !membership.IsActive)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         if (membership.Role != ShopRole.Owner)
+        {
             return Errors.Shop.UserIsNotOwner;
+        }
 
         var now = clock.GetUtcNow();
         var invitations = await authority.GetInvitationsForShopAsync(query.ShopId, cancellationToken);

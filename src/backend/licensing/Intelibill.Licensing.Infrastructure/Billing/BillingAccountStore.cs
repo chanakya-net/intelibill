@@ -24,7 +24,9 @@ internal sealed class BillingAccountStore(LicensingDbContext db) : IBillingAccou
                 {account.CreationRequestHash}, {account.CreatedAt})
             """, cancellationToken), cancellationToken, ["pk_billing_accounts", "ix_billing_accounts_created_by_merchant_user_id_creation_key"]);
         if (inserted != 1)
+        {
             return false;
+        }
 
         // Raw SQL reason: Account bootstrap lacks SELECT authority until its owner exists; INSERT must not add a RETURNING read.
         await ReferenceInsert.RunAsync(db, "billing_account_members", () => db.Database.ExecuteSqlAsync($"""

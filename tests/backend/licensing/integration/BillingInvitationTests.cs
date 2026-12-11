@@ -52,10 +52,16 @@ public sealed partial class BillingInvitationTests(LicensingPostgreSqlFixture da
         catch
         {
             if (fixture is not null)
+            {
                 await fixture.DisposeAsync();
+            }
+
             keys?.Delete(recursive: true);
             if (ownsSlot)
+            {
                 leasedSlot.Dispose();
+            }
+
             throw;
         }
     }
@@ -121,7 +127,9 @@ public sealed partial class BillingInvitationTests(LicensingPostgreSqlFixture da
             finally
             {
                 if (ownsSlot)
+                {
                     slot.Dispose();
+                }
             }
         }
     }

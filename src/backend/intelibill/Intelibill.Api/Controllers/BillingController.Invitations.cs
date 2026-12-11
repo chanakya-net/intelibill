@@ -31,7 +31,10 @@ public sealed partial class BillingController
         [FromServices] IMerchantBillingInvitations invitations, CancellationToken cancellationToken)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await invitations.IssueAsync(caller, accountId,
             new(request.OperationKey, request.ExpectedOwnerRevision, request.RecipientKind, request.Recipient), cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Accepted(result.Value);
@@ -43,7 +46,10 @@ public sealed partial class BillingController
         [FromServices] IMerchantBillingInvitations invitations, CancellationToken cancellationToken)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await invitations.RosterAsync(caller, accountId, after, cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -54,7 +60,10 @@ public sealed partial class BillingController
         [FromServices] IMerchantBillingInvitations invitations, CancellationToken cancellationToken)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await invitations.InboxAsync(caller, after, cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
@@ -67,7 +76,10 @@ public sealed partial class BillingController
         [FromServices] IMerchantBillingInvitations invitations, CancellationToken cancellationToken)
     {
         if (ReadCaller() is not { } caller)
+        {
             return SessionInvalid();
+        }
+
         var result = await invitations.AcceptAsync(caller, invitationId, request.ExpectedInvitationRevision, request.DisplayName, cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }

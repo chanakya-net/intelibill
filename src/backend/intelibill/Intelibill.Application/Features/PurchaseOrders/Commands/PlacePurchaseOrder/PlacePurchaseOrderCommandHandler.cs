@@ -29,20 +29,30 @@ public sealed class PlacePurchaseOrderCommandHandler(
             cancellationToken);
 
         if (po is null)
+        {
             return Errors.PurchaseOrder.NotFound;
+        }
 
         if (po.Status != PurchaseOrderStatus.Draft)
+        {
             return Errors.PurchaseOrder.CannotPlaceNonDraft;
+        }
 
         if (po.SupplierId is null)
+        {
             return Errors.PurchaseOrder.SupplierRequired;
+        }
 
         var supplier = await supplierRepository.GetByIdAsync(po.SupplierId.Value, cancellationToken);
         if (supplier is null || supplier.ShopId != command.ActiveShopId || !supplier.IsActive || supplier.IsSystem)
+        {
             return Errors.PurchaseOrder.SupplierInvalidForPlacement;
+        }
 
         if (po.Lines.Count == 0)
+        {
             return Errors.PurchaseOrder.AtLeastOneLineRequired;
+        }
 
         po.UpdateSupplierDetails(supplier.Name, po.SupplierReference);
         po.Place(po.SupplierId.Value);

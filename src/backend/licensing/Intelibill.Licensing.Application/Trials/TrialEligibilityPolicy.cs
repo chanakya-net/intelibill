@@ -16,10 +16,16 @@ public static class TrialEligibilityPolicy
     public static string? CheckConsent(ShopTrialConsentV1 consent, ShopTrialPolicyV1 policy, TrialInterval term, DateTimeOffset at)
     {
         if (consent.AcceptedAt > at || at >= term.EndsAt)
+        {
             return "ConsentOutsideWindow";
+        }
+
         if (consent.Acceptance.PolicyId != policy.PolicyId || consent.Acceptance.PolicyRevision != policy.PolicyRevision ||
             consent.Acceptance.TermsVersion != policy.TermsVersion)
+        {
             return "PolicyChanged";
+        }
+
         return consent.ActiveMembers > policy.MemberCap ? "MemberCap" : null;
     }
 
@@ -36,7 +42,9 @@ public static class TrialEligibilityPolicy
         {
             active += edge.Delta;
             if (active >= cap)
+            {
                 return false;
+            }
         }
         return true;
     }

@@ -126,7 +126,10 @@ public sealed partial class RestrictionPropagationTests
         Assert.Equal("Security", status.GetProperty("suspension").GetProperty("mode").GetString());
         var enforced = status.TryGetProperty("enforcedSuspensionMode", out var mode);
         Assert.Equal(!observeOnly, enforced);
-        if (enforced) Assert.Equal("Security", mode.GetString());
+        if (enforced)
+        {
+            Assert.Equal("Security", mode.GetString());
+        }
     }
 
     private static async Task<(Guid Id, string Token)> SeedInvitationAsync(EntitlementDeliveryFixture fixture, Merchant shop, Merchant actor)

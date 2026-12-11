@@ -39,7 +39,9 @@ public static class PostingTransaction
         {
             var result = await action(cancellationToken);
             if (result.IsError)
+            {
                 return result;
+            }
 
             await commit(cancellationToken);
             committed = true;

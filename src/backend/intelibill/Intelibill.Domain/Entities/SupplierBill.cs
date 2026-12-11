@@ -73,15 +73,21 @@ public sealed class SupplierBill : BaseEntity
         DateTimeOffset createdAt)
     {
         if (supplier.IsSystem)
+        {
             return Errors.SupplierBill.SystemSupplierNotAllowed;
+        }
 
         if (!IsValidOriginalBill(supplier, input, originalBill))
+        {
             return Errors.SupplierBill.OriginalBillInvalid;
+        }
 
         var issuer = SupplierSnapshot.For(supplier, originalBill);
         var header = ValidateHeader(issuer, input, lines, originalBill?.PlaceOfSupplyStateCode);
         if (header.IsError)
+        {
             return header.Errors;
+        }
 
         var bill = Create(issuer, input, originalBill, header.Value, createdBy, createdAt);
         var localTaxIsUtgst = !bill.IsInterstate && header.Value.IsUnionTerritoryWithoutLegislature;
@@ -90,7 +96,9 @@ public sealed class SupplierBill : BaseEntity
         {
             var result = SupplierBillLine.Create(bill, bill._lines.Count + 1, line, localTaxIsUtgst);
             if (result.IsError)
+            {
                 return result.Errors;
+            }
 
             bill._lines.Add(result.Value);
         }
@@ -101,11 +109,15 @@ public sealed class SupplierBill : BaseEntity
     public ErrorOr<Success> Void(string reason, Guid actor, DateTimeOffset at)
     {
         if (Status is SupplierBillStatus.Voided)
+        {
             return Errors.SupplierBill.AlreadyVoided;
+        }
 
         var normalizedReason = reason?.Trim();
         if (normalizedReason is not { Length: >= 3 and <= MaxVoidReasonLength })
+        {
             return Errors.SupplierBill.VoidReasonInvalid;
+        }
 
         Status = SupplierBillStatus.Voided;
         VoidedAt = at.ToUniversalTime();
@@ -211,7 +223,9 @@ public sealed class SupplierBill : BaseEntity
         string? originalPlaceOfSupply)
     {
         if (issuer.RegistrationType is SupplierRegistrationType.Overseas or SupplierRegistrationType.Sez)
+        {
             return Errors.SupplierBill.ImportNotSupported;
+        }
 
         if (!GstStateCodes.IsKnown(issuer.StateCode)
             || (issuer.RegistrationType is SupplierRegistrationType.Regular && !Gstin.IsValid(issuer.Gstin)))
@@ -220,25 +234,39 @@ public sealed class SupplierBill : BaseEntity
         }
 
         if (!GstInwardDocumentFacts.IsDocumentNumber(input.SupplierDocumentNumber))
+        {
             return Errors.SupplierBill.DocumentNumberInvalid;
+        }
 
         if (input.SupplierDocumentDate.Year < 2 || input.SupplierDocumentDate > input.BookingDate)
+        {
             return Errors.SupplierBill.DocumentDateInvalid;
+        }
 
         if (lines.Count is < 1 or > MaxLines)
+        {
             return Errors.SupplierBill.LinesInvalid;
+        }
 
         if (!HasValidSource(input, lines))
+        {
             return Errors.SupplierBill.SourceInvalid;
+        }
 
         if (input.RoundOff is < -1m or > 1m || decimal.Round(input.RoundOff, 2) != input.RoundOff)
+        {
             return Errors.SupplierBill.RoundOffInvalid;
+        }
 
         if (!GstInwardDocumentFacts.IsRecipientProfileValid(input.RecipientTaxRegime, input.RecipientGstin, input.RecipientStateCode))
+        {
             return Errors.SupplierBill.RecipientProfileInvalid;
+        }
 
         if (!input.ReturnMonth.IsValidGstPeriod || input.ReturnMonth.Year > 9999 || input.Notes?.Trim().Length > MaxNotesLength)
+        {
             return Errors.SupplierBill.MetadataInvalid;
+        }
 
         if (!GstInwardDocumentFacts.IsSelfInvoiceValid(
                 input.ReverseCharge, input.ExternalSelfInvoiceNumber, input.ExternalSelfInvoiceDate, input.BookingDate))
@@ -262,7 +290,9 @@ public sealed class SupplierBill : BaseEntity
 
         var placeOfSupply = GstStateCodes.Find(statedPlaceOfSupply ?? originalPlaceOfSupply ?? input.RecipientStateCode);
         if (placeOfSupply is null)
+        {
             return Errors.SupplierBill.PlaceOfSupplyInvalid;
+        }
 
         return placeOfSupply;
     }
@@ -270,7 +300,9 @@ public sealed class SupplierBill : BaseEntity
     private static bool IsValidOriginalBill(Supplier supplier, SupplierBillInput input, SupplierBill? originalBill)
     {
         if (originalBill is null)
+        {
             return input.Source is not SupplierBillSource.SupplierReturnCredit;
+        }
 
         return input.DocumentType is not SupplierBillDocumentType.Invoice
             && originalBill.DocumentType is SupplierBillDocumentType.Invoice
@@ -282,15 +314,21 @@ public sealed class SupplierBill : BaseEntity
     private static bool HasValidSource(SupplierBillInput input, IReadOnlyList<SupplierBillLineInput> lines)
     {
         if (!Enum.IsDefined(input.DocumentType) || !Enum.IsDefined(input.PayableEffect))
+        {
             return false;
+        }
 
         if (input.Source is SupplierBillSource.SupplierReturnCredit)
+        {
             return input.SupplierReturnId.HasValue
                 && input.DocumentType is SupplierBillDocumentType.CreditNote
                 && input.PayableEffect is SupplierBillPayableEffect.Posted or SupplierBillPayableEffect.CarriedByReturnCredit;
+        }
 
         if (input.SupplierReturnId.HasValue || input.PayableEffect is SupplierBillPayableEffect.CarriedByReturnCredit)
+        {
             return false;
+        }
 
         return input.Source switch
         {

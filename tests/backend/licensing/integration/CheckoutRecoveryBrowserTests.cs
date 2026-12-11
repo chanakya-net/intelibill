@@ -102,7 +102,10 @@ public sealed class CheckoutRecoveryBrowserTests(LicensingPostgreSqlFixture data
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration, "--grep", "@" + phase })
+        {
             start.ArgumentList.Add(arg);
+        }
+
         start.Environment["NODE_PATH"] = Path.Combine(run.Frontend, "node_modules");
         start.Environment["CHECKOUT_RECOVERY_MERCHANT_WEB"] = origin;
         start.Environment["CHECKOUT_RECOVERY_OWNER"] = run.Owner;
@@ -147,12 +150,25 @@ public sealed class CheckoutRecoveryBrowserTests(LicensingPostgreSqlFixture data
         await process.Process.WaitForExitAsync(ct);
         await File.WriteAllTextAsync(Path.Combine(run.Evidence, "build-and-postgres.json"), JsonSerializer.Serialize(new
         {
-            sha, buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
-            original.Attempt, original.Key, original.Reference,
-            sessionsOnOriginalOrder = 1, separateFailedOrderSessions = 1, capturedPayments = 1, restartedHostedWorker = true,
-            verifiedPayments = 1, fulfilments = 1, paidTermFacts = 1, paidShopLinks = 1, acknowledgedShops = 1,
-            command = "bun x playwright test --config " + Configuration, phases = Phases,
-            passed = 3, skipped = 0, boundary = "Development simulator with real merchant/licensing APIs and PostgreSQL.",
+            sha,
+            buildId = ngsw.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
+            original.Attempt,
+            original.Key,
+            original.Reference,
+            sessionsOnOriginalOrder = 1,
+            separateFailedOrderSessions = 1,
+            capturedPayments = 1,
+            restartedHostedWorker = true,
+            verifiedPayments = 1,
+            fulfilments = 1,
+            paidTermFacts = 1,
+            paidShopLinks = 1,
+            acknowledgedShops = 1,
+            command = "bun x playwright test --config " + Configuration,
+            phases = Phases,
+            passed = 3,
+            skipped = 0,
+            boundary = "Development simulator with real merchant/licensing APIs and PostgreSQL.",
         }), ct);
     }
 
@@ -168,6 +184,8 @@ internal sealed class CheckoutRecoveryBrowserFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("CHECKOUT_RECOVERY_RUN_BROWSER") != "1")
+        {
             Skip = "Set CHECKOUT_RECOVERY_RUN_BROWSER=1 after building the shipping merchant application.";
+        }
     }
 }

@@ -27,7 +27,10 @@ public sealed class BankAccountsController : AuthenticatedControllerBase
     public async Task<IActionResult> GetBankAccounts(CancellationToken cancellationToken)
     {
         var shop = CheckShop();
-        if (shop is not null) return shop;
+        if (shop is not null)
+        {
+            return shop;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<IReadOnlyList<BankAccountDto>>>(
             new GetBankAccountsQuery(ActiveShopId!.Value),
@@ -43,7 +46,10 @@ public sealed class BankAccountsController : AuthenticatedControllerBase
     public async Task<IActionResult> AddBankAccount([FromBody] AddBankAccountRequest request, CancellationToken cancellationToken)
     {
         var shop = CheckShop();
-        if (shop is not null) return shop;
+        if (shop is not null)
+        {
+            return shop;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<BankAccountDto>>(
             new AddBankAccountCommand(
@@ -52,7 +58,8 @@ public sealed class BankAccountsController : AuthenticatedControllerBase
                 request.AccountNumber,
                 request.AccountType,
                 request.IfscCode,
-                request.AccountHolderName) { Session = SessionClaims.TryRead(User) },
+                request.AccountHolderName)
+            { Session = SessionClaims.TryRead(User) },
             cancellationToken);
 
         return result.ToActionResult(Ok);
@@ -65,7 +72,10 @@ public sealed class BankAccountsController : AuthenticatedControllerBase
     public async Task<IActionResult> UpdateBankAccount(Guid id, [FromBody] UpdateBankAccountRequest request, CancellationToken cancellationToken)
     {
         var shop = CheckShop();
-        if (shop is not null) return shop;
+        if (shop is not null)
+        {
+            return shop;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<BankAccountDto>>(
             new UpdateBankAccountCommand(
@@ -75,7 +85,8 @@ public sealed class BankAccountsController : AuthenticatedControllerBase
                 request.AccountNumber,
                 request.AccountType,
                 request.IfscCode,
-                request.AccountHolderName) { Session = SessionClaims.TryRead(User) },
+                request.AccountHolderName)
+            { Session = SessionClaims.TryRead(User) },
             cancellationToken);
 
         return result.ToActionResult(Ok);
@@ -88,7 +99,10 @@ public sealed class BankAccountsController : AuthenticatedControllerBase
     public async Task<IActionResult> DeleteBankAccount(Guid id, CancellationToken cancellationToken)
     {
         var shop = CheckShop();
-        if (shop is not null) return shop;
+        if (shop is not null)
+        {
+            return shop;
+        }
 
         var result = await Bus.InvokeAsync<ErrorOr<Deleted>>(
             new DeleteBankAccountCommand(id, ActiveShopId!.Value) { Session = SessionClaims.TryRead(User) },

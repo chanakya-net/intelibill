@@ -21,7 +21,7 @@ public class DeleteBankAccountCommandHandlerTests
         var shopId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
         var existingAccount = BankAccount.Create(shopId, "Bank", "Acc", BankAccountType.Savings, null, null);
-        
+
         _bankAccountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(existingAccount);
 
         var handler = new DeleteBankAccountCommandHandler(_bankAccountRepository, _setup.Access);

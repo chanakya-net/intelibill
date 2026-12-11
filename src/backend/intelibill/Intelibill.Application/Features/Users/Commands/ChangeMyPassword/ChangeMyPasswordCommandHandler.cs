@@ -32,24 +32,37 @@ public sealed class ChangeMyPasswordCommandHandler(
 
         var authority = await sessions.LockUserAuthorityAsync(command.UserId, cancellationToken);
         if (authority is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
+
         if (!authority.CanHoldSession)
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         var user = await userRepository.GetByIdAsync(command.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         // Guards against a user instance loaded before the lock being mistaken for the current one:
         // the password verified below has to be the one the lock is holding.
         if (user.SecurityVersion != authority.SecurityVersion)
+        {
             return Errors.Auth.SessionInvalidated;
+        }
 
         if (string.IsNullOrWhiteSpace(user.PasswordHash))
+        {
             return Errors.Auth.PasswordNotSet;
+        }
 
         if (!passwordHasher.Verify(command.CurrentPassword, user.PasswordHash))
+        {
             return Errors.Auth.InvalidCurrentPassword;
+        }
 
         user.UpdatePassword(passwordHasher.Hash(command.NewPassword));
         userRepository.Update(user);
@@ -63,7 +76,9 @@ public sealed class ChangeMyPasswordCommandHandler(
 
         // Only a verified address hears about it: an unverified one was never proven to be theirs.
         if (mail.Enabled && user.IsEmailVerified && !string.IsNullOrWhiteSpace(user.Email))
+        {
             mail.QueuePasswordChangedNotice(user.Email);
+        }
 
         identityAudit?.Stage(new StagedIdentityAuditEvent(
             user.Id,

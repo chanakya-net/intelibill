@@ -140,7 +140,9 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
 
         var returns = new List<SaleReturn>();
         for (var i = 0; i < 3; i++)
+        {
             returns.Add(await LoadReturnAsync(await RecordReturnAsync(shop, sale, ReturnPayoutDestination.Refund, Line(sale.LineId, quantity: 1m))));
+        }
 
         Assert.All(returns, r => Assert.Equal(ReturnAccountingStatus.Balanced, r.AccountingStatus));
         Assert.Equal([11.81m, 11.82m, 11.81m], returns.Select(r => r.TotalRefundAmount).ToArray());
@@ -162,7 +164,9 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
         var sale = await SellGoodsAsync(shop);
         var returnId = await RecordReturnAsync(shop, sale, ReturnPayoutDestination.Refund, Line(sale.LineId));
         using (var voided = await SendAsync(shop, HttpMethod.Post, $"/api/sales/returns/{returnId}/void", new { reason = "Wrong invoice" }))
+        {
             Assert.Equal(HttpStatusCode.NoContent, voided.StatusCode);
+        }
 
         // Sold and returned in June, voided in July.
         await ExecuteAsync(db => db.Database.ExecuteSqlAsync(
@@ -317,7 +321,10 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
         using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", shop.Token);
         if (body is not null)
+        {
             request.Content = JsonContent.Create(body);
+        }
+
         return await shop.Client.SendAsync(request);
     }
 

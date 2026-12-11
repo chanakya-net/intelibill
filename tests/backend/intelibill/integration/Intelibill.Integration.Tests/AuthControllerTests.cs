@@ -67,13 +67,17 @@ public sealed class AuthControllerTests(PostgreSqlTestFixture fixture) : IAsyncL
         var email = UniqueEmail();
         await client.EnrollAsync(new
         {
-            email, password = "Pass123!Aa", firstName = "Test", lastName = "User",
+            email,
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "User",
             phoneNumber = $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}"
         });
 
         var response = await client.PostAsJsonAsync("/api/auth/login", new
         {
-            identifier = email, password = "Pass123!Aa"
+            identifier = email,
+            password = "Pass123!Aa"
         });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -89,13 +93,17 @@ public sealed class AuthControllerTests(PostgreSqlTestFixture fixture) : IAsyncL
         var email = UniqueEmail();
         await client.EnrollAsync(new
         {
-            email, password = "Pass123!Aa", firstName = "Test", lastName = "User",
+            email,
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "User",
             phoneNumber = $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}"
         });
 
         var response = await client.PostAsJsonAsync("/api/auth/login", new
         {
-            identifier = email, password = "WrongPassword!"
+            identifier = email,
+            password = "WrongPassword!"
         });
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -206,7 +214,10 @@ public sealed class AuthControllerTests(PostgreSqlTestFixture fixture) : IAsyncL
         using var client = CreateClient();
         var registerResponse = await client.EnrollAsync(new
         {
-            email = UniqueEmail(), password = "Pass123!Aa", firstName = "Test", lastName = "User",
+            email = UniqueEmail(),
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "User",
             phoneNumber = $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}"
         });
         var registerBody = await registerResponse.Content.ReadFromJsonAsync<JsonElement>();
@@ -242,7 +253,10 @@ public sealed class AuthControllerTests(PostgreSqlTestFixture fixture) : IAsyncL
         using var client = CreateClient();
         var registerResponse = await client.EnrollAsync(new
         {
-            email = UniqueEmail(), password = "Pass123!Aa", firstName = "Test", lastName = "User",
+            email = UniqueEmail(),
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "User",
             phoneNumber = $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}"
         });
         var body = await registerResponse.Content.ReadFromJsonAsync<JsonElement>();
@@ -259,7 +273,10 @@ public sealed class AuthControllerTests(PostgreSqlTestFixture fixture) : IAsyncL
         using var client = CreateClient();
         var registerResponse = await client.EnrollAsync(new
         {
-            email = UniqueEmail(), password = "Pass123!Aa", firstName = "Test", lastName = "User",
+            email = UniqueEmail(),
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "User",
             phoneNumber = $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}"
         });
         var body = await registerResponse.Content.ReadFromJsonAsync<JsonElement>();

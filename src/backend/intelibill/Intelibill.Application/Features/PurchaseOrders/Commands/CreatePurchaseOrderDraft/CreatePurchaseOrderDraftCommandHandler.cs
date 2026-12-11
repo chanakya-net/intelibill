@@ -49,7 +49,9 @@ public sealed class CreatePurchaseOrderDraftCommandHandler(
         {
             supplier = await supplierRepository.GetByIdAsync(supplierId, cancellationToken);
             if (supplier is null || supplier.ShopId != command.ActiveShopId)
+            {
                 return Errors.Supplier.SupplierNotFound;
+            }
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -69,10 +71,15 @@ public sealed class CreatePurchaseOrderDraftCommandHandler(
         var lines = await PurchaseOrderDraftLines.ValidateAsync(command.ActiveShopId,
             command.Lines.Select(line => (line.ItemId, line.Description, line.ExpectedQuantity, line.UnitCost)),
             itemRepository, cancellationToken);
-        if (lines.IsError) return lines.Errors;
+        if (lines.IsError)
+        {
+            return lines.Errors;
+        }
 
         foreach (var line in lines.Value)
+        {
             po.AddLine(line.ItemId, line.Description, line.ExpectedQuantity, line.UnitCost);
+        }
 
         await purchaseOrderRepository.AddAsync(po, cancellationToken);
         return po;

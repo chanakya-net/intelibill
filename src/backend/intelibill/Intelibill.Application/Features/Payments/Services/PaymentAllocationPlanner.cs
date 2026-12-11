@@ -33,38 +33,56 @@ internal sealed class PaymentAllocationPlanner(IInvoiceBalanceReader balanceRead
         CancellationToken cancellationToken)
     {
         if (requests.Count == 0)
+        {
             return Array.Empty<PaymentAllocation>();
+        }
 
         var shapeErrors = ValidateShape(requests);
         if (shapeErrors.Count > 0)
+        {
             return shapeErrors;
+        }
 
         if (requests.Any(request => !receipt.CanSettle(request.TargetType ?? receipt.AllocationTargetType)))
+        {
             return Domain.Common.Errors.Payment.AllocationTargetTypeInvalid;
+        }
+
         var outstanding = await ReadOutstandingAsync(receipt, requests, cancellationToken);
 
         var errors = new List<Error>();
         foreach (var request in requests)
         {
             if (!outstanding.TryGetValue((request.TargetType ?? receipt.AllocationTargetType, request.TargetId), out var open))
+            {
                 errors.Add(Errors.Payment.AllocationTargetNotFound(request.TargetId));
+            }
             else if (request.Amount > open)
+            {
                 errors.Add(Errors.Payment.AllocationExceedsOutstanding(request.TargetId, open));
+            }
         }
 
         if (errors.Count > 0)
+        {
             return errors;
+        }
 
         var unallocated = receipt.Amount - alreadyAllocated;
         if (requests.Sum(r => r.Amount) > unallocated)
+        {
             return Errors.Payment.AllocationExceedsReceipt(Math.Max(0m, unallocated));
+        }
 
         var allocations = new List<PaymentAllocation>(requests.Count);
         foreach (var request in requests)
         {
             var allocation = PaymentAllocation.Create(receipt, request.TargetId, request.Amount, actorUserId, request.TargetType);
             if (allocation.IsError)
+            {
                 return allocation.Errors;
+            }
+
             allocations.Add(allocation.Value);
         }
 
@@ -93,7 +111,9 @@ internal sealed class PaymentAllocationPlanner(IInvoiceBalanceReader balanceRead
                 _ => [],
             };
             foreach (var balance in balances)
+            {
                 outstanding.Add((group.Key, balance.Id), balance.Amount);
+            }
         }
 
         return outstanding;
@@ -103,16 +123,22 @@ internal sealed class PaymentAllocationPlanner(IInvoiceBalanceReader balanceRead
     {
         var errors = new List<Error>();
         if (requests.Count > MaxAllocationsPerRequest)
+        {
             errors.Add(Errors.Payment.TooManyAllocations(MaxAllocationsPerRequest));
+        }
 
         foreach (var request in requests)
         {
             if (request.Amount <= 0m || decimal.Round(request.Amount, 2) != request.Amount)
+            {
                 errors.Add(Errors.Payment.AllocationAmountInvalid);
+            }
         }
 
         foreach (var duplicate in requests.GroupBy(r => r.TargetId).Where(g => g.Count() > 1))
+        {
             errors.Add(Errors.Payment.DuplicateAllocationTarget(duplicate.Key));
+        }
 
         return errors;
     }

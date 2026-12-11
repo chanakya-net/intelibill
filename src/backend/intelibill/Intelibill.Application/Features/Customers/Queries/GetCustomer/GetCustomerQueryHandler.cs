@@ -15,7 +15,11 @@ public sealed class GetCustomerQueryHandler(ICustomerRepository customers, ICust
     public async Task<ErrorOr<CustomerDto>> HandleAsync(GetCustomerQuery query, CancellationToken cancellationToken)
     {
         var customer = await customers.GetByShopAndIdAsync(query.ShopId, query.CustomerId, cancellationToken);
-        if (customer is null) return Errors.Customer.CustomerNotFound;
+        if (customer is null)
+        {
+            return Errors.Customer.CustomerNotFound;
+        }
+
         var enriched = await new GetCustomersQueryHandler(customers, ledger, sales, shops, clock).EnrichAsync(query.ShopId, [customer], cancellationToken);
         return enriched.IsError ? enriched.Errors : enriched.Value[0].ToErrorOr();
     }

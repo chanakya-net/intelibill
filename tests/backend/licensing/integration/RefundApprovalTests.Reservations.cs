@@ -109,10 +109,18 @@ public sealed partial class RefundApprovalTests
         Assert.Equal(12000L, (decimal)(await fixture.ScalarAsync("SELECT sum(amount_paise) FROM public.refund_approvals"))!);
         await RecordAsync("concurrent-approvals", new
         {
-            verifiedPaise = 12000, firstRequestedPaise = 8000, secondRequestedPaise = 7000, backendsBlockedByReceiptHolder = blocked,
-            firstStatus = (int)a.StatusCode, secondStatus = (int)b.StatusCode, loserCode = "Refund.PreviewStale",
-            loserAfterRefresh = "Refund.AmountExceedsRemaining", exactRemainderApprovedPaise = remaining,
-            extraPaisaRefused = true, approvals = await fixture.CountAsync("refund_approvals"), reservedTotalPaise = 12000,
+            verifiedPaise = 12000,
+            firstRequestedPaise = 8000,
+            secondRequestedPaise = 7000,
+            backendsBlockedByReceiptHolder = blocked,
+            firstStatus = (int)a.StatusCode,
+            secondStatus = (int)b.StatusCode,
+            loserCode = "Refund.PreviewStale",
+            loserAfterRefresh = "Refund.AmountExceedsRemaining",
+            exactRemainderApprovedPaise = remaining,
+            extraPaisaRefused = true,
+            approvals = await fixture.CountAsync("refund_approvals"),
+            reservedTotalPaise = 12000,
         });
     }
 
@@ -154,14 +162,20 @@ public sealed partial class RefundApprovalTests
         var catalogue = fixture.Checkout.Trial.Catalogue;
         var seeds = new List<string>();
         using (var owner = await catalogue.SignInOwnerAsync())
+        {
             foreach (var email in emails)
             {
                 seeds.Add(await catalogue.EnrollOperatorAsync(owner, email));
                 await CatalogueAdminFixture.GrantAsync(owner, email, email.StartsWith("support", StringComparison.Ordinal) ? "support" : "billing");
             }
+        }
+
         var sessions = new List<SessionRefreshCookieBrowser>();
         foreach (var (email, seed) in emails.Zip(seeds))
+        {
             sessions.Add(await catalogue.SignInOperatorAsync(seed, email));
+        }
+
         return [.. sessions];
     }
 
@@ -196,7 +210,11 @@ public sealed partial class RefundApprovalTests
             {
                 blocked = (long)(await fixture.ScalarAsync(
                     $"SELECT count(*) FROM pg_stat_activity WHERE {pid} = ANY(pg_blocking_pids(pid))"))!;
-                if (blocked >= expected) return blocked;
+                if (blocked >= expected)
+                {
+                    return blocked;
+                }
+
                 await Task.Delay(20);
             }
             return blocked;
@@ -214,7 +232,10 @@ public sealed partial class RefundApprovalTests
     {
         public void Dispose()
         {
-            foreach (var item in items) item.Dispose();
+            foreach (var item in items)
+            {
+                item.Dispose();
+            }
         }
     }
 }

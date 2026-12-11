@@ -59,7 +59,10 @@ internal sealed partial class ScheduledCapacityReductionStore
         var stored = await FindScheduleAsync(s.AccountId, s.TermId, s.ScheduleId, ct);
         if (stored is null
                 || stored.Schedule.OrderId is null)
+        {
             return false;
+        }
+
         var expectedShops = shops
             .Select(
                 shop => new ReductionManifestShopV1(
@@ -88,7 +91,10 @@ internal sealed partial class ScheduledCapacityReductionStore
                 || stored.Schedule.State != "Funded"
                 || stored.Schedule.EffectiveAt > now
                 || stored.Schedule.OrderId is null)
+        {
             return false;
+        }
+
         var s = stored.Schedule;
         var source = await quotes.SourceAsync(account, s.TermId, now, ct);
         if (source is not { CompleteEvidence: true, Superseded: false, Closed: false, CancellationRevision: var rev }
@@ -142,7 +148,10 @@ internal sealed partial class ScheduledCapacityReductionStore
             .Where(x => x.Retained).ToArray();
         if (retained.Length == 0
                 || s.OrderId is not { } orderId)
+        {
             return false;
+        }
+
         var routingShop = retained[0].ShopId;
         var sourceDigest = ReductionTransportV1.BindingDigest(ordered
             .Select(x => (x.ShopId, x.AffiliationRequestId)));
@@ -272,6 +281,7 @@ internal sealed partial class ScheduledCapacityReductionStore
             ON CONFLICT DO NOTHING
             """, ct);
         if (cases == 1)
+        {
             // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.payment_events (event_id, account_id, order_id, attempt_id, kind, recorded_at)
@@ -279,5 +289,6 @@ internal sealed partial class ScheduledCapacityReductionStore
                 FROM public.scheduled_capacity_reductions
                 WHERE account_id = {account} AND schedule_id = {scheduleId} AND attempt_id IS NOT NULL
                 """, ct);
+        }
     }
 }

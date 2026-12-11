@@ -74,7 +74,9 @@ public sealed class RateBudgetFactory(
             {
                 Add(subject, policyId, material, budget.Limit, budget.PeriodInMinutes * 60, 0);
                 if (budget.DailyLimit > 0)
+                {
                     Add(subject, DestinationDailyPolicyId, material, budget.DailyLimit, SecondsPerDay, 0);
+                }
             }
         }
 
@@ -84,7 +86,9 @@ public sealed class RateBudgetFactory(
     private void Add(List<RateBudget> budgets, string policyId, string material, int limit, int windowSeconds, int backoffSeconds)
     {
         foreach (var key in hasher.Hash($"{policyId}\n{material}"))
+        {
             budgets.Add(new RateBudget(policyId, key, limit, windowSeconds, backoffSeconds));
+        }
     }
 
     private static string RoutePolicyId(ActionExecutingContext context)
@@ -108,7 +112,9 @@ public sealed class RateBudgetFactory(
     private static string? UserMaterial(ClaimsPrincipal user)
     {
         if (user.Identity?.IsAuthenticated != true)
+        {
             return null;
+        }
 
         var id = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value;
         return string.IsNullOrWhiteSpace(id) ? null : $"user:{id}";
@@ -117,13 +123,19 @@ public sealed class RateBudgetFactory(
     internal static string NormalizeAddress(IPAddress? address)
     {
         if (address is null)
+        {
             return "unknown";
+        }
 
         if (address.IsIPv4MappedToIPv6)
+        {
             address = address.MapToIPv4();
+        }
 
         if (address.AddressFamily != AddressFamily.InterNetworkV6)
+        {
             return address.ToString();
+        }
 
         var bytes = address.GetAddressBytes();
         Array.Clear(bytes, 8, 8);
@@ -136,7 +148,9 @@ public sealed class RateBudgetFactory(
         // has no subject budget, and the request budget above still applies to it.
         var source = context.ActionArguments.Values.OfType<IRateLimitSubject>().FirstOrDefault();
         if (source is not null)
+        {
             return NormalizeSubject(source.Subject);
+        }
 
         // An account action with no named account is one on the signed-in account itself.
         return kind == RateLimitSubject.Account ? UserMaterial(context.HttpContext.User) : null;
@@ -145,14 +159,20 @@ public sealed class RateBudgetFactory(
     private string? NormalizeSubject(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return null;
+        }
 
         var trimmed = value.Trim();
         if (trimmed.Contains('@', StringComparison.Ordinal))
+        {
             return $"email:{trimmed.ToLowerInvariant()}";
+        }
 
         if (PhoneNumberFormat.TryNormalize(trimmed, phonePolicy.DefaultCountryCode, out var e164))
+        {
             return $"phone:{e164}";
+        }
 
         return $"raw:{trimmed.ToLowerInvariant()}";
     }

@@ -17,9 +17,15 @@ public sealed class ClosureProposalViews(IClosureStore store, ApplicationClock c
         var proposal = await store.ProposalAsync(account, id, now, ct);
         var target = proposal?.Targets.SingleOrDefault(row => row.ShopId == shop && row.AffiliationRequestId == affiliation);
         if (proposal is null || target is null || proposal.ExpiresAt <= now || await store.AccountClosedAsync(account, ct))
+        {
             return Errors.Closure.ProposalUnavailable;
+        }
+
         if ((await store.TargetsAsync(account, shop, ct)).SingleOrDefault() != target)
+        {
             return Errors.Closure.ReviewChanged;
+        }
+
         var notices = await store.ReadNoticesAsync(account, proposal.Id, ct);
         return new OwnerClosureProposalV1(proposal.Id, account, proposal.ScopeDigest, proposal.ExpiresAt, proposal.Targets.Length,
             target, notices.Contains(shop));

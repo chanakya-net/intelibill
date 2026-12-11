@@ -36,7 +36,9 @@ internal sealed partial class GstCatalogueScanWorker(
         {
             Task[] running;
             lock (_inFlightLock)
+            {
                 running = [.. _inFlight];
+            }
 
             if (running.Length > 0)
             {
@@ -84,12 +86,17 @@ internal sealed partial class GstCatalogueScanWorker(
 
             var task = Task.Run(() => RunClaimedAsync(claimed, stoppingToken), CancellationToken.None);
             lock (_inFlightLock)
+            {
                 _inFlight.Add(task);
+            }
+
             _ = task.ContinueWith(
                 completed =>
                 {
                     lock (_inFlightLock)
+                    {
                         _inFlight.Remove(completed);
+                    }
                 },
                 TaskScheduler.Default);
         }

@@ -35,7 +35,11 @@ internal sealed partial class ComplimentaryGrantStore(
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             await db.SetLockTimeoutAsync(LockWait.Brief, ct);
             var result = await operation(ct);
-            if (!result.IsError) await transaction.CommitAsync(ct);
+            if (!result.IsError)
+            {
+                await transaction.CommitAsync(ct);
+            }
+
             return result;
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected)
@@ -78,8 +82,10 @@ internal sealed partial class ComplimentaryGrantStore(
     public async Task LockShopsAsync(IEnumerable<Guid> shops, CancellationToken ct)
     {
         foreach (var shop in shops.Distinct().Order())
+        {
             // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
             await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended('g' || {shop}::text, 0))", ct);
+        }
     }
 
     public async Task<IReadOnlyList<GrantShopCoverage>> ReadShopCoverageAsync(Guid account, IReadOnlyList<GrantShopSource> shops,
@@ -186,7 +192,10 @@ internal sealed partial class ComplimentaryGrantStore(
                 (Guid?)r.PaymentOrderId))
             .ToListAsync(ct);
         if (rows is not [var row])
+        {
             return null;
+        }
+
         var shops = await (
             from l in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.ComplimentaryGrantShopRecord>()
             .AsNoTracking()
@@ -225,7 +234,9 @@ internal sealed partial class ComplimentaryGrantStore(
     {
         await SaveCoreAsync(grant, ct);
         foreach (var shop in grant.Shops.OrderBy(shop => shop.ShopId))
+        {
             await publisher.PublishAsync(grant.AccountId, shop.ShopId, ct);
+        }
     }
 
     internal async Task SaveCoreAsync(StoredComplimentaryGrant grant, CancellationToken ct)
@@ -242,6 +253,7 @@ internal sealed partial class ComplimentaryGrantStore(
             }
         }
         else
+        {
             await db.Set<ComplimentaryGrantScopeRecord>()
                 .Where(
                     persistedRow => (persistedRow.AccountId == grant.AccountId
@@ -250,6 +262,8 @@ internal sealed partial class ComplimentaryGrantStore(
                     setters => setters
                 .SetProperty(persistedRow => persistedRow.Revision, version),
                     ct);
+        }
+
         await ReferenceInsert.RunAsync(
                 db,
                 "complimentary_grants",
@@ -292,7 +306,10 @@ internal sealed partial class ComplimentaryGrantStore(
         }
 
         if (facts.PaymentOrderId is { } order)
+        {
             await LinkAdjustmentAsync(grant, order, ct);
+        }
+
         await db.CheckDeferredConstraintsAsync(ct);
     }
 

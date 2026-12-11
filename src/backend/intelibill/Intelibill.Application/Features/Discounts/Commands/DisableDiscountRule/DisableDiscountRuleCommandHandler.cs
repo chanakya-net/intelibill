@@ -26,17 +26,26 @@ public sealed class DisableDiscountRuleCommandHandler(
     {
         var user = await userRepository.GetByIdAsync(command.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(command.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(command.UserId, command.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
+
         if (membership.Role is not (ShopRole.Owner or ShopRole.Manager))
+        {
             return Errors.Shop.PermissionDenied;
+        }
 
         var result = await PostingTransaction.RunAndSaveAsync<DiscountRule>(unitOfWork,
             ct => WriteAsync(command, ct), cancellationToken);
@@ -47,19 +56,32 @@ public sealed class DisableDiscountRuleCommandHandler(
     {
         var lease = await licenceFence.EnterForSessionAsync(authority, command.Session, command.UserId,
             command.ShopId, LicenceAction.SourceCorrection, cancellationToken);
-        if (lease.IsError) return lease.Errors;
-        if (lease.Value.CurrentDecision().EnforcedDenial() is { } denial) return denial;
+        if (lease.IsError)
+        {
+            return lease.Errors;
+        }
+
+        if (lease.Value.CurrentDecision().EnforcedDenial() is { } denial)
+        {
+            return denial;
+        }
 
         var rule = await discountRuleRepository.GetByIdAsync(command.RuleId, cancellationToken);
         if (rule is null || rule.ShopId != command.ShopId)
+        {
             return Errors.Discount.DiscountRuleNotFound;
+        }
 
         if (lease.Value.CurrentDecision().ExistingSourceDenial(rule.CreatedAt) is { } sourceDenial)
+        {
             return sourceDenial;
+        }
 
         var result = rule.Disable(command.Reason, DateTimeOffset.UtcNow, command.UserId);
         if (result.IsError)
+        {
             return result.Errors;
+        }
 
         discountRuleRepository.Update(rule);
 

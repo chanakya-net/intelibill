@@ -14,7 +14,11 @@ internal sealed class AdminMfaVerifier(AdminMfaStore store, AdminMfaKeys keys, T
     internal static ErrorOr<AdminMfaProof> ConsumeStep(AdminMfaKeys keys, AdminTotp totp, string? otp, DateTimeOffset now)
     {
         var match = AdminMfaEnrollmentService.VerifyStep(keys, totp, otp, now);
-        if (match.IsError) return match.Errors;
+        if (match.IsError)
+        {
+            return match.Errors;
+        }
+
         totp.AcceptStep(match.Value);
         return new AdminMfaProof(now);
     }
@@ -24,11 +28,23 @@ internal sealed class AdminMfaVerifier(AdminMfaStore store, AdminMfaKeys keys, T
         WithEnrolledAsync(provedAdminId, async (totp, now) =>
         {
             var normalized = AdminRecoveryRules.NormalizeCode(recoveryCode);
-            if (normalized is null) return Errors.Mfa.InvalidRecoveryCode;
+            if (normalized is null)
+            {
+                return Errors.Mfa.InvalidRecoveryCode;
+            }
+
             var digest = keys.HashRecovery(totp, normalized);
-            if (digest is null) return Errors.Mfa.KeyUnavailable;
+            if (digest is null)
+            {
+                return Errors.Mfa.KeyUnavailable;
+            }
+
             var code = await store.ReadRecoveryAsync(provedAdminId, digest, cancellationToken);
-            if (code is null) return Errors.Mfa.InvalidRecoveryCode;
+            if (code is null)
+            {
+                return Errors.Mfa.InvalidRecoveryCode;
+            }
+
             code.Consume(now);
             totp.ResetAttempts();
             return new AdminMfaProof(now);
@@ -39,11 +55,23 @@ internal sealed class AdminMfaVerifier(AdminMfaStore store, AdminMfaKeys keys, T
         CancellationToken cancellationToken) =>
         store.WithAdminShareAsync<AdminMfaProof>(adminId, async admin =>
         {
-            if (admin.MfaEnrolledAt is null || admin.DeactivatedAt is not null) return Errors.Mfa.Unavailable;
+            if (admin.MfaEnrolledAt is null || admin.DeactivatedAt is not null)
+            {
+                return Errors.Mfa.Unavailable;
+            }
+
             var totp = await store.LockTotpAsync(adminId, cancellationToken);
-            if (totp?.LastAcceptedStep is null) return Errors.Mfa.Unavailable;
+            if (totp?.LastAcceptedStep is null)
+            {
+                return Errors.Mfa.Unavailable;
+            }
+
             var now = clock.GetUtcNow();
-            if (CheckBudget(totp, now) is { } error) return error;
+            if (CheckBudget(totp, now) is { } error)
+            {
+                return error;
+            }
+
             return await operation(totp, now);
         }, cancellationToken);
 

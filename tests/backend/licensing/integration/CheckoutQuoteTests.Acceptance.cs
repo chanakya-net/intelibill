@@ -49,7 +49,9 @@ public sealed partial class CheckoutQuoteTests
         var (payer, account, command) = await PrepareAsync(fixture);
 
         for (var attempt = 0; attempt < 30; attempt++)
+        {
             await CreateQuoteAsync(payer.Client, account, command with { OperationKey = Guid.NewGuid() });
+        }
 
         using var limited = await payer.Client.PostAsJsonAsync(OrdersPath(account),
             command with { OperationKey = Guid.NewGuid() });
@@ -100,7 +102,9 @@ public sealed partial class CheckoutQuoteTests
             await CatalogueAdminFixture.ProofAsync(manager));
         Assert.Equal(HttpStatusCode.OK, retired.StatusCode);
         if (quote.PlanVersionId == fixture.DefaultPlanVersionId)
+        {
             fixture.DefaultPlanRetired = true;
+        }
     }
 
     internal static Task<ShopTrialFixture> StartCheckoutAsync(

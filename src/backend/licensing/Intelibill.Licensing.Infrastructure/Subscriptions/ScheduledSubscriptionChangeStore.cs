@@ -109,7 +109,10 @@ internal sealed partial class ScheduledSubscriptionChangeStore(LicensingDbContex
         }
 
         if (await AppendShopsAsync(source, change, at, ct) != source.Shops.Length)
+        {
             return false;
+        }
+
         await AppendReceiptAsync(proof, row.AccountId, change, operationKey, payloadHash, source.SourceHash, ct);
         return true;
     }
@@ -144,7 +147,10 @@ internal sealed partial class ScheduledSubscriptionChangeStore(LicensingDbContex
                 AND s.revision = {withdrawal.Revision - 1} AND s.recorded_at <= {withdrawal.At}
             """, ct);
         if (appended != 1)
+        {
             return false;
+        }
+
         await AppendReceiptAsync(proof, withdrawal.AccountId, withdrawal.Change, withdrawal.OperationKey,
             withdrawal.PayloadHash, withdrawal.SourceHash, ct);
         return true;
@@ -164,6 +170,8 @@ internal sealed partial class ScheduledSubscriptionChangeStore(LicensingDbContex
             WHERE m.account_id = {account} AND m.merchant_user_id = {proof.ActorId} AND m.status = 1 AND m.role IN (1, 2)
             """, ct);
         if (written != 1)
+        {
             throw new InvalidOperationException("Cancellation acceptance has no live Owner or Manager membership.");
+        }
     }
 }

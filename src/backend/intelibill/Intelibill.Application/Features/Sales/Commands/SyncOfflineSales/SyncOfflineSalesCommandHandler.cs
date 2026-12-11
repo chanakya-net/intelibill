@@ -37,10 +37,16 @@ public sealed class SyncOfflineSalesCommandHandler(
         CancellationToken cancellationToken)
     {
         var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
-        if (actor is null) return Errors.Auth.UserNotFound;
+        if (actor is null)
+        {
+            return Errors.Auth.UserNotFound;
+        }
 
         var membership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ShopId && sm.IsActive);
-        if (membership is null) return Errors.Shop.MembershipNotFound;
+        if (membership is null)
+        {
+            return Errors.Shop.MembershipNotFound;
+        }
 
         var deviceId = command.DeviceId.Trim();
         var now = timeProvider.GetUtcNow();
@@ -67,14 +73,18 @@ public sealed class SyncOfflineSalesCommandHandler(
         CancellationToken cancellationToken)
     {
         if (OfflineSaleSyncHelpers.CheckIdentity(sale, out var normalizedId, out var invNum) is { } identityError)
+        {
             return OfflineSaleSyncHelpers.BuildErrorResult(normalizedId, identityError);
+        }
 
         var (candidate, incomingLease) = await receiptReader.ReadCandidateAsync(
             command, sale, deviceId, normalizedId, invNum, now, cancellationToken);
 
         var recorded = await CommitReceiptAsync(command.ShopId, deviceId, candidate, cancellationToken);
         if (recorded.IsError)
+        {
             return OfflineSaleSyncHelpers.BuildErrorResult(normalizedId, recorded.FirstError);
+        }
 
         return await ProcessCommittedReceiptAsync(
             command, actorRole, recorded.Value, new SubmittedReceipt(candidate.PayloadHash, sale),
@@ -108,7 +118,9 @@ public sealed class SyncOfflineSalesCommandHandler(
         finally
         {
             if (open)
+            {
                 await AbandonAsync(CancellationToken.None);
+            }
         }
     }
 
@@ -142,7 +154,9 @@ public sealed class SyncOfflineSalesCommandHandler(
         finally
         {
             if (open)
+            {
                 await AbandonAsync(CancellationToken.None);
+            }
         }
     }
 
@@ -161,7 +175,9 @@ public sealed class SyncOfflineSalesCommandHandler(
             initialReceipt.DeviceId,
             cancellationToken);
         if (lockOutcome == RowLockOutcome.TimedOut)
+        {
             return await RefuseAsync(initialReceipt.ClientSaleId, Errors.Reconciliation.ConcurrentChange, cancellationToken);
+        }
 
         var submission = await offlineSubmissionRepository.GetTrackedByIdAsync(command.ShopId, initialReceipt.Id, cancellationToken)
             ?? initialReceipt;
@@ -172,7 +188,9 @@ public sealed class SyncOfflineSalesCommandHandler(
         var storedSale = OfflineSubmissionPayload.TryReadValidatedSync(
             command.ShopId, submission, submittedReceipt.PayloadHash, submittedReceipt.Command);
         if (storedSale is null)
+        {
             return await HoldCorruptedPayloadAsync(hold, now, cancellationToken);
+        }
 
         var lease = await receiptReader.ResolveEffectiveLeaseAsync(command.ShopId, submission, incomingLease, cancellationToken);
 
@@ -186,7 +204,9 @@ public sealed class SyncOfflineSalesCommandHandler(
         }
 
         if (await ScreenSubmissionAsync(command, hold, submission, storedSale, cancellationToken) is { } screened)
+        {
             return screened;
+        }
 
         if (lease is null)
         {
@@ -196,12 +216,17 @@ public sealed class SyncOfflineSalesCommandHandler(
 
         var timingError = OfflineIssueTimingPolicy.Evaluate(lease, storedSale.SoldAt, submission.ReceivedAt);
         if (await ScreenInvoiceAsync(hold, submission, timingError, cancellationToken) is { } invoiceHeld)
+        {
             return invoiceHeld;
+        }
 
         // Acquire licence fence once under the device lock so historical assessment runs before any generic hold.
         var fence = await EnterRecoveryFenceAsync(command.ShopId, submission.ClientSaleId, cancellationToken);
         if (fence.Refusal is { } fenceRefused)
+        {
             return fenceRefused;
+        }
+
         var fencedLicence = fence.Licence;
 
         var pending = await FindPendingCaseAsync(command.ShopId, submission.Id, cancellationToken);
@@ -218,7 +243,9 @@ public sealed class SyncOfflineSalesCommandHandler(
         var historyOutcome = await AssessLicenceHistoryAsync(
             hold, submission, pending, fencedLicence, postingRequest, now, cancellationToken);
         if (historyOutcome is not null)
+        {
             return historyOutcome;
+        }
 
         if (pending is not null && IsBlockingPendingHold(pending, fencedLicence?.CurrentDecision().Enforced == true))
         {
@@ -261,11 +288,15 @@ public sealed class SyncOfflineSalesCommandHandler(
             submission.ClientSaleId,
             cancellationToken);
         if (existing is not null)
+        {
             return await SettleExistingSaleAsync(hold, submission, existing, cancellationToken);
+        }
 
         var structure = salePoster.CheckStructure(storedSale);
         if (structure.IsError)
+        {
             return await RefuseAsync(submission.ClientSaleId, structure.FirstError, cancellationToken);
+        }
 
         return null;
     }
@@ -355,11 +386,16 @@ public sealed class SyncOfflineSalesCommandHandler(
         CancellationToken cancellationToken)
     {
         if (licenceFence is null)
+        {
             return (null, null);
+        }
 
         var entered = await licenceFence.EnterAsync(shopId, LicenceAction.Recovery, cancellationToken);
         if (entered.IsError)
+        {
             return (null, await RefuseAsync(clientSaleId, entered.FirstError, cancellationToken));
+        }
+
         return (entered.Value, null);
     }
 
@@ -407,7 +443,9 @@ public sealed class SyncOfflineSalesCommandHandler(
         CancellationToken cancellationToken)
     {
         if (fencedLicence is not { } activeLicence || licenceHistory is null)
+        {
             return null;
+        }
 
         var assess = await licenceHistory.AssessAsync(activeLicence, postingRequest, existingHistoryHold: false, cancellationToken);
         if (assess is { Decision: OfflineLicenceHistoryDecision.Denied, Error: { } deniedErr })
@@ -554,7 +592,9 @@ public sealed class SyncOfflineSalesCommandHandler(
         {
             var entered = await licenceFence.EnterAsync(hold.ShopId, LicenceAction.Recovery, cancellationToken);
             if (entered.IsError)
+            {
                 return (false, OfflineSaleSyncHelpers.BuildErrorResult(hold.ClientSaleId, entered.FirstError));
+            }
 
             var request = new OfflineSalePostingRequest(
                 hold.ShopId, submission.DeviceId, submission.ClientSaleId, storedSale, submission.PayloadHash,
@@ -569,7 +609,9 @@ public sealed class SyncOfflineSalesCommandHandler(
                     existingCase, submission.Id, obs, now, advanceVersionOnNewObservation: true, cancellationToken);
             }
             if (assess is { Decision: OfflineLicenceHistoryDecision.Denied, Error: { } deniedErr })
+            {
                 return (true, OfflineSaleSyncHelpers.BuildErrorResult(hold.ClientSaleId, deniedErr));
+            }
         }
 
         return (true, OfflineSaleSyncHelpers.BuildNeedsReviewResult(

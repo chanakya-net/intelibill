@@ -29,7 +29,9 @@ public sealed class ScheduledNotificationPlanning(
         {
             var result = await PlanOneAsync(item, now, settings, ct);
             if (result?.Commit is not { } commit)
+            {
                 continue;
+            }
 
             await schedule.CompleteAsync(item, result.NextPlanAt, ct);
             planned++;

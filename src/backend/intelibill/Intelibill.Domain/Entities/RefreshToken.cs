@@ -73,7 +73,9 @@ public sealed class RefreshToken : BaseEntity
     public RefreshToken Rotate(string successorHash, DateTimeOffset successorExpiresAt, DateTimeOffset now)
     {
         if (!IsUsableAt(now))
+        {
             throw new InvalidOperationException("Only a usable credential can be renewed.");
+        }
 
         ConsumedAt = now;
 
@@ -89,7 +91,9 @@ public sealed class RefreshToken : BaseEntity
     public void Revoke(string reason, DateTimeOffset now)
     {
         if (IsRevoked)
+        {
             return;
+        }
 
         IsRevoked = true;
         RevokedAt = now;

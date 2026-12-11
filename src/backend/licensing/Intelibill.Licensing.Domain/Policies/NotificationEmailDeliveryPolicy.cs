@@ -66,7 +66,9 @@ public static class NotificationEmailDeliveryPolicy
         string? reason)
     {
         if (current.State != from || current.LeaseToken != token || !(current.LeaseExpiresAt > now) || !IsAllowed(from, to))
+        {
             return null;
+        }
 
         var state = to == RetryPending && current.Attempts == AttemptLimit ? Failed : to;
         var next = current with

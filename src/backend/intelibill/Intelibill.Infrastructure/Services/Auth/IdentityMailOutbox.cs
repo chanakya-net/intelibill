@@ -56,7 +56,8 @@ internal sealed class IdentityMailOutbox(IEmailOwnershipRepository repository, I
     {
         foreach (var timeZoneId in new[] { "India Standard Time", "Asia/Kolkata" })
         {
-            try { return TimeZoneInfo.ConvertTime(utcTime, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)); }
+            try
+            { return TimeZoneInfo.ConvertTime(utcTime, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)); }
             catch (TimeZoneNotFoundException) { }
             catch (InvalidTimeZoneException) { }
         }
@@ -71,9 +72,15 @@ internal sealed class IdentityMailOutbox(IEmailOwnershipRepository repository, I
         repository.AddMail(IdentityMail.Create(id, destination, Encrypt(destination, subject, body), expiresAt));
     private string Encrypt(string destination, string subject, string body)
     {
-        if (!TryKey(out var key)) throw new InvalidOperationException("Identity:OutboxKey must contain a base64-encoded 32-byte key.");
+        if (!TryKey(out var key))
+        {
+            throw new InvalidOperationException("Identity:OutboxKey must contain a base64-encoded 32-byte key.");
+        }
+
         var plaintext = JsonSerializer.SerializeToUtf8Bytes(new IdentityMailContent(subject, body));
-        var nonce = RandomNumberGenerator.GetBytes(12); var cipher = new byte[plaintext.Length]; var tag = new byte[16];
+        var nonce = RandomNumberGenerator.GetBytes(12);
+        var cipher = new byte[plaintext.Length];
+        var tag = new byte[16];
         using var aes = new AesGcm(key, 16);
         aes.Encrypt(nonce, plaintext, cipher, tag, Encoding.UTF8.GetBytes(destination));
         CryptographicOperations.ZeroMemory(plaintext);
@@ -81,16 +88,23 @@ internal sealed class IdentityMailOutbox(IEmailOwnershipRepository repository, I
     }
     internal IdentityMailContent Decrypt(IdentityMail mail)
     {
-        if (!TryKey(out var key)) throw new InvalidOperationException("Identity mail encryption key is unavailable.");
-        var data = Convert.FromBase64String(mail.EncryptedContent); var plain = new byte[data.Length - 28];
+        if (!TryKey(out var key))
+        {
+            throw new InvalidOperationException("Identity mail encryption key is unavailable.");
+        }
+
+        var data = Convert.FromBase64String(mail.EncryptedContent);
+        var plain = new byte[data.Length - 28];
         using var aes = new AesGcm(key, 16);
         aes.Decrypt(data.AsSpan(0, 12), data.AsSpan(28), data.AsSpan(12, 16), plain, Encoding.UTF8.GetBytes(mail.Destination));
-        try { return JsonSerializer.Deserialize<IdentityMailContent>(plain) ?? throw new InvalidOperationException("Invalid identity mail payload."); }
+        try
+        { return JsonSerializer.Deserialize<IdentityMailContent>(plain) ?? throw new InvalidOperationException("Invalid identity mail payload."); }
         finally { CryptographicOperations.ZeroMemory(plain); }
     }
     private bool TryKey(out byte[] key)
     {
-        try { key = Convert.FromBase64String(configuration["Identity:OutboxKey"] ?? string.Empty); return key.Length == 32; }
+        try
+        { key = Convert.FromBase64String(configuration["Identity:OutboxKey"] ?? string.Empty); return key.Length == 32; }
         catch (FormatException) { key = []; return false; }
     }
 }

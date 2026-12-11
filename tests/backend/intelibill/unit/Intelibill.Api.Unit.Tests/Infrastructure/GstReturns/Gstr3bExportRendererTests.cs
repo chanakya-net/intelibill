@@ -60,7 +60,9 @@ public sealed class Gstr3bExportRendererTests
             new Gstr3bAmounts(0, 90, 0, 0, 0), "Permanent reversal", Guid.NewGuid(), data.GeneratedAt, null);
         var reversal = original with
         {
-            Id = Guid.NewGuid(), Reason = "Earlier adjustment was duplicated", ReversesAdjustmentId = original.Id,
+            Id = Guid.NewGuid(),
+            Reason = "Earlier adjustment was duplicated",
+            ReversesAdjustmentId = original.Id,
         };
         data = data with { Figures = data.Figures with { Adjustments = [original, reversal] } };
 

@@ -26,23 +26,33 @@ public sealed class ExpenseGstStager(
         CancellationToken ct)
     {
         if (request is null)
+        {
             return (ExpenseGstDetail?)null;
+        }
 
         var shop = await shops.GetCurrentForSetupAsync(expense.ShopId, ct);
         if (shop is null || string.IsNullOrWhiteSpace(shop.StateCode))
+        {
             return BillErrors.RecipientProfileInvalid;
+        }
 
         var resolved = await ResolveSupplierAsync(expense.ShopId, request, ct);
         if (resolved.IsError)
+        {
             return resolved.Errors;
+        }
 
         var input = CreateInput(resolved.Value, shop, shop.StateCode);
         if (input.IsError)
+        {
             return input.Errors;
+        }
 
         var month = reporting.For(input.Value.RecipientGstin);
         if (month.IsError)
+        {
             return month.Errors;
+        }
 
         var detail = ExpenseGstDetail.Record(expense, input.Value, month.Value, expense.CreatedAt);
         return detail.IsError ? detail.Errors : detail.Value;
@@ -51,7 +61,9 @@ public sealed class ExpenseGstStager(
     public async Task StageAsync(ExpenseGstDetail? detail, CancellationToken ct)
     {
         if (detail is null)
+        {
             return;
+        }
 
         await details.AddAsync(detail, ct);
         await inwardLines.AddRangeAsync([GstInwardLineProjector.ForExpense(detail)], ct);
@@ -64,10 +76,14 @@ public sealed class ExpenseGstStager(
     {
         var detail = await details.GetAsync(original.ShopId, original.Id, ct);
         if (detail is null)
+        {
             return (GstInwardLine?)null;
+        }
 
         if (string.IsNullOrWhiteSpace(operationKey))
+        {
             return Errors.Expense.GstOperationKeyRequired;
+        }
 
         var row = await details.GetOriginalInwardLineAsync(original.ShopId, original.Id, ct);
         return row is null ? Errors.Expense.GstProjectionMissing : row;
@@ -79,7 +95,9 @@ public sealed class ExpenseGstStager(
         CancellationToken ct)
     {
         if (source is null)
+        {
             return;
+        }
 
         var reversal = GstInwardLineProjector.ForReversal(
             [source], source.BookingDate, source.GetReturnMonth(), replacement.ActorUserId, replacement.CreatedAt);
@@ -92,14 +110,20 @@ public sealed class ExpenseGstStager(
         CancellationToken ct)
     {
         if (request.SupplierId is not { } supplierId)
+        {
             return request;
+        }
 
         var supplier = await suppliers.GetCurrentForEditAsync(shopId, supplierId, ct);
         if (supplier is null)
+        {
             return Errors.Supplier.SupplierNotFound;
+        }
 
         if (supplier.IsSystem)
+        {
             return BillErrors.SystemSupplierNotAllowed;
+        }
 
         return request with
         {
@@ -117,14 +141,18 @@ public sealed class ExpenseGstStager(
             ?? (supplierGstin is null ? SupplierRegistrationType.Unregistered : SupplierRegistrationType.Regular);
         var supplierState = request.SupplierStateCode?.Trim();
         if (string.IsNullOrEmpty(supplierState) && Domain.Common.Gstin.IsValid(supplierGstin))
+        {
             supplierState = Domain.Common.Gstin.StateCodeOf(supplierGstin!);
+        }
 
         var placeOfSupply = string.IsNullOrWhiteSpace(request.PlaceOfSupplyStateCode)
             ? shopStateCode
             : request.PlaceOfSupplyStateCode.Trim();
         var tax = CalculateTax(request, supplierState != placeOfSupply, placeOfSupply);
         if (tax.IsError)
+        {
             return tax.Errors;
+        }
 
         return new ExpenseGstInput(
             request.SupplierId,
@@ -154,14 +182,20 @@ public sealed class ExpenseGstStager(
     private static ErrorOr<GstInwardTaxAmounts> CalculateTax(ExpenseGstRequest request, bool interstate, string? placeOfSupply)
     {
         if (request.TaxableValue is < 0m or > SupplierBill.MaxAmount)
+        {
             return GstErrors.GstDetailInvalid;
+        }
 
         if (request.RatePercent is < 0m or > 100m || request.CessRatePercent is < 0m or > 999.99m)
+        {
             return BillErrors.RateInvalid;
+        }
 
         var computed = RoundTax(request.TaxableValue, request.RatePercent);
         if (request.TaxOverride is { } overridden && (overridden < 0m || overridden > computed + 1m || overridden < computed - 1m))
+        {
             return BillErrors.TaxOverrideOutOfTolerance;
+        }
 
         var isUtgst = Domain.Common.GstStateCodes.Find(placeOfSupply)?.IsUnionTerritoryWithoutLegislature == true;
         var components = GstComponentSplitter.SplitTax(

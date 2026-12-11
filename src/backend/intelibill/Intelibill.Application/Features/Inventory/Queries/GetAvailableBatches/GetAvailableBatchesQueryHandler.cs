@@ -23,20 +23,30 @@ public sealed class GetAvailableBatchesQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.User.NotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.UserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         return await PostingTransaction.RunAsync<IReadOnlyList<AvailableBatchDto>>(unitOfWork, async ct =>
         {
             var locked = await expiryFence.AcquireAsync(query.ShopId, false, ct);
-            if (locked.IsError) return locked.Errors;
+            if (locked.IsError)
+            {
+                return locked.Errors;
+            }
+
             var date = clock.Today(shop.BusinessTimeZoneId);
             var batches = query.IsBarcodeLookup
                 ? await inventoryBatchRepository.GetAvailableByBarcodeAsync(
@@ -49,7 +59,11 @@ public sealed class GetAvailableBatchesQueryHandler(
             foreach (var b in batches.OrderBy(x => x.Item?.Name).ThenBy(x => x.ItemId).ThenBy(x => x.ExpiryDate is null).ThenBy(x => x.ExpiryDate).ThenBy(x => x.BatchNumber, StringComparer.Ordinal).ThenBy(x => x.Id))
             {
                 var decision = evaluation.EvaluateBatch(b);
-                if (!query.IncludeUnavailable && !decision.Allowed) continue;
+                if (!query.IncludeUnavailable && !decision.Allowed)
+                {
+                    continue;
+                }
+
                 projected.Add(new AvailableBatchDto(
                     b.Item?.Barcode ?? "",
                     b.Item?.Name ?? "",

@@ -29,7 +29,9 @@ public sealed class LicensingStartupTests(ITestOutputHelper output)
         finally
         {
             if (!process.HasExited)
+            {
                 process.Kill(entireProcessTree: true);
+            }
         }
 
         Assert.NotEqual(0, process.ExitCode);

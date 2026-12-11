@@ -21,9 +21,15 @@ public static class PaymentFulfilmentCompletenessPolicy
     public static bool Price(FulfilledPaymentFacts f)
     {
         if (f.TermBasis != "Paid")
+        {
             return false;
+        }
+
         if (f.OrderStartRule != CheckoutPlanSwitchV1.Rule)
+        {
             return f.PlanSwitchAt is null && f.OrderNewPricePaise is null && f.TermPricePaise == f.OrderAmountPaise;
+        }
+
         return f.OrderNewPricePaise is > 0 and <= CheckoutOrdersV1.MaxPaise && f.TermPricePaise == f.OrderNewPricePaise
             && f.OrderCreditPaise is >= 0 && f.OrderCreditPaise < f.TermPricePaise
             && f.OrderAmountPaise == f.TermPricePaise - f.OrderCreditPaise;
@@ -43,9 +49,15 @@ public static class PaymentFulfilmentCompletenessPolicy
         var f = e.Fulfilment;
         var p = e.Payment;
         if (f.AttemptId is not null && !p.AttemptFulfilledEvent)
+        {
             return false;
+        }
+
         if (f.ManualReceiptId is not null && !ReceiptResolved(f, p, e.Reduction is not null))
+        {
             return false;
+        }
+
         return !p.UnrecoveredCoverageCase && !p.RefusedRestorationCase;
     }
 
@@ -68,7 +80,10 @@ public static class PaymentFulfilmentCompletenessPolicy
     {
         var f = e.Fulfilment;
         if (e.Fresh is not { } fresh)
+        {
             return e.Hold is null && f.OrderStartRule == CheckoutRenewalPolicy.Renewal;
+        }
+
         return fresh.TermId == f.TermId && fresh.ReadyAt == f.FulfilledAt &&
             fresh.EffectiveAt == (f.CapturedAt ?? e.Payment.ReceiptReceivedAt) && HoldReleased(f, fresh, e.Hold) &&
             FirstPeriod(f, fresh) && FreshKindMatches(f, fresh) && (f.OrderTrialShopCount ?? 0) == e.TrialConversionsAtStart;
@@ -118,16 +133,31 @@ public static class PaymentFulfilmentCompletenessPolicy
     {
         var f = e.Fulfilment;
         if (f.PredecessorTermId is null)
+        {
             return true;
+        }
+
         if (e.Predecessor is not { Basis: "Paid" } prior || f.TermTimeZone != prior.TimeZone ||
             f.TermCalendarVersion != prior.CalendarVersion)
+        {
             return false;
+        }
+
         if (e.Fresh?.Kind == CheckoutPlanSwitchV1.Rule)
+        {
             return SwitchesQuotedPeriod(f, prior, e.SwitchFundingPaise);
+        }
+
         if (f.TermPeriod != prior.Period)
+        {
             return false;
+        }
+
         if (e.Fresh?.Kind != RestoredAccess)
+        {
             return f.TermAnchorLocal == prior.AnchorLocal && f.TermOrdinal == prior.Ordinal + 1 && f.TermStartsAt == prior.EndsAt;
+        }
+
         var boundary = prior.RefundAccessEndsAt ?? prior.EndsAt + RestoredAccessGap;
         return f.TermOrdinal == 0 && f.TermStartsAt >= boundary && f.PaymentEffectiveAt >= boundary && f.GraceDaysIncluded == 0;
     }
@@ -138,7 +168,10 @@ public static class PaymentFulfilmentCompletenessPolicy
             || f.OrderPriorStartsAt != prior.StartsAt || f.OrderPriorEndsAt != prior.EndsAt || f.FulfilledAt >= prior.EndsAt
             || f.FulfilledAt >= f.OrderExpiresAt || f.TermStartsAt < prior.StartsAt
             || f.GraceDaysIncluded != 0 || prior.RefundAccessEndsAt is not null)
+        {
             return false;
+        }
+
         var credit = ProrationPolicy.FundedUnusedCredit(price, funded, prior.StartsAt, prior.EndsAt, f.OrderCreatedAt);
         return credit is not null && f.OrderCreditPaise == credit;
     }
@@ -152,17 +185,29 @@ public static class PaymentFulfilmentCompletenessPolicy
     {
         var f = e.Fulfilment;
         if (f.PredecessorTermId is null)
+        {
             return true;
+        }
+
         if (e.Predecessor is not { } prior)
+        {
             return false;
+        }
+
         if (e.Reduction is { } r)
+        {
             return f.TermCapacity == r.TargetCapacity && f.TermMode == r.TargetMode &&
                 f.TermMemberAllowance == r.TargetMemberAllowance && f.LinkedShops == r.RetainedShopCount &&
                 r.RetainedLinks == r.RetainedShopCount;
+        }
+
         if (e.Fresh?.Kind == CheckoutPlanSwitchV1.Rule)
+        {
             return !f.MissingPriorShop && prior.OpenReductions == 0 && prior.ReviewReductions == 0
                 && f.TermMemberAllowance == f.OrderMembersPerShop && f.TermCapacity >= (prior.IncreasedCapacity ?? prior.Capacity)
                 && f.TermMode == (f.TermCapacity > 1 ? "Grouped" : "Independent");
+        }
+
         var restored = e.Fresh?.Kind == RestoredAccess;
         var blocked = prior.OpenReductions > 0 || (restored ? prior.UnsettledReviewReductions : prior.ReviewReductions) > 0;
         return f.TermCapacity == (prior.IncreasedCapacity ?? prior.Capacity) &&

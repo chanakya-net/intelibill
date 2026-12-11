@@ -48,11 +48,15 @@ internal sealed class PostingPeriodTransitionRunner(
     {
         // Authority is read live, not from the token, before anything is reserved or replayed.
         if (await AuthorizeAsync(shopId, actorUserId, session, cancellationToken) is { } denial)
+        {
             return denial;
+        }
 
         var shop = await shopRepository.GetByIdAsync(shopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var key = FinancialOperationHasher.NormalizeKey(operationKey)
             ?? throw new InvalidOperationException("The validator requires an operation key.");
@@ -87,7 +91,9 @@ internal sealed class PostingPeriodTransitionRunner(
         var (start, _) = PostingPeriod.MonthOf(periodStart);
         var locked = await periodRepository.LockForTransitionAsync(shopId, start, cancellationToken);
         if (locked.Outcome == RowLockOutcome.TimedOut)
+        {
             return Errors.PostingPeriod.Busy;
+        }
 
         var period = locked.Period
             ?? throw new InvalidOperationException("The posting period row was not visible after it was ensured.");
@@ -95,11 +101,15 @@ internal sealed class PostingPeriodTransitionRunner(
         // The period lock is held, so no posting commits meanwhile; authority is judged again against
         // the live membership because it may have changed since the first check.
         if (await AuthorizeAsync(shopId, actorUserId, session, cancellationToken) is { } denial)
+        {
             return denial;
+        }
 
         var applied = await transition(period, businessClock.UtcNow, businessClock.Today(timeZoneId), cancellationToken);
         if (applied.IsError)
+        {
             return applied.Errors;
+        }
 
         await periodRepository.AddEventAsync(applied.Value, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -111,7 +121,10 @@ internal sealed class PostingPeriodTransitionRunner(
     private async Task<Error?> AuthorizeAsync(Guid shopId, Guid userId, SessionClaims? session, CancellationToken ct)
     {
         if (await authority.SessionDenialAsync(session, userId, shopId, ct) is { } denied)
+        {
             return denied;
+        }
+
         return await shopRepository.GetActiveRoleAsync(userId, shopId, ct) == ShopRole.Owner
             ? null
             : Errors.PostingPeriod.OwnerRequired;

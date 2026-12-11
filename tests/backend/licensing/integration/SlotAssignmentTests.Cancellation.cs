@@ -32,8 +32,12 @@ public sealed partial class SlotAssignmentTests
         Assert.Equal(0, previewBlocked!.UnusedSlots);
         using var refusedBefore = await p.Payer.Client.PostAsJsonAsync(slotsPath, new
         {
-            operationKey = Guid.NewGuid(), shopId = p.Shops[2].ShopId, observedCapacity = 3,
-            observedPaidThrough = end2, acknowledgedSharedEnd = true, acknowledgedNoNewFee = true,
+            operationKey = Guid.NewGuid(),
+            shopId = p.Shops[2].ShopId,
+            observedCapacity = 3,
+            observedPaidThrough = end2,
+            acknowledgedSharedEnd = true,
+            acknowledgedNoNewFee = true,
         });
         Assert.Equal("Coverage.SlotUnavailable", await CatalogueAdminFixture.CodeAsync(refusedBefore));
         Assert.Equal(2L, await fixture.CountAsync("payment_fulfilment_shops", $"term_id='{term2}'"));
@@ -45,8 +49,12 @@ public sealed partial class SlotAssignmentTests
         // 2. Request slot and accept on merchant, then schedule cancellation BEFORE receipt processing.
         using var reqResp = await p.Payer.Client.PostAsJsonAsync(slotsPath, new
         {
-            operationKey = Guid.NewGuid(), shopId = p.Shops[2].ShopId, observedCapacity = 3,
-            observedPaidThrough = end2, acknowledgedSharedEnd = true, acknowledgedNoNewFee = true,
+            operationKey = Guid.NewGuid(),
+            shopId = p.Shops[2].ShopId,
+            observedCapacity = 3,
+            observedPaidThrough = end2,
+            acknowledgedSharedEnd = true,
+            acknowledgedNoNewFee = true,
         });
         Assert.True(reqResp.IsSuccessStatusCode, await reqResp.Content.ReadAsStringAsync());
         var firstAssignment = (await reqResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("assignmentId").GetGuid();
@@ -78,8 +86,12 @@ public sealed partial class SlotAssignmentTests
 
         using var freshResp = await p.Payer.Client.PostAsJsonAsync(slotsPath, new
         {
-            operationKey = Guid.NewGuid(), shopId = p.Shops[2].ShopId, observedCapacity = 3,
-            observedPaidThrough = end2, acknowledgedSharedEnd = true, acknowledgedNoNewFee = true,
+            operationKey = Guid.NewGuid(),
+            shopId = p.Shops[2].ShopId,
+            observedCapacity = 3,
+            observedPaidThrough = end2,
+            acknowledgedSharedEnd = true,
+            acknowledgedNoNewFee = true,
         });
         Assert.True(freshResp.IsSuccessStatusCode, await freshResp.Content.ReadAsStringAsync());
         var freshId = (await freshResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("assignmentId").GetGuid();

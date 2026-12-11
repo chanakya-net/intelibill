@@ -34,7 +34,9 @@ public sealed class ReconciliationCaseMapper(
         CancellationToken cancellationToken)
     {
         if (issues.Count == 0)
+        {
             return [];
+        }
 
         var names = await userRepository.GetDisplayNamesAsync(
             issues[0].ShopId,
@@ -70,7 +72,10 @@ public sealed class ReconciliationCaseMapper(
     {
         var (dto, denial) = await BuildDetailAsync(issue, submission, role, actorUserId, existingLicence, cancellationToken);
         if (denial is { } err)
+        {
             return err;
+        }
+
         return dto;
     }
 
@@ -128,16 +133,27 @@ public sealed class ReconciliationCaseMapper(
     {
         var people = new HashSet<Guid> { issue.CreatedBy };
         if (issue.ResolvedBy is { } resolvedBy)
+        {
             people.Add(resolvedBy);
+        }
+
         foreach (var caseEvent in events)
+        {
             people.Add(caseEvent.ActorUserId);
+        }
+
         if (submission is not null)
         {
             people.Add(submission.SubmittedByUserId);
             if (submission.AssertedIssuerUserId is { } asserted)
+            {
                 people.Add(asserted);
+            }
+
             if (submission.OriginalIssuerUserId is { } original)
+            {
                 people.Add(original);
+            }
         }
 
         return people;
@@ -152,7 +168,9 @@ public sealed class ReconciliationCaseMapper(
             ? await invoiceLeaseRepository.GetByIdAsync(leaseId, cancellationToken)
             : null;
         if (lease is not null && lease.ShopId != issue.ShopId)
+        {
             lease = null;
+        }
 
         return lease;
     }
@@ -326,7 +344,9 @@ public sealed class ReconciliationCaseMapper(
             var clientSaleId = submission?.ClientSaleId ?? issue.ClientSaleId;
             var sales = new List<Sale>(2);
             if (await saleRepository.GetByClientSaleIdAsync(issue.ShopId, deviceId, clientSaleId, cancellationToken) is { } byIdentity)
+            {
                 sales.Add(byIdentity);
+            }
 
             // The sale holding a contested number is listed too, but only when the link would accept it.
             if (string.Equals(issue.Code, Errors.Sale.InvoiceNumberAlreadyUsed.Code, StringComparison.Ordinal)
@@ -362,7 +382,9 @@ public sealed class ReconciliationCaseMapper(
     {
         var invoice = ReadInvoice(submission.PayloadJson);
         if (invoice is null)
+        {
             return null;
+        }
 
         return new OfflineSubmissionDto(
             submission.Id,
@@ -394,7 +416,9 @@ public sealed class ReconciliationCaseMapper(
         }
 
         if (!OfflineSubmissionPayload.HasValidHasherInputs(sale))
+        {
             return null;
+        }
 
         return new OfflineInvoiceSnapshotDto(
             sale!.InvoiceNumber,

@@ -37,7 +37,9 @@ internal sealed partial class MerchantBillingClient(
         MerchantBillingAccessRequest access, CancellationToken cancellationToken)
     {
         if (access.AccountId == Guid.Empty)
+        {
             return Task.FromResult<ErrorOr<BillingAccountAccessV1>>(MerchantBillingErrors.Denied);
+        }
 
         return RunAsync<BillingAccountAccessV1>(new MerchantBillingCaller(access.Session, access.AccessExpiry),
             BillingDelegationIntent.ReadAccount(access.AccountId), MaximumResponseBytes,
@@ -67,7 +69,10 @@ internal sealed partial class MerchantBillingClient(
         foreach (var account in page.Accounts)
         {
             if (previous is { } id && account.AccountId.CompareTo(id) <= 0)
+            {
                 return false;
+            }
+
             previous = account.AccountId;
         }
         return page.NextCursor is null ||
@@ -78,9 +83,14 @@ internal sealed partial class MerchantBillingClient(
         MerchantCreateBillingAccount request, CancellationToken cancellationToken)
     {
         if (request.OperationKey == Guid.Empty)
+        {
             return Task.FromResult<ErrorOr<MerchantCreatedBillingAccount>>(MerchantBillingErrors.OperationKeyInvalid);
+        }
+
         if (MerchantBillingDelegationV1.NormalizeAccountName(request.Name) is not { } name)
+        {
             return Task.FromResult<ErrorOr<MerchantCreatedBillingAccount>>(MerchantBillingErrors.NameInvalid);
+        }
 
         // Serialized here from validated values; these exact bytes are digested, signed and sent.
         var body = JsonSerializer.SerializeToUtf8Bytes(new CreateBillingAccountRequestV1(request.OperationKey, name));
@@ -102,7 +112,9 @@ internal sealed partial class MerchantBillingClient(
         var settings = options.CurrentValue;
         var origin = settings.GetOrigin(environment);
         if (origin is null)
+        {
             return Unavailable("InvalidLicensingOrigin");
+        }
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(settings.EffectiveRequestTimeout);
@@ -130,8 +142,10 @@ internal sealed partial class MerchantBillingClient(
         var requestId = Guid.NewGuid();
         var token = await issuer.IssueAsync(caller, intent, requestId, cancellationToken);
         if (token.IsError)
+        {
             return token.FirstError == MerchantBillingErrors.Unavailable
                 ? Unavailable("SigningKeyUnavailable") : token.Errors;
+        }
 
         using var request = new HttpRequestMessage(intent.Method, new Uri(origin, intent.Path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Value.DelegationToken);
@@ -145,11 +159,19 @@ internal sealed partial class MerchantBillingClient(
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         var failure = await MapFailureAsync(response, intent.Action, cancellationToken);
         if (failure is { } error)
+        {
             return error;
+        }
+
         if (response.Content.Headers.ContentType?.MediaType != mediaType)
+        {
             return Unavailable("InvalidResponseContentType");
+        }
+
         if (response.Content.Headers.ContentLength > responseLimit)
+        {
             return Unavailable("ResponseTooLarge");
+        }
 
         await response.Content.LoadIntoBufferAsync(responseLimit, cancellationToken);
         return await read(response, cancellationToken);
@@ -311,7 +333,10 @@ internal sealed partial class MerchantBillingClient(
     {
         if (response.Content.Headers.ContentType?.MediaType != "application/problem+json" ||
             response.Content.Headers.ContentLength > MaximumResponseBytes)
+        {
             return null;
+        }
+
         await response.Content.LoadIntoBufferAsync(MaximumResponseBytes, cancellationToken);
         using var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken),
             cancellationToken: cancellationToken);

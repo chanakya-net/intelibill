@@ -29,7 +29,10 @@ public sealed partial class CoverageTransferApprovalTests
             await s.F.Checkout.Delivery.DrainAsync(false); // Prepared receipt makes the schedule eligible for the due scan.
         }
         else
+        {
             await DrainAsync(s); // Prepared by merchant. Consent and capacity must still be live at consumption.
+        }
+
         if (mutation == "consent-revoked")
         {
             s.F.Hosts.Fixture.Clock.Now = merchantSessionAt;
@@ -39,14 +42,23 @@ public sealed partial class CoverageTransferApprovalTests
             revoked.EnsureSuccessStatusCode();
         }
         if (mutation == "billing-owner")
+        {
             await SwapBillingOwnerAsync(s, s.Destination.Account, s.Destination.Payer.UserId, s.Source.Shops[1].UserId);
+        }
+
         if (mutation == "shop-owner")
+        {
             await LicensingPostgreSqlFixture.ExecuteAsync(s.F.Checkout.Delivery.MerchantDb, $"""
                 UPDATE public.shop_memberships SET authority_version=authority_version+1
                 WHERE shop_id='{s.North.ShopId}' AND user_id='{s.North.UserId}'
                 """);
+        }
+
         if (mutation == "members")
+        {
             await CoverageExceptionTests.AddActiveMembersAsync(s.F.Hosts.MerchantDb, s.North.ShopId, 12);
+        }
+
         await AdvanceAsync(s, s.Permit.ValidUntil);
         await AssertStateAsync(manager, AdminPath(s, id), operation, "NeedsReview");
         Assert.Equal(s.Source.Account, await BindingAsync(s));
@@ -79,7 +91,11 @@ public sealed partial class CoverageTransferApprovalTests
         var other = winner == 0 ? second : manager;
         using var privateReceipt = await other.SendAsync(HttpMethod.Get, AdminPath(s, id) + $"/operations/{keys[winner]}");
         Assert.Equal(HttpStatusCode.NotFound, privateReceipt.StatusCode);
-        foreach (var result in results) result.Dispose();
+        foreach (var result in results)
+        {
+            result.Dispose();
+        }
+
         await DrainAsync(s);
         await AdvanceAsync(s, s.Permit.ValidUntil);
         Assert.Equal(1L, await s.F.CountAsync("coverage_transfer_approvals"));

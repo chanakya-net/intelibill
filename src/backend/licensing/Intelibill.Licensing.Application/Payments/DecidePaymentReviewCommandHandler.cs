@@ -23,21 +23,35 @@ public sealed partial class DecidePaymentReviewCommandHandler(IPaymentReviewDeci
         ReviewPaymentCommand? command, DateTimeOffset mfa, CancellationToken ct)
     {
         if (command is null || !Valid(command))
+        {
             return Errors.PaymentReview.InvalidDecision;
+        }
+
         if (await reviews.FindDecisionAsync(account, command.OperationKey, true, ct) is { } prior)
+        {
             return prior.CaseId == id && prior.AdminId == caller.AdminId && await reviews.SameDecisionAsync(account, prior, command, ct)
                 ? new PaymentReviewOutcome(prior, false) : Errors.PaymentReview.OperationPayloadMismatch;
+        }
+
         if (await reviews.FindCaseAsync(account, id, ct) is not { } review)
+        {
             return Errors.PaymentReview.CaseNotFound;
+        }
+
         if (command.ExpectedVersion != 0 || await reviews.FindDecisionAsync(account, id, false, ct) is not null)
+        {
             return Errors.PaymentReview.CaseVersionConflict;
+        }
 
         var disposition = command.Action == "ReferForRefundReview" ? "RefundReviewPending" : "NoAccessDecisionRecorded";
         var decision = new PaymentReviewDecision(review.CaseId, command.OperationKey, 1, command.Action, disposition,
             caller.AdminId, BillingAccountRules.StorageInstant(clock.Time.GetUtcNow()), mfa, command.Reason.Trim(),
             command.Evidence.Trim(), null);
         if (command.Action == "RecoverAcceptedTerms")
+        {
             return await RecoverLockedAsync(account, review, command, decision, caller, ct);
+        }
+
         await reviews.SaveDecisionAsync(account, review.OrderId, caller, decision, command, null, null, ct);
         return new PaymentReviewOutcome(decision, true);
     }

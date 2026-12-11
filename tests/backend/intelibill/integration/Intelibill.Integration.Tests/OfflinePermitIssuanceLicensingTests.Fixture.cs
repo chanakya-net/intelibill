@@ -78,7 +78,10 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
             configure?.Invoke(services);
         }, runtimeIdentityOutsideRequests: true, databaseName: databaseName);
         if (databaseName is null)
+        {
             _migratorConnection = () => host.MigratorConnectionString;
+        }
+
         return host;
     }
 
@@ -93,12 +96,21 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
         Guid? account = null, bool licensed = true)
     {
         _clock.Now = EntitlementSnapshotsV1.Instant(TimeProvider.System);
-        using var enroll = await client.EnrollAsync(new { email = $"offline-permit-issuance-{Guid.NewGuid():N}@fixture.test",
-            password = "Pass123!Aa", firstName = "Test", lastName = "Owner" });
+        using var enroll = await client.EnrollAsync(new
+        {
+            email = $"offline-permit-issuance-{Guid.NewGuid():N}@fixture.test",
+            password = "Pass123!Aa",
+            firstName = "Test",
+            lastName = "Owner"
+        });
         client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString());
         using var created = await client.PostAsJsonAsync("/api/shops", new
         {
-            name = "OfflinePermitIssuance merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name = "OfflinePermitIssuance merchant",
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         }, Ct);
         var token = (await ReadSuccessAsync(created)).GetProperty("accessToken").GetString()!;
@@ -107,7 +119,10 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
         var shop = Guid.Parse(jwt.Claims.Single(x => x.Type == "active_shop_id").Value);
         var user = Guid.Parse(jwt.Claims.Single(x => x.Type == "sub").Value);
         var session = Guid.Parse(jwt.Claims.Single(x => x.Type == "sid").Value);
-        if (goods) await SeedGoodsAsync(client);
+        if (goods)
+        {
+            await SeedGoodsAsync(client);
+        }
 
         await PinAuthEndAsync(session, verified.AddDays(400));
         _clock.Now = verified;
@@ -131,9 +146,17 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
     {
         using var response = await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = "Fixture stock", barcode = Guid.NewGuid().ToString("N"), uom = "pcs", batchNumber = "LOT",
-            quantity = 10m, totalPurchaseCost = 10m, mrp = 2m, salesPrice = 2m, taxRatePercent = 0m,
-            taxIncluded = false, purchaseTaxIncluded = false,
+            itemName = "Fixture stock",
+            barcode = Guid.NewGuid().ToString("N"),
+            uom = "pcs",
+            batchNumber = "LOT",
+            quantity = 10m,
+            totalPurchaseCost = 10m,
+            mrp = 2m,
+            salesPrice = 2m,
+            taxRatePercent = 0m,
+            taxIncluded = false,
+            purchaseTaxIncluded = false,
         }, Ct);
         return (await ReadSuccessAsync(response)).GetProperty("inventoryBatchId").GetGuid();
     }
@@ -154,6 +177,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
         var binding = new Binding(shop, account ?? Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_affiliation_consent_events (id, shop_id, account_id, request_id,
                     actor_id, membership_id, authority_version, operation_key, kind, recorded_at, term_id,
@@ -162,6 +186,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
                     {binding.Term}, {"OfflinePermitIssuance merchant"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
+        }
+
         return binding;
     }
 
@@ -305,7 +331,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
     {
         private readonly MerchantBillingDelegationOptions _permit = key is null ? new() : new()
         {
-            LocalKeyId = key.Id, LocalPrivateKeyPem = key.Rsa.ExportPkcs8PrivateKeyPem(),
+            LocalKeyId = key.Id,
+            LocalPrivateKeyPem = key.Rsa.ExportPkcs8PrivateKeyPem(),
         };
 
         public MerchantBillingDelegationOptions CurrentValue => Get(null);

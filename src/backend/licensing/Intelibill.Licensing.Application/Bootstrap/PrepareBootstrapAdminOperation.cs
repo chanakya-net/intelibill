@@ -22,7 +22,9 @@ public sealed class PrepareBootstrapAdminOperation(IBootstrapStore store, IBoots
         return store.WithLockedBootstrapAsync<ErrorOr<BootstrapSecret>>((state, _) =>
         {
             if (state.ConsumedAt is not null)
+            {
                 return Task.FromResult<ErrorOr<BootstrapSecret>>(Errors.Bootstrap.Consumed);
+            }
 
             var token = secrets.CreateProof();
             var now = clock.GetUtcNow();

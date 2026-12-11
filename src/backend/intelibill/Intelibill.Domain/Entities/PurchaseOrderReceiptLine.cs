@@ -38,16 +38,24 @@ public sealed class PurchaseOrderReceiptLine : BaseEntity
         Guid? clientLineId = null)
     {
         if (quantity <= 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(quantity), "Receipt quantity must be positive.");
+        }
 
         if (totalPurchaseCost < 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(totalPurchaseCost), "Total purchase cost cannot be negative.");
+        }
 
         if (taxRatePercent < 0 || taxRatePercent > 100)
+        {
             throw new ArgumentOutOfRangeException(nameof(taxRatePercent), "Tax rate must be between 0 and 100.");
+        }
 
         if (salesPrice > mrp)
+        {
             throw new ArgumentOutOfRangeException(nameof(salesPrice), "Sales price cannot exceed MRP.");
+        }
 
         var line = new PurchaseOrderReceiptLine
         {

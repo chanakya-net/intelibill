@@ -45,7 +45,9 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
         }
 
         if (_context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("The sale return lock must be taken inside a transaction.");
+        }
         // The budget covers every lock the transaction takes from here on: the customer and sale
         // below, the credit notes and the batch rows written at save. A lock not granted in time
         // fails its statement with 55P03, which the caller answers as a retryable conflict.
@@ -63,7 +65,10 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
             .Select(persistedRow => (Guid?)persistedRow.CustomerId)
             .ToListAsync(cancellationToken);
         if (customerIds.Count == 0)
+        {
             return RowLockOutcome.NotFound;
+        }
+
         List<Guid> locked;
         try
         {
@@ -95,23 +100,32 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
         }
 
         if (locked.Count == 0)
+        {
             return RowLockOutcome.NotFound;
+        }
         // A prior existence/detail read in this scope must not hide a terminal transition that
         // committed while this request waited for the customer → sale locks.
         var tracked = _context.ChangeTracker.Entries<Sale>().SingleOrDefault(e => e.Entity.Id == saleId
                 && e.Entity.ShopId == shopId);
         if (tracked is not null)
+        {
             await tracked.ReloadAsync(cancellationToken);
+        }
+
         return RowLockOutcome.Acquired;
     }
 
     public async Task LockIdempotencyKeyAsync(Guid shopId, Guid actorUserId, string idempotencyKey, CancellationToken cancellationToken)
     {
         if (!_context.Database.IsNpgsql())
+        {
             return;
+        }
 
         if (_context.Database.CurrentTransaction is null)
+        {
             throw new InvalidOperationException("The sale idempotency lock requires a transaction.");
+        }
 
         // Two-int advisory keys are separate from the licence fence's bigint key space.
         // Let cancellation/command timeout surface as an unknown outcome while the prior attempt may commit.
@@ -393,9 +407,13 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
     {
         var status = NormalizeStatus(filter.Status);
         if (status is SaleHistoryStatus.Cancelled)
+        {
             query = query.Where(s => s.Status == SaleStatus.Cancelled);
+        }
         else if (status is not null)
+        {
             query = query.Where(s => s.Status != SaleStatus.Cancelled);
+        }
 
         if (status is SaleHistoryStatus.Refunded)
         {
@@ -446,11 +464,20 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
     private static string DeriveStatus(decimal dueAmount, bool hasActiveReturn)
     {
         if (hasActiveReturn)
+        {
             return "refunded";
+        }
+
         if (dueAmount > 0m)
+        {
             return "partiallyPaid";
+        }
+
         if (dueAmount == 0m)
+        {
             return "paid";
+        }
+
         return "unknown";
     }
 
@@ -546,7 +573,9 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
     private static SaleHistoryStatus? NormalizeStatus(string? status)
     {
         if (string.IsNullOrWhiteSpace(status))
+        {
             return null;
+        }
 
         return status.Trim().ToLowerInvariant() switch
         {

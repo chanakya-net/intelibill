@@ -53,7 +53,11 @@ internal sealed partial class SubscriptionStatusStore(LicensingDbContext db, ILo
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             await db.SetLockTimeoutAsync(LockWait.Brief, ct);
             var result = await operation(ct);
-            if (!result.IsError) await transaction.CommitAsync(ct);
+            if (!result.IsError)
+            {
+                await transaction.CommitAsync(ct);
+            }
+
             return result;
         }
         catch (Exception exception) when (exception is NpgsqlException or TimeoutException or InvalidOperationException

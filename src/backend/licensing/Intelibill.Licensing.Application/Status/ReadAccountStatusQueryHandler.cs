@@ -17,9 +17,17 @@ public sealed class ReadAccountStatusQueryHandler(ISubscriptionStatusStore store
         var (statusClock, sessionClock) = clocks;
         return store.InProviderTransactionAsync<AccountSubscriptionStatusV1>(async token =>
         {
-            if (account == Guid.Empty || after == Guid.Empty) return Errors.Status.ShopNotFound;
+            if (account == Guid.Empty || after == Guid.Empty)
+            {
+                return Errors.Status.ShopNotFound;
+            }
+
             var grant = await ProviderStatusAuthority.LockAndAuthorizeAsync(store, sessionClock, caller, token);
-            if (grant.IsError) return grant.Errors;
+            if (grant.IsError)
+            {
+                return grant.Errors;
+            }
+
             await store.UseAccountAsync(account, token);
             var rows = await reader.ReadAccountAsync(account, after, SubscriptionStatusV1.PageSize + 1, token);
             var sync = await synchronization.ReadPageAsync(account, rows, token);

@@ -25,20 +25,30 @@ public sealed class SearchSellablesQueryHandler(
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
+        {
             return Errors.Auth.UserNotFound;
+        }
 
         var shop = await shopRepository.GetByIdAsync(query.ShopId, cancellationToken);
         if (shop is null)
+        {
             return Errors.Shop.ShopNotFound;
+        }
 
         var membership = await shopRepository.GetMembershipAsync(query.UserId, query.ShopId, cancellationToken);
         if (membership is null)
+        {
             return Errors.Shop.MembershipNotFound;
+        }
 
         return await PostingTransaction.RunAsync<IReadOnlyList<SellableDto>>(unitOfWork, async ct =>
         {
             var locked = await expiryFence.AcquireAsync(query.ShopId, false, ct);
-            if (locked.IsError) return locked.Errors;
+            if (locked.IsError)
+            {
+                return locked.Errors;
+            }
+
             var date = clock.Today(shop.BusinessTimeZoneId);
             var searchTerm = query.SearchTerm.Trim();
 
@@ -57,7 +67,11 @@ public sealed class SearchSellablesQueryHandler(
             foreach (var batch in goodsBatches.OrderBy(x => x.Item?.Name).ThenBy(x => x.ItemId).ThenBy(x => x.ExpiryDate is null).ThenBy(x => x.ExpiryDate).ThenBy(x => x.BatchNumber, StringComparer.Ordinal).ThenBy(x => x.Id))
             {
                 var decision = evaluation.EvaluateBatch(batch);
-                if (!query.IncludeUnavailable && !decision.Allowed) continue;
+                if (!query.IncludeUnavailable && !decision.Allowed)
+                {
+                    continue;
+                }
+
                 sellables.Add(SellableDto.FromInventoryBatch(
                     batch.Id,
                     batch.Item?.Barcode ?? string.Empty,

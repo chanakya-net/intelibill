@@ -113,7 +113,9 @@ public sealed partial class CoverageTransferConsentTests
         Assert.Equal("North", item.GetProperty("shopName").GetString());
         var order = (Guid)(await s.F.ScalarAsync($"SELECT order_id FROM payment_fulfilments WHERE term_id='{s.Term}'"))!;
         foreach (var hidden in new[] { s.Term.ToString(), order.ToString(), "Central", "East", "Branch sold", "paise", "price" })
+        {
             Assert.DoesNotContain(hidden, raw, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     private static async Task AssertBillsStayWithTheSourceAsync(Scenario s)

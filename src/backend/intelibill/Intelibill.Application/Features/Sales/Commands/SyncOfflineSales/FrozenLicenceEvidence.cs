@@ -17,11 +17,17 @@ public sealed class FrozenLicenceEvidence(JsonElement value)
     internal string? SafeKeyId()
     {
         var keyId = Text("keyId");
-        if (keyId is not { Length: >= 1 and <= 128 }) return null;
+        if (keyId is not { Length: >= 1 and <= 128 })
+        {
+            return null;
+        }
+
         foreach (var ch in keyId)
         {
             if (ch is not ((>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_'))
+            {
                 return null;
+            }
         }
         return keyId;
     }
@@ -33,7 +39,8 @@ public sealed class FrozenLicenceEvidence(JsonElement value)
     {
         get
         {
-            try { return Storable(value); }
+            try
+            { return Storable(value); }
             catch (InvalidOperationException) { return false; } // An escaped unpaired surrogate cannot be decoded.
         }
     }
@@ -80,9 +87,16 @@ public sealed class FrozenLicenceEvidence(JsonElement value)
         else if (node.ValueKind == JsonValueKind.Array)
         {
             writer.WriteStartArray();
-            foreach (var item in node.EnumerateArray()) WriteSorted(writer, item);
+            foreach (var item in node.EnumerateArray())
+            {
+                WriteSorted(writer, item);
+            }
+
             writer.WriteEndArray();
         }
-        else node.WriteTo(writer);
+        else
+        {
+            node.WriteTo(writer);
+        }
     }
 }

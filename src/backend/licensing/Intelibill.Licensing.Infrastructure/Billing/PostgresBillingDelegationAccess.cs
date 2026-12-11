@@ -19,7 +19,9 @@ internal sealed partial class PostgresBillingDelegationAccess(
         VerifiedBillingDelegation delegation, CancellationToken cancellationToken)
     {
         if (delegation.AccountId is not { } account || delegation.Action != MerchantBillingDelegationV1.ReadAccount)
+        {
             return Task.FromResult<ErrorOr<BillingAccountAccessV1>>(Errors.Billing.DelegationInvalid);
+        }
 
         return ExecuteAsync(delegation, (_, _) => Task.FromResult<ErrorOr<BillingAccountAccessV1>>(
             new BillingAccountAccessV1(account, [delegation.Action])), cancellationToken);
@@ -59,7 +61,10 @@ internal sealed partial class PostgresBillingDelegationAccess(
         CancellationToken cancellationToken)
     {
         if (BillingChangeStampsV1.IsObservation(delegation.Action))
+        {
             return Errors.Billing.DelegationInvalid;
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         // Transaction-local: commit or rollback clears the scope before the pooled connection is reused.
         await db.SetLocalConfigsAsync(
@@ -69,31 +74,52 @@ internal sealed partial class PostgresBillingDelegationAccess(
                 cancellationToken);
         if (delegation.AccountId is { } account
                 && BillingAccountRules.SerializesAccountMutation(delegation.Action))
+        {
             await BillingAccountLock.TakeAsync(db, account, cancellationToken);
+        }
+
         if (delegation.AccountId is { } party
                 && counterparty is not null)
+        {
             await LockPairAsync(party, await counterparty(cancellationToken), cancellationToken);
+        }
+
         var grant = await AuthorizeScopeAsync(delegation, cancellationToken);
         if (grant.IsError)
         {
             if (grant.FirstError == Errors.Billing.MembershipUnavailable)
+            {
                 LogMembershipUnavailable(logger);
+            }
+
             return grant.Errors;
         }
 
         var consumedAt = clock.GetUtcNow();
         if (consumedAt < delegation.IssuedAt
                 || consumedAt >= delegation.ExpiresAt)
+        {
             return Errors.Billing.DelegationInvalid;
+        }
+
         var inserted = await ConsumeAsync(delegation, consumedAt, cancellationToken);
         // A competing use may have held the unique index entry until after expiry.
         if (clock.GetUtcNow() >= delegation.ExpiresAt)
+        {
             return Errors.Billing.DelegationInvalid;
+        }
+
         if (inserted != 1)
+        {
             return Errors.Billing.DelegationReplayed;
+        }
+
         var result = await operation(new Scope(db, delegation), cancellationToken);
         if (result.IsError)
+        {
             return result.Errors;
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return result;
     }
@@ -103,7 +129,9 @@ internal sealed partial class PostgresBillingDelegationAccess(
     {
         Guid[] accounts = counterparty is { } other && other != Guid.Empty ? [party, other] : [party];
         foreach (var account in accounts.Distinct().OrderBy(id => id.ToString("D"), StringComparer.Ordinal))
+        {
             await BillingAccountLock.TakeAsync(db, account, cancellationToken);
+        }
     }
 
     // Account-scoped actions need live membership. Actor-scoped actions are the explicit pre-membership
@@ -112,9 +140,11 @@ internal sealed partial class PostgresBillingDelegationAccess(
     {
         var actorScoped = MerchantBillingDelegationV1.IsActorScoped(delegation.Action);
         if (delegation.AccountId is { } account)
+        {
             return actorScoped
                 ? Task.FromResult<ErrorOr<Success>>(Errors.Billing.DelegationInvalid)
                 : authority.AuthorizeAsync(account, delegation.ActorId, delegation.Action, cancellationToken);
+        }
 
         return Task.FromResult<ErrorOr<Success>>(actorScoped ? Result.Success : Errors.Billing.DelegationInvalid);
     }
@@ -137,7 +167,10 @@ internal sealed partial class PostgresBillingDelegationAccess(
         {
             if (delegation.AccountId is not null
                     || accountId == Guid.Empty)
+            {
                 throw new InvalidOperationException("Only an actor-scoped delegation may choose its account context.");
+            }
+
             await db.SetLocalConfigAsync(
                     LicensingSessionSetting.BillingAccountId,
                     accountId.ToString("D"),
